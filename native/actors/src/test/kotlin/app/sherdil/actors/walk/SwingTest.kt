@@ -51,7 +51,7 @@ class SwingTest {
     @Test fun `a foe who sets off out of a turn swings no leg out to the side`() {
         // A boot that he planted in the turn still points across his way, so its toes and the knee over it stay further out than its place.
         for ((joints, limit) in listOf(listOf(LEFT_ANKLE, RIGHT_ANKLE) to 0.15, legs to 0.25)) {
-            val cases = listOf(2.8, 3.4, 4.2).flatMap { speed ->
+            val cases = listOf(2.8, 3.4, 4.2, 5.2).flatMap { speed ->
                 val steady = aside(joints, 0, 0, speed).first
                 listOf(60, 90, 100, 110, 125, 150, 180).flatMap { listOf(it, -it) }.flatMap { by -> (0..abs(by) / 8 + 4).map { after ->
                     val (far, where) = aside(joints, by, after, speed)

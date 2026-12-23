@@ -46,7 +46,7 @@ class SavingTest {
     private fun quitAndOpen(attempt: Attempt, rules: Rules = NIGHT_RULES): Attempt {
         val bytes = records.write(records.capture(attempt.world, attempt = 1, step = 1, attempt.sitting).let { assertIs<Capture>(it, "$it") })
         val opened = assertIs<Reading.Opened>(records.read(bytes))
-        return Attempt(mission, rules, opened.world, assertIs<Sitting>(opened.sitting))
+        return Attempt(mission, rules, opened.world, assertIs<Sitting>(opened.sitting), slot = SaveSlot.CAMPAIGN)
     }
 
     /** The minute is over, the flare is up and the first men have come. */
@@ -74,7 +74,7 @@ class SavingTest {
             hutLoss = 3
             givenOrders[103] = Vec2(1.0, 2.0)
             givenOrders[104] = Vec2(3.0, 4.0)
-            choosesPlace = true
+            wasInTrench = true
             postHeld = true
             radioAt = Vec2(5.0, 6.0)
             scoutAt = Vec2(7.0, 8.0)
@@ -212,6 +212,7 @@ class SavingTest {
         val opened = quitAndOpen(attempt, Rules.BASE)
         attempt.lose()
         attempt.retry()
+        assertEquals(attempt.world.fingerprint(), opened.world.fingerprint(), "Before the first tick both are exactly the checkpoint")
         for ((name, one) in listOf("retry" to attempt, "save" to opened)) {
             repeat(59) { one.step(press) }
             assertEquals(SpotState.EMPTY, Night.of(one.world).spots[0], "The old hold counted after the $name")

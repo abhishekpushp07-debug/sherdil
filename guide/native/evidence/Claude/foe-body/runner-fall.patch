@@ -1,0 +1,263 @@
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/foe/Fall.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Fall.kt
+@@ -13,6 +13,7 @@
+ import kotlin.math.PI
+ import kotlin.math.abs
+ import kotlin.math.acos
++import kotlin.math.atan
+ import kotlin.math.cos
+ import kotlin.math.hypot
+ import kotlin.math.max
+@@ -21,6 +22,7 @@
+ import kotlin.math.sign
+ import kotlin.math.sin
+ import kotlin.math.sqrt
++import kotlin.math.tan
+ 
+ /** What killed him. [from] points from him to where it came from. */
+ class Blow(val from: Vec2, val head: Boolean, val cause: Cause)
+@@ -71,6 +73,9 @@
+ private val TURNS = doubleArrayOf(0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0)
+ private val SHARES = doubleArrayOf(0.25, 0.5, 0.75, 1.0)
+ private val BOXED = setOf(Weapon.PISTOL, Weapon.SMG, Weapon.INSAS, Weapon.AK, Weapon.CARBINE, Weapon.LMG, Weapon.DMR, Weapon.SNIPER, Weapon.UBGL)
++/** From the knees of a kneeling man up to his hips, and forward from there to where they come down. */
++private const val THIGH_DROP = 0.38
++private const val THIGH_AHEAD = 0.44
+ private const val HEEL_UP = 34.0
+ private const val KNEE = 0.078
+ private const val ELBOW = 0.062
+@@ -91,7 +96,10 @@
+     val spine: Vec3,
+     /** 0 on his back, 90 on his right side, 180 on his chest, -90 on his left side. */
+     val roll: Double,
+-)
++) {
++    /** He lies on his chest, with his face to one side. */
++    val prone get() = abs(roll) > 120
++}
+ 
+ /**
+  * How one man falls. All of it is settled when he dies, so any moment can be asked for in any order.
+@@ -106,8 +114,10 @@
+ 
+     /** The balls of his boots, right then left, and where they come to rest. */
+     private val balls = Side.entries.map { start.pose.frame(foot(it)) * toe(it).offset }
++    /** A man who is moving ahead goes over his knees onto chest and shoulder. Another one crumples where he stands. */
++    private val onward = -speed.z > abs(speed.x) && -speed.z > 0.7 + 1.5 * rng.next()
+     private val rests = gathered()
+-    private val way = choose()
++    private val way = if (onward) forward() else sideways()
+     private val from = start.pose
+     private val lower = if (way.roll > 0) Side.RIGHT else Side.LEFT
+     private val limp = limp()
+@@ -117,10 +127,14 @@
+     private val end = lie()
+     private val hipsTo = end.frame(Bone.PELVIS)
+ 
+-    /** When his hips, his shoulders and at last his head and hands are down. */
+-    private val hipsDown = fallTime(hipsFrom.at.y - hipsTo.at.y)
+-    private val shouldersDown = hipsDown + 0.24
++    /** When a man who goes over forward is on his knees. */
++    private val kneels = fallTime(hipsFrom.at.y - hipsTo.at.y - THIGH_DROP)
++    /** When his hips, his shoulders and at last his head and hands are down. Over his knees he tips as a whole. */
++    private val hipsDown = if (way.prone) kneels + 0.38 else fallTime(hipsFrom.at.y - hipsTo.at.y)
++    private val shouldersDown = hipsDown + if (way.prone) 0.0 else 0.24
+     val seconds = shouldersDown + 0.20
++    /** When his boots are where they will stay. */
++    private val settled = if (way.prone) kneels else hipsDown
+ 
+     private val loosens = 0.16 + 0.08 * rng.next()
+     private val gun = start.gun?.let { Dropped(it) }
+@@ -144,13 +158,21 @@
+     /** Legs that have given way drag the boots of a stride together. */
+     private fun gathered(): List<Vec3> {
+         val middle = mix(balls[0], balls[1], 0.5)
++        val stride = if (onward) 0.03 else 0.08
+         return balls.map { ball ->
+             val apart = ball - middle
+-            middle + carry() + Vec3(apart.x.coerceIn(-0.16, 0.16), 0.0, apart.z.coerceIn(-0.08, 0.08))
++            middle + carry() + Vec3(apart.x.coerceIn(-0.16, 0.16), 0.0, apart.z.coerceIn(-stride, stride))
+         }
+     }
+ 
+-    private fun choose(): Way {
++    private fun forward(): Way {
++        val side = if (rng.next() < 0.5) 1.0 else -1.0
++        val spine = Vec3(side * (0.05 + 0.2 * rng.next()), 0.0, -1.0).unit()
++        val at = mix(rests[0], rests[1], 0.5) + spine * (0.98 + 0.03 * rng.next())
++        return Way(Vec3(at.x - from().x, 0.0, at.z - from().z), spine, side * (150 + 15 * rng.next()))
++    }
++
++    private fun sideways(): Way {
+         val side = if (rng.next() < 0.5) 1.0 else -1.0
+         val spine = Vec3(side, 0.0, -0.25 + 0.3 * rng.next()).unit()
+         // Far enough from the nearer boot for that knee to fold.
+@@ -209,7 +231,7 @@
+     /** How he lies in the end. */
+     private fun lie(): Pose {
+         val pose = limp.copy()
+-        for (bone in listOf(Bone.WAIST, Bone.SPINE, Bone.CHEST)) pose.bend(bone, flex = 9.0, twist = -lower.sign * 8)
++        for (bone in listOf(Bone.WAIST, Bone.SPINE, Bone.CHEST)) pose.bend(bone, flex = if (way.prone) 1.0 else 9.0, twist = -lower.sign * if (way.prone) 3 else 8)
+         val along = (way.spine - normal * (way.spine dot normal)).unit()
+         val across = along cross normal
+         val roll = way.roll * PI / 180
+@@ -231,13 +253,16 @@
+         for (side in Side.entries) {
+             val shoulder = pose.frame(upperArm(side)).at
+             val under = side == lower
+-            val spread = if (under) front * 0.42 + along * 0.18 else front * (0.21 + 0.05 * rng.next()) - along * (0.17 + 0.06 * rng.next())
++            val out = across * side.sign.toDouble()
++            // On his chest one arm lies up beside his head and the other one down beside him.
++            val spread = if (way.prone) (if (under) out * 0.24 + along * (0.20 + 0.08 * rng.next()) else out * 0.26 - along * (0.16 + 0.10 * rng.next()))
++            else if (under) front * 0.42 + along * 0.18 else front * (0.21 + 0.05 * rng.next()) - along * (0.17 + 0.06 * rng.next())
+             val hand = shoulder + spread
+             val wrist = Vec3(hand.x, ground(hand.x, hand.z) + WRIST / normal.y, hand.z)
+-            pose.rest(side, wrist, (front * 0.2 - along * 0.8).unit())
++            pose.rest(side, wrist, if (way.prone) (out - along * 0.4).unit() else (front * 0.2 - along * 0.8).unit())
+             pose.layHand(side)
+         }
+-        for (foot in feet) foot.lie(pose, front)
++        for (foot in feet) foot.lie(pose, if (way.prone) foot.kneeling else front)
+         return pose
+     }
+ 
+@@ -246,8 +271,14 @@
+         var high = 1.0
+         repeat(12) {
+             val droop = (low + high) / 2
+-            pose.bend(Bone.NECK, flex = 10.0, aside = droop * 20 * lower.sign, twist = 0.0)
+-            pose.bend(Bone.HEAD, flex = 6.0, aside = droop * 20 * lower.sign, twist = 0.0)
++            if (way.prone) {
++                // His face is turned to the side that is up.
++                pose.bend(Bone.NECK, flex = droop * 25, twist = -lower.sign * 35.0)
++                pose.bend(Bone.HEAD, flex = droop * 20, twist = -lower.sign * 35.0)
++            } else {
++                pose.bend(Bone.NECK, flex = 10.0, aside = droop * 20 * lower.sign)
++                pose.bend(Bone.HEAD, flex = 6.0, aside = droop * 20 * lower.sign)
++            }
+             if (gap(pose.frame(Bone.HEAD), HEAD) > 0) low = droop else high = droop
+         }
+     }
+@@ -333,11 +364,13 @@
+         private val lifted = boot.at - ankle(boot.turn, from[toe(side)], ball)
+ 
+         /** 0 for a boot that stands, 1 for one in the air, which goes on with him. */
+-        private val trails = (boot.at - hipsFrom * thigh(side).offset).let { max(TRAILS, it.z / -it.y) }
++        private val trails = (hipsFrom.turn.inverse() * (boot.at - hipsFrom * thigh(side).offset)).let { max(TRAILS, it.z / -it.y) }
+         private val free = smooth(0.02, 0.08, lifted.y)
+         private val pole = from.frame(thigh(side)).turn * Vec3.FORWARD
+         private val straight = max(LEG_REACH * 0.998, (boot.at - hipsFrom * thigh(side).offset).length)
+         private var restPole = pole
++        /** On his knees and on his chest they point down, and a little outward so that they know where to give way. */
++        val kneeling = (way.spine cross normal) * (side.sign * 0.3) - normal
+         private var restTurn = boot.turn
+ 
+         /** Finds how the leg rests: the knee on the ground in front of him, the boot rolled over with the shin. */
+@@ -352,13 +385,13 @@
+                 fun knee(angle: Double): Double {
+                     restPole = out * cos(angle) + down * sin(angle)
+                     val miss = pose.reachAnkle(side, print, restPole)
+-                    val gap = gap(pose.frame(shin(side)).at, KNEE)
++                    val gap = gap(pose.frame(shin(side)).at, KNEE + if (way.prone) 0.010 else 0.0)
+                     return 4 * miss + if (gap < 0) -3 * gap else gap
+                 }
+                 var best = 0.0
+                 for (step in doubleArrayOf(PI / 8, PI / 32, PI / 128)) best = (-4..4).map { best + it * step }.minBy(::knee)
+                 knee(best)
+-                pose.bend(foot(side), flex = -22.0)
++                pose.bend(foot(side), flex = if (way.prone) -42.0 else -22.0)
+                 restTurn = pose.frame(foot(side)).turn
+             }
+             put(pose, restTurn, restPole)
+@@ -367,9 +400,9 @@
+         /** Sets the leg with the boot turned like this, resting on whatever point of it is lowest. */
+         fun put(pose: Pose, turn: Quat, pole: Vec3, ball: Vec3 = rest, clear: Vec3 = Vec3.ZERO) {
+             var boot = turn
+-            repeat(2) {
++            repeat(3) {
+                 val hip = pose.frame(Bone.PELVIS) * thigh(side).offset
+-                val leg = pulled(ankle(boot, pose[toe(side)], ball) + clear - hip)
++                val leg = pulled(pose[Bone.PELVIS], ankle(boot, pose[toe(side)], ball) + clear - hip)
+                 val ankle = if (leg.length > straight) hip + leg.unit() * straight else hip + leg
+                 val way = pose.reachable(hip, ankle, pole)
+                 liftJoint({ gap(pose.frame(shin(side)).at, KNEE) }) { pose.reachAnkle(side, ankle, way + normal * it) }
+@@ -380,10 +413,18 @@
+             }
+         }
+ 
+-        /** A hip goes only so far back. Then he pulls the boot along, a little off the ground. */
+-        private fun pulled(leg: Vec3): Vec3 {
+-            val over = leg.z + leg.y * trails
+-            return if (over <= 0) leg else Vec3(leg.x, leg.y + min(0.04, over * 0.5), leg.z - over)
++        private val thighLength = shin(side).offset.length
++        private val shinLength = foot(side).offset.length
++
++        /** A hip goes only so far back, and the ankle as much farther as the knee is bent. Then he pulls the boot along, a little off the ground. */
++        private fun pulled(hips: Quat, leg: Vec3): Vec3 {
++            val ahead = hips * Vec3.FORWARD
++            val long = leg.length
++            val bent = acos(((thighLength * thighLength + long * long - shinLength * shinLength) / (2 * thighLength * long)).coerceIn(-1.0, 1.0))
++            val back = atan(trails) + bent * bent / (bent + 0.1)
++            if (back > 1.45) return leg
++            val over = -(leg dot ahead) + (leg dot (hips * Vec3.UP)) * tan(back)
++            return if (over <= 0) leg else leg + ahead * over + Vec3(0.0, min(0.04, over * 0.5), 0.0)
+         }
+ 
+         /** Sets the leg and answers with the knee's direction: [pole], or the nearest one to it with which the hip lets the ankle get there. */
+@@ -414,20 +455,21 @@
+         }
+ 
+         fun move(pose: Pose, t: Double) {
+-            val roll = smooth(hipsDown - 0.25, shouldersDown, t)
+-            val swing = smooth(0.0, hipsDown, t)
++            val roll = if (way.prone) smooth(kneels - 0.1, hipsDown + 0.05, t) else smooth(hipsDown - 0.25, shouldersDown, t)
++            val swing = smooth(if (way.prone) kneels * 0.5 else 0.0, hipsDown, t)
+             // A boot that rolls over comes off the ground a little, or its toe would scrape. His heels
+             // come up as the knees give way, and the toes stay flat until then.
+-            val heel = HEEL_UP * smooth(0.0, 0.7 * hipsDown, t)
++            val heel = if (way.prone) 60 * smooth(0.0, 1.0 * kneels, t) else HEEL_UP * smooth(0.0, 0.7 * hipsDown, t)
+             val turn = slerp(boot.turn * turnX(-heel), restTurn, roll)
+             pose[toe(side)] = slerp(from[toe(side)] * turnX(heel), end[toe(side)], roll)
+             pose.clamp(toe(side))
+-            val drawn = smooth(0.05, hipsDown, t)
++            val drawn = if (way.prone) smooth(0.0, 0.85 * settled, t) else smooth(0.05, settled, t)
+             val far = (rest - ball).let { sqrt(it.x * it.x + it.z * it.z) }
+-            val up = min(0.06, far * 0.3) * 4 * drawn * (1 - drawn) + CLEAR * sin(PI * roll)
+-            // The knee on the side he falls to swings out of the way of the other.
+-            val out = if (way.spine.x * side.sign > 0) way.spine * (sin(PI * swing) * 0.7) else Vec3.ZERO
+-            put(pose, turn, mix(pole, restPole, swing) + out, mix(ball, rest - carried(hipsDown) * free, drawn) + carried(t) * free, Vec3.UP * up + lifted * (1 - smooth(0.0, 0.25, t)))
++            val up = (min(0.06, far * 0.3) + if (way.prone) 0.08 * free else 0.0) * (if (way.prone) 1 - (2 * drawn - 1).pow(4) else 4 * drawn * (1 - drawn)) + (if (way.prone) 0.05 else CLEAR) * sin(PI * roll)
++            // Over his knees he goes with both of them on the ground. Else the one on the side he falls to swings out of the way.
++            val knee = if (way.prone) mix(mix(pole, kneeling, smooth(0.0, kneels, t)), restPole, swing)
++            else mix(pole, restPole, swing) + if (way.spine.x * side.sign > 0) way.spine * (sin(PI * swing) * 0.7) else Vec3.ZERO
++            put(pose, turn, knee, mix(ball, rest - carried(settled) * free, drawn) + carried(min(t, settled)) * free, Vec3.UP * up + lifted * (1 - smooth(0.0, if (way.prone) settled else 0.25, t)))
+         }
+     }
+ 
+@@ -448,7 +490,7 @@
+         val gives = smooth(0.0, 0.35, t)
+         // The trunk topples faster and faster, and the ground stops it.
+         val topple = toppled((t - 0.12) / (shouldersDown - 0.12))
+-        val last = smooth(hipsDown, seconds, t)
++        val last = smooth(hipsDown - if (way.prone) 0.15 else 0.0, seconds, t)
+         // Head and hands arrive last, but the arm he falls on goes down with the trunk.
+         val arm = smooth(hipsDown - ARM_EARLY, seconds, t)
+         // It reaches out a little before the shoulders land, and so it does not stop with a jerk.
+@@ -462,9 +504,15 @@
+         // Once down he rolls over the ground, so the hips still travel as far as they have to turn.
+         val toTurn = (hipsTo.turn * pose[Bone.PELVIS].inverse()).toRotationVector()
+         val rolls = (toTurn cross normal) * (ROLLS * smooth(0.0, hipsDown, t))
+-        val across = mix(hipsFrom.at, hipsTo.at - carried(hipsDown), smooth(0.0, 1.0, u.pow(1.4))) + carried(t) - rolls
+         val height = hipsFrom.at.y - dropped(t)
+-        pose.pelvis = Vec3(across.x, softMax(height, hipsTo.at.y), across.z) - Bone.PELVIS.rest
++        val spot = if (way.prone) {
++            val over = topple * PI / 2
++            val tipping = hipsTo.at - way.spine * (THIGH_AHEAD * (1 - sin(over)))
++            mix(hipsFrom.at + carried(t), tipping, smooth(0.0, kneels, t)).copy(y = softMax(height, hipsTo.at.y + THIGH_DROP * cos(over), 0.08 * (1 - topple) + 0.02))
++        } else {
++            mix(hipsFrom.at, hipsTo.at - carried(hipsDown), smooth(0.0, 1.0, u.pow(1.4))).plus(carried(t)).copy(y = softMax(height, hipsTo.at.y))
++        }
++        pose.pelvis = Vec3(spot.x - rolls.x, spot.y, spot.z - rolls.z) - Bone.PELVIS.rest
+         pose.pelvis -= Vec3(0.0, min(0.0, pose.trunkGap()), 0.0)
+         for (foot in feet) foot.move(pose, t)
+         // The arms come down from above. They would scrape over the ground otherwise.

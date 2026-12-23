@@ -116,6 +116,8 @@ internal class Ducker(
     private val weighs: Boolean = false,
     /** Added after the first results: he never leaves the first sandbags, so only the ducking differs from the sitter. */
     private val stays: Boolean = false,
+    /** He heeds only the warnings of men he sees, and not those behind a wall or while he is down himself. */
+    private val sees: Boolean = false,
     seed: Long = 1,
 ) : Pilot {
     private val rng = Rng(seed)
@@ -129,7 +131,7 @@ internal class Ducker(
     private val run = careful(::fight)
 
     override fun invoke(world: World): Input {
-        for (event in world.events) if (event is Tell) {
+        for (event in world.events) if (event is Tell && (!sees || event.who in world.visible)) {
             presses = presses + listOf(world.tick - 1 + (rng.between(0.35, 0.7) * TICKS_PER_SECOND).roundToInt()..world.tick - 1 + (event.seconds * TICKS_PER_SECOND).roundToInt() + TICKS_PER_SECOND)
         }
         presses = presses.filter { it.last >= world.tick }

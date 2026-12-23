@@ -119,16 +119,19 @@ fun fireWhen(world: World, fireAt: Double, limit: Double) {
 }
 
 /**
- * Why he does not shoot at a man whom he sees and would shoot by day, or null when there is none. With a target in the light he
- * has somebody else to shoot, and a tapped man is the only one he waits for. Of several reasons the first in Holding counts.
+ * Why he does not shoot at a man whom he sees and would shoot by day, or null when there is none. With a target he would shoot in
+ * the light he needs no reason, and a tapped man is the only one he waits for. Blind fire looks for a man of its own, so neither
+ * counts there. Of several reasons the first in Holding counts.
  */
 private fun lostInTheDark(world: World, gun: Gun, fireAt: Double, limit: Double): Holding? {
     val soldier = world.soldier
     if (world.weather == Weather.CLEAR || world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
     val shooter = if (soldier.goesDown) blindShooter(world) ?: return null else soldier
-    val target = soldier.aim.target?.let(world::foe)
+    val target = soldier.aim.target?.takeIf { shooter === soldier }?.let(world::foe)
+    val chosen = target != null && soldier.aim.tapped != null
+    if (target != null && !chosen && wouldShoot(world, target, gun)) return null
     var why: Holding? = null
-    for (foe in if (target != null) listOf(target) else world.foes) {
+    for (foe in if (chosen) listOf(target) else world.foes) {
         val metres = distance(shooter.pos, foe.pos)
         if (!foe.hostile || metres > limit || metres <= limit * world.clearness(foe.pos)) continue
         if (aimChance(world, shooter, foe, gun.weapon, gun.bloom, soldier.gait, gun.range) < fireAt || !canSee(world, shooter, foe)) continue
@@ -184,8 +187,8 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
         if (shooter is Soldier && protectedInLine(world, from, end) != null) end = to + aside * min(MISS_NEAR, distance(from, to) / 2)
     }
     val path = bulletPath(world, shooter, target, weapon.penetration, end)
-    // Cover takes the whole round, however far it flew. The path is already known, so even the round that breaks it is slowed.
-    if (!wide) for (piece in path.crossed) damageCover(world, piece.id, weapon.damage)
+    // Cover takes the whole round, wide or not and however far it flew. The path is already known, so even the round that breaks it is slowed.
+    for (piece in path.crossed) damageCover(world, piece.id, weapon.damage)
     if (wide || path.blocked) {
         val at = path.stoppedAt?.let { between(from, end, it) } ?: end
         world.events += Event.Miss(shooter.id, weapon, target.id, at)

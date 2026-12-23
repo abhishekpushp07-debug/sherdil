@@ -194,10 +194,19 @@ class Chowki7Test {
 
     @Test
     fun `Chowki7 · both devices can be placed and the trench reached well within the minute`() {
-        val stops = listOf(ARMOURY) + plant.spots.map { it.at } + assertNotNull(defend.trench)
+        val stops = listOf(ARMOURY) + plant.spots.map { it.at } + trench
         val metres = stops.zipWithNext { from, to -> walk(from, to).metres() }.sum()
         val seconds = metres / Player.RUN + 2 * plant.spots.size
         assertTrue(seconds <= 45.0, "It takes $seconds s")
+    }
+
+    @Test
+    fun `Chowki7 · whoever stands behind any of its sandbags is in the trench, and nobody in the yard is`() {
+        val whole = assertNotNull(defend.trench)
+        for (id in 200L..202L) (shape(id) as Shape.Box).let { bags ->
+            for (x in listOf(bags.x, bags.x + bags.w / 2, bags.x + bags.w)) assertTrue(Vec2(x, bags.y - BODY_RADIUS) in whole, "At $x")
+        }
+        for (place in listOf(Vec2(84.0, 108.0), Vec2(74.0, 105.0), Vec2(84.0, 118.0)) + plant.spots.map { it.at }) assertFalse(place in whole, "$place")
     }
 
     @Test

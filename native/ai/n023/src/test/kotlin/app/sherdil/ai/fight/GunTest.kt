@@ -159,8 +159,8 @@ class GunTest {
             world.playUntil { Minds.of(world)[foe].state is State.Combat }
             val start = world.tick
             world.playUntil { world.events.any { it is Event.Shot } }
-            // Never earlier than the half second of his warning.
-            val wanted = maxOf(15.0, kind.react * REACTION.getValue(difficulty) * 30)
+            // Never earlier than the end of his warning.
+            val wanted = maxOf(WARNING.getValue(difficulty) * 30, kind.react * REACTION.getValue(difficulty) * 30)
             assertEquals(wanted, (world.tick - start).toDouble(), 1.0, "$kind $difficulty")
         }
     }
@@ -259,17 +259,17 @@ class GunTest {
             world.play(1500) { events ->
                 events.filterIsInstance<Tell>().filter { it.act == Act.SHOT }.forEach {
                     tell = world.tick
-                    assertEquals(0.5, it.seconds)
+                    assertEquals(0.8, it.seconds)
                     rises++
                 }
-                val waiting = world.tick - tell in 0 until 15
+                val waiting = world.tick - tell in 0 until 24
                 if (waiting) {
                     assertTrue(foe.aiming && foe.stance == Stance.STAND, "$cover")
                     assertTrue(events.none { it is Event.Shot }, "$cover: he fires ${world.tick - tell} ticks after his warning")
                     assertTrue(hitChance(world, world.soldier, foe, Weapon.INSAS) > 0.0, "$cover: he cannot be hit")
                     shootAt(world, world.soldier, Weapon.INSAS, foe, hitChance(world, world.soldier, foe, Weapon.INSAS))
                     hurt += world.events.count { it is Event.Hit && it.target == foe.id }
-                } else if (events.any { it is Event.Shot }) assertTrue(world.tick - tell in 15..30, "$cover: no warning")
+                } else if (events.any { it is Event.Shot }) assertTrue(world.tick - tell in 24..39, "$cover: no warning")
             }
             assertTrue(rises > 10 && hurt > 5, "$cover: $rises warnings and $hurt hits")
         }
@@ -409,5 +409,6 @@ class GunTest {
         const val HEAD = 2.2
         val SKILL = mapOf(Difficulty.RANGROOT to 0.8, Difficulty.JAWAN to 1.0, Difficulty.COMMANDO to 1.15, Difficulty.SHERDIL to 1.25)
         val REACTION = mapOf(Difficulty.RANGROOT to 1.4, Difficulty.JAWAN to 1.0, Difficulty.COMMANDO to 0.8, Difficulty.SHERDIL to 0.65)
+        private val WARNING = mapOf(Difficulty.RANGROOT to 1.1, Difficulty.JAWAN to 0.8, Difficulty.COMMANDO to 0.65, Difficulty.SHERDIL to 0.6)
     }
 }

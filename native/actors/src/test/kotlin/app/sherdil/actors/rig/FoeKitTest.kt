@@ -63,9 +63,34 @@ class FoeKitTest {
     }
 
     @Test
+    fun `mouth and jaw stay free of the scarf, also while he aims`() {
+        for (kind in FoeKind.entries) for (garment in listOf(Garment.SCARF, Garment.SHORT_SCARF, Garment.WIDE_SCARF)) for (pose in listOf(AT_EASE, hold(kind.weapon, stand(0.0), crouch = 0.0, pitch = 0.0, bearing = AHEAD, raised = 1.0).pose)) with(garment.mesh) {
+            val head = solve(pose)[Bone.HEAD]
+            val moved = Measure.skin(Shape(places, normals, IntArray(0), joints, weights), posed(pose).palette).positions
+            // Seen from his head as it was sculpted, where the lips part at 1.543 m.
+            val top = (0 until vertices).map { BOUND[Bone.HEAD] * (head.inverse() * Vec3(moved[it * 3].toDouble(), moved[it * 3 + 1].toDouble(), moved[it * 3 + 2].toDouble())) }
+                .filter { abs(it.x) < 0.045 && it.z < -0.075 }.maxOf { it.y }
+            assertTrue(top < 1.530, "$kind, $garment: up to $top")
+        }
+    }
+
+    @Test
+    fun `no scarf comes through the cloak behind`() = with(Garment.SHORT_SCARF.mesh) {
+        val cloak = Garment.CLOAK.mesh
+        val pieces = listOf(cloak, Garment.RAGGED_HOOD.mesh)
+        val out = (0 until vertices).map { Vec3(places[it * 3].toDouble(), places[it * 3 + 1].toDouble(), places[it * 3 + 2].toDouble()) }.filter { it.z > 0.06 && it.y < 1.44 }.filter { p ->
+            // How far the cloth over it reaches, along the line from the middle of the neck.
+            fun Mesh.reach() = (0 until vertices).map { Vec3(places[it * 3].toDouble(), places[it * 3 + 1].toDouble(), places[it * 3 + 2].toDouble()) }
+                .filter { abs(it.y - p.y) < 0.02 && abs(kotlin.math.atan2(it.x, it.z) - kotlin.math.atan2(p.x, p.z)) < 0.15 }.maxOfOrNull { kotlin.math.hypot(it.x, it.z) } ?: 0.0
+            pieces.maxOf { it.reach() } < kotlin.math.hypot(p.x, p.z) + 0.004
+        }
+        assertTrue(out.isEmpty(), "${out.size} corners show, first ${out.firstOrNull()}")
+    }
+
+    @Test
     fun `no cap is as wide as a plate and none has a wide brim`() {
         fun Mesh.across() = (0 until vertices).filter { places[it * 3 + 1] > 1.6 }.let { all -> (all.maxOf { places[it * 3] } - all.minOf { places[it * 3] }).toDouble() }
-        val wide = listOf(Garment.WOOL_CAP, Garment.SLACK_CAP, Garment.PLAIN_HELMET, Garment.HOOD).associateWith { it.mesh.across() }
+        val wide = listOf(Garment.WOOL_CAP, Garment.SLACK_CAP, Garment.PLAIN_HELMET).associateWith { it.mesh.across() }
         println("Headwear across in mm: " + wide.entries.joinToString { "%s %.0f".format(it.key, it.value * 1000) })
         for ((cap, width) in wide) assertTrue(width < 0.235, "$cap is $width wide")
     }

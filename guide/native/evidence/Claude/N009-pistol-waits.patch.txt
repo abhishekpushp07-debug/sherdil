@@ -1,0 +1,38 @@
+diff --git a/native/rules/src/test/kotlin/app/sherdil/rules/SlotsTest.kt b/native/rules/src/test/kotlin/app/sherdil/rules/SlotsTest.kt
+index 448325d58..bfef344b4 100644
+--- a/native/rules/src/test/kotlin/app/sherdil/rules/SlotsTest.kt
++++ b/native/rules/src/test/kotlin/app/sherdil/rules/SlotsTest.kt
+@@ -322,6 +322,33 @@ class SlotsTest {
+         assertEquals(Slot.SIDE, rolls.soldier.hand)
+     }
+ 
++    @Test
++    fun `Slots · with nothing left to load he heals to the end before he draws`() {
++        fun healing() = leftDry().also {
++            addToBag(it.soldier, "bandage", 1)
++            it.soldier.hp = 40.0
++            it.ahead(20.0)
++            assertTrue(Event.HealStarted("bandage", 120) in it.play(Input(heal = true)))
++        }
++        val world = healing()
++        repeat(118) { tick ->
++            world.play()
++            assertTrue(world.soldier.action is Action.Heal, "Tick ${tick + 2} of the healing: ${world.soldier.action}")
++        }
++        assertEquals(listOf<Event>(Event.HealEnded("bandage", done = true)), world.play().filter { it is Event.HealEnded })
++        assertEquals(55.0, world.soldier.hp, 1e-9)
++        assertEquals(Slot.LONG0, world.soldier.hand)
++        world.play()
++        world.assertDraws("He has healed")
++
++        // Once a hit ends it there is nothing to wait for.
++        val hit = healing()
++        shootAt(hit, hit.foes[0], Weapon.PISTOL, hit.soldier, chance = 1.0)
++        assertNull(hit.soldier.action)
++        hit.play()
++        hit.assertDraws("A hit broke it off")
++    }
++
+     @Test
+     fun `Slots · with any empty long gun he draws only when he has no rounds that fit it`() {
+         for (weapon in Weapon.entries.filter(Slot.LONG0::fits)) for (canLoad in listOf(true, false)) {

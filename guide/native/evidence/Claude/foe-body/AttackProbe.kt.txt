@@ -1,0 +1,105 @@
+package app.sherdil.actors.foe
+
+import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.rig.*
+import app.sherdil.rules.*
+import kotlin.math.PI
+import kotlin.math.acos
+import kotlin.math.sin
+import kotlin.test.Test
+
+class AttackProbe {
+    private val kinds = FoeKind.entries.distinctBy { it.weapon }
+    private class Row { val worst = HashMap<String, MutableList<Pair<Double, String>>>(); var runs = 0
+        fun add(what: String, v: Double, at: String) { synchronized(this) { worst.getOrPut(what) { ArrayList() } += v to at } } }
+    private val limits = linkedMapOf("right" to 1.0, "left" to 1.0, "bend" to 50.0, "past" to 0.1, "sunk" to 15.0, "gunsunk" to 5.0, "kick" to 6.0, "swing" to 14.0, "slide" to 5.0, "gunInMan" to 25.0, "fall" to 0.0)
+
+    private fun run(name: String, seeds: LongRange, dies: Boolean, row: Row, hit: (Int, Rng) -> Boolean, stance: (Int, Long) -> Stance, turn: Double, warn: Boolean, walks: Boolean = false, wall: Boolean = false) {
+        seeds.toList().parallelStream().forEach { seed ->
+            for (kind in kinds) {
+                val rng = Rng(seed * 7919 + kind.ordinal)
+                val there = Vec2(30.0, 50.0)
+                val cover = if (wall) listOf(Cover(50, CoverKind.SANDBAG_WALL, app.sherdil.rules.Shape.Box(28.0, 30.45, 4.0, 0.4), 500.0)) else emptyList()
+                val world = World(seed = 5, size = Size(60.0, 60.0), soldier = Soldier(0, there, 100.0), nextId = 100, foes = listOf(Foe(1, kind, Vec2(30.0, 30.0), 100.0, Routine.Stand).also { it.heading = PI; it.stance = stance(0, seed) }), cover = cover)
+                val foe = world.foe(1)!!
+                val body = FoeBody(1, seed)
+                val end = if (dies) 25 + (rng.next() * 60).toInt() else 1000
+                val take = ArrayList<FoeMoment>(); val period = 6 + (rng.next() * 25).toInt()
+                val on = 2 + (rng.next() * 16).toInt()
+                val hits = ArrayList<Int>()
+                for (tick in 0 until if (dies) end + 1 else 100) {
+                    val strikes = hit(tick, rng)
+                    if (tick < end) {
+                        foe.heading = PI + turn * sin((tick + seed * 5) / 9.0)
+                        foe.stance = stance(tick, seed)
+                        if (walks) foe.pos = Vec2(foe.pos.x + 0.1 * sin(seed.toDouble()), foe.pos.y + 0.08)
+                    } else foe.hp = 0.0
+                    val since = tick % period; val began = world.tick + 1 - since
+                    val a = rng.next() * 2 * PI
+                    val from = foe.pos + Vec2(sin(a) * 15, sin(a + PI / 2) * 15)
+                    val head = rng.next() < 0.25; val damage = 20 + 90 * rng.next()
+                    if (strikes) hits += tick
+                    Rules.EMPTY.with(Stage.FIRE) { if (tick == end) it.events += Event.Kill(0, 1, foe.pos, Cause.BULLET, from, Weapon.INSAS, null, head) else if (strikes) it.events += Event.Hit(0, 1, foe.pos, damage, Cause.BULLET, from, Weapon.INSAS, null, head) }.step(world, Input())
+                    body.observe(world, if (warn && since < on) Doing(Deed.AIM, began, 18, Vec3(there.x, 1.6, there.y), kind.weapon) else Doing(Deed.WATCH, began, weapon = kind.weapon))
+                    take += body.sample(0.5)!!; take += body.sample(1.0)!!
+                }
+                val id = "$kind s$seed"
+                fun put(what: String, v: Double, frame: Int, part: String = "") = row.add(what, v, "$id t${frame / 2}${if (frame % 2 == 0) ".5" else ""} $part ${foe.let { stance(frame / 2, seed) }}${hits.lastOrNull { it <= frame / 2 }?.let { " hit${frame / 2 - it}" } ?: ""}")
+                fun Worst.put(what: String) = put(what, value, frame, part)
+                val live = if (dies) take.subList(0, end * 2) else take
+                val sockets = SOCKETS.getValue(kind.weapon)
+                if (!dies) {
+                    var r = 0.0 to 0; var l = 0.0 to 0; var b = 0.0 to 0; var bp = ""; var s = 0.0 to 0
+                    for ((i, m) in live.withIndex()) {
+                        val man = solve(m.pose, m.placement); val g = m.gun!!.frame
+                        (man[Socket.PALM_R].at - g * sockets.grip.at).length.let { if (it * 1000 > r.first) r = it * 1000 to i }
+                        if (sockets.support != null && kind.weapon != Weapon.KHUKRI) (man[Socket.PALM_L].at - g * sockets.support!!.at).length.let { if (it * 1000 > l.first) l = it * 1000 to i }
+                        for ((socket, place) in listOf(Socket.PALM_R to sockets.grip, Socket.PALM_L to sockets.support)) if (place != null && kind.weapon != Weapon.KHUKRI) man[socket].turn.degreesTo((g * place).turn).let { if (it > b.first) { b = it to i; bp = socket.name } }
+                        if (i > 0) { val w = live[i - 1].gun!!.frame.turn.degreesTo(g.turn); if (w > s.first) s = w to i }
+                    }
+                    put("right", r.first, r.second); put("left", l.first, l.second); put("bend", b.first, b.second, bp); put("swing", s.first, s.second)
+                    val measure = Measure(live, cover = cover)
+                    measure.pastLimits().put("past"); measure.sunk().let { it.put(if (it.part == "GUN") "gunsunk" else "sunk") }
+                    measure.kick().put("kick")
+                    if (!walks) measure.slide().put("slide")
+                    (0 until 6).map { val f = (rng.next() * live.size).toInt(); measure.gunInMan(f) to f }.maxBy { it.first.value }.let { (w, f) -> put("gunInMan", w.value, f, w.part) }
+                } else {
+                    val fall = ArrayList(take.takeLast(1)); repeat(54) { world.events.clear(); Rules.EMPTY.step(world, Input()); body.observe(world, null); fall += body.sample(0.5)!!; fall += body.sample(1.0)!! }
+                    val measure = Measure(take.takeLast(4) + fall, cover = cover)
+                    for (f in measure.findings(1.6)) if (f.bad) row.add("fall " + f.name, f.worst.value, "$id died $end ${stance(end, seed)}${if (stance(end, seed) != stance(end - 8, seed)) " from " + stance(end - 8, seed) else ""} ${f.worst}")
+                }
+            }
+        }
+        row.runs = seeds.count() * kinds.size
+        println("M == $name, runs ${row.runs}")
+        for ((what, list) in row.worst.toSortedMap()) {
+            val limit = limits[what] ?: 0.0
+            val bad = list.filter { it.first > limit }.sortedByDescending { it.first }
+            if (bad.isNotEmpty()) println("M   $what > $limit: ${bad.size}: " + bad.take(4).joinToString(" | ") { "%.1f ".format(it.first) + it.second })
+        }
+    }
+
+    @Test
+    fun `ZZ attack`() {
+        val none = { _: Int, _: Rng -> false }
+        val some = { t: Int, r: Rng -> t > 5 && r.next() < 0.12 }
+        val flip = { t: Int, s: Long -> if ((t + s * 3) / (9 + s % 11) % 2 == 0L) Stance.STAND else Stance.CROUCH }
+        val lies = { t: Int, s: Long -> if ((t + s * 3) / (18 + s % 17) % 2 == 0L) Stance.STAND else Stance.PRONE }
+        val low = { t: Int, s: Long -> if ((t + s * 3) / (18 + s % 17) % 2 == 0L) Stance.CROUCH else Stance.PRONE }
+        val prone = { _: Int, _: Long -> Stance.PRONE }
+        val stand = { _: Int, _: Long -> Stance.STAND }
+        val n = System.getenv("SEEDS")?.toLong() ?: 12L
+        for (dies in listOf(false, true)) {
+            val d = if (dies) "DIES " else ""
+            run("${d}turn+crouch", 1..n, dies, Row(), none, flip, 1.6, true)
+            run("${d}turn+crouch+hits", 1..n, dies, Row(), some, flip, 1.6, true)
+            run("${d}stand, hits, still", 1..n, dies, Row(), some, stand, 0.0, true)
+            run("${d}stand-prone, warns", 1..n, dies, Row(), none, lies, 0.0, true)
+            run("${d}stand-prone, hits", 1..n, dies, Row(), some, lies, 0.0, true)
+            run("${d}crouch-prone, hits, turns a little", 1..n, dies, Row(), some, low, 0.3, true)
+            run("${d}prone, hits, turns", 1..n, dies, Row(), some, prone, 0.8, true)
+            run("${d}walk, hits, turns", 1..n, dies, Row(), some, stand, 0.6, true, walks = true)
+            run("${d}wall, crouch, hits", 1..n, dies, Row(), some, flip, 0.2, true, wall = true)
+        }
+    }
+}

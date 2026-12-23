@@ -62,6 +62,7 @@ private val KNOBS = listOf(
  * Pilots play the whole night with nothing but controls, against the rules of the real night.
  * The table goes to build/pilots.txt. PILOT_KNOBS=1 adds every knob, one at a time, and takes about two minutes.
  * PILOT_SEEDS=31-60 plays these seeds and PILOT_LEVEL=RANGROOT plays on that level, by itself with seeds 1 to 30. Both only print.
+ * PILOT_PLANS="shelf,tank" plays only these.
  */
 class PilotTest {
     /** Only the facts, because a night with its checkpoint is large. */
@@ -73,8 +74,8 @@ class PilotTest {
 
     private val level = System.getenv("PILOT_LEVEL")?.let(Difficulty::valueOf)
 
-    private fun play(plan: Plan, seed: Long, mission: Mission = chowki7()): Run {
-        val attempt = Attempt(mission, NIGHT_RULES, seed, Options(level ?: Difficulty.JAWAN))
+    private fun play(plan: Plan, seed: Long, mission: Mission = chowki7(), difficulty: Difficulty = level ?: Difficulty.JAWAN): Run {
+        val attempt = Attempt(mission, NIGHT_RULES, seed, Options(difficulty))
         val groups = Night.of(attempt.world).mission.let { night -> listOf(night.scenario.foes) + (night.steps[2] as Step.Defend).probes.map { it.men } }
         val me = Player(attempt)
         val controls = iterator {
@@ -128,19 +129,34 @@ class PilotTest {
         assertTrue(run.ducked)
     }
 
+    @Test
+    fun `Chowki7 · however careless he is, on every level the night ends, won or lost`() {
+        val careless = mapOf(
+            "in the open" to inTheOpen, "ignores the hut" to ignoresTheHut, "no devices" to noDevices, "charges" to charges, "sits in the signal room" to signalRoom,
+            "stands in its doorway" to doorway, "never fills the second mark" to beginnerWhoNeverComesBack,
+        )
+        val pool = Executors.newFixedThreadPool(3)
+        val nights = Difficulty.entries.flatMap { on ->
+            careless.flatMap { (name, plan) -> (1L..2L).map { seed -> "$name on $on, seed $seed" to pool.submit(Callable { play(plan, seed, difficulty = on) }) } }
+        }
+        pool.shutdown()
+        assertEquals(emptyList(), nights.filter { (_, run) -> run.get().end == "NEVER_ENDED" && !run.get().won }.map { (name) -> name }, "They still go on after $LIMIT_MINUTES minutes")
+    }
+
     /**
      * This does not meet N039.12: the careful nights are shorter than 6 minutes. The evidence file has the numbers.
      */
     @Test
-    fun `Chowki7 · two careful ways win, and five careless ones never do`() {
+    fun `Chowki7 · two careful ways win, and four careless ones never do`() {
         val pool = Executors.newFixedThreadPool(3)
         val plans = mapOf(
             "shelf" to shelf, "tank" to tank, "shelf, rounds left behind" to shelfWithoutRounds,
             "in the open" to inTheOpen, "ignores the hut" to ignoresTheHut, "no devices" to noDevices, "charges" to charges,
             "sits in the signal room" to signalRoom, "stands in its doorway" to doorway,
             "knows the map" to knowsTheMap,
-            "beginner by the marks" to beginnerByTheMarks, "beginner by the hut" to beginnerByTheHut,
-        )
+            "beginner by the marks" to beginnerByTheMarks, "beginner who forgets" to beginnerWhoForgets,
+            "beginner who obeys" to beginnerWhoObeys,
+        ).filterKeys { name -> System.getenv("PILOT_PLANS")?.split(",")?.contains(name) ?: true }
         val knobs = if (System.getenv("PILOT_KNOBS") == null) listOf(AS_BUILT) else KNOBS
         val wanted = System.getenv("PILOT_SEEDS") ?: if (level == null) "1-10" else "1-30"
         val seeds = wanted.split("-").let { (first, last) -> first.toLong()..last.toLong() }
@@ -159,12 +175,17 @@ class PilotTest {
         for (name in listOf("shelf", "tank")) assertTrue(wins(name) >= 8, "$name wins only ${wins(name)} of 10")
         // Each one loses for its own reason, so a pilot that is stuck does not count as a loss.
         val endings = mapOf(
-            "ignores the hut" to setOf("HUT_BURNT"), "sits in the signal room" to setOf("HUT_BURNT"), "stands in its doorway" to setOf("HUT_BURNT"),
-            "charges" to setOf("OPEN_GROUND", "OUT_SHOT", "RELOADING_IN_THE_OPEN"), "no devices" to setOf("NEVER_ENDED"),
+            "ignores the hut" to setOf("HUT_BURNT", "OUT_SHOT"), "sits in the signal room" to setOf("HUT_BURNT"), "stands in its doorway" to setOf("HUT_BURNT"),
+            "charges" to setOf("OPEN_GROUND", "OUT_SHOT", "RELOADING_IN_THE_OPEN"),
         )
         for ((name, expected) in endings) {
             assertEquals(0, wins(name), name)
             assertEquals(emptySet(), built.getValue(name).mapTo(mutableSetOf()) { it.end } - expected, name)
         }
+        // Without a device he wins only when nobody is left to attack.
+        assertEquals(emptyList(), built.filterValues { runs -> runs.any { !it.won && it.end == "NEVER_ENDED" } }.keys.toList(), "They still go on after $LIMIT_MINUTES minutes")
+        // On the long way to the spots he may be shot, but it is the hut that he loses the night by.
+        val burnt = built.getValue("ignores the hut").count { it.end == "HUT_BURNT" }
+        assertTrue(burnt >= 8, "The hut burns only $burnt times when he ignores it")
     }
 }

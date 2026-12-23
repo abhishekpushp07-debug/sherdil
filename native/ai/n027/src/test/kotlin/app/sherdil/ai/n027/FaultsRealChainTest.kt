@@ -94,11 +94,13 @@ class FaultsRealChainTest {
     @Test
     fun `Real fault · a tap on another man does not cut a radio call`() {
         val world = crowd()
+        // Two dozen men who fire in the same tick do him more harm than his health.
+        val sturdy = game.with(Stage.INPUT) { it.soldier.hp = 1e6 }
         val calls = mutableListOf<CallStage>()
         var tap: Long? = null
         var ticks = 0
         while (ticks++ < 900 && CallStage.SENT !in calls && CallStage.CUT !in calls) {
-            game.step(world, Input(holdFire = true, tap = tap))
+            sturdy.step(world, Input(holdFire = true, tap = tap))
             tap = null
             for (event in world.events) if (event is HelpCall) {
                 calls += event.stage

@@ -1,0 +1,51 @@
+package app.sherdil.watch
+import app.sherdil.actors.cues.Cues
+import app.sherdil.actors.hold.*
+import app.sherdil.actors.rig.*
+import app.sherdil.rules.*
+import app.sherdil.rules.Shape
+import app.sherdil.actors.rig.tools.Item
+import java.io.File
+import kotlin.math.*
+import kotlin.test.Test
+class WallTest {
+    private fun each(i: Item, f: (Int, Double, Double, Double) -> Unit) { val me = i.mesh; val n = me.places.size / 3; val k = me.weights.size / n; val p = i.palette
+        for (v in 0 until n) { var x = 0.0; var y = 0.0; var z = 0.0; var best = 0; var bw = -1f
+            for (j in 0 until k) { val wt = me.weights[v * k + j]; if (wt <= 0f) continue; val b = me.joints[v * k + j].toInt(); if (wt > bw) { bw = wt; best = b }
+                val o = b * 16; val a = me.places[v * 3]; val c = me.places[v * 3 + 1]; val d = me.places[v * 3 + 2]
+                x += wt * (p[o] * a + p[o + 4] * c + p[o + 8] * d + p[o + 12]); y += wt * (p[o + 1] * a + p[o + 5] * c + p[o + 9] * d + p[o + 13]); z += wt * (p[o + 2] * a + p[o + 6] * c + p[o + 10] * d + p[o + 14]) }
+            f(best, x, y, z) } }
+    @Test fun walls() { File(System.getenv("PROBE_OUT")).printWriter().use { out ->
+        for (name in listOf("shuffle", "shuffle-lmg", "shuffle-sniper", "shuffle-turn", "shuffle-turn-lmg", "shuffle-turn-sniper", "breaking", "breaking-lmg", "breaking-sniper")) {
+            val take = TAKES.getValue(name)(); val w = take.world; val cues = Cues(); val man = Man(w.soldier.id); var prev: Solved? = null; val plant = mutableMapOf<Side, Vec3>()
+            val piece = w.cover.first(); val b = piece.shape as Shape.Box
+            var top = -9.0; each(blocks(w).first()) { _, _, y, _ -> top = max(top, y) }
+            out.println("TOP,$name,%.3f".format(top))
+            while (w.tick < 540) {
+                take.step(); cues.observe(w); man.observe(w, cues); man.items(w)
+                val gunNow = w.soldier.gun ?: continue
+                val (pose, place, gun) = man.drawn!!; val (body, arms) = man.parts!!; val s = solve(pose, place); val so = SOCKETS.getValue(gunNow.weapon)
+                val high = mutableMapOf<String, Double>(); val deep = mutableMapOf<String, Double>(); val gap = mutableMapOf<String, Double>()
+                fun note(part: String, x: Double, y: Double, z: Double) {
+                    if (x > b.x - 0.3 && x < b.x + b.w + 0.3) high[part] = max(high[part] ?: -9.0, y - top)
+                    if (y < top && x > b.x && x < b.x + b.w) gap[part] = min(gap[part] ?: 9.0, z - (b.y + b.h))
+                    val d = listOf(b.y + b.h - z, z - b.y, top - y, x - b.x, b.x + b.w - x).min(); if (d > 0) deep[part] = max(deep[part] ?: 0.0, d)
+                }
+                for (i in body) each(i) { bone, x, y, z -> val n = Bone.entries.getOrNull(bone)?.name ?: Helper.entries[bone - Bone.entries.size].name
+                    note(when { n == "HEAD" || n == "NECK" -> "head"; n.startsWith("HAND") || n.startsWith("FINGER") || n.startsWith("THUMB") || n.startsWith("INDEX") || n.startsWith("MIDDLE") || n.startsWith("RING") || n.startsWith("LITTLE") || n.startsWith("WRIST") -> "hand"; "ARM" in n || n.startsWith("ELBOW") || n.startsWith("SHOULDER") -> "arm"; n.startsWith("SHIN") || n.startsWith("HIP") || n.startsWith("KNEE") || n.startsWith("THIGH") -> "leg"; n.startsWith("FOOT") || n.startsWith("TOE") -> "foot"; else -> "trunk" }, x, y, z) }
+                for (i in arms) each(i) { _, x, y, z -> note("gun", x, y, z) }
+                fun yaw(v: Vec3) = Math.toDegrees(atan2(v.x, -v.z))
+                fun rel(a: Bone) = prev?.let { ((s[a].at - s[Bone.PELVIS].at) - (it[a].at - it[Bone.PELVIS].at)).length * 100 } ?: 0.0
+                val m = man.moment()
+                val slip = Side.entries.maxOf { d -> val t = if (d == Side.RIGHT) Bone.TOE_R else Bone.TOE_L; if (m.loaded(d).isEmpty()) { plant.remove(d); 0.0 } else { val at = s[t].at; val from = plant.getOrPut(d) { at }; hypot(at.x - from.x, at.z - from.z) * 100 } }
+                val none = (1..4).count { q -> man.moment(q / 4.0).let { x -> Side.entries.all { x.loaded(it).isEmpty() } } }
+                fun h(k: String) = "%.1f".format((high[k] ?: -9.0) * 100)
+                fun d(k: String) = "%.1f".format((deep[k] ?: 0.0) * 100)
+                val dir = gun.turn * Vec3.FORWARD
+                out.println(listOf("W", name, w.tick, w.soldier.guard, w.soldier.shelter?.ticks ?: -1, w.soldier.stance, "%.2f".format(w.soldier.velocity.x), h("head"), h("hand"), h("gun"), h("trunk"), h("arm"), d("gun"), d("hand"), d("arm"), d("head"), d("trunk"), d("leg"), d("foot"),
+                    so.support?.let { "%.1f".format((s[Socket.PALM_L].at - (gun * it).at).length * 100) }, "%.1f".format((s[Socket.PALM_R].at - (gun * so.grip).at).length * 100), "%.1f".format(rel(Bone.SHIN_L)), "%.1f".format(rel(Bone.SHIN_R)), none, "%.1f".format(slip),
+                    "%.0f".format(yaw(dir)), "%.0f".format(Math.toDegrees(asin(dir.y))), "%.0f".format(yaw(s[Bone.CHEST].turn * Vec3.FORWARD)), "%.0f".format(yaw(s[Bone.PELVIS].turn * Vec3.FORWARD)), w.events.count { it is Event.Shot && it.who == w.soldier.id }, man.state, "%.3f".format(s[Bone.PELVIS].at.y), "%.1f".format((prev?.let { (s[Bone.HEAD].at - it[Bone.HEAD].at).y } ?: 0.0) * 100), "%.1f".format((gap["gun"] ?: 9.0) * 100), "%.1f".format((gap["hand"] ?: 9.0) * 100), "%.1f".format((gap["leg"] ?: 9.0) * 100), "%.2f".format(s[Bone.PELVIS].at.z - b.y - b.h)).joinToString(","))
+                prev = s
+            }
+        } } }
+}

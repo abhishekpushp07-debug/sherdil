@@ -1,0 +1,19 @@
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Walk.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Walk.kt
+index 5966d74a9..86a360c84 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Walk.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Walk.kt
+@@ -38,11 +38,13 @@ private const val BACKING = 0.5
+ 
+ private val AT_REST = Vec2(0.0, 0.0)
+ 
++var tmpFree: (World, Foe) -> Boolean = { _, _ -> false }
++
+ /** Where a man believes the danger is. He keeps out of its sight on his way. A man who only searches has none. */
+ internal fun threatTo(world: World, foe: Foe) = when (val state = Minds.of(world)[foe].state) {
+     is State.Combat -> state.lastKnown
+     is State.Lost -> state.lastKnown
+-    is State.Alert -> state.lastKnown.takeIf { isShotAtFromAfar(world, foe) }
++    is State.Alert -> state.lastKnown.takeIf { !tmpFree(world, foe) && isShotAtFromAfar(world, foe) }
+     else -> null
+ }
+ 

@@ -1,0 +1,34 @@
+package app.sherdil.ai.squads
+
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.pressure.withPressure
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.distance
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** Four men, two on each side of a door of 1.5 m, each told once of a place on the other side. Then only withPressure() runs, without N025. */
+class DoorStuck {
+    @Test
+    fun `two leaders face each other in a door`() {
+        val men = listOf(man(1, 45.0, 40.0), man(2, 47.5, 40.0), man(4, 45.0, 60.0), man(5, 47.5, 60.0))
+        val walls = listOf(Shape.Box(0.0, 50.0, 47.0, 1.0), Shape.Box(48.5, 50.0, 51.5, 1.0)).map { ScenarioCover(CoverKind.BRICK_WALL, it) }
+        val world = Scenario("door", Size(100.0, 100.0), soldier = Vec2(95.0, 5.0), cover = walls, foes = men, setups = listOf(SquadPlan(men.map { PlannedSquad(it.id, listOf(it.id)) }))).world(1)
+        play(world, 1)
+        for (foe in world.foes) {
+            val squad = Squads.of(world)[foe]!!
+            brief(world, foe, squad.members.single(), squad, Contact(Vec2(48.0, if (foe.id < 4) 65.0 else 35.0), seen = 0, message = 1))
+        }
+        play(world, 400, Rules.BASE.withPressure())
+        val before = world.foes.associate { it.id to it.pos }
+        play(world, 400, Rules.BASE.withPressure())
+        val stuck = world.foes.filter { world.state(it.id) is State.Alert && it.pos.y in 48.0..52.5 && distance(before.getValue(it.id), it.pos) < 0.7 }
+        assertTrue(stuck.size < 2, "Stuck for 13 s: ${stuck.map { it.id to it.pos }}")
+    }
+}

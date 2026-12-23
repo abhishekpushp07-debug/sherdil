@@ -1,0 +1,80 @@
+package app.sherdil.ai.pressure
+
+import app.sherdil.ai.fight.*
+import app.sherdil.ai.minds.*
+import app.sherdil.ai.senses.*
+import app.sherdil.rules.*
+import java.io.File
+import kotlin.math.PI
+import kotlin.test.*
+
+/** Also at night. Real runs with rocks behind the men, so the hurt have somewhere to go. Up to five minutes. */
+class HurtTen {
+    private val places = listOf(Vec2(50.0, 64.0), Vec2(43.0, 62.0), Vec2(57.0, 63.0), Vec2(50.0, 67.0))
+    private val crews = mapOf(
+        "rifles" to List(4) { FoeKind.BANDOOKCHI }, "rushers" to List(4) { FoeKind.DHAAVA }, "grenadiers" to List(4) { FoeKind.GOLABAAZ },
+        "mixed" to listOf(FoeKind.BANDOOKCHI, FoeKind.DHAAVA, FoeKind.GOLABAAZ, FoeKind.MACHINEGUN))
+    private val rocks = listOf(49.0 to 60.0, 41.0 to 57.0, 58.0 to 58.0, 45.0 to 70.0, 54.0 to 71.0, 36.0 to 66.0, 64.0 to 67.0, 49.0 to 78.0, 40.0 to 79.0, 60.0 to 80.0, 50.0 to 88.0)
+
+    /** Walks to the nearest man who is left and stops to shoot when he has him before him. */
+    private fun chaser(from: Long): Pilot {
+        var way: Vec2? = null
+        return { world ->
+            val me = world.soldier.pos
+            val foe = world.foes.filter { it.hostile && !Minds.of(world)[it].out }.minByOrNull { distance(it.pos, me) }
+            if (world.tick < from || foe == null) Input(mx = if (world.tick in 40..59) 1.0 else 0.0, aad = world.tick in 60 until from)
+            else if (distance(foe.pos, me) < (if (world.weather == Weather.NIGHT) 18 else 25) && lineOfSight(world, me, Stance.STAND.row.eyes, foe.pos, Stance.CROUCH.row.eyes)) Input(stance = Stance.STAND)
+            else {
+                if (world.tick % 10 == 0L || way == null || distance(way!!, me) < 0.4) way = findPath(gridOf(world), me, foe.pos)?.points?.getOrNull(1)
+                val to = way
+                if (to == null || to == me) Input(stance = Stance.STAND) else ((to - me) * (1 / distance(me, to))).let { Input(mx = it.x, my = it.y, stance = Stance.STAND) }
+            }
+        }
+    }
+
+    @Test fun hurt() {
+        val rules = Rules.BASE.withPressure()
+        val out = File(Scenes10.DIR, "hurt.csv").printWriter()
+        out.println("light,mode,crew,cover,men,seed,result,ticks,hp,left,fellBack,patched,returned,maxCycles,lastShotAtHim,lastHitOnHim,lastHurtChange,fired,dry,endStates,endHp,hurtNow,shotsAfterHurt,hitsAfterHurt,metresToNearest")
+        fun walk(t: Long) = if (t in 40..59) 1.0 else 0.0
+        val modes = mapOf<String, () -> Pilot>(
+            "stands" to { careful { Input(mx = walk(it.tick)) } },
+            "peeks" to { careful { Input(mx = walk(it.tick), aad = it.tick >= 60 && it.tick % 90 < 60) } },
+            "chases" to { careful(chaser(300)) },
+            // Everybody is hurt at once, and the soldier never fires.
+            "allHurtStands" to { careful { Input(mx = walk(it.tick), holdFire = true) } },
+            "allHurtDucks" to { careful { Input(mx = walk(it.tick), aad = it.tick >= 60, holdFire = true) } },
+            "allHurtChased" to { careful(chaser(150)) },
+        )
+        for (night in listOf(false, true)) for ((mode, make) in modes) for ((crew, kinds) in crews) for (kind in listOf(CoverKind.SANDBAG_WALL, CoverKind.CRATE, CoverKind.STONE_WALL_HIGH)) for (men in 1..4) for (seed in 1L..3L) {
+            val world = Scenario("hurt", Size(100.0, 100.0), Vec2(43.5, 40.0),
+                cover = listOf(ScenarioCover(kind, Shape.Box(45.0, 40.7, 10.0, 0.6))) + rocks.map { (x, y) -> ScenarioCover(CoverKind.ROCK, Shape.Box(x, y, 2.0, 1.0)) },
+                foes = (0 until men).map { ScenarioFoe(10L + it, kinds[it], (if (night) Scenes10.farFront else places)[it]) }, weather = if (night) Weather.NIGHT else Weather.CLEAR, lamps = if (night) Scenes10.farFront.take(men) else emptyList()).world(seed)
+            if (night) for (f in world.foes) f.heading = headingOf(Vec2(45.0, 40.0) - f.pos)
+            val pilot = make()
+            val limit = if (mode.startsWith("allHurt")) 5400 else 9000
+            val fell = mutableMapOf<Long, Int>(); var patched = 0; var returned = 0; var lastShot = -1L; var lastHit = -1L; var change = -1L; var fired = 0; var dry = 0; var shotsAfter = 0; var hitsAfter = 0
+            var was = emptySet<Long>()
+            fun fighting() = world.foes.any { it.hostile && !Minds.of(world)[it].out }
+            while (world.tick < limit && world.status == Status.PLAYING && fighting()) {
+                val now = world.tick
+                if (mode.startsWith("allHurt") && now == 90L) { world.soldier.hp = 100.0; for (f in world.foes) f.hp = 0.3 * f.kind.hp }
+                rules.step(world, pilot(world))
+                val hurt = Pressure.of(world).hurt.keys.toSet()
+                for (who in hurt - was) { fell.merge(who, 1, Int::plus); change = now }
+                for (who in was - hurt) { val f = world.foe(who); if (f != null && f.hp >= 0.6 * f.kind.hp) returned++; change = now }
+                was = hurt
+                for (e in world.events) when (e) {
+                    is PatchesUp -> patched++
+                    is Event.Shot -> if (e.who == 0L) fired++ else { lastShot = now; if (now > 90) shotsAfter++ }
+                    is Event.Hit -> if (e.target == 0L) { lastHit = now; if (now > 90) hitsAfter++ }
+                    is Event.Dry -> dry++
+                }
+            }
+            val result = if (world.status == Status.LOST) "died" else if (!fighting()) "won" else "open"
+            out.println(listOf(if (night) "night" else "day", mode, crew, kind.id, men, seed, result, world.tick, "%.0f".format(world.soldier.hp), world.foes.count { it.hostile && !Minds.of(world)[it].out }, fell.values.sum(), patched, returned, fell.values.maxOrNull() ?: 0, lastShot, lastHit, change, fired, dry,
+                world.foes.joinToString("/") { Minds.of(world)[it].state::class.simpleName!! }, world.foes.joinToString("/") { "%.0f".format(it.hp) }, was.size, shotsAfter, hitsAfter, "%.1f".format(world.foes.minOfOrNull { distance(it.pos, world.soldier.pos) } ?: -1.0)).joinToString(","))
+        }
+        out.close()
+    }
+}

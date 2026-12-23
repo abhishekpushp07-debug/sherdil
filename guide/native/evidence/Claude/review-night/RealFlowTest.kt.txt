@@ -12,16 +12,18 @@ class FlowTest {
     private var runs = 0
     private var deaths = 0
     private var offers = 0
+    private var losses = 0
 
     private fun note(host: Host) {
         runs++
         deaths += host.deaths
         offers += host.offers
+        losses += host.losses
         host.found.forEach { (what, how) -> finds.merge(what, 1 to how) { a, b -> a.first + 1 to (if (b.second.length < a.second.length) b.second else a.second) } }
     }
 
     private fun judge(name: String) {
-        println("FLOW $name runs $runs offers $offers deaths $deaths ends $seen")
+        println("FLOW $name runs $runs offers $offers lost profiles $losses deaths $deaths ends $seen")
         for ((what, it) in finds) println("FLOW   ${it.first} x $what | ${it.second}")
         assertEquals(emptyMap(), finds.filterKeys { !it.startsWith("small") })
     }

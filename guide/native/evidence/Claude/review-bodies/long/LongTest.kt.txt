@@ -180,8 +180,8 @@ class Bodies(private val judge: Judge?) {
             foes.getValue(foe.id).observe(world, cues[foe.id])
         }
         foes.keys.retainAll(world.foes.map { it.id }.toSet())
-        walker.observe(world)
         recent.observe(world)
+        walker.observe(world, recent)
     }
     fun look(world: World, fraction: Double, dt: Double, digest: Digest?) {
         fun eat(pose: Pose, placement: Placement) = digest?.run {

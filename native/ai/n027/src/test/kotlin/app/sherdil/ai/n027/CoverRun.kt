@@ -30,6 +30,7 @@ class CoverRun {
         "sandbags, ducks 1.5 s after a hit" to { _ -> sitter() },
         "sandbags, ducks only to reload" to { _ -> sitter(rest = 0) },
         "sandbags, ducks at each warning" to { seed -> Ducker(weighs = true, stays = true, seed = seed) },
+        "sandbags, ducks at each warning he sees" to { seed -> Ducker(weighs = true, stays = true, sees = true, seed = seed) },
     )
 
     private fun play(pilot: Pilot, seed: Long, level: Difficulty): Fight {

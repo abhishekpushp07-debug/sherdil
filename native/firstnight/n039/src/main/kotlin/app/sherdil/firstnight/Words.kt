@@ -8,16 +8,18 @@ import app.sherdil.rules.Cause
 enum class Word(val key: String, val hinglish: String, val hindi: String, val english: String) {
     REACH("chowki7_reach", "Armoury jao. Jacket, patti aur goliyan lo.", "शस्त्रागार जाओ। जैकेट, पट्टी और गोलियाँ लो।", "Go to the armoury. Take a jacket, bandages and rounds."),
     PLANT("chowki7_plant", "60 second hain. Do claymore nishaan par lagao.", "60 सेकंड हैं। दो क्लेमोर निशान पर लगाओ।", "You have 60 seconds. Place two claymores on their marks."),
-    DEFEND("chowki7_defend", "Signal jhopdi bachao.", "सिग्नल झोपड़ी बचाओ।", "Hold the signal hut."),
+    DEFEND("chowki7_defend", "Khandak se jhopdi bachao.", "खंदक से झोपड़ी बचाओ।", "Hold the hut from the trench."),
     COLLECT("chowki7_collect", "Scout ka radio uthao.", "स्काउट का रेडियो उठाओ।", "Take the scout's radio."),
     MARK("chowki7_mark", "Chhat par signal ki aag jalao.", "छत पर सिग्नल की आग जलाओ।", "Light the signal fire on the roof."),
     USE("night.use", "Uthao", "उठाओ", "Use"),
     PLACE("night.place", "Lagao", "लगाओ", "Place"),
     HUT("night.hut", "Signal jhopdi", "सिग्नल झोपड़ी", "Signal hut"),
     TRENCH("night.trench", "Khandak mein jao, jhuk ke lado.", "खंदक में जाओ, झुककर लड़ो।", "Go to the trench and fight from low cover."),
+    HUT_THREAT("night.hut_threat", "Woh jhopdi jalane aa rahe hain!", "वे झोपड़ी जलाने आ रहे हैं!", "They are coming to burn the hut!"),
+    HUT_BURNS("night.hut_burns", "Jhopdi jal rahi hai!", "झोपड़ी जल रही है!", "The hut is burning!"),
     OPEN_SPOT("night.open_spot", "Khaali nishaan par claymore lagao.", "खाली निशान पर क्लेमोर लगाओ।", "Place a claymore on an empty mark."),
     NO_DEVICE("night.no_device", "Claymore uthao, phir nishaan par lagao.", "क्लेमोर उठाओ, फिर निशान पर लगाओ।", "Pick up a claymore, then place it on an empty mark."),
-    CLOCK_WAITS("night.clock_waits", "Nishaan bharo, tabhi chowki bachegi.", "निशान भरो, तभी चौकी बचेगी।", "Fill the marks to save the post."),
+    CLOCK_WAITS("night.clock_waits", "Nishaan bharo, chowki bachao.", "निशान भरो, चौकी बचाओ।", "Fill the mark, save the post."),
     /** Beside the heal button, the first time a bandage would help him. */
     HEAL("night.heal", "Patti baandho. Aad mein raho.", "पट्टी बाँधो। आड़ में रहो।", "Bandage yourself. Stay behind cover."),
 

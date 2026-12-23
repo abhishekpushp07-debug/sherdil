@@ -1,12 +1,17 @@
 package app.sherdil.ai.n027
 
 import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
 
 /** A far foe nobody sees lives five times a second. */
 private const val EVERY_TICKS = TICKS_PER_SECOND / 5
+
+/** More than anybody walks between two of those times. */
+private const val LAG_METRES = 1.0
 
 /**
  * Walks the far and calm along their routines, a few of them in each tick. One who is on the screen walks in every
@@ -43,9 +48,20 @@ internal fun catchUp(world: World, stroll: Stroll) {
     for (foe in world.foes) if (!senses[foe].far || threatOf(world, foe) != Threat.CALM) catchUp(world, foe, stroll)
 }
 
-/** Walks the ticks before this one that he has not lived yet. The routine itself skips one who left the fight. */
-private fun catchUp(world: World, foe: Foe, stroll: Stroll) {
+/**
+ * Runs before anyone hears this tick's noises. Whoever may hear one hears it where he should be, because he remembers the
+ * way to it and later goes round by that. He has not walked in this tick yet, so this tick is paid as well.
+ */
+internal fun catchUpHearers(world: World, stroll: Stroll) {
+    if (Director.of(world).lived.isEmpty()) return
+    val noises = world.events.filterIsInstance<Event.Noise>()
+    if (noises.isEmpty()) return
+    for (foe in world.foes) if (noises.any { distance(it.at, foe.pos) <= it.radius + LAG_METRES }) catchUp(world, foe, stroll, until = world.tick)
+}
+
+/** Walks the ticks that he has not lived yet, up to that one. The routine itself skips one who left the fight. */
+private fun catchUp(world: World, foe: Foe, stroll: Stroll, until: Long = world.tick - 1) {
     val last = Director.of(world).lived.remove(foe.id) ?: return
-    val owed = (world.tick - 1 - last).toInt()
+    val owed = (until - last).toInt()
     if (owed > 0) stroll(world, foe, owed)
 }

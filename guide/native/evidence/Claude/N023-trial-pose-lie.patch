@@ -1,0 +1,23 @@
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+index 15a3a551b..d6add0d2e 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+@@ -177,7 +177,8 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
+     val hidden = now?.step == Step.DOWN && now.spot != null && distance(foe.pos, now.spot.at) <= THERE_METRES
+     // In the open he kneels between his bursts.
+     val low = hidden || !runs && now?.step == Step.DOWN && now.spot == null
+-    val flat = exposed && !runs
++    // Before he has looked round for cover he only kneels, and so does he where the ground hides him already.
++    val flat = exposed && !runs && fighter.tried != null && !hides(world, foe.pos, threat)
+     mind.pose = if (flat) Pose.LIE else if (low) Pose.KNEEL else Pose.AIM
+     foe.stance = if (flat) Stance.PRONE else if (low) Stance.CROUCH else Stance.STAND
+     // He can be hit beside his cover until he is behind it again.
+@@ -215,6 +216,8 @@ private fun pause(world: World, fighting: Fighting, foe: Foe, threat: Vec2) {
+     }
+     fighter.plan = fighter.plan?.let { if (it.step in UP) it.copy(step = Step.DOWN, ticks = seconds(LEAST_DOWN), fired = 0, blind = false, seen = 0) else it }
+     trigger(fighting.gunOf(world, foe), held = false)
++    // Whoever moves him sets no pose, so he must not keep the one in which he lay.
++    mindOf(world, foe).pose = Pose.AIM
+     foe.stance = Stance.STAND
+     foe.posture = Posture.OPEN
+     foe.aiming = false

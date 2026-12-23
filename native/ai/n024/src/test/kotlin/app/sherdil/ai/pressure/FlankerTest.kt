@@ -3,6 +3,8 @@ package app.sherdil.ai.pressure
 import app.sherdil.ai.fight.Avoid
 import app.sherdil.ai.fight.Spot
 import app.sherdil.ai.fight.fighterOf
+import app.sherdil.ai.fight.giveGun
+import app.sherdil.ai.fight.takeGun
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Cause
@@ -21,6 +23,7 @@ import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
 import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
@@ -203,11 +206,20 @@ class FlankerTest {
             }
             assertTrue(distance(there, man.pos) < 15, "He looks for cover near him, and is at ${man.pos}")
             assertTrue(shots > 0, "He fights")
-            assertTrue(world.plan().ticks > 1)
             world.soldier.heading += PI
             world.runUntil { goalOf(man) != null }
             assertTrue(world.plan().ticks <= 1, "This run has its own time")
         }
+    }
+
+    @Test
+    fun `Flank · who has arrived keeps his plan when he is hit`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        val man = world.foes[0]
+        world.runUntil { Pressure.of(this).flanks[man.id]?.runs == false }
+        val goal = checkNotNull(world.goalOf(man))
+        Rules.BASE.with(Stage.FIRE) { it.fire(man, hits = true) }.withPressure().step(world, Input(holdFire = true))
+        assertEquals(goal, world.goalOf(man))
     }
 
     @Test
@@ -239,6 +251,90 @@ class FlankerTest {
         }
         assertTrue(longest in 1..600, "He ran for $longest ticks")
         assertFalse(world.plan().runs)
+    }
+
+    /** He runs, and before his magazine is full it is empty again. */
+    private fun World.runUnarmed(man: Foe, ticks: Int = 600, done: World.() -> Boolean): List<Event> {
+        val events = mutableListOf<Event>()
+        for (tick in 0 until ticks) {
+            if (done()) break
+            if (tick % 30 == 0) giveGun(this, man, checkNotNull(takeGun(this, man)).also { it.rounds = 0 })
+            events += run(1).flatten()
+        }
+        return events
+    }
+
+    @Test
+    fun `Flank · only his own shot gives him new time to run, and not that he was there or that another fires`() {
+        val world = hunt(Vec2(50.0, 25.0), Vec2(50.0, 20.0))
+        val (man, mate) = world.foes
+        fun plan() = Pressure.of(world).flanks.getValue(man.id)
+        fighterOf(world, mate).role = SquadRole.LINE
+        world.runUntil { man.id in Pressure.of(this).flanks }
+        val events = world.runUnarmed(man) { !plan().runs }
+        assertTrue(events.any { it is Event.Shot && it.who == mate.id })
+        assertTrue(world.isBeside(man))
+        val first = plan().ticks
+        assertTrue(first > 100, "He ran for $first ticks")
+        world.soldier.pos = Vec2(50.0, 70.0)
+        world.runUnarmed(man) { plan().runs }
+        assertTrue(plan().ticks in first..first + 1, "He goes on counting: $first, ${plan().ticks}")
+        world.runUntil { world.events.any { it is Event.Shot && it.who == man.id } }
+        assertEquals(0, plan().ticks)
+    }
+
+    @Test
+    fun `Flank · whoever has run for 20 seconds without a shot stands for 5 before he runs again`() {
+        // Whether the soldier looks at him by then or not.
+        for (heading in listOf(0.0, PI)) {
+            val world = hunt(Vec2(50.0, 25.0))
+            val man = world.foes[0]
+            world.run(30)
+            Pressure.of(world).flanks[man.id] = world.plan().copy(ticks = 598)
+            world.runUnarmed(man, 1) { false }
+            assertTrue(world.plan().runs)
+            world.runUnarmed(man, 1) { false }
+            world.soldier.pos = Vec2(53.0, 50.0)
+            world.soldier.heading = heading
+            world.runUnarmed(man, 150) {
+                assertFalse(plan().runs)
+                assertEquals(null, plan().goal)
+                false
+            }
+            assertEquals(Avoid(world.soldier.pos, heading), world.plan().front, "He keeps track of him")
+            assertEquals(750, world.plan().ticks)
+            world.runUnarmed(man, 3) { false }
+            assertTrue(world.plan().ticks <= 2)
+            assertTrue(world.plan().runs, "He tries again")
+        }
+    }
+
+    @Test
+    fun `Flank · that he comes upon him gives him no new time to run, but the wait does`() {
+        for ((before, after) in listOf(300 to 300, 750 to 0)) {
+            val world = hunt(Vec2(59.0, 50.0))
+            val man = world.foes[0]
+            man.heading = -PI / 2
+            world.runUntil { Senses.of(this)[man].seesNow && man.id in Pressure.of(this).flanks }
+            Pressure.of(world).flanks[man.id] = Flank(Avoid(Vec2(20.0, 50.0), 0.0), Vec2(10.0, 50.0), ticks = before)
+            world.run(1)
+            assertEquals(man.pos, world.goalOf(man), "He is there")
+            assertEquals(after, world.plan().ticks)
+        }
+    }
+
+    /** The soldier runs in a circle and holds his fire. */
+    @Test
+    fun `Flank · a rusher fires at least once in 30 seconds at a soldier who only keeps moving`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        val man = world.foes[0]
+        var last = 0L
+        repeat(3600) {
+            val way = forward(it * PI / 90)
+            rules.step(world, Input(mx = way.x, my = way.y, stance = Stance.STAND, holdFire = true))
+            if (world.events.any { event -> event is Event.Shot && event.who == man.id }) last = world.tick
+            assertTrue(world.tick - last <= 900, "No shot since tick $last")
+        }
     }
 
     @Test
@@ -360,11 +456,28 @@ class FlankerTest {
     }
 
     @Test
+    fun `Flank · a soldier who rocks to and fro behind his sandbags does not keep him running`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        var ran = 0
+        repeat(1800) { tick ->
+            // Each time he goes 3 metres, more than the step that nobody minds.
+            world.soldier.pos = Vec2(if (tick / 45 % 2 == 0) 48.5 else 51.5, 50.0)
+            world.run(1)
+            if (Pressure.of(world).flanks.values.any { it.runs }) ran++
+        }
+        assertTrue(ran < 450, "He runs for $ran of 1800 ticks")
+    }
+
+    @Test
     fun `Flank · which change makes a plan useless`() {
         val front = Avoid(place, 0.0)
         fun turned(degrees: Int) = Avoid(place, degrees * PI / 180)
         val running = Flank(front, Vec2(60.0, 50.0))
-        assertEquals(listOf(true, false), listOf(51.9, 52.1).map { running.suits(Avoid(Vec2(it, 50.0), 0.0)) })
+        fun suits(x: Double, y: Double) = running.suits(Avoid(Vec2(x, y), 0.0))
+        assertEquals(listOf(true, false), listOf(54.9, 55.1).map { suits(it, 50.0) }, "The soldier comes too near to his place")
+        assertEquals(listOf(true, false), listOf(45.1, 44.9).map { suits(it, 50.0) }, "It is too far away")
+        assertEquals(listOf(true, false), listOf(55.5, 56.0).map { suits(50.0, it) }, "It lies in the front")
+        assertTrue(running.copy(goal = Vec2(50.0, 53.0)).suits(Avoid(Vec2(50.0, 51.0), 0.0)), "A step changes nothing, however near he is")
         assertTrue(running.suits(turned(180)), "On his way he does not care where the soldier looks")
         assertTrue(running.copy(runs = false).suits(turned(90)), "He is there already")
         assertEquals(listOf(false, true, true, false), listOf(-16, -14, 14, 16).map { Flank(front, null).suits(turned(it)) }, "Who fights from the front looks again")

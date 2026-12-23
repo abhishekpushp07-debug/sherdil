@@ -1,6 +1,7 @@
 package app.sherdil.firstnight
 
 import app.sherdil.rules.REACH
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -32,6 +33,8 @@ data class NightView(
     val flareTicks: Int,
     /** The armed men in that light, for the map. */
     val shown: List<Long>,
+    /** Who is sent to burn the hut, or does it now. Each of them carries what he needs for it. */
+    val burners: List<Long>,
     val goals: Goals,
 )
 
@@ -44,10 +47,10 @@ data class Goals(val lowestHealth: Double, val cacheFound: Boolean, val coverKil
 fun World.nightView(): NightView {
     val night = Night.of(this)
     val step = night.step
-    val target = night.target(this)
+    val (target, word) = night.advice(this)
     return NightView(
         step = step,
-        word = if (night.sentTo(this) != null) Word.TRENCH else step?.word,
+        word = word,
         target = target,
         metres = target?.let { distance(soldier.pos, it) },
         secondsLeft = when (step) {
@@ -62,6 +65,7 @@ fun World.nightView(): NightView {
         progress = night.holding?.let { night.holdNeeded(this, it) }?.let { night.heldTicks.toDouble() / it } ?: 0.0,
         flareTicks = night.flareTicks(this),
         shown = shownByFlare(this),
+        burners = night.sentToBurn(this),
         goals = Goals(soldier.lowestHp, night.cacheFound, night.coverKills),
     )
 }
@@ -71,14 +75,27 @@ internal fun World.ticksLeft(since: Long?, length: Int) = max(0, checkNotNull(si
 
 private fun World.secondsLeft(since: Long?, seconds: Int) = (ticksLeft(since, ticks(seconds)) + ticks(1) - 1) / ticks(1)
 
-private fun Night.target(world: World): Vec2? {
-    return when (step) {
-        reach -> reach.at
-        plant, defend -> sentTo(world) ?: openSpot(world)
-        collect -> radioAt
-        mark -> if (floor == Floor.ROOF) mark.at else defend.hut.foot
-        else -> null
+private val Shape.Box.middle get() = Vec2(x + w / 2, y + h / 2)
+
+/**
+ * Where the marker leads and what the text says. They are chosen together, so they never tell him two things.
+ * Only a hut that burns calls him out of the trench or away from a mark. Men who come for it are a warning and no more.
+ */
+private fun Night.advice(world: World): Pair<Vec2?, Word?> = when (step) {
+    reach -> reach.at to reach.word
+    plant -> openSpot(world) to if (world.soldier.devices == 0) Word.NO_DEVICE else plant.word
+    defend -> when {
+        burningAt != null -> burningAt to Word.HUT_BURNS
+        sentTo(world) != null -> defend.trench?.middle to Word.TRENCH
+        warnedAt != null -> openSpot(world) to Word.HUT_THREAT
+        ready -> null to defend.word
+        world.soldier.devices == 0 -> openSpot(world) to Word.NO_DEVICE
+        world.secondsLeft(pressure, defend.seconds) > 0 -> openSpot(world) to Word.OPEN_SPOT
+        else -> openSpot(world) to Word.CLOCK_WAITS
     }
+    collect -> radioAt to collect.word
+    mark -> (if (floor == Floor.ROOF) mark.at else defend.hut.foot) to mark.word
+    else -> null to null
 }
 
 /** Where the next device goes. When he carries none he must fetch one first. None is ever lost, so there is always one to fetch. */

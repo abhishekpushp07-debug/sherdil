@@ -1,0 +1,145 @@
+diff --git a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/NightBreakerTest.kt b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/NightBreakerTest.kt
+new file mode 100644
+index 000000000..7b64571a6
+--- /dev/null
++++ b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/NightBreakerTest.kt
+@@ -0,0 +1,97 @@
++package app.sherdil.firstnight
++
++import app.sherdil.ai.n026.Tied
++import app.sherdil.firstnight.loss.best
++import app.sherdil.rules.Difficulty
++import app.sherdil.rules.Input
++import app.sherdil.rules.Options
++import app.sherdil.rules.Rules
++import app.sherdil.rules.Stage
++import app.sherdil.rules.Status
++import app.sherdil.rules.fingerprint
++import app.sherdil.save.Capture
++import app.sherdil.save.Mode
++import app.sherdil.save.Reading
++import app.sherdil.save.StepSaves
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertIs
++import kotlin.test.assertNotNull
++import kotlin.test.assertNull
++
++class NightBreakerTest {
++    private fun saves(attempt: Attempt) = StepSaves(FirstNight.records, Mode.CAMPAIGN, attempt = 5, FirstNight.stepOf(attempt.world))
++
++    private fun Attempt.lose() {
++        world.soldier.hp = 0.0
++        step(Input())
++        assertEquals(Status.LOST, world.status)
++    }
++
++    @Test
++    fun `Night save · every retry is saved under the step he goes back to, and the next tick saves nothing more`() {
++        val attempt = FirstNight.attempt(seed = 1)
++        val saves = saves(attempt)
++        val player = Shelf(attempt)
++        while (FirstNight.stepOf(attempt.world) < 3) {
++            player.step()
++            saves.afterTick(attempt.world, FirstNight.stepOf(attempt.world), attempt.sitting)
++        }
++        repeat(2) {
++            attempt.lose()
++            val save = FirstNight.records.write(assertIs<Capture>(FirstNight.retry(attempt, saves)))
++            assertEquals(3, assertIs<Reading.Opened>(FirstNight.records.read(save)).header.step)
++            attempt.step(Input())
++            assertNull(saves.afterTick(attempt.world, FirstNight.stepOf(attempt.world), attempt.sitting))
++        }
++    }
++
++    @Test
++    fun `Night save · every retry forgets the finger that was down, not only the first`() {
++        val attempt = FirstNight.attempt(seed = 1)
++        val player = Shelf(attempt)
++        while (FirstNight.stepOf(attempt.world) < 2) attempt.step(player.input().copy(take = 303))
++        for (losses in 1..3) {
++            attempt.lose()
++            attempt.retry()
++            val here = FirstNight.resume(attempt.world.copy(), attempt.sitting.copy(), SaveSlot.CAMPAIGN)
++            here.step(Input(take = 304))
++            attempt.step(Input(take = 304))
++            assertEquals(here.world.fingerprint(), attempt.world.fingerprint(), "Retry $losses")
++        }
++    }
++
++    @Test
++    fun `Night save · after a win there is nothing to retry and nothing to save`() {
++        val attempt = Attempt(FirstNight.mission, Rules.BASE.with(Stage.OBJECTIVES) { if (it.tick == 3L) it.status = Status.WON }, seed = 1)
++        val opened = StepSaves(FirstNight.records, Mode.CAMPAIGN, assertIs<Reading.Opened>(FirstNight.records.read(save(attempt))).header)
++        repeat(5) { attempt.step(Input()) }
++        assertEquals(Status.WON, attempt.world.status)
++        assertNull(FirstNight.retry(attempt, opened))
++    }
++
++    /** A save of the night after its first tick, because a night that has not begun is not saved. */
++    private fun save(attempt: Attempt) = FirstNight.records.write(assertIs<Capture>(attempt.step(Input()).let { StepSaves(FirstNight.records, Mode.CAMPAIGN, 5, step = 0).afterTick(attempt.world, 1, attempt.sitting) }))
++
++    @Test
++    fun `Night save · a save says which rules it was made with`() {
++        val opened = assertIs<Reading.Opened>(FirstNight.records.read(save(FirstNight.attempt(seed = 1))))
++        assertEquals(FirstNight.REVISION, opened.header.rules)
++    }
++
++    @Test
++    fun `Pay · a win on every level asks for its pay, and a deed counts only once he has won`() {
++        val rules = Rules.BASE.with(Stage.OBJECTIVES) {
++            if (it.tick == 1L) it.events += Tied(101)
++            if (it.tick == 5L) it.status = Status.WON
++        }
++        for (level in Difficulty.entries) {
++            val attempt = Attempt(FirstNight.mission, rules, seed = 1, Options(level))
++            repeat(3) { attempt.step(Input()) }
++            assertEquals(emptyList(), attempt.deeds)
++            repeat(5) { attempt.step(Input()) }
++            assertEquals(1, attempt.deeds.size)
++            assertEquals(level, assertNotNull(attempt.best(), "$level").level)
++        }
++    }
++}
+diff --git a/native/firstnight/n045/src/test/kotlin/app/sherdil/firstnight/pacing/TrialBreakerTest.kt b/native/firstnight/n045/src/test/kotlin/app/sherdil/firstnight/pacing/TrialBreakerTest.kt
+new file mode 100644
+index 000000000..949430038
+--- /dev/null
++++ b/native/firstnight/n045/src/test/kotlin/app/sherdil/firstnight/pacing/TrialBreakerTest.kt
+@@ -0,0 +1,36 @@
++package app.sherdil.firstnight.pacing
++
++import app.sherdil.firstnight.FirstNight
++import app.sherdil.firstnight.Mission
++import app.sherdil.firstnight.Step
++import app.sherdil.rules.FoeKind
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++class TrialBreakerTest {
++    private val night = FirstNight.mission
++
++    @Test
++    fun `Trial · a night that cannot be played is refused with the reason why`() {
++        // The attack loses its fence. The two lists name the same fault.
++        val broken = night.copy(steps = night.steps.map { if (it is Step.Defend) it.copy(fence = 9999) else it })
++        assertTrue(broken.problems().isNotEmpty())
++        assertEquals(broken.problems(), night.trialProblems(broken).take(broken.problems().size))
++    }
++
++    @Test
++    fun `Trial · another map is refused by its name alone`() {
++        val other: Mission = night.copy(scenario = night.scenario.copy(id = "other"))
++        assertEquals(1, night.trialProblems(other).size)
++    }
++
++    @Test
++    fun `Trial · a night without a single runner is refused`() {
++        val none = night.copy(steps = night.steps.map { step ->
++            if (step is Step.Defend) step.copy(probes = step.probes.map { probe -> probe.copy(men = probe.men.filter { it.kind != FoeKind.DHAAVA }) }) else step
++        })
++        assertEquals(0, none.roster.count { it.kind == FoeKind.DHAAVA })
++        assertTrue(night.trialProblems(none).any { it.startsWith("${FoeKind.DHAAVA.id}: 0") })
++    }
++}

@@ -1,6 +1,7 @@
 package app.sherdil.firstnight
 
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
@@ -63,6 +64,13 @@ object Yard {
 
     /** A new run. The change prepares the case, for example by placing him somewhere. */
     fun world(change: World.(Night) -> Unit = {}) = mission.start(seed = 7).also { it.change(Night.of(it)) }
+
+    /** A man of the second group stands at his entry. As long as he does, somebody still attacks, but too far away to warn of. */
+    fun World.addAttacker() {
+        val man = PROBES[1].men[0]
+        foes += Foe(man.id, man.kind, man.pos, man.kind.hp, man.routine)
+        Night.of(this).givenOrders[man.id] = man.pos
+    }
 
     /** Plays this many ticks with the same controls. */
     fun World.play(ticks: Int = 1, input: Input = Input()) = repeat(ticks) { rules.step(this, input) }

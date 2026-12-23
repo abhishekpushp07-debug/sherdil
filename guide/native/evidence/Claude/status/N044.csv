@@ -1,8 +1,8 @@
 pocket,state,commit,waits_for
-N044.01,proved,80879dbe,
+N044.01,proved,bcaa210f,
 N044.02,proved,80879dbe,
-N044.03,built,80879dbe,
-N044.04,proved,80879dbe,
+N044.03,proved,bcaa210f,
+N044.04,proved,bcaa210f,
 N044.05,proved,80879dbe,
 N044.06,proved,ac2c0e69,
 N044.07,proved,e1c137c8,
@@ -25,7 +25,7 @@ N044.23,proved,63605914,
 N044.24,built,536516a7,the breaker
 N044.25,waits,9ec68cca,a phone
 N044.26,waits,,a player
-N044.27,built,64ad5c31,
+N044.27,proved,bcaa210f,
 N044.28,open,42dc7bf8,the new attack map of N039
 N044.29,waits,9ec68cca,a phone
 N044.30,waits,,a player and a phone

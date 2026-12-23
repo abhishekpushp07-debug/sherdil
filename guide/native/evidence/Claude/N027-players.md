@@ -130,6 +130,17 @@ Again with newer rules, 10 seeds (`--tests '*StrongRun'`):
 
 **The wins from the berm do not show that Sherdil is fair.** With the rules of bacb0f98, 40 seeds, v13 won 21 of 40 there and lost no health at all in 80 fights: the men see 45 m and he fires to 80 m. The players who start at the sandbags, v10 and v14, won 15 of 40 each, died 6 times and timed out 19 times. They are the better measure.
 
+**With a person's reaction.** Until ee1d02ba he answered every warning after 7 ticks, 0.23 s. Now he takes 0.35 to 0.7 s, anew each time. The same rules, 0198a683, no armour, seeds 1 to 10, `--tests '*StrongRun'`, won of 10 and health lost:
+
+| Player | Rangroot | Jawan | Commando | Sherdil |
+|---|---|---|---|---|
+| v10, 7 ticks | 7, 56.7 | 3, 84.1 | 1, 91.8 | 3, 84.3 |
+| v10, like a person | 5, 73.6 | 2, 80.0 | 0, 100.0 | 2, 86.8 |
+| v14, 7 ticks | 9, 66.4 | 1, 91.6 | 0, 100.0 | 2, 86.8 |
+| v14, like a person | 5, 69.7 | 3, 75.3 | 0, 100.0 | 2, 86.8 |
+
+v2 and v13 at the berm win all 10 on every level without losing health, before and after. At the sandbags v10 falls from 14 to 9 wins of 40 and v14 from 12 to 10. Ten seeds a level are too few to call that a real loss. Every older row above has the reaction of 7 ticks.
+
 # What is cover worth?
 
 At acb86ed8, 60 seeds, level 2 armour, the player in the open won 45, 7, 0, 0 and the one who stays in cover 44, 5, 0, 0. So the open was not really better; ten seeds were too few. Cover gained him nothing because this simple player ducks 1.5 s after every hit: he fired 1.60 rounds a second against 2.93, and lived twice as long under half the hit chance. Without that duck he won 53, 21 and 1 on Rangroot, Jawan and Sherdil. No rule change is suggested.
@@ -207,7 +218,8 @@ Goal of the lead (decision 78) for the simple player: Rangroot 70 percent or mor
 | 5 | 4 after 30 s | 96 | 38 | 10 | 5 |
 
 - One man more at the start costs more than two men who come later. A single late man costs nothing.
-- The fight in bold was picked from eleven variants (1 more after 15 s and 2 more after 45 s are like their neighbours, and the eleventh is below), so it was played again on two fresh sets of 120 seeds: 98, 44, 22, 11 and 98, 53, 21, 13.
+- The three late men are the same on every level. Only the men at the start are scaled.
+- The fight in bold was picked after thirteen trials: the eight rows, 1 more after 15 s and 2 more after 45 s (like their neighbours), the limit below in two fights, and the bandage. So it was played again on fresh sets of 120 seeds: 98, 44, 22, 11 and 98, 53, 21, 13. The reviewer's two sets at b89ef498 gave 100, 61, 24, 15 and 98, 62, 23, 13. So Jawan lies between 44 and 62.
 - **Tried and dropped:** a limit on how many men may be up to fire at once. In the old fight nobody is up for 75 to 80 percent of the time in which someone fights him, one man for about 20, and more than one for 3. Only one at a time gives Jawan 39 instead of 33, and 62 instead of 53 with five men. It is not worth a new rule.
 - **A bandage does not help this player.** With two bandages, used under 60 health after two seconds without a hit and with nobody in sight, he wins 86, 28, 10, 3 in the old fight, because he stands in the open meanwhile.
 
@@ -243,3 +255,27 @@ Two trials with this player at 0ce166c6, wins of 100. Neither is in the game.
 | A duck shorter than 2 s keeps half of the settled aim on the same man | 71 | 39 | 7 | 1 |
 
 The shot rule costs him wins on every level. Half of the aim gives nothing that chance could not. Whoever ducks only to reload changes by 3 wins at most in both trials.
+
+**Whose warnings he heeds matters more than how fast he is.** Until now this player ducked at every warning on the map, also from men behind a wall and while he was down already, which kept him down. `CoverRun` now shows him both ways. The same rules, with N012's shot rule and without decisions 80 and 82, wins of 100.
+
+| Level | Heeds men he sees, `CoverRun` | Ducks only to reload, `CoverRun` | Trial player who heeds men he sees, seeds 1 to 100 | The same on seeds 1001 to 1100 | Ducks only to reload on those |
+|---|---|---|---|---|---|
+| Rangroot | 92 | 91 | 92 | 89 | 88 |
+| Jawan | 58 | 58 | 67 | 57 | 45 |
+| Commando | 24 | 15 | 33 | 23 | 11 |
+| Sherdil | 2 | 3 | 4 | 5 | 2 |
+
+So heeding the warnings one sees is as good as ducking only to reload, and better on Commando in all three rows. The trial player has the same habits with small differences in when he looks and rises, so differences of about nine wins mean little here. In `CoverRun` he is down 14, 19, 25 and 42 percent of the time, and 3, 5, 0 and 0 fights have no end. Without the shot rule the trial player wins 88, 67, 29 and 4 on the fresh seeds. What a person notices lies between the two players: the HUD is meant to mark men outside the picture too (N029.25, N029.27).
+
+**The player `ducks` of M05** (WATCH-nights, round 3) heeds only men he sees, but also ducks at every round fired, rises soon after the last one and reacts in 0.2 to 1.0 s. With his habits and our reaction he wins 76, 34, 7 and 1 at our sandbags. So the 20, 19 and 17 of 20 in the trench come from the place and from the task, which is to hold it, and not from better ducking.
+
+**On the newest shared state** (sherdil-next 6d3c7301 with N027, still without decisions 80 and 82) every fight is harder. Wins of 100, `CoverRun`, seeds 1 to 100:
+
+| Player | Rangroot | Jawan | Commando | Sherdil |
+|---|---|---|---|---|
+| Heeds the warnings he sees | 82 | 41 | 17 | 1 |
+| Heeds every warning on the map | 76 | 35 | 13 | 0 |
+| Ducks only to reload | 82 | 38 | 4 | 1 |
+| Ducks 1.5 s after a hit | 69 | 24 | 3 | 0 |
+
+On Jawan 13 fights of the first player have no end, and he is down 16, 22, 32 and 49 percent of the time. The ladder gives 112, 43, 7 and 5 of 120, which is below its goal on Commando and Sherdil. It is not touched until both decisions are in.

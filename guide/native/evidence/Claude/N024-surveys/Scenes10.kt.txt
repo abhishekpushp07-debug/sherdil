@@ -1,0 +1,62 @@
+package app.sherdil.ai.pressure
+
+import app.sherdil.ai.fight.*
+import app.sherdil.ai.minds.*
+import app.sherdil.ai.senses.*
+import app.sherdil.rules.*
+import kotlin.math.*
+
+/** The scenes of the surveys. At night the men start about 40 m away under lamps and see 22.5 m into the dark. */
+internal object Scenes10 {
+    val DIR = System.getenv("SURVEY_OUT") ?: "/tmp/claude-0/s/797148424893/scratchpad/breaker-private/r12"
+    val front = listOf(Vec2(50.0, 64.0), Vec2(43.0, 62.0), Vec2(57.0, 63.0), Vec2(50.0, 67.0))
+    val around = listOf(Vec2(50.0, 64.0), Vec2(27.0, 44.0), Vec2(72.0, 37.0), Vec2(48.0, 17.0))
+    val farFront = listOf(Vec2(50.0, 80.0), Vec2(43.0, 78.0), Vec2(57.0, 79.0), Vec2(50.0, 83.0))
+    val farAround = listOf(Vec2(50.0, 80.0), Vec2(6.0, 44.0), Vec2(84.0, 37.0), Vec2(48.0, 2.0))
+    val crews = mapOf(
+        "rifles" to List(4) { FoeKind.BANDOOKCHI }, "rushers" to List(4) { FoeKind.DHAAVA }, "grenadiers" to List(4) { FoeKind.GOLABAAZ },
+        "mixed" to listOf(FoeKind.BANDOOKCHI, FoeKind.DHAAVA, FoeKind.GOLABAAZ, FoeKind.MACHINEGUN))
+    val covers = listOf(CoverKind.SANDBAG_WALL, CoverKind.CRATE, CoverKind.STONE_WALL_HIGH)
+    private val rocks = listOf(49.0 to 60.0, 41.0 to 57.0, 58.0 to 58.0, 45.0 to 70.0, 54.0 to 71.0, 36.0 to 66.0, 64.0 to 67.0, 49.0 to 77.0, 39.0 to 76.0, 60.0 to 76.0)
+
+    /** bare: one piece of 10 m. rocks: the same with rocks. walls: four pieces of 4 m in a row, with rocks. */
+    fun world(night: Boolean, land: String, side: String, kinds: List<FoeKind>, kind: CoverKind, men: Int, seed: Long): World {
+        val places = if (night) (if (side == "front") farFront else farAround) else if (side == "front") front else around
+        val own = if (land == "long") listOf(Shape.Box(30.0, 40.7, 40.0, 0.6)) else if (land == "walls") listOf(33.0, 43.0, 53.0, 63.0).map { Shape.Box(it, 40.7, 4.0, 0.6) } else listOf(Shape.Box(45.0, 40.7, 10.0, 0.6))
+        return Scenario("s10", Size(100.0, 100.0), Vec2(if (land == "walls" || land == "long") 45.0 else 43.5, 40.0),
+            cover = own.map { ScenarioCover(kind, it) } + if (land != "bare") rocks.map { (x, y) -> ScenarioCover(CoverKind.ROCK, Shape.Box(x, y, 2.0, 1.0)) } else emptyList(),
+            foes = (0 until men).map { ScenarioFoe(10L + it, kinds[it], places[it]) },
+            weather = if (night) Weather.NIGHT else Weather.CLEAR, lamps = if (night) places.take(men) else emptyList(),
+        ).world(seed).also { w -> if (side == "around" || night) for (f in w.foes) f.heading = headingOf(Vec2(45.0, 40.0) - f.pos) }
+    }
+
+    private fun walk(t: Long) = if (t in 40..59) 1.0 else 0.0
+    fun stands(): Pilot = careful { Input(mx = walk(it.tick)) }
+    fun peeks(): Pilot = careful { Input(mx = walk(it.tick), aad = it.tick >= 60 && it.tick % 90 < 60) }
+
+    /**
+     * He fires for 1.5 s from his first round, then holds his fire and hides for 4 s. The mover uses that time to run 10 m to
+     * the next of the four pieces; the other one stays where he is. Nothing else differs.
+     */
+    fun shootAndHide(moves: Boolean, hide: Int = 120, way: String = "runs"): Pilot {
+        val spots = listOf(35.0, 45.0, 55.0, 65.0)
+        var at = 1; var step = 1; var fired: Long? = null; var hides: Long? = null; var goal = spots[1]; var runs = false
+        val base: Pilot = { w ->
+            val now = w.tick
+            if (hides == null && w.events.any { it is Event.Shot && it.who == 0L } && fired == null) fired = now
+            if (hides == null && fired != null && now - fired!! >= 45) {
+                hides = now
+                if (moves) { if (at + step !in spots.indices) step = -step; at += step; goal = spots[at] }
+            }
+            if (hides != null && now - hides!! >= hide) { hides = null; fired = null }
+            val rest = Vec2(goal, 40.0) - w.soldier.pos
+            runs = moves && (rest.length > 0.6)
+            if (runs && way == "creeps") (if (hides != null) Input(mx = sign(rest.x), aad = true, holdFire = true) else Input())
+            else if (runs) (rest * (1 / rest.length)).let { Input(mx = it.x, my = it.y, stance = Stance.STAND, sprint = way == "sprints", holdFire = true) }
+            else if (hides != null) Input(aad = true, holdFire = true) else Input()
+        }
+        val safe = careful(base)
+        // Near rounds do not make the mover lie down half way.
+        return { w -> safe(w).let { if (runs && way != "creeps" && it.aad) it.copy(aad = false) else it } }
+    }
+}

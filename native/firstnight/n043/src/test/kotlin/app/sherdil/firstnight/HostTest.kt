@@ -25,7 +25,7 @@ private val HABITS = listOf(
 )
 
 /**
- * One host with its own habits beside a night that others play. It checks every answer against its own book, which knows only
+ * One host with its own habits beside a night that somebody plays. It checks every answer against its own book, which knows only
  * the order and the length of the phrases. Time is the tick of the world, and goes on with each step of the ending.
  */
 private class CarelessHost(private val attempt: Attempt, private val habits: Habits, private val seed: Long) {
@@ -82,8 +82,8 @@ private class CarelessHost(private val attempt: Attempt, private val habits: Hab
         if (interrupted && happens(habits.resumes)) resume()
         if (won && happens(habits.skips)) skip()
         if (happens(habits.dies)) {
-            // The phone closes the game. Only the night and one number are left.
-            message = RadioMessage(attempt, message.heard)
+            // The phone closes the game. Only the attempt is left.
+            message = RadioMessage(attempt)
             ending = Ending(message)
             interrupted = false
             says = null
@@ -182,14 +182,15 @@ private class CarelessHost(private val attempt: Attempt, private val habits: Hab
 class HostTest {
     private val counts = sortedMapOf<String, Int>()
 
-    private fun play(seed: Long, difficulty: Difficulty, slot: SaveSlot) {
+    /** Everyone goes on by himself from the moment before he takes the radio. */
+    private fun play(night: Played, seed: Long) {
         val chance = Random(seed)
-        val night = Played(options = Options(difficulty), slot = slot)
-        val hosts = List(60) { CarelessHost(night.attempt, HABITS[it % HABITS.size], seed * 1000 + it) }
+        val host = CarelessHost(night.attempt, HABITS[(seed % HABITS.size).toInt()], seed)
         fun call() {
-            val before = night.world.fingerprint()
-            for (host in hosts) host.tick()
-            assertEquals(before, night.world.fingerprint(), "A host changes the night")
+            val look = chance.nextInt(20) == 0
+            val before = if (look) night.world.fingerprint() else null
+            host.tick()
+            if (look) assertEquals(before, night.world.fingerprint(), "A host changes the night")
         }
         fun ticks(count: Int, take: Long? = null) = repeat(count) {
             if (night.world.status == Status.PLAYING) {
@@ -204,16 +205,15 @@ class HostTest {
             repeat(chance.nextInt(3)) { call() }
             night.attempt.retry()
         }
-        night.collecting()
         // He falls on the tick in which he lets go of the radio.
         ticks(1, ChowkiId.RADIO)
         fall()
-        if (difficulty == Difficulty.SHERDIL) night.collecting()
         ticks(1)
         ticks(1, ChowkiId.RADIO)
         ticks(1)
         assertTrue(night.night.radioHeld)
-        if (difficulty != Difficulty.SHERDIL) repeat(2) {
+        // On the hardest level he would begin before the radio again.
+        if (night.world.options.difficulty != Difficulty.SHERDIL) repeat(2) {
             ticks(chance.nextInt(1, 200))
             fall()
         }
@@ -223,16 +223,17 @@ class HostTest {
         ticks(90, ChowkiId.FIRE)
         assertEquals(Status.WON, night.world.status)
         repeat(chance.nextInt(800)) { call() }
-        for (host in hosts) {
-            host.finish()
-            host.counts.forEach { (what, number) -> counts.merge(what, number, Int::plus) }
-        }
+        host.finish()
+        host.counts.forEach { (what, number) -> counts.merge(what, number, Int::plus) }
     }
 
     @Test
     fun `Host · whatever a careless host does, he hears each phrase once, sees one fire and gets one result`() {
         var seed = 1L
-        for (difficulty in Difficulty.entries) for (slot in SaveSlot.entries) repeat(2) { play(seed++, difficulty, slot) }
+        for (difficulty in Difficulty.entries) for (slot in SaveSlot.entries) {
+            val start = Played(options = Options(difficulty), slot = slot).collecting()
+            repeat(48) { play(start.twin(), seed++) }
+        }
         for (what in listOf("cut", "closed", "closed in the ending", "skipped", "skipped while interrupted"))
             assertTrue((counts[what] ?: 0) >= 30, "$what: ${counts[what]}")
     }

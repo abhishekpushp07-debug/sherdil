@@ -1,0 +1,51 @@
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/foe/Fall.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Fall.kt
+@@ -56,6 +56,7 @@
+ /** An ankle this close to its place is there. */
+ private const val REACHED = 0.002
+ private val STEPS = doubleArrayOf(0.04, 0.08, 0.12, 0.16, 0.20, 0.24)
++private val P = System.getProperty("p").split(",").map { it.toDouble() }
+ private val SIGNS = doubleArrayOf(1.0, -1.0)
+ /** So far an ankle trails behind its hip, for every metre that it is lower. */
+ private const val TRAILS = 0.35
+@@ -168,12 +169,12 @@
+ 
+     private fun choose(): Way {
+         val side = if (rng.next() < 0.5) 1.0 else -1.0
+-        val spine = Vec3(side, 0.0, -0.25 + 0.3 * rng.next()).unit()
++        val spine = Vec3(side, 0.0, P[0] + P[1] * rng.next()).unit()
+         // Far enough from the nearer boot for that knee to fold.
+         val near = if (side > 0) rests.maxOf { it.x } else rests.minOf { it.x }
+         val hips = from()
+-        val at = Vec3(near + side * (0.50 + 0.05 * rng.next()), 0.0, (rests[0].z + rests[1].z) / 2 + 0.18 + 0.08 * rng.next())
+-        return Way(Vec3(at.x - hips.x, 0.0, at.z - hips.z), spine, side * (80 + 10 * rng.next()))
++        val at = Vec3(near + side * (P[2] + 0.06 * rng.next()), 0.0, (rests[0].z + rests[1].z) / 2 + 0.18 + 0.08 * rng.next())
++        return Way(Vec3(at.x - hips.x, 0.0, at.z - hips.z), spine, side * (P[3] + P[4] * rng.next()))
+     }
+ 
+     /** The ground in model space. */
+@@ -392,7 +393,9 @@
+         private val shin = from.frame(shin(side))
+         private val boot = from.frame(foot(side))
+         private val ball = balls[side.ordinal]
+-        private val rest = rests[side.ordinal]
++        /** Once his hips are down his legs open, each as far as it likes, and the boot slides along. */
++        private val slides = if (lay) Vec3.ZERO else -way.spine * (P[5] + P[6] * rng.next())
++        private val rest = rests[side.ordinal] + slides
+         private val under = normal(rest)
+ 
+         /** A boot that was in the air, or not flat on the ground, comes down from there. */
+@@ -498,11 +501,11 @@
+             pose[toe(side)] = slerp(from[toe(side)] * turnX(heel), end[toe(side)], roll)
+             pose.clamp(toe(side))
+             val drawn = smooth(0.05, hipsDown, t)
+-            val far = (rest - ball).let { sqrt(it.x * it.x + it.z * it.z) }
++            val far = (rest - slides - ball).let { sqrt(it.x * it.x + it.z * it.z) }
+             val up = min(0.06, far * 0.3) * 4 * drawn * (1 - drawn) + CLEAR * sin(PI * roll)
+             // The knee on the side he falls to swings out of the way of the other.
+             val out = if (way.spine.x * side.sign > 0) way.spine * (sin(PI * swing) * 0.7) else Vec3.ZERO
+-            put(pose, turn, mix(pole, restPole, swing) + out, mix(ball, rest - carried(hipsDown) * free, drawn) + carried(t) * free, Vec3.UP * up + lifted * (1 - smooth(0.0, 0.25, t)))
++            put(pose, turn, mix(pole, restPole, swing) + out, mix(ball, rest - slides - carried(hipsDown) * free, drawn) + carried(t) * free + slides * smooth(hipsDown - 0.15, seconds, t), Vec3.UP * up + lifted * (1 - smooth(0.0, 0.25, t)))
+         }
+     }
+ 

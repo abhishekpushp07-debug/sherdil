@@ -1,0 +1,22 @@
+package app.sherdil.watch
+import app.sherdil.actors.cues.Cues
+import app.sherdil.actors.hold.*
+import app.sherdil.actors.rig.*
+import java.io.File
+import kotlin.math.*
+import kotlin.test.Test
+class WallTest2 {
+    @Test fun near() { File(System.getenv("PROBE_OUT")).printWriter().use { out ->
+        for (name in listOf("shuffle", "shuffle-lmg", "shuffle-sniper", "shuffle-turn")) {
+            val take = TAKES.getValue(name)(); val w = take.world; val cues = Cues(); val man = Man(w.soldier.id)
+            while (w.tick < 230) {
+                take.step(); cues.observe(w); man.observe(w, cues); man.items(w)
+                val (pose, place, gun) = man.drawn!!; val s = solve(pose, place); val so = SOCKETS.getValue(w.soldier.gun!!.weapon)
+                val mu = gun * so.muzzle; val butt = gun.at
+                fun line(p: Vec3, a: Vec3, b: Vec3): Double { val u = b - a; val t = (((p - a) dot u) / (u dot u)).coerceIn(0.0, 1.0); return (p - (a + u * t)).length }
+                fun segs(a: Vec3, b: Vec3, c: Vec3, d: Vec3) = (0..20).minOf { line(a + (b - a) * (it / 20.0), c, d) }
+                val head = s[Bone.HEAD]; val skull = head.at + head.turn * Vec3(0.0, 0.09, -0.02)
+                out.println("%s,%d,skull %.1f,neck %.1f,trunk %.1f,upperarmL %.1f,thighR %.1f,thighL %.1f".format(name, w.tick, line(skull, butt, mu) * 100, segs(s[Bone.NECK].at, head.at, butt, mu) * 100, segs(s[Bone.PELVIS].at, s[Bone.CHEST].at, butt, mu) * 100, segs(s[Bone.UPPER_ARM_L].at, s[Bone.FOREARM_L].at, butt, mu) * 100, segs(s[Bone.THIGH_R].at, s[Bone.SHIN_R].at, butt, mu) * 100, segs(s[Bone.THIGH_L].at, s[Bone.SHIN_L].at, butt, mu) * 100))
+            }
+        } } }
+}

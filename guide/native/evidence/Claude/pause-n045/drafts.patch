@@ -1,0 +1,241 @@
+Drafts of N045.14, .15, .16 (RoutesTest) and .17 to .20 (RecoveryTest). They were never compiled or run.
+Missing: compile and repair both; replace the probe in RecoveryTest by the four cases (30 against 29 health, 10 s, warnings on their ticks, the two harder levels). The rule itself exists: ease() in n027 Pace.kt.
+
+--- /dev/null
++++ b/native/firstnight/n045/src/test/kotlin/app/sherdil/firstnight/pacing/RoutesTest.kt
+@@ -0,0 +1,175 @@
++package app.sherdil.firstnight.pacing
++
++import app.sherdil.firstnight.Attempt
++import app.sherdil.firstnight.DEVICE
++import app.sherdil.firstnight.FirstNight
++import app.sherdil.firstnight.Night
++import app.sherdil.firstnight.Plan
++import app.sherdil.firstnight.Player
++import app.sherdil.firstnight.Shelf
++import app.sherdil.firstnight.SpotState
++import app.sherdil.firstnight.Step
++import app.sherdil.firstnight.fetch
++import app.sherdil.firstnight.finish
++import app.sherdil.firstnight.go
++import app.sherdil.firstnight.work
++import app.sherdil.rules.Event
++import app.sherdil.rules.FoeKind
++import app.sherdil.rules.Input
++import app.sherdil.rules.Options
++import app.sherdil.rules.Reserve
++import app.sherdil.rules.SUPPRESSOR
++import app.sherdil.rules.Slot
++import app.sherdil.rules.Status
++import app.sherdil.rules.Vec2
++import app.sherdil.rules.World
++import app.sherdil.rules.addToBag
++import app.sherdil.rules.distance
++import app.sherdil.rules.packCapacity
++import app.sherdil.rules.plus
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import kotlin.test.assertTrue
++
++private val night = FirstNight.mission
++private fun thing(id: String) = night.scenario.items.first { it.itemId == id }
++private val devices = night.scenario.items.filter { it.itemId == DEVICE }
++private val spots = night.steps.filterIsInstance<Step.Plant>().single().spots
++private val World.placed get() = Night.of(this).spots
++
++/** Plays with ordinary controls. He cannot fall, so nothing here depends on who wins. */
++private fun Attempt.walk(plan: Plan, each: World.() -> Unit = {}) = apply {
++    val me = Player(this)
++    for (input in sequence { plan(me) }) {
++        world.soldier.hp = 100.0
++        step(input)
++        world.each()
++        if (world.status != Status.PLAYING) break
++    }
++}
++
++/** Until this step has begun, by the careful player. */
++private fun begun(step: Int, seed: Long = 1) = FirstNight.attempt(seed, Options()).also { attempt ->
++    val player = Shelf(attempt)
++    while (player.playing && FirstNight.stepOf(attempt.world) < step) player.step()
++    assertEquals(step, FirstNight.stepOf(attempt.world))
++}
++
++private fun World.fires() = soldier.let { man -> Slot.entries.mapNotNull { man[it] }.any { gun -> gun.rounds > 0 || gun.weapon.calibre?.let { man.ammo[it] > 0 } == true } }
++
++/** The rounds of every rifle he has are gone, and so is each round for his own that lay on the map. */
++private fun World.runDry() {
++    for (slot in Slot.entries) soldier[slot]?.rounds = 0
++    soldier.ammo = Reserve()
++    items.removeAll { it.itemId.startsWith("ammo_5.56") }
++}
++
++class RoutesTest {
++    @Test
++    fun `Routes · after the last rifle round he walks to another gun in every step where men can come, and it fires`() {
++        for (step in 1..3) {
++            val attempt = begun(step)
++            attempt.world.runDry()
++            assertTrue(!attempt.world.fires())
++            val rifle = night.scenario.items.single { it.itemId == "ak" }
++            val rounds = night.scenario.items.filter { it.itemId == "ammo_7.62_ball" }
++            attempt.walk({ me ->
++                fetch(me, rifle.id, rifle.pos)
++                for (pile in rounds) if (!attempt.world.fires() && me.lies(pile.id)) go(me, pile.pos)
++            })
++            assertTrue(attempt.world.fires(), "Step $step")
++
++            // Someone stands before him, and the gun fires by itself.
++            attempt.world.foes.clear()
++            attempt.world.addLight(attempt.world.soldier.pos, 20.0, 600)
++            attempt.world.addFoe(FoeKind.PEHREDAR, attempt.world.soldier.pos + Vec2(0.0, 6.0))
++            var shots = 0
++            for (tick in 1..300) {
++                attempt.world.soldier.hp = 100.0
++                attempt.step(Input(swap = Slot.entries.find { (attempt.world.soldier[it]?.rounds ?: 0) > 0 }))
++                shots += attempt.world.events.count { it is Event.Shot && it.who == 0L }
++            }
++            assertTrue(shots > 0, "Not one shot in step $step")
++        }
++    }
++
++    @Test
++    fun `Routes · without a single round the last two steps can still be done`() {
++        val attempt = begun(4)
++        attempt.world.runDry()
++        attempt.world.foes.removeAll { it.hostile }
++        attempt.walk({ me -> finish(me) }) { assertFalse(fires()) }
++        assertEquals(Status.WON, attempt.world.status)
++    }
++
++    /** He shoots at a man in the light, and this is how far his first shot is heard. */
++    private fun World.shot(attempt: Attempt): Double {
++        addLight(soldier.pos, 20.0, 600)
++        val man = addFoe(FoeKind.PEHREDAR, soldier.pos + Vec2(6.0, 0.0))
++        foe(man)!!.hp = 1e9
++        for (tick in 1..300) {
++            soldier.hp = 100.0
++            attempt.step(Input(swap = Slot.SIDE.takeIf { soldier.hand != it }))
++            events.filterIsInstance<Event.Noise>().find { it.who == soldier.id && events.any { shot -> shot is Event.Shot && shot.who == soldier.id } }?.let { noise ->
++                foes.removeAll { it.id == man }
++                attempt.step(Input(holdFire = true))
++                return noise.radius
++            }
++        }
++        error("He never fired")
++    }
++
++    @Test
++    fun `Routes · the thing in the crate under the tank makes the next pistol shot quieter`() {
++        val attempt = FirstNight.attempt(seed = 1)
++        attempt.world.foes.clear()
++        val pistol = thing("pistol")
++        val hidden = night.scenario.items.single { it.id == night.cache }
++        assertEquals(SUPPRESSOR, hidden.itemId)
++        attempt.walk({ me ->
++            go(me, thing("vest1").pos)
++            fetch(me, pistol.id, pistol.pos)
++        })
++        val loud = attempt.world.shot(attempt)
++        attempt.walk({ me -> fetch(me, hidden.id, hidden.pos) })
++        assertEquals(1, attempt.world.soldier[Slot.SIDE]?.attachments?.count { it == SUPPRESSOR })
++        val quiet = attempt.world.shot(attempt)
++        assertEquals(loud / 4, quiet, "From $loud m to $quiet m")
++    }
++
++    @Test
++    fun `Routes · with the pack he brings both devices in one trip, and without it he goes twice for the same two`() {
++        assertEquals(2, devices.size)
++        val armoury = night.scenario.items.filter { it.itemId in listOf("vest1", "helmet1", "bandage", "pistol") }.filter { distance(it.pos, devices[0].pos) < 10.0 }
++
++        /** Each time he comes out he places what he has. The answer is how many devices he had each time. */
++        fun trips(pack: Boolean): Pair<List<Int>, Long> {
++            val attempt = FirstNight.attempt(seed = 1)
++            attempt.world.foes.clear()
++            // Grenades from the way up have filled his pockets, so that only one device fits.
++            val trips = mutableListOf<Int>()
++            attempt.walk({ me ->
++                if (pack) thing("pack1").let { fetch(me, it.id, it.pos) }
++                for (item in armoury) fetch(me, item.id, item.pos)
++                attempt.world.soldier.let { man -> while (packCapacity(0) - man.carriedWeight >= 2 * 10.0) addToBag(man, "frag", 1) }
++                while (attempt.world.placed.any { it == SpotState.EMPTY } && trips.size < 3) {
++                    for (device in devices) fetch(me, device.id, device.pos)
++                    trips += me.screen.devices
++                    for ((index, spot) in spots.withIndex()) if (me.screen.devices > 0 && me.screen.spots[index] == SpotState.EMPTY) {
++                        go(me, spot.at)
++                        work(me, spot.id) { me.screen.spots[index] != SpotState.EMPTY }
++                    }
++                }
++            }) { if (FirstNight.stepOf(this) >= 3) foes.clear() }
++            assertEquals(listOf(SpotState.ARMED, SpotState.ARMED), attempt.world.placed)
++            assertTrue(devices.none { device -> attempt.world.items.any { it.id == device.id } }, "Both came from the armoury")
++            return trips to attempt.world.tick
++        }
++        val (once, soon) = trips(pack = true)
++        val (twice, late) = trips(pack = false)
++        assertEquals(listOf(2), once)
++        assertEquals(listOf(1, 1), twice)
++        assertTrue(soon < late, "$soon ticks against $late")
++    }
++}
+--- /dev/null
++++ b/native/firstnight/n045/src/test/kotlin/app/sherdil/firstnight/pacing/RecoveryTest.kt
+@@ -0,0 +1,57 @@
++package app.sherdil.firstnight.pacing
++
++import app.sherdil.ai.minds.Act
++import app.sherdil.ai.minds.Acted
++import app.sherdil.ai.minds.Tell
++import app.sherdil.ai.pressure.Danger
++import app.sherdil.ai.pressure.Exploded
++import app.sherdil.firstnight.Attempt
++import app.sherdil.firstnight.FirstNight
++import app.sherdil.rules.CoverKind
++import app.sherdil.rules.Difficulty
++import app.sherdil.rules.Event
++import app.sherdil.rules.FoeKind
++import app.sherdil.rules.Input
++import app.sherdil.rules.Options
++import app.sherdil.rules.Shape
++import app.sherdil.rules.TICKS_PER_SECOND
++import app.sherdil.rules.Vec2
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++/** He showed himself in the light for this long, and then he ducks. */
++private const val SHOWN = 3 * TICKS_PER_SECOND
++
++/** One man with grenades who saw him go into cover, on the first night's own ground and under all of its rules. */
++private class Siege(level: Difficulty) {
++    val attempt = FirstNight.attempt(seed = 1, Options(level))
++    val world = attempt.world
++    /** Each thing that threatens him, with its tick. */
++    val told = mutableListOf<Pair<Long, Event>>()
++    val pushes get() = told.filter { (_, event) -> event is Tell && event.act == Act.THROW }.map { it.first }
++
++    init {
++        world.foes.clear()
++        world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(world.soldier.pos.x - 3.0, world.soldier.pos.y - 1.0, 6.0, 0.6))
++        world.addLight(world.soldier.pos, 8.0, 100_000)
++        world.addFoe(FoeKind.GOLABAAZ, world.soldier.pos + Vec2(0.0, -20.0))
++        world.foes.single().hp = 1e9
++    }
++
++    /** One tick with this health at its start. */
++    fun step(health: Double) {
++        world.soldier.hp = health
++        attempt.step(Input(aad = world.tick >= SHOWN, holdFire = true))
++        told += world.events.filter { it is Tell || it is Acted || it is Danger || it is Exploded }.map { world.tick to it }
++    }
++
++    fun play(seconds: Int, health: (Long) -> Double) = apply { while (world.tick < seconds * TICKS_PER_SECOND) step(health(world.tick)) }
++}
++
++class RecoveryTest {
++    @Test
++    fun `Recovery · probe`() {
++        for (level in Difficulty.entries) for (hp in listOf(100.0, 30.0, 29.0)) println("PROBE $level $hp ${Siege(level).play(60) { if (it < 100) 100.0 else hp }.told}")
++    }
++}

@@ -1,0 +1,41 @@
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+index 9a5a686a6..78e77daca 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+@@ -133,8 +133,12 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
+     if (old != null && fighter.spot != old.spot && fighter.spot?.let { isGood(world, foe, threat, it) } == false) fighter.spot = old.spot
+     val alert = mind.state is State.Alert
+     val covered = alert && old?.step == Step.DOWN && old.spot == fighter.spot &&
+-        if (old.spot != null) distance(foe.pos, old.spot.at) <= THERE_METRES else hides(world, foe.pos, threat)
+-    if (covered && !mind.slowed) moveUp(world, fighting, foe, threat)
++        if (old.spot != null) distance(foe.pos, old.spot.at) <= THERE_METRES else fighter.dash?.runs != true && hides(world, foe.pos, threat)
++    if (covered && !mind.slowed) {
++        moveUp(world, fighting, foe, threat)
++        // The ground hides him and no cover is near, so he goes on with a run as in the open.
++        if (old?.spot == null && fighter.spot == null && fighter.dash == null) fighter.dash = next(world, fighting, foe, threat, null)
++    }
+     val again = when {
+         old == null -> true
+         // Every far shot is heard at a slightly different place. He finishes his run, or he would go to and fro.
+@@ -157,7 +161,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
+     val open = plan.step == Step.DOWN && plan.spot == null
+     val exposed = open && alert
+     val dashes = open && !covered && fighter.tried != null && (alert || !Senses.of(world)[foe].seesNow && isUnderFarFire(world, foe, threat)) &&
+-        !hides(world, foe.pos, threat)
++        (fighter.dash?.runs == true || !hides(world, foe.pos, threat))
+     if (!dashes && !covered) fighter.dash = null
+     val runs = dashes && dash(world, fighting, foe, threat)
+     fighter.plan = plan
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Dash.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Dash.kt
+index 9f3fce7bb..d88cfdf01 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Dash.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Dash.kt
+@@ -105,7 +105,7 @@ private fun letsGo(world: World, fighting: Fighting, foe: Foe, own: Dash) = worl
+  * Where he runs next: to the nearest cover, or towards the soldier until he can see and hit him. When neither is within his
+  * reach he only leaves the light, because a man who lies still far away is hardly ever hit. Null when he stays.
+  */
+-private fun next(world: World, fighting: Fighting, foe: Foe, threat: Vec2, goal: Vec2?): Dash? {
++internal fun next(world: World, fighting: Fighting, foe: Foe, threat: Vec2, goal: Vec2?): Dash? {
+     val ticks = spread(world, foe, RUN)
+     val claimed = claimed(world, foe)
+     if (goal != null && hides(world, goal, threat) && claimed.leave(goal)) return Dash(runs = true, ticks, goal)

@@ -1,0 +1,251 @@
+N020.23, half done, on top of 31d06e985. Apply with: git apply n020-23.patch
+Missing: while he is ducked and loads, a wound still takes the left palm up to 13 cm off the gun part (SHOTGUN, SNIPER and others) and the hand jumps up to 45 cm in one tick (SNIPER). Three tests of WoundedLoadTest stay red for it.
+Missing: the unhurt man already misses by up to 27 cm there, so repair that first (Hold.with in Load.kt). Then picture sheet, mutants, whole module.
+
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Flinch.kt b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Flinch.kt
+index 79a2b873e..8aa1c77f4 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Flinch.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Flinch.kt
+@@ -30,8 +30,8 @@ import kotlin.math.sqrt
+  * What the wounds of the last half second do to a man at one moment. [way] points where the rounds went, seen from the
+  * model, and is as long as they are hard: 1 for a common rifle round. [head] is the same for his head, which goes further.
+  */
+-class Flinch(val way: Vec3, val head: Vec3 = way, internal val twist: Double = 0.0) {
+-    operator fun times(share: Double) = Flinch(way * share, head * share, twist * share)
++class Flinch(val way: Vec3, val head: Vec3 = way, internal val twist: Double = 0.0, internal val sinks: Double = way.length) {
++    operator fun times(share: Double) = Flinch(way * share, head * share, twist * share, sinks * share)
+ 
+     companion object {
+         val NONE = Flinch(Vec3.ZERO)
+@@ -114,7 +114,7 @@ internal fun Pose.flinch(by: Flinch) {
+     if (by === Flinch.NONE) return
+     val boots = Side.entries.map { frame(foot(it)) }
+     val knees = Side.entries.map { frame(shin(it)).at - (frame(thigh(it)).at + frame(foot(it)).at) * 0.5 + this[Bone.PELVIS] * kneePole(it) * 0.01 }
+-    pelvis -= Vec3.UP * (by.way.length * SINK)
++    pelvis -= Vec3.UP * (by.sinks * SINK)
+     for (side in Side.entries) {
+         val boot = boots[side.ordinal]
+         reachAnkle(side, boot.at, knees[side.ordinal])
+@@ -133,10 +133,12 @@ private fun Pose.nod(by: Flinch) {
+     clamp(Bone.HEAD)
+ }
+ 
+-/** The same seen from the way he aims. Behind cover a round from ahead would throw his head up over the edge, so there he bows to it instead. */
+-private fun Flinch.toward(ahead: Vec3, ducked: Double): Flinch {
++/** The same seen from the way he aims. Behind cover a round from ahead would throw his head up over the edge, so there he bows to it instead.
++ * While he loads there, his hands have no room for a crooked back, so only his knees and his head give. */
++private fun Flinch.toward(ahead: Vec3, ducked: Double, dip: Double): Flinch {
+     fun low(way: Vec3) = (way dot ahead).let { way + ahead * ((abs(it) - it) * ducked) }
+-    return Flinch(low(way), low(head), -(way dot ahead) * (1 - ducked))
++    val bends = 1 - ducked * smooth(0.0, 1.0, dip)
++    return Flinch(low(way) * bends, low(head), -(way dot ahead) * (1 - ducked), way.length)
+ }
+ 
+ /** A palm has to stay this near to its place, in metres. */
+@@ -159,9 +161,9 @@ private fun Hold.slipping(weapon: Weapon, facing: Quat): Hold {
+ }
+ 
+ /** The man that [make] gives for a flinch, bent as far as both hands can keep the gun. [facing] is the way he aims on level ground. */
+-internal fun flinching(by: Flinch, ducked: Double, weapon: Weapon, facing: Quat, make: (Flinch) -> Hold): Hold {
++internal fun flinching(by: Flinch, ducked: Double, dip: Double, weapon: Weapon, facing: Quat, make: (Flinch) -> Hold): Hold {
+     if (by === Flinch.NONE) return make(by)
+-    val low = by.toward(facing * Vec3.FORWARD, ducked)
++    val low = by.toward(facing * Vec3.FORWARD, ducked, dip)
+     fun bent(share: Double) = make(low * share).slipping(weapon, facing)
+     var hold = bent(1.0)
+     if (hold.palmGap > HELD) {
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt
+index ae5a795b4..6b51d6af8 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt
+@@ -215,7 +215,7 @@ private const val SINKS = 0.4
+  * down to be loaded, from 0 to 1. A flinch bends his back, and the gun keeps its aim.
+  */
+ fun hold(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double = 1.0, dip: Double = 0.0, kick: Kick = Kick.NONE, front: Front = Front.OPEN, flinch: Flinch = Flinch.NONE) =
+-    flinching(flinch, front.ducked, weapon, legs.facing(bearing)) {
++    flinching(flinch, front.ducked, dip, weapon, legs.facing(bearing)) {
+         when (weapon) {
+             Weapon.PISTOL -> pistol(legs, crouch, pitch, bearing, dip, kick, front, it)
+             Weapon.KHUKRI -> blade(legs, crouch, pitch, bearing, front, it)
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/hold/UpperPose.kt b/native/actors/src/main/kotlin/app/sherdil/actors/hold/UpperPose.kt
+index 5888d2161..47fc48339 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/hold/UpperPose.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/hold/UpperPose.kt
+@@ -24,8 +24,8 @@ const val HURT_TICKS = 9
+ 
+ /**
+  * The first line that applies wins. A round that left during this tick is always seen leaving the gun, even when
+- * the same tick starts a swap. A wound takes the hands from a reload, but not from a steady gun, because the rules
+- * go on aiming and firing it. There the wound may only shake the chest.
++ * the same tick starts a swap. A wound takes the hands neither from a steady gun nor from a reload, because the rules
++ * go on aiming, firing and loading it. There the wound only bends his back.
+  */
+ fun upperPose(soldier: Soldier, sinceShot: Long?, sinceHurt: Long?): UpperPose {
+     val action = soldier.action
+@@ -35,8 +35,8 @@ fun upperPose(soldier: Soldier, sinceShot: Long?, sinceHurt: Long?): UpperPose {
+         action is Action.Roll -> UpperPose.ROLLING
+         action is Action.Climb -> UpperPose.CLIMBING
+         action == null && soldier.ready -> UpperPose.SHOOTING
+-        sinceHurt != null && sinceHurt < HURT_TICKS -> UpperPose.HURT
+         action is Action.Reload -> UpperPose.LOADING
++        sinceHurt != null && sinceHurt < HURT_TICKS -> UpperPose.HURT
+         action is Action.Swap -> UpperPose.SWAPPING
+         soldier.aim.settledOn != null -> UpperPose.SETTLING
+         else -> UpperPose.IDLE
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/hold/UpperPoseTest.kt b/native/actors/src/test/kotlin/app/sherdil/actors/hold/UpperPoseTest.kt
+index b5f24ec02..9af3591d4 100644
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/hold/UpperPoseTest.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/hold/UpperPoseTest.kt
+@@ -71,12 +71,12 @@ class UpperPoseTest {
+     }
+ 
+     @Test
+-    fun `Pose · a hit takes over the hands of a reload and then gives them back`() {
++    fun `Pose · a hit leaves the hands to a reload, which the rules go on with`() {
+         val world = duel()
+         world.soldier.gun!!.rounds = 5
+         val hit = hitOnTick(3)
+         val poses = world.play(20, Input(holdFire = true, reload = true), hit)
+-        assertEquals(List(3) { LOADING } + List(HURT_TICKS) { HURT } + List(17 - HURT_TICKS) { LOADING }, poses)
++        assertEquals(List(20) { LOADING }, poses)
+     }
+ 
+     @Test
+@@ -106,7 +106,7 @@ class UpperPoseTest {
+     }
+ 
+     @Test
+-    fun `Pose · a shot and a wound on one tick between shells show the shot, then the wound`() {
++    fun `Pose · a shot and a wound on one tick between shells show the shot, then the live reload`() {
+         val world = duel()
+         world.foes[0].pos = world.soldier.pos.copy(y = world.soldier.pos.y - 5)
+         world.arm(Weapon.SHOTGUN, rounds = 0)
+@@ -114,7 +114,7 @@ class UpperPoseTest {
+         val recent = Recent(world.soldier.id)
+         val poses = world.play(shotTick.toInt() + 2, Input(reload = true), hitOnTick(shotTick), recent)
+         assertEquals(1L to 1L, recent.sinceShot to recent.sinceHurt, "Both came on the same tick")
+-        assertEquals(listOf(LOADING, SHOOTING, HURT), poses.takeLast(3))
++        assertEquals(listOf(LOADING, SHOOTING, LOADING), poses.takeLast(3))
+     }
+ 
+     @Test
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/hold/WoundedLoadTest.kt b/native/actors/src/test/kotlin/app/sherdil/actors/hold/WoundedLoadTest.kt
+new file mode 100644
+index 000000000..4b3721a98
+--- /dev/null
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/hold/WoundedLoadTest.kt
+@@ -0,0 +1,84 @@
++package app.sherdil.actors.hold
++
++import app.sherdil.actors.hold.tools.FOUR_SIDES
++import app.sherdil.actors.hold.tools.Round
++import app.sherdil.actors.hold.tools.Struck
++import app.sherdil.actors.hold.tools.wounded
++import app.sherdil.actors.hold.tools.yard
++import app.sherdil.actors.rig.Bone
++import app.sherdil.actors.rig.Socket
++import app.sherdil.actors.rig.Vec3
++import app.sherdil.rules.Input
++import app.sherdil.rules.Weapon
++import app.sherdil.rules.World
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++/** He starts to load on this tick. By then he is up at his cover or on his target. */
++private const val LOADS = 25
++
++class WoundedLoadTest {
++    private val guns = Weapon.entries.filter { it.calibre != null }
++
++    /** Alone, with a man to aim at, and ducked behind sandbags. */
++    private val places = mapOf<String, Pair<(Weapon) -> World, (Int) -> Input>>(
++        "alone" to ({ gun: Weapon -> yard(gun, rounds = 0) } to { tick: Int -> Input(reload = tick == LOADS) }),
++        "on a target" to ({ gun: Weapon -> yard(gun, foe = true, rounds = minOf(1, gun.magazine - 1)) } to { tick: Int -> Input(holdFire = true, reload = tick == LOADS) }),
++        "ducked" to ({ gun: Weapon -> yard(gun, bags = true, rounds = 0) } to { tick: Int -> Input(aad = true, reload = tick == LOADS) }),
++    )
++
++    private fun every(each: (String, List<Struck>, Map<String, List<Struck>>) -> Unit) {
++        for (gun in guns) for ((where, place) in places) {
++            val (world, input) = place
++            val ticks = LOADS + 260
++            val still = world(gun).wounded(ticks, input)
++            val touches = still.filter { it.contact != null }.map { it.tick }.toSet()
++            assertTrue(touches.isNotEmpty(), "$gun, $where: nothing is loaded")
++            each("$gun, $where", still, mapOf(
++                "a hit on every tick" to world(gun).wounded(ticks, input) { if (it >= LOADS) listOf(Round(FOUR_SIDES.values.elementAt(it / 5 % 4))) else emptyList() },
++                "a hard hit on every contact" to world(gun).wounded(ticks, input) { if (it in touches) listOf(Round(FOUR_SIDES.values.elementAt(it % 4), 90.0)) else emptyList() },
++                "a hit four ticks before every contact" to world(gun).wounded(ticks, input) { if (it + 4 in touches) listOf(Round(FOUR_SIDES.values.elementAt(it % 4), 90.0)) else emptyList() },
++            ))
++        }
++    }
++
++    /** What is in view of the gun and of both hands, beside the pouch, which rides on his chest. */
++    private fun parts(man: Struck) = listOf(man.rounds, man.loading, man.dip, man.raised.takeIf { man.loading }, man.contact?.name, man.hands?.right, man.hands?.grasp, man.hands?.bolt, man.hands?.lid, man.hands?.box?.fresh, man.hands?.box?.empty)
++
++    @Test
++    fun `Wound · the hands, the magazine and the gun go through a reload as if nothing had hit him`() = every { name, still, all ->
++        for ((hits, struck) in all) for ((was, now) in still.zip(struck)) assertEquals(parts(was), parts(now), "$name, $hits, tick ${now.tick}")
++    }
++
++    @Test
++    fun `Wound · both palms stay on what they hold, and on a contact the left one is where it would be`() = every { name, still, all ->
++        for ((hits, struck) in all) for ((was, now) in still.zip(struck)) {
++            val said = "$name, $hits, tick ${now.tick}"
++            assertTrue(now.man.palmGap < maxOf(0.001, was.man.palmGap + 1e-6), "$said: a palm is ${now.man.palmGap} m off, and ${was.man.palmGap} without the hit")
++            if (now.contact != null) {
++                fun left(man: Struck) = man.gun.inverse() * man.body[Socket.PALM_L].at
++                assertTrue(gap(left(was), left(now)) < 0.002, "$said: his left palm is ${gap(left(was), left(now))} m aside on the gun")
++            }
++        }
++    }
++
++    @Test
++    fun `Wound · his chest and head take the hit while he loads`() = every { name, still, all ->
++        for ((hits, struck) in all) {
++            val lean = still.zip(struck).maxOf { (was, now) -> was.body[Bone.CHEST].turn.degreesTo(now.body[Bone.CHEST].turn) }
++            val head = still.zip(struck).maxOf { (was, now) -> gap(was.eyes, now.eyes) }
++            assertTrue(lean > 10 && head > 0.05, "$name, $hits: his chest bends $lean degrees and his head goes $head m")
++        }
++    }
++
++    @Test
++    fun `Wound · no hand and no box jumps for a wound`() = every { name, still, all ->
++        for ((hits, struck) in all) for (at in listOf<(Struck) -> Vec3>({ it.eyes }, { it.gun.at }, { it.body[Bone.HAND_L].at }, { it.body[Bone.HAND_R].at })) {
++            for (i in 1 until still.size - 2 step 2) {
++                val step = ((at(struck[i + 2]) - at(still[i + 2])) - (at(struck[i]) - at(still[i]))).length
++                assertTrue(step < 0.12, "$name, $hits, tick ${struck[i + 2].tick}: $step m in one tick")
++            }
++        }
++    }
++}
+diff --git a/native/actors/src/tools/kotlin/app/sherdil/actors/hold/tools/Wounded.kt b/native/actors/src/tools/kotlin/app/sherdil/actors/hold/tools/Wounded.kt
+index 8b6b6b88f..ad0555351 100644
+--- a/native/actors/src/tools/kotlin/app/sherdil/actors/hold/tools/Wounded.kt
++++ b/native/actors/src/tools/kotlin/app/sherdil/actors/hold/tools/Wounded.kt
+@@ -21,6 +21,7 @@ import app.sherdil.actors.rig.tools.draw
+ import app.sherdil.actors.rig.tools.posed
+ import app.sherdil.actors.rig.tools.sheet
+ import app.sherdil.actors.walk.Walker
++import app.sherdil.rules.Action
+ import app.sherdil.rules.Cause
+ import app.sherdil.rules.CoverKind
+ import app.sherdil.rules.FoeKind
+@@ -52,7 +53,7 @@ val FOUR_SIDES = mapOf("front" to Vec2(0.0, -10.0), "back" to Vec2(0.0, 10.0), "
+ class Round(val from: Vec2, val damage: Double = 25.0, val head: Boolean = false, val cause: Cause = Cause.BULLET)
+ 
+ /** One moment of the soldier on the map. */
+-class Struck(val tick: Int, val weapon: Weapon, val man: Hold, val hands: Handling?, val placement: Placement, val raised: Double, val shot: Boolean, val ducked: Boolean, val contact: Contact?) {
++class Struck(val tick: Int, val weapon: Weapon, val man: Hold, val hands: Handling?, val dip: Double, val rounds: Int, val loading: Boolean, val placement: Placement, val raised: Double, val shot: Boolean, val ducked: Boolean, val contact: Contact?) {
+     val body: Solved = solve(man.pose, placement)
+     val gun = placement.frame * man.gun
+     val barrel = gun.turn * Vec3.FORWARD
+@@ -97,7 +98,7 @@ fun World.wounded(ticks: Int, input: (Int) -> Input = { Input() }, rounds: (Int)
+             )
+             val hands = recent.hands(held.pouch, fraction)
+             val man = if (hands == null) held else held.with(weapon, hands)
+-            Struck(tick, weapon, man, hands, placement, recent.raised(fraction), fraction == 1.0 && recent.sinceShot == 0L, soldier.guard == Guard.DUCKED, recent.contact { Vec3.ZERO })
++            Struck(tick, weapon, man, hands, recent.dip(fraction), soldier.gun?.rounds ?: 0, soldier.action is Action.Reload, placement, recent.raised(fraction), fraction == 1.0 && recent.sinceShot == 0L, soldier.guard == Guard.DUCKED, recent.contact { Vec3.ZERO })
+         }
+     }
+ }
