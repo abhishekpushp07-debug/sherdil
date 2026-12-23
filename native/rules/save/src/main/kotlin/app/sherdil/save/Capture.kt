@@ -35,10 +35,14 @@ class StepSaves(private val records: Records, private val mode: Mode, private va
     }
 
     /**
-     * Saves the checkpoint once more with what the sitting is now, so ending the game does not undo a loss. The world is as the
-     * checkpoint opened it, before forgetFingers(), and step is the one of the checkpoint.
+     * Saves the checkpoint once more with what the sitting is now, so ending the game does not undo a loss. The world is the
+     * checkpoint that this run kept in memory, before forgetFingers(), and step is the checkpoint's. Null also when this run has
+     * no checkpoint yet. Then the mission begins again.
      */
     fun afterRetry(world: World, step: Int, sitting: Part): Captured? = save(world, step, sitting)
+
+    /** The same with a checkpoint from the disk. Null also when it is of another run. Then the mission begins again. */
+    fun afterRetry(from: Header, world: World, sitting: Part): Captured? = save(world, from.step, sitting)
 
     private fun save(world: World, step: Int, sitting: Part?): Captured? {
         if (mode != Mode.CAMPAIGN || world.options.difficulty == Difficulty.SHERDIL) return null

@@ -51,7 +51,9 @@ sealed interface Saved {
     data object Done : Saved
 
     /** A save from a newer game is in the way, and only the player may move it aside. */
-    data object BlockedByNewer : Saved
+    data object BlockedByNewer : Saved {
+        val notice get() = Notice.BLOCKED_BY_NEWER
+    }
 
     /** While the files in silent do not answer, no save succeeds. When that lasts, the player may choose to have them moved aside. */
     data class Failed(val notice: Notice, val reason: String, val silent: Set<String> = emptySet()) : Saved
@@ -60,19 +62,24 @@ sealed interface Saved {
 /** Short messages for the player. */
 enum class Notice(private val hinglish: String, private val hindi: String, private val english: String) {
     STORAGE_FULL(
-        "Phone ki storage bhar gayi hai. Yeh step save nahi hua. Thodi jagah khaali karein.",
-        "फ़ोन की स्टोरेज भर गई है। यह कदम सेव नहीं हुआ। थोड़ी जगह खाली करें।",
-        "Your phone's storage is full. This step was not saved. Please free some space.",
+        "Phone ki storage bhar gayi hai. Abhi save nahi hua. Thodi jagah khaali karein.",
+        "फ़ोन की स्टोरेज भर गई है। अभी सेव नहीं हुआ। थोड़ी जगह खाली करें।",
+        "Your phone's storage is full. Nothing was saved just now. Please free some space.",
     ),
     SAVE_FAILED(
-        "Yeh step save nahi ho paya. Aap khelte rahein, agle step par phir koshish hogi.",
-        "यह कदम सेव नहीं हो पाया। आप खेलते रहें, अगले कदम पर फिर कोशिश होगी।",
-        "This step could not be saved. Play on, and the next step will try again.",
+        "Abhi save nahi ho paya. Jo pehle save hua tha, woh surakshit hai.",
+        "अभी सेव नहीं हो पाया। जो पहले सेव हुआ था, वह सुरक्षित है।",
+        "This could not be saved just now. What was saved before is safe.",
+    ),
+    BLOCKED_BY_NEWER(
+        "Phone par naye version ka save hai, isliye save nahi hua. Game update karein ya woh save alag rakhwayein.",
+        "फ़ोन पर नए वर्ज़न का सेव है, इसलिए सेव नहीं हुआ। गेम अपडेट करें या वह सेव अलग रखवाएँ।",
+        "A save from a newer version is on this phone, so nothing is saved. Update, or have that save put aside.",
     ),
     SAVE_TOO_NEW(
-        "Yeh save game ke naye version ka hai. Aage khelne ke liye game update karein.",
-        "यह सेव गेम के नए वर्ज़न का है। आगे खेलने के लिए गेम अपडेट करें।",
-        "This save is from a newer version. Please update the game to go on.",
+        "Yeh save game ke naye version ka hai. Game update karein, ya ise alag rakhkar aage badhein.",
+        "यह सेव गेम के नए वर्ज़न का है। गेम अपडेट करें, या इसे अलग रखकर आगे बढ़ें।",
+        "This save is from a newer version. Update the game, or put this save aside and go on.",
     ),
     SAVES_UNUSABLE(
         "Purana save khul nahi paya. Aap nayi shuruaat kar sakte hain. Purani files rakhi rahengi.",
@@ -249,9 +256,12 @@ class ProfileStore(private val files: Files) {
         return if (found.all { it == null }) problem?.let { throw it } ?: Profile() else together(found)
     }
 
-    /** Saves only the player's choices, the language and the chosen level. The functions below keep the rest. Answers with the results to pay now. */
+    /** The player has chosen a language. Answers with the results to pay now, as every function below does. */
     @Synchronized
-    fun save(profile: Profile): Set<Claim> = update { it.copy(language = profile.language, levels = it.levels.copy(chosen = profile.levels.chosen)) }
+    fun chooseLanguage(language: Language): Set<Claim> = update { it.copy(language = language) }
+
+    @Synchronized
+    fun chooseLevel(level: Difficulty): Set<Claim> = update { it.copy(levels = it.levels.copy(chosen = level)) }
 
     /** Call it once, before the first tick of a new attempt, and never on a resume. Answers with the results to pay now. */
     @Synchronized
