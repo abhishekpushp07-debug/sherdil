@@ -401,8 +401,15 @@ class FireTest {
             assertEquals(295.0, walled.end().at.y, 1e-9)
             val crate = shoot(CoverKind.CRATE, chance = 0.0, seed)
             assertEquals(open.end().at, crate.end().at, "It flies on through wood")
-            assertEquals(CoverKind.CRATE.hp, crate.cover.single().hp, "and wears nothing away")
+            assertEquals(CoverKind.CRATE.hp - Weapon.INSAS.damage, crate.cover.single().hp, "and wears it like any other round")
+            assertEquals(CoverKind.STONE_WALL_HIGH.hp, walled.cover.single().hp, "Stone never breaks")
             assertEquals(open.rng.state, walled.rng.state, "The wall takes no draw")
+            // A piece behind the one that stops the round is not struck.
+            val covered = lane(seed = seed)
+            covered.addCover(CoverKind.STONE_WALL_HIGH, Shape.Box(10.0, 294.0, 20.0, 1.0))
+            covered.addCover(CoverKind.CRATE, Shape.Box(10.0, 292.0, 20.0, 1.0))
+            shootAt(covered, covered.soldier, Weapon.INSAS, covered.foes[0], chance = 0.0)
+            assertEquals(CoverKind.CRATE.hp, covered.cover.last().hp)
         }
     }
 
