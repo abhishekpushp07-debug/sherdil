@@ -1,0 +1,95 @@
+package app.sherdil.actors.walk
+
+import app.sherdil.actors.rig.*
+import app.sherdil.rules.*
+import java.io.File
+import kotlin.math.*
+import kotlin.test.Test
+
+class DownTest {
+    private val out = File(System.getenv("SWEEP_OUT") ?: "/tmp/claude-0/s/074530137548/scratchpad/down.tsv")
+    private val only = System.getenv("SWEEP_ONLY")?.let(::Regex)
+    private val per = 4
+    private class Case(val name: String, val stance: Stance, val from: Int, val ticks: Int, val foe: ((Int) -> Stance)? = null, val input: (Int) -> Input)
+    private fun way(d: Int) = forward((90 + d) * PI / 180)
+    private fun cases() = buildList {
+        val P = Stance.PRONE; val S = Stance.STAND; val C = Stance.CROUCH
+        val starts = listOf(Triple("still", S, Gait.STILL), Triple("crouched", C, Gait.STILL), Triple("walk", S, Gait.WALK), Triple("run", S, Gait.RUN), Triple("sprint", S, Gait.SPRINT), Triple("low walk", C, Gait.WALK))
+        for ((n, st, g) in starts) for (s in if (g == Gait.STILL) listOf(20) else (30..45 step if (g == Gait.WALK) 2 else 1)) {
+            add(Case("down $n at $s stop", st, s, s + 26) { if (it < s) stick(g, way(0)).copy(stance = if (it < 3) st else null) else Input(stance = P) })
+            if (g != Gait.STILL) for (d in listOf(0, 90, 180)) add(Case("down $n at $s on $d", st, s, s + 26) { if (it < s) stick(g, way(0)) else if (it < s + 18) stick(g, way(d)).copy(stance = P) else Input() })
+        }
+        for ((n, st, g) in starts) for (s in if (g == Gait.STILL) listOf(20) else listOf(32, 36, 40)) for (k in 1..18) for (to in listOf(S, C)) for (go in if (g == Gait.STILL) listOf(false) else listOf(false, true))
+            add(Case("back $n at $s after $k to $to ${if (go) "on" else "stop"}", st, s, s + k + 32) { (if (it < s || go && it >= s + k) stick(g, way(0)) else Input()).copy(stance = if (it < s) null else if (it < s + k) P else to) })
+        for (st in listOf(S, C)) for (h in listOf(1, 2, 3, 5, 8, 12, 17, 19)) for (r in listOf(1, 2, 4, 9, 14, 19)) add(Case("tap $st $h/$r", st, 10, 80) { Input(stance = if (it < 10) null else if ((it - 10) % (h + r) < h) P else st) })
+        for (to in listOf(S, C)) {
+            add(Case("up to $to", P, 10, 50) { Input(stance = if (it < 10) P else to) })
+            for (k in 1..18 step 1) add(Case("up to $to, down after $k", P, 10, 55) { Input(stance = if (it < 10) P else if (it < 10 + k) to else P) })
+            for (k in 1..17 step 2) add(Case("up to $to, other after $k", P, 10, 60) { Input(stance = if (it < 10) P else if (it < 10 + k) to else if (to == S) C else S) })
+            for (d in listOf(0, 30, -30, 45)) for (k in listOf(0, 6, 12, 17, 18, 19)) add(Case("up to $to go $d after $k", P, 10, 60) { (if (it >= 10 + k) stick(Gait.WALK, way(d)) else Input()).copy(stance = if (it < 10) P else to) })
+        }
+        for (st in listOf(S, C)) for (k in 1..8) { val o = if (st == S) C else S; add(Case("mid $st to $o $k then prone", st, 20, 60) { Input(stance = if (it < 20) st else if (it < 20 + k) o else P) }) }
+        for (st in listOf(S, C)) { add(Case("foe $st down", st, 10, 45, { if (it < 10) st else P }) { Input() })
+            for (k in 1..24) { add(Case("foe $st back after $k", st, 10, 70, { if (it < 10 || it >= 10 + k) st else P }) { Input() }); add(Case("foe $st up for $k", P, 10, 70, { if (it < 10 || it >= 10 + k) P else st }) { Input() }) }
+            for (h in listOf(1, 2, 3, 5, 9, 13)) for (r in listOf(1, 2, 4, 7, 12)) add(Case("foe tap $st $h/$r", st, 10, 80, { if (it >= 10 && (it - 10) % (h + r) < h) P else st }) { Input() })
+            for (k in 1..18 step 2) add(Case("foe $st then other after $k", st, 10, 60, { if (it < 10) st else if (it < 10 + k) P else if (st == S) C else S }) { Input() })
+        }
+    }
+    private val limits = linkedMapOf("jump" to 0.16, "loaded" to 0.004, "sunk" to 25.0, "hover" to 20.0, "off" to 25.0, "bare" to 0.0, "tip" to 200.0, "pop" to 150.0, "limits" to 1.5, "crossed" to 60.0, "wobble" to 0.03, "ending" to 0.02, "head" to 0.5, "spin" to 25.0, "early" to 250.0)
+    @Test fun dump() {
+        val want = System.getenv("WANT").split("|").map { it.split(",") }
+        for ((name, a, b) in want) { val c = cases().first { it.name == name }; println("    P ==== $name")
+            val w = field(); w.soldier.stance = c.stance; w.soldier.heading = PI / 2; val k = Walker(w.soldier.id, 7).also { it.observe(w) }
+            for (t in 1..b.toInt()) { Rules.BASE.step(w, c.input(t)); k.observe(w); if (t < a.toInt()) continue
+                for (i in 1..per) { val m = k.sample(i / per.toDouble()); val x = solve(m.pose, m.placement); val p = w.soldier.pos
+                    fun rel(v: Vec3) = "%+.2f,%.2f,%+.2f".format(v.x - p.x, v.y, v.z - p.y)
+                    println("    P $t.$i ${if (owns(k)) "P" else "w"} ${w.soldier.change?.let { "${it.to.name[0]}${it.ticksLeft}" }} pelvis ${rel(x[Bone.PELVIS].at)} L${m.loaded(app.sherdil.actors.rig.Side.LEFT).size} heel ${rel(x[heel(app.sherdil.actors.rig.Side.LEFT)].at)} tip ${rel(x[toeTip(app.sherdil.actors.rig.Side.LEFT)].at)} R${m.loaded(app.sherdil.actors.rig.Side.RIGHT).size} heel ${rel(x[heel(app.sherdil.actors.rig.Side.RIGHT)].at)} tip ${rel(x[toeTip(app.sherdil.actors.rig.Side.RIGHT)].at)} head ${rel(x[Bone.HEAD].at)} props ${m.props.keys.size}") } } }
+    }
+    @Test fun down() {
+        val lines = cases().filter { only?.containsMatchIn(it.name) ?: true }.parallelStream().map { runCatching { row(it) }.getOrElse { e -> it.name + "\tERROR=9e9@$e ${e.stackTrace.take(4)}" } }.toList()
+        out.writeText(lines.joinToString("\n"))
+        val rows = lines.map { l -> l.split("\t").let { c -> c[0] to c.drop(1).associate { it.substringBefore("=") to it.substringAfter("=") } } }
+        println("    P cases ${lines.size}, errors ${lines.count { "ERROR=" in it }} ${lines.firstOrNull { "ERROR=" in it }}")
+        for ((m, limit) in limits) {
+            val over = rows.mapNotNull { (n, c) -> c[m]?.let { Triple(it.substringBefore("@").toDouble(), it, n) } }.filter { it.first > limit }.sortedByDescending { it.first }
+            println("    P $m over $limit: ${over.size}")
+            for ((_, v) in over.groupBy { it.third.replace(Regex("(at|after|for|stand|STAND|CROUCH) \\d+(/\\d+)?"), "$1") }.entries.take(6)) println("    P       ${v.size}x ${v[0].second} | ${v[0].third}")
+        }
+    }
+    private fun owns(w: Walker) = Walker::class.java.getDeclaredField("floor").let { it.isAccessible = true; (it.get(w) as Floor).owns }
+    private fun face(s: Solved) = (s[Bone.PELVIS].turn * Vec3.RIGHT).let { StrictMath.atan2(it.x, -it.z) }
+    private fun row(c: Case): String {
+        val w = field(foes = if (c.foe == null) emptyList() else listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(80.0, 20.0)))); val foe = w.foes.firstOrNull()
+        val who = if (foe == null) w.soldier else foe
+        if (foe == null) w.soldier.stance = c.stance else foe.stance = c.stance
+        w.soldier.heading = PI / 2
+        val k = Walker(if (foe == null) w.soldier.id else 5, 7).also { it.observe(w) }
+        val ms = mutableListOf<Moment>(); val tk = mutableListOf<Long>(); val who2 = mutableListOf<Boolean>()
+        var seen = 0; var gone = false
+        var bare = 0; var bareAt = 0.0; var ending = 0.0; var stance = c.stance; var headEnd = 0.0; var spin = 0.0 to 0.0; val lifts = mutableListOf<Double>()
+        for (t in 1..c.ticks) {
+            foe?.stance = c.foe!!(t); Rules.BASE.step(w, c.input(t)); foe?.stance = c.foe!!(t); k.observe(w)
+            val own = owns(k); if (own) seen = t
+            if (t < c.from - 1 || t > seen + 2) { if (t > seen + 2) gone = true; continue }
+            for (i in 1..per) { val m = k.sample(i / per.toDouble()); ms += m; tk += t.toLong(); who2 += own; lifts += solve(m.pose, m.placement)[Bone.HEAD].at.y
+                if (m.props.isEmpty() && app.sherdil.actors.rig.Side.entries.all { m.loaded(it).isEmpty() } && who.stance != Stance.PRONE) { if (bare++ == 0) bareAt = t + i / 10.0 } }
+            stance = who.stance
+        }
+        val m = StillMeasure(ms, 1.0 / 30 / per, tk)
+        fun tick(f: Int) = "%d.%d%s".format(tk[f], f % per + 1, if (who2[f]) "P" else "w")
+        fun at(f: Fault) = "%.2f@%s %s".format(f.value, tick(f.frame), f.part)
+        val men = ms.map { solve(it.pose, it.placement) }
+        var jump = 0.0 to "0"; for (f in 1 until men.size) for (b in Bone.entries) (men[f][b].at - men[f - 1][b].at).length.let { if (it > jump.first) jump = it to "${tick(f)} $b" }
+        for (f in 1 until men.size) { val d = Math.toDegrees(abs(turn(face(men[f - 1]), face(men[f])))); if (d > spin.first) spin = d to f.toDouble() }
+        // How far the head comes up again on a plain way down.
+        var wobble = 0.0; var wa = 0; if (c.name.startsWith("down") || c.name.endsWith("down")) { var least = 9.0; for (f in lifts.indices.drop(per)) { least = min(least, lifts[f]); if (lifts[f] - least > wobble) { wobble = lifts[f] - least; wa = f } } }
+        // Standing still for the last ticks he has to be at rest.
+        for (b in Bone.entries) if (!b.name.contains(Regex("INDEX|THUMB|MIDDLE|RING|LITTLE"))) if (men.size > 2 * per) ending = max(ending, (men.last()[b].at - men[men.size - 1 - 2 * per][b].at).length)
+        val moving = foe == null && w.soldier.gait != Gait.STILL
+        headEnd = if (stance == Stance.PRONE) lifts.last() else 0.0
+        fun s(p: Pair<Double, String>) = "%.4f@%s".format(p.first, p.second)
+        val cells = listOf("jump" to s(jump), "loaded" to at(m.slide()).let { "%.4f@".format(m.slide().value / 1000) + it.substringAfter("@") }, "sunk" to at(m.sunk()), "hover" to at(m.hover()), "off" to at(m.offPart()), "bare" to "$bare@$bareAt", "tip" to at(m.tipping()), "pop" to at(m.pop()), "limits" to at(m.beyondLimits()), "crossed" to at(m.crossed()), "early" to at(m.early()),
+            "wobble" to "%.3f@%s".format(wobble, tick(wa)), "ending" to "%.4f@".format(if (moving) 0.0 else ending), "head" to "%.3f@".format(headEnd), "spin" to "%.1f@%s".format(spin.first, tick(spin.second.toInt())), "miss" to at(m.missed()))
+        return c.name + "\t" + cells.joinToString("\t") { it.first + "=" + it.second }
+    }
+}
