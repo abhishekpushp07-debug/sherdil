@@ -47,6 +47,7 @@ internal class NightSession private constructor(private val attempt: Attempt, pr
     val world: World get() = attempt.world
     val eye = AwarenessEye().apply { read(world) }
     val noise = NoiseRing()
+    val mapContacts = MapContacts()
     val armouryLeaf = ArmouryLeaf()
     val run: Int get() = attempt.run
     var view: NightView = attempt.view()
@@ -322,6 +323,7 @@ internal class NightSession private constructor(private val attempt: Attempt, pr
 
     private fun observe() {
         noise.observe(world)
+        mapContacts.observe(world)
         for (event in world.events) {
             pulse = maxOf(pulse, FieldPulse.forEvent(event, world.soldier.id))
             if (event is Event.Hit && event.target == world.soldier.id) lastHitTick = world.tick
@@ -389,6 +391,7 @@ internal class NightSession private constructor(private val attempt: Attempt, pr
         warnings = emptySet()
         firedUntil.clear()
         noise.clear()
+        mapContacts.clear()
         bursts.clear()
         // Drop delayed returns immediately, even if the next frame is paused.
         sound?.invoke(this)
