@@ -310,6 +310,48 @@ class RollTest {
     }
 
     @Test
+    fun `Roll · it leaves a roof only where he could walk off it`() {
+        // Four walls with a door to the east. On the roof above them the walls are the edge.
+        val hut = arrayOf(
+            Shape.Box(28.0, 28.0, 4.0, 0.2), Shape.Box(28.0, 31.8, 4.0, 0.2), Shape.Box(28.0, 28.2, 0.2, 3.6),
+            Shape.Box(31.8, 28.2, 0.2, 1.2), Shape.Box(31.8, 30.6, 0.2, 1.2),
+        ).map { CoverKind.HUT_WALL to it }.toTypedArray()
+        var left = 0
+        for (raised in listOf(0.0, 3.0)) for (degrees in 0 until 360 step 5) {
+            val rolled = world(*hut).also { it.soldier.raised = raised; startRoll(it, degrees * PI / 180) }.play(Input(), ticks = 15)
+            val walked = slide(world(*hut), Vec2(30.0, 30.0), forward(degrees * PI / 180) * Player.ROLL_METRES).end
+            assertTrue(distance(walked, rolled.soldier.pos) < 0.05, "$degrees degrees: he walks to $walked and rolls to ${rolled.soldier.pos}")
+            assertEquals(raised, rolled.soldier.raised, "The mission says which floor he is on")
+            if (rolled.soldier.pos.x > 32.0) left++
+        }
+        assertTrue(left in 2..20, "$left rolls went out by the door")
+
+        // Nothing below him is cover, with the stick or without it.
+        val crate = CoverKind.STONE_WALL_LOW to Shape.Box(34.0, 28.0, 0.4, 4.0)
+        for (after in listOf(Input(), Input(mx = 1.0), Input(aad = true))) for ((raised, guard) in listOf(0.0 to Guard.DUCKED, 3.0 to Guard.OPEN)) {
+            val world = world(crate).also { it.soldier.raised = raised; startRoll(it, PI / 2) }.play(after, ticks = 15)
+            assertEquals(guard, world.soldier.guard, "$after, $raised metres up")
+        }
+        // Walking treats what lies below him as solid, so he comes clear of it as well.
+        val onIt = world().also { it.soldier.raised = 3.0; startRoll(it, 0.0) }.play(Input(), ticks = 5)
+        onIt.addCover(CoverKind.STONE_WALL_LOW, Shape.Box(onIt.soldier.pos.x - 1.0, onIt.soldier.pos.y - 0.2, 2.0, 0.4))
+        assertTrue(clear(onIt.play(Input())), "${onIt.soldier.pos}")
+
+        // Among low and high pieces only the high one counts, 1.2 metres up.
+        val low = CoverKind.STONE_WALL_LOW to Shape.Box(34.0, 28.0, 0.4, 2.2)
+        fun lands(high: Shape) = world(low, CoverKind.STONE_WALL_HIGH to high).also { it.soldier.raised = 1.2; startRoll(it, PI / 2) }
+            .play(Input(mx = 1.0), ticks = 15).soldier.shelter?.cover
+        assertNull(lands(Shape.Box(34.4, 28.0, 0.4, 2.2)), "The high wall is out of reach behind the low one")
+        assertEquals(2L, lands(Shape.Box(28.0, 30.7, 12.0, 0.2)), "He runs along the high wall")
+        // Nor does it take over when the wall that rose above him breaks.
+        val taken = world(CoverKind.STONE_WALL_HIGH to Shape.Box(28.0, 28.7, 4.0, 0.5), CoverKind.STONE_WALL_LOW to Shape.Box(28.0, 28.5, 4.0, 0.7), at = Vec2(30.0, 29.7))
+            .also { it.soldier.raised = 1.0 }.play(Input(aad = true))
+        assertEquals(1L, taken.soldier.shelter?.cover)
+        taken.removeCover(1)
+        assertNull(taken.play(Input()).soldier.shelter)
+    }
+
+    @Test
     fun `Roll · a panel that closes on him never holds him inside`() {
         val rng = Rng(27)
         var pushed = 0

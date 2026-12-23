@@ -1,16 +1,46 @@
 package app.sherdil.actors.rig.tools
 
-import app.sherdil.actors.rig.Surface
-import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.*
 import java.util.stream.IntStream
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.hypot
 
-/** One closed garment or part, meshed between [low] and [high] with cubes of [cell] metres. */
+/**
+ * One closed garment or part, sculpted between [low] and [high] with cubes of [cell] metres and then thinned to [triangles].
+ * [cut] says how its cloth is laid out flat.
+ */
 class Piece(
-    val name: String, val surface: Surface, val cell: Double, val low: Vec3, val high: Vec3,
-    val follows: Follows, val colour: (Vec3, Vec3) -> Vec3, val field: Field,
+    val name: String, val surface: Surface, val cell: Double, val triangles: Int, val low: Vec3, val high: Vec3,
+    val follows: Follows, val colour: (Vec3, Vec3) -> Vec3, val cut: Cut = BOLT, val field: Field,
 )
+
+/** Lays a triangle on a flat sheet of cloth: given its middle and its normal, it tells where any point near by lands, in metres. */
+typealias Cut = (Vec3, Vec3) -> (Vec3) -> Pair<Double, Double>
+
+/** Cloth laid on from the side it faces. */
+val BOLT: Cut = { _, normal ->
+    when ((0..2).maxByOrNull { abs(normal.axis(it)) }) {
+        0 -> { p -> p.z to p.y }
+        1 -> { p -> p.x to p.z }
+        else -> { p -> p.x to p.y }
+    }
+}
+
+/**
+ * Cloth rolled round an upright body or a limb, with the seam where [seam] radians point. [place] brings a point to that limb,
+ * whose length runs along Y. [girth] is how many metres of cloth go once round, divided by a full turn.
+ */
+fun rolled(girth: Double, seam: Double, place: (Vec3) -> Vec3): Cut = { middle, _ ->
+    val centre = turned(around(place(middle)) - seam - PI)
+    val lay = { p: Vec3 ->
+        val q = place(p)
+        // On a slope the cloth is longer than it is tall.
+        girth * (centre + turned(around(q) - seam - PI - centre)) to q.y - 0.7 * hypot(q.x, q.z)
+    }
+    lay
+}
 
 /**
  * Turns a field into triangles by surface nets: one vertex in every cube the skin crosses, one square across every edge it cuts.
@@ -44,8 +74,7 @@ fun MeshBuilder.sculpt(piece: Piece, shade: (Vec3, Vec3) -> Double) {
         }
     }
 
-    class Point(val at: Vec3, val normal: Vec3, val colour: Vec3, val skin: List<Pair<Int, Double>>)
-    val points = arrayOfNulls<Point>(cubes.size)
+    val places = arrayOfNulls<Vec3>(cubes.size)
     IntStream.range(0, cubes.size).parallel().forEach { i ->
         val (x, y, z) = cubes[i]
         var sum = Vec3.ZERO
@@ -66,36 +95,14 @@ fun MeshBuilder.sculpt(piece: Piece, shade: (Vec3, Vec3) -> Double) {
             val slope = field.slope(at)
             at -= slope * (field.at(at) / (slope dot slope).coerceAtLeast(0.2))
         }
-        if ((at - start).length > cell) at = start
-        val normal = field.slope(at).let { if (it.length < 1e-6) Vec3.UP else it.unit() }
-        points[i] = Point(at, normal, piece.colour(at, normal) * shade(at, normal), skinAt(at, piece.follows))
+        places[i] = if ((at - start).length > cell) start else at
     }
 
-    // Cloth is laid on from the side it faces. A point on the border between two sides becomes two vertices.
-    val made = IntArray(cubes.size * 3) { -1 }
-    fun vertex(point: Int, axis: Int): Int {
-        val key = point * 3 + axis
-        if (made[key] < 0) {
-            val p = points[point]!!
-            val (u, v) = when (axis) {
-                0 -> p.at.z to p.at.y
-                1 -> p.at.x to p.at.z
-                else -> p.at.x to p.at.y
-            }
-            made[key] = vertex(p.at, p.normal, u, v, p.colour, p.skin)
-        }
-        return made[key]
-    }
-    fun face(a: Int, b: Int, c: Int) {
-        val pa = points[a]!!.at
-        val n = (points[b]!!.at - pa) cross (points[c]!!.at - pa)
-        val axis = (0..2).maxByOrNull { abs(n.axis(it)) }!!
-        triangle(piece.surface, vertex(a, axis), vertex(b, axis), vertex(c, axis))
-    }
+    val corners = ArrayList<Int>()
     fun square(a: Int, b: Int, c: Int, d: Int) {
         // Cut along the shorter diagonal, which keeps thin folds from turning into saw teeth.
-        fun gap(i: Int, j: Int) = (points[i]!!.at - points[j]!!.at).length
-        if (gap(a, c) <= gap(b, d)) { face(a, b, c); face(a, c, d) } else { face(b, c, d); face(b, d, a) }
+        fun gap(i: Int, j: Int) = (places[i]!! - places[j]!!).length
+        corners += if (gap(a, c) <= gap(b, d)) listOf(a, b, c, a, c, d) else listOf(b, c, d, b, d, a)
     }
     for (z in 1 until nz - 1) for (y in 1 until ny - 1) for (x in 1 until nx - 1) {
         val here = values[corner(x, y, z)] < 0
@@ -108,6 +115,65 @@ fun MeshBuilder.sculpt(piece: Piece, shade: (Vec3, Vec3) -> Double) {
         across(values[corner(x, y + 1, z)], cube(1, 0, 1), cube(1, 0, 0), cube(0, 0, 0), cube(0, 0, 1))
         across(values[corner(x, y, z + 1)], cube(1, 1, 0), cube(0, 1, 0), cube(0, 0, 0), cube(1, 0, 0))
     }
+    lay(piece, places.map { it!! }, corners.toIntArray(), shade)
+}
+
+/** Thins the raw surface of a piece, then gives what is left its normals, colours, weights and cloth. */
+private fun MeshBuilder.lay(piece: Piece, places: List<Vec3>, raw: IntArray, shade: (Vec3, Vec3) -> Double) {
+    fun normal(at: Vec3) = piece.field.slope(at).let { if (it.length < 1e-6) Vec3.UP else it.unit() }
+    val traits = arrayOfNulls<DoubleArray>(places.size)
+    IntStream.range(0, places.size).parallel().forEach { i ->
+        val at = places[i]
+        val n = normal(at)
+        val c = piece.colour(at, n)
+        val bent = carried(at, skinAt(at, piece.follows)) * 0.5
+        traits[i] = doubleArrayOf(at.x, at.y, at.z, n.x * FOLDS, n.y * FOLDS, n.z * FOLDS, bent.x, bent.y, bent.z, c.x * PAINT, c.y * PAINT, c.z * PAINT)
+    }
+    val kept = simplified(raw, traits.requireNoNulls(), piece.triangles)
+
+    class Look(val normal: Vec3, val colour: Vec3, val skin: List<Pair<Int, Double>>)
+    val looks = kept.distinct().parallelStream().map { i ->
+        val at = places[i]
+        val n = normal(at)
+        i to Look(n, piece.colour(at, n) * shade(at, n), skinAt(at, piece.follows))
+    }.toList().toMap()
+    // A point on a seam lands in two places on the cloth and becomes two vertices.
+    val made = HashMap<Triple<Int, Long, Long>, Int>()
+    for (t in kept.indices step 3) {
+        val (a, b, c) = (0..2).map { places[kept[t + it]] }
+        val flat = piece.cut((a + b + c) * (1.0 / 3), (b - a) cross (c - a))
+        val (i, j, k) = (0..2).map { corner ->
+            val point = kept[t + corner]
+            val (u, v) = flat(places[point])
+            made.getOrPut(Triple(point, Math.round(u * 1e4), Math.round(v * 1e4))) { looks.getValue(point).let { vertex(places[point], it.normal, u, v, it.colour, it.skin) } }
+        }
+        triangle(piece.surface, i, j, k)
+    }
+}
+
+/** How much a turned normal and a changed colour count, in metres. */
+private const val FOLDS = 0.008
+private const val PAINT = 0.03
+
+/** A pose that bends everything. Where a point goes in it stands for all its weights when the surface is thinned. */
+private val CROUCHED = palette(Pose().apply {
+    for (side in Side.entries) {
+        raiseArm(side, turnX(80.0) * turnZ(30.0 * side.sign))
+        bend(forearm(side), flex = 100.0, twist = 40.0)
+        bend(hand(side), flex = 40.0)
+        for (digit in Digit.entries) curl(side, digit, 50.0)
+        bend(thigh(side), flex = 80.0, aside = 15.0)
+        bend(shin(side), flex = 90.0)
+        bend(foot(side), flex = 15.0)
+        bend(toe(side), flex = 30.0)
+    }
+    for (bone in listOf(Bone.WAIST, Bone.SPINE, Bone.CHEST, Bone.NECK, Bone.HEAD)) bend(bone, flex = 12.0, twist = 12.0)
+})
+
+private fun carried(p: Vec3, skin: List<Pair<Int, Double>>) = skin.fold(Vec3.ZERO) { sum, (joint, weight) ->
+    val o = joint * JOINT_FLOATS
+    fun row(r: Int) = CROUCHED[o + r] * p.x + CROUCHED[o + 4 + r] * p.y + CROUCHED[o + 8 + r] * p.z + CROUCHED[o + 12 + r]
+    sum + Vec3(row(0), row(1), row(2)) * weight
 }
 
 /** Pairs of cube corners that share an edge, numbered by bits x, y, z. */

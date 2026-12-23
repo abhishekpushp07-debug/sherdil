@@ -117,7 +117,7 @@ class SocketsTest {
     @Test
     fun `Sockets · the pistol is held by one hand on the other and fed through the grip`() = with(this[PISTOL]) {
         assertTrue(gap(grip.at, support!!.at) < 0.06, "The palm lies on the firing hand")
-        assertTrue(support.at.x < grip.at.x, "The left hand comes from the left")
+        assertTrue(abs(support.at.x - grip.at.x) < 0.01, "Both hands close on the same grip")
         assertTrue(support.at.y < bolt!!.y - 0.05, "It stays under the slide")
         assertTrue(feed!!.y < grip.at.y, "The magazine goes in from below")
         assertTrue(abs(feed.ahead - grip.at.ahead) < 0.03)

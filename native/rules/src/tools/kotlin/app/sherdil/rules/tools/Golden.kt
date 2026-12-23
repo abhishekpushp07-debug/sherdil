@@ -36,13 +36,14 @@ fun shortFight(seed: Long, watch: (World) -> Unit = {}): World {
     return world
 }
 
-/** Names every run whose fingerprint differs from the recorded one. */
+/** Names every run whose fingerprint differs from the recorded one. A run with two results is wrong too: a merge may keep both. */
 fun goldenProblems(recorded: List<String>, played: List<String>): List<String> {
-    fun List<String>.byRun() = associate { it.substringBeforeLast(' ') to it.substringAfterLast(' ') }
+    fun List<String>.byRun() = groupBy({ it.substringBeforeLast(' ') }, { it.substringAfterLast(' ') })
+    fun List<String>?.text() = this?.joinToString(" and ") ?: "nothing"
     val want = recorded.byRun()
     val got = played.byRun()
-    return (want.keys + got.keys).filter { want[it] != got[it] }
-        .map { "$it: expected ${want[it] ?: "nothing"}, got ${got[it] ?: "nothing"}" }
+    return (want.keys + got.keys).filter { want[it] != got[it] || want[it]?.size != 1 }
+        .map { "$it: expected ${want[it].text()}, got ${got[it].text()}" }
 }
 
 /** With one file it records the results. With a second file it checks them and marks the pass there. */

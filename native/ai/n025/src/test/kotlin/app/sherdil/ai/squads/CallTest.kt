@@ -1,20 +1,25 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.minds.Act
+import app.sherdil.ai.minds.Acted
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -28,7 +33,8 @@ class CallTest {
 
     /** The tick in which the squad began to fight. */
     private fun begin(world: World): Long {
-        while (squad(world).state != Mood.ENGAGED) play(world, 1)
+        repeat(300) { if (squad(world).state != Mood.ENGAGED) play(world, 1) }
+        assertEquals(Mood.ENGAGED, squad(world).state)
         return world.tick - 1
     }
 
@@ -37,8 +43,10 @@ class CallTest {
         val world = fight()
         val start = begin(world) + 240
         val log = play(world, 240).toMutableList()
+        val at = world.foe(1)!!.pos
         assertEquals(listOf(Triple(start, 1L, CallStage.START)), stages(log))
-        assertEquals(listOf(start to Tell(1, Act.CALL, Vec2(50.0, 60.0), seconds = 3.0)), log.only<Tell>())
+        assertEquals(at, log.only<HelpCall>().single().second.at)
+        assertEquals(listOf(start to Tell(1, Act.CALL, at, seconds = 3.0)), log.only<Tell>().filter { it.second.act == Act.CALL })
         assertEquals(squad(world).members[0].contact?.place, log.only<HelpCall>().single().second.contact.place)
 
         // He kneels and stays where he is until the call is out.
@@ -49,19 +57,23 @@ class CallTest {
         repeat(90) {
             if (it == 1 || it == 89) ways.mapTo(cut) { stop -> world.copy().also(stop) }
             log += play(world, 1)
-            assertEquals(Pose.KNEEL to Stance.CROUCH, mindOf(world, world.foe(1)!!).pose to world.foe(1)!!.stance, "Tick ${world.tick}")
-            assertEquals(Vec2(50.0, 60.0), world.foe(1)!!.pos)
+            // In the last tick he is on his feet again, so he cannot fire from his knees.
+            assertEquals(if (it < 89) Stance.CROUCH else Stance.STAND, world.foe(1)!!.stance, "Tick ${world.tick}")
+            assertEquals(Pose.KNEEL, mindOf(world, world.foe(1)!!).pose)
+            assertEquals(at, world.foe(1)!!.pos)
         }
         assertEquals(listOf(Triple(start, 1L, CallStage.START), Triple(start + 90, 1L, CallStage.SENT)), stages(log))
+        assertEquals(emptyList(), log.filter { (tick, event) -> tick > start && (event is Tell || event is Acted && event.act != Act.CALL) }, "His hands are full")
         // Two minutes more of the same fight bring no second call, and he is back on his feet.
         assertEquals(emptyList(), stages(play(world, 3_600)))
         assertEquals(Mood.ENGAGED, squad(world).state)
-        assertEquals(Stance.STAND, world.foe(1)!!.stance)
 
         // Dead, surrendered, on the run or far away, even in the last tick: the call is cut once and nothing is sent.
         for (world in cut) {
             val at = world.tick
-            assertEquals(listOf(Triple(at, 1L, CallStage.CUT)), stages(play(world, 400)))
+            assertEquals(listOf(Triple(at, 1L, CallStage.CUT)), stages(play(world, 1)))
+            assertEquals(false, fighterOf(world, world.foe(1)!!).busy)
+            assertEquals(emptyList(), stages(play(world, 400)))
         }
     }
 
@@ -88,16 +100,47 @@ class CallTest {
         val world = fight()
         begin(world)
         play(world, 220)
-        // Out of sight for a second he would walk to where he saw the soldier last.
         world.soldier.pos = Vec2(190.0, 20.0)
-        play(world, 20)
+        val call = until<HelpCall>(world)
         val caller = world.foe(1)!!
-        repeat(90) {
-            play(world, 1)
-            assertEquals(Vec2(50.0, 60.0), caller.pos, "Tick ${world.tick}")
+        val log = buildList {
+            repeat(90) {
+                addAll(play(world, 1))
+                assertEquals(call.at, caller.pos, "Tick ${world.tick}")
+            }
         }
         assertIs<State.Lost>(world.state(1))
-        play(world, 30)
-        assertTrue(caller.pos.y < 60.0, "Afterwards he goes")
+        assertEquals(listOf(CallStage.SENT), log.only<HelpCall>().map { it.second.stage })
+        play(world, 300)
+        assertNotEquals(call.at, caller.pos, "Afterwards he goes")
+    }
+
+    @Test
+    fun `Squad · a caller who was only told stops his search and kneels`() {
+        val world = fight(FoeKind.BANDOOKCHI, FoeKind.RADIOWALA)
+        begin(world)
+        play(world, 200)
+        val before = world.foe(2)!!.pos
+        val call = until<HelpCall>(world)
+        assertEquals(2L, call.caller)
+        assertIs<State.Alert>(world.state(2))
+        assertNotEquals(before, call.at, "He was on his way")
+        repeat(89) {
+            play(world, 1)
+            assertEquals(call.at to Stance.CROUCH, world.foe(2)!!.run { pos to stance }, "Tick ${world.tick}")
+        }
+        assertEquals(CallStage.SENT, until<HelpCall>(world).stage)
+    }
+
+    @Test
+    fun `Squad · a man who is about to fire calls a little later`() {
+        val world = fight()
+        val start = begin(world) + 240
+        // He fires no shots of his own, so this warning is the only one.
+        play(world, 235, real.with(Stage.INPUT) { fighterOf(it, it.foe(1)!!).busy = true })
+        assertTrue(startTell(world, world.foe(1)!!, Act.SHOT, 0.5))
+        val (tick, call) = play(world, 60).only<HelpCall>().first()
+        assertEquals(CallStage.START, call.stage)
+        assertTrue(tick in start + 1..start + 15, "He called at $tick")
     }
 }

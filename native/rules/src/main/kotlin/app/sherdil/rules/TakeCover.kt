@@ -69,10 +69,14 @@ val Soldier.guard get() = shelter?.guard ?: Guard.OPEN
 /** A piece of cover close enough to use, and the direction to its nearest point, one metre long. */
 class Reach(val piece: Cover, val front: Vec2)
 
-/** The nearest piece whose edge is within reach. The lowest id wins a tie. */
-fun coverInReach(world: World, at: Vec2): Reach? = nearestInReach(world, at) { true }?.let { Reach(it, it.frontFrom(at)) }
+/** Whether it rises at least as far above his feet as low cover does. On a roof the walls below him do not. */
+private fun Cover.shields(raised: Double) = kind.height.metres - raised >= CoverHeight.LOW.metres - ROUNDING
 
-internal inline fun nearestInReach(world: World, at: Vec2, fits: (Cover) -> Boolean): Cover? {
+/** The nearest piece that shields him and whose edge is within reach. The lowest id wins a tie. */
+fun coverInReach(world: World, at: Vec2, raised: Double = 0.0): Reach? =
+    nearestInReach(world, at, raised) { true }?.let { Reach(it, it.frontFrom(at)) }
+
+internal inline fun nearestInReach(world: World, at: Vec2, raised: Double, fits: (Cover) -> Boolean): Cover? {
     var best: Cover? = null
     var least = 0.0
     val reach = COVER_REACH + ROUNDING
@@ -81,7 +85,7 @@ internal inline fun nearestInReach(world: World, at: Vec2, fits: (Cover) -> Bool
         val y = at.y + side * reach
         for (piece in world.grid.along(Vec2(at.x - reach, y), Vec2(at.x + reach, y))) {
             val gap = distance(at, piece.shape.nearest(at))
-            if (gap > reach || !fits(piece)) continue
+            if (gap > reach || !piece.shields(raised) || !fits(piece)) continue
             if (best == null || gap < least - ROUNDING || gap <= least + ROUNDING && piece.id < best.id) {
                 best = piece
                 least = gap
@@ -115,8 +119,10 @@ internal fun takeCover(world: World) {
     val soldier = world.soldier
     val held = world.controls.aad
     val old = soldier.shelter
+    // A floor may have lifted him above it.
+    if (old != null && world.cover.find { it.id == old.cover }?.shields(soldier.raised) == false) return leaveCover(world, old)
     if (old != null) use(world, old.after(held).copy(mark = soldier.aim.target ?: old.mark))
-    else if (held && !soldier.carried) nearestInReach(world, soldier.pos) { true }?.let { duckBehind(world, it, waits = false) }
+    else if (held && !soldier.carried) nearestInReach(world, soldier.pos, soldier.raised) { true }?.let { duckBehind(world, it, waits = false) }
 }
 
 /**
@@ -126,11 +132,12 @@ internal fun takeCover(world: World) {
 internal fun duckAfterRoll(world: World) {
     val stick = Vec2(world.controls.mx, world.controls.my)
     val at = world.soldier.pos
-    val piece = if (world.controls.aad || stick.length < Stick.WALK) nearestInReach(world, at) { true } else {
+    val raised = world.soldier.raised
+    val piece = if (world.controls.aad || stick.length < Stick.WALK) nearestInReach(world, at, raised) { true } else {
         val end = slide(world, at, stick * (2 * COVER_REACH / stick.length)).end
         val here = world.cover.filter { it.shape.gap(at) <= COVER_REACH + ROUNDING }
-        val there = nearestInReach(world, end) { next -> here.any { touching(it.shape, next.shape) } }
-        there?.let { nearestInReach(world, at) { touching(it.shape, there.shape) } }
+        val there = nearestInReach(world, end, raised) { next -> here.any { touching(it.shape, next.shape) } }
+        there?.let { nearestInReach(world, at, raised) { touching(it.shape, there.shape) } }
     }
     if (piece != null) duckBehind(world, piece, waits = true)
 }
@@ -168,8 +175,8 @@ internal fun followCover(world: World) {
 private fun settleAt(world: World, shelter: Shelter) {
     val soldier = world.soldier
     val old = world.cover.find { it.id == shelter.cover }
-    val piece = nearestInReach(world, soldier.pos) { old != null && touching(old.shape, it.shape) }
-        ?: if (world.controls.aad) nearestInReach(world, soldier.pos) { true } else null
+    val piece = nearestInReach(world, soldier.pos, soldier.raised) { old != null && touching(old.shape, it.shape) }
+        ?: if (world.controls.aad) nearestInReach(world, soldier.pos, soldier.raised) { true } else null
     if (piece == null) leaveCover(world, shelter)
     else soldier.shelter = shelter.copy(cover = piece.id, heading = headingOf(piece.frontFrom(soldier.pos)), side = 0, lean = Vec2(0.0, 0.0))
 }
@@ -194,7 +201,7 @@ internal fun loseCover(world: World) {
     if (soldier.hp <= 0.0 || world.cover.any { it.id == shelter.cover }) return
     val home = soldier.pos - shelter.lean
     val ahead = home + forward(shelter.heading) * COVER_REACH
-    val next = nearestInReach(world, home) { crossing(home, ahead, it.shape) != null }
+    val next = nearestInReach(world, home, soldier.raised) { crossing(home, ahead, it.shape) != null }
     if (next == null) leaveCover(world, shelter) else soldier.shelter = shelter.copy(cover = next.id)
 }
 
@@ -253,9 +260,9 @@ private fun bestSide(world: World, shelter: Shelter): Int {
     val piece = world.cover.find { it.id == shelter.cover } ?: return 0
     if (piece.kind.height == CoverHeight.LOW) return 0
 
-    // His own cover hides most foes, and on level ground nobody looks over it. Asking it first saves most of the full checks.
+    // His own cover hides most foes, and on level ground nobody looks over it, except from a roof. Asking it first saves most of the full checks.
     fun sees(man: Soldier, foe: Foe) = foe.hostile &&
-        !(world.terrain.level && (crossing(man.pos, foe.pos, piece.shape) ?: 0.0) > 0.0) && canSee(world, man, foe)
+        !(world.terrain.level && man.raised == 0.0 && foe.raised == 0.0 && (crossing(man.pos, foe.pos, piece.shape) ?: 0.0) > 0.0) && canSee(world, man, foe)
 
     val now = standing(world, shelter, shelter.side)
     val mark = shelter.mark?.let(world::foe)
@@ -285,7 +292,7 @@ private fun bestSide(world: World, shelter: Shelter): Int {
 /** A stand-in for him, upright where he would be after a step to that side. */
 private fun standing(world: World, shelter: Shelter, side: Int): Soldier {
     val soldier = world.soldier
-    return Soldier(soldier.id, slide(world, soldier.pos - shelter.lean, shelter.aside(side)).end, soldier.hp)
+    return Soldier(soldier.id, slide(world, soldier.pos - shelter.lean, shelter.aside(side)).end, soldier.hp).also { it.raised = soldier.raised }
 }
 
 /** Holds the gun out from behind cover while he stays down. It answers false when nothing can be shot at this way. */
@@ -321,7 +328,8 @@ private val CoverMaterial.hard get() = when (this) {
 }
 
 /** The target factor that his cover decides, or null when it leaves him as he would be in the open. */
-internal fun shelterFactor(world: World, soldier: Soldier, from: Vec2): Double? {
+internal fun shelterFactor(world: World, soldier: Soldier, other: Body): Double? {
+    val from = other.pos
     val shelter = soldier.shelter?.takeIf { insideArc(world, soldier, from) } ?: return null
     val piece = world.cover.find { it.id == shelter.cover } ?: return null
     // Someone on his own side of the wall has nothing in the way.
@@ -332,7 +340,7 @@ internal fun shelterFactor(world: World, soldier: Soldier, from: Vec2): Double? 
     return when {
         shelter.guard == Guard.PEEKING -> Accuracy.PEEKING
         // From high ground the line of sight alone decides.
-        piece.kind.material.hard && !highGround(world, from, soldier.pos) -> 0.0
+        piece.kind.material.hard && !highGround(world, other, soldier) -> 0.0
         else -> null
     }
 }
@@ -346,7 +354,7 @@ fun insideArc(world: World, body: Body, from: Vec2): Boolean {
     if (toShooter.length == 0.0) return false
     val front = when (body) {
         is Soldier -> body.shelter?.heading
-        is Foe -> if (body.posture == Posture.SHIELD) body.heading else coverInReach(world, body.pos)?.let { headingOf(it.front) }
+        is Foe -> if (body.posture == Posture.SHIELD) body.heading else coverInReach(world, body.pos, body.raised)?.let { headingOf(it.front) }
     } ?: return false
     return abs(turn(front, headingOf(toShooter))) <= HALF_ARC + ROUNDING
 }

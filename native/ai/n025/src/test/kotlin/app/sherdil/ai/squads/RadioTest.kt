@@ -1,5 +1,7 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Heard
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
@@ -247,5 +249,42 @@ class RadioTest {
             trial.world.fingerprint()
         }
         assertEquals(4, prints.toSet().size)
+    }
+
+    @Test
+    fun `Squad · a radio man who runs for an exit hears no report`() {
+        val trial = Trial(field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 200.0, 100.0, FoeKind.RADIOWALA)), listOf(1), listOf(2))
+        mindOf(trial.world, trial.world.foe(2)!!).out = true
+        trial.notices(1, 150.0, 90.0)
+        trial.step(70)
+        assertEquals(1, trial.all<Radio>().count { it.second.stage == RadioStage.DONE })
+        assertEquals(emptyList(), trial.all<Told>())
+    }
+
+    @Test
+    fun `Squad · a man with a newer sound is still alarmed by an old report`() {
+        val trial = Trial(field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 200.0, 100.0, FoeKind.RADIOWALA)), listOf(1), listOf(2))
+        trial.notices(1, 150.0, 90.0)
+        trial.step(30)
+        trial.sense(2).heard = Heard(Vec2(210.0, 90.0), tick = 30, radius = 14.0, blur = 0.0)
+        trial.sense(2).aware = 40.0
+        trial.step(32)
+        assertEquals(Vec2(210.0, 90.0), trial.sense(2).heard?.at)
+        assertEquals(Alarm.ALERT, trial.alarm(2))
+    }
+
+    @Test
+    fun `Squad · a second report leads him on although the first came in after it began`() {
+        val trial = Trial(
+            field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 100.0, 160.0, FoeKind.RADIOWALA), man(3, 100.0, 250.0, FoeKind.SARDAR)),
+            listOf(1), listOf(2), listOf(3),
+        )
+        trial.notices(1, 150.0, 90.0)
+        trial.step(30)
+        trial.notices(2, 170.0, 90.0)
+        trial.step(32)
+        assertEquals(150.0, trial.sense(3).heard?.at?.x)
+        trial.step(30)
+        assertEquals(170.0, trial.sense(3).heard?.at?.x)
     }
 }

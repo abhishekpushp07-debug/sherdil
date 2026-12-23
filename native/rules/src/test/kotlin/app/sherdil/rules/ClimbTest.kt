@@ -108,6 +108,19 @@ class ClimbTest {
     }
 
     @Test
+    fun `Climb · not from one floor to another`() {
+        assertRefused(world().also { it.soldier.raised = 3.0 }, "The sandbags stand below his roof")
+        assertRefused(world().also { it.soldier.raised = 0.5 }, "Half below him they are no longer something to climb over")
+        fun hill(from: Double, to: Double) = world(bags, zones = listOf(
+            Zone(Shape.Box(0.0, 0.0, 60.0, 28.7), Surface.GROUND, to), Zone(Shape.Box(0.0, 0.0, 60.0, 60.0), Surface.GROUND, from),
+        ))
+        for ((from, to) in listOf(3.0 to 0.0, 0.0 to 3.0, 1.0 to 0.0, 0.0 to 1.0)) assertRefused(hill(from, to), "From $from down or up to $to")
+        for ((from, to) in listOf(3.0 to 3.0, 0.6 to 0.0, 0.0 to 0.6)) {
+            assertNear(Vec2(30.0, 28.05), hill(from, to).play(climb).play(rest, ticks = 23).soldier.pos, "A slope from $from to $to")
+        }
+    }
+
+    @Test
     fun `Climb · without a way it ends where he stands`() {
         // Such a climb comes from a save that did not know the way.
         val open = world(at = Vec2(30.0, 40.0)).also { it.soldier.action = Action.Climb(5) }

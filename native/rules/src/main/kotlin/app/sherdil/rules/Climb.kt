@@ -38,7 +38,7 @@ private fun wayOver(world: World): Way? {
     val soldier = world.soldier
     val from = soldier.pos
     val wish = pushedHeading(world)
-    val piece = nearestInReach(world, from) {
+    val piece = nearestInReach(world, from, soldier.raised) {
         it.kind.height == CoverHeight.LOW && abs(turn(wish, headingOf(it.frontFrom(from)))) <= HALF_ARC + HAIR
     } ?: return null
     val front = piece.frontFrom(from)
@@ -46,7 +46,10 @@ private fun wayOver(world: World): Way? {
     if (far - piece.shape.enter(from, front.x, front.y) > WIDEST + HAIR) return null
     var metres = far + BODY_RADIUS
     while (piece.shape.gap(from + front * metres) < BODY_RADIUS - HAIR) metres += FARTHER
-    return Way(piece.id, from, from + front * metres, soldier.stanceAfter).takeIf { it.open(world) }
+    val way = Way(piece.id, from, from + front * metres, soldier.stanceAfter)
+    // A step as high as the piece itself leads to another floor, and he only climbs over things, not up or down.
+    val step = abs(world.terrain.height(way.to) - world.terrain.height(from))
+    return way.takeIf { step < CoverHeight.LOW.metres - HAIR && it.open(world) }
 }
 
 /** Whether nothing but the piece itself is in the way, beside him or above him, and he has room where it ends. */
