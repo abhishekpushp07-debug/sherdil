@@ -48,7 +48,7 @@ class DutiesTest {
         assertEquals(emptyList(), problems(3L to Duty.Chat("gate", 4), 4L to Duty.Chat("gate", 3)))
         assertEquals(listOf("Foe 3 talks to himself"), problems(3L to Duty.Chat("gate", 3)))
         assertEquals(listOf("Foe 3 talks to foe 9, who is not in the scenario"), problems(3L to Duty.Chat("gate", 9)))
-        assertEquals(listOf("Foe 3 talks to foe 4, who does not talk back at \"gate\""), problems(3L to Duty.Chat("gate", 4), 4L to Duty.Fire("gate")))
+        assertEquals(listOf("Foe 3 talks to foe 4, who does not talk back at \"gate\""), problems(3L to Duty.Chat("gate", 4), 4L to Duty.Sleep("gate")))
         assertEquals(
             listOf("Foe 3 talks to foe 4, who does not talk back at \"gate\"", "Foe 5 talks to foe 3, who does not talk back at \"gate\""),
             problems(3L to Duty.Chat("gate", 4), 5L to Duty.Chat("gate", 3)),
@@ -59,18 +59,30 @@ class DutiesTest {
     @Test
     fun `Duties · a fire with no free ground beside it is reported`() {
         val spot = Place("spot", Vec2(1.0, 1.0))
-        val yard = yard.copy(cover = listOf(ScenarioCover(CoverKind.WRECK, Shape.Box(0.5, 0.5, 3.0, 3.0))))
+        val yard = yard.copy(cover = listOf(ScenarioCover(CoverKind.LOG_PILE, Shape.Box(0.5, 0.5, 3.0, 3.0))))
         assertEquals(
             listOf("Foe 3 finds no free ground within 1.5 m of \"spot\""),
             Roster(listOf(spot), mapOf(3L to Duty.Fire("spot"))).problems(yard),
         )
         // Between this crate and the edge of the map there is room for one man only.
         val corner = Place("corner", Vec2(0.5, 0.5))
-        val tight = yard.copy(cover = listOf(ScenarioCover(CoverKind.CRATE, Shape.Box(1.3, 0.0, 3.0, 3.0))))
+        val stones = ScenarioCover(CoverKind.ROCK, Shape.Circle(0.5, 0.5, 0.4))
+        val tight = yard.copy(cover = listOf(stones, ScenarioCover(CoverKind.CRATE, Shape.Box(1.3, 0.0, 3.0, 3.0))))
         assertEquals(
             listOf("Foe 4 finds no free ground within 1.5 m of \"corner\""),
             Roster(listOf(corner), mapOf(3L to Duty.Fire("corner"), 4L to Duty.Fire("corner"))).problems(tight),
         )
+    }
+
+    @Test
+    fun `Duties · a fire needs stones that keep men out of the flames`() {
+        val fires = Roster(listOf(gate), mapOf(3L to Duty.Fire("gate"), 4L to Duty.Fire("gate")))
+        fun with(kind: CoverKind, x: Double) = fires.problems(yard.copy(cover = listOf(ScenarioCover(kind, Shape.Circle(x, 10.0, 0.4)))))
+        val bare = listOf("Fire \"gate\" has no stones: put a low piece of cover on it, or men will walk through it")
+        assertEquals(bare, fires.problems(yard), "Said once for each fire, not for each man")
+        assertEquals(bare, with(CoverKind.ROCK, 6.0), "Beside the fire")
+        assertEquals(bare, with(CoverKind.TREE, 5.0), "Nobody warms himself at a tree")
+        assertEquals(emptyList(), with(CoverKind.ROCK, 5.0))
     }
 
     @Test
