@@ -15,7 +15,7 @@ data class TiePrompt(val word: Word, val progress: Double)
 /** Null while there is nobody he can tie. */
 fun tiePrompt(world: World): TiePrompt? {
     val man = inReach(world) ?: return null
-    val ticks = Morale.peek(world)?.tying?.takeIf { it.who == man.id }?.ticks ?: 0
+    val ticks = Morale.peek(world)?.tying?.takeIf { it.who == man.id && world.lastControls.tie }?.ticks ?: 0
     return TiePrompt(Word.TIE_PROMPT, ticks.toDouble() / TIE_TICKS)
 }
 

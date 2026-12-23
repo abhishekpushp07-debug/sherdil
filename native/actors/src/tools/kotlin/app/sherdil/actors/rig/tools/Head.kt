@@ -66,7 +66,7 @@ private val HAIR = Field { p ->
 private val SCRUNCH = Creases(31, 9, -1.525..-1.462, 0.0, 3.1, -0.012..0.012, 0.005..0.008, 0.002..0.004, 0.8..1.8)
 private val WRAP = Limb(
     MODEL,
-    Section(1.456, 0.093, 0.094, z = 0.012), Section(1.472, 0.090, 0.092, z = 0.011), Section(1.495, 0.080, 0.085, z = 0.007),
+    Section(1.456, 0.093, 0.094, z = 0.012), Section(1.472, 0.088, 0.091, z = 0.011), Section(1.495, 0.076, 0.082, z = 0.007),
     Section(1.520, 0.070, 0.076, z = 0.004), Section(1.545, 0.058, 0.062, z = 0.006),
 )
 
@@ -76,8 +76,10 @@ val GAITER_FIELD = Field { p ->
     var d = join(bones(q), cone(q, Vec3(0.0, 1.598, -0.090), Vec3(0.0, 1.577, -0.1015), 0.007, 0.010), 0.024)
     d = join(d, cone(q, Vec3(0.044, 1.588, -0.045), Vec3(0.030, 1.556, -0.050), 0.018, 0.018), 0.026) - 0.0045
     // Lips and chin fill it out without printing through.
-    d = min(join(d, ellipsoid(q, Vec3(0.0, 1.545, -0.071), Vec3(0.032, 0.034, 0.028)), 0.020), HEAD.at(p) - 0.0025)
+    d = min(join(d, ellipsoid(q, Vec3(0.0, 1.545, -0.071), Vec3(0.032, 0.034, 0.028)), 0.020), HEAD.at(p) - 0.0055)
     d = join(d, WRAP.at(q), 0.020)
+    // Over the collar it takes the shape of the jacket and lies on it.
+    d = min(d, overlap(JACKET.at(p) - 0.0075, hypot(q.x, q.z - 0.014) - 0.106, 0.010))
     if (d > 0.02) return@Field d
     d -= SCRUNCH.at(-p.y, around(p)) + 0.0008 * hills(p * 40.0)
     val top = 1.5915 - 0.022 * smooth(-0.085, -0.02, q.z) - 0.020 * smooth(0.0, 0.08, q.z)
