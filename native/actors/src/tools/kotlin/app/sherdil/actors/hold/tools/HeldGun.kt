@@ -30,18 +30,15 @@ fun heldGun(weapon: Weapon, gun: Frame, hands: Handling? = null, away: Double = 
     val back = Frame(Vec3(0.0, 0.0, model.travel * hands.bolt), Quat.IDENTITY)
     return (host + model.body).map { it.at(gun) } + listOfNotNull(
         model.action?.at(gun * back),
-        model.lid?.at(gun * cover(weapon, hands.lid)),
+        model.lid?.at(gun * lidHinge(SOCKETS.getValue(weapon).feed!!, hands.lid)),
         hands.box?.let { (model.box ?: model.loose)?.at(gun * it.place) },
     )
 }
 
-private val STEEL = colour(0x3A3D40)
-
-/** The feed cover on its hinge, [open] from 0 to 1. */
-private fun cover(weapon: Weapon, open: Double) = lidHinge(SOCKETS.getValue(weapon).feed!!, open)
-
 /** The name that the hold pictures and the film call it by, from the days when it drew blocks. */
 fun blockGun(weapon: Weapon, gun: Frame, hands: Handling? = null, away: Double = 0.0) = heldGun(weapon, gun, hands, away)
+
+private val STEEL = colour(0x3A3D40)
 
 /** The middle of the front end of the drawn barrel. */
 fun tipOf(gun: Frame, blocks: List<Item>): Vec3 {

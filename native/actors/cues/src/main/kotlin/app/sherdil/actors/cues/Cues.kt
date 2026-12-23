@@ -2,6 +2,7 @@ package app.sherdil.actors.cues
 
 import app.sherdil.actors.foe.Deed
 import app.sherdil.actors.foe.Doing
+import app.sherdil.actors.rig.Placement
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Acted
@@ -79,7 +80,9 @@ class Cues {
         val minds = Minds.of(world)
         val senses = Senses.of(world)
         for (foe in world.foes) man(foe.id).run { now = next(world, foe, minds[foe], senses[foe]) }
-        for (id in (world.parts[Morale.NAME] as? Morale)?.tied?.keys.orEmpty()) man(id).run { now = go(Deed.TIED, null) }
+        for ((id, left) in (world.parts[Morale.NAME] as? Morale)?.tied.orEmpty()) man(id).run {
+            now = go(Deed.TIED, null).copy(place = Placement(Vec3(left.pos.x, world.terrain.height(left.pos), left.pos.y), left.heading))
+        }
     }
 
     private fun man(id: Long) = men.getOrPut(id) { Memory() }
@@ -105,6 +108,8 @@ class Cues {
                 Pose.STAND, Pose.WALK, Pose.AIM, Pose.POINT, Pose.KNEEL -> Deed.WATCH
             },
             weapon,
+            // Once he knows of the soldier he keeps his eyes on that place.
+            if (mind.state is State.Combat || mind.state is State.Lost) target(world, mind, sense) else null,
         )
     }
 

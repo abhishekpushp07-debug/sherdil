@@ -13,6 +13,11 @@ import kotlin.test.assertTrue
 
 /** Each kind of foe has clothes and gear of his own and is known by his outline. */
 class FoeKitTest {
+    init {
+        // Made side by side once and then shared by all tests.
+        FoeKind.entries.parallelStream().forEach { foeClothes(it) }
+    }
+
     /** The corners of all items where they are drawn, as one mesh. */
     private fun outline(items: List<Item>, turned: Double) = items.flatMap { item ->
         val mesh = item.mesh

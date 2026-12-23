@@ -1,0 +1,163 @@
+package app.sherdil.checkpoint
+
+import app.sherdil.rules.Difficulty
+import app.sherdil.save.*
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.CRC32
+import kotlin.concurrent.thread
+import kotlin.test.*
+import org.junit.jupiter.api.io.TempDir
+
+class ProfileDiskTest {
+    @TempDir lateinit var folder: File
+    private val first = "profile.save"; private val second = "profile.copy"
+    private val old = Claim(1, "old"); private val new = Claim(2, "new")
+    private val win = Best(900, 7, Difficulty.COMMANDO)
+
+    /** Two attempts, one result paid, Hindi, commando, one win. */
+    private fun start() = MemoryFiles().also { f -> with(ProfileStore(f)) {
+        begin(1); chooseLanguage(Language.HINDI); chooseLevel(Difficulty.COMMANDO); assertEquals(setOf(old), claim(old)); recordWin("camp", win); countIzzat(1) { it - 5 }; begin(2) } }
+    private fun copy(f: MemoryFiles) = MemoryFiles(f.content.toSortedMap())
+    private fun resealed(b: ByteArray, format: Int) = ByteBuffer.wrap(b.copyOf()).putInt(4, format).let { it.putInt(b.size - 4, CRC32().apply { update(it.array(), 0, b.size - 4) }.value.toInt()).array() }
+    private val checkpoint = MemoryFiles().also { CheckpointStore(it, RECORDS).save(capture(5)) }.content.getValue("checkpoint.save")
+
+    private fun bad(b: ByteArray) = linkedMapOf<String, ByteArray?>("missing" to null, "empty" to ByteArray(0), "half" to b.copyOf(b.size / 2), "bit" to b.copyOf().also { it[40] = (it[40] + 1).toByte() },
+        "newer" to resealed(b, 9), "a checkpoint" to checkpoint, "noise" to ByteArray(300) { (it * 37).toByte() }, "too large" to ByteArray(Records.MAX_BYTES + 1))
+    private fun MemoryFiles.put(name: String, bytes: ByteArray?) { if (bytes == null) content.remove(name) else content[name] = bytes }
+
+    private fun intact(p: Profile, what: String) {
+        assertTrue(old in p.claimed && p.attempts.containsAll(listOf(1L, 2L)) && (p.levels.best["camp"] == win || "win" in what && p.levels.best["camp"] == Best(800, 9, Difficulty.COMMANDO)) && 1L in p.counted, "$what: $p")
+        assertEquals(100 - 5 * (if (2L in p.counted) 2 else 1), p.izzat, what)
+    }
+
+    /** Every byte and step of every call, in three starts: both good, first bad, second bad. Asked again until it answers, by a new start of the game. */
+    @Test fun stopped() {
+        var runs = 0; val unpaid = sortedMapOf<String, Int>()
+        val calls = mapOf<String, ProfileStore.() -> Set<Claim>>("claim" to { claim(new) }, "language" to { chooseLanguage(Language.ENGLISH) }, "level" to { chooseLevel(Difficulty.RANGROOT) },
+            "begin" to { begin(3) }, "izzat" to { countIzzat(2) { it - 5 }.pay }, "win" to { recordWin("camp", Best(800, 9, Difficulty.COMMANDO)) })
+        for (state in listOf("both good", "$first half", "$second half", "$first missing", "$second missing")) for ((name, call) in calls) {
+            val base = start().also { f -> state.split(" ").let { (n, how) -> if (n != "both") f.put(n, bad(f.content.getValue(n))[how]) } }
+            val total = FaultyFiles(copy(base), Int.MAX_VALUE, Fault.FAILS).also { ProfileStore(it).call() }.steps
+            for (fault in Fault.entries) for (at in 0 until total) {
+                val disk = copy(base); val what = "$state, $name, $fault at $at of $total"; runs++
+                val said = try { ProfileStore(FaultyFiles(disk, at, fault)).call() } catch (_: IOException) { null }
+                val now = ProfileStore(disk).open(); intact(now, what)
+                assertTrue(now.language in listOf(Language.HINDI, Language.ENGLISH).take(if (name == "language") 2 else 1), what)
+                assertTrue(now.levels.chosen == Difficulty.COMMANDO || name == "level", what)
+                val paid = said.orEmpty().toMutableList()
+                if (said == null) paid += ProfileStore(disk).call()
+                paid += ProfileStore(disk).chooseLanguage(if (name == "language") Language.ENGLISH else Language.HINDI)
+                paid += ProfileStore(disk).claim(new); paid += ProfileStore(disk).claim(new); paid += ProfileStore(disk).claim(old)
+                val end = ProfileStore(disk).open(); intact(end, what)
+                assertEquals(if (name == "language") Language.ENGLISH else Language.HINDI, end.language)
+                assertEquals(if (name == "level") Difficulty.RANGROOT else Difficulty.COMMANDO, end.levels.chosen)
+                assertTrue(paid.size <= 1 && old !in paid, "$what paid $paid")
+                if (paid.isEmpty()) unpaid.merge("$state, $name", 1, Int::plus)
+                assertContentEquals(disk.content[first], disk.content[second])
+            }
+        }
+        println("OK stopped: $runs runs, never twice, unpaid although asked again: $unpaid")
+    }
+
+    @Test fun badFiles() {
+        var n = 0
+        for (name in listOf(first, second)) for ((how, bytes) in bad(start().content.getValue(name))) {
+            val disk = start().also { it.put(name, bytes); it.content["checkpoint.save"] = checkpoint }; val what = "$name $how"
+            val before = disk.content.toMap(); val p = ProfileStore(disk).open(); intact(p, what); assertEquals(Language.HINDI, p.language); assertEquals(Difficulty.COMMANDO, p.levels.chosen)
+            assertEquals(before.keys, disk.content.keys)
+            assertEquals(emptySet(), ProfileStore(disk).claim(old), what); assertEquals(setOf(new), ProfileStore(disk).claim(new), what)
+            intact(ProfileStore(disk).open(), what); assertContentEquals(checkpoint, disk.content["checkpoint.save"]); assertEquals(5, CheckpointStore(disk, RECORDS).open().rounds); n++
+            if (bytes != null) assertContentEquals(bytes, disk.content["$name.kept1"], what)
+        }
+        for ((how, bytes) in bad(start().content.getValue(first))) for ((how2, bytes2) in bad(start().content.getValue(first))) {
+            val disk = start().also { it.put(first, bytes); it.put(second, bytes2); it.content["checkpoint.save"] = checkpoint }; val what = "$how and $how2"
+            assertEquals(Profile(), ProfileStore(disk).open(), what)
+            ProfileStore(disk).begin(9); assertEquals(setOf(Claim(9, "x")), ProfileStore(disk).claim(Claim(9, "x"))); assertEquals(emptySet(), ProfileStore(disk).claim(old))
+            assertEquals(5, CheckpointStore(disk, RECORDS).open().rounds); n++
+        }
+        for ((how, bytes) in bad(checkpoint)) for (name in listOf("checkpoint.save", "checkpoint.previous", "checkpoint.earlier")) {
+            val disk = start().also { it.put(name, bytes) }; val was = ProfileStore(disk).open()
+            CheckpointStore(disk, RECORDS).open(); CheckpointStore(disk, RECORDS).save(capture(6)); CheckpointStore(disk, RECORDS).clearTheWay()
+            assertEquals(was, ProfileStore(disk).open(), how); n++
+        }
+        println("OK bad files: $n combinations")
+    }
+
+    /** He plays an older version once and updates again. */
+    @Test fun newerProfile() {
+        val disk = start(); val newer = resealed(disk.content.getValue(first), 9); disk.put(first, newer); disk.put(second, newer)
+        println("OK newer in both files: opens as " + ProfileStore(disk).open())
+        ProfileStore(disk).chooseLanguage(Language.HINDI)
+        println("OK newer, after one choice: " + disk.content.map { (n, b) -> "$n=${if (b.contentEquals(newer)) "newer" else "ours"}" })
+    }
+
+    /** One file gives a read error for good, and the other is whole. */
+    @Test fun silentForGood() {
+        for (name in listOf(first, second)) {
+            val disk = start()
+            val files = object : Files by disk { override fun read(name1: String) = if (name1 == name) throw IOException("EIO") else disk.read(name1) }
+            val answers = List(50) { i -> listOf("begin" to { ProfileStore(files).begin(100L + i) }, "language" to { ProfileStore(files).chooseLanguage(Language.ENGLISH) }, "claim" to { ProfileStore(files).claim(new) })
+                .map { (n, call) -> n to try { "${call()}" } catch (e: IOException) { "throws" } } }.flatten().groupingBy { it }.eachCount()
+            for (dead in listOf(false, true)) {
+                val gone = mutableSetOf<String>(); val again = start()
+                val mended = object : Files by again {
+                    override fun read(name1: String) = if (name1 == name && name !in gone) throw IOException("EIO") else again.read(name1)
+                    override fun rename(from: String, to: String) { again.rename(from, to); if (from == name) gone += name }
+                }
+                if (dead) again.content.keys.toList().forEach { if (it != name) again.content.remove(it) }
+                ProfileStore(mended).clearTheWay()
+                val now = ProfileStore(mended).open(); if (!dead) intact(now, name) else assertEquals(Profile(), now)
+                assertEquals(emptySet(), ProfileStore(mended).claim(old)); ProfileStore(mended).begin(7)
+                println("OK repaired $name, other file missing $dead: begin answers, new claim pays ${ProfileStore(mended).claim(Claim(7, "z"))}, files ${again.content.keys}")
+            }
+            println("OK silent $name: opens in ${ProfileStore(files).open().language}, then $answers")
+        }
+    }
+
+    /** The end of a night: izzat is counted, and then the disk fills up before the reward is claimed. */
+    @Test fun countedBeforeClaimed() {
+        for (claimFirst in listOf(true, false)) {
+            val disk = start(); val store = ProfileStore(disk)
+            val broken = ProfileStore(FaultyFiles(disk, 0, Fault.DIES))
+            if (claimFirst) { runCatching { broken.claim(new) }; runCatching { broken.countIzzat(2) { it - 5 } } }
+            else { store.countIzzat(2) { it - 5 }; runCatching { broken.claim(new) } }
+            // The app ends, and with it the result it kept in memory.
+            println("OK claim first $claimFirst: is the night counted as finished ${2L in ProfileStore(disk).open().counted}, was it paid ${new in ProfileStore(disk).open().claimed}")
+        }
+    }
+
+    /** Settings, rewards and openings from four threads on a real folder, through one store. */
+    @Test fun atOnce() {
+        val store = ProfileStore(DiskFiles(File(folder, "p")) { }); store.begin(1); store.chooseLanguage(Language.HINDI); store.recordWin("camp", win)
+        val paid = java.util.concurrent.ConcurrentLinkedQueue<Claim>(); val stop = AtomicBoolean(); var opened = 0; val wrong = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val reader = thread { while (!stop.get()) { opened++; try { val p = store.open(); if (1L !in p.attempts || p.levels.best["camp"] != win || p.language == Language.HINGLISH) wrong += "$p" } catch (e: Exception) { wrong += "$e" } } }
+        val works = listOf(
+            thread { repeat(300) { i -> repeat(2) { paid += store.claim(Claim(1, "$i")) } } }, thread { repeat(300) { i -> paid += store.claim(Claim(1, "${299 - i}")) } },
+            thread { repeat(300) { i -> paid += store.chooseLanguage(if (i % 2 == 0) Language.ENGLISH else Language.HINDI); paid += store.chooseLevel(Difficulty.entries[i % 4]) } })
+        works.forEach { it.join() }; stop.set(true); reader.join()
+        val end = store.open(); assertEquals(300, paid.size); assertEquals(300, paid.toSet().size); assertEquals(300, end.claimed.size); assertEquals(Language.HINDI, end.language); assertEquals(Difficulty.entries[299 % 4], end.levels.chosen)
+        println("OK at once: 300 results paid once each, $opened openings, strange ones ${wrong.size} ${wrong.firstOrNull()}")
+    }
+
+    @Test fun fullDisk() {
+        val small = File(System.getenv("SMALL")); val answers = sortedMapOf<String, Int>(); var checks = 0
+        for (had in listOf("both", first, second)) for (room in 0..40 step 2) {
+            val home = File(small, "s"); home.deleteRecursively(); File(small, "pad").delete(); home.mkdir()
+            start().content.forEach { (n, b) -> File(home, n).writeBytes(if (n == had) b.copyOf(50) else b) }
+            fun store() = ProfileStore(DiskFiles(home) { })
+            val free = small.usableSpace - room * 1024L; if (free > 0) File(small, "pad").writeBytes(ByteArray(free.toInt()))
+            val paid = mutableListOf<Claim>()
+            for (call in listOf<ProfileStore.() -> Set<Claim>>({ claim(new) }, { chooseLanguage(Language.ENGLISH) }, { claim(new) })) {
+                val said = try { paid += store().call(); "answers" } catch (e: IOException) { noticeOf(e).name }
+                answers.merge("$had bad: $said".replace("both bad", "none bad"), 1, Int::plus); intact(store().open(), "$had $room")
+            }
+            File(small, "pad").delete()
+            paid += store().claim(new); paid += store().chooseLanguage(Language.ENGLISH)
+            assertEquals(listOf(new), paid, "$had $room"); assertEquals(Language.ENGLISH, store().open().language); checks++
+        }
+        println("OK full disk: $checks disks $answers")
+    }
+}
