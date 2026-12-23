@@ -12,6 +12,7 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.shootAt
+import app.sherdil.save.assertPartIsSaved
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -110,4 +111,17 @@ class FingerprintTest {
             assertTrue(events.any { it is Exploded } && events.any { it is Suppressed }, "Something happened")
         }
     }
+
+    @Test
+    fun `Fingerprint · a save keeps every field`() = assertPartIsSaved(PressureCodec, Pressure().also {
+        it.hold = true
+        it.strains += mapOf(0L to Strain(0.4, since = 5), 7L to Strain(0.6, since = 8))
+        it.live += Grenade(by = 2, here, there, thrownTick = 3)
+        it.live += Grenade(by = 3, there, here, thrownTick = 4)
+        it.spell = Spell(here, since = 5, lastDown = 9)
+        it.lastThrow = 5
+        it.windUp = WindUp(by = 2, here)
+        it.used += mapOf(2L to 1, 3L to 2)
+        it.flanks += mapOf(4L to Flank(Avoid(here, 0.5), there), 5L to Flank(Avoid(there, 1.5), null))
+    })
 }

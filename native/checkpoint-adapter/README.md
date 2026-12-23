@@ -24,9 +24,17 @@ game around it, so these rules are the host's.
 ## Saving and going on
 
 - Save only through `StepSaves`, in the clock's `onTick`. It knows which modes and levels have checkpoints.
+- Give each capture to one `SaveWorker`, which writes away from the play thread. Before you open a save or use the store in
+  any other way, close the worker. Otherwise a save that still waits may land afterwards.
+- Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, tell
+  him that it is a save of another run, and never open it silently.
 - After opening a game for the player, call `world.forgetFingers()` before the first tick. Give every play session its own
   number, and pass all touch input through `SessionInput.during`.
 - Opening never changes a file. `Found` says what there is, and only the player decides about saves that cannot be opened.
+
+- Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
+  stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
+  knows leave the bag. A changed map does not open.
 
 ## Messages
 

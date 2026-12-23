@@ -1,0 +1,61 @@
+package app.sherdil.ai.pressure
+
+import app.sherdil.ai.fight.Avoid
+import app.sherdil.save.PartCodec
+import app.sherdil.save.SaveReader
+import app.sherdil.save.SaveWriter
+
+/** Keeps what this phase remembers in a saved run. Raise the version when the order below changes. */
+object PressureCodec : PartCodec<Pressure> {
+    override val name = "n024"
+    override val version = 1
+
+    override fun write(part: Pressure, to: SaveWriter) = with(to) {
+        flag(part.hold)
+        list(part.strains.entries) { (who, strain) ->
+            long(who)
+            double(strain.value)
+            long(strain.since)
+        }
+        list(part.live) {
+            long(it.by)
+            point(it.from)
+            point(it.landing)
+            long(it.thrownTick)
+        }
+        optional(part.spell) {
+            point(it.at)
+            long(it.since)
+            long(it.lastDown)
+        }
+        optional(part.lastThrow) { long(it) }
+        optional(part.windUp) {
+            long(it.by)
+            point(it.target)
+        }
+        list(part.used.entries) { (who, count) ->
+            long(who)
+            int(count)
+        }
+        list(part.flanks.entries) { (who, flank) ->
+            long(who)
+            point(flank.front.at)
+            double(flank.front.heading)
+            optional(flank.goal) { point(it) }
+            flag(flank.runs)
+        }
+    }
+
+    override fun read(from: SaveReader, version: Int) = Pressure().also {
+        with(from) {
+            it.hold = flag()
+            it.strains += list { long() to Strain(double(), long()) }
+            it.live += list { Grenade(long(), point(), point(), long()) }
+            it.spell = optional { Spell(point(), long(), long()) }
+            it.lastThrow = optional { long() }
+            it.windUp = optional { WindUp(long(), point()) }
+            it.used += list { long() to int() }
+            it.flanks += list { long() to Flank(Avoid(point(), double()), optional { point() }, flag()) }
+        }
+    }
+}

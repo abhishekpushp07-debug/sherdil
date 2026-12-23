@@ -126,8 +126,8 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
 }
 
 /** Every squad in the world, and what its men tell each other. */
-class Squads private constructor(private val plan: SquadPlan) : Part {
-    private val byId = sortedMapOf<Long, Squad>()
+class Squads internal constructor(internal val plan: SquadPlan) : Part {
+    private val inOrder = mutableListOf<Squad>()
     private val byFoe = hashMapOf<Long, Squad>()
 
     /** One counter for everything that is said, so an id is never used twice. */
@@ -143,7 +143,7 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     val entries: List<EntryPoint> get() = plan.entries
 
     /** In id order. */
-    val all: Collection<Squad> get() = byId.values
+    val all: List<Squad> get() = inOrder
 
     /** The squad of this foe. A man who appeared after this tick's AI stage has none until the next tick. */
     operator fun get(foe: Foe): Squad? = byFoe[foe.id]
@@ -153,10 +153,20 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     internal val waiting = mutableListOf<Waiting>()
 
     /** The next id for a squad. The ids of squads that are still on their way are taken too. */
-    internal fun freeId() = maxOf(if (byId.isEmpty()) 0 else byId.lastKey(), waiting.maxOfOrNull { it.due.id } ?: 0) + 1
+    internal fun freeId() = maxOf(inOrder.lastOrNull()?.id ?: 0, waiting.maxOfOrNull { it.id } ?: 0) + 1
 
     internal fun add(squad: Squad) {
-        byId[squad.id] = squad
+        inOrder.add(inOrder.count { it.id < squad.id }, squad)
+        remember(squad)
+    }
+
+    /** Takes over these squads in the order they stand in. */
+    internal fun restore(squads: List<Squad>) {
+        inOrder += squads
+        squads.forEach(::remember)
+    }
+
+    private fun remember(squad: Squad) {
         for (member in squad.members) byFoe[member.id] = squad
     }
 
@@ -168,7 +178,7 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     }
 
     override fun copy() = Squads(plan).also { copy ->
-        all.forEach { copy.add(it.copy()) }
+        copy.restore(all.map { it.copy() })
         copy.nextMessage = nextMessage
         copy.messages += messages
         copy.waiting += waiting
