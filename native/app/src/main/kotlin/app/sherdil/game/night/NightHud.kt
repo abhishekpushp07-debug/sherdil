@@ -68,6 +68,12 @@ internal class NightHud(
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setShadowLayer(3f, 0f, 1f, 0xaa000000.toInt())
     }
+    private val warningCount = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = lettering.typeface
+        textAlign = Paint.Align.CENTER
+        textSize = AmmoText.roundsSize
+        color = AmmoText.warningInk
+    }
     private val wash = Paint()
     private val path = Path()
     private val touches = SparseArray<Touch>()
@@ -582,11 +588,14 @@ internal class NightHud(
         } else {
             val name = gun.weapon.fieldName.removeSuffix(" " + supply.calibre)
             ammoLine(name, cx, fire.top + AmmoText.titleY, AmmoText.titleSize, cream)
-            label("${supply.rounds} / ${supply.spare}", cx, fire.top + AmmoText.roundsY, AmmoText.roundsSize, when {
-                supply.pulse -> EdgeWarnings.rangeInk
-                supply.low -> gold
-                else -> cream
-            })
+            val strip = supply.warningStrip
+            if (strip != 0) {
+                drawRoundRect(fire.left + AmmoText.warningInset, fire.top + AmmoText.warningTop,
+                    divider - AmmoText.warningInset, fire.top + AmmoText.warningBottom, 5f, 5f, ink(strip))
+                drawText(supply.countLabel, cx, fire.top + AmmoText.warningBaseline, warningCount)
+            } else {
+                label(supply.countLabel, cx, fire.top + AmmoText.roundsY, AmmoText.roundsSize)
+            }
             ammoLine(supply.detail, cx, fire.top + AmmoText.detailY, AmmoText.detailSize, ammoDetail)
         }
         drawLine(divider, fire.top + 14f, divider, fire.bottom - 14f, ink(rim, 1.5f))
