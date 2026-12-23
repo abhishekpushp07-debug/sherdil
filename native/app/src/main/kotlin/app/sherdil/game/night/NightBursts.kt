@@ -2,9 +2,11 @@ package app.sherdil.game.night
 
 import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.rules.Action
 import app.sherdil.rules.Body
 import app.sherdil.rules.CoverMaterial
 import app.sherdil.rules.Event
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
@@ -15,7 +17,7 @@ import app.sherdil.rules.eyes
 import app.sherdil.rules.forward
 import kotlin.math.hypot
 
-internal enum class BurstKind { FLASH, TRACER, HIT, MISS }
+internal enum class BurstKind { FLASH, TRACER, HIT, MISS, STEP }
 
 /** World metres (east, up, south). The tick and ordinal identify the source event. */
 internal class NightBurst(
@@ -42,6 +44,7 @@ internal class NightBurst(
 internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
     var bloodEnabled = true
     var contact: ((Event.Hit) -> Vec3?)? = null
+    var boot: ((Event.Step) -> Vec3?)? = null
     private val active = ArrayList<NightBurst>()
     val effects: List<NightBurst> get() = active
 
@@ -96,6 +99,15 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
         }
         world.events.forEachIndexed { ordinal, event ->
             when (event) {
+                is Event.Step -> {
+                    val body = visibleBody(world, event.who) ?: return@forEachIndexed
+                    if (body.hp <= 0 || body.stance == Stance.PRONE ||
+                        body === world.soldier && world.soldier.action is Action.Roll) return@forEachIndexed
+                    val p = boot?.invoke(event) ?: bootContact(body, event, tick)
+                    val velocity = body.velocity
+                    val behind = Vec3(p.x - velocity.x, p.y, p.z - velocity.y)
+                    active += NightBurst(BurstKind.STEP, tick, ordinal, p, incoming = behind, surface = event.surface)
+                }
                 is Event.Shot -> {
                     val source = visibleBody(world, event.who) ?: return@forEachIndexed
                     val target = visibleBody(world, event.target)

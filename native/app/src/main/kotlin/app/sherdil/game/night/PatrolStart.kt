@@ -56,6 +56,7 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
         for (body in bodies.values) body.matrices(world)
         session.afterTick = ::observe
         session.bursts.contact = fallen::point
+        session.bursts.boot = { step -> pose(step.who).bootContact(session.world, step) }
         session.muzzle = { id ->
             val now = session.world
             if (id == now.soldier.id || id in now.visible && now.foe(id)?.let { it.hp > 0 } == true)

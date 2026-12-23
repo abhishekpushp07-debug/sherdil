@@ -53,6 +53,7 @@ internal class ShotMesh {
                 BurstKind.FLASH -> if (e.age < 2) flash(e, p, seed)
                 BurstKind.TRACER -> if (e.age < 3) tracer(e, p)
                 BurstKind.HIT, BurstKind.MISS -> impact(e, p, seed)
+                BurstKind.STEP -> step(e, p, seed)
             }
         }
         out.flip()
@@ -179,6 +180,38 @@ internal class ShotMesh {
     private fun radius(x: Double, y: Double, z: Double): Double {
         val depth = (x - lens.eyeX) * lens.forwardX + (y - lens.eyeY) * lens.forwardY + (z - lens.eyeZ) * lens.forwardZ
         return (.004 + depth * .00114).coerceIn(.004, .065)
+    }
+
+    // A small heel puff, one low fleck on grass and dirt, two on soft
+    // snow. The origin already includes the authored roof or stair rise.
+    private fun step(e: NightBurst, p: Vec3, seed: Double) {
+        val surface = e.surface ?: return
+        val debris = ImpactDebris.floor(surface)
+        val age = e.age
+        val time = (age + .6) / TICKS_PER_SECOND
+        val snow = surface == Surface.SNOW
+        val scale = when (surface) {
+            Surface.SNOW -> 1.0
+            Surface.GROUND -> .76
+            Surface.GRASS -> .52
+            Surface.WOOD -> .31
+        }
+        val dx = (e.incoming?.x ?: p.x) - p.x
+        val dz = (e.incoming?.z ?: p.z) - p.z
+        val length = sqrt(dx * dx + dz * dz)
+        val x = if (length < .001) cos(6.28 * seed) else dx / length
+        val z = if (length < .001) sin(6.28 * seed) else dz / length
+        val drift = (.024 + time * (.65 + seed * .36)) * scale
+        val rise = .012 + time * (.43 + seed * .18) * scale
+        val width = (.047 + .022 * age) * (.55 + .45 * scale)
+        val alpha = (122 * scale * (6 - age) / 6).toInt()
+        disc(p.x + x * drift, p.y + rise, p.z + z * drift, width, width * .60, debris.dust, alpha)
+        if (surface == Surface.WOOD) return
+
+        val spread = (.37 + seed * .56) * scale
+        val up = if (snow) 1.33 + .28 * seed else 1.06
+        chip(p, x * .65 - z * spread, z * .65 + x * spread, up, age, .013, debris.tint)
+        if (snow) chip(p, x * .87 + z * spread, z * .87 - x * spread, 1.11, age, .011, debris.shade)
     }
 
     private fun impact(e: NightBurst, p: Vec3, seed: Double) {
