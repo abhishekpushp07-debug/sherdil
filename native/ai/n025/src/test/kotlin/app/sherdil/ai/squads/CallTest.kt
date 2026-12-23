@@ -12,6 +12,7 @@ import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -135,7 +136,8 @@ class CallTest {
     fun `Squad · a man who is about to fire calls a little later`() {
         val world = fight()
         val start = begin(world) + 240
-        play(world, 235)
+        // He fires no shots of his own, so this warning is the only one.
+        play(world, 235, real.with(Stage.INPUT) { fighterOf(it, it.foe(1)!!).busy = true })
         assertTrue(startTell(world, world.foe(1)!!, Act.SHOT, 0.5))
         val (tick, call) = play(world, 60).only<HelpCall>().first()
         assertEquals(CallStage.START, call.stage)
