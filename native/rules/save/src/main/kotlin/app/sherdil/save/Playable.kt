@@ -45,7 +45,7 @@ internal fun World.requirePlayable() {
     requireIds()
     val healthiest = maxOf(soldier.hp, foes.maxOfOrNull { it.hp } ?: 0.0, cover.maxOfOrNull { it.hp } ?: 0.0)
     require(healthiest <= MOST_POINTS) { "Somebody has a health of $healthiest" }
-    require((foes + soldier).all { it.raised <= HIGHEST_FLOOR }) { "Somebody stands higher than any floor" }
+    require(((foes + soldier).map { it.raised } + items.map { it.raised }).max() <= HIGHEST_FLOOR) { "Something is higher than any floor" }
     soldier.requirePlayable(tick)
     require(soldier.way.let { it == null || it.from in size && it.to in size }) { "He climbs outside the map" }
     for (gun in guns) gun.requirePlayable()
