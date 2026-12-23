@@ -44,6 +44,18 @@ fragment {
         return planeShadow(at - materialParams.boots);
     }
 
+    // Pair the interior window centres on the west/east and south walls.
+    // A short throw through each divided light breaks on the centre rail.
+    // No texture fetch or live light is needed for the window projection.
+    float windowPool(float depth, float offset) {
+        float along = depth - 1.21;
+        float crossbar = smoothstep(.015,.155,abs(along));
+        float upright = smoothstep(.035,.145,offset);
+        float pane = (1.0 - smoothstep(.33,.67,offset)) * upright * crossbar;
+        float soft = 1.0 - smoothstep(.04,1.55,offset);
+        return (.31 * soft + .69 * pane) * (1.0 - smoothstep(.42,1.62,abs(along)));
+    }
+
     // In plan view the near wall opens gradually, just behind the shoulders.
     // The aperture widens towards the lens. Keep walls ahead of the soldier
     // opaque and leave the real north opening visible throughout a turn.
@@ -446,6 +458,17 @@ fragment {
                     if (building && pos.y > 5.20 && getUV0().x < .05) {
                         float glass = smoothstep(.31,.52,paint.r - paint.b) * smoothstep(.73,.98,paint.r);
                         col = mix(col, paint * vec3(1.12,1.04,.89), glass);
+                    }
+                    if (building && pos.x < 59.0 && pos.y > 4.01 && pos.y < 5.21) {
+                        highp vec2 room = abs(pos.xz - vec2(54.0,96.0));
+                        if (room.x < 4.21 && room.y < 3.71) {
+                            float side = windowPool(4.2 - room.x, abs(room.y - 1.85));
+                            float back = windowPool(99.7 - pos.z, abs(room.x - 2.25));
+                            float spill = max(side,back);
+                            // Reflect the warmth onto the cases without painting
+                            // a light over the contact shadows or the mortar.
+                            col *= vec3(.92,.93,.96) + vec3(.98,.47,.095) * spill;
+                        }
                     }
                     if (layer < .65) {
                         // A strip of damp grit builds up at the foot of each foundation.

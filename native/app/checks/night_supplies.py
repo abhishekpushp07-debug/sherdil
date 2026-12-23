@@ -12,6 +12,20 @@ from night_assets import read
 from night_replay import cloth, door_transform, render_leaf, rig_mesh
 
 
+def window_light(view, image):
+    """Measure the two panes and mullion on the boards by the west window."""
+    def board(z):
+        p = view @ np.array([51.35, 4.015, z, 1.])
+        x, y = ((1 + p[:2] / p[3]) * np.array(image.shape[1::-1]) / 2).astype(int)
+        return image[y-2:y+3, x-2:x+3].mean(axis=(0, 1))
+
+    left, bar, right, shade = map(board, (93.89, 94.15, 94.41, 95.70))
+    print("West pane, bar, pane, shade", np.rint([left, bar, right, shade]).astype(int).tolist())
+    for pane in (left, right):
+        if pane[0] < max(bar[0], shade[0]) + 15 or pane[0] - pane[2] < 30 or pane[0] >= 245:
+            raise ValueError("Lost the interrupted pool of window light")
+
+
 def views(trace):
     with trace.open("rb") as f:
         if f.read(4) != b"SDS2":
@@ -88,6 +102,8 @@ def inspect(apk, trace, out):
         for key in required:
             items[key].render()
         full = rgb().copy()
+        if yaw == 232:
+            window_light(view, full.reshape(height, width, 3))
         Image.frombytes("RGB", (width, height), full.tobytes(), "raw", "RGB", 0, -1).save(
             out / f"armoury-{round(yaw)}.png")
         ctx.depth_func = "<="
