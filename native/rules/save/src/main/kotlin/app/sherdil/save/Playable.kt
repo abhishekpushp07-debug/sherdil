@@ -67,6 +67,8 @@ private fun World.requireIds() {
 
 private fun Soldier.requirePlayable(now: Long) {
     require(velocity.isFinite()) { "The soldier has an impossible speed" }
+    require(lowestHp in 0.0..MOST_POINTS) { "His lowest health was $lowestHp" }
+    require(aim.tappedAt.let { it == null || it.isFinite() }) { "The tapped foe was seen nowhere" }
     require(stamina in 0.0..MOST_POINTS) { "His stamina is $stamina" }
     require(stride in 0.0..LONGEST_STRIDE) { "His stride is $stride" }
     require(fullPushTick.let { it == null || it in 0..now }) { "The last full push was at $fullPushTick" }

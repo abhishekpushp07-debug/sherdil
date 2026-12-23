@@ -99,7 +99,7 @@ class AdverseTest {
             press { it.copy(tie = false) }, press { it.copy(aad = true) }, press { it.copy(blind = false) }, press { it.copy(roll = true) }, press { it.copy(climb = false) },
             { it.soldier.sprintArmed = true }, { it.soldier.bumped = false }, { it.soldier.gun!!.warned = false }, { it.items[2].held = false },
         ).map { change -> payload(change).let { after -> before.indices.single { before[it] != after[it] } } }
-        assertEquals(listOf(22, 34, 62, 63, 73, 74, 75, 76, 77, 243, 252, 499, 1369), places)
+        assertEquals(listOf(22, 34, 62, 63, 73, 74, 75, 76, 77, 251, 260, 507, 1394), places)
     }
 
     private val plain = records().save(fullWorld())
@@ -107,7 +107,7 @@ class AdverseTest {
     @Test
     fun `Play · saved and opened every few ticks, random runs go on exactly as they would have`() {
         var shots = 0
-        for (seed in 1L..12) {
+        for (seed in 1L..16) {
             val pilot = randomPilot(seed)
             val live = range().world(seed, Options(Difficulty.JAWAN, autoReload = seed % 2 == 0L, autoSidearm = seed % 3 == 0L))
             var resumed = live.copy()
