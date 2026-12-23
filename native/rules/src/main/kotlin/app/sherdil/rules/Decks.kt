@@ -139,9 +139,10 @@ fun World.floorAt(at: Vec2, raised: Double): Double? {
 /**
  * The one answer to whether somebody at this height gets from one place to another close by, a tenth of a metre or so.
  * It gives his height there, or null. It knows nothing of cover and of other people. A roll passes no stair.
+ * Whoever something else has lifted off every floor, such as low cover he climbs over, moves as if there were no decks.
  */
 fun World.stepTo(from: Vec2, to: Vec2, raised: Double, stairs: Boolean = true): Double? {
-    if (decks.isEmpty()) return raised
+    if (decks.isEmpty() || floorAt(from, raised) == null) return raised
     val height = floorAt(to, raised) ?: return null
     if (onStair(to, raised)) return if (stairs) height else null
     return height.takeIf { roomBeside(to, raised) >= min(BODY_RADIUS, roomBeside(from, raised)) - HAIR }
@@ -183,16 +184,26 @@ fun World.treadTop(at: Vec2, near: Double): Double {
     return best
 }
 
-/** The share of a line where it first goes below the top of something solid, or null. Heights are above the ground at each end. */
-internal fun World.masonryStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double): Double? {
+/**
+ * The share of a line where it first goes below the top of something solid or through the ceiling of a room, or null.
+ * Heights are above the ground at each end. A ceiling stops only what begins or ends under it, or nobody could defend a roof.
+ */
+internal fun World.deckStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double): Double? {
     var first: Double? = null
     if (decks.isEmpty()) return null
     val eye = terrain.height(from) + fromHeight
     val target = terrain.height(to) + toHeight
     for (index in decks.indices) {
         val deck = decks[index]
+        if (!deck.solid) {
+            val top = deck.height(from)
+            if (!(fromHeight < top && deck.covers(from) || toHeight < top && deck.covers(to)) || (fromHeight < top) == (toHeight < top)) continue
+            val through = (top - fromHeight) / (toHeight - fromHeight)
+            if (deck.covers(between(from, to, through))) first = min(through, first ?: through)
+            continue
+        }
         // A man looks and shoots over the edge of what he stands on.
-        if (!deck.solid || deck.under(from, fromHeight) || deck.under(to, toHeight)) continue
+        if (deck.under(from, fromHeight) || deck.under(to, toHeight)) continue
         val near = max(0.0, deck.box.enter(from, to.x - from.x, to.y - from.y))
         val far = min(1.0, deck.box.leave(from, to.x - from.x, to.y - from.y))
         if (far - near <= SLIVER) continue
