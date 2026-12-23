@@ -129,6 +129,17 @@ class RaisedTest {
     }
 
     @Test
+    fun `Light · a new one clears away those that have ended`() {
+        val world = night.world(seed = 7)
+        val at = Vec2(1.0, 1.0)
+        world.addLight(at, radius = 5.0, ticks = 1)
+        world.addLight(at, radius = 6.0, ticks = 2)
+        Rules.BASE.step(world, Input())
+        world.addLight(at, radius = 7.0, ticks = 1)
+        assertEquals(listOf(6.0, 7.0), world.lights.map { it.radius })
+    }
+
+    @Test
     fun `Light · it does not clear fog, and an impossible one is a problem`() {
         val fog = night.copy(weather = Weather.FOG).world(seed = 7)
         val before = visionRange(fog, fog.foes[0], fog.soldier.pos)
