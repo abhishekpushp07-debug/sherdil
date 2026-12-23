@@ -205,7 +205,7 @@ internal fun loseCover(world: World) {
     if (next == null) leaveCover(world, shelter) else soldier.shelter = shelter.copy(cover = next.id)
 }
 
-private fun touching(a: Shape, b: Shape): Boolean = when {
+internal fun touching(a: Shape, b: Shape): Boolean = when {
     a is Shape.Circle -> distance(a.middle, b.nearest(a.middle)) <= a.r + ROUNDING
     b is Shape.Circle -> touching(b, a)
     else -> {
@@ -325,10 +325,6 @@ internal fun blindFire(world: World, gun: Gun): Boolean {
     val soldier = world.soldier
     if (gun.rounds <= 0) return false
     val (risen, target) = blindAim(world, gun.weapon, gun.bloom) ?: return false
-    if (civilianInLine(world, risen.pos, target.pos)) {
-        soldier.holding = Holding.CIVILIAN
-        return false
-    }
     fireOn(world, gun, risen, target, hitChance(world, risen, target, gun.weapon, gun.bloom, soldier.gait) * BLIND)
     return true
 }
