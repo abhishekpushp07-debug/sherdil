@@ -132,7 +132,7 @@ class PreparationTest {
 
     @Test
     fun `Clock · an early, a last moment and a late placement each start one attack and lose no device`() {
-        for (tick in listOf(1500, 1800, 2400)) {
+        for (tick in listOf(1500, 1799, 1800, 1801, 2400)) {
             val night = clocked(tick)
             assertEquals(0, night.man.devices, "Placed at $tick")
             assertEquals(2, night.night.spots.count { it != SpotState.EMPTY })
