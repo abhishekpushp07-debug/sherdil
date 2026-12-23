@@ -92,6 +92,10 @@ class ShoulderRollTest {
     }
 
     @Test fun sidearmTurn() = tumble(Stance.STAND, .0, 0, 161.0, Weapon.PISTOL)
+    @Test fun proneGripAndMuzzleClearance() {
+        for (weapon in Weapon.entries.filter { it != Weapon.KHUKRI })
+            tumble(Stance.PRONE, .0, 1, 161.0, weapon)
+    }
 
     @Test fun aLongStockStaysBetweenTheHands() {
         for (weapon in Weapon.entries.filter { it != Weapon.PISTOL && it != Weapon.KHUKRI })

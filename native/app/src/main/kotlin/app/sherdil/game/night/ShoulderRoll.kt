@@ -76,7 +76,12 @@ internal fun shoulderRoll(body: Soldier, weapon: Weapon?, low: Double, facing: D
         p[shin(side)] = turnX(-shin - 8.0 * later)
         p[foot(side)] = turnX(23.0 - 38.0 * tight + 15.0 * prone)
     }
-    val back = turnX(-6.0 - 7.0 * tight + 5.0 * prone) * turnZ(12.0 * tight) * turnY(-11.0 * (1 - tight))
+    // Let the braced shoulder lead from prone. A two-handed pistol hold
+    // starts closer to square than a rifle with the stock shouldered.
+    val pistol = weapon == Weapon.PISTOL
+    val sidearm = if (pistol) 1 - gather else .0
+    val back = turnX(-6.0 - 7.0 * tight + 5.0 * prone) *
+        turnZ(12.0 * tight - 7.0 * prone) * turnY((-11.0 + 8.0 * sidearm) * (1 - tight) * (1 - prone))
     for (bone in spine) {
         p[bone] = back
         p.clamp(bone)
@@ -89,15 +94,24 @@ internal fun shoulderRoll(body: Soldier, weapon: Weapon?, low: Double, facing: D
         for (side in Side.entries) p.reachWrist(side, chest * Vec3(.055 * side.sign, .035, -.30))
         return Tumble(p, null, place)
     }
-    val pistol = weapon == Weapon.PISTOL
     val sockets = SOCKETS.getValue(weapon)
     val tube = weapon == Weapon.ROCKET
-    val aim = turnY(mix(if (pistol) 8.0 else 33.0, if (tube) 80.0 else 82.0, gather)) *
-        turnX(mix(-11.0, 4.0, gather) + 88.0 * prone) * turnZ(8.0)
-    // Center longer stocks across the forearms, clear of the tucked knee.
     val extra = maxOf(.0, (sockets.butt?.z ?: .28) - .28)
+    val high = tick > 10.0 || roll.then == Stance.CROUCH
+    // Bring the pistol up before the elbows straighten. Sweep long barrels
+    // across the chest early so the muzzle clears the snow on the way in.
+    val pitchIn = if (!pistol) -11.0 else if (high) 28.0 else 10.0
+    val across = if (extra > .0 || tube) 48.0 * prone * gather else .0
+    val aim = turnY(mix(if (pistol) 8.0 else 33.0, if (tube) 80.0 else 82.0, gather) + across) *
+        turnX(mix(pitchIn, 4.0, gather) + (if (pistol) 57.0 else 76.0) * prone) *
+        turnZ(8.0 + 39.0 * prone - 8.0 * sidearm)
+    // Center longer stocks across the forearms, clear of the tucked knee.
     val ready = when {
-        pistol -> Vec3(.0, .15, -.5)
+        prone > .0 && pistol -> Vec3(-.05, .48, -.24)
+        prone > .0 && tube -> Vec3(.20, .385, -.385)
+        prone > .0 && extra > .0 -> Vec3(.055, .365, -.31)
+        prone > .0 -> Vec3(.0, .390, -.35)
+        pistol -> Vec3(-.03, if (high) .48 else .31, -.475)
         extra > .0 -> Vec3(.065, .060, -.390)
         else -> Vec3(-.025, .040, -.395)
     }
@@ -109,7 +123,9 @@ internal fun shoulderRoll(body: Soldier, weapon: Weapon?, low: Double, facing: D
         else -> Vec3(.15, .05, -.33)
     }
     val gun = chest * Frame(mix(ready, guard, gather), aim)
-    p.reachHand(Side.RIGHT, gun * sockets.grip, chest.turn * Vec3(.8, -1.0, .2))
+    var pole = chest.turn * Vec3(.8, -1.0, .2)
+    if (prone > .0) pole = mix(pole, slope * Vec3(1.04, -1.0, .25), prone)
+    p.reachHand(Side.RIGHT, gun * sockets.grip, pole)
     val grip = sockets.support ?: Frame(Vec3(.0, .0, -.15))
     p.reachHand(Side.LEFT, gun * grip, chest.turn * Vec3(-.5, -1.0, .1))
     for (digit in Digit.entries) {
