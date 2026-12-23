@@ -1,6 +1,7 @@
 package app.sherdil.actors.rig
 
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.random.Random
 import kotlin.math.max
 import kotlin.test.Test
@@ -44,7 +45,7 @@ class ReachTest {
             assertTrue(hanging[clavicle(side)].degreesTo(Quat.IDENTITY) < 1e-6)
             val level = Pose().apply { raiseArm(side, turnZ(90.0 * side.sign)) }
             assertEquals(20.0, level[clavicle(side)].degreesTo(Quat.IDENTITY), 1e-6)
-            val high = Pose().apply { reachWrist(side, Vec3(0.2 * side.sign, 1.93, -0.1)) }
+            val high = Pose().apply { reachWrist(side, Vec3(0.2 * side.sign, 2.0, -0.1)) }
             val rise = solve(high)[upperArm(side)].at.y - upperArm(side).rest.y
             assertTrue(rise in 0.05..0.12, "rose $rise")
         }
@@ -335,5 +336,29 @@ class ReachTest {
         // The compiler moves these figures by a third from run to run, so the limit is loose.
         assertTrue(cost("rifle in the shoulder", 1.0) < 40_000)
         assertTrue(cost("trunk square and the left hand straining", 0.0) < 80_000)
+    }
+
+    @Test
+    fun `a hand across the front keeps the arm out of the trunk`() {
+        var clear = 0
+        var all = 0
+        for (side in Side.entries) for (x in listOf(0.10, 0.05, 0.0, -0.05, -0.10, -0.15)) for (y in listOf(1.0, 1.1, 1.2, 1.3, 1.4)) for (ahead in listOf(0.18, 0.22, 0.28)) {
+            val pose = Pose()
+            val wrist = Vec3(x * side.sign, y, -ahead)
+            val gap = pose.reachWrist(side, wrist)
+            if ((wrist - upperArm(side).rest).length > 0.97 * ARM_REACH) continue
+            assertTrue(gap < 0.002, "$side misses $wrist")
+            val man = solve(pose)
+            val elbow = man[forearm(side)].at
+            // Outside the jacket when positive. The shoulder end of the upper arm belongs to the trunk.
+            fun room(p: Vec3) = (hypot(p.x / 0.166, p.z / 0.124) - 1) * 0.124
+            val least = minOf((8..20).minOf { room(mix(man[upperArm(side)].at, elbow, it / 20.0)) }, (0..20).minOf { room(mix(elbow, wrist, it / 20.0)) })
+            all++
+            if (least > 0.03) clear++
+            assertTrue(least > -0.005, "$side runs ${-least} into the trunk for $wrist")
+        }
+        // A sleeve is 3 cm thick round the bone. Far across and low down he has to press it against himself.
+        println("Arms across the front with room for the sleeve: $clear of $all")
+        assertTrue(clear > all * 0.8, "$clear of $all")
     }
 }

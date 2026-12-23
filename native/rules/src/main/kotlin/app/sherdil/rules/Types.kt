@@ -404,9 +404,10 @@ interface Event {
 
     /** Someone was aiming at the soldier and lost him when he rolled. */
     data object LockBroken : Event
-    data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double) : Event
 
-    data class Noise(val who: Long, val at: Vec2, val radius: Double) : Event
+    /** Raised is the height of the floor it comes from, above the ground there, as for a body. */
+    data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double, val raised: Double = 0.0) : Event
+    data class Noise(val who: Long, val at: Vec2, val radius: Double, val raised: Double = 0.0) : Event
     data class Shot(val who: Long, val weapon: Weapon, val from: Vec2, val to: Vec2, val target: Long) : Event
 
     /** Someone was hurt. The damage is the health he really lost, and nobody is named for a fall. */

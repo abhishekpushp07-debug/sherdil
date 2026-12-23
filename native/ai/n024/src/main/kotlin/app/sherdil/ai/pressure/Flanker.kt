@@ -44,7 +44,7 @@ internal fun goRound(world: World) {
         val fighter = fighterOf(world, foe)
         fighter.avoid = flank?.front
         val goal = flank?.goal?.takeIf { flank.runs } ?: continue
-        fighter.busy = true
+        keep(world, foe)
         if (followPath(world, foe, goal, foe.kind.speed) != Walk.ARRIVED) continue
         flanks[foe.id] = flank.copy(runs = false)
         // The cover he had is far away now.
