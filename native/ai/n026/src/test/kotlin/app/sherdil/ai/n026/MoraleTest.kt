@@ -1018,7 +1018,8 @@ class MoraleTest {
     fun `Morale · a man with his hands up or no way out stands still`() {
         val still = Vec2(0.0, 0.0)
         world = field(Vec2(50.0, 1.0))
-        val men = squadAt(1, *listOf(Vec2(50.0, 40.0), Vec2(41.0, 30.0), Vec2(42.0, 30.0), Vec2(43.0, 30.0)).map { FoeKind.BANDOOKCHI to it }.toTypedArray())
+        // The fences stand too far from the first man to give him cover.
+        val men = squadAt(1, *listOf(Vec2(50.0, 40.0), Vec2(31.0, 30.0), Vec2(32.0, 30.0), Vec2(33.0, 30.0)).map { FoeKind.BANDOOKCHI to it }.toTypedArray())
         val (near, stuck, third) = men
         world.foe(third)!!.hp = 90.0
         world.foe(stuck)!!.hp = 10.0
@@ -1415,7 +1416,10 @@ class MoraleTest {
     fun `Morale · a freed person takes no cover from the enemy`() {
         val (man) = squadAt(1, FoeKind.BANDOOKCHI to Vec2(30.0, 25.0))
         world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(22.0, 24.0, 3.0, 0.6))
-        fun places(of: World) = coverSpots(of, of.foe(man)!!, threat = Vec2(22.0, 60.0)).map { it.at }
+        // He takes cover himself meanwhile, so the question is always asked from where he began.
+        fun places(of: World) = of.copy().let { copy ->
+            coverSpots(copy, copy.foe(man)!!.also { it.pos = Vec2(30.0, 25.0) }, threat = Vec2(22.0, 60.0)).map { it.at }
+        }
         val place = places(world).first()
         world.civilians += Civilian(80, place)
         free(world, civilian = 80, shelter = place + Vec2(-12.0, 0.0))
