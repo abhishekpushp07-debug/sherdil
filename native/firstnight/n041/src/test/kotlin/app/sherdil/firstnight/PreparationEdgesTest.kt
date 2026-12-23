@@ -11,20 +11,23 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.carriedWeight
 import app.sherdil.rules.packCapacity
+import app.sherdil.rules.forward
 import app.sherdil.rules.plus
+import app.sherdil.rules.times
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Where a scripted break of the rules passed every other case of N041. */
 class PreparationEdgesTest {
-    private val south = (chowki7().steps[1] as Step.Plant).spots[0]
+    private val west = (chowki7().steps[1] as Step.Plant).spots[0]
 
     private fun Played.bag() = man.bag.map { it.itemId to it.count }
 
-    /** A man this far from the south spot, x to the east and y the way the device looks. */
-    private fun Played.stand(id: Long, x: Double, y: Double) =
-        Foe(id, FoeKind.BANDOOKCHI, south.at + Vec2(x, y), 100.0, Routine.Stand).also { world.foes += it }
+    /** This far from the west spot: y the way the device looks, and x to its side. */
+    private fun by(x: Double, y: Double) = forward(west.heading).let { west.at + it * y + Vec2(it.y, -it.x) * x }
+
+    private fun Played.stand(id: Long, x: Double, y: Double) = Foe(id, FoeKind.BANDOOKCHI, by(x, y), 100.0, Routine.Stand).also { world.foes += it }
 
     @Test
     fun `Edges · the first pack adds room and leaves what he carries alone`() {
@@ -72,24 +75,24 @@ class PreparationEdgesTest {
         val night = Played()
         night.man.pos = ARMOURY + Vec2(0.0, -3.0)
         night.step()
-        night.man.pos = south.at
-        night.hold(south.id, 100)
+        night.man.pos = west.at
+        night.hold(west.id, 100)
         assertEquals("chowki7_plant", night.night.step?.id)
         assertEquals(listOf("bandage" to 2), night.bag())
         assertEquals(listOf(SpotState.EMPTY, SpotState.EMPTY), night.night.spots)
-        assertEquals(emptyList(), night.ticksOf(NightEvent.DevicePlaced(south.id)))
+        assertEquals(emptyList(), night.ticksOf(NightEvent.DevicePlaced(west.id)))
     }
 
     @Test
     fun `Edges · the held button leaves a filled spot armed, and a spent one takes no second device`() {
         val night = Played().prepared()
-        night.hold(south.id, 260)
+        night.hold(west.id, 260)
         assertEquals(listOf(SpotState.ARMED, SpotState.EMPTY) to 1, night.night.spots to night.man.devices)
         night.stand(900, 0.0, 5.0)
         night.step()
-        night.hold(south.id, 100)
+        night.hold(west.id, 100)
         assertEquals(listOf(SpotState.SPENT, SpotState.EMPTY) to 1, night.night.spots to night.man.devices)
-        assertEquals(1, night.ticksOf(NightEvent.DevicePlaced(south.id)).size)
+        assertEquals(1, night.ticksOf(NightEvent.DevicePlaced(west.id)).size)
     }
 
     /** Each of them is safe when he is alone. Here another man sets the device off. */
@@ -97,10 +100,10 @@ class PreparationEdgesTest {
     fun `Edges · a device that goes off spares everyone but the armed men it sees in its cone`() {
         for (wall in listOf(CoverKind.HUT_WALL, CoverKind.SANDBAG_WALL, null)) {
             val night = Played().prepared()
-            night.hold(south.id, 60)
+            night.hold(west.id, 60)
             // Close to the device, so that sandbags hide him too: it stands low and looks up at him.
-            if (wall != null) night.world.addCover(wall, Shape.Box(south.at.x - 1.4, south.at.y + 2.0, 1.2, 0.3))
-            night.man.pos = south.at + Vec2(1.0, 3.0)
+            if (wall != null) night.world.addCover(wall, by(-0.8, 2.15).let { Shape.Circle(it.x, it.y, 0.5) })
+            night.man.pos = by(1.0, 3.0)
             night.stand(900, 0.5, 5.0)
             val behindWall = night.stand(901, -2.5, 7.0)
             val spared = mapOf(
@@ -110,7 +113,7 @@ class PreparationEdgesTest {
                 "a man too far away" to night.stand(905, 0.0, 12.5),
             )
             night.step()
-            assertEquals(1, night.ticksOf(NightEvent.DeviceFired(south.id)).size)
+            assertEquals(1, night.ticksOf(NightEvent.DeviceFired(west.id)).size)
             assertEquals(0.0, night.world.foe(900)?.hp)
             for ((name, man) in spared) assertEquals(100.0, man.hp, name)
             assertEquals(100.0, night.man.hp, "The soldier")
@@ -121,7 +124,7 @@ class PreparationEdgesTest {
     @Test
     fun `Edges · two men at once set a device off once, and it stays spent`() {
         val night = Played().prepared()
-        night.hold(south.id, 60)
+        night.hold(west.id, 60)
         night.stand(900, 0.0, 5.0)
         night.stand(901, 1.0, 6.0)
         night.hold(null, 1)
@@ -129,6 +132,6 @@ class PreparationEdgesTest {
         val late = night.stand(902, 0.0, 5.0)
         night.hold(null, 700)
         assertEquals(100.0, late.hp)
-        assertEquals(1, night.ticksOf(NightEvent.DeviceFired(south.id)).size)
+        assertEquals(1, night.ticksOf(NightEvent.DeviceFired(west.id)).size)
     }
 }

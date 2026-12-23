@@ -19,7 +19,10 @@ import app.sherdil.rules.headingOf
 
 /** The ids that art, sound and saved runs hold on to. */
 object ChowkiId {
-    const val SOUTH_SPOT = 1L
+    const val WEST_SPOT = 1L
+
+    /** The old name. N041, N043 and N044 still use it. */
+    const val SOUTH_SPOT = WEST_SPOT
     const val EAST_SPOT = 2L
     const val RADIO = 3L
     const val FIRE = 4L
@@ -171,7 +174,7 @@ private val SOUTH_EAST = Probe(
 
 /** They gather behind the ridge and wait in the saddle, where the flare shows them. In the dark they hide again, and come when the others are busy. */
 private val WEST = Probe(
-    men = men(ChowkiId.SCOUT, listOf(FoeKind.BANDOOKCHI) + List(3) { FoeKind.DHAAVA }) { Vec2(2.0, 97.0 + it * 2) },
+    men = men(ChowkiId.SCOUT, listOf(FoeKind.BANDOOKCHI) + List(3) { FoeKind.DHAAVA }) { Vec2(2.0, 97.0 + it * 2) }.map { if (it.id == ChowkiId.SCOUT) it.copy(always = true) else it },
     enters = 0, wait = Vec2(3.0, 118.0), advances = ticks(140), goal = Vec2(78.5, 96.0), hide = Vec2(3.0, 113.0),
 )
 
@@ -198,12 +201,13 @@ fun chowki7() = Mission(
         Step.Plant(
             "chowki7_plant",
             listOf(
-                Spot(ChowkiId.SOUTH_SPOT, Vec2(79.0, 118.5), headingOf(Vec2(0.0, 1.0))),
-                Spot(ChowkiId.EAST_SPOT, Vec2(98.0, 107.0), headingOf(Vec2(1.0, 1.0))),
+                // Each looks at the way its group comes: the west group before the yard, the south-east group behind the wall.
+                Spot(ChowkiId.WEST_SPOT, Vec2(37.0, 108.0), headingOf(Vec2(-1.0, -1.73))),
+                Spot(ChowkiId.EAST_SPOT, Vec2(119.0, 127.0), headingOf(Vec2(1.0, 1.73))),
             ),
             seconds = 60,
         ),
-        Step.Defend("chowki7_defend", SIGNAL_HUT, listOf(SOUTH, SOUTH_EAST, WEST), 210, FLARE, ChowkiId.WEST_FENCE),
+        Step.Defend("chowki7_defend", SIGNAL_HUT, listOf(SOUTH, SOUTH_EAST, WEST), 210, FLARE, ChowkiId.WEST_FENCE, trench = Vec2(84.0, 114.3)),
         Step.Collect("chowki7_collect", ChowkiId.RADIO, ChowkiId.SCOUT),
         Step.Mark("chowki7_mark", ChowkiId.FIRE, Vec2(84.0, 95.0)),
     ),

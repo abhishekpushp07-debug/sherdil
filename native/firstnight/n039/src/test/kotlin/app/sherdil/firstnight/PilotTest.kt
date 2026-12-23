@@ -1,9 +1,11 @@
 package app.sherdil.firstnight
 
 import app.sherdil.firstnight.loss.lossReport
+import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
+import app.sherdil.rules.Options
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
@@ -59,7 +61,7 @@ private val KNOBS = listOf(
 /**
  * Pilots play the whole night with nothing but controls, against the rules of the real night.
  * The table goes to build/pilots.txt. PILOT_KNOBS=1 adds every knob, one at a time, and takes about two minutes.
- * PILOT_FRESH=1 plays seeds 11 to 30 instead, which nothing was chosen by, and only prints.
+ * PILOT_SEEDS=31-60 plays these seeds and PILOT_LEVEL=RANGROOT plays on that level, by itself with seeds 1 to 30. Both only print.
  */
 class PilotTest {
     /** Only the facts, because a night with its checkpoint is large. */
@@ -69,10 +71,16 @@ class PilotTest {
         val shots: List<Int>, val devices: Int, val left: Int, val empty: Int?, val picked: Set<String>, val ducked: Boolean,
     )
 
+    private val level = System.getenv("PILOT_LEVEL")?.let(Difficulty::valueOf)
+
     private fun play(plan: Plan, seed: Long, mission: Mission = chowki7()): Run {
-        val attempt = Attempt(mission, NIGHT_RULES, seed)
+        val attempt = Attempt(mission, NIGHT_RULES, seed, Options(level ?: Difficulty.JAWAN))
+        val groups = Night.of(attempt.world).mission.let { night -> listOf(night.scenario.foes) + (night.steps[2] as Step.Defend).probes.map { it.men } }
         val me = Player(attempt)
-        val controls = iterator { plan(me) }
+        val controls = iterator {
+            repeat(me.hesitates) { yield(Input(holdFire = true)) }
+            plan(me)
+        }
         var armoury: Double? = null
         var kills = 0
         val shots = MutableList(4) { 0 }
@@ -88,7 +96,7 @@ class PilotTest {
                 is NightEvent.DeviceFired -> devices++
                 is Event.Kill -> if (event.who == attempt.world.soldier.id) kills++
                 is Event.Shot -> if (event.who != attempt.world.soldier.id) {
-                    shots[when (event.who) { in 101L..102L -> 0; in 103L..106L -> 1; in 107L..111L -> 2; else -> 3 }]++
+                    shots[groups.indexOfFirst { men -> men.any { it.id == event.who } }]++
                 }
                 is Event.Picked -> picked += event.itemId
                 is Event.Ducked -> ducked = true
@@ -134,7 +142,8 @@ class PilotTest {
             "beginner by the marks" to beginnerByTheMarks, "beginner by the hut" to beginnerByTheHut,
         )
         val knobs = if (System.getenv("PILOT_KNOBS") == null) listOf(AS_BUILT) else KNOBS
-        val seeds = if (System.getenv("PILOT_FRESH") == null) 1L..10L else 11L..30L
+        val wanted = System.getenv("PILOT_SEEDS") ?: if (level == null) "1-10" else "1-30"
+        val seeds = wanted.split("-").let { (first, last) -> first.toLong()..last.toLong() }
         val nights = knobs.map { knob ->
             val mission = knob.turn(chowki7())
             plans.mapValues { (_, plan) -> seeds.map { seed -> pool.submit(Callable { play(plan, seed, mission) }) } }
@@ -144,7 +153,7 @@ class PilotTest {
             "${knob.name}\n" + table.entries.joinToString("") { (name, runs) -> line(name, runs) }
         })
 
-        if (seeds.first != 1L) return
+        if (seeds != 1L..10L) return
         val built = nights.first()
         fun wins(name: String) = built.getValue(name).count { it.won }
         for (name in listOf("shelf", "tank")) assertTrue(wins(name) >= 8, "$name wins only ${wins(name)} of 10")

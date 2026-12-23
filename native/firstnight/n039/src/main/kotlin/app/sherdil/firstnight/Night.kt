@@ -1,6 +1,8 @@
 package app.sherdil.firstnight
 
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.Noticed
 import app.sherdil.firstnight.loss.Post
 import app.sherdil.firstnight.loss.withLossRecord
 import app.sherdil.rules.Action
@@ -28,6 +30,7 @@ import java.util.TreeMap
 
 /** How close to the marker he must come. */
 private const val ARRIVAL_METRES = 3.0
+private const val IN_TRENCH_METRES = 1.0
 private const val PLACE_TICKS = 60
 private const val LIGHT_TICKS = 90
 
@@ -54,8 +57,11 @@ sealed interface NightEvent : Event {
     data object ClueSeen : NightEvent
 }
 
-/** What has happened in the mission so far. These are facts only. The step, the clocks and the prompts follow from them. */
-class Night(val mission: Mission) : Part {
+/**
+ * What has happened in the mission so far. These are facts only. The step, the clocks and the prompts follow from them.
+ * The mission has the men of its level, and the seed says which men those are.
+ */
+class Night(val mission: Mission, internal val seed: Long = 0) : Part {
     init {
         require(mission.steps.map { it.kind } == PLAYED) { "Only a chain of ${PLAYED.joinToString { it.id }} can be played" }
     }
@@ -86,6 +92,9 @@ class Night(val mission: Mission) : Part {
     /** Where each man who has come is sent. It says nothing about the soldier. A man who has fallen keeps his entry, so he never comes back. */
     val orders: Map<Long, Vec2> get() = givenOrders
     internal val givenOrders = TreeMap<Long, Vec2>()
+
+    /** He has been in the trench since the game sent him there, or a man has seen him since. From then on his place is his own choice. */
+    internal var choosesPlace = false
     var postHeld = false
         internal set
     var radioAt: Vec2? = null
@@ -127,13 +136,14 @@ class Night(val mission: Mission) : Part {
         else -> null
     }
 
-    override fun copy() = Night(mission).also {
+    override fun copy() = Night(mission, seed).also {
         it.arrived = arrived
         it.pressure = pressure
         it.spotStates.clear()
         it.spotStates += spots
         it.hutLoss = hutLoss
         it.givenOrders.putAll(orders)
+        it.choosesPlace = choosesPlace
         it.postHeld = postHeld
         it.radioAt = radioAt
         it.scoutAt = scoutAt
@@ -157,6 +167,7 @@ class Night(val mission: Mission) : Part {
             add(foe)
             add(goal)
         }
+        add(choosesPlace)
         add(postHeld)
         addOptional(radioAt) { add(it) }
         addOptional(scoutAt) { add(it) }
@@ -215,12 +226,19 @@ private fun playMission(world: World) {
     if (before === night.reach && distance(world.soldier.pos, night.reach.at) <= ARRIVAL_METRES) night.arrived = world.tick
     if (night.step === night.plant && (night.ready || world.tick - night.arrived!! >= ticks(night.plant.seconds))) night.pressure = world.tick
     if (night.step === night.defend) night.attack(world)
+    if (night.sentTo(world) != null) night.choosesPlace = night.isSettled(world)
     if (world.status != Status.PLAYING) return
     night.health = world.soldier.hp
     if (night.step === before) return
     world.events += NightEvent.StepDone(checkNotNull(before).id)
     if (night.step == null) world.status = Status.WON
 }
+
+/** The trench, from the moment the attack has begun and he has nothing left to place until he chooses his own place. */
+internal fun Night.sentTo(world: World) = defend.trench.takeIf { step === defend && !choosesPlace && (ready || world.soldier.devices == 0) }
+
+private fun Night.isSettled(world: World) = distance(world.soldier.pos, checkNotNull(defend.trench)) <= IN_TRENCH_METRES ||
+    world.events.any { it is Noticed && it.level == Notice.SEEN }
 
 private fun Night.noteGoals(world: World) {
     val soldier = world.soldier
