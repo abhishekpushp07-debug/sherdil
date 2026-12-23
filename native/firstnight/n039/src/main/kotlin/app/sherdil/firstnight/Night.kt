@@ -105,9 +105,7 @@ class Night(val mission: Mission) : Part {
     /** His health at the end of the last tick, to notice a loss that no hit explains. */
     internal var health = Player.HP
 
-    /** The optional goals. A retry takes them back to what they were at the start of the step. */
-    var lowestHealth = Player.HP
-        internal set
+    /** The optional goals, apart from his lowest health, which the soldier carries. A retry takes them back to what they were at the start of the step. */
     var cacheFound = false
         internal set
     var coverKills = 0
@@ -138,7 +136,6 @@ class Night(val mission: Mission) : Part {
         it.holding = holding
         it.heldTicks = heldTicks
         it.health = health
-        it.lowestHealth = lowestHealth
         it.cacheFound = cacheFound
         it.coverKills = coverKills
     }
@@ -161,7 +158,6 @@ class Night(val mission: Mission) : Part {
         addOptional(holding) { add(it) }
         add(heldTicks)
         add(health)
-        add(lowestHealth)
         add(cacheFound)
         add(coverKills)
     }
@@ -183,6 +179,21 @@ internal fun Rules.withNight(hut: String = Word.HUT.hinglish) = withMission().wi
 /** The name is for the loss screen, in the language of the player. The signal fire stands on the hut and gives it its id. */
 private fun hutAsPost(world: World, name: String) = with(Night.of(world)) { Post(mark.fire, name, hutHealth, HUT_HEALTH.toDouble()) }
 
+/*
+ * When a finger counts. The button of everything here is Input.take on this tick and on the one before.
+ *
+ * A press: the thing is asked for now, and nothing at all was before. The hidden thing and the clue need one.
+ * A hold: the same thing is asked for on both ticks. A device and the fire count the ticks of one hold, and any gap
+ *   starts them at one again. A gap is letting go, another thing, a disturbance, or loading, where no finger is down.
+ * Letting go: nothing at all is asked for now, and the thing was before. The radio is his when he pressed it beside it,
+ *   held it without leaving, and lets go there. Sliding to something else is not letting go.
+ *
+ * What he cannot reach is swapped for something that nobody can take. The finger is still down, but for nothing.
+ */
+private fun World.presses(id: Long) = controls.take == id && lastControls.take == null
+private fun World.holds(id: Long) = controls.take == id && lastControls.take == id
+private fun World.letsGoOf(id: Long) = controls.take == null && lastControls.take == id
+
 private fun playMission(world: World) {
     val night = Night.of(world)
     night.noteGoals(world)
@@ -203,10 +214,8 @@ private fun playMission(world: World) {
 
 private fun Night.noteGoals(world: World) {
     val soldier = world.soldier
-    lowestHealth = minOf(lowestHealth, soldier.hp)
-    val pressed = world.controls.take.takeIf { world.lastControls.take == null }
     // A full bag leaves it where it is, but he has found it.
-    if (cache != null && pressed == cache.id && distance(cache.pos, soldier.pos) <= REACH) cacheFound = true
+    if (cache != null && world.presses(cache.id) && distance(cache.pos, soldier.pos) <= REACH) cacheFound = true
     if (soldier.shelter != null) coverKills += world.events.count { it is Event.Kill && it.who == soldier.id && it.cause == Cause.BULLET }
 }
 
@@ -233,7 +242,7 @@ private fun Night.finishHold(world: World) {
         heldTicks = 0
         return
     }
-    if (holding != wanted) heldTicks = 0
+    if (holding != wanted || !world.holds(wanted)) heldTicks = 0
     holding = wanted
     if (++heldTicks < needed) return
     holding = null
@@ -262,17 +271,15 @@ private fun Night.takeRadio(world: World) {
     if (radioAt == null && scout != null && scout.hp <= 0.0) radioAt = scout.pos
     if (radioAt == null && step === collect) radioAt = scout?.pos ?: mission.roster.first { it.id == collect.scout }.pos
     val at = radioAt ?: return
-    val near = distance(world.soldier.pos, at) <= REACH
-    val pressed = near && world.controls.take == collect.radio
-    if (step === defend && pressed && !clueSeen) {
+    val near = inReach(collect.radio) && distance(world.soldier.pos, at) <= REACH
+    if (step === defend && near && !clueSeen && world.presses(collect.radio)) {
         clueSeen = true
         world.events += NightEvent.ClueSeen
     }
     if (step !== collect) return
-    // The button must really have been down on the tick before. After a load it was not.
-    if (near && !pressed && holding == collect.radio && world.lastControls.take == collect.radio) radioHeld = true
-    // Only a fresh press counts. A finger that was already down for something else must let go first, also after a retry.
-    if (!pressed) holding = null else if (world.lastControls.take == null) holding = collect.radio
+    if (near && holding == collect.radio && world.letsGoOf(collect.radio)) radioHeld = true
+    val begun = world.presses(collect.radio) || holding == collect.radio && world.holds(collect.radio)
+    holding = if (near && begun) collect.radio else null
 }
 
 /** The roof of the signal hut above the ground. */
@@ -295,8 +302,8 @@ private fun keepToFloor(world: World) {
     }
     if (way == Floor.OUTSIDE || night.floor == Floor.OUTSIDE) night.floor = way
     soldier.raised = if (night.floor == Floor.ROOF) ROOF_METRES else 0.0
-    // Nothing reads the button before this, so whatever he cannot reach was never asked for.
-    if (world.controls.take?.let(night::inReach) == false) world.controls = world.controls.copy(take = null)
+    // Nothing reads the button before this. Nobody can take the soldier himself.
+    if (world.controls.take?.let(night::inReach) == false) world.controls = world.controls.copy(take = soldier.id)
     if (way == night.floor) return
     val floor = hut.floor
     soldier.pos = Vec2(at.x.coerceIn(floor.x, floor.x + floor.w), at.y.coerceIn(floor.y, floor.y + floor.h))

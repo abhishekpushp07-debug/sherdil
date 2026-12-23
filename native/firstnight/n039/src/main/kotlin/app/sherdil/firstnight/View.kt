@@ -59,7 +59,7 @@ fun World.nightView(): NightView {
         progress = night.holding?.let { night.holdNeeded(this, it) }?.let { night.heldTicks.toDouble() / it } ?: 0.0,
         flareTicks = night.flareTicks(this),
         shown = shownByFlare(this),
-        goals = Goals(night.lowestHealth, night.cacheFound, night.coverKills),
+        goals = Goals(soldier.lowestHp, night.cacheFound, night.coverKills),
     )
 }
 

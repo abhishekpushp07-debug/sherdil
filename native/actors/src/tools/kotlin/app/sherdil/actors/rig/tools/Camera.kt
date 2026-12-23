@@ -15,6 +15,13 @@ class Camera(val eye: Vec3, val target: Vec3, val height: Double, val flat: Bool
     /** The same view with everything carried along by [by], to follow a walking man. */
     fun moved(by: Vec3) = Camera(eye + by, target + by, height, flat)
 
+    /** Where a point falls on a picture of that many pixels. */
+    fun pixel(p: Vec3, width: Int, height: Int): Pair<Double, Double> {
+        val d = p - eye
+        val scale = height / this.height * (if (flat) 1.0 else distance / (d dot ahead))
+        return width / 2.0 + (d dot right) * scale to height / 2.0 - (d dot up) * scale
+    }
+
     companion object {
         /**
          * Circles a man who faces north. [from] counts degrees clockwise seen from above: 0 meets his face, 90 his right side, 180 his back.
