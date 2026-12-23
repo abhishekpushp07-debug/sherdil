@@ -125,6 +125,7 @@ private fun SaveWriter.fighter(fighter: Fighter) {
         long(it.tick)
         point(it.threat)
     }
+    optional(fighter.shotAt) { long(it) }
 }
 
 private fun SaveReader.fighter() = Fighter().also {
@@ -136,6 +137,7 @@ private fun SaveReader.fighter() = Fighter().also {
     it.route = route()
     it.plan = optional { plan() }
     it.tried = optional { Tried(long(), point()) }
+    it.shotAt = optional { long() }
 }
 
 private fun SaveWriter.spot(spot: Spot) {
