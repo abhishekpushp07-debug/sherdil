@@ -24,6 +24,8 @@ object SquadsCodec : PartCodec<Squads> {
         }
         long(part.aired)
         list(part.waiting) { waiting(it) }
+        list(part.answered) { long(it) }
+        list(part.coming) { waiting(it) }
     }
 
     override fun read(from: SaveReader, version: Int) = with(from) {
@@ -33,6 +35,8 @@ object SquadsCodec : PartCodec<Squads> {
             squads.messages += list { Message(sender = long(), contact = contact(), sent = long(), due = long()) }
             squads.aired = long()
             squads.waiting += list { waiting() }
+            squads.answered += list { long() }
+            squads.coming += list { waiting() }
         }
     }
 }
@@ -47,11 +51,17 @@ private fun SaveWriter.plan(plan: SquadPlan) {
         point(it.pos)
         choice(it.kind)
     }
+    optional(plan.reinforcements) { help ->
+        list(help.squads) { men -> list(men) { choice(it) } }
+        int(help.cap)
+        flag(help.optional)
+    }
 }
 
 private fun SaveReader.plan() = SquadPlan(
     squads = list { PlannedSquad(id = long(), members = list { long() }) },
     entries = list { EntryPoint(id = long(), pos = point(), kind = choice(EntryKind.entries)) },
+    reinforcements = optional { Reinforcements(squads = list { kinds() }, cap = int(), optional = flag()) },
 )
 
 private fun SaveWriter.squad(squad: Squad) {
@@ -114,8 +124,12 @@ private fun SaveWriter.waiting(waiting: Waiting) {
     list(waiting.kinds) { choice(it) }
     long(waiting.since)
     flag(waiting.optional)
+    optional(waiting.call) { contact(it) }
 }
 
 private fun SaveReader.waiting() = Waiting(
-    id = long(), caller = point(), entries = list { point() }, kinds = list { choice(FoeKind.entries) }, since = long(), optional = flag(),
+    id = long(), caller = point(), entries = list { point() }, kinds = kinds(), since = long(), optional = flag(),
+    call = optional { contact() },
 )
+
+private fun SaveReader.kinds() = list { choice(FoeKind.entries) }

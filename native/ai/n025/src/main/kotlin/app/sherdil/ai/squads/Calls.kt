@@ -11,12 +11,16 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Stance
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 
 enum class CallStage { START, SENT, CUT }
 
-/** A radio man asks for help. The contact names the call, and it is the same in every stage. */
+/**
+ * A radio man asks for help. The contact names the call, and it is the same in every stage. Pictures and sounds follow
+ * this event and not `Acted`, which also comes after a call that was cut.
+ */
 data class HelpCall(val stage: CallStage, val squad: Long, val caller: Long, val at: Vec2, val contact: Contact) : Event
 
 /** A call that is not out yet. */
@@ -31,11 +35,12 @@ internal data class Call(val caller: Long, val at: Vec2, val contact: Contact, v
 
 /** Runs after this tick's shots, so a man who has just been stopped does not get his call out. */
 internal fun Squads.callForHelp(world: World) {
+    bringHelp(world)
     val active = activeFoes(world)
     for (squad in all) {
         val call = squad.call
         if (call == null) {
-            if (squad.state == Mood.ENGAGED && !squad.called && squad.combatTicks >= SquadTable.CALL_TICKS) begin(world, squad, active)
+            if (helpLeft > 0 && squad.state == Mood.ENGAGED && !squad.called && squad.combatTicks >= SquadTable.CALL_TICKS) begin(world, squad, active)
             continue
         }
         val stage = when {
@@ -44,9 +49,42 @@ internal fun Squads.callForHelp(world: World) {
             else -> continue
         }
         squad.call = null
-        if (stage == CallStage.SENT) squad.called = true
-        world.events += HelpCall(stage, squad.id, call.caller, call.at, call.contact)
+        val event = HelpCall(stage, squad.id, call.caller, call.at, call.contact)
+        world.events += event
+        if (stage == CallStage.SENT) {
+            squad.called = true
+            answer(world, event)
+        }
     }
+}
+
+/**
+ * Sends the next squad of help for a call that went out, and answers with it. The same call brings the same squad however
+ * often it is asked for, also after a save, and nobody once that squad has arrived. Two squads may call at once when there
+ * is help for only one. Then the later call goes out in vain.
+ */
+fun answer(world: World, call: HelpCall): DueSquad? {
+    require(call.stage == CallStage.SENT) { "Call ${call.contact.message} has not gone out" }
+    val squads = Squads.own(world)
+    val id = call.contact.message
+    if (id in squads.answered) return (squads.coming + squads.waiting).find { it.call?.message == id }?.due
+    val help = squads.plan.reinforcements?.takeIf { squads.helpLeft > 0 } ?: return null
+    // Whole seconds, so that the player can be told how long he has.
+    val ticks = SquadTable.ARRIVAL_LEAST_TICKS + world.rng.below(ARRIVAL_CHOICES) * TICKS_PER_SECOND
+    val kinds = help.squads[squads.answered.size]
+    val coming = Waiting(squads.freeId(), call.at, squads.entries.map { it.pos }, kinds, since = world.tick + ticks, help.optional, call.contact)
+    squads.answered += id
+    squads.coming += coming
+    return coming.due
+}
+
+private const val ARRIVAL_CHOICES = (SquadTable.ARRIVAL_MOST_TICKS - SquadTable.ARRIVAL_LEAST_TICKS) / TICKS_PER_SECOND + 1
+
+/** Those who have come as far as the map wait outside until somebody lets them in. */
+private fun Squads.bringHelp(world: World) {
+    val here = coming.filter { it.since <= world.tick }
+    coming -= here
+    waiting += here
 }
 
 /** The caller needs a radio, and has to know himself where the soldier is. */

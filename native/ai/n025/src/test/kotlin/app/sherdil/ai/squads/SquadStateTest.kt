@@ -49,7 +49,7 @@ class SquadStateTest {
             assertEquals(world.fingerprint(), world.copy().fingerprint(), "${field.name} is missing from the copy")
             checked++
         }
-        assertTrue(checked >= 12, "Only $checked fields were checked")
+        assertTrue(checked >= 13, "Only $checked fields were checked")
     }
 
     @Test
