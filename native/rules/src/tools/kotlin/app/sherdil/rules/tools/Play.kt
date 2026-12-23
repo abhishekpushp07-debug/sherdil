@@ -3,6 +3,7 @@ package app.sherdil.rules.tools
 import app.sherdil.rules.Pilot
 import app.sherdil.rules.Rules
 import app.sherdil.rules.fighter
+import app.sherdil.rules.figureEight
 import app.sherdil.rules.idle
 import app.sherdil.rules.randomPilot
 import app.sherdil.rules.run
@@ -13,6 +14,7 @@ val PILOTS: Map<String, (seed: Long) -> Pilot> = mapOf(
     "idle" to { _ -> idle },
     "random" to ::randomPilot,
     "fighter" to { _ -> fighter },
+    "figure8" to { _ -> figureEight() },
 )
 
 private val SEEDS = Regex("""(\d{1,18})(?:-(\d{1,18}))?""")
@@ -30,7 +32,7 @@ fun playRows(scenario: String, seeds: LongRange, pilot: String, maxTicks: Long):
     val player = requireNotNull(PILOTS[pilot]) { "No pilot $pilot. Choose from ${PILOTS.keys}" }
     return seeds.map { seed ->
         val end = start.run(seed, Rules.BASE, player(seed), maxTicks)
-        "$scenario seed $seed: ${end.status.name.lowercase()}, ${end.ticks} ticks, fingerprint ${end.fingerprint}"
+        "$scenario seed $seed: ${end.status.name.lowercase()}, ${end.ticks} ticks, fingerprint ${end.fingerprint}, kills ${end.kills} hp ${tidy(end.hp)}"
     }
 }
 

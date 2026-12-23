@@ -1,5 +1,7 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.pressure.Exploded
+import app.sherdil.ai.squads.Arrived
 import app.sherdil.rules.DT
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
@@ -52,9 +54,6 @@ enum class NerveLevel(internal val at: Double) { SHAKEN(Nerve.SHAKEN), BROKEN(Ne
 
 /** A squad's morale fell to a break point. */
 data class NerveLost(val squad: Long, val level: NerveLevel) : Event
-
-/** Reinforcements came in here. The director says so, and whoever fights nearby takes heart. */
-data class Arrived(val squad: Long, val at: Vec2) : Event
 
 /** He reached a way out and left the world alive. */
 data class Escaped(val who: Long) : Event
@@ -178,7 +177,7 @@ class Morale : Part {
         fun fought(man: Long) = world.foe(man)?.surrendered != true
         val fallenOf = world.events.filterIsInstance<Event.Kill>().filter { fought(it.target) }.groupBy { squadOf[it.target] }
         val hitsOn = world.events.filterIsInstance<Event.Hit>().filter { it.who == world.soldier.id && fought(it.target) }.groupBy { squadOf[it.target] }
-        val blasts = below.blasts(world).filter { it.by == world.soldier.id }
+        val blasts = world.events.filterIsInstance<Exploded>().filter { it.by == world.soldier.id }
         val arrivals = world.events.filterIsInstance<Arrived>()
         for ((id, squad) in squads) {
             val men = menOf[id].orEmpty()
@@ -290,7 +289,7 @@ fun Rules.withMorale(below: Below): Rules = this
     .with(Stage.AI) { world -> Morale.of(world).runAway(world, below) }
     .with(Stage.AI, ::holdFire)
     // Late enough to see the hits of this tick and the reinforcements that the director brings in after them.
-    .with(Stage.ITEMS) { world -> Morale.of(world).noticeHarm(world, below) }
+    .with(Stage.ITEMS) { world -> Morale.of(world).noticeHarm(world) }
     .with(Stage.ITEMS) { world -> Morale.of(world).weigh(world, below) }
     .with(Stage.ITEMS) { world -> Morale.of(world).tie(world) }
     .with(Stage.ITEMS) { world -> Morale.of(world).watch(world, below) }

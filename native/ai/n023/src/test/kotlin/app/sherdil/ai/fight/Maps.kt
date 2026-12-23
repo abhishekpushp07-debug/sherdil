@@ -70,4 +70,4 @@ fun searching(world: World) = Fighting.attach(world).also { it.refresh(world) }
 
 fun Fighting.pathOf(foe: Foe) = this[foe].route.path?.points
 
-fun fight(far: Foe? = null) = Rules.EMPTY.withFighting { _, foe -> Known(Fight.COMBAT, false, null, far = foe.id == far?.id) }
+val fight = Rules.EMPTY.withFighting()
