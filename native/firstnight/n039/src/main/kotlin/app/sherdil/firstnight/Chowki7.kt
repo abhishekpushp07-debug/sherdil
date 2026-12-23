@@ -72,10 +72,9 @@ private val COVER = WALLS + listOf(
     ScenarioCover(CoverKind.CRATE, Shape.Box(112.0, 117.8, 1.0, 1.0), ChowkiId.CACHE),
     // The way up from the south. The first piece hides the men who gather behind it.
     ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(75.0, 214.0, 11.0, 1.2), 210),
-    ScenarioCover(CoverKind.ROCK, Shape.Box(74.5, 197.0, 3.0, 1.4), 211),
-    ScenarioCover(CoverKind.LOG_PILE, Shape.Box(76.0, 180.0, 4.0, 1.2), 212),
-    ScenarioCover(CoverKind.BOULDER, Shape.Circle(77.5, 164.0, 1.3), 213),
-    ScenarioCover(CoverKind.ROCK, Shape.Box(76.0, 147.0, 3.0, 1.4), 214),
+    ScenarioCover(CoverKind.ROCK, Shape.Box(74.5, 195.0, 3.0, 1.4), 211),
+    ScenarioCover(CoverKind.LOG_PILE, Shape.Box(76.0, 173.5, 4.0, 1.2), 212),
+    ScenarioCover(CoverKind.ROCK, Shape.Box(76.0, 152.0, 3.0, 1.4), 214),
     ScenarioCover(CoverKind.ROCK, Shape.Circle(78.0, 131.0, 1.1), 215),
     // The way up from the south-east.
     ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(153.0, 170.0, 1.2, 15.0), 216),

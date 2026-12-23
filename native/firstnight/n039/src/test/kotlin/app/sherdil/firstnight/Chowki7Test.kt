@@ -68,7 +68,7 @@ class Chowki7Test {
         assertEquals(Size(160.0, 220.0), map.size)
         assertEquals(emptyList(), mission.problems())
         assertEquals(null, world.problem())
-        assertEquals(31, map.cover.size)
+        assertEquals(30, map.cover.size)
         assertEquals(30.0, distance(ARMOURY, hut), "The armoury is 30 m west of the hut")
         assertEquals(hut.y, ARMOURY.y)
         assertTrue((shape(ChowkiId.TANK) as Shape.Circle).x > hut.x + 20, "The tank is in the east")
@@ -147,34 +147,44 @@ class Chowki7Test {
         }
     }
 
+    private class Leg(val way: List<Vec2>, val stance: Stance)
+
     private class Trip(val seconds: Double, val seen: Double)
 
     /** How long the way takes and how long a guard sees him on it, on average over 26 moments to set off. */
-    private fun trip(way: List<Vec2>, stance: Stance): Trip {
+    private fun trip(vararg legs: Leg): Trip {
         val run = mission.start(1)
-        val speed = stance.row.speed
         val starts = 26
+        var ticks = 0
         var seen = 0
-        run.soldier.stance = stance
         for (start in 0 until starts) {
             val guards = run.foes.map { OnBeat(it, start.toDouble()) }
-            for (tick in 0..(way.metres() / speed / DT).toInt()) {
-                guards.forEach { it.advance() }
-                run.soldier.pos = way.along(tick * DT * speed)
-                if (run.foes.any { canSee(run, it, run.soldier) }) seen++
+            for (leg in legs) {
+                val step = leg.stance.row.speed * DT
+                run.soldier.stance = leg.stance
+                for (tick in 0..(leg.way.metres() / step).toInt()) {
+                    guards.forEach { it.advance() }
+                    run.soldier.pos = leg.way.along(tick * step)
+                    if (run.foes.any { canSee(run, it, run.soldier) }) seen++
+                    ticks++
+                }
             }
         }
-        return Trip(way.metres() / speed, seen * DT / starts)
+        return Trip(ticks * DT / starts, seen * DT / starts)
     }
 
     @Test
     fun `Chowki7 · the open yard is fast and the snowbank way is at least twice as safe`() {
-        val yard = trip(walk(map.soldier, ARMOURY), Stance.STAND)
-        val stops = listOf(Vec2(78.7, 119.0), Vec2(75.0, 104.8), Vec2(53.0, 104.8), Vec2(48.7, 101.0), Vec2(48.7, 91.0), ARMOURY)
-        val slope = trip(walk(map.soldier, stops[0]), Stance.STAND)
-        val bank = trip(stops.zipWithNext(::walk).flatten(), Stance.CROUCH)
-        assertTrue(slope.seconds + bank.seconds >= yard.seconds + 10, "The yard saves too little time")
-        assertTrue(yard.seen >= 2 * (slope.seen + bank.seen), "Seen in the yard: ${yard.seen} s, behind the bank: ${slope.seen + bank.seen} s")
+        val yard = trip(Leg(walk(map.soldier, ARMOURY), Stance.STAND))
+        val stops = listOf(map.soldier, Vec2(78.7, 119.0), Vec2(75.0, 104.8), Vec2(53.0, 104.8), Vec2(48.7, 101.0), Vec2(48.7, 91.0), ARMOURY)
+        val ways = stops.zipWithNext(::walk)
+        val low = trip(*ways.mapIndexed { index, way -> Leg(way, if (index == 0) Stance.STAND else Stance.CROUCH) }.toTypedArray())
+        // Most players crouch only while the bank is beside them.
+        val quick = trip(*ways.mapIndexed { index, way -> Leg(way, if (index == 2) Stance.CROUCH else Stance.STAND) }.toTypedArray())
+        for (bank in listOf(low, quick)) {
+            assertTrue(bank.seconds >= yard.seconds + 10, "The yard saves only ${bank.seconds - yard.seconds} s")
+            assertTrue(yard.seen >= 2 * bank.seen, "Seen in the yard: ${yard.seen} s, by the bank: ${bank.seen} s")
+        }
     }
 
     @Test
