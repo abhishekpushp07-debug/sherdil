@@ -54,7 +54,6 @@ class MapTest {
         "Scenario.level" to "it only sets how many foes a new run begins with, and the record holds the foes and the difficulty",
         "Scenario.setups" to "every part they made is in the record",
         "Scenario.kit" to "what he wears is in the record",
-        "Scenario.level" to "the options are in the record, and the foes it scaled are too",
     )
 
     @Test

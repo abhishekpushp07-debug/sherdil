@@ -2,6 +2,7 @@ package app.sherdil.ai.fight
 
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.Tell
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
@@ -233,6 +234,46 @@ class BlindTest {
             world.play(1)
             assertEquals(0, fighterOf(world, foe).plan?.sprayed, name)
             world.play(25) { events -> assertTrue(events.none { it is BlindShot }, "$name: tick ${world.tick}") }
+        }
+    }
+
+    @Test
+    fun `Combat · the burst after a new wait is a full one`() {
+        for ((kind, rounds) in listOf(FoeKind.BANDOOKCHI to 3, FoeKind.MACHINEGUN to 8)) {
+            val world = slipped(3, holds = true, kind = kind)
+            val foe = world.foes[0]
+            // He is in the middle of a blind burst and has been up for more than 2 s without sight.
+            while (Fighting.of(world)[foe].plan!!.run { step != Step.FIRE || !blind || fired == 0 || fired == rounds || unseen < 60 }) {
+                check(world.tick < 3000)
+                world.play(1)
+            }
+            world.soldier.pos = old
+            while (world.events.none { it is Tell }) world.play(1)
+            var shots = 0
+            while (Fighting.of(world)[foe].plan!!.step != Step.DOWN) world.play(1) { events -> shots += events.count { it is Event.Shot } }
+            assertEquals(rounds, shots, "$kind")
+        }
+    }
+
+    @Test
+    fun `Combat · he aims from an aimed warning to the end of its burst and at no other time`() {
+        for (kind in listOf(FoeKind.BANDOOKCHI, FoeKind.MACHINEGUN)) for (seed in 1L..4L) {
+            val world = slipped(seed, holds = true, kind = kind)
+            val foe = world.foes[0]
+            var aimed = 0
+            repeat(1500) {
+                // Every 7 s the soldier shows himself for 3 s.
+                world.soldier.pos = if (world.tick % 210 < 90) old else gone
+                world.play(1)
+                val plan = Fighting.of(world)[foe].plan
+                // A burst that began blind goes on without a warning of its own, so it may count as either.
+                val open = plan != null && (plan.step == Step.TELL || plan.step == Step.FIRE) && !plan.blind
+                if (foe.aiming) {
+                    aimed++
+                    assertTrue(open, "$kind $seed: tick ${world.tick}, he aims in ${plan?.step}, blind ${plan?.blind}")
+                }
+            }
+            assertTrue(aimed > 50, "$kind $seed: $aimed ticks")
         }
     }
 }

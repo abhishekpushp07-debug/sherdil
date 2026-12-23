@@ -107,6 +107,9 @@ internal fun fits(at: Vec2, size: Size, shapes: Sequence<Shape>) =
 
 /** A man warms himself this far from the fire, or a little farther where the ground is not free. */
 private const val FIRE_METRES = 1.2
+
+/** A man at work stands close to his bench. */
+private const val WORK_METRES = 0.8
 private const val FARTHEST_METRES = 1.5
 private const val FARTHER_METRES = 0.1
 
@@ -136,8 +139,11 @@ private fun beside(place: Vec2, from: Vec2, metres: Double, size: Size, cover: L
 }
 
 /** Where this duty takes a man who starts here, or null when there is no free ground beside his place. */
-private fun Duty.route(from: Vec2, places: List<Vec2>, size: Size, cover: List<Shape>, taken: List<Vec2>): List<Vec2>? = when (this) {
+private fun Duty.route(id: Long, from: Vec2, places: List<Vec2>, size: Size, cover: List<Shape>, taken: List<Vec2>): List<Vec2>? = when (this) {
     is Duty.Fire -> beside(places.single(), from, FIRE_METRES, size, cover, taken)?.let { listOf(it) }
+    is Duty.Work -> beside(places.single(), from, WORK_METRES, size, cover, taken)?.let { listOf(it) }
+    // The one with the lower number stands to the west.
+    is Duty.Chat -> listOf(footing(places.single())[if (id < with) 0 else 1])
     // A man who names no place keeps the one where he stands.
     else -> places.ifEmpty { listOf(from) }
 }
@@ -170,7 +176,7 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) {
             val from = scenario.foes.find { it.id == id }?.pos
             val stops = duty.stops.mapNotNull { stop -> places.find { it.id == stop }?.pos }
             if (from != null && stops.size == duty.stops.size) {
-                val route = duty.route(from, stops, scenario.size, cover, taken)
+                val route = duty.route(id, from, stops, scenario.size, cover, taken)
                 if (route == null) add("Foe $id finds no free ground within $FARTHEST_METRES m of \"${duty.stops.single()}\"") else taken += route
             }
             when (duty) {
@@ -202,10 +208,10 @@ fun World.assign(roster: Roster) {
         val stops = duty.stops.map { stop -> requireNotNull(roster.places.find { it.id == stop }) { "There is no place $stop" }.pos }
         mind.duty = duty
         val taken = foes.filter { it !== foe }.flatMap { minds[it].route }
-        mind.route = requireNotNull(duty.route(foe.pos, stops, size, cover, taken)) { "Foe $id finds no free ground for his duty" }
+        mind.route = requireNotNull(duty.route(id, foe.pos, stops, size, cover, taken)) { "Foe $id finds no free ground for his duty" }
         mind.facing = when (duty) {
             is Duty.Post -> duty.facing
-            is Duty.Fire -> headingOf(stops.single() - mind.route.single())
+            is Duty.Fire, is Duty.Work, is Duty.Chat -> headingOf(stops.single() - mind.route.single())
             else -> foe.heading
         }
         mind.leg = 0
