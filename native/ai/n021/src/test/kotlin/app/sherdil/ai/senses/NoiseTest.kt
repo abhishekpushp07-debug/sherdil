@@ -172,17 +172,20 @@ class NoiseTest {
         val low = CoverKind.SANDBAG_WALL
         val high = CoverKind.STONE_WALL_HIGH
         /** Whether he knows the exact place after a round, or a step, from right behind this wall. */
-        fun exact(kind: CoverKind, stance: Stance = Stance.STAND, sound: World.() -> Unit = {
+        fun exact(kind: CoverKind, stance: Stance = Stance.STAND, floor: Double = 0.0, sound: World.() -> Unit = {
             Rules.EMPTY.with(Stage.FIRE) { shootAt(it, it.soldier, Weapon.INSAS, it.foes[0], chance = 0.0) }.with(Stage.END, ::hear).step(this, Input())
         }): Boolean {
             val world = duel(30.0, cover = listOf(Cover(50, kind, Shape.Box(40.0, SOLDIER_AT.y - 1.2, 20.0, 0.8), kind.hp)))
             world.soldier.stance = stance
+            world.soldier.raised = floor
             world.sound()
             return checkNotNull(world.sense.heard).blur == 0.0
         }
         fun World.steps() = hears(Event.Step(0, SOLDIER_AT, Surface.GROUND, 40.0))
         assertEquals(listOf(true, false), listOf(exact(low), exact(high)), "A shot by a man on his feet")
         assertFalse(exact(low, Stance.PRONE), "A shot by a man who lies behind it")
+        // A hut wall is 3 m high. The floor counts once, so his gun is at 2.6 m on the first one and at 3.6 m on the second.
+        assertEquals(listOf(false, true), listOf(1.0, 2.0).map { exact(CoverKind.HUT_WALL, floor = it) }, "A shot from a raised floor")
         assertFalse(exact(low) { steps() }, "Steps behind sandbags")
 
         // Down behind sandbags he holds the gun out over them. The gun is heard, and his head stays down.

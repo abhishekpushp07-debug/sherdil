@@ -18,14 +18,18 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.addToBag
 import app.sherdil.rules.fingerprint
 import app.sherdil.save.Capture
+import app.sherdil.save.LogReading
+import app.sherdil.save.Played
 import app.sherdil.save.Reading
 import app.sherdil.save.Records
+import app.sherdil.save.RunLogs
 import app.sherdil.save.assertPartIsSaved
 import app.sherdil.save.forgetFingers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SavingTest {
@@ -149,8 +153,8 @@ class SavingTest {
         assertIs<Reading.MapChanged>(Records(rules = 1, { moved.place() }).read(bytes))
     }
 
-    @Test
-    fun `Saving · a finger that was down before a retry does not count, and the night plays the same from the disk`() {
+    /** The attack begins while his finger is still on the first spot. */
+    private fun holdingWhenTheMinuteEnds(): Pair<Attempt, Input> {
         val attempt = Attempt(mission, Rules.BASE, seed = 7)
         val spot = Night.of(attempt.world).plant.spots[0]
         addToBag(attempt.world.soldier, DEVICE, 2)
@@ -162,7 +166,12 @@ class SavingTest {
             assertEquals(Status.PLAYING, attempt.world.status)
         }
         assertTrue(Night.of(attempt.world).heldTicks in 20..59, "He holds it when the minute ends")
+        return attempt to press
+    }
 
+    @Test
+    fun `Saving · a finger that was down before a retry does not count, and the night plays the same from the disk`() {
+        val (attempt, press) = holdingWhenTheMinuteEnds()
         val opened = quitAndOpen(attempt, Rules.BASE)
         attempt.lose()
         attempt.retry()
@@ -175,5 +184,28 @@ class SavingTest {
             assertEquals(SpotState.ARMED, Night.of(one.world).spots[0])
         }
         assertEquals(attempt.world.fingerprint(), opened.world.fingerprint())
+    }
+
+    @Test
+    fun `Saving · a retry with the button still held plays the same from its run log`() {
+        val (attempt, press) = holdingWhenTheMinuteEnds()
+        attempt.lose()
+        attempt.retry()
+        val logs = RunLogs(records, build = "test")
+        val save = records.write(assertIs<Capture>(records.capture(attempt.world, attempt = 1, step = 3, attempt.sitting)))
+        val recorder = logs.goOn(save, attempt.world)
+        val fingers = recorder.forgetFingers(attempt.world)
+        for (tick in 1..90) {
+            val input = fingers.input(if (tick <= 60) press else Input(mx = 1.0))
+            recorder.record(attempt.world, input)
+            attempt.step(input)
+            assertEquals(if (tick < 60) SpotState.EMPTY else SpotState.ARMED, Night.of(attempt.world).spots[0], "Tick $tick")
+            // Later the device lies armed either way, so only the hold itself shows a finger that counted twice.
+            if (tick == 30) recorder.mark(attempt.world)
+        }
+        val log = assertIs<LogReading.Opened>(logs.read(logs.write(recorder.log()))).log
+        val played = assertIs<Played.Done>(logs.play(log, Rules.BASE.withNight()))
+        assertNull(played.wrong)
+        assertEquals(attempt.world.fingerprint(), played.world.fingerprint())
     }
 }
