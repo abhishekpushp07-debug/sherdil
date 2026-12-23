@@ -13,26 +13,10 @@ internal enum class LevelRow(val reaction: Double, val skill: Double, val number
 
 internal val Difficulty.row get() = LevelRow.entries[ordinal]
 
-/** Seconds of reaction and skill for each kind. From design2/enemies.json. */
-private enum class KindRow(val react: Double, val skill: Double) {
-    PEHREDAR(1.2, 0.45),
-    BANDOOKCHI(0.9, 0.6),
-    DHAAVA(0.7, 0.5),
-    GOLABAAZ(0.9, 0.55),
-    MACHINEGUN(1.0, 0.55),
-    NISHANCHI(1.5, 0.85),
-    DHAALWALA(0.9, 0.5),
-    RADIOWALA(1.0, 0.45),
-    TOPWALA(1.2, 0.4),
-    DRONEWALA(1.2, 0.4),
-    SARDAR(0.7, 0.7),
-    BHAARI(1.0, 0.5),
-}
-
 /** Seconds before a foe's first shot, and his skill. */
 data class Tuned(val react: Double, val skill: Double)
 
-private val TUNED = KindRow.entries.map { kind ->
+private val TUNED = FoeKind.entries.map { kind ->
     LevelRow.entries.map { level -> Tuned(kind.react * level.reaction, kind.skill * level.skill) }
 }
 
