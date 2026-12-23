@@ -13,6 +13,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Stack
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
@@ -381,20 +382,34 @@ class NoiseTest {
     }
 
     @Test
-    fun `Noise · healing is heard once, when it begins`() {
+    fun `Noise · healing is heard once each time he begins it, and never when it ends or is refused`() {
+        val heal = Input(heal = true, holdFire = true)
+        val begins = Event.Noise(0, SOLDIER_AT, 5.0)
         for ((metres, reaches) in listOf(4.9 to true, 5.1 to false)) {
             val world = duel(metres).also { it.foes[0].heading = 0.0 }
-            val heals = Rules.BASE.withSenses().with(Stage.ITEMS) {
-                if (it.tick == 3L) it.events += Event.HealStarted("medkit", ticks = 240)
-                if (it.tick == 9L) it.events += Event.HealEnded("medkit", done = false)
-            }
-            val heard = (0L..20L).filter {
-                heals.step(world, Input(holdFire = true))
-                world.events.any { it is Event.Noise }
-            }
-            assertEquals(listOf(3L), heard)
-            assertEquals(if (reaches) Heard(SOLDIER_AT, 3, 5.0, 0.0) else null, world.sense.heard, "$metres m")
+            GAME.step(world, heal)
+            assertTrue(world.events.any { it is Event.HealRefused }, "He has nothing to heal")
+            assertEquals(null, world.sense.heard)
+            GAME.step(world, Input(holdFire = true))
+
+            world.soldier.hp = 20.0
+            world.soldier.bag += Stack("bandage", 2)
+            GAME.step(world, heal)
+            assertEquals(if (reaches) Heard(SOLDIER_AT, world.tick - 1, 5.0, 0.0) else null, world.sense.heard, "$metres m")
         }
+
+        val world = duel(30.0)
+        world.soldier.hp = 20.0
+        world.soldier.bag += Stack("bandage", 2)
+        // He holds the button, and a bandage takes 4 s. Then he begins the second one and breaks it off with a sprint.
+        assertEquals(listOf(1L to begins), noises(world, 130, heal))
+        assertEquals(35.0, world.soldier.hp, 1e-6)
+        noises(world, 1, Input(holdFire = true))
+        assertEquals(listOf(132L to begins), noises(world, 20, heal))
+        val sprint = Input(my = -1.0, sprint = true, holdFire = true)
+        GAME.step(world, sprint)
+        assertTrue(world.events.any { it is Event.HealEnded && !it.done }, "The sprint did not break it off")
+        assertFalse(world.events.any { it is Event.Noise && it.radius == 5.0 })
     }
 
     @Test
