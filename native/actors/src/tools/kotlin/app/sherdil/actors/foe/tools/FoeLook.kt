@@ -2,6 +2,8 @@ package app.sherdil.actors.foe.tools
 
 import app.sherdil.actors.foe.Carried
 import app.sherdil.actors.foe.Fall
+import app.sherdil.actors.foe.Deed
+import app.sherdil.actors.foe.Doing
 import app.sherdil.actors.foe.FoeBody
 import app.sherdil.actors.foe.FoeMoment
 import app.sherdil.actors.foe.Yard
@@ -28,8 +30,10 @@ import app.sherdil.actors.rig.tools.draw
 import app.sherdil.actors.rig.tools.posed
 import app.sherdil.actors.rig.tools.sheet
 import app.sherdil.actors.rig.turnY
+import app.sherdil.rules.Cause
 import app.sherdil.rules.Cover
 import app.sherdil.rules.DT
+import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
@@ -38,6 +42,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Soldier
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
@@ -50,6 +55,7 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val EARTH = colour(0x6E6455)
@@ -190,8 +196,43 @@ fun aiming(weapon: Weapon = Weapon.AK): FoeMoment {
 fun fall(seed: Long, ground: Ground = Ground()) =
     Fall(aiming(), Vec2(0.0, 0.0), Stance.STAND, null, Yard(ground.height, ground.cover, Size(60.0, 60.0)), seed)
 
+/**
+ * A foe who faces south and does one thing, with the shots and hits that [events] puts into each tick. The rules under it stand still.
+ * It answers for the seconds from [from] on, 60 pictures a second.
+ */
+fun staged(
+    weapon: Weapon, seconds: Double, from: Double = 0.5, doing: (Long) -> Doing = { Doing(Deed.AIM, 0, 1, Vec3(30.0, 1.6, 50.0), weapon) }, events: (Int) -> List<Event>,
+): (Double) -> FoeMoment {
+    val world = World(
+        seed = 5, size = Size(60.0, 60.0), soldier = Soldier(0, Vec2(30.0, 50.0), 100.0), nextId = 10,
+        foes = listOf(Foe(1, FoeKind.BANDOOKCHI, Vec2(30.0, 30.0), 100.0, Routine.Stand).also { it.heading = Math.PI }),
+    )
+    val body = FoeBody(1)
+    val start = (from / DT).toInt()
+    val take = (-start..ceil(seconds / DT).toInt()).flatMap { tick ->
+        Rules.EMPTY.with(Stage.FIRE) { it.events += events(tick) }.step(world, Input())
+        body.observe(world, doing(world.tick))
+        listOf(body.sample(0.5)!!, body.sample(1.0)!!)
+    }.drop(start * 2 + 1)
+    return { time -> take[(time * 60).roundToInt().coerceIn(take.indices)] }
+}
+
+private fun burst(weapon: Weapon, vararg ticks: Int) = staged(weapon, 0.5) { tick ->
+    if (tick in ticks) listOf(Event.Shot(1, weapon, Vec2(30.0, 30.0), Vec2(30.0, 50.0), 0)) else emptyList()
+}
+
+private fun struck(from: Vec2, deed: Deed, vararg ticks: Int) = staged(Weapon.AK, 0.8, doing = { Doing(deed, 0, 1, null, Weapon.AK) }) { tick ->
+    if (tick in ticks) listOf(Event.Hit(0, 1, Vec2(30.0, 30.0), 34.0, Cause.BULLET, from, Weapon.INSAS, null, false)) else emptyList()
+}
+
 private val LOOKS: Map<String, () -> Unit> = mapOf(
     "today" to { shot().let { take -> film("foe-today", 1.6) { take[(it * 60).toInt().coerceAtMost(take.lastIndex)] } } },
+    "recoil-ak" to { film("foe-recoil-ak", 0.55, 12, motion = burst(Weapon.AK, 1, 4, 7)) },
+    "recoil-lmg" to { film("foe-recoil-lmg", 0.55, 12, motion = burst(Weapon.LMG, 1, 4, 7, 10)) },
+    "recoil-sniper" to { film("foe-recoil-sniper", 0.55, 12, motion = burst(Weapon.SNIPER, 1)) },
+    "hit-front" to { film("foe-hit-front", 0.55, 12, motion = struck(Vec2(30.0, 50.0), Deed.WATCH, 1)) },
+    "hit-left" to { film("foe-hit-left", 0.55, 12, motion = struck(Vec2(50.0, 30.0), Deed.AIM, 1)) },
+    "hit-burst" to { film("foe-hit-burst", 0.8, 18, motion = struck(Vec2(30.0, 50.0), Deed.WATCH, 1, 4, 7, 10)) },
     "side" to { fall(9).let { film("foe-side", it.seconds) { t -> it.at(t) } } },
     "side ends" to { ends("foe-side-ends", (1L..12L).map { "seed $it" to fall(it).at(9.0) }) },
     "ends" to { ends("foe-ends", FoeKind.entries.map { it.name.lowercase() to shot(it).last() }) },
