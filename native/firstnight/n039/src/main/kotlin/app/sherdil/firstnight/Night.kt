@@ -47,6 +47,9 @@ sealed interface NightEvent : Event {
     data object FlareUp : NightEvent
     data class Entered(val foe: Long) : NightEvent
 
+    /** The clock stands at zero, but a mark is still open and men still attack. It comes once, for a voice. */
+    data object MarkOpen : NightEvent
+
     /** These men turn back, because the post is safe. The first of them calls "Peeche hato!", "पीछे हटो!" or "Fall back!". */
     data class BrokeOff(val men: List<Long>) : NightEvent
 

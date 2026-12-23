@@ -62,10 +62,19 @@ internal fun Night.attack(world: World) {
     if (hutHealth <= 0.0) {
         world.status = Status.LOST
         world.events += NightEvent.HutBurnt
-    } else if (since >= ticks(defend.seconds) && ready) {
-        postHeld = true
-        givenOrders.clear()
+    } else if (since >= ticks(defend.seconds)) {
+        // An open mark keeps the post in danger only as long as somebody still attacks.
+        if (ready || defend.probes.none { probe -> probe.men.any { stillAttacks(world, it.id) } }) {
+            postHeld = true
+            givenOrders.clear()
+        } else if (since == ticks(defend.seconds)) world.events += NightEvent.MarkOpen
     }
+}
+
+/** He has come, and has not fallen, given up or run away. */
+private fun stillAttacks(world: World, id: Long): Boolean {
+    val foe = world.foe(id) ?: return false
+    return foe.hp > 0.0 && foe.hostile && !Minds.of(world)[foe].out
 }
 
 /**
@@ -73,13 +82,11 @@ internal fun Night.attack(world: World) {
  * sight of him, first ends that.
  */
 internal fun Night.callOff(world: World) {
-    val minds = Minds.of(world)
     val leaving = defend.probes.flatMap { it.men }.filter { man ->
-        val foe = world.foe(man.id)
-        foe != null && foe.hp > 0.0 && foe.hostile && !minds[foe].out && minds[foe].state.let { it !is State.Combat && it !is State.Lost }
+        stillAttacks(world, man.id) && Minds.of(world)[world.foe(man.id)!!].state.let { it !is State.Combat && it !is State.Lost }
     }
     if (leaving.isEmpty()) return
-    for (man in leaving) breakOff(world, checkNotNull(world.foe(man.id)), man.pos)
+    for (man in leaving) breakOff(world, world.foe(man.id)!!, man.pos)
     world.events += NightEvent.BrokeOff(leaving.map { it.id })
 }
 
@@ -153,8 +160,7 @@ internal fun Night.postOf(probe: Probe, index: Int, isBurner: Boolean, goal: Vec
  * away the next one moves up. A man who takes up arms again later finds his place taken and stands guard.
  */
 private fun Night.burners(world: World, probe: Probe): List<Long> {
-    val minds = Minds.of(world)
-    val able = probe.men.map { it.id }.filter { id -> world.foe(id).let { it != null && it.hp > 0.0 && it.hostile && !minds[it].out } }
+    val able = probe.men.map { it.id }.filter { stillAttacks(world, it) }
     return able.sortedByDescending { id -> orders[id]?.let(::isAtHut) ?: false }.take(BURNERS)
 }
 

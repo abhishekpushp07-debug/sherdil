@@ -2,6 +2,7 @@ package app.sherdil.firstnight
 
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.raise
+import app.sherdil.firstnight.Yard.addAttacker
 import app.sherdil.firstnight.Yard.play
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
@@ -122,6 +123,7 @@ class TrenchTest {
         assertEquals("plant", world.nightView().step?.id)
 
         night.pressure = -30
+        world.addAttacker()
         world.play()
         assertFree(world, mark, Word.OPEN_SPOT)
         night.pressure = -ticks(210) + 1L

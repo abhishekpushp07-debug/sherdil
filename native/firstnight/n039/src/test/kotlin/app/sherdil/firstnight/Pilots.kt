@@ -483,7 +483,7 @@ class Beginner(private val me: Player) {
      * Places this many devices at first, and the rest only when the clock stands at zero for them.
      * Defends the place he was sent to, or else the nearest of these, and goes on to the next one when the hut suffers and he sees nobody.
      */
-    suspend fun SequenceScope<Input>.play(places: List<Vec2>, devices: Int = SPOTS.size) {
+    suspend fun SequenceScope<Input>.play(places: List<Vec2>, devices: Int = SPOTS.size, comesBack: Boolean = true) {
         reach(checkNotNull(me.screen.target)) { me.screen.step !is Step.Reach }
         // The text names a jacket, bandages, rounds and two claymores, and all of them lie here.
         for ((id, at) in listOf(thing(301), thing(306), thing(303), thing(304))) take(id, at)
@@ -498,7 +498,7 @@ class Beginner(private val me: Player) {
         var post = 0
         var hut = 100.0
         while (me.playing && (me.screen.step is Step.Plant || me.screen.step is Step.Defend)) {
-            if (me.screen.word == Word.CLOCK_WAITS) plant(SPOTS.size)
+            if (comesBack && me.screen.word == Word.CLOCK_WAITS) plant(SPOTS.size)
             val now = me.screen.hutHealth ?: 100.0
             // The bar of the hut falls and he sees nobody from here, so he looks from the next place.
             if (now < hut && sinceSeen > REACTION) {
@@ -528,3 +528,6 @@ val beginnerByTheHut: Plan = { me -> with(Beginner(me)) { play(SIDES) } }
 
 /** He places one device, stays in the trench, and reads that a mark is still open when the clock stands at zero. */
 val beginnerWhoForgets: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.at }, devices = 1) } }
+
+/** The same, but nothing ever makes him leave the trench for the second mark. */
+val beginnerWhoNeverComesBack: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.at }, devices = 1, comesBack = false) } }
