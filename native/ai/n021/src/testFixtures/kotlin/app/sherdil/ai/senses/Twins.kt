@@ -11,6 +11,9 @@ private const val SOLDIER = 0L
 private const val FOES = 8
 private const val HIDDEN_TICKS = 400
 
+/** Every tenth world goes on for a minute and a half in all, for enemies who are told only after a long search. */
+private const val LONG_TICKS = 2400
+
 /** One twin changes his place this often, so a foe who only looks now and then is caught as well. */
 private const val STAY = 5
 
@@ -38,6 +41,9 @@ data class TwinReport(
  *
  * Name in notesOnHim a part that keeps something about the soldier himself, such as how long he has been ducked. The part may then
  * differ, but whatever a foe does or says because of it is still a cheat.
+ * It has limits. He never makes a sound, so rules that learn too much from a sound need their own test. What the soldier sees and feels is
+ * not compared until it changes something else.
+ *
  * Arrange may add to a scenario before its world is built, such as a squad plan. The foes in it have the ids 1 to 8. The first
  * is always a leader and the second a grenadier.
  */
@@ -65,6 +71,7 @@ private data class Spot(val at: Vec2, val stance: Stance)
 private class Twins(private val rules: Rules, private val seed: Long, private val notesOnHim: Set<String>, arrange: (Scenario) -> Scenario) {
     private val rng = Rng(seed * 7919)
     private val world = arrange(scenario()).world(seed)
+    private val long = seed % 10 == 7L
     private val small = seed / 2 % 4 == 0L
     private val spots = List(300) { Spot(somewhere(), rng.pick(Stance.entries)) }.filter { isFree(world, it.at) }
     var end = End.TIME
@@ -123,7 +130,7 @@ private class Twins(private val rules: Rules, private val seed: Long, private va
      * While he hides, they go on falling in the same worlds, by a blast that nobody caused. It is the same in both twins, so whoever
      * now runs away or gives up must not know where the soldier is.
      */
-    private val hidden = if (seed / 2 % 4 < 2) rules else rules.with(Stage.FIRE) { world ->
+    private val hidden = if (long || seed / 2 % 4 < 2) rules else rules.with(Stage.FIRE) { world ->
         if (world.tick % 40 != 0L) return@with
         val foe = world.foes.filter { it.hostile }.ifEmpty { return@with }.minBy { it.id }
         applyHit(world, Hit(foe.id, 1000.0, Cause.BLAST, foe.pos, by = null))
@@ -218,7 +225,7 @@ private class Twins(private val rules: Rules, private val seed: Long, private va
         val one = world
         val two = world.copy()
         val near = if (small || seed % 2 == 0L) spotsWhereHeWas() else emptyList()
-        repeat(HIDDEN_TICKS) { tick ->
+        repeat(if (long) LONG_TICKS else HIDDEN_TICKS) { tick ->
             val stays = tick > 0 && near.isNotEmpty() && isHidden(one, one.spot)
             if (!stays && (tick % STAY == 0 || !isHidden(one, one.spot)) && !hide(one, near) && !hide(one, spots) ||
                 (tick % STAY == 0 || !isHidden(two, two.spot)) && !hide(two, spots, one.soldier.pos)
@@ -234,15 +241,24 @@ private class Twins(private val rules: Rules, private val seed: Long, private va
             walked += one.foes.sumOf { foe -> before[foe.id]?.let { distance(it, foe.pos) } ?: 0.0 }
             val difference = difference(one, two) ?: return@repeat
             if (wasTouched(one, two)) return null.also { end = End.TOUCHED }
-            // They walk after they look, so one of them may only now have come round the corner.
-            if (!isHidden(one, one.spot) || !isHidden(two, two.spot)) return null.also { end = End.IN_VIEW }
+            // Somebody really saw him, or walked into him. That he only could see him is no excuse for knowing it.
+            if (cameIntoView(one) || cameIntoView(two)) return null.also { end = End.IN_VIEW }
             return "World $seed, tick $tick, he hides at ${one.soldier.pos} or ${two.soldier.pos}: $difference"
         }
         return null
     }
 
-    /** A difference may come from something both worlds fired alike, if it came near the place where he hides in one of them. */
+    private fun cameIntoView(world: World) = world.foes.any {
+        it.hp > 0.0 && (Senses.of(world)[it].seesNow || distance(it.pos, world.soldier.pos) <= TOO_CLOSE)
+    }
+
+    /**
+     * A difference may come from something both worlds fired alike, if it came near the place where he hides in one of them. It may
+     * hurt or frighten him and use up chance, but no foe may do or know anything because of it.
+     */
     private fun wasTouched(one: World, two: World): Boolean {
+        val everybody = one.foes.mapTo(hashSetOf()) { it.id }
+        if (print(one, everybody, setOf(Senses.NAME)) != print(two, everybody, setOf(Senses.NAME))) return false
         val alike = told(one).zip(told(two)).takeWhile { (a, b) -> a == b }.map { it.first }
         return listOf(one, two).any { world ->
             val man = world.soldier

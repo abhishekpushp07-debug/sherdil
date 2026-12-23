@@ -850,7 +850,8 @@ class DirectorTest {
         val world = field(CoverKind.BRICK_WALL to Shape.Box(100.0, 260.0, 200.0, 1.0))
         val man = world.stand(Vec2(200.0, 310.0))
         fun step(damage: Double, world: World) = Rules.BASE.with(Stage.DAMAGE) {
-            if (damage > 0.0) applyHit(it, Hit(man.id, damage, Cause.BULLET, from = north(0.0), by = it.soldier.id, Weapon.INSAS))
+            // Nobody caused it. A round of the soldier would alarm him, and then he stays near (N021).
+            if (damage > 0.0) applyHit(it, Hit(man.id, damage, Cause.BULLET, from = north(0.0), by = null, Weapon.INSAS))
         }.withDirector().step(world, Input())
         step(0.0, world)
         assertTrue(world.isFar(man))
