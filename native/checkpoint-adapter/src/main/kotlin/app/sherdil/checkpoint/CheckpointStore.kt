@@ -164,8 +164,12 @@ class CheckpointStore(private val files: Files, private val records: Records, pr
                 // The silent one may be newer, so nothing older is offered in its place.
                 silent.isNotEmpty() -> {}
                 reading is Reading.Opened -> {
-                    val begunLast = now == null || now.attempts.lastOrNull() == reading.header.attempt
-                    val from = if (begunLast) generation else Generation.ANOTHER_RUN
+                    val from = when {
+                        now == null -> generation
+                        now.attempts.lastOrNull() != reading.header.attempt -> Generation.ANOTHER_RUN
+                        // He went on with it since, and has not reached its next step.
+                        else -> if (generation == Generation.ANOTHER_RUN) Generation.LATEST else generation
+                    }
                     return Found.Game(reading.header, reading.world, from, reading.sitting, (first as? Reading.MapChanged)?.header)
                 }
                 reading is Reading.TooNew -> return Found.TooNew
