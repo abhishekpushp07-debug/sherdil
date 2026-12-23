@@ -10,3 +10,5 @@ These original 1K diffuse maps from [Poly Haven](https://polyhaven.com/license) 
 | [rocky_trail](https://polyhaven.com/a/rocky_trail) | Amal Kumar | [JPG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_trail/rocky_trail_diff_1k.jpg) |
 | [snow_01](https://polyhaven.com/a/snow_01) | Rob Tuytel | [JPG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_01/snow_01_diff_1k.jpg) |
 | [snow_03](https://polyhaven.com/a/snow_03) | Rob Tuytel | [JPG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_03/snow_03_diff_1k.jpg) |
+| [rough_wood](https://polyhaven.com/a/rough_wood) | Rob Tuytel | [JPG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_wood/rough_wood_diff_1k.jpg) |
+| [old_stone_wall](https://polyhaven.com/a/old_stone_wall) | Charlotte Baglioni | [JPG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_stone_wall/old_stone_wall_diff_1k.jpg) |

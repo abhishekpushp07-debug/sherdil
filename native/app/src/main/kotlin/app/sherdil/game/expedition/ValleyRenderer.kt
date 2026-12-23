@@ -107,7 +107,7 @@ internal class ValleyRenderer(data: ValleyData) {
     private fun bindTextures(maps: List<SurfaceTexture>, textures: List<Texture>, instance: MaterialInstance) {
         maps.forEachIndexed { index, map ->
             val wrap = when (map.name) {
-                "bough", "canopy", "trailLight", "spruce", "sedge" -> TextureSampler.WrapMode.CLAMP_TO_EDGE
+                "bough", "canopy", "trailLight" -> TextureSampler.WrapMode.CLAMP_TO_EDGE
                 else -> TextureSampler.WrapMode.REPEAT
             }
             val sampler = TextureSampler(TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
@@ -116,6 +116,10 @@ internal class ValleyRenderer(data: ValleyData) {
             instance.setParameter(map.name, textures[index], sampler)
             if (map.name == "meadow" && maps.none { it.name == "snowpack" }) {
                 instance.setParameter("snowpack", textures[index], sampler)
+            }
+            if (map.name == "cliff" && maps.none { it.name == "timber" }) {
+                instance.setParameter("timber", textures[index], sampler)
+                instance.setParameter("masonry", textures[index], sampler)
             }
         }
     }

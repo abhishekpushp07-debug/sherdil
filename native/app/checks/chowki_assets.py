@@ -19,13 +19,16 @@ def audit(path):
         for name in ("grain", "bough", "relief", "sedge", "spruce"):
             field = get(name + ".r8")
             assert len(field) == 256 * 256 and max(field) - min(field) > 96, name
-        for name in ("aerial_rocks_02", "cliff_side", "grass_ground", "rocky_trail"):
+        for name in ("aerial_rocks_02", "cliff_side", "grass_ground", "rocky_trail",
+                     "snow_01", "snow_03", "rough_wood", "old_stone_wall"):
             image = get(name + ".jpg")
             assert image.startswith(b"\xff\xd8") and image.endswith(b"\xff\xd9"), name
         material = get("valley.filamat")
-        for sampler in ("grain", "bough", "patrolShade", "sedge", "spruce", "canopy", "trailLight",
-                        "meadow", "scree", "cliff", "gravel"):
+        for sampler in ("grain", "bough", "patrolShade", "timber", "masonry", "canopy", "trailLight",
+                        "meadow", "scree", "cliff", "gravel", "snowpack"):
             assert sampler.encode() + b"\0" in material, sampler
+        for retired in (b"sedge\0", b"spruce\0"):
+            assert retired not in material, "Foliage samplers must share the bough texture"
         stream = io.BytesIO(apk.read("assets/landscape/chowki7.bin"))
     assert stream.read(4) == b"SDV3"
     elevations = Struct(">8991f").unpack(stream.read(8991 * 4))

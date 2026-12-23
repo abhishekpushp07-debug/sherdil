@@ -14,8 +14,8 @@ material {
         { type : sampler2d, name : bough },
         { type : sampler2d, name : canopy },
         { type : sampler2d, name : trailLight },
-        { type : sampler2d, name : spruce },
-        { type : sampler2d, name : sedge },
+        { type : sampler2d, name : timber },
+        { type : sampler2d, name : masonry },
         { type : sampler2d, name : meadow },
         { type : sampler2d, name : snowpack },
         { type : sampler2d, name : gravel },
@@ -250,7 +250,7 @@ fragment {
                 col *= mix(vec3(0.71,0.78,0.92),vec3(1.0),contact) * (0.47 + 0.53 * contact);
                 col *= mix(vec3(0.79,0.87,1.1),vec3(1.085,1.025,0.919),shade) * (0.27 + 0.73 * shade);
             } else if (layer < 0.73) {
-                float blade = texture(materialParams_sedge, getUV0(), night ? -.45 : -.75).r;
+                float blade = texture(materialParams_bough, getUV0(), night ? -.45 : -.75).g;
                 // At oblique mips the stems lose coverage before their tips.
                 float fade = .092 * smoothstep(14.0,28.0,dist);
                 opacity = night ? smoothstep(.092 + fade,.223 + fade,blade) : smoothstep(.295,.527,blade);
@@ -275,7 +275,7 @@ fragment {
                 vec3 cap = vec3(.80,.87,.94) + .17*fracture + .24*rift;
                 col = mix(stone,cap,glaze) * (.77 + .44*key + .11*top);
             } else if (layer > 0.87 && layer < 0.95) {
-                float spray = texture(materialParams_spruce, getUV0(), -0.45).r;
+                float spray = texture(materialParams_bough, getUV0(), -0.45).b;
                 opacity = spray;
                 col *= 0.55 + 0.51 * spray;
             } else if (layer > 0.95) {
@@ -288,6 +288,59 @@ fragment {
                     float bark = variation(vec2(dot(pos.xz, vec2(1.257,0.91)), pos.y * 0.12));
                     col *= 0.90 + 0.84 * bark;
                 }
+            } else if (night && getUV0().x > .05) {
+                // Architecture shares the original post draws. The first UV component
+                // selects a finish for the whole triangle, with grain fixed to map space.
+                float finish = getUV0().x;
+                highp vec3 n = normalize(cross(dFdx(ray), dFdy(ray)));
+                highp float along = abs(n.x) > abs(n.z) ? pos.z : pos.x;
+                highp vec2 wall = abs(n.y) > .72 ? pos.xz : vec2(along,-pos.y);
+                float key = max(0.0, dot(n,vec3(-.88,.43,-.20)));
+                if (finish < .25) {
+                    // The source cedar runs vertically. Turn it for the lintels and boards.
+                    highp vec2 board = finish < .15 ? wall : wall.yx;
+                    vec3 timber = texture(materialParams_timber, board * vec2(1.18,.53), -.53).rgb;
+                    float split = variation(board * vec2(3.65,.32));
+                    col = col * vec3(1.11,1.15,1.13) * (.47 + 1.12*timber.g + .29*split)
+                        + (timber - vec3(.47,.43,.39)) * .34;
+                    col *= .93 + .19 * key;
+                } else if (finish < .35) {
+                    // Course the rough stone along the actual face rather than stretching
+                    // the ground texture up the wall. Damp lower stones absorb more light.
+                    vec3 rock = texture(materialParams_masonry, wall * vec2(.43,.50), -.56).rgb;
+                    float dirt = variation(wall * .71);
+                    float height = pos.y - clamp((142.5 - pos.z)/6.0, 0.0,4.0);
+                    float dry = smoothstep(.0,.69,height + .36*dirt);
+                    col = (col * .34 + rock * vec3(.71,.78,.86) + (rock.g-.47)*.52)
+                        * (.58 + .38*dry + .13*key);
+                } else if (finish < .45) {
+                    float lime = texture(materialParams_cliff,wall * .87,-.34).g - .35;
+                    float stain = variation(wall * .32);
+                    float eave = smoothstep(6.13,6.81,pos.y + stain*.31);
+                    col = (col + .29*lime + stain*.32) * (1.02 + .10*key - .34*eave);
+                } else if (finish < .55) {
+                    // Damp jute around the gathered ends. Wind holds snow on upper folds.
+                    highp vec2 cloth = wall + vec2(.23,.51) * pos.z;
+                    float threads = variation(cloth * vec2(1.92,3.47));
+                    float soil = variation(cloth * vec2(.57,.89));
+                    float ripple = texture(materialParams_scree,cloth * .84,-.42).g - .32;
+                    float course = smoothstep(4.01,4.48,pos.y);
+                    col *= (.63 + .38*course + .14*key) * (.89 + .62*soil + .77*threads + .81*ripple);
+                    float frost = smoothstep(4.91,4.998,pos.y + .15*soil + .11*threads + .17*ripple);
+                    col = mix(col, vec3(.82,.88,.94) + ripple * .48, frost * .91);
+                } else if (finish < .65) {
+                    float weather = variation(pos.xz * vec2(2.2,.24));
+                    float rust = smoothstep(.073,.23,weather + .55*variation(pos.xz * .31));
+                    col = mix(col * (1.03 + .37*weather),vec3(.40,.235,.15),rust*.61);
+                    col += vec3(.18,.137,.101) * key;
+                } else if (finish < .75) {
+                    float powder = texture(materialParams_snowpack,pos.xz * .39).g - .77;
+                    col = mix(col,vec3(.82,.88,.94),.48) * (.83 + .28*key + .65*powder);
+                } else {
+                    // A thin reflected edge distinguishes metal from weathered timber.
+                    float glint = pow(1.0 - min(1.0,abs(dot(n,dir))),4.0);
+                    col = col * (.72 + .42*key + .60*variation(wall * 1.12)) + vec3(.32,.37,.39)*glint;
+                }
             } else {
                 highp vec2 fault = pos.xz + vec2(0.37,0.67) * pos.y;
                 float crack = texture(materialParams_scree, fault * 0.69).g - 0.31;
@@ -296,14 +349,6 @@ fragment {
                 if (night) stem = max(stem, 0.62);
                 col = mix(col + crack * 0.72 + granite * 0.31 + 0.21 * (texture(materialParams_grain, fault * 0.71).g - 0.50), col, stem);
                 col *= 0.96 + 0.18 * variation(fault * 0.34);
-                if (night && pos.z >= 115.0 && pos.z <= 115.8 && pos.x >= 70.0 && pos.x <= 98.0) {
-                    // Keep the horizontal folds while varying the coarse weave over the seams.
-                    highp vec2 cloth = vec2(pos.x + 0.71 * pos.z, pos.y - 0.32 * pos.z);
-                    float threads = variation(cloth * vec2(1.75,2.67));
-                    float soil = variation(cloth * vec2(.53,.85));
-                    col *= 0.94 + 0.32 * soil + 0.40 * threads;
-                    col += vec3(.036,.028,.014) * smoothstep(4.0,4.89,pos.y);
-                }
             }
             float haze = smoothstep(2.0, 153.0, dist) * 0.57;
             col = mix(col, vec3(1.0,0.795,0.503), smoothstep(4.0,105.0,dist) * sunset * 0.12);
@@ -337,7 +382,7 @@ fragment {
                     bool building = layer > .76 && layer < .83;
                     float bounce = building ? .18 + .72 * paint.r : .86;
                     col += vec3(.37,.185,.037) * bounce * pool * (1.0 - smoothstep(6.48,6.83,pos.y));
-                    if (building && pos.y > 5.20) {
+                    if (building && pos.y > 5.20 && getUV0().x < .05) {
                         float glass = smoothstep(.31,.52,paint.r - paint.b) * smoothstep(.73,.98,paint.r);
                         col = mix(col, paint * vec3(1.12,1.04,.89), glass);
                     }

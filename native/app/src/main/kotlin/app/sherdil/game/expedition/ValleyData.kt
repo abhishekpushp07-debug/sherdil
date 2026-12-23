@@ -6,6 +6,7 @@ import app.sherdil.actors.rig.JOINTS
 import app.sherdil.rules.Weapon
 import app.sherdil.game.night.PatrolStart
 import java.io.DataInputStream
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -41,6 +42,29 @@ internal fun grainRelief(grain: ByteArray, relief: ByteArray): SurfaceTexture {
     return SurfaceTexture("grain", 256, 256, pixels, 2)
 }
 
+/** Three clamp-to-edge silhouettes, each kept in its own linear channel through mip generation. */
+internal fun foliageMasks(open: (String) -> InputStream): SurfaceTexture {
+    val side = 256
+    val pixels = ByteBuffer.allocateDirect(side * side * 4).order(ByteOrder.nativeOrder())
+    val chunk = ByteArray(4096)
+    // Only one source is open at a time. Absolute writes leave the upload position at zero.
+    for ((channel, name) in listOf("bough.r8", "sedge.r8", "spruce.r8").withIndex()) {
+        DataInputStream(open(name)).use { input ->
+            var offset = channel
+            repeat(side * side / chunk.size) {
+                input.readFully(chunk)
+                for (value in chunk) {
+                    pixels.put(offset, value)
+                    offset += 4
+                }
+            }
+            require(input.read() == -1) { "Unexpected bytes in $name" }
+        }
+    }
+    for (i in 3 until pixels.limit() step 4) pixels.put(i, 255.toByte())
+    return SurfaceTexture("bough", side, side, pixels, 4)
+}
+
 internal class ValleyData(
     val floor: WalkSurface,
     val meshes: List<Batch>,
@@ -58,7 +82,6 @@ internal class ValleyData(
             fun bytes(path: String) = assets.open("materials/$path").use { it.readBytes() }
             fun read(path: String) = bytes(path).direct()
             val material = read("valley.filamat")
-            fun gray(name: String) = SurfaceTexture(name, 256, 256, read("$name.r8"), 1)
 
             // Decode off the UI thread. Keep the footpath sharp and downsample the broad surfaces.
             fun color(name: String, source: String, reduction: Int = 2): SurfaceTexture {
@@ -96,15 +119,26 @@ internal class ValleyData(
             return DataInputStream(assets.open("landscape/$file.bin").buffered()).use { input ->
                 require(input.readInt() == if (mission) 0x53444e31 else 0x53445633)
                 val floor = WalkSurface(FloatArray(81 * 111) { input.readFloat() })
-                val light = ByteArray(512 * 704).also(input::readFully)
-                val contact = ByteArray(768 * 1152).also(input::readFully)
+                // Stream both lighting maps into Filament's buffers without two full heap copies.
+                val block = ByteArray(16 * 1024)
+                fun light(name: String, width: Int, height: Int): SurfaceTexture {
+                    val pixels = ByteBuffer.allocateDirect(width * height).order(ByteOrder.nativeOrder())
+                    while (pixels.hasRemaining()) {
+                        val n = minOf(block.size, pixels.remaining())
+                        input.readFully(block, 0, n)
+                        pixels.put(block, 0, n)
+                    }
+                    pixels.flip()
+                    return SurfaceTexture(name, width, height, pixels, 1)
+                }
                 val maps = listOf(
-                    grainRelief(bytes("grain.r8"), bytes("relief.r8")), gray("bough"), gray("spruce"), gray("sedge"),
-                    SurfaceTexture("canopy", 512, 704, light.direct(), 1),
-                    SurfaceTexture("trailLight", 768, 1152, contact.direct(), 1),
+                    grainRelief(bytes("grain.r8"), bytes("relief.r8")),
+                    foliageMasks { assets.open("materials/$it") },
+                    light("canopy", 512, 704), light("trailLight", 768, 1152),
                     color("meadow", if (mission) "snow_03" else "grass_ground"), color("gravel", "rocky_trail", 1),
                     color("cliff", "cliff_side"), color("scree", "aerial_rocks_02")) +
-                    if (mission) listOf(color("snowpack", "snow_01")) else emptyList()
+                    if (mission) listOf(color("snowpack", "snow_01"), color("timber", "rough_wood"),
+                        color("masonry", "old_stone_wall")) else emptyList()
                 val count = input.readInt()
                 require(count in 5..(if (mission) 112 else 48))
                 val batches = List(count) {

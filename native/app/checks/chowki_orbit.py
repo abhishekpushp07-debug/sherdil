@@ -54,7 +54,7 @@ def material(context):
         uniform vec2 boots;
         uniform vec3 eye;
         uniform sampler2D materialParams_grain, materialParams_patrolShade, materialParams_trailLight,
-            materialParams_spruce, materialParams_sedge, materialParams_meadow, materialParams_gravel,
+            materialParams_timber, materialParams_masonry, materialParams_meadow, materialParams_gravel,
             materialParams_snowpack, materialParams_scree, materialParams_cliff, materialParams_bough, materialParams_canopy;
     """ + body)
 
@@ -67,29 +67,39 @@ def upload(ctx, program, apk, stream, mission=False):
     grain = bytearray(256 * 256 * 2)
     grain[::2], grain[1::2] = asset("grain.r8"), asset("relief.r8")
     textures["grain"] = ctx.texture((256, 256), 2, bytes(grain))
-    for name in ("bough", "spruce", "sedge"):
-        textures[name] = ctx.texture((256, 256), 1, asset(name + ".r8"))
+    foliage = bytearray(256 * 256 * 4)
+    for channel, name in enumerate(("bough", "sedge", "spruce")):
+        foliage[channel::4] = asset(name + ".r8")
+    foliage[3::4] = b"\xff" * (256 * 256)
+    textures["bough"] = ctx.texture((256, 256), 4, foliage)
     for name, w, h in (("canopy", 512, 704), ("trailLight", 768, 1152)):
         textures[name] = ctx.texture((w, h), 1, stream.read(w*h))
     photos = [("meadow", "snow_03" if mission else "grass_ground"), ("gravel", "rocky_trail"),
               ("cliff", "cliff_side"), ("scree", "aerial_rocks_02")]
     if mission:
-        photos.append(("snowpack", "snow_01"))
+        photos.extend((("snowpack", "snow_01"), ("timber", "rough_wood"), ("masonry", "old_stone_wall")))
     for name, jpg in photos:
         with Image.open(io.BytesIO(asset(jpg + ".jpg"))) as image:
+            if image.size != (1024, 1024):
+                raise ValueError(f"Unexpected dimensions for {jpg}: {image.size}")
             side = 1024 if name == "gravel" else 512
             image.draft("RGB", (side, side))
+            if image.size != (side, side):
+                raise ValueError(f"JPEG decoder did not downsample {jpg} to {side}")
             textures[name] = ctx.texture(image.size, 3, image.convert("RGB").tobytes())
     for unit, (name, texture) in enumerate(textures.items()):
         texture.build_mipmaps()
         if name in ("meadow", "gravel", "snowpack"):
             texture.anisotropy = 4.0
-        if name in ("canopy", "bough", "spruce", "sedge", "trailLight"):
+        if name in ("canopy", "bough", "trailLight"):
             texture.repeat_x = texture.repeat_y = False
         texture.use(unit)
         program["materialParams_" + name].value = unit
         if not mission and name == "meadow":
             program["materialParams_snowpack"].value = unit
+        if not mission and name == "cliff":
+            program["materialParams_timber"].value = unit
+            program["materialParams_masonry"].value = unit
     if mission:
         unit = len(textures)
         shade = textures["patrolShade"] = ctx.texture((128, 112), 1, bytes(128 * 112))
@@ -99,6 +109,8 @@ def upload(ctx, program, apk, stream, mission=False):
         program["materialParams_patrolShade"].value = unit
     else:
         program["materialParams_patrolShade"].value = 0
+    if len(textures) != (12 if mission else 8):
+        raise RuntimeError("Unexpected number of distinct landscape textures")
     return textures
 
 
@@ -178,6 +190,10 @@ def orbit(path, directory, width, height, mission=False):
     start = None
     visits = []
     storage = sum(128 * 112 if name == "patrolShade" else mip_bytes(t) for name, t in textures.items())
+    # Android uses RGBA8 photos and foliage, RG8 grain, two mipmapped R8 light
+    # fields and a single-level R8 patrol shadow. Survey aliases cost no extra bytes.
+    if storage != (16_179_864 if mission else 11_971_228):
+        raise RuntimeError(f"Unexpected Android landscape texture bytes: {storage}")
     for turn in range(0, 361, 45):
         matrix = camera(eye, bearing+turn, pitch, width/height, mission=mission)
         program["m"].write(np.ascontiguousarray(matrix.T, dtype="f4").tobytes())
