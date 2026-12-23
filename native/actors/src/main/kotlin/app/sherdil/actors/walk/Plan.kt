@@ -66,6 +66,8 @@ internal data class Plan(
     val head: Double,
     /** How far the trunk leans from upright, as a vector on the map. */
     val lean: Vec2,
+    /** How much of the lean is a bow over bent knees, in radians. It brings the arms forward. */
+    val bow: Double,
     val breath: Double,
     /** How far the arms swing with the opposite legs, and how bent the elbows are. */
     val arms: Double,
@@ -91,7 +93,7 @@ internal fun blend(before: Plan, from: Plan, to: Plan, t: Double): Plan {
     fun spot(of: (Plan) -> Vec2) = Vec2(mix { of(it).x }, mix { of(it).y })
     return Plan(
         spot { it.root }, mix { it.ground }, spot { it.drift }, mix { it.sway }, mix { it.height }, mix { it.hips }, mix { it.chest }, mix { it.head },
-        spot { it.lean }, mix { it.breath }, mix { it.arms }, mix { it.elbow },
+        spot { it.lean }, mix { it.bow }, mix { it.breath }, mix { it.arms }, mix { it.elbow },
         blend(from.left, to.left, t), blend(from.right, to.right, t),
     )
 }

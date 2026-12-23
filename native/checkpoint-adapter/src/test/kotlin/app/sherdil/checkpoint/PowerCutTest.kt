@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
-/** A phone may forget its newest renames when the power fails. On a real phone this is not proved yet. */
+/** Proved only on a disk made for the test, which forgets as much as a real one may. No phone has shown it yet. */
 class PowerCutTest {
     private val claim = Claim(attempt = 5, "plant")
 
@@ -30,8 +30,8 @@ class PowerCutTest {
 
     @Test
     fun `Power · whenever it fails during a save, the old save or the new one opens, and the profile too`() {
-        val saves = ForgetfulFiles().also { CheckpointStore(it, RECORDS).save(capture(rounds = 11)) }.leftovers().last().content
-        val profile = ForgetfulFiles().also { ProfileStore(it).save(Profile(Language.HINDI)) }.leftovers().last().content
+        val saves = ForgetfulFiles().also { for (rounds in listOf(10, 11)) CheckpointStore(it, RECORDS).save(capture(rounds)) }.leftovers().single().content
+        val profile = ForgetfulFiles().also { ProfileStore(it).save(Profile(Language.HINDI)) }.leftovers().single().content
         val next = capture(rounds = 12)
         val steps = FaultyFiles(MemoryFiles(saves.toSortedMap()), at = Int.MAX_VALUE, Fault.DIES).also { CheckpointStore(it, RECORDS).save(next) }.steps
         for (at in 0..steps) {

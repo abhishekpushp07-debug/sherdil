@@ -15,7 +15,8 @@ private const val FARTHER = 0.05
 internal fun comeClear(world: World): Boolean {
     val soldier = world.soldier
     val at = soldier.pos
-    val nearest = coverInReach(world, at) ?: return false
+    // Walking meets every piece on whatever floor he is, so this does too: the walls below a roof are its edge.
+    val nearest = coverInReach(world, at, raised = 0.0) ?: return false
     if (nearest.piece.shape.gap(at) >= BODY_RADIUS - HAIR) return false
 
     // Only what lies on top of him may be crossed. From anything else he keeps the room he has.

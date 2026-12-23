@@ -40,7 +40,7 @@ fun randomPilot(seed: Long): Pilot {
                 roll = rng.next() < 0.1,
                 climb = rng.next() < 0.1,
                 tie = rng.next() < 0.1,
-                dropPack = rng.pick(listOf(null) + world.soldier.bag.map { it.itemId } + Calibre.entries.map { "ammo_${it.id}_ball" })
+                dropPack = rng.pick(listOf(null) + world.soldier.bag.map { it.itemId } + Calibre.entries.map { plainRounds(it).id })
                     ?.let { DropPack(it, 1 + (rng.next() * 30).toInt()) },
             )
         }
