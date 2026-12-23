@@ -5,15 +5,18 @@ import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.squads.fairPoint
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Difficulty
+import app.sherdil.rules.Foe
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.contains
+import app.sherdil.rules.distance
 import app.sherdil.rules.gap
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /** Can he keep a group out of the night by where he stands? Sherdil has the biggest groups. */
 class BreakEntryTest {
@@ -28,11 +31,12 @@ class BreakEntryTest {
         }
     }
 
-    private fun Attempt.until(second: Int) {
+    private fun Attempt.until(second: Int, each: () -> Unit = {}) {
         while (world.tick < ticks(second)) {
             assertEquals(Status.PLAYING, world.status)
             step(Input(holdFire = true))
             Night.of(world).hutLoss = 0
+            each()
         }
     }
 
@@ -84,5 +88,38 @@ class BreakEntryTest {
         assertEquals(night.collect, night.step)
         assertEquals(Vec2(2.0, 97.0), night.radioAt)
         assertNotNull(findPath(gridOf(attempt.world), ARMOURY, assertNotNull(night.radioAt)))
+    }
+
+    @Test
+    fun `Entries · two groups that need the same entry in the same tick both come whole, and nobody stands on another`() {
+        // From here only the south-east entry is open.
+        val mission = chowki7().run {
+            copy(steps = steps.map { step -> if (step is Step.Defend) step.copy(probes = step.probes.map { it.copy(enters = 0, advances = 0) }) else step })
+        }
+        val attempt = night(mission, at = Vec2(3.0, 184.0))
+        val probes = Night.of(attempt.world).defend.probes
+        val came = mutableMapOf<Long, Long>()
+        while (attempt.world.tick < ticks(40)) {
+            attempt.until((attempt.world.tick / ticks(1)).toInt() + 1) {
+                val new = attempt.world.events.filterIsInstance<NightEvent.Entered>().map { attempt.world.foe(it.foe)!! }
+                for (man in new) {
+                    came[man.id] = attempt.world.tick
+                    for (other in attempt.world.foes) if (other.id != man.id) assertTrue(distance(man.pos, other.pos) >= 1.0, "${man.id} and ${other.id}")
+                }
+            }
+        }
+        for (probe in probes) assertEquals(1, probe.men.map { came[it.id] }.toSet().size, "$came")
+        assertEquals(probes.sumOf { it.men.size }, came.size)
+    }
+
+    @Test
+    fun `Entries · prisoners in an entry do not split a group, and it comes by another way`() {
+        val attempt = night(chowki7(), at = Vec2(20.0, 20.0))
+        val west = Night.of(attempt.world).defend.probes.last().men
+        for (man in west) attempt.world.foes += Foe(900 + man.id, man.kind, man.pos, man.kind.hp, man.routine).also { it.surrendered = true }
+        attempt.until(139)
+        assertEquals(emptyList(), west.filter { attempt.world.foe(it.id) != null })
+        attempt.until(141)
+        assertEquals(west.size, west.count { attempt.world.foe(it.id) != null })
     }
 }
