@@ -11,6 +11,7 @@ night.world              // draw it, and read its events
 night.view()             // step, target, metres, seconds left, hut health, spots, the Uthao button, goals
 night.retry()            // Rangroot, Jawan and Commando: the last step. Sherdil: the whole operation. Only after a loss.
 night.run                // 0, then 1 more for each retry
+night.sitting            // what a save keeps beside the world
 night.result()           // when the run has ended: grade, counts, deeds and goals
 izzat = izzatAfter(izzat, night.deeds)  // once, after a won night
 night.startOver()       // a new Attempt from the beginning: same mission, rules, seed, options and slot
@@ -18,7 +19,11 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 
 `Mission.start(seed, options)` gives a bare `World`, and `Rules.withMission()` adds the mission's rules to any others. Add it last, because it judges the tick when everyone's health is final. `Night.of(world)` is the mission's `Part` and knows its `Mission`.
 
-`mission.content` is one number for all that the mission adds to its map: steps, places, times and groups. A save or a log with another number belongs to another edition of the night. The words do not count.
+`mission.content` is one number for all that the mission adds to its map: steps, places, times, groups and the place of the hidden thing. A save or a log with another number belongs to another edition of the night. The words do not count.
+
+**Saving.** `NightCodec(mission)` saves the night's facts, and `SittingCodec` what he did in this attempt: retries, the counts of the result, and `night.sitting.notes`, where other modules may remember something through a retry. `Records` gets the first among its codecs, the second as `sittings`, and `mission.place()` as the place. `Attempt(mission, rules, opened.world, opened.sitting as Sitting)` goes on with a save, and its retry point is the opened world. Everything works without saving too.
+
+**Fingers.** After `retry()` and after opening a save, call `world.forgetFingers()` before the first tick and take the controls from its answer. Capture the world for the save before that call. A finger that was down before does not count: a hold begins again at one, and a press needs a new finger. `Attempt` does not do this itself, because its world must be exactly the checkpoint when it is saved.
 
 `mission.replay(log, rules)` plays a log from the right start. `InputLog.play` starts from the bare map with the wrong kit.
 
