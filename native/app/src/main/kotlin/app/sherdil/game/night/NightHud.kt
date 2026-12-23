@@ -26,7 +26,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-internal enum class Control { MOVE, LOOK, SPRINT, STANCE, RELOAD, FIRE, USE, COVER, SWAP, RETRY, WARNING }
+internal enum class Control { MOVE, LOOK, SPRINT, STANCE, ROLL, RELOAD, FIRE, USE, COVER, SWAP, RETRY, WARNING }
 
 /** A marker on a free side can still become a normal drag. A second pointer may only tap it. */
 internal fun pressControl(area: Control, busy: Boolean, warning: Long?): Control? = when {
@@ -66,7 +66,8 @@ internal class FieldTouch(val control: Control, val x: Float, val y: Float, val 
     fun releasesOn(area: Control?, px: Float, py: Float): Boolean {
         if (!control.releasesOn(area)) return false
         return when (control) {
-            Control.FIRE, Control.MOVE, Control.LOOK, Control.WARNING -> !dragged && !pastTap(hypot(px - x, py - y))
+            Control.ROLL, Control.RELOAD, Control.SWAP, Control.FIRE, Control.MOVE, Control.LOOK, Control.WARNING ->
+                !dragged && !pastTap(hypot(px - x, py - y))
             else -> true
         }
     }
@@ -529,6 +530,13 @@ internal class NightHud(
                 drawLine(17f, 6f + 14f * i, 0f, -6f + 14f * i, ink(it, 5f))
             }
         }
+        control(buttons.roll, app.sherdil.rules.CoverWord.ROLL.english,
+            active(Control.ROLL) != null || man.action is Action.Roll) { color ->
+            save()
+            translate(-20f, -20f)
+            silhouette(StanceIcon.ROLLING, color)
+            restore()
+        }
         val cover = session.coverCue(active(Control.COVER) != null)
         if (cover != null) {
             val shelter = buttons.shelter
@@ -713,6 +721,7 @@ internal class NightHud(
                 val released = touch.finishHeld(session, id, event.eventTime, buttons.crouch.hitsRound(x, y), cancelled)
                 if (released && buttons.release(touch, x, y, session, camera)) when (touch.control) {
                     Control.SPRINT -> session.toggleSprint()
+                    Control.ROLL -> session.roll()
                     Control.RELOAD -> session.reload()
                     Control.SWAP -> session.switchWeapon()
                     Control.FIRE -> session.toggleAutoFire()

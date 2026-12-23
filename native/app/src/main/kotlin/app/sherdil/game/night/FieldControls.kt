@@ -29,6 +29,7 @@ internal class FieldControls(private val w: Float, private val h: Float) {
     val crouch = ButtonArea(w - 133f, h - 153f, w - 21f, h - 41f)
     val shelter = ButtonArea(w - 266f, h - 153f, w - 154f, h - 41f)
     val reload = ButtonArea(w - 133f, h - 290f, w - 21f, h - 178f)
+    val roll = ButtonArea(reload.left, reload.top - 137f, reload.right, reload.bottom - 137f)
     val use = ButtonArea(w - 325f, h - 282f, w - 150f, h - 188f)
     val fire = ButtonArea(ammo.left, ammo.top, ammo.left + 256f, ammo.top + 82f)
     val swap = ButtonArea(ammo.swapX, ammo.swapY, ammo.swapX + 155f, ammo.swapY + 70f)
@@ -43,6 +44,7 @@ internal class FieldControls(private val w: Float, private val h: Float) {
         sprint.hitsRound(x, y) -> Control.SPRINT
         crouch.hitsRound(x, y) -> Control.STANCE
         reload.hitsRound(x, y) -> Control.RELOAD
+        roll.hitsRound(x, y) -> Control.ROLL
         fire.contains(x, y) -> Control.FIRE
         else -> null
     }

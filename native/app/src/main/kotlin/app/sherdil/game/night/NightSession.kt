@@ -79,6 +79,7 @@ internal class NightSession(private val attempt: Attempt) {
     private var stanceFinger = -1
     private var proneAt = Long.MAX_VALUE
     private var reloadPressed = false
+    private var rollPressed = false
     private var coverHeld = false
     private var slideUp = false
     private var blindRequested = false
@@ -155,6 +156,9 @@ internal class NightSession(private val attempt: Attempt) {
     }
     fun toggleSprint() { sprinting = !sprinting }
     fun reload() { reloadPressed = true }
+    fun roll() {
+        if (world.status == Status.PLAYING && previousFrame != null) rollPressed = true
+    }
 
     val canCover: Boolean
         get() {
@@ -249,11 +253,13 @@ internal class NightSession(private val attempt: Attempt) {
         val blind = blindRequested && world.soldier.guard == Guard.DUCKED
         val input = Input(
             mx = east, my = south, sprint = sprinting, stance = stance, reload = reloadPressed,
+            roll = rollPressed,
             holdFire = !autoFire || coverHeld && !blind, tap = enemyTap, take = taking,
             aad = coverHeld, blind = blind, swap = swapRequested,
         )
         stance = null
         reloadPressed = false
+        rollPressed = false
         swapRequested = null
         enemyTap = null
         return input
@@ -336,6 +342,7 @@ internal class NightSession(private val attempt: Attempt) {
         sprinting = false
         stance = null
         reloadPressed = false
+        rollPressed = false
         cover(false)
         swapRequested = null
         enemyTap = null
