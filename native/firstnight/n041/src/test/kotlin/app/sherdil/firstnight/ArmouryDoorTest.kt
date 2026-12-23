@@ -76,16 +76,19 @@ class ArmouryDoorTest {
         go(Vec2(54.3, 93.5), Vec2(51.0, 96.5))
     }
 
-    private class Start(val quiet: Sneak, val loud: Sneak, val nearest: Double)
+    private class Start(val quiet: Sneak, val loud: Sneak, val afterPush: Double, val nearest: Double)
 
-    /** The same way in twice from one moment. The nearest is how close a guard came to the doorway in 15 s after the kick. */
+    /** How close a guard comes to the doorway in the next 15 s. */
+    private fun Sneak.visit() = (1..450).minOf { rest(1); world.foes.minOf { foe -> distance(foe.pos, GAP) } }
+
+    /** The same way in twice from one moment. */
     private fun Sneak.bothWays(): Start {
         val quiet = copy()
         quiet.enter(kick = false)
-        quiet.rest(450)
+        val afterPush = quiet.visit()
         val loud = copy()
         loud.enter(kick = true)
-        return Start(quiet, loud, (1..450).minOf { loud.rest(1); loud.world.foes.minOf { foe -> distance(foe.pos, GAP) } })
+        return Start(quiet, loud, afterPush, loud.visit())
     }
 
     @Test
@@ -109,6 +112,7 @@ class ArmouryDoorTest {
         assertTrue(clear.size >= STARTS / 3, "Only ${clear.size} of $STARTS pushes go unnoticed")
         for (start in clear) assertEquals("chowki7_plant", Night.of(start.quiet.world).step?.id, "He is inside")
         assertTrue(clear.all { it.loud.noticed }, "A kick went unheard")
+        assertTrue(clear.all { it.afterPush > 5.0 }, "A guard comes to the doorway without a kick")
         assertTrue(visited >= clear.size / 5, "Only $visited of ${clear.size} kicks bring a guard to the doorway")
     }
 
