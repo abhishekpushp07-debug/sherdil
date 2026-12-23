@@ -1,0 +1,61 @@
+package app.sherdil.watch
+import app.sherdil.actors.cues.Cues
+import app.sherdil.actors.rig.*
+import app.sherdil.actors.rig.tools.Camera
+import app.sherdil.actors.rig.tools.Item
+import app.sherdil.rules.*
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.math.*
+import kotlin.test.Test
+class ProbeTest {
+    private val dir = File(System.getenv("PROBE_OUT"))
+    private val day = Lighting(Vec3(0.55, 0.75, 0.6).unit(), Vec3(0.9, 0.85, 0.75), Vec3(0.36, 0.42, 0.52), Vec3(0.3, 0.28, 0.25), Vec3(0.55, 0.57, 0.60))
+    private val black = Lighting(Vec3.UP, Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, Vec3(1.0, 1.0, 1.0))
+    private fun shot(items: List<Item>, cam: Camera, w: Int, h: Int, name: String, light: Lighting = day) = ImageIO.write(Canvas(cam, w, h, light).run { paint(items); image() }, "png", File(dir, "$name.png"))
+    private fun low(items: List<Item>): Double { var t = 9.0
+        for (i in items) { val m = i.mesh; val n = m.places.size / 3; val k = m.weights.size / n
+            for (v in 0 until n) { var y = 0.0; for (j in 0 until k) { val w = m.weights[v * k + j]; val p = i.palette; val o = m.joints[v * k + j].toInt() * 16; y += w * (p[o + 1] * m.places[v * 3] + p[o + 5] * m.places[v * 3 + 1] + p[o + 9] * m.places[v * 3 + 2] + p[o + 13]) }; if (y < t) t = y } }
+        return t }
+    private fun far(at: Vec3, items: List<Item>, name: String) {
+        for (d in listOf(20, 40)) for (from in listOf(0.0, 90.0, 180.0)) {
+            val back = d + 10.1; val a = Math.toRadians(from); val mid = at + Vec3.UP * 1.05
+            val eye = at + Vec3(sin(a), 0.0, -cos(a)) * back + Vec3.UP * 4.65
+            val h = 2 * (mid - eye).length * tan(Math.toRadians(23.0)) * 96 / 720
+            shot(items, Camera(eye, mid, h), 80, 96, "far-$name-$d-${from.toInt()}")
+            shot(items, Camera(eye, mid, h), 80, 96, "out-$name-$d-${from.toInt()}", black)
+        }
+    }
+    @Test fun probe() {
+        val log = File(dir, "low.csv").printWriter()
+        val own = TAKES.getValue("crouch")(); val me = Man(0); val oc = Cues()
+        repeat(20) { own.step(); oc.observe(own.world); me.observe(own.world, oc) }
+        far(own.world.place(own.world.soldier.pos), me.items(own.world.soldier), "0soldier")
+        val take = TAKES.getValue("kinds")(); val w = take.world; val men = w.foes.associate { it.id to Man(it.id) }; val cues = Cues()
+        val start = w.foes.associate { it.id to it.pos }; var y = 0.0
+        for (t in 1..230) {
+            take.step()
+            for (f in w.foes) {
+                val s = start.getValue(f.id); if (f.hp <= 0) continue
+                f.heading = 0.0
+                val run = if (t <= 30) 0 else min(t, 80) - 30
+                f.pos = Vec2(s.x, s.y - 4 - f.kind.speed * run / 30.0 + 14)
+                f.stance = if (t in 110..159) Stance.CROUCH else Stance.STAND
+                if (t == 180) f.hp = 0.0
+            }
+            cues.observe(w)
+            for (f in w.foes) {
+                val m = men.getValue(f.id); m.observe(w, cues[f.id].let { cues }); val items = m.items(f); val at = w.place(f.pos); val n = "%02d".format(f.id)
+                log.println("$n,${f.kind.id},$t,${f.stance},${f.hp},low %.3f".format(low(items.filter { it.palette.size > 16 })))
+                if (t == 20) {
+                    far(at, items, "$n${f.kind.id}")
+                    for (from in listOf(25.0, 90.0, 180.0)) shot(items, Camera.around(at + Vec3.UP * 1.5, from, 0.95, 4.0), 380, 380, "head-$n-${from.toInt()}")
+                    for (from in listOf(180.0)) shot(items, Camera.around(at + Vec3.UP * 1.0, from, 2.3, 5.0), 300, 380, "back-$n")
+                }
+                val show = t in 50..70 step 3 || t in listOf(112, 116, 122, 150) || t in 182..200 step 3 || t in listOf(205, 212, 229)
+                if (show) for (from in listOf(110.0, 30.0)) shot(items, Camera.around(at + Vec3.UP * (if (t > 180) 0.7 else 0.95), from, 2.7, 10.0), 240, 240, "move-$n-${from.toInt()}-$t")
+            }
+        }
+        log.close()
+    }
+}
