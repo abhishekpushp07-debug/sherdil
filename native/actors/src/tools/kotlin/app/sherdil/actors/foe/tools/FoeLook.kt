@@ -367,6 +367,12 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
         val fall = Fall(take(2.0).let { FoeMoment(it.pose, it.placement, null) }, Vec2(0.0, 0.0), Stance.STAND, null, Yard({ 0.0 }, emptyList(), Size(60.0, 60.0)), 3)
         film("foe-yield-dies", fall.seconds) { fall.at(it).let { man -> FoeMoment(man.pose, man.placement, take(3.0).gun) } }
     },
+    "tied-many" to {
+        sheet("foe-tied-many", 6, (1L..12L).map { id ->
+            val man = captive(FoeKind.entries[(id % 4).toInt()], 9.0, tied = 2.0, id = id)(9.0)
+            Cell("man $id", draw(listOf(BODY.posed(man.pose, man.placement)) + man.gun?.let { blockGun(it.weapon, it.frame) }.orEmpty(), Camera.around(Vec3(30.0, 0.45, 30.0), 165.0, 1.5, 12.0), 290, 230))
+        })
+    },
     "yield-far" to { outline(36); outline(60) },
     "ends" to { ends("foe-ends", FoeKind.entries.map { it.name.lowercase() to shot(it).last() }) },
 )
