@@ -94,11 +94,11 @@ class FarShotTest {
         val still = Input(holdFire = true)
         repeat(40) { rules.step(world, still) }
         val men = world.foes.filter { it.hp > 0 }
-        assertTrue(men.isNotEmpty() && men.all { it.stance == Stance.PRONE })
+        assertTrue(men.isNotEmpty())
         for (foe in men) Senses.of(world)[foe].let { it.heard = checkNotNull(it.heard).copy(tick = world.tick, radius = 25.0) }
         repeat(60) {
             rules.step(world, still)
-            for (foe in men) assertEquals(Stance.PRONE, foe.stance, "tick ${world.tick}")
+            for (foe in men) assertTrue(foe.stance == Stance.PRONE || fighterOf(world, foe).dash?.runs == true, "tick ${world.tick}")
         }
     }
 
@@ -141,16 +141,18 @@ class FarShotTest {
         repeat(100) {
             for (one in listOf(world, copy)) rules.step(one, still)
             for (foe in world.foes) if (foe.hp > 0) {
-                assertEquals(Stance.PRONE, foe.stance)
+                assertTrue(foe.stance == Stance.PRONE || fighterOf(world, foe).dash?.runs == true)
                 assertEquals(foe.pos to foe.heading, copy.foe(foe.id)!!.let { it.pos to it.heading })
             }
         }
         // After a while without a shot he goes to look, as before.
-        repeat(300) { rules.step(world, still) }
+        repeat(450) { rules.step(world, still) }
         val foe = world.foes.first { it.hp > 0 }
+        val from = foe.pos.y
+        repeat(60) { rules.step(world, still) }
         assertTrue(mindOf(world, foe).state is State.Alert)
         assertEquals(Stance.STAND, foe.stance)
-        assertTrue(foe.pos.y < 74)
+        assertTrue(foe.pos.y < from - 1)
     }
 
     @Test

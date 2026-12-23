@@ -1,6 +1,7 @@
 package app.sherdil.ai.fight
 
 import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.Cover
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Shape
@@ -84,16 +85,19 @@ internal fun piecesNear(world: World, foe: Foe) = world.cover.filter { it.shape.
 
 /** Free places near a foe where cover stands between him and the threat, at most two for each piece, in the order of the ids. */
 fun coverSpots(world: World, foe: Foe, threat: Vec2): List<Spot> {
-    val grid = gridOf(world)
     val claimed = claimed(world, foe)
-    return piecesNear(world, foe).sortedBy { it.id }.flatMap { piece ->
-        fun check(at: Vec2, peek: Vec2) = grid.clear(at, peek) && claimed.leave(at) && claimed.leave(peek) && grid.cellsAround(at).isNotEmpty() &&
-            hides(world, at, threat) && sees(world, peek, threat)
-        val places = if (piece.kind.height.metres < UP) piece.shape.placesBehind(foe.pos, threat).map { sequenceOf(it to it) }
-        else piece.shape.placesAtTheEnds(threat)
-        places.mapNotNull { tries -> tries.firstOrNull { (at, peek) -> check(at, peek) } }
-            .map { (at, peek) -> Spot(piece.id, at, peek) }.distinct().take(SPOTS_PER_PIECE).toList()
-    }
+    return piecesNear(world, foe).sortedBy { it.id }.flatMap { spotsBehind(world, foe, threat, it, claimed) }
+}
+
+/** The free places behind one piece, wherever it is. */
+internal fun spotsBehind(world: World, foe: Foe, threat: Vec2, piece: Cover, claimed: List<Vec2> = claimed(world, foe)): List<Spot> {
+    val grid = gridOf(world)
+    fun check(at: Vec2, peek: Vec2) = grid.clear(at, peek) && claimed.leave(at) && claimed.leave(peek) && grid.cellsAround(at).isNotEmpty() &&
+        hides(world, at, threat) && sees(world, peek, threat)
+    val places = if (piece.kind.height.metres < UP) piece.shape.placesBehind(foe.pos, threat).map { sequenceOf(it to it) }
+    else piece.shape.placesAtTheEnds(threat)
+    return places.mapNotNull { tries -> tries.firstOrNull { (at, peek) -> check(at, peek) } }
+        .map { (at, peek) -> Spot(piece.id, at, peek) }.distinct().take(SPOTS_PER_PIECE).toList()
 }
 
 /** Metres from a place outside to the edge. */

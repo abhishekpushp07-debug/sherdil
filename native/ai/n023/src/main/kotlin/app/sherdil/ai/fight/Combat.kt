@@ -138,8 +138,13 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     // The first round of a burst leaves in the tick in which his warning ends.
     val fires = plan.step == Step.FIRE || plan.step == Step.TELL && world.events.any { it == Acted(foe.id, Act.SHOT) }
     if (!fires) trigger(gun, held = false)
-    if (plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
-    fighter.plan = when (plan.step) {
+    // Far shots reach him where he has found no cover.
+    val exposed = ducks && plan.step == Step.DOWN && plan.spot == null
+    val dashes = exposed && fighter.tried != null && !hides(world, foe.pos, threat)
+    if (!dashes) fighter.dash = null
+    val runs = dashes && dash(world, fighting, foe, threat)
+    if (!runs && plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
+    fighter.plan = if (runs) plan else when (plan.step) {
         Step.RUN -> run(world, foe, fighter, plan, threat)
         Step.DOWN -> hide(world, fighting, foe, plan, gun, threat)
         Step.LOOK -> look(world, foe, fighter, plan, gun, threat)
@@ -149,9 +154,8 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     val now = fighter.plan
     val hidden = now?.step == Step.DOWN && now.spot != null && distance(foe.pos, now.spot.at) <= THERE_METRES
     // In the open he kneels between his bursts.
-    val low = hidden || now?.step == Step.DOWN && now.spot == null
-    // Far shots drive him right down where he found no cover.
-    val flat = ducks && now?.step == Step.DOWN && now.spot == null
+    val low = hidden || !runs && now?.step == Step.DOWN && now.spot == null
+    val flat = exposed && !runs
     mind.pose = if (flat) Pose.LIE else if (low) Pose.KNEEL else Pose.AIM
     foe.stance = if (flat) Stance.PRONE else if (low) Stance.CROUCH else Stance.STAND
     // He can be hit beside his cover until he is behind it again.
