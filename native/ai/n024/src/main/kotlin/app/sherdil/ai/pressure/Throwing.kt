@@ -1,11 +1,11 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Acted
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.cancelTell
-import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Event
@@ -58,7 +58,8 @@ fun grenadesLeft(world: World, foe: Foe): Int {
 internal fun quarry(world: World, foe: Foe): Vec2? {
     val state = Minds.of(world)[foe].state
     if (!takesPart(world, foe) || state is State.Routine || state is State.Suspicious) return null
-    return Senses.of(world)[foe].lastSeen
+    // A noise somewhere else can alarm a man who only glimpsed the soldier.
+    return Senses.of(world)[foe].lastSeen?.takeIf { state !is State.Alert || distance(it, state.lastKnown) <= SAME_PLACE }
 }
 
 /** A man who is dead, gave up, runs for an exit or is far away has no part in the fight. */
@@ -91,10 +92,10 @@ internal fun flushOut(world: World) {
     }
 }
 
-/** A man whose arm is back stands still. */
+/** A man whose arm is back stands still and does not fire. */
 internal fun standStill(world: World) {
     val foe = Pressure.of(world).windUp?.let { world.foe(it.by) } ?: return
-    mindOf(world, foe).taken = true
+    fighterOf(world, foe).busy = true
 }
 
 /** The grenade leaves his hand when the warning is over. A man who gives up, or is left far behind, keeps it. */

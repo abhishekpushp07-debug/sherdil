@@ -51,6 +51,7 @@ class MapTest {
         "Scenario.foes" to "every foe is in the record",
         "Scenario.civilians" to "every civilian is in the record",
         "Scenario.level" to "it only sets how many foes a new run begins with, and the record holds the foes and the difficulty",
+        "Scenario.setups" to "every part they made is in the record",
         "Scenario.kit" to "what he wears is in the record",
         "Scenario.setups" to "the parts they made are in the record",
         "Scenario.level" to "the options are in the record, and the foes it scaled are too",

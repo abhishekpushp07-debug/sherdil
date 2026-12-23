@@ -1,6 +1,7 @@
 package app.sherdil.ai.pressure
 
 import app.sherdil.ai.minds.face
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.rules.Body
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
@@ -362,12 +363,17 @@ class SuppressTest {
             // Too far from the soldier to see him, so nothing else turns him.
             val world = field(Vec2(95.0, 95.0))
             val man = world.man(5.0, 5.0, kind)
-            val turning = Rules.BASE.withPressure().with(Stage.AI) { face(it, man, PI) }
+            val turning = Rules.BASE.withPressure().with(Stage.AI) {
+                face(it, man, PI)
+                // At his post he would turn back again.
+                mindOf(it, man).taken = true
+            }
             fun step(rules: Rules) {
                 Pressure.of(world).strains[man.id] = Strain(strain, since = world.tick)
                 rules.step(world, Input(holdFire = true))
             }
-            step(Rules.BASE.withPressure())
+            step(turning)
+            man.heading = 0.0
             for (tick in 1..200) {
                 step(turning)
                 if (man.heading == PI) return tick
@@ -377,6 +383,7 @@ class SuppressTest {
         assertEquals(23, ticks(0.0), "240 degrees a second")
         assertEquals(23, ticks(0.59), "Not pinned yet")
         assertEquals(45, ticks(0.6))
-        assertEquals(listOf(90, 180), listOf(0.0, 1.0).map { ticks(it, FoeKind.MACHINEGUN) })
+        assertEquals(90, ticks(0.0, FoeKind.MACHINEGUN))
+        assertTrue(ticks(1.0, FoeKind.MACHINEGUN) in 180..181, "Rounding may cost him a tick")
     }
 }

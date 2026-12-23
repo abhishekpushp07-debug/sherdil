@@ -8,7 +8,9 @@ import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Heard
+import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.senses.raise
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
@@ -28,6 +30,7 @@ import app.sherdil.rules.times
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -269,6 +272,42 @@ class SiegeTest {
         sense.heard = Heard(Vec2(50.0, 40.0), world.tick, 14.0, 0.0)
         assertEquals(emptyList(), world.duck(30))
         assertTrue(Minds.of(world)[world.foes[0]].state is State.Suspicious)
+    }
+
+    @Test
+    fun `Flank · a noise elsewhere does not make him sure of the soldier he glimpsed`() {
+        val world = fight(Vec2(50.0, 25.0))
+        world.up(12)
+        val sense = Senses.of(world)[world.foes[0]]
+        assertNotNull(sense.lastSeen)
+        world.duck(1)
+        sense.heard = Heard(Vec2(80.0, 25.0), world.tick, 150.0, 0.0)
+        raise(world, world.foes[0], Notice.ALERT, Vec2(80.0, 25.0))
+        assertEquals(emptyList(), world.duck(300))
+        assertTrue(Minds.of(world)[world.foes[0]].state is State.Alert)
+    }
+
+    @Test
+    fun `Flank · he stops on his way to cover to throw, and walks on afterwards`() {
+        for (unseen in listOf(100, 120, 140)) {
+            // His cover is far off on the other side, and he does not look until later.
+            val world = field().also {
+                it.piece(CoverKind.SANDBAG_WALL, 10.0, 50.6, 90.0, 51.2)
+                it.piece(CoverKind.STONE_WALL_HIGH, 56.0, 28.0, 57.0, 29.0)
+                it.soldier.hp = 1e9
+                it.man(70.0, 30.0, FoeKind.GOLABAAZ).heading = PI
+            }
+            val man = world.foes[0]
+            world.sleep(true)
+            world.duck(unseen)
+            world.sleep(false)
+            while (world.stay(1).none { it is Tell && it.act == Act.THROW }) assertTrue(world.tick < 400)
+            val at = man.pos
+            while (world.stay(1).none { it is Danger }) assertEquals(at, man.pos, "After $unseen ticks")
+            assertEquals(at, man.pos)
+            world.stay(60)
+            assertNotEquals(at, man.pos, "After $unseen ticks")
+        }
     }
 
     @Test

@@ -586,4 +586,23 @@ class SightTest {
         assertEquals(listOf(fresh), met(world))
         assertTrue(fresh > 2)
     }
+
+    @Test
+    fun `Fire · a round into a hillside strikes the ground, not the crate before it`() {
+        val shooter = Vec2(10.0, 50.0)
+        val crate = piece(CoverKind.CRATE, Shape.Box(20.0, 49.0, 1.0, 2.0))
+        for (cover in listOf(emptyArray(), arrayOf(crate))) {
+            val world = field(*cover, zones = listOf(strip(30.0, 40.0, 6.0)))
+            world.soldier.pos = shooter
+            // Low enough to pass through the crate.
+            world.soldier.stance = Stance.PRONE
+            val foe = world.foe(world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 50.0)))!!
+            foe.stance = Stance.PRONE
+            shootAt(world, world.soldier, Weapon.INSAS, foe, chance = 1.0)
+            val impact = world.events.filterIsInstance<Event.Impact>().single()
+            assertEquals(30.0, impact.at.x, 1e-9)
+            assertEquals(null, impact.material)
+            assertEquals(FoeKind.BANDOOKCHI.hp, foe.hp)
+        }
+    }
 }

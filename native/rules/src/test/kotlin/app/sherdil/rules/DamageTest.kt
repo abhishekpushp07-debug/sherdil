@@ -14,6 +14,19 @@ class DamageTest {
         checkNotNull(Regex("$word (\\d+)").find(sentence)) { "No $word in: $sentence" }.groupValues[1].toDouble()
 
     @Test
+    fun `Difficulty · one table equals the design`() {
+        val levels = Design.table("difficulty").asJsonArray.map { it.asJsonObject }
+        val table = levels.associate { row ->
+            row.need("id").asString to listOf("enemy_damage", "reaction", "skill").map { row.need(it).asDouble }
+        }
+        assertEquals(table, Difficulty.entries.associate { it.name.lowercase() to listOf(it.damage, it.reaction, it.skill) })
+        for (kind in FoeKind.entries) for (level in Difficulty.entries) {
+            val (_, reaction, skill) = table.getValue(level.name.lowercase())
+            assertEquals(Tuned(kind.react * reaction, kind.skill * skill), tuned(kind, level), "$kind $level")
+        }
+    }
+
+    @Test
     fun `Damage · armour numbers match the gear table`() {
         val table = Design.table("gear").asJsonObject.need("gear").asJsonArray.map { it.asJsonObject }
             .filter { it.need("id").asString.matches(Regex("(vest|helmet)\\d+")) }
@@ -650,11 +663,19 @@ class DamageTest {
             applyHit(world, shot.copy(damage = 900.0, cause = cause, weapon = weapon, head = head))
             assertEquals(before to emptyList(), world.fingerprint() to world.events.toList(), "$weapon, $cause, head $head")
         }
-        for (weapon in Weapon.entries) {
+        val (launchers, others) = Weapon.entries.partition { it.type == WeaponClass.LAUNCHER }
+        for (weapon in others) {
             val world = yard()
             shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
             assertEquals(listOf("Shot", "Noise"), world.events.map { it::class.simpleName }, "$weapon")
             assertEquals(50.0 to ArmourLevel.ONE.newVest(), world.foes[0].hp to world.foes[0].vest, "$weapon")
+        }
+
+        // A launcher round is a blast. He never fires one at such a man by himself, but the round does not choose.
+        for (weapon in launchers) {
+            val world = yard()
+            shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            assertEquals(0L, world.events.filterIsInstance<Event.Kill>().single().who, "$weapon")
         }
 
         // His grenade can, and the kill names him, so the game can make him answer for it.

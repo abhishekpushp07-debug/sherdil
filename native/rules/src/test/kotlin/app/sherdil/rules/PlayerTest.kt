@@ -28,7 +28,7 @@ class PlayerTest {
             json.number("refill") to Player.REFILL,
             roll[0].asDouble to Player.ROLL_METRES,
             roll[1].asDouble to Player.ROLL_SECONDS,
-            roll[2].asDouble to Player.ROLL_PAUSE_SECONDS,
+            roll[2].asDouble to Player.ROLL_DODGE,
             swap[0].asDouble to Player.SWAP_FASTEST_SECONDS,
             swap[1].asDouble to Player.SWAP_SLOWEST_SECONDS,
         )

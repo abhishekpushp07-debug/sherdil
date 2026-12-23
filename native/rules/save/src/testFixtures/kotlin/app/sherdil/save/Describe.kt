@@ -16,7 +16,7 @@ internal val LEFT_OUT = setOf(
     "World.coverGrid",
     // They belong to the tick before. Bringing them back would play their sounds again.
     "World.events",
-    // Only a log that begins at the first tick asks for it, and no save is made before a tick is complete.
+    // Only the first tick of a log asks which parts the scenario made, and nobody saves before that.
     "World.authored",
 )
 

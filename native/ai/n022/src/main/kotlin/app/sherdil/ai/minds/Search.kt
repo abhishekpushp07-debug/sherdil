@@ -32,6 +32,9 @@ private const val BEHIND_STEPS = 50
 /** Cover this near is what he came to look behind. */
 private const val BESIDE_METRES = 1.5
 
+/** He stands still for a moment before he goes to look, so the player has time to hide. */
+private const val STARTLED_TICKS = 6 * TICKS_PER_SECOND / 10
+
 /** How long he looks at each place, and at the only one. */
 private const val GLANCE_TICKS = 3 * TICKS_PER_SECOND / 2
 private const val SCAN_TICKS = 4 * TICKS_PER_SECOND
@@ -50,6 +53,29 @@ fun searchPoints(world: World, lastKnown: Vec2, searcher: Vec2): List<Vec2> {
     return points
 }
 
+/** The heading from him to a place. When he stands on it he keeps his own. */
+internal fun towards(foe: Foe, at: Vec2) = if (at == foe.pos) foe.heading else headingOf(at - foe.pos)
+
+/**
+ * One tick of a man who wants to know what that was. He stops and turns, walks there with the weapon down and looks to
+ * both sides. The time in his state ends the look.
+ */
+internal fun goAndLook(world: World, foe: Foe, mind: Mind, state: State.Suspicious, walker: Walker) {
+    if (mind.there) {
+        hold(foe, mind, Pose.STAND)
+        mind.looked++
+        face(world, foe, mind.look + sweep(mind.looked % SCAN_TICKS, SCAN_TICKS))
+        return
+    }
+    if (mind.looked < STARTLED_TICKS) {
+        hold(foe, mind, Pose.STAND)
+        mind.looked++
+        face(world, foe, towards(foe, state.spot))
+        return
+    }
+    if (stroll(world, foe, mind, state.spot, walker) != Walk.WALKING) mind.lookRound(towards(foe, state.spot))
+}
+
 /** One tick of a search with the weapon up. The time in his state ends it, not the last place. */
 internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walker: Walker) {
     hold(foe, mind, Pose.AIM)
@@ -60,7 +86,7 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
         if (walk == Walk.WALKING) return
         mind.there = true
         // Where he cannot get to he at least looks.
-        if (mind.looked == 0) mind.look = if (walk == Walk.STUCK) headingOf(point - foe.pos) else backOfCover(world, foe)
+        if (mind.looked == 0) mind.look = if (walk == Walk.STUCK) towards(foe, point) else backOfCover(world, foe)
         return
     }
     val ticks = if (points.size == 1) SCAN_TICKS else GLANCE_TICKS

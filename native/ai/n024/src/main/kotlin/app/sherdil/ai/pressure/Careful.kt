@@ -1,5 +1,6 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.findPath
 import app.sherdil.ai.fight.gridOf
 import app.sherdil.rules.Input
 import app.sherdil.rules.Pilot
@@ -8,6 +9,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.forward
+import app.sherdil.rules.minus
 import app.sherdil.rules.plus
 import app.sherdil.rules.times
 import kotlin.math.PI
@@ -33,14 +35,15 @@ fun careful(pilot: Pilot): Pilot = { world ->
 
 private fun Vec2.reaches(place: Vec2) = distance(this, place) <= Frag.RADIUS + MARGIN
 
-/** He runs to the nearest place outside every circle that he can reach in a straight line. */
+/** He runs straight to the nearest place outside every circle, or round the walls when no straight way is free. */
 private fun wayOut(world: World, circles: List<Vec2>): Input {
     val here = world.soldier.pos
     val grid = gridOf(world)
-    for (metres in 1..FARTHEST_EXIT) for (direction in 0 until DIRECTIONS) {
-        val way = forward(direction * 2 * PI / DIRECTIONS)
-        val exit = here + way * metres.toDouble()
-        if (circles.none { it.reaches(exit) } && grid.clear(here, exit)) return Input(mx = way.x, my = way.y, stance = Stance.STAND)
-    }
-    return Input()
+    val exits = (1..FARTHEST_EXIT).flatMap { metres -> (0 until DIRECTIONS).map { here + forward(it * 2 * PI / DIRECTIONS) * metres.toDouble() } }
+        .filter { exit -> circles.none { it.reaches(exit) } }
+    val next = exits.firstOrNull { grid.clear(here, it) }
+        ?: exits.mapNotNull { findPath(grid, here, it) }.minByOrNull { it.metres }?.points?.get(1)
+        ?: return Input()
+    val way = (next - here) * (1 / distance(here, next))
+    return Input(mx = way.x, my = way.y, stance = Stance.STAND)
 }
