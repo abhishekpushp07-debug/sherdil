@@ -247,11 +247,19 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
     private fun lift(leg: Leg) {
         leg.swing = 0.0
         leg.snatched = false
-        leg.foot = leg.foot.copy(planted = false)
+        leg.foot = leg.foot.copy(planted = false, roll = leg.foot.roll * along(leg))
     }
 
-    /** A leg that cannot reach its boot any more takes it off the ground at once, or it would drag it along. */
-    private fun snatch(leg: Leg) {
+    /** How far a boot points the way he goes, from 0 to 1. Only such a boot rolls on over its toes. One that stands across it simply lifts. */
+    private fun along(leg: Leg) = if (course.gait == Gait.STILL) 0.0 else max(0.0, forward(leg.foot.yaw) dot course.travel)
+
+    /**
+     * A leg that cannot reach its boot any more takes it off the ground at once, or it would drag it along. A heel that rose for nothing
+     * since it lay at this [pitch] goes back.
+     */
+    private fun snatch(leg: Leg, pitch: Double) {
+        val rose = (leg.foot.pitch - pitch) * (1 - along(leg))
+        leg.foot = leg.foot.copy(pitch = leg.foot.pitch - rose, roll = leg.foot.roll - rose)
         lift(leg)
         leg.snatched = true
         leg.foot = leg.foot.copy(lift = CLEAR)
@@ -345,7 +353,9 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
         val own = right(course.hips.at) * side.sign
         val out = Vec2(-way.y / long, way.x / long).let { if (it dot own < 0) it * -1.0 else it }
         val time = max(1.0, ticks * along / long)
-        val push = max(0.0, PASS + (gap dot out)) * 2 / (time * time)
+        // In a runner's long swing what it already goes that way counts, or the pushes of many ticks would add up.
+        val goes = if (course.goal.stand > 1) 0.0 else max(0.0, foot.speed dot out) * time
+        val push = max(0.0, PASS + (gap dot out) - goes) * 2 / (time * time)
         return out * min(push, 0.08)
     }
 
@@ -378,6 +388,7 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
         // He bends his knees while he turns, so that his feet can stand wide.
         val deepest = min(DEEPEST, sink + if (course.goal.stand > 1) 0.018 else 0.010)
         var most = min(sink + 0.01, 0.045 * min(1.0, abs(course.toTurn)))
+        val pitches = both.associateWith { it.foot.pitch }
         for (leg in both) if (leg.planted) {
             val hip = hips(plan()).of(leg.side) + Vec3.UP * sink
             fun short() = tooHigh(hip, boot(leg.foot).ankle)
@@ -386,7 +397,7 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
             // With a heel to rise on, his hips stay level.
             val give = if (abs(forward(leg.foot.yaw) dot course.travel) > 0.8) sink else deepest
             while (short() > give && rock(leg)) Unit
-            if (short() <= deepest) most = max(most, short()) else snatch(leg)
+            if (short() <= deepest) most = max(most, short()) else snatch(leg, pitches.getValue(leg))
         }
         sink = max(most, sink - 0.010)
         for (leg in both) if (leg.planted) {
@@ -408,7 +419,7 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
             while (bends && rocks++ < 13 && (misses() || strains()) && rock(leg, course.gait == Gait.STILL)) Unit
             while (alone && pulls++ < 12 && cling.length < 0.14 && misses()) cling += back * (0.01 / back.length)
             // On the way through the tick he can be out of reach too, when the heel comes up fast.
-            if (misses() || now.foot(leg.side).planted && blend(last, now, plan(), 0.5).alone(leg.side).misses(0.006)) snatch(leg)
+            if (misses() || now.foot(leg.side).planted && blend(last, now, plan(), 0.5).alone(leg.side).misses(0.006)) snatch(leg, pitches.getValue(leg))
         }
         val next = plan()
         return meet(right, now, next, last).let { meet(left, now, it, last) }
