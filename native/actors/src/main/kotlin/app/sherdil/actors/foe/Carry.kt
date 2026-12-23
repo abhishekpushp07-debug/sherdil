@@ -21,6 +21,8 @@ import app.sherdil.actors.rig.turnZ
 import app.sherdil.actors.rig.upperArm
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Weapon
+import kotlin.math.abs
+import kotlin.math.atan2
 
 /** Spreads the ids of one run far apart, so neighbours do not draw alike. */
 private const val SPREAD = 0x9e3779b1L
@@ -151,12 +153,13 @@ internal class Carry(id: Long, seed: Long) {
             // The butt goes with his shoulder. The muzzle goes with it and drops only while no round has to leave on the line.
             // A gun that is low already drops less, or it would go into his leg.
             val most = maxOf(ARM, (pose.frame(Bone.UPPER_ARM_L).at - gun * support.at).length)
+            val across = maxOf(ACROSS, (pose.frame(Bone.UPPER_ARM_R).at - gun * sockets.grip.at).length)
             val moved = pose.twist(now.twist) * gun
             val swung = slerp(gun.turn, moved.turn, now.free)
             val butt = moved * (sockets.butt ?: Vec3.ZERO)
             val drop = Quat.ofRotationVector((swung * Vec3.FORWARD cross Vec3.UP).unit() * Math.toRadians(-now.dip * now.free * mix(0.4, 1.0, share)))
             val turn = drop * swung
-            gun = Frame(butt - turn * (sockets.butt ?: Vec3.ZERO), turn).nearer(pose, support, most)
+            gun = Frame(butt - turn * (sockets.butt ?: Vec3.ZERO), turn).nearer(pose, support, most).nearer(pose, sockets.grip, across, Side.RIGHT)
         }
         val right = pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * (if (pistol) DOWN else mix(elbow, WING, lead)))
         val left = pose.reachHand(Side.LEFT, gun * support, facing * (if (pistol) Vec3(-DOWN.x, DOWN.y, DOWN.z) else Vec3(-0.25, -1.0, 0.1)))
@@ -186,6 +189,15 @@ internal class Carry(id: Long, seed: Long) {
 
 /** What changes from moment to moment. [up] brings the gun from 0 to 1, and [lead] his trunk, head and elbow a little sooner, so that a warning shows at once. */
 internal class Carrying(val look: Quat, val up: Double, val lead: Double, val breath: Double, val alert: Double, val dip: Double, val twist: Double, val free: Double, val off: Double, val tuck: Double)
+
+/** Bends his trunk and his head no farther than their joints go. */
+internal fun Pose.wholeTrunk() { for (bone in TRUNK) clamp(bone) }
+
+/** How far his chest is turned over his hips, in degrees clockwise. */
+internal val Pose.chestTurned: Double get() {
+    val turn = this[Bone.WAIST] * this[Bone.SPINE] * this[Bone.CHEST]
+    return -Math.toDegrees(2 * atan2(if (turn.w < 0) -turn.y else turn.y, abs(turn.w)))
+}
 
 /** Turns the shoulders about his own spine, over still hips, by so many degrees to his left, and gives the motion that whatever goes with his chest makes. */
 internal fun Pose.twist(degrees: Double): Frame {
