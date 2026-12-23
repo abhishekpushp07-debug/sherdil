@@ -42,11 +42,14 @@ class CoverTest {
         for (id in listOf(1L, 5L, 100L)) damageCover(world, id, 500.0)
         assertEquals(whole, left())
 
+        // Half a point of health still holds the piece together.
+        damageCover(world, 4, 119.5)
+        assertEquals(0.5, world.cover[3].hp)
         damageCover(world, 2, 60.0)
-        assertEquals(listOf(1L to 0.0, 2L to 60.0, 3L to 200.0, 4L to 120.0, 5L to 0.0), left())
+        assertEquals(listOf(1L to 0.0, 2L to 60.0, 3L to 200.0, 4L to 0.5, 5L to 0.0), left())
         assertEquals(emptyList(), world.events)
         repeat(2) { damageCover(world, 2, 60.0) }
-        assertEquals(listOf(1L to 0.0, 3L to 200.0, 4L to 120.0, 5L to 0.0), left())
+        assertEquals(listOf(1L to 0.0, 3L to 200.0, 4L to 0.5, 5L to 0.0), left())
         assertEquals(listOf<Event>(Event.CoverBroken(2)), world.events)
         damageCover(world, 4, 1e9)
         assertEquals(listOf(1L, 3L, 5L), world.cover.map { it.id })

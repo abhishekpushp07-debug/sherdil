@@ -263,7 +263,7 @@ class AimTest {
         }
         val ahead = Vec2(40.0, 20.0)
         assertEquals(0.0 to 0.0, factors(Guard.DUCKED, ahead))
-        assertEquals(1.0 to 1.0, factors(Guard.PEEKING, ahead))
+        assertEquals(1.0 to 0.5, factors(Guard.PEEKING, ahead), "He is only half in view while he peeks")
         assertEquals(1.0 to 1.0, factors(Guard.OPEN, ahead))
         assertEquals(1.0 to 1.0, factors(Guard.DUCKED, Vec2(40.0, 30.0)), "A foe on the flank and the soldier can hit each other")
     }
@@ -359,8 +359,6 @@ class AimTest {
     @Test
     fun `Aim · every gun follows the formula at every range, stance, gait and height`() {
         for (weapon in Weapon.entries) for (share in listOf(0.5, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0)) for (ground in listOf(0.0, 3.0)) {
-            // A blade does not reach past the edge of the raised ground.
-            if (weapon == Weapon.KHUKRI && ground > 0.0) continue
             val metres = weapon.bestRange * share
             val world = shot(metres, ground)
             val high = if (ground == 3.0) 1.15 else 1.0

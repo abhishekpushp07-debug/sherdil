@@ -50,16 +50,16 @@ data class Scenario(
                     !piece.shape.fitsIn(map) -> add("Cover $label is outside the map")
                     soldier in piece.shape -> add("Soldier starts inside cover $label")
                 }
-                for (foe in foes) if (foe.pos in piece.shape) add("Foe ${foe.id} starts inside cover $label")
-                for (civilian in civilians) if (civilian.pos in piece.shape) add("Civilian ${civilian.id} starts inside cover $label")
+                for (foe in foes) if (piece.shape.holds(foe.pos)) add("Foe ${foe.id} starts inside cover $label")
+                for (civilian in civilians) if (piece.shape.holds(civilian.pos)) add("Civilian ${civilian.id} starts inside cover $label")
             }
             for (item in items) {
                 if (item.pos !in map) add("Item ${item.id} is outside the map")
                 val row = itemRow(item.itemId)
                 if (row == null) add("Item ${item.id} has the unknown id ${item.itemId}")
-                // A weapon on the ground is one real gun with its own rounds, so a second one needs its own item.
+                // A gun keeps its own rounds and a vest its own wear, so a second one needs its own item.
                 if (item.count < 1) add("Item ${item.id} needs a count of 1 or more")
-                else if (row?.kind == ItemKind.WEAPON && item.count > 1) add("Item ${item.id} is a weapon, so its count must be 1")
+                else if (item.count > 1 && (row?.kind == ItemKind.WEAPON || row?.wear != null)) add("Item ${item.id} is one piece, so its count must be 1")
             }
             for (foe in foes) {
                 if (foe.pos !in map) add("Foe ${foe.id} is outside the map")

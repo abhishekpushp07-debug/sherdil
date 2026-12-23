@@ -55,9 +55,9 @@ fun expectSquad(world: World, kinds: List<FoeKind>, caller: Vec2, entries: List<
  * A squad that is not on the list, because it has already come, changes nothing.
  */
 fun arrive(world: World, squad: DueSquad, spots: List<Vec2>) {
-    require(spots.size == squad.men) { "Squad ${squad.id} has ${squad.men} men, but ${spots.size} spots" }
     val squads = Squads.own(world)
     val waiting = squads.waiting.find { it.due.id == squad.id } ?: return
+    require(spots.size == waiting.due.men) { "Squad ${squad.id} has ${waiting.due.men} men, but ${spots.size} spots" }
     squads.waiting -= waiting
     squads.add(Squad(squad.id, waiting.kinds.zip(spots) { kind, spot -> Member(world.addFoe(kind, spot), kind.squad) }))
     world.events += Arrived(squad.id, spots.first())

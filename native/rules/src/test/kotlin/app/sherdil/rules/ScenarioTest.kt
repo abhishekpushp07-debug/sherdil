@@ -6,6 +6,7 @@ import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class ScenarioTest {
     private val wall = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(5.0, 5.0, 2.0, 0.6), id = 1)
@@ -30,6 +31,10 @@ class ScenarioTest {
         oneProblem("Soldier starts inside cover 1", fine.copy(soldier = Vec2(6.0, 5.3)))
         oneProblem("Soldier starts inside cover 1", fine.copy(cover = listOf(wall.copy(shape = Shape.Circle(10.0, 11.5, 2.0)))))
         oneProblem("Foe 3 starts inside cover 1", fine.copy(foes = listOf(foe.copy(pos = Vec2(6.0, 5.3)))))
+        // A man may lean on a wall or stand right against a boulder.
+        assertEquals(emptyList(), fine.copy(foes = listOf(foe.copy(pos = Vec2(5.0, 5.3)))).problems())
+        assertEquals(emptyList(), fine.copy(foes = listOf(foe.copy(pos = Vec2(16.0, 15.0))), cover = listOf(wall.copy(shape = Shape.Circle(15.0, 15.0, 1.0)))).problems())
+        oneProblem("Foe 3 starts inside cover 1", fine.copy(foes = listOf(foe.copy(pos = Vec2(5.001, 5.3)))))
         oneProblem("Soldier starts inside cover #1", fine.copy(soldier = Vec2(6.0, 5.3), cover = listOf(wall.copy(id = null))))
     }
 
@@ -68,6 +73,8 @@ class ScenarioTest {
             oneProblem("Cover #2 has unknown kind $name", broken)
             assertFailsWith<IllegalArgumentException> { broken.world(seed = 7) }
         }
+        // Pieces without an id each get their own.
+        assertNull(placed.world(seed = 7).problem())
         // One bad piece can need two repairs, and the author hears of both.
         assertEquals(
             listOf("Cover 9 has unknown kind cloth_wall", "Cover 9 is outside the map"),
