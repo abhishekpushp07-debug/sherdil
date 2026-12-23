@@ -21,6 +21,8 @@ class TunedTest {
         val kinds = rows("enemies").associateBy { it["id"].asString }
         for ((difficulty, level) in Difficulty.entries.zip(levels)) {
             assertEquals(level.number("enemy_damage"), difficulty.damage)
+            assertEquals(level.number("numbers"), difficulty.row.numbers)
+            assertEquals("eases off" in level["note"].asString, difficulty.row.eases)
             for (kind in FoeKind.entries) {
                 val row = kinds.getValue(kind.id)
                 val tuned = tuned(kind, difficulty)
