@@ -1,6 +1,7 @@
 package app.sherdil.game.night
 
 import app.sherdil.ai.minds.Tell
+import app.sherdil.actors.hold.ContactName
 import app.sherdil.rules.*
 import kotlin.math.*
 
@@ -76,7 +77,13 @@ internal class FieldMix(private val trace: ((SoundStart) -> Unit)? = null) {
         origin = -1
     }
 
-    @Synchronized fun observe(world: World, yaw: Double, warnings: Set<Long>) {
+    fun observe(patrol: PatrolStart, yaw: Double) {
+        val game = patrol.session
+        val contact = patrol.pose(game.world.soldier.id).reloadContact
+        observe(game.world, yaw, game.warnings, contact)
+    }
+
+    @Synchronized fun observe(world: World, yaw: Double, warnings: Set<Long>, contact: ContactName? = null) {
         if (world !== previous || world.tick < seen) {
             reset()
             previous = world
@@ -96,7 +103,30 @@ internal class FieldMix(private val trace: ((SoundStart) -> Unit)? = null) {
             rightZ = sin(Math.toRadians(yaw))
         }
         val man = world.soldier
+        // The final round alone gets ReloadDone. The hand solver also sees each
+        // shell before it. Never schedule a later sound on a reload request.
+        if (contact != null) {
+            val cue = when (contact) {
+                ContactName.BOX_SEAT -> CombatCue.MAG_IN
+                ContactName.SHELL_FEED -> CombatCue.SHELL_IN
+                ContactName.BOLT_CLOSE -> CombatCue.BOLT_CLOSE
+                ContactName.LID_CLOSE -> CombatCue.BELT_CLOSE
+            }
+            place(cue, man.pos, man.pos, .53, 2)
+        }
         for (i in world.events.indices) when (val event = world.events[i]) {
+            is Event.ReloadMid -> {
+                val loading = man.action as? Action.Reload ?: continue
+                val gun = man.gun ?: continue
+                if (gun.serial != loading.gun || gun.weapon != event.weapon) continue
+                val cue = when (event.weapon.feed) {
+                    Feed.CLOSED_BOLT -> CombatCue.MAG_OUT
+                    Feed.BELT -> CombatCue.BELT_OPEN
+                    Feed.PER_ROUND -> if (event.weapon == Weapon.SNIPER) CombatCue.BOLT_OPEN else continue
+                    Feed.WHOLE -> continue
+                }
+                place(cue, man.pos, man.pos, .39, 2)
+            }
             is Event.Shot -> {
                 val id = report(event.weapon) ?: continue
                 val own = event.who == man.id

@@ -45,6 +45,9 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
     var mechanism: FloatArray? = null
         private set
     private var weaponFrame: Frame? = null
+    // Sound uses the local player's centre. Reuse the hand solver's contact
+    // without packing a render pose on each catch-up tick.
+    val reloadContact get() = recent?.contact { Vec3.ZERO }?.name
     private var sentry: GuardSample? = null
     private var reaction: GuardImpact? = null
     private var gait: World? = null

@@ -63,7 +63,8 @@ internal class ExpeditionView(
         audio = if (session == null) null else {
             val mix = FieldMix()
             val lens = checkNotNull(chase)
-            session.sound = { now -> mix.observe(now.world, lens.yawDegrees, now.warnings) }
+            val stage = checkNotNull(patrol)
+            session.sound = { mix.observe(stage, lens.yawDegrees) }
             FieldAudio(context, mix)
         }
     }
