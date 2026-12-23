@@ -50,6 +50,7 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
             .with(Stage.ITEMS, ::dropFromPack)
             .with(Stage.ITEMS, ::takeItem)
             .with(Stage.ITEMS, ::walkOver)
+            .with(Stage.END, ::loseCover)
             .with(Stage.END, ::endRun)
     }
 }

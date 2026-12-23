@@ -743,6 +743,41 @@ class TakeCoverTest {
     }
 
     @Test
+    fun `Cover · broken cover exposes him`() {
+        val duck = Input(aad = true, holdFire = true)
+        fun hidden(vararg more: Pair<CoverKind, Shape>, at: Vec2 = Vec2(30.0, 29.0)) =
+            world(at, CoverKind.CRATE to Shape.Box(29.5, 28.0, 1.0, 0.4), *more, foe = Vec2(30.0, 18.0)).play(duck, ticks = 5)
+        val hp = CoverKind.CRATE.hp
+        // Whoever breaks it, and however late in the tick, he is in the open when the tick ends.
+        for (stage in listOf(Stage.AI, Stage.FIRE, Stage.DAMAGE, Stage.OBJECTIVES)) {
+            fun World.struck(damage: Double) = apply { Rules.BASE.with(stage) { damageCover(it, 1, damage) }.step(this, duck) }
+            val world = hidden().struck(hp - 1)
+            assertEquals(Guard.DUCKED to 0.0, world.soldier.guard to world.chanceOnSoldier())
+            world.struck(1.0)
+            assertEquals(Guard.OPEN, world.soldier.guard, "$stage")
+            assertEquals(1, world.events.count { it == Event.LeftCover })
+            assertTrue(world.chanceOnSoldier() > 0.2)
+            val later = world.eventsOf(duck, ticks = 30)
+            assertEquals(Stance.CROUCH, world.soldier.stance, "He stays low")
+            assertTrue(later.none { it == Event.LeftCover || it == Event.Ducked })
+        }
+
+        val shot = hidden()
+        shot.cover[0].hp = 1.0
+        repeat(5) { if (shot.cover.isNotEmpty()) shootAt(shot, shot.foes[0], Weapon.INSAS, shot.soldier, 1.0) }
+        assertEquals(Guard.OPEN, shot.play(duck).soldier.guard, "A round broke it")
+
+        val up = hidden().play(Input(holdFire = true), ticks = 8).also { it.removeCover(1) }.play(Input(holdFire = true))
+        assertEquals(Guard.OPEN to Stance.STAND, up.soldier.guard to up.soldier.stance)
+
+        // Another piece takes over only when it stands in the same direction.
+        fun taken(other: Shape, at: Vec2 = Vec2(30.0, 29.0)) = hidden(CoverKind.STONE_WALL_LOW to other, at = at).also { it.removeCover(1) }
+            .play(Input(holdFire = true)).soldier.shelter?.let { it.cover to it.heading }
+        assertEquals(2L to 0.0, taken(Shape.Box(25.0, 27.9, 10.0, 0.4)), "The wall behind the crate")
+        assertNull(taken(Shape.Box(30.5, 28.0, 4.0, 0.4), at = Vec2(30.4, 29.0)), "The next piece of the row, beside the gap")
+    }
+
+    @Test
     fun `Cover · a quick leave and return does not leave him crouched`() {
         val duck = Input(aad = true, holdFire = true)
         val world = world(sandbags(4.0), Vec2(30.0, 29.0)).play(duck)
