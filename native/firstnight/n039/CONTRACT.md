@@ -52,6 +52,10 @@ izzat = night.settleDeeds(izzat)
 - `target` is the marker, the nearest open spot, the radio, the foot of the stair and then the fire. It is null in the defence once both spots are filled.
 - `goals` has the lowest health of the night, whether he has been within 2 m of the hidden crate, and his kills with a bullet while the rules hold him in cover. A retry takes all three back with the world.
 
+## A loss
+
+On the tick the night is lost, call `world.lossReport(cameraHeading)` once and keep it. Its `word` is the line that says why. The mission's rules include the loss record of N044, so an attempt and a replay both have it. `Attempt(..., hut = name)` puts the hut's name in the player's language on that screen, and the name is not part of the fingerprint.
+
 ## Counting
 
 - `night.result()` is null until the night is won or lost. Its counts cover the whole sitting, with the parts he played again. Its goals are those of the last try.

@@ -1,5 +1,7 @@
 package app.sherdil.firstnight
 
+import app.sherdil.firstnight.loss.Post
+import app.sherdil.firstnight.loss.withLossRecord
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
@@ -176,11 +178,15 @@ class Night(val mission: Mission) : Part {
     }
 }
 
-/** The mission is judged last, when the health of the soldier and of everyone else is final for the tick. */
-fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor)
+/**
+ * The mission is judged last, when the health of the soldier and of everyone else is final for the tick. Then the cause
+ * of a loss is written down. The name of the hut is for the loss screen, in the language of the player.
+ */
+fun Rules.withMission(hut: String = Word.HUT.hinglish): Rules = with(Stage.MOVE, ::keepToFloor)
     .with(Stage.SENSES, ::lookByFlare)
     .with(Stage.DAMAGE, ::fireDevices)
     .with(Stage.END, ::playMission)
+    .withLossRecord { world -> with(Night.of(world)) { Post(mark.fire, hut, hutHealth, HUT_HEALTH.toDouble()) } }
 
 private fun playMission(world: World) {
     // The rules have already ended a run in which he fell, so a loss always comes before a success.

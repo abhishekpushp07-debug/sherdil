@@ -8,8 +8,8 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.World
 
 /** One sitting with a mission: the world he plays, and the place a loss sends him back to. */
-class Attempt(mission: Mission, rules: Rules, seed: Long, options: Options = Options()) {
-    private val rules = rules.withMission()
+class Attempt(mission: Mission, rules: Rules, seed: Long, options: Options = Options(), hut: String = Word.HUT.hinglish) {
+    private val rules = rules.withMission(hut)
     var world = mission.start(seed, options)
         private set
 
