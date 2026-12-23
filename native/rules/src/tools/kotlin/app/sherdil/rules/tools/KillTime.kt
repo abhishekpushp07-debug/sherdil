@@ -48,7 +48,7 @@ private const val LONGEST = 60 * TICKS_PER_SECOND
 /** More than a duel can use, because this measures the gun and not the reload. */
 private const val ROUNDS = 10_000
 
-/** Enough that chance alone moves a row by about 1 percent, well inside the 10 that are allowed. */
+/** Enough to keep chance inside the 10 percent that are allowed. On other seeds the dmr at 145 m moved by 4.8 percent. */
 private const val TRIALS = 4_000
 private const val EXPECTED_TRIALS = 20_000
 private const val ALLOWED = 0.1

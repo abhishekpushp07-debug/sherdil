@@ -44,6 +44,7 @@ import kotlin.test.assertTrue
 private const val PACK = 300L
 private const val VEST = 301L
 private const val HELMET = 302L
+private const val HIDDEN = 310L
 private val DEVICES = listOf(303L, 304L)
 private val SPOTS = listOf(ChowkiId.SOUTH_SPOT, ChowkiId.EAST_SPOT)
 
@@ -142,6 +143,8 @@ private fun Attempt.mustReturnHere(check: () -> Unit = {}) {
     assertEquals(before + 2, run)
     assertEquals(losses[0], losses[1], "The same mistake is explained the same way")
 }
+
+private fun World.burning() = lights.any { tick < it.until }
 
 class LossRetryTest {
     @Test
@@ -288,7 +291,7 @@ class LossRetryTest {
         attempt.playTo("collect")
         attempt.mustReturnHere {
             assertFalse(attempt.world.fence)
-            assertFalse(attempt.night.flareBurning)
+            assertFalse(attempt.world.burning())
             assertEquals(emptyList(), attempt.shown())
         }
         repeat(700) {
@@ -303,12 +306,12 @@ class LossRetryTest {
         val attempt = night()
         attempt.playTo("defend")
         repeat(2) {
-            assertTrue(attempt.world.fence && attempt.night.flareBurning)
+            assertTrue(attempt.world.fence && attempt.world.burning())
             assertEquals(4, attempt.shown().size)
             var opened = 0
             repeat(700) { attempt.step(quiet); opened += attempt.world.events.count { it == Event.CoverBroken(ChowkiId.WEST_FENCE) } }
             assertEquals(1, opened)
-            assertFalse(attempt.world.fence || attempt.night.flareBurning)
+            assertFalse(attempt.world.fence || attempt.world.burning())
             attempt.fall()
             attempt.retry()
         }
@@ -375,8 +378,9 @@ class LossRetryTest {
         repeat(2) {
             assertEquals(kept, goals())
             killFromCover(man = 102, health = 20.0)
-            attempt.world.soldier.pos = Vec2(112.5, 119.4) // Beside the hidden crate.
+            attempt.world.soldier.pos = attempt.world.items.first { it.id == HIDDEN }.pos
             attempt.pass(1)
+            attempt.step(quiet.copy(take = HIDDEN))
             assertEquals(Goals(lowestHealth = 20.0, cacheFound = true, coverKills = 2), goals())
             attempt.fall()
             attempt.retry()

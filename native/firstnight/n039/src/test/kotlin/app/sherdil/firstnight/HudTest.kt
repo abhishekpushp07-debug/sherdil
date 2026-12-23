@@ -157,11 +157,9 @@ class HudTest {
     fun `Hud · the light shows the men in it`() {
         val world = Yard.world { night ->
             night.pressure = 0
-            night.flareBurning = true
-            foes += Foe(50, FoeKind.BANDOOKCHI, Vec2(10.0, 50.0), 100.0, Routine.Stand)
-            foes += Foe(51, FoeKind.BANDOOKCHI, Vec2(90.0, 50.0), 100.0, Routine.Stand)
+            foes += Foe(Yard.SCOUT, FoeKind.BANDOOKCHI, Vec2(10.0, 50.0), 100.0, Routine.Stand)
         }
-        assertEquals(listOf(50L), world.nightView().shown)
+        assertEquals(listOf(Yard.SCOUT), world.nightView().shown)
     }
 
     @Test
@@ -222,5 +220,24 @@ class HudTest {
         attempt.step(Input())
         assertEquals(Status.LOST, attempt.world.status)
         assertFalse(attempt.result()!!.goals.healthKept)
+    }
+
+    @Test
+    fun `Goals · a wound that heals within the same tick still counts, until a retry`() {
+        var wound = false
+        val rules = Rules.BASE.with(Stage.DAMAGE) {
+            if (!wound) return@with
+            applyHit(it, Hit(it.soldier.id, 70.0, Cause.FALL, it.soldier.pos, by = null))
+            it.soldier.hp = 100.0
+        }
+        val attempt = Attempt(Yard.mission, rules, seed = 7)
+        attempt.step(Input())
+        wound = true
+        attempt.step(Input())
+        assertFalse(attempt.view().goals.healthKept)
+        wound = false
+        attempt.world.status = Status.LOST
+        attempt.retry()
+        assertTrue(attempt.view().goals.healthKept)
     }
 }

@@ -5,6 +5,9 @@ import app.sherdil.save.Language
 import app.sherdil.save.Profile
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
@@ -204,5 +207,55 @@ class ProfileStoreTest {
         }
         assertFailsWith<IOException> { ProfileStore(files).claim(claim) }
         assertTrue(profiles.pays(claim))
+    }
+
+    @Test
+    fun `Profile · a result won while the language is being saved is paid once, and both are kept`() {
+        begun()
+        val reached = CountDownLatch(1)
+        val gate = CountDownLatch(1)
+        val files = object : Files by DiskFiles(folder) {
+            override fun create(name: String): Output {
+                // The save has read the profile already and has written nothing yet.
+                if (Thread.currentThread().name == "language") {
+                    reached.countDown()
+                    gate.await()
+                }
+                return DiskFiles(folder).create(name)
+            }
+        }
+        val store = ProfileStore(files)
+        val paid = AtomicInteger()
+        val language = thread(name = "language") { paid.addAndGet(store.save(Profile(Language.ENGLISH)).size) }
+        reached.await()
+        val result = thread { paid.addAndGet(store.claim(claim).size) }
+        // The claim either waits for the save or, when nothing holds it back, is through.
+        while (result.state != Thread.State.BLOCKED && result.isAlive) Thread.onSpinWait()
+        gate.countDown()
+        for (each in listOf(language, result)) each.join()
+
+        assertEquals(1, paid.get() + store.claim(claim).size)
+        assertEquals(Profile(Language.ENGLISH, setOf(claim), setOf(5L)), store.open())
+    }
+
+    @Test
+    fun `Profile · when one file gives a read error, the other one opens, but nothing is saved or paid`() {
+        begun()
+        for (broken in listOf(setOf("profile.save"), setOf("profile.copy"), setOf("profile.save", "profile.copy"))) {
+            val files = object : Files by DiskFiles(folder) {
+                override fun read(name: String) = if (name in broken) throw IOException("A bad block") else DiskFiles(folder).read(name)
+            }
+            val store = ProfileStore(files)
+            if (broken.size == 1) assertEquals(Language.HINDI, store.open().language) else assertFailsWith<IOException> { store.open() }
+            assertFailsWith<IOException> { store.claim(claim) }
+        }
+        // Without a sound file nobody can say that there is no profile.
+        File(folder, "profile.copy").delete()
+        val alone = object : Files by DiskFiles(folder) {
+            override fun read(name: String) = throw IOException("A bad block")
+        }
+        assertFailsWith<IOException> { ProfileStore(alone).open() }
+        assertEquals(setOf(5L), profiles.open().attempts)
+        assertEquals(emptySet(), profiles.open().claimed)
     }
 }

@@ -986,4 +986,15 @@ class LootTest {
         world.controls = twin.controls
         assertEquals(twin.fingerprint(), world.fingerprint())
     }
+
+    @Test
+    fun `Loot · a gun on one spot with a refused thing is offered`() {
+        val world = world()
+        val soldier = world.soldier
+        soldier.bag += Stack("painkiller", 22)
+        val at = Vec2(soldier.pos.x + 0.5, soldier.pos.y)
+        world.addItem("medkit", at)
+        val gun = world.addItem("ak", at, gun = world.newGun(Weapon.AK, rounds = 30))
+        assertEquals(gun, offeredItem(world)?.id)
+    }
 }

@@ -6,6 +6,7 @@ import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
+import app.sherdil.rules.Player
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
@@ -18,7 +19,8 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
 
-val real = Rules.BASE.withSquads()
+/** The game as it is played, but the soldier is never worn down, because a world stands still once he is dead. */
+val real = Rules.BASE.withSquads().with(Stage.INPUT) { it.soldier.hp = Player.HP }
 
 fun Scenario.with(plan: SquadPlan) = copy(setups = listOf(plan))
 
@@ -44,6 +46,7 @@ fun play(world: World, ticks: Int, rules: Rules = real, input: Input = Input(hol
     repeat(ticks) {
         val tick = world.tick
         rules.step(world, input)
+        check(world.tick == tick + 1) { "The world stands still at tick $tick" }
         world.events.mapTo(this) { tick to it }
     }
 }

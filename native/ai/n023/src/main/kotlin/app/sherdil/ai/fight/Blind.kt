@@ -8,7 +8,6 @@ import app.sherdil.rules.Guard
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Hit
 import app.sherdil.rules.Soldier
-import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
@@ -17,7 +16,6 @@ import app.sherdil.rules.bulletPath
 import app.sherdil.rules.damageAt
 import app.sherdil.rules.damageCover
 import app.sherdil.rules.distance
-import app.sherdil.rules.eyes
 import app.sherdil.rules.forward
 import app.sherdil.rules.guard
 import app.sherdil.rules.headChance
@@ -26,7 +24,6 @@ import app.sherdil.rules.hitChance
 import app.sherdil.rules.insideArc
 import app.sherdil.rules.lets
 import app.sherdil.rules.plus
-import app.sherdil.rules.row
 import app.sherdil.rules.times
 import app.sherdil.rules.tuned
 import kotlin.math.PI
@@ -69,17 +66,18 @@ internal fun blindRound(world: World, foe: Foe, gun: Gun, at: Vec2) {
     val head = world.rng.next() < headChance(foe, weapon)
     world.events += Event.Shot(foe.id, weapon, foe.pos, at, soldier.id)
     world.events += BlindShot(foe.id, at)
-    world.events += Event.Noise(foe.id, foe.pos, weapon.noise)
+    world.events += Event.Noise(foe.id, foe.pos, weapon.noise, foe.raised)
 
     fun land(place: Vec2, material: CoverMaterial?) {
         world.events += Event.Miss(foe.id, weapon, soldier.id, place)
         world.events += Event.Impact(place, material)
     }
     val near = distance(soldier.pos, at) <= HIT_METRES && soldier.hp > 0.0
-    val end = if (near) soldier.pos else at
-    val damage = damageAt(weapon, distance(foe.pos, end), heightFactor(world, foe.pos, end))
+    val there = if (near) soldier else Soldier(soldier.id, at, soldier.hp)
+    val end = there.pos
+    val damage = damageAt(weapon, distance(foe.pos, end), heightFactor(world, foe, there))
     if (!good || damage <= 0.0) return land(miss, null)
-    val path = bulletPath(world, foe.pos, foe.eyes, end, if (near) soldier.eyes else Stance.STAND.row.eyes, weapon.penetration)
+    val path = bulletPath(world, foe, there, weapon.penetration)
     for (piece in path.crossed) damageCover(world, piece.id, weapon.damage)
     val stop = path.stoppedAt
     when {
