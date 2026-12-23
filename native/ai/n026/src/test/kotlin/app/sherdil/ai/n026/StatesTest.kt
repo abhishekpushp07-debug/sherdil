@@ -51,9 +51,9 @@ class StatesTest {
 
     private fun World.statesOf(men: List<Long>) = men.mapTo(sortedSetOf()) { stateOf(it) }
 
-    /** One man near the soldier and three far from him, all in the fight. */
+    /** Three men far from the soldier and one near him, all in the fight. The first two are the weaker half. */
     private fun squad() = field(Vec2(50.0, 20.0)).let { world ->
-        val men = world.bringIn(*listOf(40.0, 28.0, 26.0, 24.0).map { FoeKind.BANDOOKCHI to Vec2(50.0, it) }.toTypedArray())
+        val men = world.bringIn(*listOf(28.0, 26.0, 24.0, 40.0).map { FoeKind.BANDOOKCHI to Vec2(50.0, it) }.toTypedArray())
         men.forEach(world::alarm)
         repeat(3) { world.play() }
         world to men
@@ -96,7 +96,7 @@ class StatesTest {
 
     private val played = mapOf(
         "morale-30" to { fallFrom(60) },
-        // The half that is shaken already runs, and the break decides over everyone.
+        // The half that is shaken already runs, and the break decides over those who still fight.
         "morale-15" to { fallFrom(29).with(CORNERED) },
         "reach-exit" to {
             val (world, men) = squad()

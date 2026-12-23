@@ -63,6 +63,15 @@ class DutiesTest {
     }
 
     @Test
+    fun `Duties · an order in a running world names the exact spot`() {
+        val world = yard.world(1)
+        val near = Place("near", gate.pos + Vec2(0.5, 0.0))
+        // A mission moves a group man by man, so one man's old post can lie close to the next man's new one.
+        world.assign(Roster(listOf(gate, near), mapOf(3L to Duty.Post("gate", 0.0), 4L to Duty.Post("near", 0.0), 5L to Duty.Sleep("gate"))))
+        assertEquals(listOf(listOf(gate.pos), listOf(near.pos), listOf(gate.pos)), world.foes.map { mindOf(world, it).route })
+    }
+
+    @Test
     fun `Duties · a fire with no free ground beside it is reported`() {
         val spot = Place("spot", Vec2(1.0, 1.0))
         val yard = yard.copy(cover = listOf(ScenarioCover(CoverKind.LOG_PILE, Shape.Box(0.5, 0.5, 3.0, 3.0))))
@@ -262,32 +271,24 @@ class DutiesTest {
     }
 
     @Test
-    fun `Duties · orders in the middle of a walk give the same lanes and never fail`() {
+    fun `Duties · orders in the middle of a walk are exact and never fail`() {
         val copies = mapOf(12L to 7L, 13L to 7L, 14L to 4L)
         val more = hearth.copy(foes = hearth.foes + copies.keys.map { ScenarioFoe(it, FoeKind.PEHREDAR, Vec2(it.toDouble(), 9.0)) })
         val roster = jobs.withMen(emptySet(), copies)
         val world = more.copy(setups = listOf(roster)).world(1)
         fun lanes() = world.foes.filter { world.mind(it).duty is Duty.Patrol }.map { world.mind(it).route }
-        val before = lanes()
+        assertEquals(3, lanes().toSet().size)
         for (ticks in listOf(50, 333)) {
             world.play(ticks)
             world.assign(roster)
-            assertEquals(before, lanes())
+            // Only the start of a scenario makes lanes. An order names the line that he walks.
+            val line = (roster.duties.getValue(7) as Duty.Patrol).points.map { stop -> roster.places.first { it.id == stop }.pos }
+            assertEquals(List(3) { line }, lanes())
         }
-        // One man after the other is sent to the same spot, as a mission does it.
-        for (id in listOf(7L, 12L, 13L)) {
-            world.play(40)
-            world.assign(Roster(listOf(well), mapOf(id to Duty.Post("well", 0.0))))
-        }
-        world.play(1500)
-        val posts = world.foes.filter { it.id in listOf(7L, 12L, 13L) }.map { it.pos }
-        for (a in posts) for (b in posts) assertTrue(a == b || distance(a, b) > 0.7)
-        assertEquals(3, posts.toSet().size)
-
-        // Even where only one of them has room, both get their orders.
+        // Even where nobody has room beside the fire, they get their orders.
         val closet = listOf(Shape.Box(3.0, 9.0, 1.6, 2.0), Shape.Box(5.4, 9.0, 1.6, 2.0), Shape.Box(4.6, 9.0, 0.8, 0.6), Shape.Box(4.6, 10.4, 0.8, 0.6))
         for (wall in closet) world.addCover(CoverKind.BRICK_WALL, wall)
-        for (id in listOf(1L, 2L)) world.assign(Roster(listOf(gate), mapOf(id to Duty.Post("gate", 0.0))))
+        for (id in listOf(1L, 2L)) world.assign(Roster(listOf(gate), mapOf(id to Duty.Work("gate"))))
         assertEquals(gate.pos, world.mind(world.foe(2)!!).route.single())
     }
 }

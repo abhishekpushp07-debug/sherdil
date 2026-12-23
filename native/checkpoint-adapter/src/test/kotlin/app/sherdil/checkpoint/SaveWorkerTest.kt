@@ -2,9 +2,12 @@ package app.sherdil.checkpoint
 
 import app.sherdil.save.Capture
 import org.junit.jupiter.api.Timeout
+import java.io.IOException
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -85,5 +88,88 @@ class SaveWorkerTest {
         failing.close()
         assertEquals(2 to Saved.Done, saved.take())
         assertEquals(2, CheckpointStore(files, RECORDS).open().rounds)
+    }
+
+    @Test
+    fun `Worker · a failed step that is offered again does not push out a newer one, and may be repeated while it is the newest`() {
+        val five = step(5)
+        val six = step(6)
+        // The disk is full for as long as step 5 is written the first time.
+        val full = AtomicBoolean(true)
+        val results = LinkedBlockingQueue<Pair<Int, Saved>>()
+        val real = SlowDisk()
+        val files = object : Files by real {
+            override fun create(name: String): Output = real.create(name).also { if (full.get()) throw IOException("The disk is full") }
+        }
+        lateinit var worker: SaveWorker
+        worker = SaveWorker(CheckpointStore(files, RECORDS)) { capture, result ->
+            if (result is Saved.Failed) worker.offer(capture)
+            // Before the test hears of it, because the test fills the disk again.
+            full.set(false)
+            results.put(capture.step to result)
+        }
+        worker.offer(five)
+        real.reached.take()
+        worker.offer(six)
+        repeat(2) { real.gates.put(Unit) }
+        assertEquals(5, results.take().first)
+        assertEquals(6 to Saved.Done, results.take())
+
+        full.set(true)
+        worker.offer(six)
+        repeat(2) { real.gates.put(Unit) }
+        assertIs<Saved.Failed>(results.take().second)
+        assertEquals(6 to Saved.Done, results.take())
+        worker.close()
+        assertEquals(6, CheckpointStore(real, RECORDS).open().rounds)
+    }
+
+    @Test
+    fun `Worker · a host that throws in its answer still gets every later save, and hears of it when it closes`() {
+        val store = CheckpointStore(MemoryFiles(), RECORDS)
+        val answered = LinkedBlockingQueue<Int>()
+        val worker = SaveWorker(store) { capture, _ ->
+            answered.put(capture.step)
+            error("The host failed at step ${capture.step}")
+        }
+        for (step in 1..2) {
+            worker.offer(step(step))
+            assertEquals(step, answered.take())
+        }
+        worker.offer(step(3))
+        val problem = assertFailsWith<IllegalStateException> { worker.close() }
+        assertEquals("The host failed at step 1", problem.message)
+        assertEquals(2, problem.suppressed.size)
+        assertEquals(3, store.open().rounds)
+    }
+
+    @Test
+    fun `Worker · closing from inside the answer fails at once and does not hang`() {
+        lateinit var worker: SaveWorker
+        worker = SaveWorker(CheckpointStore(MemoryFiles(), RECORDS)) { _, _ -> worker.close() }
+        worker.offer(step(1))
+        assertContains(assertFailsWith<IllegalStateException> { worker.close() }.message.orEmpty(), "onSaved")
+    }
+
+    @Test
+    fun `Worker · a failed step that is offered again while the game closes is left alone, and closing goes well`() {
+        val full = object : Files by disk {
+            override fun create(name: String): Output = disk.create(name).also { throw IOException("The disk is full") }
+        }
+        val results = LinkedBlockingQueue<Saved>()
+        lateinit var worker: SaveWorker
+        worker = SaveWorker(CheckpointStore(full, RECORDS)) { capture, result ->
+            results.put(result)
+            worker.offer(capture)
+        }
+        worker.offer(step(1))
+        disk.reached.take()
+        var problem: Throwable? = null
+        val closing = thread { problem = runCatching { worker.close() }.exceptionOrNull() }
+        while (closing.state != Thread.State.WAITING && closing.isAlive) Thread.onSpinWait()
+        disk.gates.put(Unit)
+        closing.join()
+        assertEquals(null, problem)
+        assertIs<Saved.Failed>(results.single())
     }
 }

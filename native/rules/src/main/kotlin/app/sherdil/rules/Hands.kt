@@ -79,9 +79,9 @@ internal fun advanceReload(world: World) {
         return
     }
     val chambered = if (gun.weapon.feed == Feed.CLOSED_BOLT && gun.rounds > 0) 1 else 0
-    val room = gun.weapon.magazine + chambered - gun.rounds
+    val room = maxOf(0, gun.weapon.magazine + chambered - gun.rounds)
     val oneByOne = gun.weapon.feed == Feed.PER_ROUND
-    gun.rounds += soldier.ammo.take(calibre, if (oneByOne) minOf(1, room) else maxOf(0, room))
+    gun.rounds += soldier.ammo.take(calibre, if (oneByOne) minOf(1, room) else room)
     if (oneByOne && gun.rounds < gun.weapon.magazine && soldier.ammo[calibre] > 0) {
         soldier.action = Action.Reload(gun.serial, ReloadStage.START, total)
         return
@@ -145,16 +145,27 @@ fun putGun(soldier: Soldier, gun: Gun): Boolean {
     return true
 }
 
-/** With the option on, a long gun that has just run dry gives way to a loaded pistol while there is still someone to shoot. */
+/** With the option on, a long gun that has just run dry gives way to a loaded pistol if he could fire that, as he moves now, at the man he will aim it at. */
 internal fun drawOnDry(world: World) {
     val soldier = world.soldier
     if (!world.options.autoSidearm || world.controls.reload || soldier.gun?.rounds != 0) return
     // His own shot in this tick was the last. Event.Dry does not say whose gun it was, and an empty gun he chose to hold stays in his hand.
     if (world.events.none { it is Event.Shot && it.who == soldier.id }) return
-    if ((soldier[Slot.SIDE]?.rounds ?: 0) == 0) return
-    // It may have killed his target, so look again.
-    if (bestTarget(world) != null) startSwap(world, Slot.SIDE)
+    val pistol = soldier[Slot.SIDE]?.takeIf { it.rounds > 0 }?.weapon ?: return
+    // Down behind cover he can only have fired blind, and he would fire the pistol the same way.
+    if (soldier.guard == Guard.DUCKED) {
+        if (blindAim(world, pistol) != null) startSwap(world, Slot.SIDE)
+        return
+    }
+    // A draw makes him forget his target, but not one the player tapped.
+    val next = (soldier.aim.tapped ?: bestTarget(world, pistol, current = null))?.let(world::foe) ?: return
+    if (inReach(world, next, pistol)) startSwap(world, Slot.SIDE)
 }
+
+/** Whether he would fire this gun at him from where he is, at his present gait. */
+private fun inReach(world: World, foe: Foe, weapon: Weapon) =
+    distance(world.soldier.pos, foe.pos) <= weapon.sight.limit &&
+        aimChance(world, world.soldier, foe, weapon) >= weapon.fireAt
 
 // The ground
 

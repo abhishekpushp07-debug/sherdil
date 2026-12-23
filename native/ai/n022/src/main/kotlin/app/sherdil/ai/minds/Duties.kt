@@ -236,7 +236,8 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
         }
     }
 
-    internal fun give(world: World, minds: Minds) {
+    /** With exact, a man who stands, sleeps or walks a beat gets the very spots the roster names, whoever is near them. */
+    internal fun give(world: World, minds: Minds, exact: Boolean = false) {
         val cover = world.cover.map { it.shape }
         // Whoever gets a new duty leaves his old place free for the others.
         for (id in duties.keys) world.foe(id)?.let { minds.own(it).relieve() }
@@ -245,11 +246,12 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
             val mind = minds.own(foe)
             val stops = duty.stops.map { stop -> requireNotNull(places.find { it.id == stop }) { "There is no place $stop" }.pos }
             // A man on his beat only passes by.
-            val taken = world.foes.filter { it !== foe && minds[it].duty !is Duty.Patrol }.flatMap { minds[it].route }
+            val named = exact && (duty is Duty.Post || duty is Duty.Sleep || duty is Duty.Patrol)
+            val taken = if (named) emptyList() else world.foes.filter { it !== foe && minds[it].duty !is Duty.Patrol }.flatMap { minds[it].route }
             val same = world.foes.filter { it !== foe && minds[it].duty == duty }.map { minds[it].route }
             mind.duty = duty
             // An order in the middle of a fight never fails. Without room he goes as close to the place as he can.
-            mind.route = duty.route(id, foe.pos, stops, world.size, cover, taken, same) ?: stops
+            mind.route = duty.route(id, foe.pos, stops, world.size, cover, taken, if (named) emptyList() else same) ?: stops
             mind.facing = when (duty) {
                 is Duty.Post -> duty.facing
                 is Duty.Fire, is Duty.Work, is Duty.Chat -> headingOf(stops.single() - mind.route.single())
@@ -263,5 +265,5 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
     }
 }
 
-/** Relieves men in a world that runs already. */
-internal fun World.assign(roster: Roster) = roster.give(this, Minds.own(this))
+/** Relieves men in a world that runs already, as a mission does when it gives them new orders. A post or a bed is exactly where it says. */
+fun World.assign(roster: Roster) = roster.give(this, Minds.own(this), exact = true)

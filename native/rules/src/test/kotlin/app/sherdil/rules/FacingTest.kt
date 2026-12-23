@@ -3,6 +3,7 @@ package app.sherdil.rules
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class FacingTest {
     private val north = 0.0
@@ -126,6 +127,97 @@ class FacingTest {
         assertEquals(5, soldier.aim.target)
         assertEquals(toward(world.foe(6)!!.pos), world.step(hold), 1e-12, "The wait is over and he takes the man in view")
         assertEquals(null, soldier.aim.tappedAt)
+    }
+
+    /** His magazine is empty, and he aims at the man in the east without a tap. A nearer man comes from the south. */
+    private fun reloading() = world().apply {
+        step(Input(holdFire = true))
+        foes += Foe(6, FoeKind.BANDOOKCHI, Vec2(30.0, 42.0), 1e9, Routine.Stand)
+        foes[0].hp = 1e9
+        soldier.gun!!.rounds = 0
+        step(Input(mx = -0.5, reload = true))
+        assertEquals(5L to true, soldier.aim.target to (soldier.action is Action.Reload))
+    }
+
+    @Test
+    fun `Aim · he watches his man while he reloads and backs away`() {
+        var seen = 0.0
+        val watched = Rules.BASE.with(Stage.SENSES) { seen = it.soldier.heading }
+        val world = reloading()
+        val soldier = world.soldier
+        val man = world.foe(5)!!
+        var ticks = 0
+        while (soldier.action != null) {
+            assertTrue(ticks++ < 100)
+            val before = man.pos
+            val from = soldier.pos
+            man.pos = Vec2(50.0, 30.0 + ticks * 0.05)
+            watched.step(world, Input(mx = -0.5))
+            assertEquals(headingOf(before - from), seen, 1e-12, "What a foe sees on tick $ticks")
+            assertEquals(headingOf(man.pos - soldier.pos), soldier.heading, 1e-12)
+            assertEquals(0, world.events.count { it is Event.Shot })
+        }
+        assertEquals(71, ticks)
+        assertTrue(soldier.pos.x < 26.0)
+
+        val turned = world.step(Input(mx = -0.5))
+        assertEquals(headingOf(world.foe(6)!!.pos - soldier.pos), turned, 1e-12, "Then the nearer man comes first")
+        assertEquals(6L to null, soldier.aim.target to soldier.aim.tappedAt)
+        assertEquals(listOf(11), (2..11).filter { world.step(); world.events.any { it is Event.Shot } }, "and he settles in full")
+    }
+
+    @Test
+    fun `Aim · a man who hides from a reload is watched where he was last seen`() {
+        for (tapped in listOf(false, true)) {
+            val world = reloading()
+            val soldier = world.soldier
+            val man = world.foe(5)!!
+            if (tapped) world.step(Input(tap = 5)) else world.step()
+            val last = man.pos
+            val wall = world.addCover(CoverKind.BRICK_WALL, Shape.Box(40.0, 20.0, 1.0, 20.0))
+            repeat(65) { tick ->
+                man.pos = Vec2(50.0, 30.0 - tick * 0.1)
+                assertEquals(headingOf(last - soldier.pos), world.step(Input(mx = -0.3)), 1e-12, "Tapped $tapped, hidden for ${tick + 1} ticks")
+            }
+            world.removeCover(wall)
+            assertEquals(headingOf(man.pos - soldier.pos), world.step(), 1e-12, "Seen again")
+        }
+    }
+
+    @Test
+    fun `Aim · a reload watches nobody who is dead, gone, a prisoner or was never his man`() {
+        val losses = listOf<(World) -> Unit>({ it.foes[0].hp = 0.0 }, { it.foes[0].surrendered = true }, { it.foes.removeAt(0) })
+        for (lose in losses) {
+            val world = reloading()
+            lose(world)
+            assertEquals(west, world.step(Input(mx = -0.5)), 1e-12)
+            assertEquals(null, world.soldier.aim.watched)
+            assertTrue(world.soldier.action is Action.Reload)
+        }
+        val gaveUp = reloading()
+        gaveUp.step()
+        assertTrue(cancelReload(gaveUp))
+        assertEquals(headingOf(gaveUp.foe(6)!!.pos - gaveUp.soldier.pos), gaveUp.step(), 1e-12, "A reload he gives up ends it too")
+
+        val alone = world(foe = Vec2(50.0, 55.0)).apply { foes[0].surrendered = true }
+        alone.soldier.gun!!.rounds = 0
+        repeat(3) { assertEquals(west, alone.step(Input(mx = -0.5, reload = true)), 1e-12) }
+    }
+
+    @Test
+    fun `Aim · nobody sees him watch a man who has just died`() {
+        for (tap in listOf(null, 6L)) {
+            val world = reloading()
+            world.step()
+            assertEquals(5, world.soldier.aim.watched)
+            world.step(Input(tap = tap))
+            val man = world.foe(tap ?: 5)!!.also { it.hp = 1.0 }
+            shootAt(world, world.soldier, Weapon.INSAS, man, chance = 1.0)
+            assertEquals(0.0, man.hp)
+            var seen = 0.0
+            Rules.BASE.with(Stage.SENSES) { seen = it.soldier.heading }.step(world, Input(mx = -0.5))
+            assertEquals(west, seen, 1e-12, "Tapped $tap")
+        }
     }
 
     @Test
