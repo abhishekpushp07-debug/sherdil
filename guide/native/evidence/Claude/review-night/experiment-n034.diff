@@ -1,0 +1,58 @@
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
+index bf797838b..24d55f6ed 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
+@@ -509,3 +509,6 @@ fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world
+     for (foe in active.sortedBy { fighting.turn(world, it) }) fight(world, fighting, foe)
+     fighting.search(world)
+ }
++
++/** Experiment, as on the branch of N023. */
++fun prepareFight(world: World) = Fighting.attach(world).refresh(world)
+diff --git a/native/checkpoint-adapter/build.gradle.kts b/native/checkpoint-adapter/build.gradle.kts
+index 9a5fa1524..577665676 100644
+--- a/native/checkpoint-adapter/build.gradle.kts
++++ b/native/checkpoint-adapter/build.gradle.kts
+@@ -13,6 +13,7 @@ dependencies {
+     testImplementation(kotlin("test"))
+     testImplementation(testFixtures("app.sherdil:save:0.1.0"))
+     testImplementation("app.sherdil.firstnight:n039:0.1.0")
++    testImplementation("app.sherdil.firstnight:n044:0.1.0")
+ }
+ 
+ kotlin {
+@@ -29,5 +30,6 @@ java {
+ 
+ tasks.test {
+     useJUnitPlatform()
++    environment("SMALL", "/tmp/claude-0/s/390875254752/scratchpad/night/small")
+     testLogging.events("passed", "failed", "skipped")
+ }
+diff --git a/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt b/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt
+index 909b779ef..886aa8df8 100644
+--- a/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt
++++ b/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt
+@@ -118,6 +118,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
+     fun offer(difficulty: Difficulty): Found = if (difficulty == Difficulty.SHERDIL) Found.Nothing else open()
+ 
+     /** The newest save that is whole. */
++    @Synchronized
+     fun open(): Found {
+         val silent = LinkedHashMap<String, IOException>()
+         var first: Reading? = null
+@@ -142,6 +143,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
+     }
+ 
+     /** At every moment the old save or the new one is whole on the disk, under a name that open() looks at. */
++    @Synchronized
+     fun save(capture: Capture): Saved = try {
+         val (there, silent) = lookAtAll()
+         if (there.values.any { it is Reading.TooNew }) Saved.BlockedByNewer
+@@ -210,6 +212,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
+      * Give it the silent files that the player was asked about, from CouldNotRead or Failed. They are kept aside too when they
+      * do not answer in two looks. When any other file does not answer, it may be the good one, so nothing at all is moved.
+      */
++    @Synchronized
+     fun clearTheWay(silent: Set<String> = emptySet()): Saved = try {
+         val once = lookAtAll()
+         val (there, still) = if (once.second.isEmpty()) once else lookAtAll()
