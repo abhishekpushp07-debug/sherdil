@@ -15,19 +15,18 @@ private fun Soldier.wants(item: Item): Boolean {
 }
 
 /**
- * A test player who runs to the nearest thing he can use, takes it and goes on.
- * He draws the gun he finds for his second long place.
+ * A test player who runs to the nearest thing he can use, takes it in reach and goes on. He names it himself, because the
+ * button offers the nearest thing, wanted or not. He leaves rounds that he will walk over, and draws the gun he finds for his
+ * second long place.
  */
 val lootPilot: Pilot = { world ->
     val soldier = world.soldier
-    val taken = offeredItem(world)?.takeIf { world.lastControls.take == null && soldier.wants(it) }
-    // He keeps going to what he takes, because a turn away at the edge of his reach would lose it.
-    val goal = taken ?: world.items.filter(soldier::wants).minByOrNull { distance(it.pos, soldier.pos) }
+    val goal = world.items.filter(soldier::wants).minByOrNull { distance(it.pos, soldier.pos) }
     val way = goal?.let { it.pos - soldier.pos } ?: Vec2(0.0, 0.0)
     Input(
         mx = if (way.length > 0.0) way.x / way.length else 0.0,
         my = if (way.length > 0.0) way.y / way.length else 0.0,
-        take = taken?.id,
+        take = goal?.id.takeIf { goal != null && world.lastControls.take == null && soldier.near(goal, REACH) && !soldier.takesByWalking(goal) },
         swap = Slot.LONG1.takeIf { soldier[it] != null && soldier.hand != it && soldier.action == null },
     )
 }

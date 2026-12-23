@@ -2,16 +2,7 @@ package app.sherdil.ai.senses
 
 import app.sherdil.rules.Action
 import app.sherdil.rules.Event
-import app.sherdil.rules.Gait
-import app.sherdil.rules.Stance
-import app.sherdil.rules.Steps
-import app.sherdil.rules.Surface
 import app.sherdil.rules.World
-import app.sherdil.rules.loudness
-
-/** Metres that a footstep carries. */
-fun stepRadius(stance: Stance, gait: Gait, surface: Surface) =
-    if (gait == Gait.STILL) 0.0 else Steps.noise(stance, gait) * surface.loudness
 
 /** Everything loud except steps and shots, with the metres it carries. A shot carries as far as its weapon says. */
 enum class Sound(val radius: Double) {

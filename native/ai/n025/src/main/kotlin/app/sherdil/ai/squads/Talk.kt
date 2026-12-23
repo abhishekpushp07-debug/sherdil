@@ -177,13 +177,15 @@ private class Talk(private val world: World, private val squads: Squads) {
         // A sound is too vague to count here. A glimpse counts only once it has alarmed him, or a warning would be lost on him.
         val saw = sense.lastSeenTick.takeIf { sense.aware >= Notice.ALERT.aware } ?: -1
         if (saw >= contact.seen || !contact.beats(member.contact)) return false
+        val before = member.contact
         member.contact = contact
         squad.learn(contact)
         if (member.voice == Voice.QUIET) member.voice = Voice.TOLD
-        // His mind goes to the newest place in his senses, so the news goes where a sound would, unless he heard a better one.
-        // At his routine he is done with whatever he heard.
-        val sound = sense.heard.takeIf { Minds.of(world)[foe].state != State.Routine }
-        if (sound == null || contact.beats(sound.tick, sound.blur)) sense.heard = Heard(contact.place, contact.seen, SquadTable.SHOUT_METRES, contact.blur)
+        // His mind goes to the newest place he heard of, so the words go where a sound would, unless he heard a better one himself.
+        // At his routine he is done with whatever he heard, and older words do not count either.
+        val sound = sense.heard.takeIf { Minds.of(world)[foe].state != State.Routine && it?.at != before?.place }
+        // He hears them now, though they are about an earlier moment. The contact keeps that one.
+        if (sound == null || contact.beats(sound.tick, sound.blur)) sense.heard = Heard(contact.place, world.tick, SquadTable.SHOUT_METRES, contact.blur)
         raise(world, foe, Notice.ALERT, contact.place)
         world.events += Told(contact, sender, foe.id, squad.id, world.tick)
         return true

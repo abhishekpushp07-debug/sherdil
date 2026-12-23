@@ -151,6 +151,9 @@ class Fighting private constructor() : Part {
     private val guns = sortedMapOf<Long, Gun>()
     /** Ticks left of a reload that someone has begun. Whatever interrupts him, he still has to do the rest. */
     private val reloads = sortedMapOf<Long, Int>()
+
+    /** Those whose gun was taken. They do not fight until they get one again. */
+    private val unarmed = sortedSetOf<Long>()
     private val requests = ArrayDeque<Request>()
     private val seeker = PathSearch()
 
@@ -167,6 +170,24 @@ class Fighting private constructor() : Part {
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
 
     internal fun gunOf(world: World, foe: Foe) = guns.getOrPut(foe.id) { world.newGun(foe.kind.weapon) }
+
+    internal fun isArmed(foe: Foe) = foe.id !in unarmed
+
+    internal fun disarm(world: World, foe: Foe): Gun? {
+        if (!isArmed(foe)) return null
+        val gun = gunOf(world, foe)
+        guns -= foe.id
+        reloads -= foe.id
+        unarmed += foe.id
+        standDown(foe)
+        return gun
+    }
+
+    internal fun arm(foe: Foe, gun: Gun) {
+        check(!isArmed(foe)) { "Foe ${foe.id} still has a gun" }
+        guns[foe.id] = gun
+        unarmed -= foe.id
+    }
 
     /** One tick of changing his magazine. True once the gun is full. */
     internal fun reload(world: World, foe: Foe, gun: Gun): Boolean {
@@ -186,11 +207,11 @@ class Fighting private constructor() : Part {
     /** His fight is over, so his body and his place are free again. */
     internal fun standDown(foe: Foe) {
         val fighter = fighters[foe.id] ?: return
+        fighter.busy = false
         if (fighter.plan == null) return
         fighter.plan = null
         fighter.spot = null
         fighter.blind = false
-        fighter.busy = false
         forget(foe)
         foe.posture = Posture.OPEN
         foe.aiming = false
@@ -299,10 +320,21 @@ class Fighting private constructor() : Part {
         return budget - left
     }
 
-    /** Everyone else gives back whatever he holds: the dead, those who gave up or are out of the fight, and those who are far away. */
-    internal fun keepOnly(world: World, active: Set<Long>) {
+    /**
+     * Everyone else gives back whatever he holds: the dead, those who gave up or are out of the fight, and those who are far away.
+     * Those who [leave] keep only their way, and whom they avoid on it.
+     */
+    internal fun keepOnly(world: World, active: Set<Long>, leave: Set<Long> = emptySet()) {
         for (id in fighters.keys.filter { it !in active }) {
             world.foe(id)?.let(::standDown)
+            if (id in leave) {
+                val old = checkNotNull(fighters[id])
+                fighters[id] = Fighter().also {
+                    it.route = old.route
+                    it.avoid = old.avoid
+                }
+                continue
+            }
             fighters -= id
             withdraw(id)
         }
@@ -315,6 +347,7 @@ class Fighting private constructor() : Part {
         for ((id, fighter) in fighters) it.fighters[id] = fighter.copy()
         for ((id, gun) in guns) it.guns[id] = gun.copy()
         it.reloads.putAll(reloads)
+        it.unarmed += unarmed
         for (request in requests) it.requests += request.copy()
     }
 
@@ -336,6 +369,7 @@ class Fighting private constructor() : Part {
             add(id)
             add(left)
         }
+        addAll(unarmed) { add(it) }
         addAll(requests) { it.digest(this) }
         add(owed)
     }
@@ -355,14 +389,24 @@ class Fighting private constructor() : Part {
 /** What this foe does in the fight, for a squad that tells him where to go. A picture or a log looks through [Fighting.of]. */
 fun fighterOf(world: World, foe: Foe): Fighter = Fighting.attach(world)[foe]
 
+/**
+ * Takes this foe's gun as he left it, with the rounds that are in it, to lay it on the ground for example. Null if it was
+ * taken before. Without a gun he does not fight, whatever else he does.
+ */
+fun takeGun(world: World, foe: Foe): Gun? = Fighting.attach(world).disarm(world, foe)
+
+/** Gives a gun to a foe whose own was taken. */
+fun giveGun(world: World, foe: Foe, gun: Gun) = Fighting.attach(world).arm(foe, gun)
+
 /** Adds the fight, with the senses and the minds under it. */
 fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world ->
     val fighting = Fighting.attach(world)
     fighting.refresh(world)
     val senses = Senses.of(world)
     val minds = Minds.of(world)
-    val active = world.foes.filter { it.hostile && !senses[it].far && !minds[it].out }.sortedBy { it.id }
-    fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id })
+    val active = world.foes.filter { it.hostile && !senses[it].far && !minds[it].out && fighting.isArmed(it) }.sortedBy { it.id }
+    val leave = world.foes.filter { it.hostile && minds[it].out }
+    fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id }, leave.mapTo(hashSetOf()) { it.id })
     for (foe in active) fight(world, fighting, foe)
     fighting.search(world)
 }

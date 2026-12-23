@@ -158,7 +158,12 @@ class RaisedTest {
         val hill = Zone(Shape.Box(19.9, 40.0, 0.2, 20.0), Surface.GROUND, 3.0)
         fun sees(zones: List<Zone>, roof: Double) = field(Vec2(20.0, 50.0), Vec2(21.3, 50.0), zones = zones).let {
             it.soldier.raised = roof
-            lineOfSight(it, it.soldier, it.foes[0]) to lineOfSight(it, it.foes[0], it.soldier)
+            fun open(from: Body, to: Body): Boolean {
+                val clear = lineOfSight(it, from, to)
+                assertEquals(clear, !bulletPath(it, from, to, penetration = 0).blocked, "A round goes where he sees")
+                return clear
+            }
+            open(it.soldier, it.foes[0]) to open(it.foes[0], it.soldier)
         }
         assertEquals(true to true, sees(listOf(hill, bank), roof = 0.0))
         assertEquals(true to true, sees(listOf(bank), roof = 3.0))
@@ -169,7 +174,9 @@ class RaisedTest {
     fun `Raised · only what rises a metre above his feet is cover`() {
         val high = CoverKind.STONE_WALL_HIGH to lowWall.second
         for ((wall, roof, covers) in listOf(
-            Triple(lowWall, 0.0, true), Triple(lowWall, 0.1, false), Triple(high, 1.2, true), Triple(high, 1.3, false),
+            Triple(lowWall, 0.0, true), Triple(lowWall, 0.01, false), Triple(high, 1.2, true), Triple(high, 1.3, false),
+            // Three floors of 0.7, 0.7 and 0.6 m add up to a hair over 2 m.
+            Triple(CoverKind.HUT_WALL to lowWall.second, Math.nextUp(2.0), true),
         )) {
             val world = field(Vec2(50.0, 50.0), Vec2(80.0, 50.0), wall)
             assertEquals(covers, coverInReach(world, world.soldier.pos, roof) != null, "${wall.first} from $roof m")
@@ -191,15 +198,21 @@ class RaisedTest {
         assertTrue(Event.LeftCover in lifted.events)
         assertTrue(hitChance(lifted, lifted.foes[0], lifted.soldier, Weapon.INSAS) > 0.0)
 
-        // On a floor of 1 m he walks from a high wall to a low one that joins it.
-        val floor = field(
-            Vec2(50.0, 49.0), Vec2(80.0, 60.0), CoverKind.STONE_WALL_HIGH to Shape.Box(50.5, 45.0, 0.4, 5.0), CoverKind.STONE_WALL_LOW to Shape.Box(50.5, 50.0, 0.4, 10.0),
-        )
-        floor.soldier.raised = 1.0
-        floor.play(5, Input(aad = true))
-        assertEquals(10L, floor.soldier.shelter?.cover)
-        floor.play(120, Input(aad = true, my = 0.5))
-        assertNull(floor.soldier.shelter)
+        // On a floor of 1 m he walks from a high wall to a low one that joins it or stands a little apart.
+        for (gap in listOf(0.0, 0.1)) {
+            val floor = field(
+                Vec2(50.0, 49.0), Vec2(80.0, 60.0),
+                CoverKind.STONE_WALL_HIGH to Shape.Box(50.5, 45.0, 0.4, 5.0), CoverKind.STONE_WALL_LOW to Shape.Box(50.5, 50.0 + gap, 0.4, 10.0),
+            )
+            floor.soldier.raised = 1.0
+            floor.play(5, Input(aad = true))
+            assertEquals(10L, floor.soldier.shelter?.cover)
+            repeat(120) {
+                floor.play(1, Input(aad = true, my = 0.5))
+                assertNotEquals(11L, floor.soldier.shelter?.cover, "tick ${floor.tick}, not even for one tick")
+            }
+            assertNull(floor.soldier.shelter)
+        }
     }
 
     @Test
@@ -218,11 +231,14 @@ class RaisedTest {
     }
 
     @Test
-    fun `Raised · the hiding bot knows that a man on a roof looks over a low wall`() {
-        val world = field(Vec2(50.0, 50.0), Vec2(60.0, 50.0), CoverKind.STONE_WALL_LOW to Shape.Box(51.0, 45.0, 0.3, 10.0))
-        world.foes[0].raised = 3.0
-        repeat(400) { Rules.BASE.step(world, hider(world)) }
-        assertFalse(world.soldier.stance == Stance.CROUCH && canSee(world, world.foes[0], world.soldier))
+    fun `Raised · the hiding bot knows that a low wall hides nobody from a roof or on one`() {
+        for ((roof, foeRoof) in listOf(0.0 to 3.0, 2.0 to 0.0)) {
+            val world = field(Vec2(50.0, 50.0), Vec2(60.0, 50.0), CoverKind.STONE_WALL_LOW to Shape.Box(51.0, 45.0, 0.3, 10.0))
+            world.soldier.raised = roof
+            world.foes[0].raised = foeRoof
+            repeat(400) { Rules.BASE.step(world, hider(world)) }
+            assertFalse(world.soldier.stance == Stance.CROUCH && canSee(world, world.foes[0], world.soldier), "he at $roof m, the foe at $foeRoof m")
+        }
     }
 
     @Test

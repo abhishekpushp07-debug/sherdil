@@ -3,6 +3,7 @@ package app.sherdil.ai.n027
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.minds.walkRoutine
 import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.pressure.Pressure
 import app.sherdil.ai.senses.Heard
@@ -19,7 +20,6 @@ import app.sherdil.ai.squads.Squads
 import app.sherdil.ai.squads.Told
 import app.sherdil.ai.squads.fairEntry
 import app.sherdil.ai.squads.fairPoint
-import app.sherdil.ai.squads.world
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
@@ -496,6 +496,7 @@ class DirectorTest {
         for ((id, row) in Design.rows("difficulty")) {
             val level = Difficulty.valueOf(id.uppercase())
             assertEquals("eases off" in row.get("note").asString, level.row.eases, "$level against the note in the table")
+            assertEquals(row.get("numbers").asDouble, level.row.numbers, "$level against the numbers in the table")
         }
 
         // Afterwards only the memory of the ease tells the two worlds apart.
@@ -510,6 +511,9 @@ class DirectorTest {
         assertNotEquals(eased.fingerprint(), rested.fingerprint(), "A copy remembers the ease")
     }
 
+    /** Men who fight but never shoot, so that only the test decides what hurts the soldier. */
+    private fun Rules.withPeacefulMinds() = withMinds().direct(::walkRoutine)
+
     @Test
     fun `Director · the step feeds the director`() {
         val world = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
@@ -521,7 +525,7 @@ class DirectorTest {
                 it.soldier.hp -= harm
                 it.events += hit(it.soldier.id, harm)
             }
-        }.withDirector()
+        }.withPeacefulMinds()
         fun play(seconds: Int) = repeat(seconds * 30) { rules.step(world, Input(holdFire = true)) }
 
         play(3)
@@ -869,7 +873,8 @@ class DirectorTest {
         val world = Scenario(
             "shout", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0), foes = listOf(scout, near, beyond),
             cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(100.0, 270.0, 200.0, 1.0))),
-        ).world(seed = 7, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3)))))
+            setups = listOf(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3))))),
+        ).world(seed = 7)
         fun man(id: Long) = checkNotNull(world.foe(id))
         var told = emptyList<Long>()
         while (told.isEmpty()) {
@@ -911,7 +916,7 @@ class DirectorTest {
         val world = field()
         world.threaten(Threat.FIGHTING, 3)
         world.threaten(Threat.OUT, 2)
-        val rules = Rules.BASE.withDirector()
+        val rules = Rules.BASE.withPeacefulMinds()
         val samples = (0 until 90).mapNotNull {
             rules.step(world, Input(holdFire = true))
             if (it == 60) world.soldier.hp = 40.0
