@@ -346,6 +346,29 @@ class HandsAdverseTest {
         assertEquals(emptyList(), prints.groupBy({ it.second }, { it.first }).values.filter { it.size > 1 })
     }
 
+    @Test
+    fun `Conservation · a smaller pack that lets the last rounds fall ends the reload that wanted them`() {
+        val world = field()
+        val launcher = world.hold(Slot.LONG0, Weapon.ROCKET, 0)
+        world.soldier.pack = 3
+        for (calibre in Calibre.entries) world.reserveAt(calibre, 0)
+        world.reserveAt(Calibre.MM84, 2)
+        world.reserveAt(Calibre.MM762, 150)
+        world.reserveAt(Calibre.MM556, 150)
+        val total = world.rounds()
+        val small = world.addItem("pack1", world.soldier.pos)
+        world.play(1, Input(reload = true))
+        world.play(1, Input(take = small))
+        assertEquals(0, world.soldier.ammo[Calibre.MM84])
+        assertEquals(total, world.rounds())
+        val problem = world.illegalHands()
+        val events = world.play(reloadTicks(Weapon.ROCKET))
+        assertEquals(0, launcher.rounds)
+        assertEquals(total, world.rounds())
+        assertTrue(events.none { it is Event.ReloadDone }, "A finished reload that loaded nothing")
+        assertNull(problem)
+    }
+
     // Rounds and reloads
 
     @Test
