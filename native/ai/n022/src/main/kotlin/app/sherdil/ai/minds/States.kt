@@ -78,7 +78,7 @@ private const val MOST_WARY = 30.0
 
 /** He fights on for a second without seeing his man, then presses him where he saw him last for six. */
 private const val UNSEEN_TICKS = 1 * TICKS_PER_SECOND
-private const val LOST_TICKS = 6 * TICKS_PER_SECOND
+internal const val LOST_TICKS = 6 * TICKS_PER_SECOND
 
 /**
  * One tick of thought. News is something he saw or heard since his last tick. A missed noise reached him while he was

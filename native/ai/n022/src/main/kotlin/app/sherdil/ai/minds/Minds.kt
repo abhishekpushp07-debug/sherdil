@@ -104,6 +104,9 @@ class Mind {
     /** Ticks left of the wait he is in, or null when it has not begun. It moves only while he is near. */
     internal var ticksLeft: Int? = null
 
+    /** Ticks for which a man who lost the soldier still presses him. It means something only in [State.Lost]. */
+    val pressTicks get() = ticksLeft ?: LOST_TICKS
+
     /** He is where his state sends him, or as close as he can get. */
     internal var there = false
 

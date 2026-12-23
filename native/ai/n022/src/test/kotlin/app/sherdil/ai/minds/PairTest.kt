@@ -429,4 +429,17 @@ class PairTest {
             assertEquals(listOf<Long?>(2, 1), world.partners)
         }
     }
+
+    @Test
+    fun `Lost · how long he still presses the soldier can be read, and then he begins to search`() {
+        val world = field(Vec2(30.0, 30.0))
+        world.play()
+        world.mind().enter(State.Lost(Vec2(40.0, 30.0)))
+        for (left in 180 downTo 1) {
+            assertEquals(left, world.mind().pressTicks)
+            assertTrue(world.mind().state is State.Lost)
+            world.play()
+        }
+        assertTrue(world.mind().state is State.Alert)
+    }
 }
