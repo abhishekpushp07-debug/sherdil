@@ -145,6 +145,12 @@ internal class NightHud(
 
     fun refresh() = invalidate()
 
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        // A system overlay can take focus without pausing the activity.
+        if (!hasWindowFocus) cancelTouch()
+    }
+
     fun cancelTouch() {
         touches.clear()
         edges.clear()
@@ -677,6 +683,7 @@ internal class NightHud(
     private fun controlAt(x: Float, y: Float): Control? = buttons.controlAt(x, y, session)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!hasWindowFocus() && event.actionMasked != MotionEvent.ACTION_CANCEL) return true
         val index = event.actionIndex
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
