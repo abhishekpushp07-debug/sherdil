@@ -16,15 +16,15 @@ N027.14,proved,92bd9b0f,
 N027.15,proved,87913131,
 N027.16,proved,640b498c,
 N027.17,proved,3bb3808e,
-N027.18,built,30ef5e24,
+N027.18,built,8a16b8d3,
 N027.19,proved,42a920f9,
 N027.20,proved,27be1d64,
-N027.21,waits,210ee8f7,N034 stores the chosen level and the best wins in the profile
+N027.21,proved,f5de1c1a,
 N027.22,proved,72e9d90e,
 N027.23,proved,b7587f04,
 N027.24,proved,0446a2b1,
 N027.25,proved,3fcf6b1c,
-N027.26,waits,0e388ff5,N028 and N029 say whether a man hidden from the soldier is drawn; then the native camera
+N027.26,waits,0e388ff5,the native camera and its inspection fixture (N029) for the last look
 N027.27,proved,af7d3a13,
 N027.28,proved,0aaa7fe9,
 N027.29,proved,ae35ae20,

@@ -132,8 +132,8 @@ class Aim {
     /** The foe he keeps facing while a new magazine goes in, when he has no target. */
     var watched: Long? = null
 
-    /** Where the soldier last saw the one he chose or watches. */
-    var tappedAt: Vec2? = null
+    /** Where the soldier last saw the man he aims at or watches. */
+    var seenAt: Vec2? = null
 
     /** The next target or gun must settle from the beginning. */
     fun unsettle() {
@@ -150,7 +150,7 @@ class Aim {
         it.tapped = tapped
         it.tappedHiddenTicks = tappedHiddenTicks
         it.watched = watched
-        it.tappedAt = tappedAt
+        it.seenAt = seenAt
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -161,7 +161,7 @@ class Aim {
         addOptional(tapped) { add(it) }
         add(tappedHiddenTicks)
         addOptional(watched) { add(it) }
-        addOptional(tappedAt) { add(it) }
+        addOptional(seenAt) { add(it) }
     }
 }
 
@@ -450,7 +450,8 @@ interface Event {
 
     /** Raised is the height of the floor it comes from, above the ground there, as for a body. */
     data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double, val raised: Double = 0.0) : Event
-    data class Noise(val who: Long, val at: Vec2, val radius: Double, val raised: Double = 0.0) : Event
+    /** Height is how far above that floor it sounds. Most noises come from near the ground, and a shot from the gun. */
+    data class Noise(val who: Long, val at: Vec2, val radius: Double, val raised: Double = 0.0, val height: Double = 0.3) : Event
     /** A suppressor takes the flash away. */
     data class Shot(val who: Long, val weapon: Weapon, val from: Vec2, val to: Vec2, val target: Long, val flash: Boolean = true) : Event
 

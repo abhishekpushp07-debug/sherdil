@@ -38,6 +38,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /** A wall hides the entry from him, because nobody may appear before his eyes. */
 private val HIDDEN_ENTRY = PATROL.copy(cover = PATROL.cover + ScenarioCover(CoverKind.HUT_WALL, Shape.Box(0.0, 8.0, 14.0, 0.5), id = 3))
@@ -88,29 +89,37 @@ class PlaysOnTest {
     lateinit var folder: File
 
     @Test
-    fun `Onward · another process opens the save in the middle of a fight, a reload and a search, and plays 300 ticks as if nothing had happened`() {
+    fun `Onward · another process opens saves from the middle of a fight, one in a reload and one in a search, and plays 300 ticks as if nothing had happened`() {
         val game = Game(folder, Scene.FIGHT)
-        val world = crowd().world(seed = 2)
-        fun fighting() = world.foes.count { it.hp > 0.0 && Minds.of(world)[it].state is State.Combat }
-        fun reloading() = world.soldier.action is Action.Reload
-        val rng = Rng(5)
+        for ((what, wanted) in mapOf<String, (World) -> Boolean>("reload" to { it.reloading() }, "search" to { searching(it) })) {
+            // One run may never come to such a moment, and every change of the rules makes it another run.
+            val world = (1L..20L).firstNotNullOfOrNull { fightUntil(game, seed = it, wanted) } ?: fail("No save fell into a fight and a $what")
+            // Somebody for his first shot after the save.
+            for (side in listOf(-9.0, 9.0)) world.addFoe(FoeKind.BANDOOKCHI, world.soldier.pos + Vec2(side, 0.0))
+            assertEquals(Game.ROUNDS, world.lastControls.dropPack)
+            val lines = assertPlaysOn(game, Scene.FIGHT, world)
+            val shooters = lines.flatMap { it.substringAfter("shots [").removeSuffix("]").split(", ") }.toSet() - ""
+            assertTrue("${world.soldier.id}" in shooters && shooters.size > 5, "He or the enemies hardly shot after the $what: $shooters")
+        }
+    }
+
+    private fun World.reloading() = soldier.action is Action.Reload
+
+    /** Plays until ten men fight and it is the moment wanted, with the button that drops rounds held. Null when that takes too long. */
+    private fun fightUntil(game: Game, seed: Long, wanted: (World) -> Boolean): World? {
+        val world = crowd().world(seed)
+        val rng = Rng(seed)
         var way = Vec2(0.0, 0.0)
-        while (!(reloading() && searching(world) && fighting() >= 10)) {
-            assertTrue(world.tick < 6_000, "No save fell into a fight, a reload and a search. ${fighting()} men fight")
+        repeat(1_500) {
             if (world.tick % 90 == 0L) way = forward(rng.between(0.0, 2 * PI))
-            // Searches are short, so he reloads again and again until one falls into a reload.
-            if (!reloading()) {
+            if (!world.reloading()) {
                 world.soldier.gun!!.rounds = 5
                 world.soldier.ammo.add(Calibre.MM556, 60)
             }
-            game.rules.step(world, Input(mx = way.x, my = way.y, reload = !reloading(), dropPack = Game.ROUNDS.takeIf { reloading() }))
+            game.rules.step(world, Input(mx = way.x, my = way.y, reload = !world.reloading(), dropPack = Game.ROUNDS))
+            if (wanted(world) && world.foes.count { it.hp > 0.0 && Minds.of(world)[it].state is State.Combat } >= 10) return world
         }
-        // Somebody for his first shot after the save.
-        for (side in listOf(-9.0, 9.0)) world.addFoe(FoeKind.BANDOOKCHI, world.soldier.pos + Vec2(side, 0.0))
-        assertEquals(Game.ROUNDS, world.lastControls.dropPack)
-        val lines = assertPlaysOn(game, Scene.FIGHT, world)
-        val shooters = lines.flatMap { it.substringAfter("shots [").removeSuffix("]").split(", ") }.toSet() - ""
-        assertTrue("${world.soldier.id}" in shooters && shooters.size > 5, "He or the enemies hardly shot: $shooters")
+        return null
     }
 
     /** N025 sends the help, and N027 decides when it may come in. */

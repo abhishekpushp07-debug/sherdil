@@ -63,7 +63,7 @@ private fun followOrders(world: World) {
         // A bed or a talk may lie at that very place, so the place alone does not say that he keeps the post.
         if (!isPosted || mind.route.singleOrNull() != order) world.assign(Roster(listOf(Place(ORDER, order)), mapOf(foe.id to Duty.Post(ORDER, night.lookout(order)))))
         if (!isOnHisWay(world, foe, order)) continue
-        // This keeps his own mind from moving him in the next tick, so he moves once in each.
+        // N022 asks for this from everyone who moves a man himself, so his own mind leaves him alone in the next tick.
         mind.taken = true
         mind.pose = Pose.WALK
         foe.stance = Stance.STAND

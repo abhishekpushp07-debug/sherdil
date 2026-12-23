@@ -8,6 +8,13 @@ import app.sherdil.actors.hold.Recent
 import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.hold.hold
 import app.sherdil.actors.hold.pistol
+import app.sherdil.actors.rig.tools.at
+import app.sherdil.actors.rig.tools.block
+import app.sherdil.actors.rig.foot
+import app.sherdil.actors.rig.shin
+import app.sherdil.actors.rig.thigh
+import app.sherdil.actors.rig.bend
+import app.sherdil.actors.hold.prone
 import app.sherdil.actors.hold.pouch
 import app.sherdil.actors.hold.shoulder
 import app.sherdil.actors.hold.with
@@ -55,6 +62,23 @@ fun stand(crouch: Double = 0.0, hips: Double = 20.0): Pose = AT_EASE.copy().appl
     plantFoot(Side.LEFT, Frame(Vec3(-0.12, 0.0, -0.16 - 0.10 * crouch)))
     plantFoot(Side.RIGHT, Frame(Vec3(0.13, 0.10 * crouch, 0.14 + 0.12 * crouch), turnY(-40.0) * turnX(-45.0 * crouch)))
 }
+
+/**
+ * A man on his belly on ground that rises by so many degrees ahead of him, until N019 has a pose for it. His hips are 12 cm
+ * over the ground and his legs lie straight behind him, a little apart, with the toes out.
+ */
+fun lying(slope: Double = 0.0): Pose = AT_EASE.copy().apply {
+    this[Bone.PELVIS] = turnX(slope - 90.0)
+    pelvis = turnX(slope) * Vec3(0.0, 0.125, 0.45) - Bone.PELVIS.rest
+    for (side in Side.entries) {
+        bend(thigh(side), aside = 14.0, twist = -35.0)
+        bend(shin(side), flex = 3.0)
+        bend(foot(side), flex = -45.0, twist = -15.0)
+    }
+}
+
+/** How high a point is over that ground, in metres. */
+fun over(slope: Double, at: Vec3) = (turnX(-slope) * at).y
 
 /** Hips square to the model, turned either way, and tilted a little to each side as in a step. */
 val HIPS = listOf(-60.0, 0.0, 20.0, 60.0).map { stand(hips = it) } +
@@ -165,9 +189,9 @@ private fun sweep(name: String, weapon: Weapon, from: Double) {
 }
 
 /** The whole reload by the real rules, from the request to the hand back on the gun: first standing, then the same moments crouched. */
-private fun load(name: String, weapon: Weapon, from: Double, rounds: Int = 5, shown: List<Int>? = null) {
-    // With chosen ticks there is a man 8 metres ahead, so that he fires as soon as he can.
-    val foes = if (shown == null) emptyList() else range().foes.take(1).map { it.copy(pos = Vec2(30.0, 102.0)) }
+private fun load(name: String, weapon: Weapon, from: Double, rounds: Int = 5, shown: List<Int>? = null, stop: Int? = null) {
+    // With chosen ticks there is a man 8 metres ahead, so that he fires as soon as he can. A roll stops him before that.
+    val foes = if (shown == null || stop != null) emptyList() else range().foes.take(1).map { it.copy(pos = Vec2(30.0, 102.0)) }
     val world = range().copy(foes = foes).world(seed = 7, Options(autoReload = false))
     world.foes.forEach { it.hp = 1e6 }
     world.soldier.hand = Slot.entries.first { it.fits(weapon) }
@@ -178,7 +202,7 @@ private fun load(name: String, weapon: Weapon, from: Double, rounds: Int = 5, sh
     val drawn = shown ?: (0 until LOAD_FRAMES).map { 1 + it * (last - 1) / (LOAD_FRAMES - 1) }
     val cells = listOf(0.0, 1.0).associateWith { mutableListOf<Cell>() }
     for (tick in 1..drawn.last()) {
-        Rules.BASE.step(world, Input(reload = tick == 1))
+        Rules.BASE.step(world, Input(reload = tick == 1, roll = tick == stop, mx = if (tick == stop) 1.0 else 0.0))
         recent.observe(world)
         if (tick !in drawn) continue
         val fired = if (recent.sinceShot == 0L) ", shot" else ""
@@ -196,6 +220,37 @@ private fun load(name: String, weapon: Weapon, from: Double, rounds: Int = 5, sh
 }
 private const val LOAD_FRAMES = 12
 
+/**
+ * The first shot of a real exchange and the ticks after it. The white post stands where the muzzle was on the tick of the
+ * shot.
+ */
+private fun recoil(weapon: Weapon, after: List<Int>, from: Double, distance: Double, crouch: Double = 0.0): List<Cell> {
+    val foes = range().foes.take(1).map { it.copy(pos = Vec2(30.0, 102.0)) }
+    val world = range().copy(foes = foes).world(seed = 7, Options(autoReload = false))
+    world.foes.forEach { it.hp = 1e6 }
+    world.soldier.hand = Slot.entries.first { it.fits(weapon) }
+    world.soldier[world.soldier.hand] = world.newGun(weapon, weapon.burstRounds)
+    val recent = Recent(world.soldier.id)
+    do {
+        Rules.BASE.step(world, Input())
+        recent.observe(world)
+    } while (recent.sinceShot != 0L)
+    fun held() = hold(weapon, stand(crouch), crouch, 0.0, AHEAD, kick = recent.kick())
+    val muzzle = held().gun * SOCKETS.getValue(weapon).muzzle
+    val post = block(Vec3(muzzle.x + 0.12, muzzle.y, muzzle.z), Vec3(0.004, 0.5, 0.004), Vec3(1.0, 1.0, 1.0)).at(Frame(Vec3.ZERO))
+    var tick = 0
+    return after.map { wanted ->
+        while (tick < wanted) {
+            Rules.BASE.step(world, Input())
+            recent.observe(world)
+            tick++
+        }
+        val man = held()
+        val items = listOf(BODY.posed(man.pose), post) + blockGun(weapon, man.gun)
+        Cell("$weapon +$wanted" + if (recent.sinceShot == 0L) ", shot" else "", draw(items, Camera.around(Vec3(0.0, 1.42 - 0.42 * crouch, -0.3), from, distance), 330, 260))
+    }
+}
+
 private val LOOKS: Map<String, () -> Unit> = mapOf(
     "others" to {
         for (weapon in listOf(Weapon.ROCKET, Weapon.UBGL, Weapon.KHUKRI)) {
@@ -211,6 +266,10 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
     "pistol load" to { load("hold-load-pistol", Weapon.PISTOL, from = 320.0) },
     "shotgun load" to { load("hold-load-shotgun", Weapon.SHOTGUN, from = 320.0, rounds = 3) },
     "shell shot" to { load("hold-shell-shot", Weapon.SHOTGUN, from = 320.0, rounds = 0, shown = listOf(9, 12, 14, 16, 17, 18, 19, 20, 21, 24, 28, 34)) },
+    "shell stopped" to { load("hold-shell-stopped", Weapon.SHOTGUN, from = 320.0, rounds = 0, stop = 14, shown = (13..24).toList()) },
+    "belt start" to { load("hold-belt-start", Weapon.LMG, from = 320.0, stop = 999, shown = (2..24 step 2).toList()) },
+    "belt stopped" to { load("hold-belt-stopped", Weapon.LMG, from = 320.0, stop = 60, shown = listOf(59, 62, 64, 66, 67, 68, 69, 70, 71, 72, 73, 75)) },
+    "sniper shot" to { load("hold-sniper-shot", Weapon.SNIPER, from = 40.0, rounds = 0, shown = (42..53).toList()) },
     "sniper load" to { load("hold-load-sniper", Weapon.SNIPER, from = 40.0, rounds = 3) },
     "sniper left" to { load("hold-load-sniper-left", Weapon.SNIPER, from = 320.0, rounds = 3) },
     "belt load" to { load("hold-load-belt", Weapon.LMG, from = 320.0) },
@@ -272,6 +331,7 @@ fun hidden(eye: (Double) -> Vec3) = listOf(45.0, 90.0, 135.0, 180.0).joinToStrin
             println("M %-8s %3.0f° %s".format(weapon, pitch, Misses(weapon, shoulder(weapon, stand(), 0.0, pitch, AHEAD))))
         }
     },
+    "behind" to { sheet("hold-behind", 7, behind(Weapon.INSAS, listOf(1, 3, 5, 8, 20, 29, 31, 33, 36, 40, 45, 60, 71, 73, 75, 78, 86, 95, 110, 125, 140))) },
     "sweep" to { sweep("hold-sweep", Weapon.INSAS, from = 40.0) },
     // The support arm is seen from his left, on the gun that asks most of it.
     "elbow" to { sweep("hold-elbow", Weapon.SHOTGUN, from = 300.0) },
@@ -330,6 +390,41 @@ fun hidden(eye: (Double) -> Vec3) = listOf(45.0, 90.0, 135.0, 180.0).joinToStrin
             println("M %-8s crouch %.0f right %.1f mm %.0f°, left %.1f mm %.0f°, eye %.1f mm, nose %.0f° down and %.0f° aside, elbows %.0f° and %.0f°".format(weapon, crouch,
                 all.maxOf { it.rightMm }, all.maxOf { it.rightDegrees }, all.maxOf { it.leftMm }, all.maxOf { it.leftDegrees },
                 all.maxOf { it.eyeMm }, all.maxOf { it.faceDown }, all.maxOf { it.faceAside }, all.maxOf { it.rightElbow }, all.maxOf { it.leftElbow }))
+        }
+    },
+    "tracer" to {
+        val cells = listOf(Weapon.PISTOL, Weapon.AK, Weapon.SHOTGUN).flatMap { weapon ->
+            val shown = mutableListOf<Cell>()
+            // Every paused moment with a tracer in view, until there are three: the shot, the kick after it, and the next one.
+            exchange(weapon, crouch = 0.0) { moment ->
+                if (moment.tracers.isNotEmpty() && shown.size < 6) for ((view, camera) in listOf("side", "rear").zip(moment.crops(moment.tip))) {
+                    shown += Cell("$weapon $view, tick ${moment.tick}" + if (moment.shot != null) ", shot" else "", draw(moment.items(), camera, 480, 360))
+                }
+            }
+            shown
+        }
+        sheet("hold-tracer", 6, cells)
+    },
+    "recoil" to {
+        val guns = listOf(Weapon.PISTOL, Weapon.INSAS, Weapon.AK, Weapon.LMG, Weapon.SHOTGUN, Weapon.SNIPER)
+        sheet("hold-recoil", 6, guns.flatMap { recoil(it, listOf(0, 1, 2, 3, 6, 12), from = 270.0, distance = 1.25) })
+        sheet("hold-recoil-crouched", 6, guns.flatMap { recoil(it, listOf(0, 1, 2, 3, 6, 12), from = 300.0, distance = 1.25, crouch = 1.0) })
+    },
+    "prone" to {
+        val cells = listOf(-10.0, 0.0, 10.0).flatMap { slope ->
+            val hold = prone(Weapon.INSAS, lying(slope), 0.0)
+            val items = listOf(BODY.posed(hold.pose), block(Vec3(0.0, -0.05, 0.0), Vec3(1.6, 0.1, 3.4), Vec3(0.16, 0.15, 0.12)).at(Frame(Vec3.ZERO, turnX(slope)))) + blockGun(Weapon.INSAS, hold.gun)
+            val at = Vec3(0.0, 0.25, 0.1)
+            listOf(Camera.around(at, 90.0, 2.4), Camera.around(at, 270.0, 1.2), Camera.around(at + Vec3(0.0, 0.0, -0.3), 25.0, 1.1), Camera.around(at, 180.0, 1.4, above = 25.0)).map { Cell("slope %.0f°".format(slope), draw(items, it, 440, 330)) }
+        }
+        sheet("hold-prone", 4, cells)
+    },
+    "prone table" to {
+        for (weapon in SHOULDERED) for (slope in listOf(-10.0, 0.0, 10.0)) {
+            val hold = prone(weapon, lying(slope), 0.0)
+            val man = solve(hold.pose)
+            println("M %-8s slope %3.0f: palms %s %s, eye %.1f mm, nose %.0f° down %.0f° aside, muzzle %.2f, eye %.2f, elbows %.2f and %.2f m up".format(weapon, slope, hold.right, hold.left,
+                Misses(weapon, hold).eyeMm, Misses(weapon, hold).faceDown, Misses(weapon, hold).faceAside, over(slope, hold.gun * SOCKETS.getValue(weapon).muzzle), over(slope, man[Bone.HEAD] * AIMING_EYE), over(slope, man[Bone.FOREARM_R].at), over(slope, man[Bone.FOREARM_L].at)))
         }
     },
     "stand" to { turntable("hold-stand", Weapon.INSAS, shoulder(Weapon.INSAS, stand(), 0.0, 0.0, AHEAD)) },

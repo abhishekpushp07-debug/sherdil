@@ -49,9 +49,6 @@ private val OURS by lazy { SOLDIER.map { it.dyed() } }
 /** A dull charcoal that is no nation's and no faith's. Only the printed cloth is dyed, so hands, hair and boots keep their colours. */
 private val INTRUDER by lazy { listOf(BODY.dyed { surface, c -> if (surface == Surface.CAMOUFLAGE) Vec3(1.15, 1.0, 0.95) * (0.5 * grey(c) + 0.02) else c }) }
 
-/** Pale from head to foot, so that nobody takes a dead man for one who fights, even while he still stands. */
-private val DEAD by lazy { listOf(BODY.dyed { _, c -> Vec3(1.0, 1.0, 1.0) * (0.15 + grey(c)) }) }
-
 private fun grey(c: Vec3) = (c.x + c.y + c.z) / 3
 
 private val FLAME = block(Vec3(0.0, 0.0, -0.14), Vec3(0.09, 0.09, 0.28), Vec3(9.0, 6.0, 2.0))
@@ -65,6 +62,9 @@ class Man(val id: Long) {
     private val walker = Walker(id)
     private val recent = Recent(id)
 
+    /** The feet of the soldier that met the ground in the last tick. */
+    val landed get() = walker.contacts
+
     fun observe(world: World, cues: Cues) {
         recent.observe(world)
         if (id == world.soldier.id) walker.observe(world) else foe.observe(world, cues[id])
@@ -75,8 +75,7 @@ class Man(val id: Long) {
 
     fun items(body: Body): List<Item> = when (body) {
         is Foe -> foe.sample(1.0)!!.let { moment ->
-            val clothes = if (body.hp > 0) INTRUDER else DEAD
-            clothes.posed(moment.pose, moment.placement) + moment.gun?.let { armed(it.weapon, it.frame, null, up = true) }.orEmpty()
+            INTRUDER.posed(moment.pose, moment.placement) + moment.gun?.let { armed(it.weapon, it.frame, null, up = true) }.orEmpty()
         }
         is Soldier -> soldier(body)
     }
@@ -93,7 +92,7 @@ class Man(val id: Long) {
         )
         val hands = recent.hands(held.pouch)
         val man = if (hands == null) held else held.with(weapon, hands)
-        return OURS.posed(man.pose, placement) + armed(weapon, placement.frame * man.gun, hands, up = raised > 0)
+        return OURS.posed(man.pose, placement) + armed(weapon, placement.frame * man.gun, hands, up = raised > 0.9)
     }
 
     /** From 0 with the barrel down to 1 with his eye on the sights. */
@@ -103,7 +102,7 @@ class Man(val id: Long) {
         else -> 1.0
     }
 
-    /** A flash outlasts the shot, and by then the soldier may have lowered his gun. It shows only while the gun is [up]. */
+    /** A flash outlasts the shot, and by then the soldier may have lowered his gun or begun a new aim. It shows only while the gun is [up]. */
     private fun armed(weapon: Weapon, gun: Frame, hands: Handling?, up: Boolean): List<Item> {
         val muzzle = gun * SOCKETS.getValue(weapon).muzzle
         return blockGun(weapon, gun, hands) + if (up && recent.flashes.isNotEmpty()) listOf(FLAME.at(gun.copy(at = muzzle))) else emptyList()
