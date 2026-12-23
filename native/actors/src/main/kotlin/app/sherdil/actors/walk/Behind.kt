@@ -336,6 +336,7 @@ internal class Behind : Floor() {
                 plan = settle(plan, boot)
             }
             if (boot.landed && missed > HELD) plan = around(world.terrain, plan, boot)
+            if (boot.foot.planted && missed > HELD && boots.none { it !== boot && it.foot.planted }) plan = yields(plan, boot)
             missed
         }
         // A boot that he cannot hold any more goes, as long as the other one carries him.
@@ -353,6 +354,28 @@ internal class Behind : Floor() {
     }
 
     private var missed = 0.0
+
+    /** His hips give way by a little to or from the only boot that carries him, so that it can stay where it is. */
+    private fun yields(plan: Plan, boot: Boot): Plan {
+        val way = boot.foot.at - (plan.root + plan.drift)
+        if (way.length < 1e-6) return plan
+        val was = boot.foot
+        var best = plan
+        var least = missed
+        for (by in YIELDS) for (toward in listOf(by, -by)) if (least > HELD) {
+            boot.foot = was
+            val tried = settle(plan.copy(drift = plan.drift + way * (toward / way.length)), boot)
+            if (missed < least) {
+                least = missed
+                best = tried
+            }
+        }
+        boot.foot = best.foot(boot.side)
+        missed = least
+        driftX.at += best.drift.x - plan.drift.x
+        driftY.at += best.drift.y - plan.drift.y
+        return best
+    }
 
     /** When a boot can be held neither where it comes down nor on the way to his hips, he feels round that place for the best one. */
     private fun around(terrain: Terrain, plan: Plan, boot: Boot): Plan {
@@ -422,6 +445,7 @@ internal class Behind : Floor() {
         const val MOST_TURN = 0.5
         const val REACH_UP = 0.12
         val FEELS = listOf(0.03, 0.06, 0.09, 0.12, 0.16)
+        val YIELDS = listOf(0.005, 0.010, 0.015, 0.020)
         const val ROLL = 0.05
         const val ROLLS = 20
     }
