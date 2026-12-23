@@ -6,7 +6,11 @@ import app.sherdil.actors.rig.*
 import app.sherdil.actors.walk.Walker
 import app.sherdil.rules.DT
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Terrain
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.moment
+import app.sherdil.rules.resumeAt
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -23,12 +27,33 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var packed = false
     private var weaponFrame: Frame? = null
+    private var gait: World? = null
+
+    // Walker plants heels and toes separately, before it solves the knees and hips.
+    // Give only that read-only observer the visible incline. Reuse its small view of
+    // the current bodies and resume from the source clock, never step this world.
+    private fun onSnow(world: World): World {
+        val guard = if (player) null else world.foe(id)
+        var view = gait
+        if (view == null || view.soldier !== world.soldier || view.foes.firstOrNull() !== guard) {
+            val ground = world.terrain
+            val snow = object : Terrain {
+                override fun height(at: Vec2) = snowHeight(at.y)
+                override fun surface(at: Vec2) = ground.surface(at)
+            }
+            view = World(world.seed, world.size, world.soldier, world.nextId, listOfNotNull(guard), terrain = snow)
+            gait = view
+        }
+        view.resumeAt(world.moment)
+        return view
+    }
 
     fun observe(world: World) {
         packed = false
-        walker?.observe(world)
+        val snow = onSnow(world)
+        walker?.observe(snow)
         recent?.observe(world)
-        sentry?.observe(world)
+        sentry?.observe(snow)
     }
 
     /** The flash and the renderer share one solve, even when a frame covers several ticks. */
@@ -46,16 +71,17 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         }
         if (!player) {
             val moment = checkNotNull(sentry!!.sample(1.0))
-            val feet = moment.placement.feet
-            val shift = Vec3.UP * (snowHeight(feet.z) - feet.y)
             val gun = moment.gun?.frame
-            return pack(moment.pose, moment.placement.copy(feet = feet + shift), gun?.copy(at = gun.at + shift))
+            val roof = world.foe(id)?.raised ?: 0.0
+            if (roof == 0.0) return pack(moment.pose, moment.placement, gun)
+            val shift = Vec3.UP * roof
+            return pack(moment.pose, moment.placement.copy(feet = moment.placement.feet + shift), gun?.copy(at = gun.at + shift))
         }
         val body = world.soldier
         check(id == body.id)
         val moment = walker!!.sample(1.0)
-        val feet = moment.placement.feet
-        val place = moment.placement.copy(feet = feet.copy(y = snowHeight(feet.z) + body.raised))
+        val place = if (body.raised == 0.0) moment.placement else
+            moment.placement.copy(feet = moment.placement.feet + Vec3.UP * body.raised)
         val weapon = body.gun?.weapon ?: return pack(moment.pose, place, null)
         val history = recent!!
         val aim = history.aim()
