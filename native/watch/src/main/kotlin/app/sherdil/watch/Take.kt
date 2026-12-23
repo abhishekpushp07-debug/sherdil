@@ -1,19 +1,79 @@
 package app.sherdil.watch
 
+import app.sherdil.ai.minds.scenarios.camp
 import app.sherdil.ai.n026.tools.breakingScene
 import app.sherdil.ai.n026.tools.steadyPlayer
 import app.sherdil.ai.n027.withDirector
+import app.sherdil.firstnight.Attempt
+import app.sherdil.firstnight.NIGHT_RULES
+import app.sherdil.firstnight.chowki7
+import app.sherdil.rules.Difficulty
+import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Gun
 import app.sherdil.rules.Input
+import app.sherdil.rules.Options
+import app.sherdil.rules.Pilot
+import app.sherdil.rules.Player
+import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Size
+import app.sherdil.rules.Slot
+import app.sherdil.rules.Soldier
+import app.sherdil.rules.Surface
+import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 
-/** A run of the real game that plays the same way every time, and the place from which all of it can be seen. */
-class Take(val name: String, val seed: Long, val world: World, private val rules: Rules, val high: () -> High, private val pilot: (World) -> Input) {
-    fun step() = rules.step(world, pilot(world))
+/** A run of the real game that plays the same way every time. The high camera stands [side] degrees clockwise from north. */
+class Take(val name: String, val seed: Long, val world: World, val side: Double, val step: () -> Unit)
+
+private fun fight(name: String, seed: Long, world: World, side: Double, pilot: Pilot) =
+    Rules.BASE.withDirector().let { rules -> Take(name, seed, world, side) { rules.step(world, pilot(world)) } }
+
+private fun night(name: String, seed: Long, waits: Boolean): Take {
+    val attempt = Attempt(chowki7(), NIGHT_RULES, seed, Options(Difficulty.JAWAN))
+    val controls = nightPlayer(attempt, seed, waits).iterator()
+    return Take(name, seed, attempt.world, 80.0) { attempt.step(if (controls.hasNext()) controls.next() else Input()) }
 }
 
 val TAKES: Map<String, () -> Take> = mapOf(
     // One soldier behind sandbags against a squad of eight under their lamps.
-    "breaking" to { Take("breaking", 14, breakingScene().world(14), Rules.BASE.withDirector(), { High(Vec2(53.0, 41.0), 47.0, 80.0) }, steadyPlayer()) },
+    "breaking" to { fight("breaking", 14, breakingScene().world(14), 80.0, steadyPlayer()) },
+    "slope" to { fight("slope", 1, hillside(), 170.0, ::upAndDown) },
+    // Nobody knows of the soldier, and he keeps still.
+    "camp" to { fight("camp", 1, camp().world(1), 150.0) { Input(holdFire = true) } },
+    // Pehli Raat. One player holds his fire until they are within 25 metres, the other shoots as soon as he sees them.
+    "chowki7-waits" to { night("chowki7-waits", 1, waits = true) },
+    "chowki7-waits8" to { night("chowki7-waits8", 8, waits = true) },
+    "chowki7-varies" to { night("chowki7-varies", 1, waits = false) },
 )
+
+/** Snow that rises one metre in four toward the north between two level fields. The scenarios of the rules know only terraces. */
+private object Hill : Terrain {
+    override fun height(at: Vec2) = 0.25 * (50 - at.y).coerceIn(0.0, 30.0)
+    override fun surface(at: Vec2) = Surface.SNOW
+}
+
+/** The soldier on the slope, and far out of his sight two men who walk their beats, one up and down it and one along it. */
+private fun hillside() = World(
+    seed = 1, Size(140.0, 70.0), Soldier(0, Vec2(20.0, 54.0), Player.HP).also { it[Slot.LONG0] = Gun(3, Weapon.INSAS) }, nextId = 4, terrain = Hill,
+    foes = listOf(listOf(Vec2(105.0, 53.0), Vec2(105.0, 17.0)), listOf(Vec2(112.0, 35.0), Vec2(134.0, 35.0))).mapIndexed { i, beat ->
+        Foe(i + 1L, FoeKind.PEHREDAR, beat[0], FoeKind.PEHREDAR.hp, Routine.Patrol(beat))
+    },
+)
+
+/** Three seconds each: he walks up, stands, runs up, runs along the slope, runs down and walks down. */
+private fun upAndDown(world: World): Input {
+    val (east, south) = when (world.tick / 90) {
+        0L -> 0.0 to -0.4
+        1L -> 0.0 to 0.0
+        2L -> 0.0 to -0.9
+        3L -> 0.9 to 0.0
+        4L -> 0.0 to 0.9
+        5L -> 0.0 to 0.4
+        else -> 0.0 to 0.0
+    }
+    return Input(mx = east, my = south, holdFire = true)
+}

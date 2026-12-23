@@ -3,9 +3,9 @@ package app.sherdil.firstnight.loss
 import app.sherdil.ai.fight.Path
 import app.sherdil.ai.fight.findPath
 import app.sherdil.ai.fight.gridOf
-import app.sherdil.firstnight.NIGHT_RULES
 import app.sherdil.firstnight.ARMOURY
 import app.sherdil.firstnight.ChowkiId
+import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.SpotState
 import app.sherdil.rules.Input
@@ -17,8 +17,8 @@ import app.sherdil.rules.length
 import app.sherdil.rules.minus
 import app.sherdil.rules.times
 
-/** Every enemy rule there is: senses, minds, the fight, pressure, squads and the director. Morale is not joined to them yet. */
-internal val enemies = NIGHT_RULES
+/** The whole enemy, as in the real night. */
+internal val enemies = FirstNight.rules
 
 /** A player with a finger on the stick and nothing else: he changes the world only through his input. */
 internal class Player {

@@ -17,6 +17,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.forward
 import app.sherdil.rules.guard
 import app.sherdil.rules.minus
+import app.sherdil.rules.times
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -80,6 +81,34 @@ class BehindTest {
 
     @Test fun `Peek · over a low wall he rises and drops on boots that stay`() {
         for (long in listOf(2, 5, 12)) check("Over for $long", wall(CoverKind.SANDBAG_WALL, 40.0, 60.0)) { Input(aad = it <= 10 || it > 10 + long) }
+    }
+
+    @Test fun `Cover · he leaves it on boots that carry him and never spins in the air`() {
+        for (degrees in 0 until 360 step 45) for (push in listOf(0.5, 0.9)) for (leave in 14..19) {
+            val name = "Leaves at $leave to $degrees with $push"
+            val world = wall(CoverKind.SANDBAG_WALL, 40.0, 60.0)
+            val walker = Walker(world.soldier.id).also { it.observe(world) }
+            val way = app.sherdil.rules.forward(Math.toRadians(degrees.toDouble())) * push
+            var old: Double? = null
+            var aloft = 0
+            for (tick in 1..leave + 25) {
+                Rules.BASE.step(world, if (tick < leave) Input(aad = true) else Input(mx = way.x, my = way.y))
+                walker.observe(world)
+                for (part in 1..4) {
+                    val moment = walker.sample(part / 4.0)
+                    val at = "$name, tick $tick.$part"
+                    aloft = if (Side.entries.all { moment.loaded(it).isEmpty() }) aloft + 1 else 0
+                    // A runner may fly once he is up and away.
+                    if (tick >= leave && aloft > 1 && (push < 0.7 || tick < leave + 11)) all += "$at: no boot carries him"
+                    if (moment.miss > 0.012) all += "$at: a loaded boot misses its place by ${moment.miss} m"
+                    val hips = moment.placement.heading
+                    old?.let { if (abs(app.sherdil.rules.turn(it, hips)) > Math.toRadians(9.0)) all += "$at: his hips spin by ${Math.toDegrees(abs(app.sherdil.rules.turn(it, hips)))} m a quarter tick" }
+                    old = hips
+                    val low = figure(moment).joints.filterKeys { "TOE" in it.name || "HEEL" in it.name || "BALL" in it.name }.minOf { it.value.y }
+                    if (low < -0.012) all += "$at: a boot is under the ground at $low m"
+                }
+            }
+        }
     }
 
     private data class Edge(val name: String, val from: Double, val to: Double, val foe: Double)

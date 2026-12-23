@@ -11,7 +11,7 @@ class FilmTest {
             val alone = take()
             repeat(30) { alone.step() }
 
-            for (view in listOf(Shoulder(), Player(), Follow(1), take().high())) {
+            for (view in listOf(Shoulder(), Player(), Follow(0), Eyes(take().world.foes.first().id), high(take(), emptySet(), 0.9, 1.0))) {
                 val filmed = take()
                 var pictures = 0
                 film(filmed, view, from = 0.9, until = 1.0) { world, notes, picture ->
