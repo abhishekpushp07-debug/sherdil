@@ -86,7 +86,7 @@ private const val ASIDE = 10.0
 /** His hips keep this much room inside the bearings his arms can reach, in degrees. */
 private const val ROOM = 4.0
 
-/** A lowered gun goes at most so many degrees round to either side of him. */
+/** A lowered gun goes at most so many degrees round to either side of his chest. */
 private const val BEFORE = 30.0
 
 /** From so many degrees on a bearing is behind him. */
@@ -268,12 +268,14 @@ internal class Living(private val id: Long, seed: Long) {
         val sink = SINK_IN * lead * (1 - low) * (1 - flat) * firm
         // On his belly he cannot turn in the back, so what is left goes to his hips.
         val pivot = mix(over.coerceIn(-PIVOT, PIVOT) * lift * firm, bearing.coerceIn(-LYING_PIVOT, LYING_PIVOT), flat)
-        val legs = moment.moved(pivot, give, sink, firm)
+        // A walk that turns fast leaves his chest behind, farther than a spine can bend.
+        val legs = moment.moved(pivot, give, sink, firm).copy().also { it.wholeTrunk() }
         // A tilt turns his hips a little too, and the gun must not follow that.
         val round = short(Math.toDegrees(placement.heading) + legs.hips, point).turnedBack()
         val reach = round.coerceIn(range.least + ROOM / 2, range.most - ROOM / 2)
-        // A lowered gun stays before his body and only his eyes go farther round.
-        val carried = round.coerceIn(mix(-BEFORE, range.least + ROOM / 2, lift), mix(BEFORE, range.most - ROOM / 2, lift))
+        // A lowered gun stays before his chest and only his eyes go farther round.
+        val chest = legs.chestTurned
+        val carried = mix(chest + short(Math.toDegrees(placement.heading) + legs.hips + chest, point).let { it.coerceIn(-BEFORE, BEFORE) * it.ahead }, reach, lift)
         val up = pitch.at(fraction) + (jolt?.climb ?: 0.0)
         val free = loose.at(fraction)
         val breath = mix(habits.breath(tick - 1), habits.breath(tick), fraction)
@@ -298,7 +300,10 @@ private fun short(from: Double, to: Double) = Math.IEEEremainder(to - from, 360.
  * A place behind his back he looks for over neither shoulder. Without this he would throw his gun from one side to the other
  * in the moment in which the other way round becomes the shorter one.
  */
-private fun Double.turnedBack() = if (abs(this) <= BEHIND) this else this * (1 - smooth((abs(this) - BEHIND) / (180 - BEHIND)))
+private fun Double.turnedBack() = this * ahead
+
+/** 1 for a bearing before him, and down to 0 for one right behind his back. */
+private val Double.ahead get() = 1 - smooth(((abs(this) - BEHIND) / (180 - BEHIND)).coerceIn(0.0, 1.0))
 
 /**
  * The same feet under hips that are turned clockwise by so many degrees, sink and give way to a jolt. Every man stands in his own way, so
