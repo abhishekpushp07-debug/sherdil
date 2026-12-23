@@ -17,7 +17,6 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.Zone
 import app.sherdil.rules.distance
-import app.sherdil.rules.eyes
 import app.sherdil.rules.forward
 import app.sherdil.rules.length
 import app.sherdil.rules.lineOfSight
@@ -120,7 +119,7 @@ private fun timeSight(name: String, scenario: Scenario): Double {
         val start = System.nanoTime()
         Rules.BASE.step(world, input)
         val soldier = world.soldier
-        val seen = lookouts.count { lineOfSight(world, it.pos, it.eyes, soldier.pos, soldier.eyes) }
+        val seen = lookouts.count { lineOfSight(world, it, soldier) }
         if (step < 0) continue
         times[step] = System.nanoTime() - start
         clear += seen

@@ -209,6 +209,55 @@ class ProfileStoreTest {
         assertTrue(profiles.pays(claim))
     }
 
+    /** A disk on which the second file can no longer be written. */
+    private fun half() = ProfileStore(object : Files by disk(folder) {
+        override fun create(name: String) = if (name.startsWith("profile.copy")) throw IOException("The disk is full") else disk(folder).create(name)
+    })
+
+    @Test
+    fun `Izzat · a mission counts once for each attempt, and the value stays between 0 and 100`() {
+        assertEquals(100, profiles.open().izzat)
+        assertEquals(Counted(izzat = 80, emptySet()), profiles.countIzzat(5) { it - 20 })
+        assertEquals(80, profiles.countIzzat(5) { error("This attempt was counted already") }.izzat)
+        assertEquals(0, profiles.countIzzat(6) { it - 500 }.izzat)
+        assertEquals(100, profiles.countIzzat(7) { it + 500 }.izzat)
+        profiles.countIzzat(8) { it - 1 }
+
+        profiles.save(Profile(Language.HINDI))
+        assertEquals(99 to setOf<Long>(5, 6, 7, 8), profiles.open().run { izzat to counted })
+        File(folder, "profile.save").delete()
+        assertEquals(99, profiles.open().izzat)
+        File(folder, "profile.copy").delete()
+        assertEquals(100, profiles.open().izzat)
+    }
+
+    @Test
+    fun `Izzat · after a write that failed half way the value and the count still fit each other, and asking again finishes it`() {
+        for (lost in listOf(null, "profile.save", "profile.copy")) {
+            folder.listFiles()!!.forEach { it.delete() }
+            profiles.countIzzat(5) { it - 20 }
+            assertFailsWith<IOException> { half().countIzzat(6) { it - 30 } }
+            if (lost != null) File(folder, lost).delete()
+            val (izzat, counted) = profiles.open().run { izzat to counted }
+            assertEquals(if (6L in counted) 50 else 80, izzat, "Lost: $lost")
+            assertEquals(50, profiles.countIzzat(6) { it - 30 }.izzat, "Lost: $lost")
+        }
+    }
+
+    @Test
+    fun `Izzat · a result that a broken save left in one file is paid here too`() {
+        begun()
+        assertFailsWith<IOException> { half().claim(claim) }
+        assertEquals(Counted(izzat = 90, setOf(claim)), profiles.countIzzat(5) { it - 10 })
+        assertEquals(emptySet(), profiles.claim(claim))
+    }
+
+    @Test
+    fun `Izzat · a mission that is counted while the language is being saved is not lost`() {
+        whileSavingTheLanguage { it.countIzzat(5) { izzat -> izzat - 20 }.pay }
+        assertEquals(Triple(80, setOf(5L), Language.ENGLISH), profiles.open().run { Triple(izzat, counted, language) })
+    }
+
     /** Something else reaches the store while the language is being saved. Answers with what both have paid. */
     private fun whileSavingTheLanguage(other: (ProfileStore) -> Set<Claim>): List<Claim> {
         val reached = CountDownLatch(1)
