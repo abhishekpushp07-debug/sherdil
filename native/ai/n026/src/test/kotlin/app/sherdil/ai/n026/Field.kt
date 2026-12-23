@@ -45,4 +45,7 @@ fun World.alarm(man: Long) {
 /** He fights the soldier, or lost sight of him only a moment ago. */
 fun World.fights(man: Long) = Minds.of(this)[foe(man)!!].state.let { it is State.Combat || it is State.Lost }
 
+/** He knows that someone is here, even when he only heard him or has searched for him since. */
+fun World.alert(man: Long) = Minds.of(this)[foe(man)!!].state.let { it is State.Alert || fights(man) }
+
 fun World.squadOf(man: Long) = Squads.of(this)[foe(man)!!]!!.id
