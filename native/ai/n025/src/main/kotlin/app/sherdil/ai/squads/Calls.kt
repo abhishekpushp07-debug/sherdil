@@ -45,7 +45,7 @@ internal fun Squads.callForHelp(world: World) {
         val call = squad.call
         if (call == null) {
             // Only a fight brings the time nearer. Once it has come, a man who was busy then may still call while they search.
-            if (helpLeft > 0 && squad.state != Mood.CALM && !squad.called && squad.combatTicks >= SquadTable.CALL_TICKS) begin(world, squad, active)
+            if (helpLeft > 0 && !squad.called && squad.combatTicks >= SquadTable.CALL_TICKS) begin(world, squad, active)
             continue
         }
         val stage = when {
