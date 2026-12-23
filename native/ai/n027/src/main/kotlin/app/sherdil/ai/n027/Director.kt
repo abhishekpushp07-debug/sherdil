@@ -1,6 +1,6 @@
 package app.sherdil.ai.n027
 
-import app.sherdil.ai.fight.followPath
+import app.sherdil.ai.fight.followFarPath
 import app.sherdil.ai.minds.walkRoutine
 import app.sherdil.ai.n026.withMorale
 import app.sherdil.ai.squads.Squads
@@ -18,7 +18,7 @@ internal typealias Stroll = (World, Foe, Int) -> Unit
  * The whole enemy, with a director who decides when foes arrive and who thinks fully. A damage rule added after it
  * would run after the arrivals and could open a wall in front of them.
  */
-fun Rules.withDirector(): Rules = withMorale().direct { world, foe, ticks -> walkRoutine(world, foe, ticks, ::followPath) }
+fun Rules.withDirector(): Rules = withMorale().direct { world, foe, ticks -> walkRoutine(world, foe, ticks, ::followFarPath) }
 
 /** The director's own rules. Foes must have heard the tick's noises before he wakes them at its end. */
 internal fun Rules.direct(stroll: Stroll): Rules = this

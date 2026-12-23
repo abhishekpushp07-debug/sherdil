@@ -1,5 +1,6 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -25,6 +26,9 @@ object Near {
 private const val THREAT_METRES = 1e6
 private const val TARGET_METRES = 1e7
 
+/** A man who would become far would drop the call or the throw he has already begun, only because the player looked at someone else. */
+private const val TELLING_METRES = 2e7
+
 /**
  * Decides who thinks fully in this tick. It runs before senses, once the soldier has moved. Being far only spares
  * thought: the soldier sees and aims at a far foe like any other.
@@ -48,7 +52,8 @@ internal fun sortFoes(world: World) {
         val metres = distance(world.soldier.pos, foe.pos)
         val wasFar = senses[foe].far
         val target = isTarget(world, foe.id)
-        val rank = metres - (if (wasFar) 0.0 else Near.KEEP) - threat.ordinal * THREAT_METRES - (if (target) TARGET_METRES else 0.0)
+        val rank = metres - (if (wasFar) 0.0 else Near.KEEP) - threat.ordinal * THREAT_METRES -
+            (if (target) TARGET_METRES else 0.0) - (if (Minds.of(world)[foe].telling) TELLING_METRES else 0.0)
         var place = count
         while (place > 0 && (rank < ranks[place - 1] || rank == ranks[place - 1] && foe.id < chosen[place - 1]!!.id)) place--
         // The free tests come first, because the last one may need a line of sight.
