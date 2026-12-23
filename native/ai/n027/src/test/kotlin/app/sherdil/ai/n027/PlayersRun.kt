@@ -87,14 +87,14 @@ internal fun towards(world: World, to: Vec2): Vec2? {
 internal fun stander(): Pilot = ::hands
 
 /**
- * C. He walks 8 m to the sandbags first and never leaves them. He ducks while he reloads and for a second and a half
+ * C. He walks to the sandbags first, 8 m in the field, and never leaves them. He ducks while he reloads and for a second and a half
  * after each hit he takes, and is up otherwise.
  */
-internal fun sitter(rest: Int = TICKS_PER_SECOND * 3 / 2): Pilot {
+internal fun sitter(rest: Int = TICKS_PER_SECOND * 3 / 2, place: Vec2 = GOOD_COVER): Pilot {
     var arrived = false
     var down = 0L
     return { world ->
-        val way = if (arrived) null else towards(world, GOOD_COVER)
+        val way = if (arrived) null else towards(world, place)
         if (way != null) hands(world).copy(mx = way.x, my = way.y)
         else {
             if (!arrived) down = world.tick + TICKS_PER_SECOND / 2
