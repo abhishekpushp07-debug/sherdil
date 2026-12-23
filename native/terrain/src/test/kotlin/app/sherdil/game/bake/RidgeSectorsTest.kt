@@ -67,13 +67,13 @@ class RidgeSectorsTest {
         val original = ridges.sumOf { it.positions.size / 3 }
         val boxes = ridges.flatMap(::ridgeSectors).map { batch ->
             val bytes = encoded(batch)
-            val xs = List(batch.size) { bytes.getFloat(8 + it * 20).toDouble() - 80.0 }
-            val zs = List(batch.size) { bytes.getFloat(16 + it * 20).toDouble() - 46.0 }
+            val xs = List(batch.size) { bytes.getFloat(8 + it * 20).toDouble() - 79.1 }
+            val zs = List(batch.size) { bytes.getFloat(16 + it * 20).toDouble() - 53.0 }
             Box(batch.size, xs.min(), xs.max(), zs.min(), zs.max())
         }
         assertTrue("Only seam vertices should be duplicated", boxes.sumOf { it.count } < original * 1.01)
         for (turn in 0 until 8) {
-            val heading = (350 + turn * 45) % 360
+            val heading = (316 + turn * 45) % 360
             val drawn = boxes.filter { it.visible(heading) }.sumOf { it.count }
             assertTrue("Heading $heading drew $drawn of $original", drawn in 1..(2 * original / 3))
         }

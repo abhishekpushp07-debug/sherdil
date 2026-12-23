@@ -1,0 +1,156 @@
+"""Optional host check of baked geometry, camera and visibility. Uses Mesa EGL, not Android."""
+import argparse
+import io
+import math
+from pathlib import Path
+import struct
+from zipfile import ZipFile
+
+import moderngl as gl
+import numpy as np
+from PIL import Image
+
+
+def material(context):
+    # Replace only the Filament input/output interface. The fragment body stays in valley.mat.
+    path = Path(__file__).resolve().parents[1] / "materials" / "valley.mat"
+    body = path.read_text().split("fragment {")[1].strip()[:-1]
+    adapters = {
+        "highp ": "",
+        "void material(inout MaterialInputs material)": "void main()",
+        "prepareMaterial(material);": "",
+        "getUserWorldPosition()": "world",
+        "getWorldPosition()": "world",
+        "getWorldCameraPosition()": "eye",
+        "getColor()": "tint",
+        "getUV0()": "uv0",
+        "material.baseColor": "if((opacity-.4)/max(fwidth(opacity),.001)+.5<=.4)discard; pixel",
+    }
+    for before, after in adapters.items():
+        if before not in body:
+            raise RuntimeError(f"Material interface changed at {before}")
+        body = body.replace(before, after)
+    return context.program(vertex_shader="""#version 330
+        in vec3 point;
+        in vec4 color;
+        in vec2 texCoord;
+        out vec2 uv0;
+        out vec3 world;
+        out vec4 tint;
+        uniform mat4 m;
+        void main() {
+            gl_Position=m*vec4(point,1.);
+            uv0=texCoord/65535.;
+            world=point;
+            tint=color;
+        }
+    """, fragment_shader="""#version 330
+        in vec2 uv0;
+        in vec3 world;
+        in vec4 tint;
+        out vec4 pixel;
+        uniform vec3 eye;
+        uniform sampler2D materialParams_grain, materialParams_relief, materialParams_trailLight,
+            materialParams_spruce, materialParams_sedge, materialParams_meadow, materialParams_gravel,
+            materialParams_scree, materialParams_cliff, materialParams_bough, materialParams_canopy;
+    """ + body)
+
+
+def upload(ctx, program, apk, stream):
+    def asset(name):
+        return apk.read("assets/materials/" + name)
+
+    textures = {}
+    for name in ("grain", "relief", "bough", "spruce", "sedge"):
+        textures[name] = ctx.texture((256, 256), 1, asset(name + ".r8"))
+    for name, w, h in (("canopy", 512, 704), ("trailLight", 768, 1152)):
+        textures[name] = ctx.texture((w, h), 1, stream.read(w*h))
+    for name, jpg in (("meadow", "grass_ground"), ("gravel", "rocky_trail"),
+                      ("cliff", "cliff_side"), ("scree", "aerial_rocks_02")):
+        with Image.open(io.BytesIO(asset(jpg + ".jpg"))) as image:
+            side = 1024 if name == "gravel" else 512
+            image.draft("RGB", (side, side))
+            textures[name] = ctx.texture(image.size, 3, image.convert("RGB").tobytes())
+    for unit, (name, texture) in enumerate(textures.items()):
+        texture.build_mipmaps()
+        if name in ("meadow", "gravel"):
+            texture.anisotropy = 4.0
+        if name in ("canopy", "bough", "spruce", "sedge", "trailLight"):
+            texture.repeat_x = texture.repeat_y = False
+        texture.use(unit)
+        program["materialParams_" + name].value = unit
+    return textures
+
+
+def camera(eye, bearing, pitch, aspect):
+    yaw, tilt = map(math.radians, (bearing, pitch))
+    f = np.array([math.sin(yaw)*math.cos(tilt), math.sin(tilt), -math.cos(yaw)*math.cos(tilt)])
+    u = np.array([math.cos(yaw), 0, math.sin(yaw)])
+    view = np.eye(4)
+    view[:3, :3] = np.stack([u, np.cross(u, f), -f])
+    view[:3, 3] = -view[:3, :3] @ eye
+    zoom = 1 / math.tan(math.radians(46 if aspect > 1.35 else 54) / 2)
+    near, far = .15, 1450
+    return np.array([[zoom/aspect, 0, 0, 0], [0, zoom, 0, 0],
+                     [0, 0, (far+near)/(near-far), 2*near*far/(near-far)], [0, 0, -1, 0]]) @ view
+
+
+def orbit(path, directory, width, height):
+    context = gl.create_standalone_context(backend="egl")
+    target = context.simple_framebuffer((width, height))
+    target.use()
+    context.enable(gl.DEPTH_TEST)
+    program = material(context)
+    batches = []
+    with ZipFile(path) as apk, apk.open("assets/landscape/chowki7.bin") as stream:
+        if stream.read(4) != b"SDV3":
+            raise RuntimeError("Regenerate the landscape")
+        heights = np.frombuffer(stream.read(81*111*4), dtype=">f4").reshape((111, 81))
+        textures = upload(context, program, apk, stream)
+        for _ in range(int.from_bytes(stream.read(4), "big")):
+            bounds = np.array(struct.unpack(">6f", stream.read(24)))
+            n, k = struct.unpack("<II", stream.read(8))
+            vertices = context.buffer(stream.read(n*20))
+            indices = context.buffer(stream.read(k*2))
+            vao = context.vertex_array(program, [(vertices, "3f 4f1 2u2", "point", "color", "texCoord")],
+                                       indices, index_element_size=2)
+            batches.append((bounds, vao))
+
+    # Walk starts on the southeast triangle of cell (39,26) with u=.55 and v=.50.
+    ne, sw, se = heights[26, 40], heights[27, 39], heights[27, 40]
+    eye = np.array([79.1, se + .45*(sw-se) + .50*(ne-se) + 1.72, 53.0])
+    program["eye"].value = tuple(eye)
+    directory.mkdir(exist_ok=True, parents=True)
+    start = None
+    for turn in range(0, 361, 45):
+        matrix = camera(eye, 316+turn, 7, width/height)
+        program["m"].write(np.ascontiguousarray(matrix.T, dtype="f4").tobytes())
+        planes = np.concatenate([matrix[3]+matrix[:3], matrix[3]-matrix[:3]])
+        images = []
+        for cull in (False, True):
+            target.clear(1, 0, 1, 1, depth=1)
+            for box, vao in batches:
+                if cull and np.any(planes[:, :3] @ box[:3] + planes[:, 3] + np.abs(planes[:, :3]) @ box[3:] < 0):
+                    continue
+                vao.render()
+            images.append(target.read(components=3, alignment=1))
+        frame = images[0]
+        pixels = np.frombuffer(frame, dtype=np.uint8).reshape(-1, 3)
+        if images[1] != frame or np.any(np.all(pixels == [255, 0, 255], axis=1)):
+            raise RuntimeError(f"Missing pixels at turn {turn}")
+        if turn == 0:
+            start = frame
+        if turn == 360 and start != frame:
+            raise RuntimeError("Orbit did not close")
+        image = Image.frombytes("RGB", (width, height), frame, "raw", "RGB", 0, -1)
+        image.save(directory / f"turn-{turn:03d}.png")
+    print(f"{width}×{height} host orbit passed with {len(textures)} maps and {len(batches)} batches")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--size", default="640x360")
+    args = parser.parse_args()
+    orbit(args.apk, args.output, *map(int, args.size.split("x")))
