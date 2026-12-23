@@ -45,7 +45,8 @@ class Attempt(
     /** After a loss he plays the last step again. A second press does nothing. */
     fun retry() {
         if (world.status != Status.LOST) return
-        world = checkpoint.copy()
+        // The host has shown what happened before the checkpoint already.
+        world = checkpoint.copy().also { it.events.clear() }
         run++
     }
 }

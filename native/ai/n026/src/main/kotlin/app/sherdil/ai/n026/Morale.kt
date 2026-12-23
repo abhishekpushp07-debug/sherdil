@@ -43,6 +43,8 @@ object Nerve {
     const val HELP = 25.0
     /** Morale per second. */
     const val RECOVER = 1.0
+    /** Nobody finds his courage again this soon after one of them was hit or the squad lost morale. */
+    const val SHOCK_TICKS = 10 * TICKS_PER_SECOND
     const val SHAKEN = 30.0
     const val BROKEN = 15.0
 
@@ -94,6 +96,15 @@ class SquadNerve(val size: Int) {
     private val stands = mutableListOf<Stand>()
     private var lastCrossfire: Long? = null
 
+    /** When one of them was last hit, or the squad last lost morale, whether they know who did it or not. */
+    private var lastShock: Long? = null
+
+    internal fun shock(tick: Long) {
+        lastShock = tick
+    }
+
+    internal fun isShocked(tick: Long) = lastShock?.let { tick - it <= Nerve.SHOCK_TICKS } ?: false
+
     /** The soldier hit one of them. True when he has now hit them from two sides, at most once in three seconds. */
     internal fun crossfire(tick: Long, from: Vec2, centre: Vec2): Boolean {
         stands.removeAll { tick - it.tick > Nerve.CROSSFIRE_TICKS }
@@ -109,7 +120,8 @@ class SquadNerve(val size: Int) {
     }
 
     /** A living Sardar stops the fall at his floor. He never lifts a squad that is already lower. */
-    internal fun lower(cost: Double, led: Boolean) {
+    internal fun lower(tick: Long, cost: Double, led: Boolean) {
+        if (cost > 0.0) shock(tick)
         val floor = if (led) min(morale, Nerve.SARDAR_FLOOR) else 0.0
         morale = max(floor, morale - cost)
     }
@@ -126,6 +138,7 @@ class SquadNerve(val size: Int) {
         it.remembered = remembered
         it.stands += stands
         it.lastCrossfire = lastCrossfire
+        it.lastShock = lastShock
     }
 
     internal fun write(to: SaveWriter) = with(to) {
@@ -137,6 +150,7 @@ class SquadNerve(val size: Int) {
             point(it.at)
         }
         optional(lastCrossfire) { long(it) }
+        optional(lastShock) { long(it) }
     }
 
     internal fun read(from: SaveReader) = with(from) {
@@ -144,6 +158,7 @@ class SquadNerve(val size: Int) {
         remembered = double()
         stands += list { Stand(long(), point()) }
         lastCrossfire = optional { long() }
+        lastShock = optional { long() }
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -155,6 +170,7 @@ class SquadNerve(val size: Int) {
             add(it.at)
         }
         addOptional(lastCrossfire) { add(it) }
+        addOptional(lastShock) { add(it) }
     }
 }
 
@@ -188,8 +204,8 @@ class Morale : Part {
     /** False when this deed is already written down. */
     internal fun record(deed: Deed) = done.add(deed)
 
-    /** What the mission wants a man to tell, by his id. The mission fills this in when it builds the world. */
-    val intel = sortedMapOf<Long, String>()
+    /** What a man tells, by his id. It comes from [Knowledge] and never changes. */
+    internal val intel = sortedMapOf<Long, String>()
 
     operator fun get(squad: Long): SquadNerve? = squads[squad]
 
@@ -211,6 +227,8 @@ class Morale : Part {
         fun fought(man: Long) = !(world.foe(man)?.surrendered ?: (man in prisoners))
         val fallenOf = world.events.filterIsInstance<Event.Kill>().filter { fought(it.target) }.groupBy { squadOf[it.target] }
         val hitsOn = world.events.filterIsInstance<Event.Hit>().filter { it.who == world.soldier.id && fought(it.target) }.groupBy { squadOf[it.target] }
+        // Whoever is killed is hit first.
+        val harmed = world.events.filterIsInstance<Event.Hit>().mapTo(hashSetOf()) { squadOf[it.target] }
         val blasts = world.events.filterIsInstance<Exploded>().filter { it.by == world.soldier.id }
         val arrivals = world.events.filterIsInstance<Arrived>()
         for ((id, squad) in squads) {
@@ -224,14 +242,15 @@ class Morale : Part {
             cost += Nerve.GRENADE * blasts.count { blast ->
                 fighters.any { distance(it.pos, blast.at) <= blast.radius } || fallen.any { distance(it.at, blast.at) <= blast.radius }
             }
-            squad.lower(cost, led = men.any { it.kind == FoeKind.SARDAR })
+            squad.lower(world.tick, cost, led = men.any { it.kind == FoeKind.SARDAR })
             // Help and calm come after the check, so they never hide a break.
             val lost = squad.lost()
             for (level in lost) world.events += NerveLost(id, level)
 
+            if (id in harmed) squad.shock(world.tick)
             var gain = 0.0
             if (arrivals.any { (_, at) -> fighters.any { distance(it.pos, at) <= Nerve.HELP_RANGE } }) gain += Nerve.HELP
-            if (fighters.isNotEmpty() && fighters.none { engaged(world, it) }) gain += Nerve.RECOVER * DT
+            if (!squad.isShocked(world.tick) && fighters.isNotEmpty() && fighters.none { engaged(world, it) }) gain += Nerve.RECOVER * DT
             squad.morale = min(Nerve.START, squad.morale + gain)
             squad.remember()
 
@@ -256,7 +275,7 @@ class Morale : Part {
         val id = squadOf.getValue(foe.id)
         val squad = squads.getValue(id)
         val cost = if (foe.surrendered && foe.kind == FoeKind.SARDAR) Nerve.SARDAR else Nerve.DEATH / squad.size / 2
-        squad.lower(cost, led = world.foes.any { it.hostile && it.kind == FoeKind.SARDAR && squadOf[it.id] == id })
+        squad.lower(world.tick, cost, led = world.foes.any { it.hostile && it.kind == FoeKind.SARDAR && squadOf[it.id] == id })
     }
 
     private fun centreOf(men: List<Foe>) = if (men.isEmpty()) null else men.fold(Vec2(0.0, 0.0)) { sum, man -> sum + man.pos } * (1.0 / men.size)
@@ -291,7 +310,7 @@ class Morale : Part {
         list(prisoners.entries) { (man, prisoner) ->
             long(man)
             long(prisoner.since)
-            long(prisoner.dropped)
+            optional(prisoner.dropped) { long(it) }
             int(prisoner.alone)
         }
         optional(tying) {
@@ -308,6 +327,7 @@ class Morale : Part {
             point(errand.shelter)
             list(errand.corners) { point(it) }
             long(errand.nextTry)
+            long(errand.wait)
         }
         list(done) {
             long(it.who)
@@ -325,10 +345,10 @@ class Morale : Part {
         squadOf += list { long() to long() }
         sardars += list { long() }
         fleeing += list { long() to Flight(this) }
-        prisoners += list { long() to Prisoner(since = long(), dropped = long(), alone = int()) }
+        prisoners += list { long() to Prisoner(since = long(), dropped = optional { long() }, alone = int()) }
         tying = optional { Tying(long(), int()) }
         tied += list { long() to TiedMan(point(), double()) }
-        freed += list { long() to Errand(point(), list { point() }, long()) }
+        freed += list { long() to Errand(point(), list { point() }, long(), long()) }
         done += list { Deed(long(), choice(DeedKind.entries)) }
         intel += list { long() to text() }
     }
@@ -350,7 +370,7 @@ class Morale : Part {
         addAll(prisoners.entries) { (man, prisoner) ->
             add(man)
             add(prisoner.since)
-            add(prisoner.dropped)
+            addOptional(prisoner.dropped) { add(it) }
             add(prisoner.alone)
         }
         addOptional(tying) {
@@ -367,6 +387,7 @@ class Morale : Part {
             add(errand.shelter)
             addAll(errand.corners) { add(it) }
             add(errand.nextTry)
+            add(errand.wait)
         }
         addAll(done) {
             add(it.who)

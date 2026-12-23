@@ -25,6 +25,9 @@ private val WITHIN_A_MINUTE = 0..60 * TICKS_PER_SECOND
 /** Longer than any step he takes, in metres. */
 private const val LONGEST_STRIDE = 10.0
 
+/** Higher than any roof in any map, in metres. */
+private const val HIGHEST_FLOOR = 1_000.0
+
 // Of health or stamina, and of rounds in one gun. Far above every table. A rule may change after a save, so what was right then must not be refused now.
 private const val MOST_POINTS = 10_000.0
 private const val MOST_ROUNDS = 1_000
@@ -42,6 +45,7 @@ internal fun World.requirePlayable() {
     requireIds()
     val healthiest = maxOf(soldier.hp, foes.maxOfOrNull { it.hp } ?: 0.0, cover.maxOfOrNull { it.hp } ?: 0.0)
     require(healthiest <= MOST_POINTS) { "Somebody has a health of $healthiest" }
+    require((foes + soldier).all { it.raised <= HIGHEST_FLOOR }) { "Somebody stands higher than any floor" }
     soldier.requirePlayable(tick)
     for (gun in guns) gun.requirePlayable()
     for (foe in foes) {
@@ -62,7 +66,7 @@ private fun World.requireIds() {
     val aim = soldier.aim
     val reload = soldier.action as? Action.Reload
     val used = foes.map { it.id } + civilians.map { it.id } + items.map { it.id } + cover.map { it.id } + guns.map { it.serial } + soldier.id + visible +
-        listOfNotNull(aim.target, aim.settledOn, aim.settledGun, aim.tapped, soldier.shelter?.cover, soldier.shelter?.mark, reload?.gun)
+        listOfNotNull(aim.target, aim.settledOn, aim.settledGun, aim.tapped, aim.watched, soldier.shelter?.cover, soldier.shelter?.mark, reload?.gun)
     require(used.max() < nextId) { "The next id is $nextId, but ${used.max()} is still in use" }
 }
 

@@ -7,6 +7,9 @@ import app.sherdil.actors.hold.tools.Misses
 import app.sherdil.actors.hold.tools.SHOULDERED
 import app.sherdil.actors.hold.tools.STEEPEST
 import app.sherdil.actors.hold.tools.SWEEP
+import app.sherdil.actors.hold.tools.faceHidden
+import app.sherdil.actors.hold.tools.noseBelowAim
+import app.sherdil.actors.hold.tools.playerEye
 import app.sherdil.actors.hold.tools.skinOf
 import app.sherdil.actors.hold.tools.stand
 import app.sherdil.actors.rig.Bone
@@ -213,10 +216,30 @@ class HoldTest {
     }
 
     @Test
+    fun `he looks at the target while the gun is low, and his head goes down only as the stock comes up`() {
+        for (weapon in SHOULDERED) for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-20.0, 0.0, 20.0)) {
+            fun nose(raised: Double) = noseBelowAim(shoulder(weapon, stand(crouch), crouch, pitch, AHEAD, raised), pitch)
+            assertEquals(0.0, nose(0.0), 1.0, "$weapon, crouch $crouch, $pitch up")
+            for ((raised, share) in listOf(0.25 to 0.25, 0.5 to 0.6, 0.75 to 0.95)) {
+                assertTrue(nose(raised) < share * nose(1.0), "$weapon, crouch $crouch, $pitch up, $raised of the way: ${nose(raised)} of ${nose(1.0)} degrees down")
+            }
+        }
+    }
+
+    @Test
+    fun `from the player's camera the gun leaves his face free`() {
+        for (weapon in SHOULDERED) for (turned in listOf(45.0, 90.0, 135.0, 180.0, 270.0)) {
+            val hidden = faceHidden(shoulder(weapon, stand(), 0.0, 0.0, AHEAD), weapon, playerEye(turned))
+            assertTrue(hidden < 0.05, "$weapon hides $hidden of the face of a man turned $turned from the camera")
+        }
+    }
+
+    @Test
     fun `the support palm presses on the firing hand and neither glove goes into the other`() {
         for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) {
             val gloves = Gloves(pistol(stand(crouch), crouch, pitch, AHEAD))
             assertTrue(gloves.touching > 0.3 && gloves.fingersTouching > 0.1, "crouch $crouch, $pitch up: $gloves")
+            assertTrue(gloves.fingersInside < 0.15, "crouch $crouch, $pitch up: $gloves")
             assertTrue(gloves.palmDeep < GLOVES_GIVE && gloves.fingersDeep < GLOVES_GIVE, "crouch $crouch, $pitch up: $gloves")
         }
     }

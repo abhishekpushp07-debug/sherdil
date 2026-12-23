@@ -59,9 +59,9 @@ internal class Leg(val side: Side, var foot: Foot) {
 }
 
 /** Both legs. They plant, roll, lift and swing with the ground that the body covers. */
-internal class Legs(private val course: Course, terrain: Terrain) {
-    val left = Leg(Side.LEFT, home(terrain, Side.LEFT))
-    val right = Leg(Side.RIGHT, home(terrain, Side.RIGHT))
+internal class Legs(private val course: Course, terrain: Terrain, from: Handover?) {
+    val left = Leg(Side.LEFT, from?.left ?: home(terrain, Side.LEFT))
+    val right = Leg(Side.RIGHT, from?.right ?: home(terrain, Side.RIGHT))
     private val both = listOf(left, right)
 
     /** The hips are this much lower while a leg is short. */
