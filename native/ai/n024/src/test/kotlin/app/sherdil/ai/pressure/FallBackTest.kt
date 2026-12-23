@@ -10,6 +10,7 @@ import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
@@ -18,6 +19,7 @@ import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
 import app.sherdil.rules.minus
@@ -180,6 +182,26 @@ class FallBackTest {
     }
 
     @Test
+    fun `Flank · a hit of all the health he has kills him, also in the tick in which he heals`() {
+        val began = down().also { it.runUntilHeals() }
+        // His vest does not help in a fall. One point comes in every six ticks, so one of these is such a tick.
+        repeat(6) {
+            val twin = began.copy()
+            val man = twin.foes[0]
+            val health = man.hp
+            twin.run(1, Rules.BASE.with(Stage.FIRE) { applyHit(it, Hit(man.id, health, Cause.FALL, man.pos, by = null)) }.withPressure())
+            assertEquals(0.0, man.hp, "Tick ${twin.tick}")
+            began.run(1)
+        }
+        assertTrue(began.foes[0].hp > 30.0, "He does heal")
+    }
+
+    private fun World.runUntilHeals() {
+        repeat(600) { if (events.none { it is PatchesUp }) run(1) }
+        assertTrue(events.any { it is PatchesUp })
+    }
+
+    @Test
     fun `Flank · a man falls back to heal only once`() {
         val world = down()
         val man = world.foes[0]
@@ -230,6 +252,8 @@ class FallBackTest {
                 disturbed.step(world, Input(holdFire = true))
             }
             world.foes[0].hp = 30.0
+            // Without the hit or the round he would get his first point now.
+            Pressure.of(world).hurt[world.foes[0].id] = Hurt(goal = null, quiet = 239)
             repeat(240) { disturbed.step(world, Input(holdFire = true)) }
             assertEquals(30.0, world.foes[0].hp, name)
             disturbed.step(world, Input(holdFire = true))
@@ -284,6 +308,11 @@ class FallBackTest {
         }
         assertEquals(1, began, "One event")
         assertTrue(man.hp in 38.0..41.0, "About 58 ticks of healing: ${man.hp}")
+        // His count stands still at the very tick that brings a point.
+        Pressure.of(world).hurt[man.id] = Hurt(goal = null, quiet = 246)
+        man.pos = Vec2(60.0, behind.y)
+        val before = man.hp
+        world.run(5) { assertEquals(before, man.hp) }
     }
 
     @Test
