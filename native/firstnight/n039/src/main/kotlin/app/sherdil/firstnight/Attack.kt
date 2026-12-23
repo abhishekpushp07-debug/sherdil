@@ -70,7 +70,11 @@ internal fun lookByFlare(world: World) {
 }
 
 private fun Night.send(world: World, probe: Probe, since: Int) {
-    val goal = if (since >= probe.advances) probe.goal else probe.wait
+    val goal = when {
+        since >= probe.advances -> probe.goal
+        since >= FLARE_TICKS -> probe.hide
+        else -> probe.wait
+    }
     val mayReroute = since >= max(probe.enters + PATIENCE, probe.advances)
     probe.men.forEachIndexed { index, man ->
         if (man.id !in orders) {

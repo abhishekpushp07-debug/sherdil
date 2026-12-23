@@ -41,9 +41,9 @@ data class Spot(val id: Long, val at: Vec2, val heading: Double)
 
 /**
  * Men who come together. Ticks count from the start of the attack.
- * They wait at the first place until they advance, then go for the goal.
+ * They wait at the first place until they advance, then go for the goal. A group that hides leaves that place when the light dies.
  */
-data class Probe(val men: List<ScenarioFoe>, val enters: Int, val wait: Vec2, val advances: Int, val goal: Vec2)
+data class Probe(val men: List<ScenarioFoe>, val enters: Int, val wait: Vec2, val advances: Int, val goal: Vec2, val hide: Vec2 = wait)
 
 /** A hut with two floors in one outline. The stair is a gap in the walls that leads only to the roof, and its foot is outside. */
 data class Hut(val walls: Shape.Box, val floor: Shape.Box, val stair: Shape.Box, val foot: Vec2)

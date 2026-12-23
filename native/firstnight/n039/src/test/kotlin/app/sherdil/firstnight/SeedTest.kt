@@ -18,7 +18,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /** The state of seed 1999 after 1800 ticks of the walk below. It changes only when a rule or the map changes on purpose. */
-private const val RECORDED = "db31cd698023913c"
+private const val RECORDED = "43c056c90cfe06a3"
 
 class SeedTest {
     /** A place to run to, and what to use there for how long. */
@@ -26,9 +26,9 @@ class SeedTest {
 
     /** The pack, the armoury with both devices, then both spots. The attack begins on the way. */
     private val walk = listOf(
-        Leg(Vec2(78.7, 119.0)), Leg(Vec2(78.7, 113.8)), Leg(Vec2(75.5, 113.8), take = 300), Leg(Vec2(58.5, 106.0)),
-        Leg(Vec2(59.5, 92.95)), Leg(Vec2(56.5, 92.95)), Leg(Vec2(54.0, 97.5), take = 303), Leg(Vec2(55.5, 97.5), take = 304),
-        Leg(Vec2(56.5, 92.95)), Leg(Vec2(59.5, 92.95)), Leg(Vec2(59.5, 101.5)), Leg(Vec2(78.7, 102.0)),
+        Leg(Vec2(78.7, 119.0)), Leg(Vec2(78.7, 113.8)), Leg(Vec2(75.5, 113.8), take = 300), Leg(Vec2(77.5, 105.0)), Leg(Vec2(77.5, 102.0)),
+        Leg(Vec2(59.5, 101.5)), Leg(Vec2(59.5, 91.0)), Leg(Vec2(54.3, 91.0)), Leg(Vec2(54.3, 97.5), take = 303), Leg(Vec2(55.5, 97.5), take = 304),
+        Leg(Vec2(54.3, 96.0)), Leg(Vec2(54.3, 91.0)), Leg(Vec2(59.5, 91.0)), Leg(Vec2(59.5, 101.5)), Leg(Vec2(78.7, 102.0)),
         Leg(Vec2(78.7, 117.5), take = ChowkiId.SOUTH_SPOT, ticks = 62), Leg(Vec2(89.2, 117.5)), Leg(Vec2(89.2, 113.0)),
         Leg(Vec2(97.0, 107.0), take = ChowkiId.EAST_SPOT, ticks = 62), Leg(Vec2(89.2, 113.5)),
     )
