@@ -104,3 +104,11 @@ python3 -B app/checks/night_parallax.py "$apk" /tmp/pehli-side
 ```
 
 At 640 × 360 the five-metre host sidestep of build `dce50973e` moved the foreground boulder 180.75 pixels and the mountain silhouette 6 pixels. Average absolute sky change stayed below 0.001 of one 8-bit channel value. The probe reads the sky, the ridge silhouette and the first approach rock from successive stages of the same depth buffer at one-metre intervals. A missing landmark, empty sky, clipped rock or stationary ridge fails the check. This measures depth in a controlled scene. It leaves regional character and realism for independent assessment.
+
+At the same camera on build `dce50973e`, the host orbit produced identical full and culled images at eight 45-degree intervals at 960 × 540. Submission counts ranged from 18 to 60 batches and from 126,336 to 172,264 triangles before characters. Landscape texture storage including mip levels came to 13,281,947 bytes, excluding driver padding, vertex buffers and character palettes. These counts describe the host visibility probe. They cannot establish the cost of actual Android draw calls.
+
+### Subsequent changes
+
+At `3985af125` one static batch adds nine shallow, broken snow deposits, with the same grain and lighting as the rest of the bank. A comparison against the preceding mesh using the same host trace found 4,529 pixels with an absolute luma difference above 8 at frame 1 and 2,402 at frame 90. The upper 220 rows stayed unchanged. Frames 150 and 210 beyond the lip showed no changes above that threshold. Run `CrustTest` for the edge anchoring and tread clearance checks. The geometry is cosmetic.
+
+At `46bd226ab` the asset worker prepares the first patrol and solves its joint palette before the UI receives it. `PatrolStartTest` compares the handoff with an independent cold pose and checks a new run after loss. Filament startup and GPU uploads remain on the engine's owning thread. Recheck startup skips on Android and repeat timing on hardware before drawing a performance conclusion.
