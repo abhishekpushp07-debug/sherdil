@@ -125,6 +125,11 @@ internal fun takeCover(world: World) {
     val soldier = world.soldier
     val held = world.controls.aad
     val old = soldier.shelter
+    // The wall beside a stair would hold everybody who walks up it.
+    if (world.onStair(soldier.pos, soldier.raised)) {
+        if (old != null) leaveCover(world, old)
+        return
+    }
     // A floor may have lifted him above it.
     if (old != null && world.cover.find { it.id == old.cover }?.shields(soldier.raised) == false) return leaveCover(world, old)
     if (old != null) use(world, old.after(held).copy(mark = soldier.aim.target ?: old.mark))
@@ -140,7 +145,7 @@ internal fun duckAfterRoll(world: World) {
     val at = world.soldier.pos
     val raised = world.soldier.raised
     val piece = if (world.controls.aad || stick.length < Stick.WALK) nearestInReach(world, at, raised) { true } else {
-        val end = slide(world, at, stick * (2 * COVER_REACH / stick.length)).end
+        val end = slide(world, at, stick * (2 * COVER_REACH / stick.length), raised).end
         val here = world.cover.filter { it.shape.gap(at) <= COVER_REACH + HAIR }
         val there = nearestInReach(world, end, raised) { next -> here.any { touching(it.shape, next.shape) } }
         there?.let { nearestInReach(world, at, raised) { touching(it.shape, there.shape) } }
@@ -244,8 +249,10 @@ private fun stepAside(world: World, shelter: Shelter) {
     val goingBack = wanted.length < shelter.lean.length
     val pace = STEP_ASIDE / if (goingBack) DUCK_TICKS else PEEK_TICKS
     val step = if (left.length > pace) left * (pace / left.length) else left
-    val moved = slide(world, soldier.pos, step).end - soldier.pos
+    val there = slide(world, soldier.pos, step, soldier.raised)
+    val moved = there.end - soldier.pos
     soldier.pos += moved
+    soldier.raised = there.raised
     soldier.velocity += moved * TICKS_PER_SECOND.toDouble()
     // When something blocks the way back, his place is where he stands now.
     if (!up && moved.length < HAIR) settleAt(world, shelter)
@@ -298,7 +305,8 @@ private fun bestSide(world: World, shelter: Shelter): Int {
 /** A stand-in for him, upright where he would be after a step to that side. */
 private fun standing(world: World, shelter: Shelter, side: Int): Soldier {
     val soldier = world.soldier
-    return Soldier(soldier.id, slide(world, soldier.pos - shelter.lean, shelter.aside(side)).end, soldier.hp).also { it.raised = soldier.raised }
+    val moved = slide(world, soldier.pos - shelter.lean, shelter.aside(side), soldier.raised)
+    return Soldier(soldier.id, moved.end, soldier.hp).also { it.raised = moved.raised }
 }
 
 /** The stand-in who holds his gun out from behind cover, or null when he stays down without trying. */
