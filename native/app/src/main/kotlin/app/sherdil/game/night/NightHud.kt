@@ -37,6 +37,27 @@ internal fun pressControl(area: Control, busy: Boolean, warning: Long?): Control
 internal fun Control.releasesOn(area: Control?): Boolean =
     this == area || this == Control.WARNING && (area == Control.MOVE || area == Control.LOOK)
 
+internal class FieldTouch(val control: Control, val x: Float, val y: Float, val warning: Long?) {
+    var lastX = x
+    var lastY = y
+    var dragged = false
+        private set
+
+    fun travel(px: Float, py: Float): Float {
+        val distance = hypot(px - x, py - y)
+        if (distance > 12f) dragged = true
+        return distance
+    }
+
+    fun releasesOn(area: Control?, px: Float, py: Float): Boolean {
+        if (!control.releasesOn(area)) return false
+        return when (control) {
+            Control.FIRE, Control.MOVE, Control.LOOK, Control.WARNING -> !dragged && hypot(px - x, py - y) <= 12f
+            else -> true
+        }
+    }
+}
+
 /** One overlay and one hit map. Positions below use a 720-unit short side in either orientation. */
 internal class NightHud(
     context: Context,
@@ -44,12 +65,6 @@ internal class NightHud(
     val camera: ChaseCamera,
     private val wake: () -> Unit,
 ) : View(context) {
-    private class Touch(val control: Control, val x: Float, val y: Float, val warning: Long?) {
-        var lastX = x
-        var lastY = y
-        var dragged = false
-    }
-
     private val cream = FieldLabel.text
     private val gold = 0xffffca68.toInt()
     private val danger = 0xffff806c.toInt()
@@ -75,7 +90,7 @@ internal class NightHud(
     }
     private val wash = Paint()
     private val path = Path()
-    private val touches = SparseArray<Touch>()
+    private val touches = SparseArray<FieldTouch>()
     private var buttons = FieldControls(720f, 720f)
     private val health = HealthBar()
     private val helmet = ArmourPanel(ArmourPiece.HELMET)
@@ -629,7 +644,7 @@ internal class NightHud(
         }
     }
 
-    private fun active(control: Control): Touch? {
+    private fun active(control: Control): FieldTouch? {
         for (i in 0 until touches.size()) if (touches.valueAt(i).control == control) return touches.valueAt(i)
         return null
     }
@@ -646,7 +661,7 @@ internal class NightHud(
                 // A warning can move to a different lane, or into the world, before release.
                 val warning = if (area == Control.MOVE || area == Control.LOOK) edges.idAt(x, y) else null
                 val control = pressControl(area, active(area) != null, warning) ?: return true
-                touches.put(event.getPointerId(index), Touch(control, x, y, warning))
+                touches.put(event.getPointerId(index), FieldTouch(control, x, y, warning))
                 if (control == Control.STANCE) session.pressStance(event.getPointerId(index), event.eventTime)
                 if (control == Control.USE) session.use(true)
                 if (control == Control.COVER) session.cover(true)
@@ -660,8 +675,7 @@ internal class NightHud(
                 }
                 val dx = x - touch.x
                 val dy = y - touch.y
-                val travel = hypot(dx, dy)
-                if (travel > 12f) touch.dragged = true
+                val travel = touch.travel(x, y)
                 if (!touch.dragged) continue
                 when (touch.control) {
                     Control.MOVE -> {
@@ -692,7 +706,7 @@ internal class NightHud(
                 if (touch.control == Control.STANCE) session.releaseStance(id, event.eventTime, buttons.crouch.hitsRound(x, y))
                 if (touch.control == Control.USE) session.use(false)
                 if (touch.control == Control.COVER) session.cover(false)
-                if (touch.control.releasesOn(controlAt(x, y))) when (touch.control) {
+                if (touch.releasesOn(controlAt(x, y), x, y)) when (touch.control) {
                     Control.SPRINT -> session.toggleSprint()
                     Control.RELOAD -> session.reload()
                     Control.SWAP -> session.switchWeapon()
@@ -702,7 +716,7 @@ internal class NightHud(
                         session.retry()
                         wake()
                     }
-                    Control.MOVE, Control.LOOK, Control.WARNING -> if (!touch.dragged && hypot(x - touch.x, y - touch.y) <= 12f) {
+                    Control.MOVE, Control.LOOK, Control.WARNING -> {
                         if (touch.warning != null) session.faceWarning(touch.warning, camera)
                         else session.selectFigure(camera, scale, x, y)
                     }
