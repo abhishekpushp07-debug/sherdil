@@ -123,6 +123,7 @@ internal class NightHud(
     private val vest = ArmourPanel(ArmourPiece.VEST)
     private val headings = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
     private val edges = EdgeWarnings()
+    private val map = FieldMap()
     private val vignette = FieldVignette()
     private val settle = SettleArc()
     private val kinds = FoeKind.entries.map { it.id.replaceFirstChar(Char::uppercaseChar) }
@@ -244,7 +245,10 @@ internal class NightHud(
             vignette.draw(canvas, suppressionEdgeAlpha(world),
                 healthEdgeAlpha(man.hp, world.tick, camera.assistance.reducedMotion))
             canvas.drawRect(0f, 0f, w, 159f, wash)
-            navigation(canvas)
+            val objective = session.currentObjective()
+            placeWarnings()
+            map.draw(canvas, session, camera, edges, objective?.at, w, h, scale)
+            if (objective != null) navigation(canvas, objective)
             combat(canvas)
             confirmations(canvas)
             controls(canvas)
@@ -254,8 +258,7 @@ internal class NightHud(
         canvas.restore()
     }
 
-    private fun navigation(c: Canvas) = with(c) {
-        val objective = session.currentObjective() ?: return@with
+    private fun navigation(c: Canvas, objective: FieldObjective) = with(c) {
         drawRect(24f, 25f, 29f, 88f, ink(gold))
         label(HeaderText.progress(objective.number), HeaderText.progressX, 44f, HeaderText.progressSize, gold, Paint.Align.LEFT)
         label(objective.title, 43f, 82f, 30f, cream, Paint.Align.LEFT)
@@ -493,17 +496,27 @@ internal class NightHud(
         }
     }
 
-    private fun combat(c: Canvas) {
+    private fun ScreenPoint.inField() = depth > 0 && x / scale in 24f..w - 24f && y / scale in 94f..h - 84f
+
+    private fun placeWarnings() {
         edges.clear()
+        for (id in session.warnings) {
+            val foe = world.foe(id) ?: continue
+            if (foe.hostile && (id !in world.visible || !camera.projectFigure(foe).inField())) {
+                edges.offer(foe, man.pos, warningSpan[foe.kind.ordinal])
+            }
+        }
+        edges.place(man.pos, camera.yawDegrees, w, h)
+    }
+
+    private fun combat(c: Canvas) {
         for (foe in world.foes) {
-            if (!foe.hostile) continue
-            val seen = foe.id in world.visible
+            if (!foe.hostile || foe.id !in world.visible) continue
             val warns = foe.id in session.warnings
-            if (!seen && !warns) continue
             val point = camera.projectFigure(foe)
             val x = point.x / scale
             val y = point.y / scale
-            val onScreen = seen && point.depth > 0 && x in 24f..w - 24f && y in 94f..h - 84f
+            val onScreen = point.inField()
             val mark = threatMark(onScreen, warns) { camera.figureHeight(foe, scale) }
             if (onScreen) {
                 if (man.aim.target == foe.id && man.gun != null) {
@@ -513,11 +526,8 @@ internal class NightHud(
                     c.drawLine(x + 10f, y - 31f, x, y - 24f, ink(danger, 4f))
                     if (mark == ThreatMark.RING) c.drawCircle(x, y, 19f, ink(danger, 2.5f))
                 }
-            } else if (mark == ThreatMark.EDGE) {
-                edges.offer(foe, man.pos, warningSpan[foe.kind.ordinal])
             }
         }
-        edges.place(man.pos, camera.yawDegrees, w, h)
         for (i in 0 until edges.size) {
             val mark = edges[i]
             val left = mark.x < w / 2
