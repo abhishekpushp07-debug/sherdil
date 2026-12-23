@@ -5,6 +5,7 @@ import app.sherdil.actors.rig.*
 import app.sherdil.actors.walk.Walker
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.Pose as GuardPose
+import app.sherdil.firstnight.STAIR_FOOT
 import app.sherdil.rules.DT
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Terrain
@@ -18,8 +19,10 @@ import app.sherdil.rules.resumeAt
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
+import kotlin.math.sign
 
 /** An occupant owns its pose history. Never carry it across a checkpoint restore. */
 internal class PatrolPose(private val id: Long, private val player: Boolean) {
@@ -82,7 +85,8 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         val history = recent!!
         val aim = history.aim()
         val heading = aim?.heading ?: Math.toDegrees(body.heading)
-        val raised = when (upperPose(body, history.sinceShot, history.sinceHurt)) {
+        val upper = upperPose(body, history.sinceShot, history.sinceHurt)
+        val raised = when (upper) {
             UpperPose.IDLE, UpperPose.ROLLING, UpperPose.CLIMBING, UpperPose.DOWN -> 0.0
             UpperPose.SETTLING -> (1 - body.aim.settle / ceil(weapon.settle / DT).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
             else -> 1.0
@@ -93,7 +97,43 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
             raised = raised, dip = history.dip())
         val hands = history.hands(hold.pouch)
         val man = if (hands == null) hold else hold.with(weapon, hands)
-        return pack(man.pose, place, place.frame * man.gun)
+        val gun = if (upper == UpperPose.SHOOTING && (history.sinceShot ?: Long.MAX_VALUE) >= FLASH_TICKS &&
+            body.action == null && body.raised == 0.0 && body.stance == Stance.STAND &&
+            SOCKETS.getValue(weapon).butt != null
+        ) stairCarry(body.pos, place, man.pose, man.gun, weapon) else man.gun
+        return pack(man.pose, place, place.frame * gun)
+    }
+
+    // The sloping rails start 56 cm either side of the approach. When the
+    // sights point diagonally across one, lean inside it before the first
+    // tread. Ease out at the foot, leaving the climbing pose and legs alone.
+    private fun stairCarry(at: Vec2, place: Placement, pose: Pose, gun: Frame, weapon: Weapon): Frame {
+        val east = at.x - STAIR_FOOT.x
+        val edge = maxOf(abs(at.y - STAIR_FOOT.y), east - .56)
+        if (east <= .0 || edge >= 1.25) return gun
+        val axis = gun.turn * Vec3.FORWARD
+        val forward = place.frame.turn * axis
+        val diagonal = smooth(.60, .94, -2 * forward.x * abs(forward.z))
+        if (diagonal == .0) return gun
+        // The right shoulder makes the two diagonals asymmetric. A short
+        // lean can clear a glancing muzzle, not a barrel far over the rail.
+        val tip = place.frame * (gun * SOCKETS.getValue(weapon).muzzle)
+        val reach = abs(tip.z - at.y)
+        val skim = smooth(.40, .53, reach) * smooth(.75, .64, reach)
+        if (skim == .0) return gun
+        val lean = smooth(1.25, .25, edge) * smooth(.0, .56, east) * diagonal * sign(forward.z) * skim
+        // Rotate about the barrel direction. Move both hands, sight and
+        // shoulder together, keeping the gun fixed relative to the chest.
+        val grip = pose.frame(Bone.CHEST).inverse() * gun
+        val roll = Quat.about(axis, Math.toRadians(13.0 * lean))
+        fun bend(bone: Bone) {
+            val parent = pose.frame(bone.parent!!).turn
+            pose[bone] = parent.inverse() * roll * parent * pose[bone]
+        }
+        bend(Bone.WAIST)
+        bend(Bone.SPINE)
+        bend(Bone.CHEST)
+        return pose.frame(Bone.CHEST) * grip
     }
 
     // Use FoeBody's walker and grip solver directly so an N022 search has
