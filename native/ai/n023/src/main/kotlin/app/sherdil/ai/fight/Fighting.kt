@@ -100,6 +100,9 @@ internal class Route {
     /** Where the last step left him. */
     var left: Vec2? = null
 
+    /** For how many ticks somebody has stood in his way. */
+    var crowded = 0
+
     fun copy() = Route().also {
         it.goal = goal
         it.avoid = avoid
@@ -107,6 +110,7 @@ internal class Route {
         it.next = next
         it.stuck = stuck
         it.left = left
+        it.crowded = crowded
     }
 
     fun digest(into: Digest) = with(into) {
@@ -116,6 +120,7 @@ internal class Route {
         add(next)
         add(stuck)
         addOptional(left) { add(it) }
+        add(crowded)
     }
 }
 
@@ -508,6 +513,25 @@ fun takeGun(world: World, foe: Foe): Gun? = Fighting.attach(world).disarm(world,
  * launcher. From then on it is his, so whoever gives it must take it off the ground or out of the hands it was in.
  */
 fun giveGun(world: World, foe: Foe, gun: Gun): Boolean = Fighting.attach(world).arm(foe, gun)
+
+/** Ticks left of a reload that he has begun, or null. It stands still while something keeps him from it. Looking changes nothing. */
+fun reloadLeft(world: World, foe: Foe): Int? = Fighting.of(world).reloads[foe.id]
+
+/** What a foe has in his hands. A man who has not fought yet still has the gun of his kind, and nobody has counted it. */
+sealed interface InHand {
+    data object Nothing : InHand
+    data object Untouched : InHand
+
+    /** Only for reading. */
+    data class Held(val gun: Gun) : InHand
+}
+
+/** For a picture of him. Looking changes nothing, not even the serial of the next gun. */
+fun inHand(world: World, foe: Foe): InHand {
+    val fighting = Fighting.of(world)
+    val gun = fighting.guns[foe.id]
+    return if (!fighting.isArmed(foe)) InHand.Nothing else if (gun == null) InHand.Untouched else InHand.Held(gun)
+}
 
 /** Adds the fight, with the senses and the minds under it. */
 fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world ->

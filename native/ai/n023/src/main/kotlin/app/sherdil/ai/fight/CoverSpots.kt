@@ -57,9 +57,16 @@ internal fun hides(world: World, at: Vec2, threat: Vec2) = !lineOfSight(world, t
 
 private fun sees(world: World, from: Vec2, threat: Vec2) = lineOfSight(world, from, UP, threat, UP)
 
-/** The places other men have claimed, to hide and to shoot from. */
+/** The places other men have claimed, to hide and to shoot from, and where those stand still who have claimed none. */
 private fun claimed(world: World, foe: Foe) = Fighting.of(world).let { fighting ->
-    world.foes.filter { it.id != foe.id }.mapNotNull(fighting::spotOf).flatMap { listOf(it.at, it.peek) }
+    world.foes.filter { it.id != foe.id }.flatMap { other ->
+        val spot = fighting.spotOf(other)
+        when {
+            spot != null -> listOf(spot.at, spot.peek)
+            other.hp > 0 && other.velocity == Vec2(0.0, 0.0) -> listOf(other.pos)
+            else -> emptyList()
+        }
+    }
 }
 
 private fun List<Vec2>.leave(at: Vec2) = none { distance(it, at) < 2 * BODY_RADIUS }
