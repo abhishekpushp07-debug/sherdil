@@ -113,6 +113,7 @@ internal class NightHud(
     private val vest = ArmourPanel(ArmourPiece.VEST)
     private val headings = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
     private val edges = EdgeWarnings()
+    private val vignette = FieldVignette()
     private val settle = SettleArc()
     private val kinds = FoeKind.entries.map { it.id.replaceFirstChar(Char::uppercaseChar) }
     private val warningSpan = with(lettering) {
@@ -142,6 +143,7 @@ internal class NightHud(
         scale = min(width, height) / 720f
         w = width / scale
         h = height / scale
+        vignette.place(w, h)
         helmet.place(w)
         vest.place(w)
         buttons = FieldControls(w, h)
@@ -220,6 +222,8 @@ internal class NightHud(
         canvas.save()
         canvas.scale(scale, scale)
         if (world.status == Status.PLAYING) {
+            vignette.draw(canvas, suppressionEdgeAlpha(world),
+                healthEdgeAlpha(man.hp, world.tick, camera.assistance.reducedMotion))
             canvas.drawRect(0f, 0f, w, 159f, wash)
             navigation(canvas)
             combat(canvas)
