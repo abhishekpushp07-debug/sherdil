@@ -17,6 +17,7 @@ import app.sherdil.rules.forward
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
 import app.sherdil.rules.times
+import app.sherdil.rules.visionRange
 import kotlin.math.abs
 
 /** This near to his cover he is only stepping out and back. */
@@ -24,6 +25,9 @@ private const val AT_COVER_METRES = 1.5
 
 /** Another place must be better by this much, or he stays where he is. */
 private const val BETTER_METRES = 0.5
+
+/** A place from which a leader sees nothing counts as this much too near or too far. */
+private const val BLIND_METRES = 100.0
 
 /** Each man looks at his distance again after so many ticks, and of the places that suit he compares so many. */
 private const val EVERY_TICKS = TICKS_PER_SECOND / 2
@@ -59,11 +63,8 @@ internal fun Squads.spread(world: World) {
             if (fighterOf(world, foe).busy) continue
             val others = men.filter { it !== foe }
             val mates = others.map { placeOf(world, it) }
-            // Whoever leads stays behind the line, but with the soldier on top of him he fights from where he can.
-            val back = if (member.job != SquadRole.COMMAND || distance(foe.pos, threat) < SquadTable.COMMAND_FIGHTS_METRES) 0.0
-            else squad.members.filter { it.job == SquadRole.LINE }.mapNotNull { active[it.id] }.map { distance(placeOf(world, it), threat) }
-                .average().takeUnless { it.isNaN() }?.plus(SquadTable.COMMAND_BACK_METRES) ?: 0.0
-            fun fault(at: Vec2) = wrong(at, mates, member.job) + maxOf(back - distance(at, threat), 0.0)
+            val behind = if (member.job == SquadRole.COMMAND) behindTheLine(world, squad, active, foe, threat) else null
+            fun fault(at: Vec2) = wrong(at, mates, member.job) + (behind?.wrong(distance(at, threat)) ?: 0.0)
             if (mates.isEmpty() || fault(placeOf(world, foe)) == 0.0) continue
             move(world, foe, member, threat, ::fault) { at ->
                 // Nobody stands there, and nobody is on his way there.
@@ -72,6 +73,20 @@ internal fun Squads.spread(world: World) {
             return
         }
     }
+}
+
+/** How far from the soldier a leader wants to be at least, and how far he can see him. */
+private class Behind(val least: Double, val sight: Double) {
+    /** Where he cannot see he would lose the soldier and walk to the front to look for him, so any other place is better. */
+    fun wrong(metres: Double) = maxOf(least - metres, 0.0) + if (metres > sight) BLIND_METRES + metres - sight else 0.0
+}
+
+/** Behind the line as far as his sight allows. Null without a line, or with the soldier on top of him: he fights from where he can. */
+private fun behindTheLine(world: World, squad: Squad, active: Map<Long, Foe>, foe: Foe, threat: Vec2): Behind? {
+    val line = squad.members.filter { it.job == SquadRole.LINE }.mapNotNull { active[it.id] }
+    if (line.isEmpty() || distance(foe.pos, threat) < SquadTable.COMMAND_FIGHTS_METRES) return null
+    val sight = visionRange(world, foe, threat) - SquadTable.COMMAND_SIGHT_SPARE_METRES
+    return Behind(minOf(line.map { distance(placeOf(world, it), threat) }.average() + SquadTable.COMMAND_BACK_METRES, sight), sight)
 }
 
 /** By how many metres he would be too near to his nearest mate, or too far from him. A flanker may be far away, and a leader farther than the line. */

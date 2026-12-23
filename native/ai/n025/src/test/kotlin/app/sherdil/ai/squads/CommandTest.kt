@@ -1,10 +1,13 @@
 package app.sherdil.ai.squads
 
 import app.sherdil.ai.fight.fighterOf
+import app.sherdil.ai.minds.State
+import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Shape
 import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weather
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
@@ -31,6 +34,9 @@ class CommandTest {
         return metres(radio) - squad.members.filter { it.job == SquadRole.LINE && world.foe(it.id)!!.hostile }.map { metres(it.id) }.average()
     }
 
+    /** The soldier stands so near that a radio man still sees him from the wall behind the gate. */
+    private fun yard(seed: Long, vararg kinds: FoeKind) = gate(seed, 2.5, *kinds).copy(soldier = Vec2(68.0, 74.0))
+
     private fun member(world: World, foe: Long) = Squads.of(world).all.single().members.single { it.id == foe }
 
     @Test
@@ -38,7 +44,7 @@ class CommandTest {
         // Man 2 is the first out of the gate, and has to get past the others. The rest are behind the line in five seconds.
         for ((radio, seconds) in listOf(2L to 8, 3L to 5, 4L to 5, 5L to 5, 6L to 5)) {
             val results = eachSeed(1L..20L) { seed ->
-                val world = fight(gate(seed, 2.5, *men(radio)).facing(seed), seconds)
+                val world = fight(yard(seed, *men(radio)).facing(seed), seconds)
                 val at = world.foe(radio)!!.pos
                 behind(world, radio) to world.foes.filter { it.id != radio }.minOf { distance(it.pos, at) }
             }
@@ -51,7 +57,7 @@ class CommandTest {
     @Test
     fun `Squad · a commander without cover behind him or without a line fights where he is`() {
         // There is no cover behind the line. He takes the best there is, and does not run into the open.
-        val open = gate(1, 2.5, *men(2)).run { copy(cover = cover.filter { (it.shape as Shape.Box).y > 40.0 }) }
+        val open = yard(1, *men(2)).run { copy(cover = cover.filter { (it.shape as Shape.Box).y > 40.0 }) }
         val world = fight(open.facing(1), 8)
         assertTrue(world.foe(2)!!.pos.y > 40.0)
         assertNotNull(fighterOf(world, world.foe(2)!!).spot)
@@ -69,7 +75,7 @@ class CommandTest {
         assertTrue(apart.all { it >= 3.5 }, "$apart")
 
         // Everybody else falls while he runs back. He finishes his run and gets no other order.
-        val last = gate(3, 2.5, *men(2)).facing(3)
+        val last = yard(3, *men(2)).facing(3)
         repeat(300) { if (member(last, 2).sent == null) play(last, 1) }
         val sent = assertNotNull(member(last, 2).sent)
         for (foe in last.foes) if (foe.id != 2L) foe.hp = 0.0
@@ -89,5 +95,53 @@ class CommandTest {
         }.count { it }
         assertEquals(0, ranBack(13.0))
         assertTrue(ranBack(18.0) >= 10)
+    }
+
+    @Test
+    fun `Squad · a commander goes no farther than he can see`() {
+        // In the first scene the wall behind the gate is 48 m from the soldier, and a radio man sees 45 m.
+        val fights = eachSeed(1L..20L) { seed ->
+            val world = gate(seed, 2.5, *men(2)).facing(seed)
+            var searches = 0
+            val shots = (1..1_800).sumOf {
+                val events = play(world, 1).only<Event.Shot>()
+                if (world.state(2) is State.Alert) searches++
+                events.count { it.second.who == 2L }
+            }
+            shots to searches
+        }
+        println("a minute of twenty fights: ${fights.sumOf { it.first }} shots of the radio man, ${fights.sumOf { it.second }} ticks of searching")
+        // He is alert for the 20 ticks before he knows whom he sees, and then never loses him.
+        assertEquals(20 * 20, fights.sumOf { it.second })
+        assertTrue(fights.all { it.first >= 60 }, "$fights")
+
+        /** In how many of twenty fights he goes back to the wall behind the gate, 28 m from the soldier. */
+        fun goesBack(weather: Weather) = eachSeed(1L..20L) { seed ->
+            val scene = gate(seed, 5.0, *men(2)).run { copy(soldier = Vec2(68.0, 62.0), cover = cover.filter { (it.shape as Shape.Box).y < 55.0 }, weather = weather) }
+            (member(fight(scene.facing(seed), 4), 2).sent?.at?.y ?: 99.0) < 38.0
+        }.count { it }
+        // In fog he sees 27 m.
+        assertTrue(goesBack(Weather.CLEAR) >= 15)
+        assertEquals(0, goesBack(Weather.FOG))
+    }
+
+    @Test
+    fun `Squad · only the men of the line count for the place of the commander`() {
+        val kinds = arrayOf(FoeKind.BANDOOKCHI, FoeKind.RADIOWALA, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.DHAAVA, FoeKind.GOLABAAZ)
+        val world = fight(yard(1, *kinds).facing(1), 1)
+        while ((world.tick + 2) % 15 != 0L) play(world, 1)
+        assertEquals(listOf(SquadRole.LINE, SquadRole.COMMAND, SquadRole.LINE, SquadRole.LINE, SquadRole.FLANK, SquadRole.SUPPORT), Squads.of(world).all.single().members.map { it.job })
+        // He stands a metre behind the line, and the other two are far ahead of it.
+        val places = listOf(Vec2(62.0, 45.0), Vec2(66.0, 44.0), Vec2(70.0, 45.0), Vec2(74.0, 45.0), Vec2(58.0, 60.0), Vec2(78.0, 60.0))
+        for ((foe, place) in world.foes.zip(places)) {
+            foe.pos = place
+            fighterOf(world, foe).run {
+                spot = null
+                busy = false
+            }
+        }
+        member(world, 2).sent = null
+        Squads.of(world).spread(world)
+        assertTrue(assertNotNull(member(world, 2).sent).at.y < 38.0)
     }
 }
