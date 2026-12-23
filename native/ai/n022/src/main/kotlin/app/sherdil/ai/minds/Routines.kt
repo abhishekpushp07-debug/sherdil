@@ -48,7 +48,9 @@ internal fun work(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walk
         is Duty.Post -> watch(world, foe, mind, walker)
         is Duty.Sleep -> sleep(world, foe, mind, sense, walker)
         is Duty.Fire -> stay(world, foe, mind, walker, Pose.WARM)
-        else -> stay(world, foe, mind, walker, Pose.STAND)
+        is Duty.Work -> stay(world, foe, mind, walker, Pose.WORK)
+        is Duty.Chat -> chat(world, foe, mind, sense, duty, walker)
+        Duty.Stand -> stay(world, foe, mind, walker, Pose.STAND)
     }
 }
 
@@ -72,7 +74,7 @@ private fun settled(world: World, foe: Foe, mind: Mind, walker: Walker): Boolean
 }
 
 /** He stays at his place and looks one way. The pose is for a man who could get there. */
-private fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose) {
+internal fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose) {
     if (!settled(world, foe, mind, walker)) return
     face(world, foe, mind.facing)
     // He turns on his feet and only then sits down.
@@ -102,7 +104,7 @@ internal fun wakes(foe: Foe, mind: Mind, sense: Sense): Boolean {
     return true
 }
 
-private fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
+internal fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
     if (!settled(world, foe, mind, walker)) return
     hold(foe, mind, Pose.STAND)
     val more = mind.waits { SWEEP_TICKS }

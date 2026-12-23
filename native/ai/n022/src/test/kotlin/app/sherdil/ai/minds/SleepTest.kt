@@ -138,7 +138,8 @@ class SleepTest {
         world.live(10)
         foe.pos = Vec2(24.0, 24.0)
         world.sense().far = false
-        world.live(300) { if (it > 60 && distance(foe.pos, bed) > 0.01) assertEquals(Stance.STAND, foe.stance, "He sleeps on open ground") }
+        world.live(300) { if (it > 60 && distance(foe.pos, bed) > 0.01) assertEquals(Stance.STAND, foe.stance, "He sleeps on open ground")
+            if (it in 3..60) assertTrue(!world.sense().asleep, "He walks blind") }
         assertTrue(world.lies() && foe.pos == bed)
     }
 
