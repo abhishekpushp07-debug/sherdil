@@ -313,4 +313,15 @@ class YieldTest {
             assertEquals(0.172, seat, 0.02, "$east $south")
         }
     }
+
+    /** About one man in fourteen did, with his fingers or a toe on it. */
+    @Test
+    fun `Yield · a man who dies with his gun in his hands does not come to lie on it`() {
+        for (again in listOf(false, true)) for (seed in 0L..39L) {
+            val man = Man(Middle.WATCHING, seed = seed).also { it.start(); if (again) { it.surrender(60); it.play(2); it.takeArms(20) } }
+            man.play(50) { man.foe.hp = 0.0 }
+            val deep = Measure(man.take.takeLast(3)).gunInMan()
+            assertTrue(deep.value < 10, "$again $seed $deep")
+        }
+    }
 }

@@ -532,8 +532,8 @@ private class Dropped(private val gun: Carried, private val turn: Quat, away: Ve
     }
 }
 
-private val LIMBS = Side.entries.flatMap { listOf(Triple(thigh(it), shin(it), 0.10), Triple(shin(it), foot(it), 0.08), Triple(foot(it), toe(it), 0.08), Triple(upperArm(it), forearm(it), 0.07), Triple(forearm(it), hand(it), 0.09)) } +
-    listOf(Triple(Bone.PELVIS, Bone.CHEST, 0.19), Triple(Bone.CHEST, Bone.HEAD, 0.17))
+private val LIMBS = Side.entries.flatMap { listOf(Triple(thigh(it), shin(it), 0.10), Triple(shin(it), foot(it), 0.08), Triple(foot(it), toe(it), 0.14), Triple(upperArm(it), forearm(it), 0.07), Triple(forearm(it), hand(it), 0.09)) } +
+    listOf(Triple(Bone.PELVIS, Bone.CHEST, 0.19), Triple(Bone.CHEST, Bone.HEAD, 0.17), Triple(Bone.HAND_R, Bone.MIDDLE_3_R, 0.07), Triple(Bone.HAND_L, Bone.MIDDLE_3_L, 0.07))
 
 /** Metres of room between a gun on the ground and the man, seen from above. Below 0 he lies on it. */
 internal fun roomBeside(gun: Carried, man: FoeMoment): Double {
