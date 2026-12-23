@@ -50,6 +50,8 @@ internal enum class Step { RUN, DOWN, LOOK, TELL, FIRE }
 /** Where one man stands in his fight. */
 internal data class Plan(
     val step: Step,
+    /** The cover he uses now, or null when he fights in the open. A new order counts only once he is down. */
+    val spot: Spot? = null,
     /** What is left of a wait. */
     val ticks: Int = 0,
     /** The rounds of this burst that are gone. */
@@ -59,6 +61,7 @@ internal data class Plan(
 ) {
     fun digest(into: Digest) = with(into) {
         add(step)
+        addOptional(spot) { it.digest(this) }
         add(ticks)
         add(fired)
         add(ready)
@@ -82,53 +85,56 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     mind.taken = true
     foe.velocity = Vec2(0.0, 0.0)
     val fighter = fighting[foe]
-    val plan = fighter.plan ?: begin(world, foe, fighter, threat)
+    val plan = fighter.plan?.takeIf { it.spot == fighter.spot || it.step in UP } ?: begin(world, foe, fighter, threat)
     val gun = fighting.gunOf(world, foe)
     if (plan.step != Step.FIRE) trigger(gun, held = false)
     if (plan.step != Step.RUN && threat != foe.pos) face(foe, headingOf(threat - foe.pos))
     fighter.plan = when (plan.step) {
         Step.RUN -> run(world, foe, fighter, plan, gun)
-        Step.DOWN -> hide(world, foe, fighter, plan, gun)
+        Step.DOWN -> hide(world, foe, plan, gun)
         Step.LOOK -> look(world, foe, fighter, plan, gun)
-        Step.TELL -> if (world.events.any { it == Acted(foe.id, Act.SHOT) }) fire(world, foe, plan.copy(step = Step.FIRE), gun) else plan
-        Step.FIRE -> fire(world, foe, plan, gun)
+        Step.TELL -> if (world.events.any { it == Acted(foe.id, Act.SHOT) }) fire(world, foe, fighter, plan.copy(step = Step.FIRE), gun) else plan
+        Step.FIRE -> fire(world, foe, fighter, plan, gun)
     }
-    val down = fighter.plan?.step == Step.DOWN && fighter.spot != null
+    val down = fighter.plan?.run { step == Step.DOWN && spot != null } == true
     mind.pose = if (down) Pose.KNEEL else Pose.AIM
     foe.stance = if (down) Stance.CROUCH else Stance.STAND
-    foe.posture = if (fighter.spot != null && fighter.plan?.step in UP) Posture.PEEK else Posture.OPEN
+    foe.posture = if (fighter.plan?.run { step in UP && spot != null } == true) Posture.PEEK else Posture.OPEN
 }
 
 private val UP = setOf(Step.LOOK, Step.TELL, Step.FIRE)
 
+/** He goes where he was sent, or else to the best cover he finds himself. */
 private fun begin(world: World, foe: Foe, fighter: Fighter, threat: Vec2): Plan {
-    fighter.spot = bestSpot(world, foe, threat)
-    val ready = world.tick + seconds(tuned(foe.kind, world.options.difficulty).reaction)
-    return Plan(if (fighter.spot != null) Step.RUN else Step.DOWN, ready = ready)
+    val spot = fighter.spot?.takeIf { isGood(world, foe, threat, it) } ?: bestSpot(world, foe, threat)
+    fighter.spot = spot
+    foe.aiming = false
+    val ready = fighter.plan?.ready ?: (world.tick + seconds(tuned(foe.kind, world.options.difficulty).reaction))
+    return Plan(if (spot != null) Step.RUN else Step.DOWN, spot, ready = ready)
 }
 
 private fun run(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun): Plan {
-    val spot = fighter.spot ?: return duck(world, foe, plan, gun)
+    val spot = plan.spot ?: return duck(world, foe, fighter, plan, gun)
     return when (followPath(world, foe, spot.at, foe.kind.speed)) {
         Walk.WALKING -> plan
-        Walk.ARRIVED -> duck(world, foe, plan, gun)
+        Walk.ARRIVED -> duck(world, foe, fighter, plan, gun)
         Walk.STUCK -> {
             fighter.spot = null
-            duck(world, foe, plan, gun)
+            duck(world, foe, fighter, plan.copy(spot = null), gun)
         }
     }
 }
 
 /** Down for a while, and at least until an empty magazine is changed. */
-private fun duck(world: World, foe: Foe, plan: Plan, gun: Gun): Plan {
+private fun duck(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun): Plan {
     foe.aiming = false
-    val rest = seconds(world.rng.between(LEAST_DOWN, MOST_DOWN))
+    val rest = seconds(if (fighter.holds) LEAST_DOWN else world.rng.between(LEAST_DOWN, MOST_DOWN))
     val refill = if (gun.rounds > 0) 0 else seconds(gun.weapon.run { if (feed == Feed.PER_ROUND) reload * magazine else reload })
     return plan.copy(step = Step.DOWN, ticks = max(rest, refill), fired = 0)
 }
 
-private fun hide(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun): Plan {
-    fighter.spot?.let { step(world, foe, it.at) }
+private fun hide(world: World, foe: Foe, plan: Plan, gun: Gun): Plan {
+    plan.spot?.let { step(world, foe, it.at) }
     // The first shot waits for his reaction, and the warning before it is part of that.
     if (plan.ticks > 1 || world.tick + seconds(TELL_SECONDS) < plan.ready) return plan.copy(ticks = plan.ticks - 1)
     if (gun.rounds == 0) {
@@ -140,23 +146,23 @@ private fun hide(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun)
 
 /** Up beside or above his cover. He warns only when he sees someone he can hit. */
 private fun look(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun): Plan {
-    val spot = fighter.spot
+    val spot = plan.spot
     if (spot != null && !step(world, foe, spot.peek)) return plan
     foe.stance = Stance.STAND
     if (chance(world, foe, gun) > 0.0 && startTell(world, foe, Act.SHOT, TELL_SECONDS)) {
         foe.aiming = true
         return plan.copy(step = Step.TELL)
     }
-    return if (plan.ticks > 1) plan.copy(ticks = plan.ticks - 1) else duck(world, foe, plan, gun)
+    return if (plan.ticks > 1) plan.copy(ticks = plan.ticks - 1) else duck(world, foe, fighter, plan, gun)
 }
 
 /** One tick of a burst with the common trigger. He ducks on the tick after it. It ends early when he has nobody to hit or nothing to fire. */
-private fun fire(world: World, foe: Foe, plan: Plan, gun: Gun): Plan {
+private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun): Plan {
     val chance = chance(world, foe, gun)
     var left = gun.weapon.burstRounds - plan.fired
     if (left == 0 || chance <= 0.0 || gun.rounds == 0) {
         trigger(gun, held = false)
-        return duck(world, foe, plan, gun)
+        return duck(world, foe, fighter, plan, gun)
     }
     trigger(gun, held = true) {
         gun.rounds--

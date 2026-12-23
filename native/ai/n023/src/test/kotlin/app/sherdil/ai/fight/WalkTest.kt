@@ -197,8 +197,9 @@ class WalkTest {
 
         world.believes(foe, Vec2(15.5, 2.5))
         Fighting.attach(world)[foe].run {
-            this.spot = Spot(world.cover[0].id, spot, spot)
-            plan = Plan(Step.RUN, ready = 0)
+            val there = Spot(world.cover[0].id, spot, spot)
+            this.spot = there
+            plan = Plan(Step.RUN, there, ready = 0)
         }
         var deepest = 0.0
         var ticks = 0
