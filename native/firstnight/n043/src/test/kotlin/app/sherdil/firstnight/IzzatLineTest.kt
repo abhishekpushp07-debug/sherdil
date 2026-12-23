@@ -28,7 +28,7 @@ class IzzatLineTest {
 
     @Test
     fun `Izzat line · after a later win the screen says why nothing was added`() {
-        val line = Line("Izzat sirf pehli jeet par milti hai.", "इज़्ज़त सिर्फ़ पहली जीत पर मिलती है।", "Izzat counts for the first win only.")
+        val line = Line("Izzat sirf pehli jeet par milti hai.", "इज़्ज़त सिर्फ़ पहली जीत पर मिलती है।", "Honour counts for the first win only.")
         assertEquals(line, won().izzatLine(counted = false))
         // Two lines of 32 letters, broken between words.
         for (text in listOf(line.hinglish, line.hindi, line.english)) {
