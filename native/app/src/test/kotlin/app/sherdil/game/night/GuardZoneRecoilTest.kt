@@ -4,14 +4,28 @@ import app.sherdil.actors.rig.AT_EASE
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Placement
 import app.sherdil.actors.rig.palette
-import app.sherdil.rules.Cause
-import app.sherdil.rules.Event
-import app.sherdil.rules.Vec2
-import app.sherdil.rules.Weapon
+import app.sherdil.rules.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class GuardZoneRecoilTest {
+    @Test fun anAimingRiflemanLeavesHisBeltExposedBelowTheChestAndForearms() {
+        val guard = Foe(1, FoeKind.BANDOOKCHI, Vec2(71.0, 111.0), 100.0, Routine.Stand)
+        val man = Soldier(0, Vec2(71.0, 106.0), 100.0)
+        val world = World(7, Size(160.0, 220.0), man, 2, listOf(guard))
+        guard.heading = .0
+        guard.aiming = true
+        world.visible.add(guard.id)
+        val actor = PatrolPose(guard.id, false)
+        actor.observe(world)
+        actor.matrices(world)
+        val live = actor.lastGuard(world)
+        val hit = Event.Hit(man.id, guard.id, guard.pos, 100.0, Cause.BULLET, man.pos, Weapon.INSAS, 1L, false)
+        val zones = (1L..101L).map { GuardImpact(hit, it, live, guard.velocity).zone }
+        assertTrue("belt hidden by the chest capsule", StrikeZone.WAIST in zones)
+        assertTrue("forearm should still shield the chest", StrikeZone.LEFT_ARM in zones)
+    }
+
     @Test fun theContactedLimbTakesTheImpulseAndOnlyAHeadHitSnapsTheNeck() {
         val pose = AT_EASE.copy()
         val before = palette(pose)

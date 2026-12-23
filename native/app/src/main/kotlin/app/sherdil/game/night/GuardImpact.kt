@@ -53,6 +53,8 @@ internal class GuardImpact(
         val offset = when {
             aim == StrikeZone.LEFT_LEG || aim == StrikeZone.RIGHT_LEG -> Vec3(.0,-.192,.0)
             aim == StrikeZone.LEFT_ARM || aim == StrikeZone.RIGHT_ARM -> Vec3(.0,-.062,.0)
+            // Keep the belt below the overlapping lower cap of the chest.
+            aim == StrikeZone.WAIST -> Vec3(.0,-.015,.0)
             hit.head -> Vec3(.0,.082,-.019)
             else -> Vec3(.0,.047,.0)
         }
