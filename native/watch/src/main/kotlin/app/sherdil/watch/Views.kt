@@ -110,7 +110,7 @@ class Follow(
     private val height: Double = 2.6, private val up: Double = 0.95,
 ) : View("$name$id", 1) {
     override val man = id
-    override val nearest = 3.0
+    override val nearest = height
     private val swing = Swing(0.05)
     private val footfalls = mutableListOf<Long>()
 
