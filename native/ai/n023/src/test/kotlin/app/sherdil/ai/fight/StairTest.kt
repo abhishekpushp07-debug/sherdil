@@ -1,11 +1,16 @@
 package app.sherdil.ai.fight
 
+import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Walk
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
 import app.sherdil.rules.Deck
+import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
@@ -22,6 +27,7 @@ import app.sherdil.rules.floorAt
 import app.sherdil.rules.pace
 import app.sherdil.save.SaveReader
 import app.sherdil.save.SaveWriter
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -246,5 +252,65 @@ class StairTest {
             assertEquals(world.fingerprint(), loaded.fingerprint())
         }
         assertEquals(inside, loaded.foes[0].pos)
+    }
+
+    /** The soldier stands above the door and a man in the yard sees him. Then he is somewhere else. */
+    private fun seenAt(at: Vec2, raised: Double) = hut(Vec2(70.0, 96.15) to 0.0).also { it.sees(at, raised) }
+
+    private fun World.sees(at: Vec2, raised: Double) {
+        val world = this
+        val rules = Rules.BASE.withFighting()
+        world.foes[0].heading = PI / 2
+        world.soldier.pos = at
+        world.soldier.raised = raised
+        repeat(90) {
+            world.soldier.hp = 1e6
+            rules.step(world, Input(holdFire = true))
+        }
+        assertEquals(State.Combat(at), mindOf(world, world.foes[0]).state)
+        world.foes[0].pos = Vec2(70.0, 96.15)
+    }
+
+    private fun World.blindHits(at: Vec2): Int {
+        val foe = foes[0]
+        val gun = Fighting.of(this).gunOf(this, foe)
+        return (1..1500).count {
+            events.clear()
+            soldier.hp = 1e6
+            blindRound(this, foe, gun, at)
+            events.any { it is Event.Hit }
+        }
+    }
+
+    @Test
+    fun `Stair · blind fire goes to the height at which he was seen`() {
+        val edge = Vec2(81.6, 94.5)
+        val world = seenAt(edge, 3.0)
+        val foe = world.foes[0]
+        val gun = Fighting.of(world).gunOf(world, foe)
+        assertTrue(blindChance(world, foe, gun, edge) > 0.0, "He can reach the edge of the roof")
+        assertTrue(world.blindHits(edge) > 10)
+        // Behind the wall under it, or anywhere else, nobody knows of him.
+        world.soldier.pos = Vec2(5.0, 5.0)
+        world.soldier.raised = 0.0
+        assertTrue(blindChance(world, foe, gun, edge) > 0.0)
+        assertEquals(0, world.blindHits(edge))
+        assertEquals(0.0, blindChance(world, foe, gun, Vec2(83.0, 94.5)), "Of another place he knows no height, and there the wall is in the way")
+    }
+
+    @Test
+    fun `Stair · a blind round hits nobody on another floor`() {
+        val door = Vec2(81.6, 96.15)
+        val room = seenAt(door, 0.0)
+        assertTrue(room.blindHits(door) > 10)
+        room.soldier.raised = 3.0
+        assertEquals(0, room.blindHits(door))
+        val roof = seenAt(door, 3.0)
+        assertTrue(roof.blindHits(door) > 10)
+        roof.soldier.raised = 0.0
+        assertEquals(0, roof.blindHits(door))
+        // Once he has seen him below, that is what counts.
+        roof.sees(door, 0.0)
+        assertTrue(roof.blindHits(door) > 10)
     }
 }

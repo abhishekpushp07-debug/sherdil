@@ -135,6 +135,10 @@ private fun SaveWriter.fighter(fighter: Fighter) {
         int(dash.ticks)
         optional(dash.to) { point(it) }
     }
+    optional(fighter.above) {
+        point(it.at)
+        double(it.raised)
+    }
     optional(fighter.role) { choice(it) }
 }
 
@@ -149,6 +153,7 @@ private fun SaveReader.fighter(version: Int) = Fighter().also {
     it.tried = optional { Tried(long(), point()) }
     it.shotAt = optional { long() }
     it.dash = optional { Dash(runs = flag(), ticks = int(), to = optional { point() }) }
+    it.above = optional { Above(point(), double()) }
     if (version >= 2) it.role = optional { choice(SquadRole.entries) }
 }
 

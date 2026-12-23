@@ -16,7 +16,7 @@ import kotlin.math.max
 internal const val APART_METRES = 2 * BODY_RADIUS
 
 /** Two men on different floors are not in each other's way. */
-private const val FLOOR_METRES = 1.0
+internal const val FLOOR_METRES = 1.0
 
 /** So long he tries to get round somebody. Then he squeezes through, or a full doorway would hold everybody for ever. */
 private const val SQUEEZE_TICKS = 3 * TICKS_PER_SECOND
