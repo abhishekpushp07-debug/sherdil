@@ -3,15 +3,28 @@ package app.sherdil.firstnight
 import app.sherdil.ai.fight.findPath
 import app.sherdil.ai.fight.gridOf
 import app.sherdil.rules.Action
+import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Input
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.contains
+import app.sherdil.rules.coverInReach
 import app.sherdil.rules.distance
+import app.sherdil.rules.gap
+import app.sherdil.rules.hostile
 import app.sherdil.rules.length
+import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
+
+/** The eyes of a man who stands, and the back of one who crouches, above the ground. */
+private const val STANDING = 1.6
+private const val CROUCHING = 0.9
 
 /** A way to play the night, one tick of controls after another. */
 typealias Plan = suspend SequenceScope<Input>.(Player) -> Unit
@@ -36,8 +49,35 @@ class Player(private val attempt: Attempt) {
     val nearest get() = enemies.minByOrNull { distance(it.pos, at) }
     fun lies(item: Long) = world.items.any { it.id == item }
 
+    /**
+     * The nearest place behind a piece of cover he can see that hides both his shoulders from there.
+     * The gap in the wall of the hut is its stair, not cover.
+     */
+    fun shelter(from: Vec2) = world.cover.filter { sees(it.shape) }.flatMap { behind(it.shape, from) }.filter { spot ->
+        val side = towards(from, spot).let { Vec2(-it.y, it.x) } * BODY_RADIUS
+        coverInReach(world, spot) != null && spot in world.size && spot !in HUT &&
+            listOf(spot + side, spot - side).none { lineOfSight(world, from, STANDING, it, CROUCHING) } && findPath(grid, at, spot) != null
+    }.minByOrNull { distance(it, at) }
+
+    /** The sight ends just before the piece, or the piece itself would be in the way. */
+    private fun sees(shape: Shape): Boolean {
+        val edge = shape.nearestTo(at)
+        return lineOfSight(world, at, STANDING, edge + towards(edge, at) * 0.1, CROUCHING)
+    }
+
+    /** Near the end that is nearest to him, and behind the middle. */
+    private fun behind(shape: Shape, from: Vec2) = when (shape) {
+        is Shape.Circle -> listOf(Vec2(shape.x, shape.y))
+        is Shape.Box -> listOf(shape.nearest(at), Vec2(shape.x + shape.w / 2, shape.y + shape.h / 2))
+    }.mapNotNull { inside -> (0..100).map { inside + towards(from, inside) * (it * 0.1) }.find { shape.gap(it) >= 0.5 } }
+
     /** The corners on the way there. */
     fun way(to: Vec2) = findPath(grid, at, to)?.points.orEmpty().drop(1) + to
+}
+
+private fun Shape.nearestTo(at: Vec2) = when (this) {
+    is Shape.Box -> nearest(at)
+    is Shape.Circle -> Vec2(x, y).let { if (distance(it, at) <= r) at else it + towards(it, at) * r }
 }
 
 private fun towards(from: Vec2, to: Vec2): Vec2 {
@@ -49,12 +89,13 @@ private fun towards(from: Vec2, to: Vec2): Vec2 {
 private const val STROLL = 0.5
 
 /** Goes there corner by corner, at a run unless the pace says otherwise. The stick eases off for the last step. */
-suspend fun SequenceScope<Input>.go(me: Player, to: Vec2, stance: Stance = Stance.STAND, holdFire: Boolean = false, pace: Double = 1.0, until: () -> Boolean = { false }) {
+suspend fun SequenceScope<Input>.go(me: Player, to: Vec2, stance: Stance = Stance.STAND, holdFire: Boolean = false, pace: Double = 1.0, after: () -> Unit = {}, until: () -> Boolean = { false }) {
     for (corner in me.way(to)) for (tick in 1..900) {
         if (distance(me.at, corner) < 0.15 || until()) break
         val push = towards(me.at, corner)
         val ease = minOf(pace, distance(me.at, corner) * 5)
         yield(Input(mx = push.x * ease, my = push.y * ease, stance = stance, holdFire = holdFire))
+        after()
     }
 }
 
@@ -292,11 +333,11 @@ private suspend fun SequenceScope<Input>.firstFight(me: Player, until: () -> Boo
 }
 
 /**
- * Someone on the first night, who does what the text on the screen says. He walks the quiet way behind the snowbank and
+ * Someone who has looked at the map before, but not played well yet. He walks the quiet way behind the snowbank and
  * lets the guards live. He takes the vest, the bandages, the rounds and the devices. He places one device, waits until the
  * attack begins, and thinks of the second one after the first shots.
  */
-val newPlayer: Plan = { me ->
+val knowsTheMap: Plan = { me ->
     go(me, Vec2(45.0, 125.0), holdFire = true, pace = STROLL)
     go(me, Vec2(47.0, 105.5), Stance.CROUCH, holdFire = true, pace = STROLL)
     go(me, Vec2(47.0, 90.8), Stance.CROUCH, holdFire = true, pace = STROLL)
@@ -320,3 +361,127 @@ val newPlayer: Plan = { me ->
     }
     finish(me)
 }
+
+/** So long after he last saw someone he leaves his cover again. */
+private val CALM = ticks(3)
+private val SPOT_IDS = SPOTS.map { it.id }
+private val HUT = (chowki7().steps[2] as Step.Defend).hut.walls
+
+/** The middle of each side of the hut, a step from the wall, in the order in which someone walks round it. */
+private val SIDES = with(HUT) { listOf(Vec2(x + w + 1.5, y + h / 2), Vec2(x + w / 2, y + h + 1.5), Vec2(x - 1.5, y + h / 2), Vec2(x + w / 2, y - 1.5)) }
+
+/**
+ * Someone on the first night. He knows only the text, the marker, the bars and what he sees. He looks at them after every tick of his.
+ * A hit makes him take the nearest cover he can see, after the time he needs to react.
+ */
+class Beginner(private val me: Player) {
+    private var health = me.health
+    private var sinceHit = Int.MAX_VALUE / 2
+    private var sinceSeen = Int.MAX_VALUE / 2
+    private var danger: Vec2? = null
+    private var hiding = false
+
+    /** Where he took cover last. He stays there until something calls him away. */
+    private var cover: Vec2? = null
+
+    private suspend fun SequenceScope<Input>.act(input: Input) {
+        yield(input)
+        notice()
+    }
+
+    private fun notice() {
+        sinceHit = if (me.health < health && sinceHit > REACTION) 0 else sinceHit + 1
+        health = me.health
+        // Nobody hides from a man with his hands up.
+        val foe = me.enemies.filter { it.hostile }.minByOrNull { distance(it.pos, me.at) }
+        foe?.let { danger = it.pos }
+        sinceSeen = if (foe != null) 0 else sinceSeen + 1
+    }
+
+    /** Runs there, but gives up when he is hit on the way or the run has lost its sense. */
+    private suspend fun SequenceScope<Input>.run(to: Vec2, until: () -> Boolean = { false }) {
+        go(me, to, until = until, after = ::notice)
+    }
+
+    /** Fights where he stands, and from cover once he has been hit. It ends when he is not in danger any more. */
+    private suspend fun SequenceScope<Input>.fight() {
+        if (sinceHit == REACTION) {
+            me.shelter(danger ?: me.at)?.let {
+                run(it)
+                cover = it
+            }
+            hiding = true
+        }
+        val empty = me.rounds == 0 && !me.reloading
+        if (empty && me.spare == 0 && me.other == null && me.lies(PISTOL.first)) {
+            // He saw it in the armoury, with its rounds beside it.
+            hiding = false
+            run(PISTOL_ROUNDS.second)
+            run(PISTOL.second)
+            act(Input())
+            act(Input(take = PISTOL.first))
+        }
+        val duck = hiding && (me.reloading || empty || sinceHit in REACTION..<REACTION + DOWN)
+        act(Input(aad = duck, reload = empty && me.spare > 0, swap = me.other.takeIf { empty && me.spare == 0 }))
+        if (sinceSeen > CALM && sinceHit > REACTION + DOWN) hiding = false
+    }
+
+    private val inTrouble get() = hiding || sinceHit <= REACTION
+
+    /** Goes on with what he wants to do as soon as nobody hurts him. */
+    private suspend fun SequenceScope<Input>.reach(to: Vec2, until: () -> Boolean = { false }) {
+        while (me.playing && !until() && distance(me.at, to) > 0.2) if (inTrouble) fight() else run(to) { until() || inTrouble }
+    }
+
+    private suspend fun SequenceScope<Input>.take(item: Long, at: Vec2) {
+        while (me.playing && me.lies(item)) {
+            reach(at)
+            act(Input())
+            act(Input(take = item))
+            act(Input())
+        }
+    }
+
+    /** Defends the nearest of the places, and goes on to the next one when the hut suffers and he sees nobody. */
+    suspend fun SequenceScope<Input>.play(places: List<Vec2>) {
+        reach(checkNotNull(me.screen.target)) { me.screen.step !is Step.Reach }
+        // The text names a jacket, bandages, rounds and two claymores, and all of them lie here.
+        for ((id, at) in listOf(thing(301), thing(306), thing(303), thing(304))) take(id, at)
+        for ((_, at) in ROUNDS) reach(at)
+        while (me.playing && SpotState.EMPTY in me.screen.spots) {
+            val mark = me.screen.target ?: break
+            reach(mark)
+            if (inTrouble) fight() else act(Input(take = me.screen.button?.takeIf { it in SPOT_IDS }))
+        }
+        val nearest = places.indices.minBy { distance(places[it], me.at) }
+        val posts = places.drop(nearest) + places.take(nearest)
+        cover = null
+        var post = 0
+        var hut = 100.0
+        while (me.playing && (me.screen.step is Step.Plant || me.screen.step is Step.Defend)) {
+            val now = me.screen.hutHealth ?: 100.0
+            // The bar of the hut falls and he sees nobody from here, so he looks from the next place.
+            if (now < hut && sinceSeen > REACTION) {
+                post = (post + 1) % posts.size
+                cover = null
+                hut = 0.0
+            }
+            val place = cover ?: posts[post]
+            if (distance(me.at, place) <= 0.2 || inTrouble) fight() else reach(place)
+            if (distance(me.at, place) <= 0.2) hut = now
+        }
+        while (me.playing && me.screen.step is Step.Collect) {
+            me.screen.target?.let { reach(it) }
+            act(Input(take = me.screen.button))
+            act(Input())
+        }
+        reach(STAIR_FOOT)
+        finish(me)
+    }
+}
+
+/** He stays at the two marks, the last places that the game sent him to. */
+val beginnerByTheMarks: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.at }) } }
+
+/** The text says to hold the hut, so he stands beside it. */
+val beginnerByTheHut: Plan = { me -> with(Beginner(me)) { play(SIDES) } }
