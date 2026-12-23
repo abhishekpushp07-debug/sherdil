@@ -90,17 +90,10 @@ internal fun flushOut(world: World) {
     }
 }
 
-/**
- * A man whose arm is back stands still. So does one who lost sight of the soldier but could throw, because walking up
- * would bring him into his own blast.
- */
-internal fun standBack(world: World) {
-    val pressure = Pressure.of(world)
-    for (foe in world.foes) {
-        val waits = pressure.spell?.let { grenadesLeft(world, foe) > 0 && throwTarget(world, foe, it) != null } == true &&
-            Minds.of(world)[foe].state !is State.Combat
-        if (waits || pressure.windUp?.by == foe.id) mindOf(world, foe).taken = true
-    }
+/** A man whose arm is back stands still. */
+internal fun standStill(world: World) {
+    val foe = Pressure.of(world).windUp?.let { world.foe(it.by) } ?: return
+    mindOf(world, foe).taken = true
 }
 
 /** The grenade leaves his hand when the warning is over. A man who gives up, or is left far behind, keeps it. */

@@ -1,5 +1,6 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
@@ -11,6 +12,7 @@ import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
 import kotlin.test.Test
@@ -19,37 +21,45 @@ import kotlin.test.assertTrue
 
 /** Whole runs of a plain scenario. Nothing is set by hand, so these hold only when every phase below works too. */
 class RealTest {
+    private val thrower = 10L
+
     /** He looks north, at a soldier behind sandbags. */
     private val sandbags = Scenario(
         id = "sandbags",
         size = Size(100.0, 100.0),
         soldier = Vec2(50.0, 40.0),
         cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(45.0, 40.7, 10.0, 0.6))),
-        foes = listOf(ScenarioFoe(id = 10, FoeKind.GOLABAAZ, Vec2(50.0, 64.0))),
+        foes = listOf(ScenarioFoe(thrower, FoeKind.GOLABAAZ, Vec2(50.0, 64.0))),
     )
 
     /** The soldier shows himself for two seconds and then holds the button. */
     private val ducks: Pilot = { Input(aad = it.tick >= 60, holdFire = true) }
 
     @Test
-    fun `Real · whoever stays behind his cover gets a grenade, and whoever leaves its circle is unhurt`() {
+    fun `Real · whoever stays behind his cover gets a grenade, and whoever leaves its circle does not feel it`() {
         for (seed in 1L..5L) {
-            fun play(pilot: Pilot): Pair<Double, List<Event>> {
+            /** All three grenades, or as many as he lives to see. */
+            fun play(pilot: Pilot): List<Event> {
                 val world = sandbags.world(seed)
                 val rules = Rules.BASE.withPressure()
-                val events = (1..400).flatMap {
-                    rules.step(world, pilot(world))
-                    world.events.toList()
+                return buildList {
+                    while (world.tick < 1000 && world.status == Status.PLAYING) {
+                        rules.step(world, pilot(world))
+                        addAll(world.events)
+                    }
                 }
-                return world.soldier.hp to events
             }
+            fun List<Event>.blasts() = count { it is Event.Hit && it.target != thrower && it.cause == Cause.BLAST }
 
-            val (hurt, events) = play(ducks)
-            val circle = events.filterIsInstance<Danger>().first()
-            assertEquals(10, circle.by)
+            val stays = play(ducks)
+            val circle = stays.filterIsInstance<Danger>().first()
+            assertEquals(thrower, circle.by)
             assertTrue(distance(circle.at, sandbags.soldier) < circle.radius, "Seed $seed: the circle lies around him")
-            assertTrue(hurt < 100.0, "Seed $seed: he stayed")
-            assertEquals(100.0, play(careful(ducks)).first, "Seed $seed: he left the circle")
+            // One that lands beyond the sandbags does him no harm, but not all three do.
+            assertTrue(stays.blasts() > 0, "Seed $seed: he stayed")
+            val leaves = play(careful(ducks))
+            assertTrue(leaves.any { it is Exploded }, "Seed $seed: he lived to see it")
+            assertEquals(0, leaves.blasts(), "Seed $seed: he left the circle")
         }
     }
 }

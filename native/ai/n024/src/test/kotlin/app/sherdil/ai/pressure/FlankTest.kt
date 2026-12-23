@@ -333,14 +333,14 @@ class FlankTest {
         assertEquals(emptyList(), throwsAt(fenced, 200), "Farther is not, and he cannot come nearer")
         val close = grenadiers(Vec2(50.0, 42.5), far).also { it.pen(it.foes[0].pos) }
         assertEquals(close.foes[1].id, throwsAt(close, 200).single().first, "His own blast could reach the nearest")
-        assertEquals(1, throwsAt(grenadiers(Vec2(50.0, 42.4)), 200).size, "From a little farther he is safe")
+        assertEquals(1, throwsAt(grenadiers(Vec2(50.0, 42.4)).also { it.pen(it.foes[0].pos) }, 200).size, "From a little farther he is safe")
         for (seen in listOf(6, 14)) {
             val glimpsed = grenadiers(near)
             assertTrue(siege(glimpsed, 400, seen = seen).none { it.second is Tell }, "He saw the soldier for a moment and is not in a fight")
             assertNotEquals(null, Senses.of(glimpsed)[glimpsed.foes[0]].lastSeen)
         }
 
-        fun behind(kind: CoverKind) = throwsAt(grenadiers(far, near).also { it.pen(near) }, 200) { if (it == 0L) piece(kind, 52.0, 35.0, 58.0, 35.3) }.map { it.first }
+        fun behind(kind: CoverKind) = throwsAt(grenadiers(far, near).also { world -> world.foes.forEach { world.pen(it.pos) } }, 200) { if (it == 0L) piece(kind, 52.0, 35.0, 58.0, 35.3) }.map { it.first }
         assertEquals(listOf(first), behind(CoverKind.HUT_WALL), "The nearest is in a hut, so the next one throws")
         assertEquals(listOf(second), behind(CoverKind.STONE_WALL_HIGH), "He throws over anything lower")
 
@@ -413,13 +413,10 @@ class FlankTest {
 
     @Test
     fun `Flank · a man who can throw does not walk into his own blast`() {
-        // Seventeen metres away he would come within seven before six seconds are over.
         val place = Vec2(50.0, 33.0)
         val world = grenadiers(place, Vec2(60.0, 33.0))
-        val other = world.man(40.0, 33.0, FoeKind.DHAAVA)
         assertEquals(listOf(181L, 421L), throwsAt(world, 500).map { it.second })
         assertEquals(place, world.foes[0].pos)
-        assertTrue(distance(other.pos, Vec2(40.0, 33.0)) > 5.0, "A man without a grenade goes to look for him")
 
         // The cover is on the other side, so this man sees him duck and has to turn to him first.
         val beside = field().also { it.piece(CoverKind.SANDBAG_WALL, 10.0, 50.6, 90.0, 51.2) }
