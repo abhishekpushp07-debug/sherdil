@@ -6,6 +6,7 @@ import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.fight.takeGun
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.Walk
+import app.sherdil.ai.minds.face
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.squads.Squads
@@ -189,7 +190,10 @@ internal fun Morale.runAway(world: World) {
             giveUp(world, foe)
             continue
         }
-        if (flight.waits(world.tick)) continue
+        if (flight.waits(world.tick)) {
+            turnToDanger(world, foe)
+            continue
+        }
         if (run(world, foe, flight.to)) {
             foe.posture = Posture.OPEN
             // Only a man who could walk there is out, not one who stands on the wrong side of a wall.
@@ -200,6 +204,12 @@ internal fun Morale.runAway(world: World) {
             flight.turnBack(world.tick)
         }
     }
+}
+
+/** With no way out he looks where he believes the soldier is, so he can see him and give up. */
+private fun turnToDanger(world: World, foe: Foe) {
+    val danger = Senses.of(world)[foe].clue ?: return
+    if (danger != foe.pos) face(world, foe, headingOf(danger - foe.pos))
 }
 
 private fun Morale.escape(world: World, foe: Foe) {

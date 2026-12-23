@@ -6,12 +6,14 @@ import app.sherdil.ai.senses.assertNoCheating
 import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -64,6 +66,37 @@ class HonestyTest {
             Senses.of(world)[world.foe(man)!!].seesNow
         }
         assertEquals(true, world.foe(man)!!.surrendered, "He gives up in the tick he sees him, $seen after he began to run")
+    }
+
+    /** Low walls shut him in, he looks away from the soldier ten metres behind him, and he breaks. Answers when he gives up, if he does. */
+    private fun walledIn(remembered: Vec2?, soldier: Vec2 = Vec2(50.0, 50.0)): Pair<Int?, Foe> {
+        val world = field(Vec2(50.0, 2.0))
+        world.soldier.pos = soldier
+        for (side in listOf(Shape.Box(48.6, 38.6, 2.8, 0.4), Shape.Box(48.6, 41.0, 2.8, 0.4), Shape.Box(48.6, 38.6, 0.4, 2.8), Shape.Box(51.0, 38.6, 0.4, 2.8))) {
+            world.addCover(CoverKind.SANDBAG_WALL, side)
+        }
+        val man = world.bringIn(FoeKind.BANDOOKCHI to Vec2(50.0, 40.0)).single()
+        rules.step(world, Input())
+        world.foe(man)!!.heading = 0.0
+        remembered?.let { Senses.of(world)[world.foe(man)!!].heard = Heard(it, world.tick, radius = 60.0, blur = 0.0) }
+        world.fall(10.0)
+        val gaveUp = (1..300).find {
+            rules.step(world, Input())
+            world.foe(man)!!.surrendered
+        }
+        return gaveUp to world.foe(man)!!
+    }
+
+    @Test
+    fun `Izzat · a man with no way out turns to the one he fears and gives up`() {
+        val (ticks, _) = walledIn(remembered = Vec2(50.0, 50.0))
+        assertEquals(true, ticks != null && ticks in 10..45, "He turns round like anyone else, and it took $ticks ticks")
+
+        // He turns to the place he knows, not to the soldier.
+        val (never, wrong) = walledIn(remembered = Vec2(90.0, 40.0), soldier = Vec2(30.0, 40.0))
+        assertEquals(null to PI / 2, never to wrong.heading)
+        val (neither, unknowing) = walledIn(remembered = null)
+        assertEquals(null to 0.0, neither to unknowing.heading, "He knows of nobody")
     }
 
     @Test
