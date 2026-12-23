@@ -122,12 +122,35 @@ class BehindTest {
                 val now = figure(walker.sample(1.0))
                 if (tick > 6) for (knee in listOf(Joint.LEFT_KNEE, Joint.RIGHT_KNEE)) {
                     val at = "Sets off $way at $first, tick $tick"
-                    if (now[knee].y < 0.35) all += "$at: a knee is at ${now[knee].y} m"
+                    if (now[knee].y < 0.31) all += "$at: a knee is at ${now[knee].y} m"
                     val far = (now[knee] - old!![knee]).length
-                    if (far > 0.21) all += "$at: a knee moves $far m in one tick"
+                    if (far > 0.18) all += "$at: a knee moves $far m in one tick"
                 }
                 old = now
             }
+        }
+    }
+
+    @Test fun `Cover · along the wall he walks low with calm feet and calm knees`() {
+        for (way in listOf(-1.0, 1.0)) {
+            val world = wall(CoverKind.SANDBAG_WALL, 30.0, 70.0)
+            val walker = Walker(world.soldier.id).also { it.observe(world) }
+            val name = "Way $way"
+            val seen = (1..90).map { tick ->
+                Rules.BASE.step(world, Input(aad = true, mx = if (tick >= 12) way else 0.0))
+                walker.observe(world)
+                val moment = walker.sample(1.0)
+                Triple(figure(moment), Side.entries.map { moment.loaded(it).isNotEmpty() }, app.sherdil.rules.turn(world.soldier.heading, moment.placement.heading))
+            }.drop(30)
+            val falls = seen.zipWithNext().sumOf { (a, b) -> (0..1).count { !a.second[it] && b.second[it] } }
+            // Two seconds. A quick low walk has about five footfalls in one.
+            assertTrue(falls in 8..12, "$name: $falls footfalls in two seconds")
+            val knees = seen.zipWithNext().maxOf { (a, b) -> listOf(Joint.LEFT_KNEE, Joint.RIGHT_KNEE).maxOf { (b.first[it] - a.first[it]).length } }
+            assertTrue(knees < 0.12, "$name: a knee moves $knees m in one tick")
+            val crowns = seen.map { it.first[Joint.HEAD].y + CROWN }
+            assertTrue(crowns.max() < 1.0 && crowns.max() - crowns.min() > 0.012, "$name: his helmet goes from ${crowns.min()} to ${crowns.max()} m")
+            assertTrue(seen.all { Math.toDegrees(it.third) * way in 45.0..62.0 }, "$name: his hips do not face the way he goes")
+            println("    heads $name: $falls falls, knees $knees, helmet ${crowns.min()} to ${crowns.max()}")
         }
     }
 
