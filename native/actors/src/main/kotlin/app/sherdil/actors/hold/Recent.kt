@@ -41,6 +41,7 @@ class Recent(private val who: Long) {
     private var contact: ContactName? = null
     private val work = HandWork()
     private val aim = DrawnAim()
+    private val recoil = Recoil()
 
     /**
      * Both hands on the soldier's gun, or null without one. A fraction of 1 means the last completed tick and 0 the one
@@ -53,6 +54,9 @@ class Recent(private val who: Long) {
 
     /** Where the soldier's drawn gun points. The rules turn him at once, and this follows in time for his shot. */
     fun aim(fraction: Double = 1.0): Aimed? = aim.at(fraction)
+
+    /** How far this actor's shots have pushed the gun. It is not part of [aim], which stays on the line of every shot. */
+    fun kick(fraction: Double = 1.0) = recoil.at(fraction)
 
     /** The gun part the hands closed during the last completed tick. The caller says where that part is. */
     fun contact(at: (ContactName) -> Vec3): Contact? = contact?.let { Contact(it, tick - 1, at(it)) }
@@ -74,6 +78,7 @@ class Recent(private val who: Long) {
             }
             if (event is Event.Hit && event.target == who) hurtTick = id.tick
         }
+        recoil.advance(world.events.mapNotNull { (it as? Event.Shot)?.takeIf { shot -> shot.who == who }?.weapon })
         if (world.soldier.id == who) {
             feel(world.soldier)
             aim.advance(world, lit.lastOrNull()?.takeIf { it.id.tick == tick - 1 }?.shot)

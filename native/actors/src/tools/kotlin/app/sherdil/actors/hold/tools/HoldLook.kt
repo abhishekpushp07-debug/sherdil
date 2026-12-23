@@ -220,6 +220,37 @@ private fun load(name: String, weapon: Weapon, from: Double, rounds: Int = 5, sh
 }
 private const val LOAD_FRAMES = 12
 
+/**
+ * The first shot of a real exchange and the ticks after it. The white post stands where the muzzle was on the tick of the
+ * shot.
+ */
+private fun recoil(weapon: Weapon, after: List<Int>, from: Double, distance: Double, crouch: Double = 0.0): List<Cell> {
+    val foes = range().foes.take(1).map { it.copy(pos = Vec2(30.0, 102.0)) }
+    val world = range().copy(foes = foes).world(seed = 7, Options(autoReload = false))
+    world.foes.forEach { it.hp = 1e6 }
+    world.soldier.hand = Slot.entries.first { it.fits(weapon) }
+    world.soldier[world.soldier.hand] = world.newGun(weapon, weapon.burstRounds)
+    val recent = Recent(world.soldier.id)
+    do {
+        Rules.BASE.step(world, Input())
+        recent.observe(world)
+    } while (recent.sinceShot != 0L)
+    fun held() = hold(weapon, stand(crouch), crouch, 0.0, AHEAD, kick = recent.kick())
+    val muzzle = held().gun * SOCKETS.getValue(weapon).muzzle
+    val post = block(Vec3(muzzle.x + 0.12, muzzle.y, muzzle.z), Vec3(0.004, 0.5, 0.004), Vec3(1.0, 1.0, 1.0)).at(Frame(Vec3.ZERO))
+    var tick = 0
+    return after.map { wanted ->
+        while (tick < wanted) {
+            Rules.BASE.step(world, Input())
+            recent.observe(world)
+            tick++
+        }
+        val man = held()
+        val items = listOf(BODY.posed(man.pose), post) + blockGun(weapon, man.gun)
+        Cell("$weapon +$wanted" + if (recent.sinceShot == 0L) ", shot" else "", draw(items, Camera.around(Vec3(0.0, 1.42 - 0.42 * crouch, -0.3), from, distance), 330, 260))
+    }
+}
+
 private val LOOKS: Map<String, () -> Unit> = mapOf(
     "others" to {
         for (weapon in listOf(Weapon.ROCKET, Weapon.UBGL, Weapon.KHUKRI)) {
@@ -359,6 +390,11 @@ fun hidden(eye: (Double) -> Vec3) = listOf(45.0, 90.0, 135.0, 180.0).joinToStrin
                 all.maxOf { it.rightMm }, all.maxOf { it.rightDegrees }, all.maxOf { it.leftMm }, all.maxOf { it.leftDegrees },
                 all.maxOf { it.eyeMm }, all.maxOf { it.faceDown }, all.maxOf { it.faceAside }, all.maxOf { it.rightElbow }, all.maxOf { it.leftElbow }))
         }
+    },
+    "recoil" to {
+        val guns = listOf(Weapon.PISTOL, Weapon.INSAS, Weapon.AK, Weapon.LMG, Weapon.SHOTGUN, Weapon.SNIPER)
+        sheet("hold-recoil", 6, guns.flatMap { recoil(it, listOf(0, 1, 2, 3, 6, 12), from = 270.0, distance = 1.25) })
+        sheet("hold-recoil-crouched", 6, guns.flatMap { recoil(it, listOf(0, 1, 2, 3, 6, 12), from = 300.0, distance = 1.25, crouch = 1.0) })
     },
     "prone" to {
         val cells = listOf(-10.0, 0.0, 10.0).flatMap { slope ->

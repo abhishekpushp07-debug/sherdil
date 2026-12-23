@@ -44,6 +44,9 @@ private const val CANT = 8.0
 /** He leans into the gun this far, and more in a crouch, in degrees. It brings his head over the stock. */
 private const val LEAN = 14.0
 
+/** A shot pushes his shoulder and his back out of that lean, by this many degrees for each metre that the gun goes back. */
+private const val GIVES = 280.0
+
 /** The launcher's tube lies on top of his shoulder, near enough to his cheek for the sight beside it. */
 private val TUBE_REST = Vec3(0.145, 0.17, -0.03)
 private const val TUBE_BLADE = 28.0
@@ -93,18 +96,18 @@ internal val BACK = listOf(Bone.WAIST to 12 / BACK_TURNS, Bone.SPINE to 15 / BAC
  *
  * The aim turns the back, the shoulder carries the gun, the eye goes to the sights and both hands go to the gun.
  */
-fun shoulder(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double = 1.0, dip: Double = 0.0): Hold {
+fun shoulder(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double = 1.0, dip: Double = 0.0, kick: Kick = Kick.NONE): Hold {
     val tube = weapon == Weapon.ROCKET
     val facing = legs.facing(bearing)
-    val pose = legs.turned(crouch, pitch, bearing, if (tube) TUBE_BLADE else BLADE, LEAN)
-    return pose.mount(weapon, facing, pitch, lowest = (pitch - LOWERED).coerceAtLeast(minOf(pitch, LOWEST)), if (tube) TUBE_REST else BUTT_REST, SOCKETS.getValue(weapon).support!!, raised, dip)
+    val pose = legs.turned(crouch, pitch, bearing, if (tube) TUBE_BLADE else BLADE, LEAN - kick.back * GIVES)
+    return pose.mount(weapon, facing, pitch, lowest = (pitch - LOWERED).coerceAtLeast(minOf(pitch, LOWEST)), if (tube) TUBE_REST else BUTT_REST, SOCKETS.getValue(weapon).support!!, raised, dip, kick)
 }
 
 /**
  * Puts the butt at [rest] on a chest that is already where it belongs, the eye on the sights and both hands on the gun.
  * [lowest] is how far up the barrel points before he raises it.
  */
-internal fun Pose.mount(weapon: Weapon, facing: Quat, pitch: Double, lowest: Double, rest: Vec3, support: Frame, raised: Double, dip: Double): Hold {
+internal fun Pose.mount(weapon: Weapon, facing: Quat, pitch: Double, lowest: Double, rest: Vec3, support: Frame, raised: Double, dip: Double, kick: Kick): Hold {
     val sockets = SOCKETS.getValue(weapon)
     val tube = weapon == Weapon.ROCKET
     val pose = this
@@ -114,7 +117,7 @@ internal fun Pose.mount(weapon: Weapon, facing: Quat, pitch: Double, lowest: Dou
     val chest = pose.frame(Bone.CHEST)
     fun lean(level: Quat) = level * turnZ(if (tube) 0.0 else CANT)
     fun gunAt(aim: Quat) = Frame(chest * rest - aim * (sockets.butt ?: HOST.butt!!), aim)
-    val aim = lean(facing * turnX(barrel))
+    val aim = lean(facing * turnX(barrel + kick.up))
     val gun = gunAt(aim)
     // His head goes to where the sights come to rest, not after a gun that is still low.
     val rested = facing * turnX(pitch)
@@ -149,14 +152,14 @@ internal const val PISTOL_UP = 25.0
  * Raises the pistol in both hands. The head stays upright and the gun comes to the eye. Dip goes from 0 to 1, where he
  * holds it before his chest to load it.
  */
-fun pistol(legs: Pose, crouch: Double, pitch: Double, bearing: Double, dip: Double = 0.0): Hold {
+fun pistol(legs: Pose, crouch: Double, pitch: Double, bearing: Double, dip: Double = 0.0, kick: Kick = Kick.NONE): Hold {
     val sockets = SOCKETS.getValue(Weapon.PISTOL)
     val facing = legs.facing(bearing)
     val aim = facing * turnX(pitch)
-    val pose = legs.turned(crouch, pitch, bearing, PISTOL_BLADE, lean = 8.0)
+    val pose = legs.turned(crouch, pitch, bearing, PISTOL_BLADE, lean = 8.0 - kick.back * GIVES / 2)
     pose.face(aim)
     val eye = pose.frame(Bone.HEAD) * AIMING_EYE
-    val gun = Frame(eye + aim * (Vec3.FORWARD * PISTOL_REACH - sockets.sight!!.rear) + aim * PISTOL_IN * dip, aim * turnX(PISTOL_UP * dip))
+    val gun = Frame(eye + aim * (Vec3.FORWARD * PISTOL_REACH - sockets.sight!!.rear) + aim * (PISTOL_IN * dip + Vec3(0.0, 0.0, kick.back / 2)), aim * turnX(PISTOL_UP * dip + kick.up))
     val right = pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * Vec3(0.6, -1.0, 0.0))
     val left = pose.reachHand(Side.LEFT, gun * sockets.support!!, facing * Vec3(-0.6, -1.0, 0.0))
     pose.closeRight()
@@ -190,10 +193,10 @@ private const val SINKS = 0.4
  * Raises whatever the rules put in his hand. The pistol and the khukri come up at once. Dip is how far the gun has come
  * down to be loaded, from 0 to 1.
  */
-fun hold(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double = 1.0, dip: Double = 0.0) = when (weapon) {
-    Weapon.PISTOL -> pistol(legs, crouch, pitch, bearing, dip)
+fun hold(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double = 1.0, dip: Double = 0.0, kick: Kick = Kick.NONE) = when (weapon) {
+    Weapon.PISTOL -> pistol(legs, crouch, pitch, bearing, dip, kick)
     Weapon.KHUKRI -> blade(legs, crouch, pitch, bearing)
-    else -> shoulder(weapon, legs, crouch, pitch, bearing, raised, dip)
+    else -> shoulder(weapon, legs, crouch, pitch, bearing, raised, dip, kick)
 }
 
 /** How far these legs have the hips turned, in degrees clockwise from the way the model faces. */

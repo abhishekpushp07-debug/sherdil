@@ -36,16 +36,18 @@ private const val OVER_GROUND = 2.0
  * Holds a gun with a stock while he lies on his belly. The hips and legs lie along the ground, whatever its slope, and
  * only the back, the head and the arms make up the angle between the ground and the aim. Pitch is as for [shoulder].
  */
-fun prone(weapon: Weapon, legs: Pose, pitch: Double, raised: Double = 1.0, dip: Double = 0.0): Hold {
+fun prone(weapon: Weapon, legs: Pose, pitch: Double, raised: Double = 1.0, dip: Double = 0.0, kick: Kick = Kick.NONE): Hold {
     val slope = Math.toDegrees(asin((legs[Bone.PELVIS] * Vec3.UP).y.coerceIn(-1.0, 1.0)))
     val arch = (ARCH + abs(pitch - slope)).coerceAtMost(MOST_ARCH)
     val pose = legs.copy()
+    // His back is bent as far as it goes, so a shot pushes the whole man.
+    pose.pelvis = pose.pelvis - legs[Bone.PELVIS] * Vec3.UP * kick.back
     for ((bone, share) in BACK) {
         pose.bend(bone, flex = -share * arch, twist = share * PRONE_BLADE)
         pose.clamp(bone)
     }
     val lowest = (pitch - PRONE_LOWERED).coerceAtLeast(slope + OVER_GROUND).coerceAtMost(pitch)
-    return pose.mount(weapon, legs.facing(0.0), pitch, lowest, PRONE_REST, proneSupport(weapon), raised, dip)
+    return pose.mount(weapon, legs.facing(0.0), pitch, lowest, PRONE_REST, proneSupport(weapon), raised, dip, kick)
 }
 
 /** Where the left palm goes on the fore-end when he lies down. */
