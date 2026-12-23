@@ -75,7 +75,7 @@ internal class Phone(val folder: File) {
     fun find() = assertIs<Found.Game>(offer())
     fun open(found: Found.Game = find()): Game {
         paid += profiles.resume(found.header.attempt)
-        return Game(this, Attempt(mission, RealEnemy().rules, found.world, assertIs<Sitting>(found.sitting)), found.header.step, found.header.attempt)
+        return Game(this, Attempt(mission, RealEnemy().rules, found.world, assertIs<Sitting>(found.sitting), slot = SaveSlot.CAMPAIGN), found.header.step, found.header.attempt)
     }
 }
 
