@@ -90,7 +90,7 @@ Pictures of M1, M5, M9 and M6, from top to bottom: [WATCH-faults-soldier.jpg](WA
 
 Films, scenes and tests in `native/watch` stand on `4993ec45a`. FilmTest and ViewKickTest passed on `fa2f923b8`; only evidence files changed after it. Nothing is half built in the build.
 
-1. **Measure `10f276c14` of M19** (marker, new line, 59, 62, 65, 68, 69, 83, heal hint): 40 starts on Jawan, then Rangroot and Commando. NOT STARTED. The players are written, but not compiled: `WATCH-nights/round-4`, folder `m62`.
+1. **Measure `10f276c14` of M19** (marker, new line, 59, 62, 65, 68, 69, 83, heal hint): 40 starts on Jawan, then Rangroot and Commando. NOT STARTED. For the heal hint take M11's `4f2299706`, which is newer than the one in it: 12 s shown in all, 30 s of rest, 12 s once more; count shown, missed, begun, finished. The players are written, but not compiled: `WATCH-nights/round-4`, folder `m62`.
 2. Send B23 to M03 and M13, B24 to M13, B25 and the ends of the runs (B12) to M14.
 3. Judge M02's `d45dd6f48`: `breaking` 1, 2 and 3 at ticks 30, 94 and 330, tied men who sit, a heel that rises in a hit.
 4. Film the camp (`camp high+stand4 8 44`) and the slope (`slope high+follow0+follow1+follow2 0.5 18.5`). Nothing of either is filmed.
