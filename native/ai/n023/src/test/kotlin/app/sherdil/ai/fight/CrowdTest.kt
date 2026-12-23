@@ -80,6 +80,19 @@ class CrowdTest {
         assertTrue(men.all { distance(it.pos, Vec2(18.0, 25.0)) < 3 }, "${men.map { it.pos }}")
     }
 
+    @Test
+    fun `Flank · nobody chooses the place where somebody stands`() {
+        val world = map(40.0, 40.0, CoverKind.CRATE to Shape.Box(20.0, 18.0, 1.0, 1.0), CoverKind.CRATE to Shape.Box(26.0, 18.0, 1.0, 1.0))
+        val threat = Vec2(20.5, 5.0)
+        val foe = world.bandookchi(20.5, 24.0)
+        val first = bestSpot(world, foe, threat)!!
+        val other = world.bandookchi(first.at.x, first.at.y + 0.3)
+        val second = bestSpot(world, foe, threat)!!
+        assertTrue(distance(second.at, other.pos) >= 2 * BODY_RADIUS, "$second")
+        other.hp = 0.0
+        assertEquals(first, bestSpot(world, foe, threat))
+    }
+
     /** The case of N039's owner. */
     @Test
     fun `Combat · two men who come the same way do not fight from inside each other`() {

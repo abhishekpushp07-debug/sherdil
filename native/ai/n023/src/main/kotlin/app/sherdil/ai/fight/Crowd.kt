@@ -20,6 +20,9 @@ private const val FLOOR_METRES = 1.0
 /** So long he tries to get round somebody. Then he squeezes through, or a full doorway would hold everybody for ever. */
 private const val SQUEEZE_TICKS = 3 * TICKS_PER_SECOND
 
+/** He gives the other so long to go away. */
+private const val MAKE_WAY_TICKS = TICKS_PER_SECOND / 2
+
 /** As far as a crowd round one place reaches. */
 private const val CROWD_METRES = 4.0
 
@@ -45,7 +48,7 @@ private fun isTaken(world: World, foe: Foe, at: Vec2) =
 /** Whether he is as near to a place as others let him come. Those who stand round it can keep him a little farther off. */
 internal fun isKeptFrom(world: World, foe: Foe, at: Vec2, route: Route): Boolean {
     val close = if (route.crowded > SQUEEZE_TICKS) CROWD_METRES else 2 * APART_METRES
-    return distance(foe.pos, at) < close && isTaken(world, foe, at)
+    return route.crowded > MAKE_WAY_TICKS && distance(foe.pos, at) < close && isTaken(world, foe, at)
 }
 
 /**

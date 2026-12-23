@@ -88,9 +88,10 @@ fun followPath(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
         fighting.forget(foe)
         return Walk.ARRIVED
     }
-    if (isKeptFrom(world, foe, to, fighter.route)) {
+    if (fighter.route.goal == to && isKeptFrom(world, foe, to, fighter.route)) {
+        if (fighter.plan == null) return Walk.ARRIVED
         fighting.forget(foe)
-        return if (fighter.plan == null) Walk.ARRIVED else Walk.STUCK
+        return Walk.STUCK
     }
     // Somebody else moved him, so his old way may no longer begin here.
     if (fighter.route.left.let { it != null && it != foe.pos }) fighting.forget(foe)
