@@ -459,6 +459,16 @@ class TakeCoverTest {
         assertEquals(0, shots(blind) { it.soldier.gun?.rounds = 0 }, "The gun is empty")
         assertEquals(0, shots(blind) { it.soldier.action = Action.Swap(Slot.SIDE, 40) }, "His hands are busy")
         assertEquals(0, shots(blind) { it.foes[0].surrendered = true })
+        lateinit var waiting: World
+        val beside = { world: World ->
+            waiting = world
+            world.soldier.gun?.bloom = 0.1
+            world.civilians += Civilian(90, Vec2(29.7, 20.0))
+        }
+        assertEquals(0, shots(blind, before = beside), "A civilian stands in the line")
+        assertEquals(Holding.CIVILIAN to 0.0, waiting.soldier.holding to waiting.soldier.gun?.bloom, "He says why, and the gun steadies")
+        assertEquals(0, shots(blind.copy(holdFire = true), before = beside))
+        assertEquals(null, waiting.soldier.holding, "He would not have fired anyway")
         assertEquals(0, shots(blind, width = 20.0), "He would see nobody from either side")
     }
 
