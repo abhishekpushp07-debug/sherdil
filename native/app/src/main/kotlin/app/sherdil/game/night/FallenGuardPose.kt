@@ -6,7 +6,10 @@ import kotlin.math.atan
 import kotlin.math.cos
 
 /** One second at 30 Hz. Inputs belong to the last live sample, never a newly advanced walker. */
-internal fun fallenGuardPose(start: Pose, place: Placement, progress: Double, side: Double = 1.0, forward: Boolean = false): Pose {
+internal fun fallenGuardPose(
+    start: Pose, place: Placement, progress: Double, side: Double = 1.0,
+    forward: Boolean = false, zone: StrikeZone? = null,
+): Pose {
     val elapsed = progress.coerceIn(.0, 1.0)
     if (elapsed == .0) return start.copy()
     // A crouching guard starts with his knees already bent. Skip the upright
@@ -68,6 +71,23 @@ internal fun fallenGuardPose(start: Pose, place: Placement, progress: Double, si
             aside = mix(16.0, 34.0 + 13.0 * lead, loose), twist = -24.0 * loose)
         target.bend(forearm(limb), flex = mix(47.0, 19.0 - 6.0 * lead, loose), twist = 26.0 * loose)
         target.bend(hand(limb), flex = 7.0, aside = -6.0 * loose)
+    }
+    // The hit leg loses support first, even if the bearing forces the torso
+    // the other way. Let the floor solve below see the articulated boots.
+    val failing = when (zone) {
+        StrikeZone.LEFT_LEG -> Side.LEFT
+        StrikeZone.RIGHT_LEG -> Side.RIGHT
+        else -> null
+    }
+    if (failing != null) {
+        val fold = smooth(.03, .22, elapsed) * (1.0 - smooth(.26, .48, elapsed))
+        fun flex(bone: Bone, degrees: Double) {
+            target[bone] = target[bone] * turnX(degrees * fold)
+            target.clamp(bone)
+        }
+        flex(thigh(failing), 11.0)
+        flex(shin(failing), -24.0)
+        flex(foot(failing), 13.0)
     }
     val take = smooth(.0, .29, elapsed)
     val body = if (take == 1.0) target else start.blend(target, take)

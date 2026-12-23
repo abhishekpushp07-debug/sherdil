@@ -32,7 +32,7 @@ class GuardFallFootprintTest {
                 val t = tick.toDouble() / duration
                 val place = impact.placement(source.place, FallStyle.BACK, t)
                 GuardSample(fallenGuardPose(impact.recoil(source.pose, tick), place, t,
-                    impact.side, impact.forward), place, null)
+                    impact.side, impact.forward, impact.zone), place, null)
             }
             for (guard in listOf(open, far, other)) {
                 val actual = guard.sample(tick)

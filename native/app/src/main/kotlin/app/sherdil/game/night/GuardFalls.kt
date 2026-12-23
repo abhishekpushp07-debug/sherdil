@@ -78,7 +78,7 @@ internal class FallenGuard(
         val reverse = path == BodyFall.REVERSE
         val place = if (reverse) source.place else impact.placement(source.place, style, t)
         val start = impact.recoil(source.pose, frame)
-        val pose = fallenGuardPose(start, place, t, if (reverse) -side else side, impact.forward != reverse)
+        val pose = fallenGuardPose(start, place, t, if (reverse) -side else side, impact.forward != reverse, impact.zone)
         return GuardSample(pose, place, source.gun)
     }
 

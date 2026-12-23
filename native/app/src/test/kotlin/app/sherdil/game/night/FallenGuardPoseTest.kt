@@ -8,6 +8,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FallenGuardPoseTest {
+    @Test fun theHitKneeFoldsEarlierEvenWhenTheTorsoFallsToTheOtherSide() {
+        for ((zone, limb) in listOf(StrikeZone.LEFT_LEG to Side.LEFT, StrikeZone.RIGHT_LEG to Side.RIGHT)) {
+            val other = if (limb == Side.LEFT) Side.RIGHT else Side.LEFT
+            val place = Placement(Vec3(80.0, snowHeight(118.5), 118.5), .0)
+            for (forward in listOf(false, true)) for (tick in 0..30) {
+                val pose = fallenGuardPose(AT_EASE, place, tick / 30.0, -limb.sign, forward, zone)
+                val angle = pose[shin(limb)].degreesTo(Quat.IDENTITY)
+                val otherAngle = pose[shin(other)].degreesTo(Quat.IDENTITY)
+                if (tick == 7) assertTrue("$zone $angle versus $otherAngle", angle > otherAngle + 12.0)
+                assertTrue(angle <= 150.001)
+                val rig = solve(pose, place)
+                for (boot in listOf(heel(limb), toeTip(limb))) {
+                    val p = rig[boot].at
+                    assertTrue("$zone at $tick under floor", p.y >= snowHeight(p.z) - .003)
+                }
+            }
+        }
+    }
+
     @Test fun collapsePreservesTheLastLivePoseAndSettlesOnBothSidesOfTheSlope() {
         val start = hold(Weapon.AK, AT_EASE, .0, .0, .0, 1.0).pose
         val live = palette(start)
