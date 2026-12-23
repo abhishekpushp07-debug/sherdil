@@ -256,3 +256,87 @@ The joined 960 × 540 host export decoded through all 453 frames. The armoury sh
 starts at 12.4 seconds, after 7 seconds of the approach, 2.7 seconds of the
 sandbag wall and 2.7 seconds of the signal hut. Android controls and live
 performance are outside the scope of this export.
+
+## Signal room 07 and the two approaches
+
+Runtime revision `57b492924` keeps the existing signal room and its gameplay walls.
+The low slab, steel shutters, cast piers and battered stone skirt distinguish it
+from the gabled armoury. Forty slate flags share the floor draw. They sit less
+than 30 mm above grade. The path, threshold and boards share the soldier's
+moving shadow. The camera eases from the open yard to a 4.25 m radius and
+keeps the slab when looking under the entrance light. A 27 cm camera clearance
+keeps the door jamb clear of the shoulder. It does not change hit detection.
+
+The trimmed debug APK was 20,175,040 bytes with SHA-256
+`9fe44bebec96764a2fc22fbaffc376009016027290a124abd9769baba40093e2`.
+The offline and signature checks passed. The scene contains 275,460 triangles
+in 102 landscape batches before culling. The post uses 29,452 triangles
+including 4,710 wall triangles and 2,626 in the two roofs. The separate survey
+asset retained its previous SHA-256. The tests below use the additional
+camera traces from `970fd34f7` with the same runtime.
+
+```sh
+./gradlew --offline :terrain:test --tests '*NightPostsTest' --tests '*NightContactsTest' --tests '*NightRoofTest' --tests '*NightGrassTest' --tests '*NightFacadeTest'
+./gradlew --offline :app:testDebugUnitTest --tests '*BunkerCameraTest' --tests '*BunkerEntryTest' --tests '*ChaseCameraTest' --tests '*NightApproachTest' --tests '*NightVistaTest'
+out=$(mktemp -d)
+for side in 200 202
+do
+  for width in 1280 864
+  do
+    id=trench-$side-$width
+    python3 -B app/checks/night_replay.py "$apk" "app/build/reports/$id.bin" "$out/$id.png" --trench "$width"
+  done
+done
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/bunker.bin "$out/bunker.mp4" --bunker
+```
+
+The west and east tests follow the same patrol from spawn, duck behind the
+respective sandbag wall, then leave cover and enter the north door. At the
+west trench the first 344° trial clipped the signal edge at 1280 and both
+buildings at 864. The new stills use deliberate turns without altering the
+gameplay lens. The narrower west view requires a pan. The table counts visible
+pixels after depth testing against terrain, cover and characters. A dash marks
+the partly cropped building on the other end of the pan.
+
+| Trench | View | Bearing | Armoury pixels | Signal pixels |
+| --- | --- | --- | ---: | ---: |
+| West | 1280 × 720 | 348° | 49,400 | 28,855 |
+| West | 864 × 720 | 337° | 28,072 | — |
+| West | 864 × 720 | 359° | — | 16,367 |
+| East | 1280 × 720 | 312° | 16,092 | 20,270 |
+| East | 864 × 720 | 312° | 11,151 | 14,032 |
+
+The continuous centre route uses 420 consecutive ticks of Kotlin movement,
+visible patrols, joint palettes, animated shadows, cutaways and remaining pickups.
+It starts at cover 201. The host draws those samples with the APK assets and
+material source, without Android controls. A tape rate of 30 Hz does not measure
+device frame rate. No camera look or pixel count grants a recognition or play score.
+
+| Frame starting at 1 | Time in clip | Event |
+| ---: | ---: | --- |
+| 274 | 9.10 s | Cross the north threshold into the room |
+| 307 | 10.20 s | First-aid kit leaves the visible item list |
+| 345 | 11.47 s | Grenade leaves the visible item list |
+| 382 | 12.70 s | Return outside through the same opening |
+
+The route continues beyond the recorded clip. Only the east stair changes the
+floor to the roof at tick 682, with a 3.0 m elevation. Repeating the test after
+adding the flank checks produced a byte-identical centre tape. The largest
+recorded lens translation was 0.395 m or less per tick, with a maximum yaw
+change below 2.68°. All 108 indoor samples retained the overhead slab.
+
+The first pass reproduced the distant indoor lens and a west jamb that obscured
+the shoulder. After the camera changes, 14 distinct camera, motion and framing
+tests and 20 terrain tests passed. The host replay decoded all 420 frames. Its
+largest change in sampled mean luma was 21.47 levels out of 255 at frame 371
+(12.33 s). The replay passed the broad flash check. Comparing frames 370 and
+371 still shows a visible jump as the north wall returns in one step behind the
+soldier. The geometry is present and the player stays visible. Smoothing this
+transition remains open.
+
+The API 26 x86_64 SwiftShader emulator installed the trimmed debug package,
+reached Pehli Raat from the title and submitted three frames in the same
+process. The 960 × 540 capture shows the approach and the objective marker.
+Android logged skipped frames during startup. The close views of the two
+buildings and the moving route are host evidence only. The physical handset
+trial and player review remain pending.
