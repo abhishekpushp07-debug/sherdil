@@ -102,7 +102,7 @@ private fun rise(who: Long, from: State, sense: Sense, news: Boolean, missed: He
         return if (sense.seesNow && seen != null) Changed(who, from, State.Combat(seen), Why.SAW) else null
     }
     val aware = if (missed == null) sense.aware
-    else max(sense.aware, (if (missed.radius >= Hearing.ALARM_METRES) Notice.ALERT else Notice.SUSPICIOUS).aware)
+    else max(sense.aware, (if (missed.alarms) Notice.ALERT else Notice.SUSPICIOUS).aware)
     if (aware < Notice.SUSPICIOUS.aware) return null
     if (aware >= Notice.SEEN.aware && sense.seesNow && seen != null) return Changed(who, from, State.Combat(seen), Why.CONFIRMED)
 
@@ -116,6 +116,9 @@ private fun rise(who: Long, from: State, sense: Sense, news: Boolean, missed: He
     }
     return Changed(who, from, to, if (sense.byEar) Why.HEARD else Why.SAW)
 }
+
+/** A shot or a blast. A round he only felt has no radius, and it is as bad. */
+private val Heard.alarms get() = radius >= Hearing.ALARM_METRES || radius == 0.0
 
 /** His clue is a sound, and not something he saw. */
 private val Sense.byEar get() = heard.let { it != null && !seesNow && it.tick > (lastSeenTick ?: -1) }

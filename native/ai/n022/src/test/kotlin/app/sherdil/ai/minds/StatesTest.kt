@@ -454,6 +454,8 @@ class StatesTest {
         assertEquals(listOf<Event>(Changed(1, State.Routine, State.Suspicious(new), Why.HEARD)), back(6.0))
         assertEquals(listOf<Event>(Changed(1, State.Routine, State.Alert(new), Why.HEARD)), back(40.0))
         assertEquals(listOf<Event>(Changed(1, State.Routine, State.Suspicious(new), Why.HEARD)), back(80.0, 39.9))
+        // A round that hits him or passes close by is felt, and that has no radius.
+        assertEquals(listOf<Event>(Changed(1, State.Routine, State.Alert(new), Why.HEARD)), back(0.0))
         assertEquals(emptyList(), back(), "He had dealt with that noise before he was far")
     }
 
