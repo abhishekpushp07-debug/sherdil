@@ -9,9 +9,9 @@ import kotlin.test.fail
 private const val MAP = 90.0
 private const val SOLDIER = 0L
 private const val FOES = 8
-private const val HIDDEN_TICKS = 240
+private const val HIDDEN_TICKS = 400
 
-/** He changes his place this often, so a foe who only looks now and then is caught as well. */
+/** One twin changes his place this often, so a foe who only looks now and then is caught as well. */
 private const val STAY = 5
 
 /** A foe this near could bump into him or hear him, so no hiding place is so close. */
@@ -23,6 +23,8 @@ private const val ROUND_TOUCHES = 4.0
 /** What the paired worlds contained. It shows that a pass was not an empty one. */
 data class TwinReport(
     val worlds: Int, val ticks: Int, val shots: Int, val metresWalked: Int,
+    /** Foes who were dead, and who had given up, at the end. */
+    val dead: Int, val gaveUp: Int,
     /** Worlds that ended early because he came into view, or because something fired at an old place touched him. */
     val cameIntoView: Int, val touched: Int,
 )
@@ -32,13 +34,21 @@ data class TwinReport(
  * and each world is played twice. The two differ only in where he hides, so everything else must stay exactly the same: every foe,
  * every other thing, every part, every draw of chance and every event.
  *
- * Arrange may add to a scenario before its world is built, such as a squad plan. The foes in it have the ids 1 to 8.
+ * In many worlds one twin stays near the place where he was last seen, while the other one slips away.
+ *
+ * Name in notesOnHim a part that keeps something about the soldier himself, such as how long he has been ducked. The part may then
+ * differ, but whatever a foe does or says because of it is still a cheat.
+ * Arrange may add to a scenario before its world is built, such as a squad plan. The foes in it have the ids 1 to 8. The first
+ * is always a leader and the second a grenadier.
  */
-fun assertNoCheating(rules: Rules, worlds: Int = 60, arrange: (Scenario) -> Scenario = { it }): TwinReport {
-    val pairs = (1L..worlds).map { Twins(rules, it, arrange) }
+fun assertNoCheating(
+    rules: Rules, worlds: Int = 150, notesOnHim: Set<String> = emptySet(), arrange: (Scenario) -> Scenario = { it },
+): TwinReport {
+    val pairs = (1L..worlds).map { Twins(rules, it, notesOnHim, arrange) }
     val cheats = pairs.mapNotNull { it.play() }
     val report = TwinReport(
         worlds, pairs.sumOf { it.ticks }, pairs.sumOf { it.shots }, pairs.sumOf { it.walked }.toInt(),
+        pairs.sumOf { it.dead }, pairs.sumOf { it.gaveUp },
         pairs.count { it.end == End.IN_VIEW }, pairs.count { it.end == End.TOUCHED },
     )
     println(report)
@@ -52,9 +62,10 @@ private enum class End { TIME, NOWHERE_TO_HIDE, IN_VIEW, TOUCHED }
 
 private data class Spot(val at: Vec2, val stance: Stance)
 
-private class Twins(private val rules: Rules, private val seed: Long, arrange: (Scenario) -> Scenario) {
+private class Twins(private val rules: Rules, private val seed: Long, private val notesOnHim: Set<String>, arrange: (Scenario) -> Scenario) {
     private val rng = Rng(seed * 7919)
     private val world = arrange(scenario()).world(seed)
+    private val small = seed / 2 % 4 == 0L
     private val spots = List(300) { Spot(somewhere(), rng.pick(Stance.entries)) }.filter { isFree(world, it.at) }
     var end = End.TIME
         private set
@@ -65,6 +76,10 @@ private class Twins(private val rules: Rules, private val seed: Long, arrange: (
     var walked = 0.0
         private set
     var hunted = false
+        private set
+    var dead = 0
+        private set
+    var gaveUp = 0
         private set
 
     private fun somewhere() = Vec2(rng.between(2.0, MAP - 2), rng.between(2.0, MAP - 2))
@@ -83,7 +98,8 @@ private class Twins(private val rules: Rules, private val seed: Long, arrange: (
         fun free() = generateSequence(::somewhere).first { isFree(empty, it) }
         val foes = List(FOES) {
             val routine = if (rng.below(3) == 0) Routine.Patrol(listOf(free(), free())) else Routine.Stand
-            ScenarioFoe(it + 1L, rng.pick(FoeKind.entries), free(), routine)
+            val kind = if (it < 2) listOf(FoeKind.SARDAR, FoeKind.GOLABAAZ)[it] else rng.pick(FoeKind.entries)
+            ScenarioFoe(it + 1L, kind, free(), routine)
         }
         return bare.copy(
             soldier = free(), foes = foes, weather = rng.pick(Weather.entries), lamps = List(rng.below(3)) { somewhere() },
@@ -93,18 +109,48 @@ private class Twins(private val rules: Rules, private val seed: Long, arrange: (
     /** Outside every piece of cover, and a tiny push that meets nothing means that nothing touches him either. */
     private fun isFree(world: World, at: Vec2) = world.cover.none { at in it.shape } && !slide(world, at, Vec2(1e-6, 0.0)).bumped
 
+    private fun isBesideCover(world: World, at: Vec2) = List(4) { forward(it * PI / 2) }.any { slide(world, at, it).bumped }
+
+    /** In half of the worlds nobody falls by this. In the others many do, so that the rest have a reason to lose their nerve. */
+    private val deadly = when (seed / 2 % 4) {
+        0L, 1L -> rules
+        2L -> rules.killing(every = 25) { rng.pick(it) }
+        // One squad after another is wiped out while he stands close.
+        else -> rules.killing(every = 12) { foes -> foes.minBy { it.id } }
+    }
+
+    /**
+     * While he hides, they go on falling in the same worlds, by a blast that nobody caused. It is the same in both twins, so whoever
+     * now runs away or gives up must not know where the soldier is.
+     */
+    private val hidden = if (seed / 2 % 4 < 2) rules else rules.with(Stage.FIRE) { world ->
+        if (world.tick % 40 != 0L) return@with
+        val foe = world.foes.filter { it.hostile }.ifEmpty { return@with }.minBy { it.id }
+        applyHit(world, Hit(foe.id, 1000.0, Cause.BLAST, foe.pos, by = null))
+    }
+
+    private fun Rules.killing(every: Long, whom: (List<Foe>) -> Foe) = with(Stage.FIRE) { world ->
+        if (world.tick % every != 0L) return@with
+        val foe = whom(world.foes.filter { it.hostile }.ifEmpty { return@with })
+        applyHit(world, Hit(foe.id, rng.pick(listOf(10.0, 60.0, 200.0)), Cause.BULLET, world.soldier.pos, world.soldier.id, Weapon.INSAS))
+    }
+
     /** He shows himself to some of them and shoots. Nothing kills him, but rounds and grenades hurt and frighten both sides. */
     private fun fight() {
         val soldier = world.soldier
         for (foe in world.foes) foe.heading = rng.between(-PI, PI)
-        repeat(3 + rng.below(3)) {
-            val foe = world.foes.filter { it.hostile }.ifEmpty { return }.let(rng::pick)
-            val places = List(12) { foe.pos + forward(foe.heading + rng.between(-0.6, 0.6)) * rng.between(5.0, 25.0) }
-            places.find { it in world.size && isFree(world, it) && canSeeAt(world, foe, Spot(it, Stance.STAND)) }?.let { soldier.pos = it }
+        // In a small fight he can stay behind his cover for a long time before anyone comes round it.
+        if (small) for (foe in world.foes.drop(3)) foe.hp = 0.0
+        repeat(if (small) 1 else 3 + rng.below(3)) {
+            val foe = if (small) world.foes[1] else world.foes.filter { it.hostile }.ifEmpty { return }.let(rng::pick)
+            val places = List(40) { foe.pos + forward(foe.heading + rng.between(-0.6, 0.6)) * rng.between(5.0, 25.0) }
+            val seen = places.filter { it in world.size && isFree(world, it) && canSeeAt(world, foe, Spot(it, Stance.STAND)) }
+            // Beside cover he can stay where they last saw him.
+            (seen.find { isBesideCover(world, it) } ?: seen.firstOrNull())?.let { soldier.pos = it }
             val input = Input(rng.between(-1.0, 1.0), rng.between(-1.0, 1.0), holdFire = rng.below(2) == 0, stance = rng.pick(Stance.entries))
             repeat(20 + rng.below(60)) {
                 soldier.hp = Player.HP
-                rules.step(world, input)
+                deadly.step(world, input)
             }
         }
     }
@@ -138,9 +184,18 @@ private class Twins(private val rules: Rules, private val seed: Long, arrange: (
 
     private val World.spot get() = Spot(soldier.pos, soldier.stance)
 
-    private fun hide(world: World, notAt: Vec2?): Boolean {
-        val first = rng.below(max(1, spots.size))
-        val spot = spots.indices.asSequence().map { spots[(first + it) % spots.size] }
+    /** Low places where the last men who saw him expect him, as long as nobody can look behind them. */
+    private fun spotsWhereHeWas(): List<Spot> {
+        val memories = world.foes.map { Senses.of(world)[it] }.filter { it.lastSeenTick != null }
+        val newest = memories.maxOfOrNull { it.lastSeenTick!! } ?: return emptyList()
+        val places = memories.filter { it.lastSeenTick!! > newest - TICKS_PER_SECOND }.map { it.lastSeen!! }
+        return List(200) { Spot(rng.pick(places) + forward(rng.between(-PI, PI)) * rng.between(0.0, 2.0), rng.pick(listOf(Stance.CROUCH, Stance.PRONE))) }
+            .filter { it.at in world.size && isFree(world, it.at) && isBesideCover(world, it.at) }
+    }
+
+    private fun hide(world: World, among: List<Spot>, notAt: Vec2? = null): Boolean {
+        val first = rng.below(max(1, among.size))
+        val spot = among.indices.asSequence().map { among[(first + it) % among.size] }
             .find { (notAt == null || distance(it.at, notAt) > 8.0) && isHidden(world, it) } ?: return false
         world.soldier.pos = spot.at
         world.soldier.stance = spot.stance
@@ -148,22 +203,29 @@ private class Twins(private val rules: Rules, private val seed: Long, arrange: (
     }
 
     /** Null when the enemies were honest. */
-    fun play(): String? {
+    fun play() = compare().also {
+        dead = FOES - world.foes.count { it.hp > 0.0 }
+        gaveUp = world.foes.count { it.hp > 0.0 && it.surrendered }
+    }
+
+    private fun compare(): String? {
         fight()
         if (world.status != Status.PLAYING) return null.also { end = End.NOWHERE_TO_HIDE }
         disappear()
         hunted = world.foes.any { it.hostile && Senses.of(world)[it].lastSeen != null }
         val one = world
         val two = world.copy()
+        val near = if (small || seed % 2 == 0L) spotsWhereHeWas() else emptyList()
         repeat(HIDDEN_TICKS) { tick ->
-            if (tick % STAY == 0 || !isHidden(one, one.spot) || !isHidden(two, two.spot)) {
-                if (!hide(one, null) || !hide(two, one.soldier.pos)) return null.also { end = End.NOWHERE_TO_HIDE }
-            }
+            val stays = tick > 0 && near.isNotEmpty() && isHidden(one, one.spot)
+            if (!stays && (tick % STAY == 0 || !isHidden(one, one.spot)) && !hide(one, near) && !hide(one, spots) ||
+                (tick % STAY == 0 || !isHidden(two, two.spot)) && !hide(two, spots, one.soldier.pos)
+            ) return null.also { end = End.NOWHERE_TO_HIDE }
             val before = one.foes.associate { it.id to it.pos }
             for (twin in listOf(one, two)) {
                 twin.soldier.hp = Player.HP
                 twin.soldier.aim.target = null
-                rules.step(twin, Input())
+                hidden.step(twin, Input())
             }
             ticks++
             shots += one.events.count { it is Event.Shot }
@@ -195,15 +257,16 @@ private class Twins(private val rules: Rules, private val seed: Long, arrange: (
     }
 
     private fun difference(one: World, two: World): String? {
+        val parts = one.parts.keys + two.parts.keys - notesOnHim
         val said = told(one)
         val saidInTwo = told(two)
-        if (print(one) == print(two) && said == saidInTwo && one.rng.copy().next() == two.rng.copy().next()) return null
+        if (print(one, null, parts) == print(two, null, parts) && said == saidInTwo && one.rng.copy().next() == two.rng.copy().next()) return null
         val ids = (one.foes + two.foes).map { it.id }.distinct()
         return buildList {
             for (id in ids) if (print(one, setOf(id), emptySet()) != print(two, setOf(id), emptySet())) {
                 add("foe $id is ${describe(one.foe(id))} or ${describe(two.foe(id))}")
             }
-            for (part in one.parts.keys + two.parts.keys) if (print(one, emptySet(), setOf(part)) != print(two, emptySet(), setOf(part))) {
+            for (part in parts) if (print(one, emptySet(), setOf(part)) != print(two, emptySet(), setOf(part))) {
                 add("part $part remembers something else")
             }
             if (said != saidInTwo) {
@@ -211,19 +274,19 @@ private class Twins(private val rules: Rules, private val seed: Long, arrange: (
                 add("the events are ${said.getOrNull(at)} or ${saidInTwo.getOrNull(at)}")
             }
             if (one.rng.copy().next() != two.rng.copy().next()) add("chance was asked another number of times")
-        }.ifEmpty { listOf("cover, items or civilians differ") }.joinToString("; ")
+        }.ifEmpty { listOf("items, cover or civilians differ") }.joinToString("; ")
     }
 
-    private fun describe(foe: Foe?) = foe?.run { "$kind at $pos facing $heading, $posture $stance, aiming $aiming, health $hp" }
+    private fun describe(foe: Foe?) = foe?.run { "$kind at $pos facing $heading, $posture $stance, aiming $aiming, health $hp${if (surrendered) ", gave up" else ""}" }
 
     /** What he does and feels himself may differ. */
     private fun told(world: World) = world.events.filter { it !is Event.Step || it.who != world.soldier.id }
 
     /** Everything in the world except the soldier. */
-    private fun print(world: World, foes: Set<Long>? = null, parts: Set<String>? = null) = with(world) {
+    private fun print(world: World, foes: Set<Long>?, parts: Set<String>) = with(world) {
         World(
-            seed, size, Soldier(SOLDIER, Vec2(0.0, 0.0), 1.0), nextId, this.foes.filter { foes == null || it.id in foes }, civilians,
-            if (foes == null && parts == null) items else emptyList(), if (foes == null && parts == null) cover else emptyList(),
-        ).also { copy -> copy.parts += this.parts.filterKeys { parts == null || it in parts } }.fingerprint()
+            seed, size, Soldier(SOLDIER, Vec2(0.0, 0.0), 1.0), if (foes == null) nextId else 0, this.foes.filter { foes == null || it.id in foes }, civilians,
+            if (foes == null) items else emptyList(), if (foes == null) cover else emptyList(),
+        ).also { copy -> copy.parts += this.parts.filterKeys { it in parts } }.fingerprint()
     }
 }
