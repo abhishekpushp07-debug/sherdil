@@ -49,6 +49,13 @@ class VisionTest {
             assertEquals(1, each.zones.size)
             assertEquals(5.0, each.terrain.height(Vec2(20.0, 30.0)))
         }
+        // A mountain given to the world travels with its copies.
+        val mountain = object : Terrain {
+            override fun height(at: Vec2) = 9.0
+            override fun surface(at: Vec2) = Surface.SNOW
+        }
+        val high = World(seed = 7, Size(50.0, 50.0), Soldier(0, Vec2(1.0, 1.0), 100.0), nextId = 1, terrain = mountain)
+        assertEquals(9.0, high.copy().terrain.height(Vec2(5.0, 5.0)))
         val plain = open.world(seed = 7)
         assertEquals(Weather.CLEAR, plain.weather)
         assertEquals(emptyList(), plain.lamps)
@@ -126,6 +133,39 @@ class VisionTest {
     }
 
     @Test
+    fun `Vision · light falls on whoever is looked at`() {
+        /** Two men face each other with a lamp beside one of them. Whether the first sees the second, then the reverse. */
+        fun pair(weather: Weather, lampAtFirst: Boolean): Pair<Boolean, Boolean> {
+            val second = watcher.copy(id = 6, pos = east(30.0))
+            val world = open.copy(weather = weather, lamps = listOf(if (lampAtFirst) watcher.pos else second.pos), foes = listOf(watcher, second)).world(seed = 7)
+            val (a, b) = world.foes
+            a.heading = PI / 2
+            b.heading = -PI / 2
+            return canSee(world, a, b) to canSee(world, b, a)
+        }
+        // At night they see 22 metres. The lamp lets only the man in the dark see the other.
+        assertEquals(false to true, pair(Weather.NIGHT, lampAtFirst = true))
+        assertEquals(true to false, pair(Weather.NIGHT, lampAtFirst = false))
+        for (lamp in listOf(true, false)) {
+            assertEquals(true to true, pair(Weather.DUSK, lamp), "Dusk still shows a man at 30 metres")
+            assertEquals(false to false, pair(Weather.FOG, lamp), "A lamp does not help in fog")
+        }
+
+        // The soldier sees 170 metres at night, or 340 to where a lamp burns. A sniper sees 110 or 220.
+        fun duel(metres: Double, lampAtSoldier: Boolean): Pair<Boolean, Boolean> {
+            val lamp = if (lampAtSoldier) east(metres) else watcher.pos
+            val sniper = watcher.copy(kind = FoeKind.NISHANCHI)
+            val world = open.copy(weather = Weather.NIGHT, lamps = listOf(lamp), soldier = east(metres), foes = listOf(sniper)).world(seed = 7)
+            val foe = world.foes[0].also { it.heading = PI / 2 }
+            return canSee(world, world.soldier, foe) to canSee(world, foe, world.soldier)
+        }
+        assertEquals(true to false, duel(200.0, lampAtSoldier = false))
+        assertEquals(false to true, duel(200.0, lampAtSoldier = true))
+        assertEquals(true to false, duel(340.0, lampAtSoldier = false))
+        assertEquals(false to false, duel(341.0, lampAtSoldier = false))
+    }
+
+    @Test
     fun `Vision · cone, range, stance and cover all count`() {
         fun world(weather: Weather = Weather.CLEAR, lamp: Vec2? = null, cover: CoverKind? = null, ground: Double = 0.0) = open.copy(
             weather = weather, lamps = listOfNotNull(lamp),
@@ -149,6 +189,9 @@ class VisionTest {
             assertEquals(true to true, world().seen(east(range), stance))
             assertEquals(false to true, world().seen(east(range + 0.01), stance))
         }
+        assertEquals(true, world().also { it.foes[0].heading = 0.0 }.seen(watcher.pos).first, "A man on the same spot is not missed")
+        // Darkness and a low stance both shorten the range.
+        assertEquals(listOf(true, false), listOf(16.8, 17.0).map { world(Weather.NIGHT).seen(east(it), Stance.CROUCH).first })
         // The stance of whoever is looked at counts. The soldier's own changes nothing for him.
         val low = world().also { it.foes[0].stance = Stance.PRONE }
         assertEquals(true, low.seen(east(170.0)).second)
@@ -163,7 +206,12 @@ class VisionTest {
         lit.foes[0].heading = -PI / 2
         assertEquals(false to true, lit.seen(soldierAt, Stance.CROUCH), "Light does not widen the cone")
 
+        // The soldier too sees what is lit, not what lies near his own lamp.
+        assertEquals(true, world(Weather.NIGHT, lamp = watcher.pos).seen(east(200.0)).second)
+        assertEquals(false, world(Weather.NIGHT, lamp = east(200.0)).seen(east(200.0)).second)
+
         assertEquals(false to true, world(cover = CoverKind.STONE_WALL_LOW).seen(soldierAt, Stance.CROUCH))
+        assertEquals(false to false, world(cover = CoverKind.STONE_WALL_LOW).seen(soldierAt, Stance.PRONE), "Lying down behind a low wall hides them both")
         assertEquals(true to true, world(cover = CoverKind.STONE_WALL_LOW).seen(soldierAt))
         assertEquals(true to true, world(cover = CoverKind.STONE_WALL_LOW, ground = 3.0).seen(soldierAt, Stance.CROUCH))
         assertEquals(false to false, world(cover = CoverKind.BRICK_WALL).seen(soldierAt))
@@ -189,6 +237,8 @@ class VisionTest {
         assertEquals(listOf(7L, 12L), step(), "He stepped behind the wall")
         moving.pos = Vec2(30.0, 30.0)
         assertEquals(listOf(7L, 12L, 40L), step())
+        moving.surrendered = true
+        assertEquals(listOf(7L, 12L, 40L), step(), "He gave up, but he is still in view")
 
         // A man who falls leaves the list at once. His body is back on it a tick later, but nobody aims at it.
         checkNotNull(world.foe(7)).hp = 1.0

@@ -129,11 +129,11 @@ fun putGun(soldier: Soldier, gun: Gun): Boolean {
 /** With the option on, a long gun that has just run dry gives way to a loaded pistol while there is still someone to shoot. */
 internal fun drawOnDry(world: World) {
     val soldier = world.soldier
-    if (!world.options.autoSidearm || world.controls.holdFire || world.controls.reload) return
-    val gun = soldier.gun ?: return
-    if (soldier.hand == Slot.SIDE || soldier.action != null || Event.Dry(gun.weapon) !in world.events) return
+    if (!world.options.autoSidearm || world.controls.reload || soldier.gun?.rounds != 0) return
+    // His own shot in this tick was the last. Event.Dry does not say whose gun it was, and an empty gun he chose to hold stays in his hand.
+    if (world.events.none { it is Event.Shot && it.who == soldier.id }) return
     if ((soldier[Slot.SIDE]?.rounds ?: 0) == 0) return
-    // The last round may have killed his target, so look again.
+    // It may have killed his target, so look again.
     if (bestTarget(world) != null) startSwap(world, Slot.SIDE)
 }
 

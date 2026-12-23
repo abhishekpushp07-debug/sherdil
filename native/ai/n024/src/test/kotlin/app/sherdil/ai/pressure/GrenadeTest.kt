@@ -64,6 +64,16 @@ class GrenadeTest {
     }
 
     @Test
+    fun `Grenade · it never crosses a building beside the target`() {
+        for (seed in 1L..300L) {
+            val world = field(seed = seed)
+            world.piece(CoverKind.HUT_WALL, 40.0, 30.6, 60.0, 30.9)
+            throwGrenade(world, by = 5, hand, target)
+            assertTrue(world.grenades.single().landing.y < 30.6, "Seed $seed")
+        }
+    }
+
+    @Test
     fun `Grenade · it finishes whatever becomes of the thrower, and while new ones are held back`() {
         val runs = listOf("lives", "dies", "leaves", "holds").map { fate ->
             val world = field(Vec2(50.0, 32.0))

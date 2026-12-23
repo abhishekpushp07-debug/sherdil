@@ -1,5 +1,8 @@
 package app.sherdil.ai.fight
 
+import app.sherdil.ai.minds.Mind
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Foe
@@ -70,4 +73,9 @@ fun searching(world: World) = Fighting.attach(world).also { it.refresh(world) }
 
 fun Fighting.pathOf(foe: Foe) = this[foe].route.path?.points
 
-fun fight(far: Foe? = null) = Rules.EMPTY.withFighting { _, foe -> Known(Fight.COMBAT, false, null, far = foe.id == far?.id) }
+val fight = Rules.EMPTY.withFighting()
+
+/** He fights, and this is the last place he knew. Only the minds may write this in the game, so a test must force it. */
+fun World.believes(foe: Foe, lastKnown: Vec2) {
+    Mind::class.java.getDeclaredField("state").also { it.isAccessible = true }.set(mindOf(this, foe), State.Combat(lastKnown))
+}

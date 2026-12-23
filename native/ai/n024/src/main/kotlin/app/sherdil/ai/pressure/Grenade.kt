@@ -2,6 +2,7 @@ package app.sherdil.ai.pressure
 
 import app.sherdil.rules.Body
 import app.sherdil.rules.Cause
+import app.sherdil.rules.CoverHeight
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.Hit
@@ -12,6 +13,7 @@ import app.sherdil.rules.applyHit
 import app.sherdil.rules.between
 import app.sherdil.rules.bulletPath
 import app.sherdil.rules.contains
+import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
 import app.sherdil.rules.eyes
 import app.sherdil.rules.forward
@@ -33,7 +35,7 @@ private const val FLIGHT_TICKS = 9L * TICKS_PER_SECOND / 10
 private const val BEEP_TICKS = TICKS_PER_SECOND / 2L
 
 /** How far a throw may land from where it was aimed, in metres. */
-private const val SCATTER = 1.5
+internal const val SCATTER = 1.5
 private const val SCATTER_TRIES = 20
 
 /** Metres above the ground, so a low wall shelters a man who ducks. */
@@ -63,7 +65,7 @@ data class Exploded(val by: Long, val at: Vec2, val radius: Double, val thrownTi
 
 /** Throws a grenade at a place. It lands close by, on the map and outside every piece of cover. */
 fun throwGrenade(world: World, by: Long, from: Vec2, target: Vec2) =
-    release(world, Grenade(by, from, scatter(world, target), world.tick))
+    release(world, Grenade(by, from, scatter(world, from, target), world.tick))
 
 /** A grenade falls at someone's feet, with the same fuse and the same warning. */
 internal fun dropGrenade(world: World, by: Long, at: Vec2) = release(world, Grenade(by, at, at, world.tick))
@@ -73,12 +75,16 @@ private fun release(world: World, grenade: Grenade) {
     world.events += Danger(grenade.by, grenade.landing, Frag.RADIUS, grenade.thrownTick)
 }
 
+/** A grenade flies over everything but a building. */
+internal fun buildingBetween(world: World, from: Vec2, to: Vec2) =
+    world.cover.any { it.kind.height == CoverHeight.WALL && crossing(from, to, it.shape) != null }
+
 /** Where someone stood is always free, so the target itself will do when nothing else is found. */
-private fun scatter(world: World, target: Vec2): Vec2 {
+private fun scatter(world: World, from: Vec2, target: Vec2): Vec2 {
     repeat(SCATTER_TRIES) {
         // The root spreads the landings evenly over the circle.
         val at = target + forward(world.rng.next() * 2 * PI) * (SCATTER * sqrt(world.rng.next()))
-        if (at in world.size && world.cover.none { at in it.shape }) return at
+        if (at in world.size && world.cover.none { at in it.shape } && !buildingBetween(world, from, at)) return at
     }
     return target
 }

@@ -2,16 +2,21 @@ package app.sherdil.save
 
 import app.sherdil.rules.Action
 import app.sherdil.rules.Aim
+import app.sherdil.rules.Armour
+import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.Body
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Civilian
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.DropPack
 import app.sherdil.rules.FireMode
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Gun
+import app.sherdil.rules.Holding
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
 import app.sherdil.rules.Moment
@@ -22,9 +27,11 @@ import app.sherdil.rules.ReloadStage
 import app.sherdil.rules.Reserve
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Shelter
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Stack
 import app.sherdil.rules.StanceChange
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
@@ -47,42 +54,55 @@ internal fun SaveWriter.world(world: World, codecs: Map<String, PartCodec<*>>) {
     list(world.items) { item(it) }
     list(world.cover) { cover(it) }
     list(world.visible) { long(it) }
-    list(world.parts.entries) { (name, part) ->
-        text(name)
-        bytes(codecs.getValue(name).bytesOf(part))
-    }
+    list(world.parts.entries) { (name, part) -> part(codecs.getValue(name), part) }
 }
 
-internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, PartCodec<*>>): World {
+/** Rules may have changed since, and then a gun or a pocket that held more than it can today is made to fit. */
+internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, PartCodec<*>>, fromOlderRules: Boolean): World {
     val options = Options(header.difficulty, autoReload = flag(), autoSidearm = flag())
     val moment = Moment(header.tick, int(), input())
     val scenario = place.scenario
     val world = World(
-        header.seed, scenario.size, nextId = long(), soldier = soldier(),
+        header.seed, scenario.size, nextId = long(), soldier = soldier(fromOlderRules),
         foes = list { foe() }, civilians = list { civilian() }, items = list { item() }, cover = list { cover() },
         zones = scenario.zones, scenarioId = scenario.id, options = options,
         weather = scenario.weather, lamps = scenario.lamps, terrain = place.terrain,
     )
     world.resumeAt(moment)
     world.controls = moment.lastControls
+    if (fromOlderRules) world.fitToday()
     world.visible += list { long() }
-    list {
-        val name = text()
-        val codec = codecs[name] ?: throw MissingCodec(name)
-        val from = SaveReader(bytes())
-        world.parts[name] = codec.read(from)
-        from.finish("Part $name")
-    }
+    world.parts += list { part(codecs) }
     finish("The payload")
     return world
 }
 
-internal class MissingCodec(part: String) : RuntimeException() {
-    override val message = "Part $part has no codec"
-}
+/** Ends the reading of a record with this answer. */
+internal class Stopped(val reading: Reading) : RuntimeException()
 
 @Suppress("UNCHECKED_CAST") // The host puts each part in the world under the name of its own codec.
-private fun <P : Part> PartCodec<P>.bytesOf(part: Part) = SaveWriter().also { write(part as P, it) }.done()
+private fun <P : Part> SaveWriter.part(codec: PartCodec<P>, part: Part) {
+    text(codec.name)
+    int(codec.version)
+    try {
+        bytes(SaveWriter().also { codec.write(part as P, it) }.done())
+    } catch (problem: Throwable) {
+        throw IllegalStateException("Part ${codec.name} could not be written: $problem", problem)
+    }
+}
+
+private fun SaveReader.part(codecs: Map<String, PartCodec<*>>): Pair<String, Part> {
+    val name = text()
+    val version = int()
+    val from = SaveReader(bytes())
+    val codec = codecs[name] ?: throw Stopped(Reading.Unsupported("Part $name has no codec"))
+    if (version > codec.version) throw Stopped(Reading.TooNew("Part $name has version $version, which is newer than ${codec.version}"))
+    return try {
+        name to codec.read(from, version).also { from.finish("It") }
+    } catch (problem: Throwable) {
+        throw Stopped(Reading.Unsupported("Part $name could not be read: $problem"))
+    }
+}
 
 private fun SaveWriter.input(input: Input) {
     double(input.mx)
@@ -96,6 +116,15 @@ private fun SaveWriter.input(input: Input) {
     flag(input.reload)
     flag(input.drop)
     optional(input.take) { long(it) }
+    flag(input.tie)
+    flag(input.aad)
+    flag(input.blind)
+    flag(input.roll)
+    flag(input.climb)
+    optional(input.dropPack) {
+        text(it.itemId)
+        int(it.count)
+    }
 }
 
 private fun SaveReader.input() = Input(
@@ -110,6 +139,12 @@ private fun SaveReader.input() = Input(
     reload = flag(),
     drop = flag(),
     take = optional { long() },
+    tie = flag(),
+    aad = flag(),
+    blind = flag(),
+    roll = flag(),
+    climb = flag(),
+    dropPack = optional { DropPack(itemId = text(), count = int()) },
 )
 
 /** The facts a body is built with come first, and the ones that are set on it follow. */
@@ -117,13 +152,24 @@ private fun SaveWriter.body(body: Body) {
     double(body.heading)
     choice(body.stance)
     point(body.velocity)
+    optional(body.vest) { armour(it) }
+    optional(body.helmet) { armour(it) }
 }
 
 private fun SaveReader.body(body: Body) {
     body.heading = double()
     body.stance = choice(Stance.entries)
     body.velocity = point()
+    body.vest = optional { armour() }
+    body.helmet = optional { armour() }
 }
+
+private fun SaveWriter.armour(armour: Armour) {
+    choice(armour.level)
+    double(armour.left)
+}
+
+private fun SaveReader.armour() = Armour(level = choice(ArmourLevel.entries), left = double())
 
 /** The khukri's place never holds a gun. */
 private val GUN_SLOTS = Slot.entries - Slot.KHUKRI
@@ -145,13 +191,20 @@ private fun SaveWriter.soldier(soldier: Soldier) {
     double(soldier.stride)
     flag(soldier.bumped)
     optional(soldier.action) { action(it) }
+    optional(soldier.shelter) { shelter(it) }
+    optional(soldier.holding) { choice(it) }
     choice(soldier.hand)
     for (slot in GUN_SLOTS) optional(soldier[slot]) { gun(it) }
     reserve(soldier.ammo)
+    int(soldier.pack)
+    list(soldier.bag) {
+        text(it.itemId)
+        int(it.count)
+    }
     aim(soldier.aim)
 }
 
-private fun SaveReader.soldier() = Soldier(id = long(), pos = point(), hp = double()).also {
+private fun SaveReader.soldier(fromOlderRules: Boolean) = Soldier(id = long(), pos = point(), hp = double()).also {
     body(it)
     it.gait = choice(Gait.entries)
     it.change = optional { StanceChange(to = choice(Stance.entries), ticksLeft = int()) }
@@ -162,9 +215,13 @@ private fun SaveReader.soldier() = Soldier(id = long(), pos = point(), hp = doub
     it.stride = double()
     it.bumped = flag()
     it.action = optional { action() }
+    it.shelter = optional { shelter() }
+    it.holding = optional { choice(Holding.entries) }
     it.hand = choice(Slot.entries)
     for (slot in GUN_SLOTS) it[slot] = optional { gun() }
-    reserve(it.ammo)
+    reserve(it.ammo, fromOlderRules)
+    it.pack = int()
+    it.bag += list { Stack(itemId = text(), count = int()) }
     aim(it.aim)
 }
 
@@ -176,12 +233,14 @@ private fun SaveWriter.action(action: Action) {
         }
         is Action.Reload -> {
             text("reload")
+            long(action.gun)
             choice(action.stage)
         }
         is Action.Roll -> {
             text("roll")
             double(action.heading)
         }
+        is Action.Recover -> text("recover")
         is Action.Climb -> text("climb")
     }
     int(action.ticksLeft)
@@ -189,29 +248,58 @@ private fun SaveWriter.action(action: Action) {
 
 private fun SaveReader.action(): Action = when (val kind = text()) {
     "swap" -> Action.Swap(to = choice(Slot.entries), ticksLeft = int())
-    "reload" -> Action.Reload(stage = choice(ReloadStage.entries), ticksLeft = int())
+    "reload" -> Action.Reload(gun = long(), stage = choice(ReloadStage.entries), ticksLeft = int())
     "roll" -> Action.Roll(heading = double(), ticksLeft = int())
+    "recover" -> Action.Recover(ticksLeft = int())
     "climb" -> Action.Climb(ticksLeft = int())
     else -> throw IllegalArgumentException("No action is called $kind")
 }
+
+private fun SaveWriter.shelter(shelter: Shelter) {
+    long(shelter.cover)
+    double(shelter.heading)
+    choice(shelter.guard)
+    int(shelter.ticks)
+    choice(shelter.before)
+    optional(shelter.mark) { long(it) }
+    int(shelter.side)
+    point(shelter.lean)
+}
+
+private fun SaveReader.shelter() = Shelter(
+    cover = long(),
+    heading = double(),
+    guard = choice(Guard.entries),
+    ticks = int(),
+    before = choice(Stance.entries),
+    mark = optional { long() },
+    side = int(),
+    lean = point(),
+)
 
 private fun SaveWriter.gun(gun: Gun) {
     long(gun.serial)
     choice(gun.weapon)
     int(gun.rounds)
     choice(gun.mode)
+    flag(gun.warned)
     double(gun.bloom)
     int(gun.bloomIdleTicks)
     double(gun.cooldown)
     int(gun.burstShots)
+    optional(gun.ammoType) { text(it) }
+    list(gun.attachments) { text(it) }
 }
 
 private fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
     it.mode = choice(FireMode.entries)
+    it.warned = flag()
     it.bloom = double()
     it.bloomIdleTicks = int()
     it.cooldown = double()
     it.burstShots = int()
+    it.ammoType = optional { text() }
+    it.attachments = list { text() }
 }
 
 private fun SaveWriter.reserve(ammo: Reserve) = list(Calibre.entries) {
@@ -219,10 +307,11 @@ private fun SaveWriter.reserve(ammo: Reserve) = list(Calibre.entries) {
     int(ammo[it])
 }
 
-private fun SaveReader.reserve(ammo: Reserve) {
+private fun SaveReader.reserve(ammo: Reserve, fromOlderRules: Boolean) {
     list {
         val calibre = choice(Calibre.entries)
-        require(ammo.add(calibre, int()) == 0) { "He carries more $calibre than he can" }
+        val left = ammo.add(calibre, int())
+        require(left == 0 || fromOlderRules) { "He carries more $calibre than he can" }
     }
 }
 
@@ -291,9 +380,11 @@ private fun SaveWriter.item(item: Item) {
     point(item.pos)
     int(item.count)
     optional(item.gun) { gun(it) }
+    optional(item.left) { double(it) }
 }
 
-private fun SaveReader.item() = Item(id = long(), itemId = text(), pos = point(), count = int(), gun = optional { gun() })
+private fun SaveReader.item() =
+    Item(id = long(), itemId = text(), pos = point(), count = int(), gun = optional { gun() }, left = optional { double() })
 
 /** Kind and shape are saved too, because a piece can be added during play. */
 private fun SaveWriter.cover(piece: Cover) {

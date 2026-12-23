@@ -6,6 +6,7 @@ import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
 import app.sherdil.rules.scenarios.range
 import app.sherdil.save.Capture
+import app.sherdil.save.Captured
 import app.sherdil.save.Mode
 import app.sherdil.save.StepSaves
 import org.junit.jupiter.api.io.TempDir
@@ -13,6 +14,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class StepSavesTest {
     @TempDir
@@ -55,4 +57,20 @@ class StepSavesTest {
 
     @Test
     fun `Steps · a step that changes as he dies is not saved`() = assertEquals(listOf(11L), play(Mode.CAMPAIGN, Difficulty.JAWAN, dies = 21))
+
+    @Test
+    fun `Steps · a step that could not be saved on its first tick is saved on the next good one`() {
+        val world = range().world(seed = 7)
+        val saves = StepSaves(RECORDS, Mode.CAMPAIGN, attempt = 5, step = 1)
+        fun after(stride: Double): Captured? {
+            Rules.BASE.step(world, Input(holdFire = true))
+            world.soldier.stride = stride
+            return saves.afterTick(world, step = 2)
+        }
+
+        assertIs<Captured.Refused>(after(stride = 1e9))
+        assertIs<Capture>(after(stride = 0.0))
+        assertNull(after(stride = 0.0))
+        assertNull(StepSaves(RECORDS, Mode.CAMPAIGN, attempt = 5, step = 1).afterTick(world(rounds = 3, Difficulty.SHERDIL), step = 2))
+    }
 }
