@@ -38,17 +38,23 @@ private val WAIST = Creases(9, 15, -1.12..-0.95, 0.0, 3.1, -0.035..0.035, 0.009.
 private const val POCKET_X = 0.086
 private const val POCKET_Y = 1.262
 
-val JACKET = Field { p ->
+/** The jacket's shape without folds, pockets and seams. What is worn over it takes this for its measure. */
+val FORM = Field { p ->
     val q = p.onRight()
-    val arm = ARM.inverse() * q
-    val down = -arm.y
     var d = TRUNK.at(q)
     // One line runs from the neck over the trapezius into the deltoid. Chest and shoulder blade carry the armhole.
     d = join(d, cone(q, Vec3(0.030, 1.424, 0.020), Vec3(0.166, 1.373, 0.016), 0.050, 0.056), 0.060)
     d = join(d, cone(q, Vec3(0.070, 1.345, -0.045), Vec3(0.166, 1.361, 0.000), 0.070, 0.058), 0.045)
     d = join(d, cone(q, Vec3(0.070, 1.360, 0.055), Vec3(0.166, 1.361, 0.028), 0.066, 0.056), 0.045)
-    d = join(d, SLEEVE.at(q), 0.035)
+    join(d, SLEEVE.at(q), 0.035)
+}
+
+val JACKET = Field { p ->
+    val d = FORM.at(p)
     if (abs(d) > 0.03) return@Field d
+    val q = p.onRight()
+    val arm = ARM.inverse() * q
+    val down = -arm.y
 
     val side = if (p.x > 0) 0 else 1
     val angle = around(arm)
