@@ -1,6 +1,8 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.ai.pressure.Pressure
 import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.squads.Arrived
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
@@ -18,6 +20,7 @@ import app.sherdil.rules.fingerprint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 /** What the director knows, in the fingerprint of the world and in its copies. */
 class DirectorStateTest {
@@ -53,6 +56,44 @@ class DirectorStateTest {
             val altered = world.copy().also(change)
             assertNotEquals(world.fingerprint(), altered.fingerprint(), field)
             assertEquals(altered.fingerprint(), altered.copy().fingerprint(), "A copy keeps the $field")
+        }
+    }
+
+    /** The decisions of one tick: whether new pushes are held, which squads came in, and everything else in the fingerprint. */
+    private data class Decision(val tick: Long, val holds: Boolean, val arrived: List<Arrived>, val state: String)
+
+    private fun play(world: World, until: Long) = List((until - world.tick).toInt()) {
+        val tick = world.tick
+        rules.step(world, Input(holdFire = true))
+        Decision(tick, Pressure.of(world).hold, world.events.filterIsInstance<Arrived>(), world.fingerprint())
+    }
+
+    /** He is badly hurt after a hot fight, and a squad waits for the heat to fall. */
+    @Test
+    fun `Director · a snapshot in the middle of an ease makes the same next decision in the same tick`() {
+        for (level in Difficulty.entries) {
+            val world = world(level)
+            play(world, until = 60)
+            Director.of(world).intensity = 100.0
+            Director.of(world).lastFight = world.tick
+            world.soldier.hp = 20.0
+            world.expect(Vec2(200.0, 270.0), men = 3)
+            val snapshots = mutableListOf(world.copy())
+            for (tick in listOf(61L, 160L, 359L, 360L, 440L)) {
+                play(world, until = tick)
+                snapshots += world.copy()
+            }
+            val rest = snapshots.map { it.copy() }.map { play(it, until = 1_000) }
+            for ((snapshot, decisions) in snapshots.zip(rest)) {
+                assertEquals(level, snapshot.options.difficulty)
+                assertEquals(rest[0].takeLast(decisions.size), decisions, "$level, from tick ${snapshot.tick}")
+            }
+
+            // Both decisions were still to come in the middle of the run.
+            val eases = level == Difficulty.RANGROOT || level == Difficulty.JAWAN
+            assertEquals(if (eases) (60L..359L) + (960L..999L) else emptyList(), rest[0].filter { it.holds }.map { it.tick }, "$level")
+            val arrival = rest[0].single { it.arrived.isNotEmpty() }.tick
+            assertTrue(arrival in 441..959, "$level: the squad came in at tick $arrival")
         }
     }
 }
