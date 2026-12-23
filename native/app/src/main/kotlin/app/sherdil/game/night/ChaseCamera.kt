@@ -66,8 +66,9 @@ internal class ChaseCamera {
     }
 
     private fun setLens() {
-        focal = normalFocal * optic.gain
-        fov = if (optic.gain == 1.0) normalFov else Math.toDegrees(2 * atan(cy / focal))
+        val gain = max(glance.gain, optic.gain)
+        focal = normalFocal * gain
+        fov = if (gain == 1.0) normalFov else Math.toDegrees(2 * atan(cy / focal))
     }
 
     fun turn(rightDegrees: Double, upDegrees: Double) {
@@ -155,7 +156,7 @@ internal class ChaseCamera {
         if (cy > 0) {
             val scale = min(cx, cy) / 360.0
             optic.observe(world, sinYaw, cosYaw, normalReach, shoulder, normalFocal / scale,
-                2 * cx / scale, assistance.turning || glance.active)
+                2 * cx / scale, assistance.turning || cue || glance.gain > 1.0)
             setLens()
         }
         val blend = optic.blend

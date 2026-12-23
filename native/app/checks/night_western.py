@@ -6,14 +6,17 @@ from night_assets import read
 
 class WesternLine:
     def __init__(self):
+        self.fov = 46.
         self.first = {}
         self.sightings = {}
         self.together = []
 
     def roster(self, tape, frame):
         fov, count = read(tape, ">fI")
-        if fov != 46. or count > 10:
+        if (not 32. <= fov <= 46. or abs(self.fov - fov) > .8 or count > 10
+                or (frame <= 61 and fov != 46.) or (121 <= frame <= 169 and fov > 33.)):
             raise ValueError(f"Unexpected zoom or roster size at {frame}")
+        self.fov = fov
         ids = read(tape, f">{count}q")
         if len(set(ids)) != count or not set(ids) <= {*range(101, 107), *range(112, 116)}:
             raise ValueError(f"Unexpected west roster at {frame}")
@@ -64,3 +67,5 @@ class WesternLine:
             print(f"West {guard} visible on {len(counts)} frames, peak {max(counts)} body pixels")
         if len(self.together) < 5 or len(self.first) < 3 or min(self.first.values()) > 121:
             raise ValueError("The western group did not emerge clearly during the glance")
+        if min(max(values) for values in self.sightings.values()) < 46:
+            raise ValueError("The western patrol is too small to read in the reveal")

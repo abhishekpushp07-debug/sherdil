@@ -332,6 +332,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                     program["flare"].value = pool
             if western:
                 line.roster(tape, frame)
+                fov = line.fov
             if distant:
                 fov, = read(tape, ">f")
                 if not 19 <= fov <= previous_fov or (frame <= 65 and fov != 46):
@@ -381,7 +382,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             textures["patrolShade"].write(shadow)
             eye = (ex, ey, ez)
             matrix = camera(eye, yaw, pitch, width / height)
-            if distant:
+            if distant or western:
                 # Use the recorded vertical lens. Preserve camera position, near and far planes.
                 matrix[:2] *= np.tan(np.radians(23.)) / np.tan(np.radians(fov / 2))
             for program in (ground, actors):
