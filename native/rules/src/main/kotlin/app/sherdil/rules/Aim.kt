@@ -56,6 +56,8 @@ private fun targetFactor(world: World, shooter: Body, target: Body, peeking: Dou
     if (shooter is Soldier && shelterFactor(world, shooter, target) == 0.0) return 0.0
     if (target is Soldier) {
         if (target.action is Action.Roll) return 1 - Player.ROLL_DODGE
+        // High up and slow, he is no harder to hit from the side than a man who stands still.
+        if (target.action is Action.Climb) return 1.0
         shelterFactor(world, target, shooter)?.let { if (it == 0.0 || peeking != null) return it }
     }
     val toShooter = shooter.pos - target.pos

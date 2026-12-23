@@ -108,6 +108,40 @@ class ClimbTest {
     }
 
     @Test
+    fun `Climb · on top he is the easiest target there is`() {
+        val from = mapOf("north" to Vec2(30.0, 8.7), "south" to Vec2(30.0, 48.7), "east" to Vec2(50.0, 28.7), "west" to Vec2(10.0, 28.7))
+        // A mission may say every tick which floor he is on.
+        val rules = listOf(Rules.BASE, Rules.BASE.with(Stage.MOVE) { it.soldier.raised = 0.0 })
+        for (rule in rules) for (kind in listOf(CoverKind.SANDBAG_WALL, CoverKind.CRATE, CoverKind.STONE_WALL_LOW)) for ((side, place) in from) {
+            val world = world(kind to bags.second).also { it.addFoe(FoeKind.BANDOOKCHI, place) }
+            fun chance(world: World) = hitChance(world, world.foes[0], world.soldier, Weapon.INSAS)
+            var ticks = 0
+            for (tick in 1..24) {
+                rule.step(world, if (tick == 1) climb else rest)
+                val onTop = world.soldier.pos in bags.second
+                assertEquals(if (onTop) 1.0 else 0.0, world.soldier.raised, "Tick $tick")
+                if (!onTop) continue
+                ticks++
+                val open = world().also {
+                    it.removeCover(1)
+                    it.addFoe(FoeKind.BANDOOKCHI, place)
+                    it.soldier.pos = world.soldier.pos
+                    it.soldier.stance = Stance.CROUCH
+                }
+                assertTrue(chance(open) > 0.2)
+                assertTrue(chance(world) >= chance(open), "From the $side on $kind, tick $tick: ${chance(world)} against ${chance(open)} in the open")
+                assertTrue(lineOfSight(world, world.soldier, world.foes[0]))
+            }
+            assertEquals(10, ticks)
+        }
+        // The piece breaks under him.
+        val falls = world().play(climb).play(rest, ticks = 11)
+        assertEquals(1.0, falls.soldier.raised)
+        falls.removeCover(1)
+        assertEquals(0.0, falls.play(rest).soldier.raised)
+    }
+
+    @Test
     fun `Climb · not from one floor to another`() {
         assertRefused(world().also { it.soldier.raised = 3.0 }, "The sandbags stand below his roof")
         assertRefused(world().also { it.soldier.raised = 0.5 }, "Half below him they are no longer something to climb over")

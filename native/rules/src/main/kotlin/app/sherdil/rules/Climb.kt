@@ -94,6 +94,17 @@ private fun follow(world: World, planned: Way, begun: Action.Climb) {
     soldier.pos = spot
 }
 
+/**
+ * On top of the piece his feet are as high as it is, so everyone sees him and can hit him. This comes after he and the
+ * mission have moved him, because a mission may say every tick which floor he is on. He only climbs from the ground.
+ */
+internal fun standOnTop(world: World) {
+    val soldier = world.soldier
+    if (soldier.action !is Action.Climb) return
+    val under = world.grid.along(soldier.pos, soldier.pos).find { it.kind.height == CoverHeight.LOW && soldier.pos in it.shape }
+    soldier.raised = under?.kind?.height?.metres ?: 0.0
+}
+
 internal fun advanceClimb(world: World) {
     val soldier = world.soldier
     val climb = soldier.action as? Action.Climb ?: return
