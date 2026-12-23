@@ -60,7 +60,10 @@ internal fun threatTo(world: World, foe: Foe) = when (val state = Minds.of(world
  */
 internal fun isShotAtFromAfar(world: World, foe: Foe): Boolean {
     val state = Minds.of(world)[foe].state as? State.Alert ?: return false
-    return isUnderFarFire(world, foe, state.lastKnown)
+    val fighter = Fighting.of(world).fighters[foe.id]
+    // A run that he has begun he finishes, wherever it takes him.
+    val runs = fighter?.dash?.runs == true || fighter?.plan?.let { it.step == Step.RUN && it.spot != null } == true
+    return runs && shotHeard(world, foe) != null || isUnderFarFire(world, foe, state.lastKnown)
 }
 
 /** Somebody fired a moment ago, and from where he is he would not see even a standing man at that place. */

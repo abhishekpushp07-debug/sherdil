@@ -94,6 +94,35 @@ class FarShotTest {
     }
 
     @Test
+    fun `Combat · whoever runs to cover finishes his run inside his own sight as well`() {
+        var crossed = 0
+        for (seed in 1L..4L) {
+            // The rows begin 45 m from the soldier, as far as a rifleman sees.
+            val world = Scenario(
+                "edge", Size(140.0, 160.0), Vec2(60.0, 140.0),
+                cover = List(40) { ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(30.0 + 8 * (it % 8) + 3 * (it / 8 % 2), 69.0 + 10 * (it / 8), 2.5, 1.0)) },
+                foes = List(8) { ScenarioFoe(100L + it, FoeKind.BANDOOKCHI, Vec2(34.0 + 7 * it, 65.0)) },
+            ).world(seed)
+            repeat(25 * 30) {
+                world.soldier.hp = 1e6
+                world.soldier.gun?.let { it.rounds = it.weapon.magazine }
+                val runs = world.foes.filter { mindOf(world, it).state is State.Alert }.mapNotNull { foe ->
+                    val plan = fighterOf(world, foe).plan
+                    plan?.spot?.takeIf { plan.step == Step.RUN && distance(foe.pos, it.at) > 1 }?.let { foe to it }
+                }
+                rules.step(world, Input())
+                for ((foe, spot) in runs) {
+                    foe.hp = 1e6
+                    if (mindOf(world, foe).state !is State.Alert || world.cover.none { it.id == spot.cover }) continue
+                    if (distance(foe.pos, world.soldier.pos) < 45) crossed++
+                    assertTrue(fighterOf(world, foe).plan != null, "$seed: tick ${world.tick}, ${foe.id} is let go ${distance(foe.pos, spot.at)} m before his cover")
+                }
+            }
+        }
+        assertTrue(crossed > 60, "Only $crossed ticks")
+    }
+
+    @Test
     fun `Combat · men look for whoever fires within their own sight and do not hide from him`() {
         for (seed in 1L..6L) {
             // At 40 m they would see him standing, but he lies in the grass. At 50 m they would not.
