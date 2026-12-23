@@ -1,0 +1,64 @@
+package app.sherdil.actors.foe.tools
+
+import app.sherdil.actors.foe.*
+import app.sherdil.actors.hold.tools.blockGun
+import app.sherdil.actors.rig.*
+import app.sherdil.actors.rig.tools.*
+import app.sherdil.actors.rig.tools.Item
+import app.sherdil.rules.*
+import app.sherdil.actors.foe.tools.Act
+import java.io.File
+import java.awt.image.BufferedImage
+
+/** One foe of a kind who faces south and does one thing for so many ticks. */
+class Act(val name: String, val ticks: Int, val deed: Deed, val speed: Double = 0.0, val stance: Stance = Stance.STAND, val low: Double = 0.9,
+    val hitAt: Int? = null, val dieAt: Int? = null, val length: Int? = null, val from: Vec2 = Vec2(30.0, 50.0), val gone: Boolean = false)
+
+val ACTS = listOf(
+    Act("stand", 60, Deed.WATCH), Act("walk", 47, Deed.WATCH, 1.3), Act("run", 47, Deed.FLEE, -1.0), Act("aim", 60, Deed.AIM),
+    Act("aim-walk", 50, Deed.AIM, 1.3), Act("crouch", 60, Deed.WATCH, stance = Stance.CROUCH), Act("crouch-aim", 60, Deed.AIM, stance = Stance.CROUCH),
+    Act("prone-aim", 90, Deed.AIM, stance = Stance.PRONE), Act("reload", 60, Deed.RELOAD), Act("hit", 60, Deed.AIM, hitAt = 57),
+    Act("falling", 60, Deed.AIM, dieAt = 50), Act("lying", 140, Deed.AIM, dieAt = 50), Act("run-lying", 140, Deed.FLEE, -1.0, dieAt = 50),
+    Act("surrender", 60, Deed.SURRENDER), Act("tied", 60, Deed.TIED), Act("sit", 60, Deed.SIT), Act("lie", 60, Deed.LIE), Act("call", 60, Deed.CALL), Act("throw", 60, Deed.THROW),
+)
+
+fun play(kind: FoeKind, act: Act, seed: Long = 0, each: (Long, FoeBody) -> Unit = { _, _ -> }): FoeMoment {
+    val foe = Foe(1, kind, Vec2(30.0, 30.0), kind.hp, Routine.Stand).also { it.heading = Math.PI }
+    val world = World(seed = 5, size = Size(80.0, 80.0), soldier = Soldier(0, act.from, 100.0), nextId = 10, foes = listOf(foe))
+    val body = FoeBody(1, seed)
+    val speed = if (act.speed < 0) kind.speed else act.speed
+    for (tick in 1..act.ticks) {
+        Rules.EMPTY.with(Stage.MOVE) {
+            if (foe.hp > 0) foe.pos = Vec2(foe.pos.x, foe.pos.y + speed / 30)
+            if (tick == 20) foe.stance = act.stance
+            if (act.deed == Deed.SURRENDER || act.deed == Deed.TIED) foe.surrendered = true
+        }.with(Stage.FIRE) {
+            if (tick == act.hitAt) it.events += Event.Hit(0, 1, foe.pos, 34.0, Cause.BULLET, act.from, Weapon.INSAS, null, false)
+            if (tick == act.dieAt) { foe.hp = 1.0; shootAt(it, it.soldier, Weapon.SNIPER, foe, chance = 1.0); check(foe.hp <= 0) }
+        }.step(world, Input())
+        val gun = kind.weapon.takeIf { act.deed != Deed.SURRENDER && act.deed != Deed.TIED }
+        val aim = Vec3(30.0, 1.6, 50.0).takeIf { act.deed == Deed.AIM || act.deed == Deed.THROW }
+        body.observe(world, Doing(act.deed, 5, if (act.deed == Deed.RELOAD) 90 else null, aim, gun))
+        each(world.tick, body)
+    }
+    return body.sample(1.0)!!
+}
+
+fun dressed(kind: FoeKind, moment: FoeMoment, ): List<Item> =
+    foeItems(kind, moment.pose, moment.placement, moment.gun?.frame) + moment.gun?.let { blockGun(it.weapon, it.frame) }.orEmpty()
+
+private fun cell(kind: FoeKind, act: Act, from: Double, above: Double, label: String): Cell {
+    val moment = play(kind, act)
+    return Cell("${act.name} $label", draw(dressed(kind, moment), Camera.around(moment.placement.feet + Vec3(0.0, if (act.name.contains("ly") || act.name.contains("prone")) 0.45 else 0.95, 0.0), from + 180, 2.3, above), 260, 330))
+}
+
+fun main(args: Array<String>) {
+    val kinds = args[0].split(",").map { id -> FoeKind.entries.first { it.id == id } }
+    val acts = if (args.size > 1) args[1].split(",").map { name -> ACTS.first { it.name == name } } else ACTS
+    val views = listOf(Triple(25.0, 5.0, "front"), Triple(90.0, 5.0, "side"))
+    for (kind in kinds) {
+        val cells = views.flatMap { (from, above, label) -> acts.map { cell(kind, it, from, above, label) } }
+        app.sherdil.actors.rig.tools.sheet("eyes-${kind.id}${if (args.size > 2) args[2] else ""}", minOf(10, acts.size), cells)
+        println("EYES ${kind.id}")
+    }
+}

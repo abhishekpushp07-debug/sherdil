@@ -1,0 +1,70 @@
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/foe/Living.kt b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Living.kt
+index d92669c99..2c3cff996 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/foe/Living.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Living.kt
+@@ -1,8 +1,11 @@
+ package app.sherdil.actors.foe
+ 
+ import app.sherdil.actors.hold.AIM_RANGES
++import app.sherdil.actors.hold.prone
+ import app.sherdil.actors.hold.hips
+ import app.sherdil.actors.hold.hold
++import app.sherdil.actors.rig.reachHand
++import app.sherdil.actors.rig.Frame
+ import app.sherdil.actors.rig.Bone
+ import app.sherdil.actors.rig.Pose
+ import app.sherdil.actors.rig.Quat
+@@ -149,7 +152,7 @@ internal class Living(private val id: Long) {
+             val toModel = placement.frame.turn.inverse()
+             Give(it, toModel * aim, toModel, upright.at(fraction))
+         }
+-        val weapon = weapon ?: return FoeMoment(moment.pose.moved(0.0, give).also { give?.nod(it) }, placement, null)
++        val weapon = weapon ?: return FoeMoment(moment.pose.moved(0.0, give).copy().also { give?.nod(it); if (EYES_PRONE) it.handsUp() }, placement, null)
+         val range = AIM_RANGES.getValue(weapon)
+         val bearing = short(Math.toDegrees(placement.heading) + moment.pose.hips, point)
+         // His arms reach only so far round, so his hips go first and his feet stay.
+@@ -158,7 +161,7 @@ internal class Living(private val id: Long) {
+         // A tilt turns his hips a little too, and the gun must not follow that.
+         val reach = short(Math.toDegrees(placement.heading) + legs.hips, point).coerceIn(range.least + ROOM / 2, range.most - ROOM / 2)
+         val up = pitch.at(fraction) + if (jolt == null) 0.0 else jolt.climb - jolt.dip * loose.at(fraction)
+-        val held = low(weapon, legs, crouch.at(fraction), up, reach, raised.at(fraction).coerceIn(0.0, 1.0))
++        val held = if (EYES_PRONE && weapon != Weapon.PISTOL && upright.at(fraction) < 0.01) prone(weapon, legs, up, raised.at(fraction).coerceIn(0.0, 1.0)) else low(weapon, legs, crouch.at(fraction), up, reach, raised.at(fraction).coerceIn(0.0, 1.0))
+         give?.nod(held.pose)
+         return FoeMoment(held.pose, placement, Carried(weapon, placement.frame * held.gun))
+     }
+@@ -186,3 +189,16 @@ private fun Pose.moved(degrees: Double, give: Give?): Pose {
+     }
+     return legs
+ }
++
++var EYES_PRONE = false
++
++/** Both open hands beside his head, the palms to the front. */
++private fun Pose.handsUp() {
++    val head = frame(Bone.HEAD).at
++    val facing = turnY(-Math.toDegrees(0.0) + 0.0)
++    for (side in Side.entries) {
++        val out = if (side == Side.RIGHT) 1.0 else -1.0
++        val turn = Quat.aligning(Vec3.FORWARD, Vec3.UP, Vec3.UP, -Vec3.FORWARD)
++        reachHand(side, Frame(head + facing * Vec3(0.30 * out, 0.16, -0.12), facing * turn), facing * Vec3(out, -0.6, 0.0))
++    }
++}
+diff --git a/native/actors/src/tools/kotlin/app/sherdil/actors/rig/tools/FoeKit.kt b/native/actors/src/tools/kotlin/app/sherdil/actors/rig/tools/FoeKit.kt
+index bbeac9bb1..32b316a86 100644
+--- a/native/actors/src/tools/kotlin/app/sherdil/actors/rig/tools/FoeKit.kt
++++ b/native/actors/src/tools/kotlin/app/sherdil/actors/rig/tools/FoeKit.kt
+@@ -227,5 +227,14 @@ fun foeItems(kind: FoeKind, pose: Pose, placement: Placement = Placement(), gun:
+     val clothes = foeClothes(kind).posed(pose, placement)
+     if (kind != FoeKind.DHAALWALA || gun == null) return listOf(clothes)
+     val ahead = (gun.turn * Vec3.FORWARD).let { Vec3(it.x, 0.0, it.z).unit() }
++    if (REPAIRED) {
++        // A gun that is aimed keeps its right side level. When it lies on the ground the shield lies under it.
++        val over = kotlin.math.abs((gun.turn * Vec3.RIGHT).y).coerceIn(0.0, 1.0)
++        val face = (ahead * kotlin.math.sqrt(1 - over * over) - Vec3.UP * over).unit()
++        val up = (Vec3.UP * kotlin.math.sqrt(1 - over * over) + ahead * over).unit()
++        return listOf(clothes, SHIELD.at(Frame(gun.at + Vec3.UP * (0.08 * over), Quat.aligning(Vec3.FORWARD, Vec3.UP, face, up))))
++    }
+     return listOf(clothes, SHIELD.at(Frame(gun.at, Quat.aligning(Vec3.FORWARD, Vec3.UP, ahead, Vec3.UP))))
+ }
++
++var REPAIRED = false

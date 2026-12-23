@@ -30,4 +30,18 @@ class StaleCallTest {
         assertTrue(Senses.of(world)[1L].heard != null, "The radio man hears the shot")
         assertEquals(emptyList(), late.only<HelpCall>())
     }
+
+    @Test
+    fun `Squad · nobody calls once the squad has calmed down, although one man is still wary`() {
+        val help = Reinforcements(listOf(listOf(FoeKind.DHAAVA)))
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 200.0, 100.0, FoeKind.RADIOWALA))
+            .with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2))), listOf(EntryPoint(1, Vec2(10.0, 10.0), EntryKind.DOOR)), help)).world(1))
+        trial.notices(1, 150.0, 90.0)
+        repeat(250) { trial.think(1, Alarm.COMBAT, Vec2(150.0, 90.0)); trial.step() }
+        val squad = trial.squads.all.single()
+        trial.member(2).contact = trial.member(1).contact
+        repeat(5) { for (id in 1L..2L) trial.think(id, Alarm.SUSPICIOUS, Vec2(150.0, 90.0)); trial.step() }
+        assertEquals(Mood.CALM, squad.state)
+        assertEquals(emptyList(), trial.all<HelpCall>())
+    }
 }

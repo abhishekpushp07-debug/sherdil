@@ -95,10 +95,11 @@ class PreparationEdgesTest {
     /** Each of them is safe when he is alone. Here another man sets the device off. */
     @Test
     fun `Edges · a device that goes off spares everyone but the armed men it sees in its cone`() {
-        for (walled in listOf(true, false)) {
+        for (wall in listOf(CoverKind.HUT_WALL, CoverKind.SANDBAG_WALL, null)) {
             val night = Played().prepared()
             night.hold(south.id, 60)
-            if (walled) night.world.addCover(CoverKind.HUT_WALL, Shape.Box(south.at.x - 2.6, south.at.y + 4.0, 1.6, 0.3))
+            // Close to the device, so that sandbags hide him too: it stands low and looks up at him.
+            if (wall != null) night.world.addCover(wall, Shape.Box(south.at.x - 1.4, south.at.y + 2.0, 1.2, 0.3))
             night.man.pos = south.at + Vec2(1.0, 3.0)
             night.stand(900, 0.5, 5.0)
             val behindWall = night.stand(901, -2.5, 7.0)
@@ -113,7 +114,7 @@ class PreparationEdgesTest {
             assertEquals(0.0, night.world.foe(900)?.hp)
             for ((name, man) in spared) assertEquals(100.0, man.hp, name)
             assertEquals(100.0, night.man.hp, "The soldier")
-            assertEquals(if (walled) 100.0 else 0.0, behindWall.hp, "The man behind the wall, or without it")
+            assertEquals(if (wall != null) 100.0 else 0.0, behindWall.hp, "The man behind $wall")
         }
     }
 

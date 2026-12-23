@@ -30,9 +30,11 @@ internal fun comeClear(world: World, within: Double = Double.MAX_VALUE, alone: B
         for (way in ways) {
             val spot = at + way * metres
             val blocked = others.any { it.shape.gap(spot) < min(BODY_RADIUS, it.shape.gap(at)) - HAIR || crossing(at, spot, it.shape) != null }
-            if (blocked || !world.holds(spot)) ways.remove()
+            val floor = world.stepTo(at, spot, soldier.raised)
+            if (blocked || floor == null || !world.holds(spot)) ways.remove()
             else if (world.cover.all { it.shape.gap(spot) >= BODY_RADIUS - HAIR } && !(alone && world.crowded(spot))) {
                 soldier.pos = spot
+                soldier.raised = floor
                 soldier.velocity += (spot - at) * TICKS_PER_SECOND.toDouble()
                 return true
             }
