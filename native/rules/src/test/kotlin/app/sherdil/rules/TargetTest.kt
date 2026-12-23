@@ -43,6 +43,20 @@ class TargetTest {
     }
 
     @Test
+    fun `Aim · the order of the lists never decides between equals`() {
+        // Both stand in the 15 m band and in the open. A third man farther off never matters.
+        for (order in listOf(listOf(1L, 2L, 3L), listOf(3L, 2L, 1L), listOf(2L, 3L, 1L))) for (places in listOf(listOf(15.0, 19.9), listOf(19.9, 15.0))) {
+            val world = world(*places.toDoubleArray(), 40.0)
+            lookAround(world)
+            assertEquals(setOf(1L, 2L, 3L), world.visible.toSet())
+            world.visible.sortBy { order.indexOf(it) }
+            assertEquals(1, bestTarget(world), "In view as $order")
+            world.foes.sortBy { order.indexOf(it.id) }
+            assertEquals(1, world.step(), "In the world as $order")
+        }
+    }
+
+    @Test
     fun `Aim · nobody dead, surrendered or civilian is ever his target`() {
         for (tap in listOf(null, 1L)) {
             for (spare in listOf<(Foe) -> Unit>({ it.hp = 0.0 }, { it.surrendered = true })) {

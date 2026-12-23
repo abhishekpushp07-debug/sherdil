@@ -34,6 +34,7 @@ class MapTest {
         "Zone.shape" to boxed(circle),
         "Zone.surface" to map.copy(zones = map.zones.map { it.copy(surface = Surface.GRASS) }),
         "Zone.ground" to map.copy(zones = map.zones.map { it.copy(ground = 9.0) }),
+        "Zone.ceiling" to map.copy(zones = map.zones.map { it.copy(ceiling = 2.0) }),
         "Box.x" to boxed(box.copy(x = 1.0)),
         "Box.y" to boxed(box.copy(y = 59.0)),
         "Box.w" to boxed(box.copy(w = 59.0)),
