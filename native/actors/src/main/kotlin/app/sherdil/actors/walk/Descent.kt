@@ -63,6 +63,9 @@ private val FALLING = listOf(
 )
 private val LYING = FALLING.last()
 
+/** The knee is just off the ground and goes back a little further. */
+private val STEPS_AGAIN = KNEELING.copy(print = KNEELING.print + Vec3(0.0, 0.05, 0.0), knee = KNEELING.knee + Vec3(0.0, 0.05, 0.0), toeHeld = 0.0, kneeHeld = 0.0)
+
 /** The boot has stepped back onto its toes and the knee is still up. */
 private val STEPPED = KNEELING.copy(heelUp = 58.0, kneeHeld = 0.0)
 
@@ -70,6 +73,14 @@ private val STEPPED = KNEELING.copy(heelUp = 58.0, kneeHeld = 0.0)
 private val NEAR_PALM = LowArm(Vec3(0.20, WRIST, -0.36), turnY(10.0) * FLAT, Vec3(0.38, 0.27, -0.18), 1.0, 0.0)
 private val FAR_PALM = LowArm(Vec3(0.21, WRIST, -0.905), turnY(30.0) * FLAT, Vec3(0.40, 0.22, -0.65), 1.0, 0.0)
 private val ON_ELBOW = FAR_PALM.copy(elbow = FAR_PALM.wrist + Vec3(0.15, ELBOW - WRIST, 0.20).unit() * Bone.HAND_R.offset.length, elbowHeld = 1.0)
+
+/** Before a wall the elbow stays further back and the forearm lies across, up to that share. */
+private fun LowArm.turnedIn(share: Double): LowArm {
+    val forearm = slerp(Quat.IDENTITY, turnY(24.0), share)
+    val closer = Vec3(0.0, 0.0, 0.08 * share)
+    val at = ON_ELBOW.elbow
+    return copy(wrist = at + closer + forearm * (wrist - at), hand = forearm * hand, elbow = at + closer + forearm * (elbow - at))
+}
 
 /** The hands on their way. */
 private fun reaching(wrist: Vec3, elbow: Vec3) = LowArm(wrist, turnY(10.0) * turnX(50.0), elbow, 0.0, 0.0)
@@ -90,6 +101,12 @@ internal const val KNEELS = 2.4
 /** Until then one boot stands where it stood. */
 internal const val STANDS = 3.45
 
+/** Before a wall both knees are down by then, */
+internal const val BOTH_KNEEL = 7.7
+
+/** and he has walked back on his knees by then. */
+internal const val CRAWLS = 9.7
+
 /** The way down takes so many ticks. */
 internal const val DOWN = 18.0
 
@@ -97,7 +114,7 @@ internal const val DOWN = 18.0
  * What he does between [top], on his boots, and his belly, and when. The [first] boot goes back and its knee takes his weight, then the other one.
  * He leans onto his hands and then his elbows, and lies down.
  */
-internal fun descent(top: Low, first: Side): List<Pair<Double, Low>> {
+internal fun descent(top: Low, first: Side, room: Room): List<Pair<Double, Low>> {
     val second = first.other
     val standing = top.legs.getValue(second).on(second).let {
         // One who comes running first puts down the boot he will lean on.
@@ -112,39 +129,47 @@ internal fun descent(top: Low, first: Side): List<Pair<Double, Low>> {
             mapOf(first to leading.on(first), second to following.on(second)), mapOf(first to near.on(first), second to far.on(second)),
         )
     }
+    val far = FAR_PALM.turnedIn(room.armsIn)
+    val lying = ON_ELBOW.turnedIn(room.armsIn)
     // A standing man still has further to fall, and he is more upright on his first knee.
     val tall = tallness(top)
     // Behind his cover he stays lower on it and bows further.
     val tuck = ((0.56 - top.hips.at.y) / 0.195).coerceIn(0.0, 1.0)
+    // Close to a wall his hips stay back, so that his helmet does.
+    val sits = mix(0.025 * (1 - tall), 0.13, tuck) * room.tight
+    // With his elbows further back his chest stays higher.
+    val props = 5 * room.armsIn
     val between = HANGING.copy(wrist = Vec3(0.22, 0.44, -0.06), elbow = Vec3(0.33, 0.57, 0.10))
     // His hands go down with his hips.
     fun hanging(hips: Double) = Vec3(0.0, hips - 0.5, 0.0).let { HANGING.copy(wrist = HANGING.wrist + it, elbow = HANGING.elbow + it) }
-    val sinking = low(0.14, 0.555 + 0.275 * tall - 0.11 * tuck, 30.0 - 10 * tall + 2 * tuck, 34.0 - 12 * tall + 29 * tuck, FIRST_SWING, standing, hanging(0.555 + 0.275 * tall - 0.11 * tuck))
+    val sinking = low(0.14 + sits, 0.555 + 0.275 * tall - 0.11 * tuck, 30.0 - 10 * tall + 2 * tuck, 34.0 - 12 * tall + 26 * tuck, FIRST_SWING, standing, hanging(0.555 + 0.275 * tall - 0.11 * tuck))
         // The arms of a sprinting man need longer.
         .let { Low(it.root, it.axis, it.hips, it.back, it.neck, it.legs, low(top) { of -> mix(of(top), of(it), 0.6) }.arms) }
     return listOf(
         0.0 to top,
         1.2 to sinking,
-        KNEELS to low(0.19, 0.52 + 0.06 * tall - 0.08 * tuck, 26.0 - 6 * tall + 7 * tuck, 44.0 - 20 * tall + 19 * tuck, STEPPED.copy(heelUp = 58.0 + 9 * tuck), standing, hanging(0.52 + 0.06 * tall - 0.08 * tuck)),
-        3.15 to low(0.26, 0.466 - 0.025 * tuck, 24.0 - 6 * tall + 20 * tuck, 50.0 - 22 * tall + 6 * tuck, KNEELING, standing, HANGING, over = 0.03),
-        STANDS to low(0.30, 0.476 - 0.03 * tuck, 24.0 + 16 * tuck, 54.0 - 16 * tall + 9 * tuck, KNEELING, standing, HANGING, over = 0.05),
+        KNEELS to low(0.19 + sits, 0.52 + 0.06 * tall - 0.08 * tuck, 26.0 - 6 * tall + 7 * tuck - 90 * sits, 44.0 - 20 * tall + 14 * tuck + 90 * sits, STEPPED.copy(heelUp = 58.0 + 9 * tuck), standing, hanging(0.52 + 0.06 * tall - 0.08 * tuck)),
+        3.15 to low(0.26 + sits, 0.466 - 0.025 * tuck, 24.0 - 6 * tall + 13 * tuck - 90 * sits, 50.0 - 22 * tall + 19 * tuck + 90 * sits, KNEELING, standing, HANGING, over = 0.03),
+        STANDS to low(0.30, 0.476 - 0.03 * tuck, 24.0 + 16 * tuck - 90 * sits, 54.0 - 16 * tall + 10 * tuck + 90 * sits, KNEELING, standing, HANGING, over = 0.05),
         4.4 to low(0.35, 0.480 - 0.01 * tuck, 26.0 + 20 * tuck, 52.0 + 7 * tuck, KNEELING, LIFTED, between, over = 0.09),
         5.5 to low(0.38, 0.479, 40.0 + 10 * tuck, 38.0 + 11 * tuck, KNEELING, SECOND_SWING, REACHING.copy(wrist = Vec3(0.21, 0.36, -0.14)), over = 0.09),
-        6.6 to low(0.38, 0.479, 54.0, 22.0 + 12 * tuck, KNEELING, KNEELING, REACHING, over = 0.03),
+        6.6 to low(0.38, 0.479, 54.0, 22.0 + 12 * tuck, KNEELING, KNEELING, REACHING, over = if (room.again) 0.09 else 0.03),
         7.8 to low(0.33, 0.480, 87.0, -7.0, KNEELING, KNEELING, NEAR_PALM, REACHING.copy(wrist = Vec3(0.20, 0.14, -0.34))),
         8.5 to low(0.30, 0.477, 90.0, -12.0, KNEELING, KNEELING, NEAR_PALM),
         8.8 to low(0.265, 0.470, 92.0, -15.0, KNEELING, KNEELING, NEAR_PALM),
         10.0 to low(0.155, 0.432, 96.0, -18.0, KNEELING, KNEELING, STEPPING, NEAR_PALM),
-        11.03 to low(0.04, 0.340, 99.0, -18.0, KNEELING, KNEELING, FAR_PALM, NEAR_PALM),
-        12.1 to low(-0.01, 0.262, 100.0, -18.0, KNEELING, KNEELING, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.08, 0.02)), STEPPING),
-        13.3 to low(-0.045, 0.187, 99.5, -19.5, KNEELING, KNEELING, ON_ELBOW, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.06, 0.0))),
-        14.0 to low(-0.048, 0.172, 99.0, -20.0, KNEELING, KNEELING, ON_ELBOW),
-        14.85 to low(-0.048, 0.168, 99.0, -20.0, FALLING[1], KNEELING, ON_ELBOW),
-        15.6 to low(-0.049, 0.163, 99.0, -20.0, FALLING[2], FALLING[1], ON_ELBOW),
-        16.3 to low(-0.049, 0.158, 99.0, -20.0, FALLING[3], FALLING[2], ON_ELBOW),
-        17.1 to low(-0.050, 0.153, 99.0, -20.0, LYING, FALLING[3], ON_ELBOW),
-        DOWN to low(-0.050, 0.148, 99.0, -20.0, LYING, LYING, ON_ELBOW),
-    ).toMutableList().apply {
+        11.03 to low(0.04, 0.340, 99.0, -18.0, KNEELING, KNEELING, far, NEAR_PALM),
+        12.1 to low(-0.01, 0.262, 100.0 - props, -18.0, KNEELING, KNEELING, far.copy(elbow = lying.elbow + Vec3(0.02, 0.08, 0.02)), STEPPING),
+        13.3 to low(-0.045, 0.187, 99.5 - props, -19.5, KNEELING, KNEELING, lying, far.copy(elbow = lying.elbow + Vec3(0.02, 0.06, 0.0))),
+        14.0 to low(-0.048, 0.172, 99.0 - props, -20.0, KNEELING, KNEELING, lying),
+        14.85 to low(-0.048, 0.168, 99.0 - props, -20.0, FALLING[1], KNEELING, lying),
+        15.6 to low(-0.049, 0.163, 99.0 - props, -20.0, FALLING[2], FALLING[1], lying),
+        16.3 to low(-0.049, 0.158, 99.0 - props, -20.0, FALLING[3], FALLING[2], lying),
+        17.1 to low(-0.050, 0.153, 99.0 - props, -20.0, LYING, FALLING[3], lying),
+        DOWN to low(-0.050, 0.148, 99.0 - props, -20.0, LYING, LYING, lying),
+    ).map { (at, low) -> (if (room.again) later(at) else at) to low }.toMutableList().apply {
+        if (room.again) add(indexOfFirst { it.first > CRAWLS }, CRAWLS to low(0.36, 0.479, 80.0, -1.0, KNEELING, KNEELING, REACHING.copy(wrist = Vec3(0.20, 0.13, -0.33), elbow = Vec3(0.37, 0.33, -0.15))))
+        if (room.again) add(indexOfFirst { it.first == CRAWLS }, 8.7 to low(0.38, 0.470, 77.0, 2.0, STEPS_AGAIN, KNEELING, REACHING))
         // The boot that carries a running man stays until the other one has landed.
         if (held(top.legs.getValue(first).toeHeld) && !held(top.legs.getValue(second).toeHeld)) {
             val sunk = low(top) { of -> mix(of(top), of(sinking), 0.3) }
@@ -152,6 +177,14 @@ internal fun descent(top: Low, first: Side): List<Pair<Double, Low>> {
         }
     }
 }
+
+/** A second step takes time. His arms have less far to go for it. */
+private fun later(at: Double): Double {
+    val i = LATER.indexOfLast { it.first <= at }.coerceAtMost(LATER.size - 2)
+    val (from, to) = LATER[i] to LATER[i + 1]
+    return mix(from.second, to.second, (at - from.first) / (to.first - from.first))
+}
+private val LATER = listOf(0.0 to 0.0, STANDS to STANDS, 6.6 to BOTH_KNEEL, 7.8 to 10.1, 14.0 to 15.3, DOWN to DOWN)
 
 /** 0 for a man who starts from a crouch, 1 for one who stands. */
 internal fun tallness(top: Low) = ((top.hips.at.y - 0.6) / 0.35).coerceIn(0.0, 1.0)
