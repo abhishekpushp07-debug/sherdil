@@ -37,6 +37,9 @@ object Yard {
         Shape.Box(52.7, 50.4, 0.3, 2.3),
     ).mapIndexed { index, box -> ScenarioCover(CoverKind.HUT_WALL, box, id = 20L + index) }
 
+    val FLARE = Shape.Circle(20.0, 50.0, 25.0)
+    const val FENCE = 26L
+
     val PROBES = listOf(
         Probe(listOf(ScenarioFoe(10, FoeKind.BANDOOKCHI, Vec2(50.0, 99.0))), 0, Vec2(50.0, 99.0), 0, Vec2(50.0, 55.0)),
         Probe(listOf(ScenarioFoe(11, FoeKind.BANDOOKCHI, Vec2(99.0, 99.0))), ticks(70), Vec2(99.0, 99.0), ticks(70), Vec2(55.0, 50.0)),
@@ -46,12 +49,12 @@ object Yard {
     val STEPS = listOf(
         Step.Reach("reach", MARKER),
         Step.Plant("plant", SPOTS, seconds = 60),
-        Step.Defend("defend", HUT, PROBES, seconds = 210),
+        Step.Defend("defend", HUT, PROBES, seconds = 210, FLARE, FENCE),
         Step.Collect("collect", RADIO, SCOUT),
         Step.Mark("mark", FIRE, FIRE_AT),
     )
 
-    val SCENARIO = Scenario(id = "yard", size = Size(100.0, 100.0), soldier = Vec2(20.0, 50.0), cover = WALLS)
+    val SCENARIO = Scenario(id = "yard", size = Size(100.0, 100.0), soldier = Vec2(20.0, 50.0), cover = WALLS + ScenarioCover(CoverKind.FENCE, Shape.Box(10.0, 60.0, 3.0, 0.4), FENCE))
 
     val mission = Mission(SCENARIO, STEPS)
 

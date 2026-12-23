@@ -132,17 +132,18 @@ class StatesTest {
     }
 
     @Test
-    fun `States · the dead and the surrendered come to rest`() {
-        for (stop in listOf<(Foe) -> Unit>({ it.hp = 0.0 }, { it.surrendered = true })) {
+    fun `States · whoever N022 does not move comes to rest until someone else moves him`() {
+        val stops = listOf<(World) -> Unit>(
+            { it.foes[0].hp = 0.0 }, { it.foes[0].surrendered = true }, { it.sense().far = true }, { it.mind().out = true },
+        )
+        for (stop in stops) {
             val world = field(Vec2(20.0, 20.0))
             world.foes[0].velocity = Vec2(1.4, 0.0)
-            stop(world.foes[0])
-            world.sense().far = true
-            world.play()
-            assertEquals(Vec2(1.4, 0.0), world.foes[0].velocity, "A far man belongs to the director")
-            world.sense().far = false
+            stop(world)
             world.play()
             assertEquals(Vec2(0.0, 0.0), world.foes[0].velocity)
+            world.play(1, RULES.with(Stage.AI) { it.foes[0].velocity = Vec2(3.0, 0.0) })
+            assertEquals(Vec2(3.0, 0.0), world.foes[0].velocity, "A later phase may still move him")
         }
     }
 
@@ -169,6 +170,35 @@ class StatesTest {
         assertEquals(State.Routine, world.mind().state)
         world.play(1, rules)
         assertEquals(State.Alert(spot), world.mind().state)
+    }
+
+    @Test
+    fun `States · what he is told may be older than his last tick`() {
+        val spot = Vec2(20.0, 50.0)
+        val old = Vec2(20.0, 45.0)
+        for (step in listOf(null, 95L)) {
+            val world = field(Vec2(20.0, 40.0))
+            world.play(100)
+            // Once he has heard a step of his own a little later, and has dealt with it.
+            if (step != null) world.sense().hear(world, old, tick = step)
+            world.play()
+            world.sense().heard = Heard(spot, world.tick - 90, radius = 0.0, blur = 0.0)
+            raise(world, world.foes[0], Notice.ALERT, spot)
+            assertEquals(listOf<Event>(Changed(1, State.Routine, State.Alert(spot), Why.HEARD)), world.play())
+        }
+    }
+
+    @Test
+    fun `States · a shot from the very place he glimpsed is a thing he heard`() {
+        val spot = Vec2(20.0, 20.0)
+        val world = field(Vec2(20.0, 40.0), soldier = spot)
+        val rules = Rules.BASE.withMinds()
+        while (world.sense().aware < 20.0) world.play(1, rules)
+        world.foes[0].heading = PI
+        world.play(150, rules)
+        assertEquals(State.Routine, world.mind().state)
+        world.play(1, rules.with(Stage.FIRE) { it.events += Event.Noise(0, spot, 80.0) })
+        assertEquals(listOf(Changed(1, State.Routine, State.Alert(spot), Why.HEARD)), world.play(1, rules).filterIsInstance<Changed>())
     }
 
     @Test
@@ -302,24 +332,28 @@ class StatesTest {
     }
 
     @Test
-    fun `States · the dead and the surrendered do nothing they announced`() {
-        val stops = listOf<(Foe) -> Unit>({ it.hp = 0.0 }, { it.surrendered = true })
+    fun `States · the dead, the surrendered and those who run away do nothing they announced`() {
+        val stops = listOf<(World) -> Unit>({ it.foes[0].hp = 0.0 }, { it.foes[0].surrendered = true }, { it.mind().out = true })
         for (stop in stops) {
             val world = field(Vec2(20.0, 20.0))
             world.play(1, warnedBy(world))
-            world.play(13)
-            stop(world.foes[0])
+            world.play(12)
+            world.play()
+            stop(world)
+            val body = listOf(world.foes[0].pos, world.foes[0].heading, world.mind().pose)
             world.sense().aware = 100.0
             world.sense().see(world, Vec2(5.0, 5.0), now = true)
             val draw = world.rng.copy().next()
             assertEquals(emptyList(), world.play(60))
             assertEquals(State.Routine, world.mind().state)
+            assertEquals(body, listOf(world.foes[0].pos, world.foes[0].heading, world.mind().pose))
             assertEquals(draw, world.rng.copy().next(), "He used up a draw")
             var started: Boolean? = null
             val late = RULES.with(Stage.AI) { started = startTell(world, world.foes[0], Act.DIVE, 0.1) }
             assertEquals(emptyList(), world.play(1, late))
             assertEquals(false, started)
             world.foes[0].surrendered = false
+            world.mind().out = false
             world.foes[0].hp = 50.0
             world.sense().aware = 0.0
             assertEquals(emptyList(), world.play(60), "The announced act is forgotten, not kept for later")
@@ -351,10 +385,11 @@ class StatesTest {
         assertEquals(emptyList(), world.play(300))
         assertEquals(before.mindsPrint(), world.mindsPrint())
         assertEquals(before.rng.next(), world.rng.copy().next(), "He used up a draw")
-        assertEquals(listOf(Vec2(35.0, 20.0), Vec2(1.4, 0.0), 0.0), listOf(foe.pos, foe.velocity, foe.heading))
+        assertEquals(listOf(Vec2(35.0, 20.0), Vec2(0.0, 0.0), 0.0), listOf(foe.pos, foe.velocity, foe.heading))
 
         world.sense().far = false
         world.sense().aware = 0.0
+        foe.velocity = Vec2(1.4, 0.0)
         assertEquals(emptyList(), world.play(), "The time that was left is still left")
         assertEquals(Vec2(0.0, 0.0), foe.velocity, "An old mark does not outlive the time far away")
         assertEquals(emptyList(), world.play(3))

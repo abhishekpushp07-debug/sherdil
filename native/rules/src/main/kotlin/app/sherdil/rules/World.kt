@@ -67,7 +67,7 @@ class World(
 
     fun addFoe(kind: FoeKind, pos: Vec2, routine: Routine = Routine.Stand): Long {
         val id = nextId++
-        foes += Foe(id, kind, pos, kind.hp, routine)
+        foes += Foe(id, kind, pos, kind.hp, routine.copy())
         return id
     }
 

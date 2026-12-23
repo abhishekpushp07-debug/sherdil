@@ -2,38 +2,50 @@ package app.sherdil.ai.squads
 
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
-import app.sherdil.ai.minds.withMinds
-import app.sherdil.ai.pressure.withPressure
 import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.senses.raise
+import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.applyHit
+import app.sherdil.rules.distance
+import app.sherdil.rules.fingerprint
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The real rules, senses, minds and squads. The tests place men on a map. One also puts a vague sound in a man's ears. */
 class ChainTest {
-    private val rules = Rules.BASE.withMinds().withPressure().withSquads()
+    private val rules = Rules.BASE.withSquads()
 
-    /** Man 1 faces north and sees the soldier 20 m before him. A high wall hides the soldier from everyone else. */
-    private fun ambush(first: FoeKind = FoeKind.BANDOOKCHI) = Scenario(
-        "ambush", Size(200.0, 200.0), soldier = Vec2(50.0, 40.0),
-        cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(56.0, 50.0, 140.0, 1.0))),
-        foes = listOf(man(1, 50.0, 60.0, first), man(2, 74.0, 60.0), man(3, 76.0, 60.0), man(4, 150.0, 60.0, FoeKind.RADIOWALA), man(5, 72.0, 62.0)),
+    /** A high wall hides the soldier from everyone east of x = 60. The men face north. */
+    private fun walled(id: String, vararg men: ScenarioFoe) = Scenario(
+        id, Size(200.0, 200.0), soldier = Vec2(50.0, 40.0),
+        cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(56.0, 50.0, 140.0, 1.0))), foes = men.toList(),
+    )
+
+    /** Man 1 sees the soldier 20 m before him. The others cannot. */
+    private fun ambush(first: FoeKind = FoeKind.BANDOOKCHI) = walled(
+        "ambush", man(1, 50.0, 60.0, first), man(2, 74.0, 60.0), man(3, 76.0, 60.0), man(4, 150.0, 60.0, FoeKind.RADIOWALA), man(5, 72.0, 62.0),
     ).world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3)), PlannedSquad(2, listOf(4)), PlannedSquad(3, listOf(5)))))
 
     private fun World.state(foe: Long) = mindOf(this, foe(foe)!!).state
@@ -63,9 +75,6 @@ class ChainTest {
             // One tick later he thinks of the place he was told.
             assertEquals(shout.contact.place, assertIs<State.Alert>(world.state(2), "Tick ${world.tick}").lastKnown)
             assertEquals(State.Routine, world.state(3))
-            // A stranger in earshot of the shout learns nothing from it.
-            assertNull(Squads.of(world).all.last().members.single().contact)
-            assertEquals(State.Routine, world.state(5))
         }
         assertIs<State.Combat>(world.state(1))
         assertEquals(Mood.ENGAGED, Squads.of(world).all.first().state)
@@ -94,11 +103,7 @@ class ChainTest {
     @Test
     fun `Squad · a man who only heard the shot shouts once`() {
         // The shot carries 60 m, so only man 1 hears it. The wall hides the soldier from both.
-        val world = Scenario(
-            "shot", Size(200.0, 200.0), soldier = Vec2(50.0, 40.0),
-            cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(56.0, 50.0, 140.0, 1.0))),
-            foes = listOf(man(1, 100.0, 62.0), man(2, 124.0, 62.0)),
-        ).world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2)))))
+        val world = walled("shot", man(1, 100.0, 62.0), man(2, 124.0, 62.0)).world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2)))))
         val shot = rules.with(Stage.FIRE) { if (it.tick == 9L) it.events += Event.Noise(it.soldier.id, it.soldier.pos, radius = 60.0) }
         val shouts = mutableListOf<Shout>()
         repeat(70) {
@@ -109,5 +114,123 @@ class ChainTest {
         assertEquals(listOf(1L to contact), shouts.map { it.who to it.contact })
         assertEquals(contact, Squads.of(world).all.single().members.last().contact)
         for (id in 1L..2L) assertEquals(contact.place, assertIs<State.Alert>(world.state(id)).lastKnown)
+    }
+
+    /** A plain scenario and its squads. The rules do the rest. */
+    @Test
+    fun `Real · a man who never saw the soldier turns alert because his mate shouted`() {
+        fun believes(mate: ScenarioFoe, vararg squads: List<Long>): Pair<State, Vec2> {
+            val world = walled("voice", man(1, 50.0, 60.0), mate).world(1, SquadPlan(squads.mapIndexed { index, men -> PlannedSquad(index + 1L, men) }))
+            val shout = until<Shout>(world)
+            assertEquals(1, shout.who)
+            repeat(60) { rules.step(world, Input(holdFire = true)) }
+            assertNull(Senses.of(world)[2L].lastSeenTick, "He saw the soldier himself")
+            return world.state(2) to shout.contact.place
+        }
+        val (state, called) = believes(man(2, 74.0, 60.0), listOf(1, 2))
+        assertEquals(called, assertIs<State.Alert>(state).lastKnown)
+        assertEquals(State.Routine, believes(man(2, 76.0, 60.0), listOf(1, 2)).first, "Out of earshot")
+        assertEquals(State.Routine, believes(man(2, 74.0, 60.0), listOf(1), listOf(2)).first, "Another squad")
+    }
+
+    /** Everything that happens in so many ticks, with the tick. */
+    private fun play(world: World, ticks: Int, rules: Rules = this.rules, input: Input = Input(holdFire = true)) = buildList {
+        repeat(ticks) {
+            val tick = world.tick
+            rules.step(world, input)
+            world.events.mapTo(this) { tick to it }
+        }
+    }
+
+    private inline fun <reified T : Event> List<Pair<Long, Event>>.only() = mapNotNull { (tick, event) -> if (event is T) tick to event else null }
+
+    private fun hurt(foe: Long, damage: Double, tick: Long) = rules.with(Stage.FIRE) {
+        if (it.tick == tick) applyHit(it, Hit(foe, damage, Cause.BULLET, it.soldier.pos, by = 0, Weapon.INSAS))
+    }
+
+    @Test
+    fun `Squad · an old report does not replace a newer sound`() {
+        val world = ambush(first = FoeKind.RADIOWALA)
+        val second = Vec2(150.0, 20.0)
+        val shots = rules.with(Stage.FIRE) {
+            if (it.tick == 5L) it.events += Event.Noise(it.soldier.id, Vec2(140.0, 20.0), radius = 60.0)
+            if (it.tick == 60L) it.events += Event.Noise(it.soldier.id, second, radius = 60.0)
+        }
+        // Man 1 saw the soldier at tick 18. His report comes in after the second shot.
+        val told = play(world, 100, shots).only<Told>().single { (_, told) -> told.receiver == 4L }.second
+        assertEquals(18, told.contact.seen)
+        val sense = Senses.of(world)[world.foe(4)!!]
+        assertEquals(listOf(second, 60L, second), listOf(sense.heard?.at, sense.heard?.tick, sense.clue))
+    }
+
+    @Test
+    fun `Squad · a real shot alarms men who never see the soldier`() {
+        // The soldier fires at man 1, who looks the other way. Men 2 and 3 hear it behind the wall in the same moment.
+        val world = walled("shot", man(1, 50.0, 60.0), man(2, 100.0, 62.0), man(3, 104.0, 62.0))
+            .world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1)), PlannedSquad(2, listOf(2, 3)))))
+        world.foe(1)!!.heading = PI
+        val shouts = play(world, 200, input = Input()).only<Shout>().map { it.second.who }
+        assertEquals(listOf(1, 1), listOf(2L, 3L).map { id -> shouts.count { it == id } })
+        assertNull(Senses.of(world)[2L].lastSeenTick)
+    }
+
+    @Test
+    fun `Squad · a man who was told shouts when he sees for himself`() {
+        val world = ambush()
+        assertEquals(listOf(1L), play(world, 60).only<Shout>().map { it.second.who })
+        world.soldier.pos = Vec2(74.0, 70.0)
+        world.foe(2)!!.heading = PI
+        assertEquals(1, play(world, 120).only<Shout>().count { it.second.who == 2L })
+        assertIs<State.Combat>(world.state(2))
+    }
+
+    @Test
+    fun `Squad · a lone radio man keeps the report after its sender died`() {
+        val world = ambush(first = FoeKind.RADIOWALA)
+        val told = until<Told>(world) { it.receiver == 4L }
+        val copy = world.copy()
+        for (run in listOf(world, copy)) {
+            run.foe(1)!!.hp = 0.0
+            repeat(300) {
+                rules.step(run, Input(holdFire = true))
+                assertEquals(told.contact, Squads.of(run)[run.foe(4)!!]?.members?.single()?.contact, "Tick ${run.tick}")
+            }
+        }
+        assertEquals(world.fingerprint(), copy.fingerprint())
+    }
+
+    @Test
+    fun `Squad · a stranger in earshot of a shout learns nothing`() {
+        val world = ambush()
+        val noises = play(world, 300).only<Event.Noise>()
+        assertTrue(noises.any { (_, noise) -> noise.who == 1L && distance(noise.at, world.foe(5)!!.pos) < noise.radius })
+        val sense = Senses.of(world)[5L]
+        assertNull(sense.heard)
+        assertEquals(0.0, sense.aware)
+        assertNull(Squads.of(world)[world.foe(5)!!]?.members?.single()?.contact)
+        assertEquals(State.Routine, world.state(5))
+    }
+
+    @Test
+    fun `Squad · a hit delays the radio report and a death stops it`() {
+        fun arrival(rules: Rules) = play(ambush(first = FoeKind.RADIOWALA), 300, rules).only<Told>().filter { it.second.receiver == 4L }.map { it.first }
+        // He sees the soldier at tick 18 and needs two seconds.
+        assertEquals(listOf(78L), arrival(rules))
+        assertEquals(listOf(100L), arrival(hurt(1, damage = 5.0, tick = 40)))
+        assertEquals(emptyList(), arrival(hurt(1, damage = 1_000.0, tick = 40)))
+        assertEquals(emptyList(), arrival(hurt(1, damage = 1_000.0, tick = 78)))
+    }
+
+    @Test
+    fun `Squad · the healthier flanker takes the line when its last man falls`() {
+        val world = walled("line", man(1, 50.0, 60.0), man(2, 46.0, 62.0, FoeKind.DHAAVA), man(3, 74.0, 60.0, FoeKind.DHAAVA))
+            .world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3)))))
+        val squad = Squads.of(world).all.single()
+        world.foe(2)!!.hp -= 10.0
+        play(world, 60)
+        assertEquals(Mood.ENGAGED, squad.state)
+        assertEquals(listOf(SquadRole.LINE, SquadRole.FLANK, SquadRole.FLANK), squad.members.map { it.job })
+        play(world, 10, hurt(1, damage = 1_000.0, tick = 62))
+        assertEquals(listOf(null, SquadRole.FLANK, SquadRole.LINE), squad.members.map { it.job })
     }
 }

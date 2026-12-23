@@ -178,8 +178,9 @@ private class Talk(private val world: World, private val squads: Squads) {
         member.contact = contact
         squad.learn(contact)
         if (member.voice == Voice.QUIET) member.voice = Voice.TOLD
-        // His mind goes to the newest place in his senses, so what he is told replaces the last sound he heard.
-        sense.heard = Heard(contact.place, contact.seen, SquadTable.SHOUT_METRES, contact.blur)
+        // His mind goes to the newest place in his senses, so the news goes where a sound would, unless he heard a better one.
+        val sound = sense.heard
+        if (sound == null || contact.beats(sound.tick, sound.blur)) sense.heard = Heard(contact.place, contact.seen, SquadTable.SHOUT_METRES, contact.blur)
         raise(world, foe, Notice.ALERT, contact.place)
         world.events += Told(contact, sender, foe.id, squad.id, world.tick)
         return true

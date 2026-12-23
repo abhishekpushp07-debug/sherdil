@@ -21,50 +21,76 @@ val JOINTS = Bone.entries.size + Helper.entries.size
 const val JOINT_FLOATS = 16
 val PALETTE_FLOATS = JOINTS * JOINT_FLOATS
 
+// Each helper's sculpted turn and the direction its limb twists about, seen from its parent.
+private val HELPER_BIND = Helper.entries.map { BIND[it.at] }
+private val HELPER_AXIS = HELPER_BIND.map { it * Vec3.UP }
+
 private val INVERSE_BIND: List<Frame> = solve(BIND).let { bind ->
-    Bone.entries.map { bind[it].inverse() } + Helper.entries.map { bind.helper(it).inverse() }
+    Bone.entries.map { bind[it].inverse() } + Helper.entries.map { Frame(bind[it.at].at, bind.turn(it)).inverse() }
 }
 
 /**
  * Writes the skinning matrices into [out], sixteen floats a joint in columns as Filament wants them.
- * Each actor owns its own array. They carry the sculpted body straight to where [solved] put the bones.
+ * Each actor owns its own array. They carry the sculpted body straight to where [solved] put the bones, world placement included.
  */
 fun palette(solved: Solved, out: FloatArray) {
     require(out.size == PALETTE_FLOATS) { "A palette holds $PALETTE_FLOATS floats" }
-    for (bone in Bone.entries) (solved[bone] * INVERSE_BIND[bone.joint]).write(out, bone.joint)
-    for (helper in Helper.entries) (solved.helper(helper) * INVERSE_BIND[helper.joint]).write(out, helper.joint)
+    val f = solved.frames
+    val moved = DoubleArray(7)
+    for (joint in 0 until JOINTS) {
+        val inverse = INVERSE_BIND[joint]
+        if (joint < Bone.entries.size) {
+            val o = joint * 7
+            compose(f[o], f[o + 1], f[o + 2], f[o + 3], f[o + 4], f[o + 5], f[o + 6], inverse.at, inverse.turn, moved, 0)
+        } else {
+            val helper = Helper.entries[joint - Bone.entries.size]
+            val o = helper.at.ordinal * 7
+            val turn = solved.turn(helper)
+            compose(f[o], f[o + 1], f[o + 2], turn.x, turn.y, turn.z, turn.w, inverse.at, inverse.turn, moved, 0)
+        }
+        write(moved, out, joint * JOINT_FLOATS)
+    }
 }
 
 fun palette(pose: Pose, placement: Placement = Placement()) = FloatArray(PALETTE_FLOATS).also { palette(solve(pose, placement), it) }
 
-private fun Solved.helper(helper: Helper): Frame {
-    val bone = this[helper.at]
+private fun Solved.turn(helper: Helper): Quat {
     val parent = this[helper.at.parent!!].turn
     // Measured from the sculpted attitude, a twist stays well defined even with the arm straight up.
-    val bind = BIND[helper.at]
-    val moved = parent.inverse() * bone.turn * bind.inverse()
-    val twist = moved.twistAbout(bind * Vec3.UP)
-    val swing = moved * twist.inverse()
+    val bind = HELPER_BIND[helper.ordinal]
+    val moved = parent.inverse() * this[helper.at].turn * bind.inverse()
+    val twist = moved.twistAbout(HELPER_AXIS[helper.ordinal])
     val turn = when (helper) {
-        Helper.SHOULDER_R, Helper.SHOULDER_L, Helper.ELBOW_R, Helper.ELBOW_L -> half(swing)
-        Helper.UPPER_ARM_TOP_R, Helper.UPPER_ARM_TOP_L, Helper.FOREARM_TOP_R, Helper.FOREARM_TOP_L -> swing
-        Helper.UPPER_ARM_MIDDLE_R, Helper.UPPER_ARM_MIDDLE_L, Helper.FOREARM_MIDDLE_R, Helper.FOREARM_MIDDLE_L -> swing * half(twist)
+        Helper.SHOULDER_R, Helper.SHOULDER_L, Helper.ELBOW_R, Helper.ELBOW_L -> half(moved * twist.inverse())
+        Helper.UPPER_ARM_TOP_R, Helper.UPPER_ARM_TOP_L, Helper.FOREARM_TOP_R, Helper.FOREARM_TOP_L -> moved * twist.inverse()
+        Helper.UPPER_ARM_MIDDLE_R, Helper.UPPER_ARM_MIDDLE_L, Helper.FOREARM_MIDDLE_R, Helper.FOREARM_MIDDLE_L -> moved * half(twist).inverse()
         Helper.HIP_R, Helper.HIP_L, Helper.KNEE_R, Helper.KNEE_L -> half(moved)
     }
-    return Frame(bone.at, parent * turn * bind)
+    return parent * turn * bind
 }
 
-private fun half(turn: Quat) = slerp(Quat.IDENTITY, turn, 0.5)
+/** Halfway from no turn at all, the short way. */
+private fun half(turn: Quat) = Quat(turn.x, turn.y, turn.z, turn.w + if (turn.w < 0) -1.0 else 1.0).unit()
 
-private fun Frame.write(out: FloatArray, joint: Int) {
-    val o = joint * JOINT_FLOATS
-    val x = turn * Vec3.RIGHT
-    val y = turn * Vec3.UP
-    val z = x cross y
-    for ((column, v) in arrayOf(x, y, z, at).withIndex()) {
-        out[o + column * 4] = v.x.toFloat()
-        out[o + column * 4 + 1] = v.y.toFloat()
-        out[o + column * 4 + 2] = v.z.toFloat()
-        out[o + column * 4 + 3] = if (column == 3) 1f else 0f
-    }
+private fun write(frame: DoubleArray, out: FloatArray, o: Int) {
+    val x = frame[3]
+    val y = frame[4]
+    val z = frame[5]
+    val w = frame[6]
+    out[o] = (1 - 2 * (y * y + z * z)).toFloat()
+    out[o + 1] = (2 * (x * y + z * w)).toFloat()
+    out[o + 2] = (2 * (x * z - y * w)).toFloat()
+    out[o + 3] = 0f
+    out[o + 4] = (2 * (x * y - z * w)).toFloat()
+    out[o + 5] = (1 - 2 * (x * x + z * z)).toFloat()
+    out[o + 6] = (2 * (y * z + x * w)).toFloat()
+    out[o + 7] = 0f
+    out[o + 8] = (2 * (x * z + y * w)).toFloat()
+    out[o + 9] = (2 * (y * z - x * w)).toFloat()
+    out[o + 10] = (1 - 2 * (x * x + y * y)).toFloat()
+    out[o + 11] = 0f
+    out[o + 12] = frame[0].toFloat()
+    out[o + 13] = frame[1].toFloat()
+    out[o + 14] = frame[2].toFloat()
+    out[o + 15] = 1f
 }

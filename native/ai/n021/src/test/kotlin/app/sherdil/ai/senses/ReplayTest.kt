@@ -49,6 +49,26 @@ class ReplayTest {
     }
 
     @Test
+    fun `Fingerprint · the smallest difference in what a foe knows counts`() {
+        val sound = Heard(Vec2(4.0, 5.0), tick = 6, radius = 14.0, blur = 1.0)
+        val memories = listOf<Sense.() -> Unit>(
+            { aware = 40.0 }, { aware = 40.1 }, { lastSeen = Vec2(1.0, 2.0) }, { lastSeen = Vec2(1.0, 2.1) },
+            { lastSeenHeading = 1.0 }, { lastSeenHeading = 1.1 }, { lastSeenTick = 5 }, { lastSeenTick = 6 },
+            { heard = sound }, { heard = sound.copy(at = Vec2(4.0, 5.1)) }, { heard = sound.copy(tick = 7) },
+            { heard = sound.copy(radius = 14.1) }, { heard = sound.copy(blur = 1.1) },
+        )
+        // It also counts which of two foes knows it.
+        val prints = memories.flatMap { remember ->
+            listOf(0, 1).map { index ->
+                val world = duel(30.0).also { it.addFoe(FoeKind.BANDOOKCHI, Vec2(5.0, 5.0)) }
+                Senses.of(world)[world.foes[index]].remember()
+                world.fingerprint()
+            }
+        }
+        assertEquals(prints.size, prints.toSet().size)
+    }
+
+    @Test
     fun `Replay · a recorded run gives every foe the same memory`() {
         val camp = Scenario(
             "camp", Size(60.0, 80.0), soldier = Vec2(30.0, 12.0),

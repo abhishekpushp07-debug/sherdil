@@ -41,21 +41,20 @@ night.result()           // when the run has ended
 - **The radio** is taken by pressing the button within 2 m and letting go there. A press from before the step does not count. During the defence the same button only records `ClueSeen`, once. It lies where the scout fell, or where he stands when the post is safe.
 - **Entries.** A blocked man tries the other groups' entries after 10 s. The west group never does before 140 s. Nobody comes once the post is safe. Orders then stay on the hut.
 - **The hut** can lose health only from the start of the attack until the post is safe. A burnt hut ends the run with `HutBurnt` and without `Event.Lost`, because the soldier still stands. If both fall on one tick, the cause is the soldier's.
+- **The flare** burns for 600 ticks from the start of the attack. `Night.flareBurning` turns off on the tick the fence falls, and the fence sends `Event.CoverBroken` like any other piece. `litByFlare(world, at)` says what is in the light and `shownByFlare(world)` whom the map shows. Foes do not see better by it until the rules have a light that lasts for a time.
 - **The roof** can be left only by the stair.
 - **Ids.** Everything authored has its id reserved from the first tick, so nothing made later can take one.
 
 ## Counting
 
-A device reports the men it caught in `DeviceFired` and sends no `Event.Kill`. A result must count both.
+A device kills through `applyHit`, so the rules send `Event.Kill` with the soldier's id and no weapon. `DeviceFired` only says that it went off. Never count both.
 
 ## Until other phases land
 
 | Stand-in | Lives in | Replaced by |
 |---|---|---|
 | Foes who walk to their orders, look and shoot | test fixtures of `n039`, never in the game | `Rules.withDirector()`, N027 |
-| Bag, pack and weights | `Kit.kt` | N011 |
-| Damage of a placed device, straight from health | `Devices.kt` | N010 `applyHit` |
-| Protected side of cover | `Death.kt` | N012 `insideArc` |
+| The cause of a death | `loss/Loss.kt` of N044. `Night` only adds what it alone knows, such as the burnt hut. | nothing |
 
 ## What Codex needs to provide
 

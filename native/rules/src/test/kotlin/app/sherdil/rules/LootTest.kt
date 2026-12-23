@@ -578,4 +578,23 @@ class LootTest {
         }
         assertNull(world().also { it.addItem("vest1", it.soldier.pos, left = 120.0) }.problem())
     }
+
+    @Test
+    fun `Loot · the loot range holds 30 items`() {
+        val loot = SCENARIOS["loot"]?.invoke()
+        assertNotNull(loot)
+        assertEquals(emptyList(), loot.problems())
+        assertEquals(30, loot.items.size)
+        assertEquals(ItemKind.entries.toSet(), loot.items.map { itemRow(it.itemId)!!.kind }.toSet())
+        val ids = loot.items.map { it.itemId }
+        for (id in listOf("ak", "smg", "pistol", "pack1", "pack3", "vest2", "ammo_5.56_ball", "ammo_9mm_ball", "intel", "key")) assertTrue(id in ids, id)
+        val line = listOf(loot.soldier) + loot.items.map { it.pos }
+        for ((west, east) in line.zipWithNext()) assertEquals(Vec2(west.x + 2.5, west.y), east)
+        assertEquals(0, loot.foes.size)
+
+        val world = loot.world(seed = 7)
+        world.items.removeAt(0)
+        world.items[0].count = 99
+        assertEquals(loot.items.map { it.count }, loot.world(seed = 7).items.map { it.count }, "Each run starts with everything")
+    }
 }
