@@ -223,36 +223,53 @@ class ProfileStore(private val files: Files) {
 }
 
 /**
- * Writes on one thread of its own, in the order of the offers. A newer capture replaces one that still waits, and an older
- * one never lands after it. While it runs, nobody else may use the store, so close it before a save is opened.
+ * Writes on one thread of its own. A newer capture replaces one that still waits, and an older one never lands after it.
+ * While it runs, nobody else may use the store, so close it before a save is opened.
  */
 class SaveWorker(private val store: CheckpointStore, private val onSaved: (Capture, Saved) -> Unit) {
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
     private var waiting: Capture? = null
+    private var newest = 0L
     private var closed = false
+
+    /** What onSaved threw, the first with the others inside it. */
+    private var problem: Throwable? = null
 
     private val writer = thread(name = "checkpoint writer", isDaemon = true) {
         while (true) {
             val capture = next() ?: break
-            onSaved(capture, store.save(capture))
+            val saved = store.save(capture)
+            try {
+                onSaved(capture, saved)
+            } catch (thrown: Throwable) {
+                // The host's fault must not cost the player his later saves.
+                problem?.addSuppressed(thrown) ?: run { problem = thrown }
+            }
         }
     }
 
-    /** Returns at once. The answer comes to onSaved on the worker's thread, and not at all for a capture that was replaced. */
+    /**
+     * Returns at once. The answer comes to onSaved on the worker's thread, and not at all for a capture that was replaced.
+     * One that is older than the newest offer is ignored, so a failed one may always be offered again, also from onSaved.
+     */
     fun offer(capture: Capture) = lock.withLock {
         check(!closed) { "The worker is closed" }
+        if (capture.order < newest) return@withLock
+        newest = capture.order
         waiting = capture
         changed.signal()
     }
 
-    /** Finishes the capture that waits, then stops. This may take as long as a slow disk does. Do not call it from onSaved. */
+    /** Finishes the capture that waits, then stops. This may take as long as a slow disk does. Then it throws what onSaved threw. */
     fun close() {
+        check(Thread.currentThread() !== writer) { "onSaved cannot close the worker, because the worker waits for onSaved" }
         lock.withLock {
             closed = true
             changed.signal()
         }
         writer.join()
+        problem?.let { throw it }
     }
 
     /** The next capture to write, or null once it is closed and nothing waits. */

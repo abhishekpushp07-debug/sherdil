@@ -37,6 +37,8 @@ game around it, so these rules are the host's.
 - Save only through `StepSaves`, in the clock's `onTick`. It knows which modes and levels have checkpoints.
 - Give each capture to one `SaveWorker`, which writes away from the play thread. Before you open a save or use the store in
   any other way, close the worker. Otherwise a save that still waits may land afterwards.
+- After a failed save you may offer the same capture again. It never pushes out a newer one. What `onSaved` throws comes out of
+  `close()`.
 - Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, tell
   him that it is a save of another run, and never open it silently.
 - After opening a game for the player, call `world.forgetFingers()` before the first tick. Give every play session its own
