@@ -22,7 +22,6 @@ internal class Shelf(val attempt: Attempt) {
     }
     val playing get() = attempt.world.status == Status.PLAYING && attempt.world.tick < 15 * 60 * TICKS_PER_SECOND
 
-    fun next() = if (inputs.hasNext()) inputs.next() else Input()
-
-    fun step() = attempt.step(next())
+    fun input() = if (inputs.hasNext()) inputs.next() else Input()
+    fun step() = attempt.step(input())
 }

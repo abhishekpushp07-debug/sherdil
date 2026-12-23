@@ -52,7 +52,7 @@ class NightSaveTest {
         val player = Shelf(one.attempt)
         assertEquals(one.world.fingerprint(), other.world.fingerprint(), "At the start")
         while (player.playing) {
-            val input = player.next()
+            val input = player.input()
             for (host in listOf(one, other)) host.step(input)
             assertEquals(one.world.fingerprint(), other.world.fingerprint(), "Tick ${one.world.tick}")
         }
@@ -67,7 +67,7 @@ class NightSaveTest {
         val played = mutableListOf<Pair<Input, String>>()
         val saved = mutableListOf<Pair<Int, ByteArray>>()
         while (player.playing) {
-            val input = player.next()
+            val input = player.input()
             whole.step(input)?.let { saved += played.size + 1 to it }
             played += input to whole.world.fingerprint()
         }
@@ -91,7 +91,7 @@ class NightSaveTest {
     /** Plays until this step has begun. Answers with its save. */
     private fun Host.playTo(step: Int): ByteArray {
         val player = Shelf(attempt)
-        while (player.playing) step(player.next())?.let { if (FirstNight.stepOf(world) == step) return it }
+        while (player.playing) step(player.input())?.let { if (FirstNight.stepOf(world) == step) return it }
         error("He never came to step $step")
     }
 
@@ -147,7 +147,7 @@ class NightSaveTest {
     fun `Night save · a retry in practice saves nothing, but he goes on where his step began`() {
         val host = Host(FirstNight.attempt(seed = 1, slot = SaveSlot.PRACTICE), Mode.PRACTICE)
         val player = Shelf(host.attempt)
-        while (FirstNight.stepOf(host.world) < 3) assertNull(host.step(player.next()))
+        while (FirstNight.stepOf(host.world) < 3) assertNull(host.step(player.input()))
         val start = host.world.fingerprint()
         for (losses in 1..2) {
             repeat(50) { assertNull(host.step(Input(mx = 1.0))) }

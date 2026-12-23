@@ -229,7 +229,7 @@ class SlotsTest {
         }
 
         // He has the far man in his sights when another steps out twenty metres away.
-        // At 39 metres no pistol round can hit, so he passes the far man over, unless the player chose him.
+        // He would not fire the pistol at the far man, so he passes him over, unless the player chose him.
         for (metres in listOf(33.0, 39.0)) for (why in listOf("seen first", "aiming at him", "tapped")) {
             val two = duel(Options(autoSidearm = true)).also { it.ahead(metres) }
             two.foes[0].aiming = why == "aiming at him"
@@ -238,7 +238,7 @@ class SlotsTest {
             two.soldier.gun!!.rounds = 1
             assertTrue(two.play().any { it is Event.Shot && it.target == 1L }, "The last rifle round goes to the far man")
             val name = "A near man beside one $metres metres away, $why"
-            if (why == "seen first" || why == "aiming at him" && metres == 39.0) two.assertDrawsAndFires(name, at = near)
+            if (why != "tapped") two.assertDrawsAndFires(name, at = near)
             else {
                 assertNull(two.soldier.action, name)
                 two.assertReloads()

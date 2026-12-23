@@ -13,11 +13,13 @@ import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.Zone
+import app.sherdil.rules.bulletPath
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.hitChance
@@ -177,6 +179,43 @@ class BlindTest {
     }
 
     @Test
+    fun `Combat · an aimed burst that began as a blind warning shows that he aims`() {
+        for (seed in 1L..5L) {
+            val world = slipped(seed)
+            val foe = world.foes[0]
+            while (fighterOf(world, foe).plan?.run { step == Step.TELL && blind } != true) {
+                check(world.tick < 2000)
+                world.play(1)
+            }
+            world.soldier.pos = old
+            var rounds = 0
+            world.play(25) { events ->
+                if (events.any { it is Event.Shot } && events.none { it is BlindShot }) {
+                    rounds++
+                    assertTrue(foe.aiming, "seed $seed, tick ${world.tick}")
+                }
+            }
+            assertTrue(rounds > 0)
+        }
+    }
+
+    @Test
+    fun `Combat · nobody warns with an empty gun`() {
+        for (wait in 0..4) {
+            val world = slipped(3)
+            val foe = world.foes[0]
+            val gun = Fighting.of(world).gunOf(world, foe)
+            while (world.events.none { it is BlindShot }) world.play(1)
+            // The soldier comes back after such a long time that he must look anew, and his last round goes just then.
+            fighterOf(world, foe).run { plan = plan?.copy(unseen = 200) }
+            world.soldier.pos = old
+            world.play(wait)
+            gun.rounds = 0
+            world.play(60) { events -> assertTrue(events.none { it is Tell } || gun.rounds > 0, "$wait ticks: he warns at tick ${world.tick}") }
+        }
+    }
+
+    @Test
     fun `Combat · once he sees the soldier the blind burst is over`() {
         val world = slipped(3)
         val foe = world.foes[0]
@@ -278,5 +317,26 @@ class BlindTest {
             }
             assertTrue(aimed > 50, "$kind $seed: $aimed ticks")
         }
+    }
+
+    @Test
+    fun `Combat · a blind round that goes wide ends on the wall it meets`() {
+        val old = Vec2(30.0, 10.0)
+        var wide = 0
+        val through = (1L..400L).count { seed ->
+            // The wall stands just beside the line.
+            val world = Scenario(
+                "wide", Size(60.0, 60.0), old, listOf(ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(30.6, 10.7, 4.0, 0.6))),
+                foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, Vec2(30.0, 37.0))),
+            ).world(seed)
+            val foe = world.foes[0]
+            blindRound(world, foe, world.newGun(foe.kind.weapon), old)
+            val at = world.events.filterIsInstance<Event.Impact>().singleOrNull()?.at ?: return@count false
+            wide++
+            val stop = bulletPath(world, foe, Soldier(0, old, 100.0), foe.kind.weapon.penetration, at).stoppedAt
+            stop != null && stop < 1 - 1e-6
+        }
+        assertEquals(0, through, "of $wide")
+        assertTrue(wide > 200)
     }
 }

@@ -78,7 +78,7 @@ private const val MOST_WARY = 30.0
 
 /** He fights on for a second without seeing his man, then presses him where he saw him last for six. */
 private const val UNSEEN_TICKS = 1 * TICKS_PER_SECOND
-private const val LOST_TICKS = 6 * TICKS_PER_SECOND
+internal const val LOST_TICKS = 6 * TICKS_PER_SECOND
 
 /**
  * One tick of thought. News is something he saw or heard since his last tick. A missed noise reached him while he was
@@ -102,7 +102,7 @@ private fun rise(who: Long, from: State, sense: Sense, news: Boolean, missed: He
         return if (sense.seesNow && seen != null) Changed(who, from, State.Combat(seen), Why.SAW) else null
     }
     val aware = if (missed == null) sense.aware
-    else max(sense.aware, (if (missed.radius >= Hearing.ALARM_METRES) Notice.ALERT else Notice.SUSPICIOUS).aware)
+    else max(sense.aware, (if (missed.alarms) Notice.ALERT else Notice.SUSPICIOUS).aware)
     if (aware < Notice.SUSPICIOUS.aware) return null
     if (aware >= Notice.SEEN.aware && sense.seesNow && seen != null) return Changed(who, from, State.Combat(seen), Why.CONFIRMED)
 
@@ -116,6 +116,9 @@ private fun rise(who: Long, from: State, sense: Sense, news: Boolean, missed: He
     }
     return Changed(who, from, to, if (sense.byEar) Why.HEARD else Why.SAW)
 }
+
+/** A shot or a blast. A round he only felt has no radius, and it is as bad. */
+internal val Heard.alarms get() = radius >= Hearing.ALARM_METRES || radius == 0.0
 
 /** His clue is a sound, and not something he saw. */
 private val Sense.byEar get() = heard.let { it != null && !seesNow && it.tick > (lastSeenTick ?: -1) }
@@ -134,14 +137,15 @@ private fun suspect(world: World, foe: Foe, mind: Mind, state: State.Suspicious,
             mind.state = next
             mind.look = towards(foe, spot)
             mind.ticksLeft = null
-        } else if (mind.there && distance(spot, state.spot) < LOOK_METRES) {
+        } else if (mind.there && !near(foe, state) && distance(spot, state.spot) < LOOK_METRES) {
             // He could not get to this place before, so he does not try again for each new sound.
             mind.ticksLeft = null
         } else mind.follow(next)
         return null
     }
     if (!mind.there && near(foe, state)) mind.lookRound(towards(foe, state.spot))
-    if (!mind.there || mind.waits { world.ticks(LOOK_LEAST, LOOK_MOST) }) return null
+    // The time of his look begins when he is out of bed.
+    if (!mind.there || mind.rise > 0 || mind.waits { world.ticks(LOOK_LEAST, LOOK_MOST) }) return null
     return Changed(foe.id, state, State.Routine, Why.NOTHING_THERE)
 }
 
@@ -158,11 +162,19 @@ private fun fight(foe: Foe, mind: Mind, state: State.Combat, sense: Sense): Chan
 
 /** His time runs from the last contact. When it is over he goes back to his job, but he stays on his guard. */
 private fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, sense: Sense, news: Boolean): Changed? {
+    val partner = partner(world, foe, mind)
     val spot = sense.clue
     if (news && spot != null) {
-        // He is at this place already. More sound gives him more time, but does not make him start again.
-        if (mind.there && mind.point == 0 && distance(spot, state.lastKnown) < LOOK_METRES) mind.ticksLeft = null
-        else mind.follow(State.Alert(spot))
+        for (one in if (partner == null) listOf(mind) else listOf(mind, partner)) {
+            // He is at this place already. More sound gives him more time, but does not make him start again.
+            if (one.there && one.point == 0 && distance(spot, state.lastKnown) < LOOK_METRES) one.ticksLeft = null
+            else one.follow(State.Alert(spot))
+        }
+        return null
+    }
+    if (partner != null && partner.thoughtTick == world.tick) {
+        // Only the first of the two in each tick counts the time, so both end together.
+        mind.ticksLeft = partner.ticksLeft
         return null
     }
     if (mind.waits { world.ticks(SEARCH_LEAST, SEARCH_MOST) }) return null

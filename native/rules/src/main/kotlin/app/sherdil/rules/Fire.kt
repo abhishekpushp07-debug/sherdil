@@ -120,20 +120,22 @@ fun fireWhen(world: World, fireAt: Double, limit: Double) {
 
 /**
  * Why he does not shoot at a man whom he sees and would shoot by day, or null when there is none. With a target in the light he
- * has somebody else to shoot, and a tapped man is the only one he waits for.
+ * has somebody else to shoot, and a tapped man is the only one he waits for. Of several reasons the first in Holding counts.
  */
 private fun lostInTheDark(world: World, gun: Gun, fireAt: Double, limit: Double): Holding? {
     val soldier = world.soldier
     if (world.weather == Weather.CLEAR || world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
-    val shooter = if (soldier.guard == Guard.DUCKED) blindShooter(world) ?: return null else soldier
+    val shooter = if (soldier.goesDown) blindShooter(world) ?: return null else soldier
     val target = soldier.aim.target?.let(world::foe)
+    var why: Holding? = null
     for (foe in if (target != null) listOf(target) else world.foes) {
         val metres = distance(shooter.pos, foe.pos)
         if (!foe.hostile || metres > limit || metres <= limit * world.clearness(foe.pos)) continue
         if (aimChance(world, shooter, foe, gun.weapon, gun.bloom, soldier.gait, gun.range) < fireAt || !canSee(world, shooter, foe)) continue
-        return protectedInLine(world, shooter.pos, foe.pos) ?: Holding.TOO_DARK
+        val reason = protectedInLine(world, shooter.pos, foe.pos) ?: Holding.TOO_DARK
+        why = why?.let { minOf(it, reason) } ?: reason
     }
-    return null
+    return why
 }
 
 /**

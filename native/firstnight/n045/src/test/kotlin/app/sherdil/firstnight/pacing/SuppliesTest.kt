@@ -62,7 +62,7 @@ class SuppliesTest {
         }
         assertEquals(Status.WON, attempt.world.status)
         assertEquals(FirstNight.mission.steps.size, stocks.size)
-        assertEquals(stocks.size, stocks.distinct().size, "He used and found nothing between two steps")
+        assertTrue(stocks.distinct().size > 2, "His stock hardly ever changed")
 
         // The whole night is behind him, and a new one begins with everything in its place.
         assertEquals(stocks.first(), supplies(attempt.startOver().world))

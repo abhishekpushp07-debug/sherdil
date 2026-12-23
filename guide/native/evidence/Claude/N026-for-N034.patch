@@ -1,0 +1,70 @@
+diff --git a/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/IzzatMissionsTest.kt b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/IzzatMissionsTest.kt
+new file mode 100644
+index 000000000..1306c1adb
+--- /dev/null
++++ b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/IzzatMissionsTest.kt
+@@ -0,0 +1,64 @@
++package app.sherdil.checkpoint
++
++import app.sherdil.ai.n026.Morale
++import app.sherdil.ai.n026.izzatAfter
++import app.sherdil.ai.n026.withMorale
++import app.sherdil.ai.pressure.throwGrenade
++import app.sherdil.rules.FoeKind
++import app.sherdil.rules.Input
++import app.sherdil.rules.Rules
++import app.sherdil.rules.Scenario
++import app.sherdil.rules.Size
++import app.sherdil.rules.Vec2
++import app.sherdil.rules.World
++import app.sherdil.save.Claim
++import app.sherdil.save.Envelope
++import app.sherdil.save.Language
++import app.sherdil.save.Profile
++import app.sherdil.save.SaveWriter
++import org.junit.jupiter.api.io.TempDir
++import java.io.File
++import kotlin.test.Test
++import kotlin.test.assertEquals
++
++/** Real missions of N026 on the real store. Every call opens the files again, as a new start of the game does. */
++class IzzatMissionsTest {
++    @TempDir
++    lateinit var folder: File
++    private val rules = Rules.BASE.withMorale()
++
++    private fun mission(at: Vec2, ticks: Int, input: Input, first: (World) -> Unit = {}): World =
++        Scenario("yard", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0)).world(7).also { world ->
++            world.foe(world.addFoe(FoeKind.BANDOOKCHI, at))!!.surrendered = true
++            rules.step(world, input)
++            first(world)
++            repeat(ticks) { rules.step(world, input) }
++        }
++
++    private fun count(attempt: Long, world: World) = ProfileStore(disk(folder)).countIzzat(attempt) { izzatAfter(it, Morale.of(world).deeds) }.izzat
++
++    @Test
++    fun `Izzat · two missions in a row count once each, and the number is on the disk`() {
++        val harmed = mission(Vec2(50.0, 40.0), 200, Input(holdFire = true)) { throwGrenade(it, it.soldier.id, it.soldier.pos, Vec2(50.0, 40.0)) }
++        val tied = mission(Vec2(50.0, 49.0), 70, Input(tie = true))
++        assertEquals(75, count(1, harmed))
++        assertEquals(77, count(2, tied))
++        assertEquals(77, count(1, harmed))
++        assertEquals(77, ProfileStore(disk(folder)).open().izzat)
++    }
++
++    @Test
++    fun `Izzat · a profile from before izzat keeps everything else and starts with 100`() {
++        val old = with(SaveWriter()) {
++            choice(Language.HINDI)
++            list(listOf(Claim(5, "win"))) {
++                long(it.attempt)
++                text(it.result)
++            }
++            list(listOf(5L)) { long(it) }
++            done()
++        }
++        for (name in listOf("profile.save", "profile.copy")) File(folder, name).writeBytes(Envelope(1, ByteArray(0), old).seal(0x53485052))
++        assertEquals(Profile(Language.HINDI, setOf(Claim(5, "win")), setOf(5L), izzat = 100), ProfileStore(disk(folder)).open())
++    }
++}
