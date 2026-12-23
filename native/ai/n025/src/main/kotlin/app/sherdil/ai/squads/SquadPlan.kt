@@ -58,7 +58,9 @@ data class SquadPlan(
             val (x, y) = entry.pos
             val border = minOf(x, y, minOf(scenario.size.w - x, scenario.size.h - y))
             if (entry.kind == EntryKind.EDGE && border > 2.0) add("Entry ${entry.id} is an edge entry more than 2 m from the border")
-            if (scenario.cover.any { entry.pos in it.shape }) add("Entry ${entry.id} is inside cover")
+            // Men come in at the nearest place where they are wholly on the map.
+            val place = insideBorder(scenario.size, entry.pos)
+            if (scenario.cover.any { entry.pos in it.shape || place in it.shape }) add("Entry ${entry.id} is inside cover")
         }
         if (reinforcements != null) {
             val (men, cap) = reinforcements

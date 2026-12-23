@@ -96,7 +96,18 @@ One map, 15 pieces of cover, eight men on patrol scaled by level, starting 25 to
 | v10, sandbags, hunts the last men | 11 / 26 / 3 | 8 / 28 / 4 |
 | v11, berm, hunts the last men | 15 / 25 / 0 | 9 / 30 / 1 |
 
-He is an upper bound: he answers every warning in 0.23 s, and the versions were chosen after seeing seeds 1 to 10. On the 30 other seeds he won Sherdil 7, 6 and 5 times. He never heals, because no such rule was found.
+He answers every warning in 0.23 s, and the versions were chosen after seeing seeds 1 to 10. On the 30 other seeds he won Sherdil 7, 6 and 5 times. He never heals, because no such rule was found.
+
+**He is no upper bound, as this file first said.** The reviewer changed one line, so that he no longer ducks at warnings of men he cannot see. That doubles his wins on Sherdil. 40 seeds, won / died / timed out, with newer rules:
+
+| player | Commando | Sherdil |
+|---|---|---|
+| v2 | 24 / 0 / 16 | 10 / 1 / 29 |
+| v10 | 19 / 21 / 0 | 11 / 28 / 1 |
+| **v13, v2 that fears only men he sees** | **37 / 3 / 0** | **23 / 17 / 0** |
+| **v14, v10 that fears only men he sees** | **33 / 7 / 0** | **23 / 17 / 0** |
+
+He reads which men are visible in every direction. Hardly any of those sightings (0 to 7 of about 47000) were off the screen.
 
 **The berm is a safe place.** It lies beyond the riflemen's 45 m sight, while the INSAS picks targets up to 80 m. He lost almost no health there. A real map should not start him beside such a place.
 

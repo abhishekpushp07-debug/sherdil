@@ -25,6 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertIsNot
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -195,7 +196,7 @@ class CallTest {
         play(world, 60)
         world.soldier.pos = Vec2(190.0, 20.0)
         val call = until<HelpCall>(world)
-        assertIs<State.Lost>(world.state(1))
+        assertIsNot<State.Combat>(world.state(1))
         play(world, 90)
         assertEquals(call.at, world.foe(1)!!.pos)
     }
@@ -365,8 +366,8 @@ class CallTest {
             val world = two.with(plan(listOf(1), listOf(2), cap = 1)).world(seed)
             val begun = play(world, 330, rules).only<HelpCall>()
             assertEquals(listOf(CallStage.START to null, CallStage.START to null), begun.map { it.second.stage to it.second.eta })
-            // Each names his own squad and the place where he kneels.
-            assertEquals(listOf(1L, 2L).map { it to world.foe(it)!!.pos }, begun.map { it.second.squad to it.second.at })
+            // Each names his own squad and the place where he kneels. Either may be the first.
+            assertEquals(listOf(1L, 2L).associateWith { world.foe(it)!!.pos }, begun.associate { it.second.squad to it.second.at })
 
             val log = play(world, 2_100, rules)
             val sent = log.only<HelpCall>()

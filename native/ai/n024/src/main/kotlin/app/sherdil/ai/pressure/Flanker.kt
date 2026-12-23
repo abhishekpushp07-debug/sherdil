@@ -4,6 +4,7 @@ import app.sherdil.ai.fight.Avoid
 import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.fight.followPath
 import app.sherdil.ai.minds.Walk
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
@@ -52,17 +53,32 @@ internal data class Flank(
         (goal != null && !runs || abs(turn(front.heading, now.heading)) <= GLANCE)
 }
 
+/** What he does in the fight: what his squad wants, or else what his kind does. */
+internal fun role(world: World, foe: Foe) = fighterOf(world, foe).role ?: foe.kind.squad
+
 /** Every man whose part it is runs round to the side of the place where he remembers the soldier, and fights from there. */
 internal fun goRound(world: World) {
     val flanks = Pressure.of(world).flanks
     flanks -= flanks.keys - world.foes.map { it.id }.toSet()
-    for (foe in world.foes.filter { it.kind.squad == SquadRole.FLANK }.sortedBy { it.id }) {
-        val flank = plan(world, foe, flanks[foe.id])?.yell(world, foe)
+    for (foe in world.foes.sortedBy { it.id }) {
+        val old = flanks[foe.id]
+        if (role(world, foe) != SquadRole.FLANK) {
+            // His squad needs him elsewhere, so he stops, and the fight finds him cover where he is.
+            if (old != null) {
+                flanks -= foe.id
+                fighterOf(world, foe).avoid = null
+                fighterOf(world, foe).spot = null
+            }
+            continue
+        }
+        val flank = plan(world, foe, old)?.yell(world, foe)
         if (flank == null) flanks -= foe.id else flanks[foe.id] = flank
         val fighter = fighterOf(world, foe)
         fighter.avoid = flank?.takeIf { it.goal != null }?.front
         val goal = flank?.goal?.takeIf { flank.runs } ?: continue
         keep(world, foe)
+        // The search or the fight has moved him already in this tick.
+        if (old?.runs != true) continue
         val walk = followPath(world, foe, goal, foe.kind.speed)
         if (walk == Walk.WALKING) {
             flanks[foe.id] = flank.step(world, foe)
@@ -101,6 +117,8 @@ private fun plan(world: World, foe: Foe, old: Flank?): Flank? {
     if (Senses.of(world)[foe].seesNow && distance(foe.pos, front.at) <= FLANK_METRES && !inFrontArc(front.at, front.heading, foe.pos)) {
         return (old ?: Flank(front, foe.pos)).copy(front = front, goal = foe.pos, runs = false)
     }
+    // First the shot he has warned of.
+    if (mindOf(world, foe).telling) return old
     val others = Pressure.of(world).flanks.filterKeys { it != foe.id }.values.mapNotNull { it.goal }
     val goal = flankGoal(world, foe.pos, front.at, front.heading, others)
     return old?.copy(front = front, goal = goal, runs = goal != null) ?: Flank(front, goal)

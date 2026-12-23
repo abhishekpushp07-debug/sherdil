@@ -4,7 +4,7 @@ hit chance = clamp(acc x range x stance x move x (1 - bloom) x target, 0.02, 0.9
 
 ## Target rule
 
-Automatic fire considers visible, living foes who have not surrendered. Each candidate must be within the gun's sight limit and have a positive hit chance. The sight limit never changes the hit chance, but he never picks a man beyond it by himself and never shoots at one. Iron sights and red dots reach 80 m, 2× sights reach 140 m, 4× sights reach 220 m and 8× sights reach 320 m. The DMR and rocket launcher carry 2× sights. The sniper rifle carries a 4× sight.
+Automatic fire considers visible, living foes who have not surrendered. Each candidate must be within the gun's sight limit and have a positive hit chance. The sight limit never changes the hit chance, but he never picks a man beyond it by himself and never shoots at one. Iron sights and red dots reach 80 m, 2× sights reach 140 m, 4× sights reach 220 m and 8× sights reach 320 m. The DMR and rocket launcher carry 2× sights. The sniper rifle carries a 4× sight. Dark and weather shorten these limits as they shorten his eyes: dusk to 0.8, night to 0.5, fog to 0.6, a storm or blizzard to 0.4. The light where the man stands decides, so beside a lamp or under a flare the full limit holds at dusk and at night. When only the dark keeps him from firing at a man he sees, the game says so.
 
 A foe the player taps while he is in view stays the target until he is dead, surrendered or hidden for 2 seconds, also through a reload or a sprint. While he is hidden the soldier faces the place where he last saw him. Beyond the sight limit he is watched and not shot.
 
