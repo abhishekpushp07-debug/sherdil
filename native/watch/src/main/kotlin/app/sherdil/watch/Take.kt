@@ -49,6 +49,9 @@ val TAKES: Map<String, () -> Take> = mapOf(
     "breaking" to { fight("breaking", 14, breakingScene().world(14), 80.0, steadyPlayer()) },
     // The same scene. Here man 7 gives up at 23.1 s.
     "surrender" to { fight("surrender", 3, breakingScene().world(3), 80.0, steadyPlayer()) },
+    // The same scene again: man 4 is hit at 25.2 s and stays on his feet, and man 5 at 36.2 s and stays crouched.
+    "hit-stands" to { fight("hit-stands", 74, breakingScene().world(74), 80.0, steadyPlayer()) },
+    "hit-crouches" to { fight("hit-crouches", 4, breakingScene().world(4), 80.0, steadyPlayer()) },
     "slope" to { fight("slope", 1, hillside(), 170.0, ::upAndDown) },
     "shuffle" to { fight("shuffle", 1, wall(), 170.0, ::alongTheWall) },
     // His gun is empty, and he loads it without once coming up.
