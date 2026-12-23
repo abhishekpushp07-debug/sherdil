@@ -1,0 +1,118 @@
+package app.sherdil.ai.minds
+
+import app.sherdil.ai.senses.*
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import kotlin.math.*
+import kotlin.random.Random
+import kotlin.test.*
+
+/** The sentry's look aside: near and far, saved, warned over, ordered and alarmed. */
+class BreakerTest {
+    private val beats = listOf(listOf(Vec2(10.0, 20.0), Vec2(30.0, 20.0)), listOf(Vec2(10.0, 20.0), Vec2(25.0, 20.0), Vec2(25.0, 35.0)), listOf(Vec2(10.0, 20.0), Vec2(13.2, 20.0)), listOf(Vec2(10.0, 20.0), Vec2(12.0, 20.0)), listOf(Vec2(10.0, 20.0), Vec2(11.0, 20.0), Vec2(24.0, 20.0)))
+    private fun places(stops: List<Vec2>) = stops.mapIndexed { i, p -> Place("p$i", p) }
+    private fun roster(stops: List<Vec2>, ids: Iterable<Long>) = Roster(places(stops), ids.associateWith { Duty.Patrol(places(stops).map { p -> p.id }) })
+    private fun plan(stops: List<Vec2>, men: Int = 1) = Scenario("beat", Size(200.0, 200.0), Vec2(199.0, 199.0), foes = (1L..men).map { ScenarioFoe(it, FoeKind.PEHREDAR, Vec2(stops[0].x - 1.5 * (it - 1), stops[0].y)) }, setups = listOf(roster(stops, 1L..men)))
+    private fun World.reopen(s: Scenario): World { val rec = Records(1, { app.sherdil.save.Place(s) }, listOf(SensesCodec, MindsCodec)); val c = rec.capture(this, 1, 1); return (rec.read(rec.write(c as? Capture ?: fail("$c"))) as? Reading.Opened ?: fail("does not open")).world }
+    private fun World.body(f: Foe) = listOf(f.pos, f.heading, f.stance, mind(f).glance, mind(f).glances, mind(f).leg, mind(f).ticksLeft)
+
+    @Test fun `G1 a man who is far and near by turns walks like one who is always near, and never acts without a warning`() {
+        val bad = mutableListOf<String>(); var switches = 0; var silent = 0
+        for (seed in 1L..40L) { val r = Random(seed); val s = plan(beats[(seed % 5).toInt()]); val a = s.world(seed); val b = s.world(seed); a.play(); b.play(); var owed = 0; var told = -99L; val block = 1 + r.nextInt(12)
+            for (t in 1..5000) { val f = b.foes[0]; val far = b.sense(f).far
+                a.play(); if (!far) { val e = b.play(); if (e.any { it is Tell }) told = b.tick; if (e.any { it is Acted } && b.tick - told != 30L) bad += "seed $seed $t: acted ${b.tick - told} ticks after his word" }
+                else { val e = b.play(); if (e.any { it is Tell || it is Acted }) bad += "seed $seed $t: a far man speaks"; owed++; if (owed == block) { walkRoutine(b, f, owed); owed = 0 } }
+                if (owed == 0 && a.body(a.foes[0]) != b.body(f)) { bad += "seed $seed $t, far $far: ${a.body(a.foes[0])} and ${b.body(f)}"; break }
+                if (!far && b.mind(f).glance == ASIDE_TICKS - 1 && b.tick - told > 90) silent++
+                if (owed == 0 && r.nextInt(70) == 0) { b.sense(f).far = !far; switches++ } } }
+        println("TMP G1 $switches switches, $silent looks begun near without a word, ${bad.size} bad"); assertTrue(bad.isEmpty(), "${bad.size}: ${bad.take(5).joinToString("\n")}")
+    }
+    @Test fun `G2 saved on every tick of the warning and the look, near and far, he plays on alike`() {
+        for (far in listOf(false, true)) { val s = plan(beats[0], 2); val w = s.world(5); w.play(); var saves = 0; w.foes.forEach { w.sense(it).far = far }
+            fun World.go(n: Int) = List(n) { val e = play(); foes.filter { sense(it).far }.forEach { walkRoutine(this, it, 1) }; e }.flatten()
+            while (saves < 220) { w.go(1); if (w.foes.none { (w.mind(it).glance ?: 999) <= ASIDE_TICKS + 32 }) continue; saves++; val a = w.copy(); val o = w.reopen(s); assertEquals(w.fingerprint(), o.fingerprint()); if (saves % 3 == 0) for (x in listOf(a, o)) x.foes.forEach { f -> x.sense(f).far = !far }; assertEquals(a.go(200), o.go(200)); assertEquals(a.fingerprint(), o.fingerprint()) } }
+    }
+    @Test fun `G3 in a storm of orders, alarms, other warnings and switches every word is kept or taken back, and nobody stands for long`() {
+        val bad = mutableListOf<String>(); var tells = 0; var acts = 0
+        for (seed in 1L..60L) { val r = Random(seed); val stops = beats[(seed % 5).toInt()]; val men = 1 + r.nextInt(3); val w = plan(stops, men).world(seed); val due = HashMap<Long, Pair<Act, Long>>(); val still = HashMap<Long, Int>(); 
+            for (t in 0 until 6000) { val quiet = t % 1500 > 900; val f = w.foes[r.nextInt(men)]
+                if (!quiet) when (r.nextInt(240)) { 0 -> { w.sense(f).aware = 40.0; w.sense(f).hear(w, Vec2(15 + 10 * r.nextDouble(), 28.0)) }; 1 -> w.mind(f).enter(State.Alert(Vec2(20.0, 28.0))); 2 -> { cancelTell(w, f); due.remove(f.id) }
+                    3 -> { still.clear(); w.assign(roster(beats[r.nextInt(5)], (1L..men))) }; 4 -> w.assign(Roster(listOf(Place("g", Vec2(15.0, 25.0))), mapOf(f.id to Duty.Post("g", 1.0)))); 5 -> { still.clear(); w.assign(roster(stops, listOf(f.id))) }; 6 -> w.sense(f).far = !w.sense(f).far; 7 -> w.mind(f).taken = true; 8 -> w.mind(f).pinned = true }
+                if (t % 1500 == 900) { for (g in w.foes) w.sense(g).far = false; w.assign(roster(stops, 1L..men)) }
+                val shout = !quiet && r.nextInt(150) == 0; val act = listOf(Act.BURST, Act.TURN, Act.CALL)[r.nextInt(3)]
+                val at = w.foes.associate { it.id to (it.pos to it.heading) }
+                w.play(1, if (shout) RULES.with(Stage.AI) { startTell(it, f, act, 0.7) } else RULES)
+                for (g in w.foes) if (w.sense(g).far) walkRoutine(w, g, 1)
+                for (e in w.events) { if (e is Acted) { acts++; val d = due.remove(e.who); if (d == null || d.first != e.act || d.second != w.tick) bad += "seed $seed $t: ${e.who} acts ${e.act}, due $d at ${w.tick}" } }
+                for (e in w.events) if (e is Tell) { tells++; if (due[e.who]?.let { it.second >= w.tick } == true && w.mind(w.foe(e.who)!!).state == State.Routine && !w.sense(w.foe(e.who)!!).far) bad += "seed $seed $t: ${e.who} speaks twice"; due[e.who] = e.act to w.tick + (e.seconds * 30).roundToInt() }
+                for (g in w.foes) { val p = w.mind(g).pending; val d = due[g.id]; if (d != null && p == null) { due.remove(g.id) }; if (p != null && d == null) bad += "seed $seed $t: ${g.id} has $p and nobody heard it"
+                    val (q, h) = at[g.id]!!; if (g.pos != q || w.mind(g).state != State.Routine || w.mind(g).duty !is Duty.Patrol) still[g.id] = 0 else still.merge(g.id, 1, Int::plus)
+                    if (still[g.id] == 330) bad += "seed $seed $t: ${g.id} stands 11 s on a beat, glance ${w.mind(g).glance} there ${w.mind(g).there} h $h look ${w.mind(g).look} taken ${w.mind(g).taken}" } } }
+        println("TMP G3 $tells words, $acts acts, ${bad.size} bad"); assertTrue(bad.isEmpty(), "${bad.size}: ${bad.take(6).joinToString("\n")}")
+    }
+    @Test fun `G4 a man who comes near in the middle of a silent warning keeps another rule's word`() {
+        val out = mutableListOf<String>()
+        for (act in listOf(Act.TURN, Act.BURST)) for (how in listOf("alarm", "taken")) { val w = plan(beats[0]).world(3); w.play(); val f = w.foes[0]; w.sense(f).far = true
+            while (w.mind(f).glance != ASIDE_TICKS + 20) { w.play(); walkRoutine(w, f, 1) }; w.sense(f).far = false; w.play(); w.play(1, RULES.with(Stage.AI) { startTell(it, f, act, 0.5) })
+            if (how == "alarm") { w.sense(f).aware = 40.0; w.sense(f).hear(w, Vec2(20.0, 30.0)) } else w.mind(f).taken = true; val got = w.play(40).filterIsInstance<Acted>(); println("TMP G4 $act $how: $got"); if (got.size != 1) out += "$act, $how: $got" }
+        assertEquals(emptyList(), out)
+    }
+    @Test fun `G5 men who share a beat do not walk into one who looks aside, and each keeps on his way`() {
+        val bad = mutableListOf<String>()
+        for ((n, stops) in beats.withIndex()) for (men in 2..4) for (seed in 1L..4L) { val w = plan(stops, men).world(seed); w.play(300); val run = HashMap<Pair<Long, Long>, Int>(); var most = 0; val stand = HashMap<Long, Int>(); var idle = 0; val seen = w.foes.associate { it.id to mutableSetOf<Int>() }; var looks = 0
+            repeat(6000) { val q = w.foes.associate { it.id to it.pos }; looks += w.play().count { it is Acted }; for (a in w.foes) { stand[a.id] = if (q[a.id] == a.pos) (stand[a.id] ?: 0) + 1 else 0; idle = max(idle, stand[a.id]!!); w.mind(a).route.forEachIndexed { i, p -> if (distance(p, a.pos) < 0.31) seen[a.id]!! += i }
+                for (b in w.foes) if (a.id < b.id) { val k = a.id to b.id; run[k] = if (distance(a.pos, b.pos) < 0.7 - 1e-6) (run[k] ?: 0) + 1 else 0; most = max(most, run[k]!!) } } }
+            if (most > 60) bad += "beat $n, $men men, seed $seed: in each other $most ticks"; if (idle > 160) bad += "beat $n $men $seed: stands $idle"; if (seen.values.any { it.size < stops.size }) bad += "beat $n $men $seed: stops $seen"; if (seed == 1L) println("TMP G5 beat $n men $men: touch $most, longest stand $idle, looks $looks") }
+        assertTrue(bad.isEmpty(), "${bad.size}: ${bad.take(8).joinToString("\n")}")
+    }
+    @Test fun `G6 when one is stuck, moved or his route changes under him he does not stand looking for ever`() {
+        val bad = mutableListOf<String>()
+        for (seed in 1L..12L) for (how in 0..3) { val w = plan(beats[0]).world(seed); val f = w.foes[0]; w.play(100); while (w.mind(f).glance != ASIDE_TICKS - 10) w.play()
+            when (how) { 0 -> w.addCover(CoverKind.CRATE, Shape.Box(f.pos.x + 0.5, 18.0, 1.0, 4.0)); 1 -> f.pos = f.pos + Vec2(0.0, 4.0); 2 -> f.heading += 2.0; else -> w.mind(f).pinned = true }
+            var still = 0; var most = 0; repeat(1500) { val p = f.pos; w.play(); still = if (p == f.pos) still + 1 else 0; most = max(most, still) }; if (most > 260) bad += "seed $seed how $how: $most" }
+        assertTrue(bad.isEmpty(), "$bad")
+    }
+    /** The share of a view of 90 degrees and 8 m that no high cover takes. */
+    private fun World.open(at: Vec2, heading: Double) = (-9..9).map { k -> val d = forward(heading + k * PI / 36); (1..40).takeWhile { n -> cover.none { it.kind.height != CoverHeight.LOW && crossing(at, at + d * (n * 0.2), it.shape) != null } }.size / 40.0 }.average()
+    private fun World.wall(x: Double, y: Double, w: Double, h: Double) { addCover(CoverKind.BRICK_WALL, Shape.Box(x, y, w, h)) }
+
+    @Test fun `H1 beside walls of every form he does not look into the closed side when the other is open`() {
+        val out = mutableListOf<String>()
+        // He walks east from x = 20. A piece of wall stands to the north of his line, and it ends or bends just where he stops.
+        fun looks(name: String, build: World.(Double) -> Unit) { var n = 0; var bad = 0; val eg = mutableListOf<String>()
+            for (seed in 1L..40L) { fun fresh() = World(seed, Size(300.0, 60.0), Soldier(0, Vec2(299.0, 59.0), Player.HP), nextId = 1).also { it.addFoe(FoeKind.PEHREDAR, Vec2(20.0, 20.0), Routine.Patrol(listOf(Vec2(20.0, 20.0), Vec2(250.0, 20.0)))) }
+                val dry = fresh(); while (dry.play().none { it is Acted }) Unit; val stop = dry.foes[0].pos.x
+                val w = fresh(); w.build(stop); w.play(60); var t = 0; while (t++ < 3000 && w.play().none { it is Acted }) Unit; val f = w.foes[0]; val look = w.mind(f).look; val way = PI / 2; val side = turn(way, look); val a = w.open(f.pos, look); val b = w.open(f.pos, turn(0.0, way - side)); n++
+                if (a < 0.45 && b > 0.9) { bad++; if (eg.size < 2) eg += "seed $seed at ${"%.2f".format(f.pos.x - stop)} sees ${"%.2f".format(a)}, other side ${"%.2f".format(b)}" } }
+            println("TMP H1 $name: $bad of $n into the wall $eg"); if (bad > 0) out += "$name: $bad of $n" }
+        looks("long wall north") { wall(15.0, 18.8, 250.0, 0.4) }
+        for (d in listOf(-0.3, 0.0, 0.1, 0.3, 0.6)) looks("wall north begins $d m after him") { s -> wall(s + d, 18.8, 100.0, 0.4) }
+        for (d in listOf(-0.6, -0.3, -0.1, 0.0, 0.3)) looks("wall north ends $d m after him") { s -> wall(15.0, 18.8, s + d - 15.0, 0.4) }
+        looks("doorway of 1.6 m in the north wall beside him") { s -> wall(15.0, 18.8, s - 0.8 - 15.0, 0.4); wall(s + 0.8, 18.8, 100.0, 0.4) }
+        looks("he stands in a doorway across his way") { s -> wall(s - 0.2, 5.0, 0.4, 14.2); wall(s - 0.2, 20.8, 0.4, 14.0) }
+        looks("corner ahead, wall north") { s -> wall(15.0, 18.8, s + 2.0 - 15.0, 0.4); wall(s + 2.0, 10.0, 0.4, 9.2) }
+        looks("gaps every 2 m") { s -> for (k in -20..20) wall(s + k * 2.0, 18.8, 1.2, 0.4) }
+        looks("wall north 3.05 m off") { wall(15.0, 16.55, 250.0, 0.4) }
+        assertEquals(emptyList(), out)
+    }
+    @Test fun `H2 far man and near man look to the same side among random walls, and he looks to an open one`() {
+        val bad = mutableListOf<String>(); var n = 0; var shut = 0
+        for (seed in 1L..40L) { val r = Random(seed); val w = World(seed, Size(120.0, 60.0), Soldier(0, Vec2(119.0, 59.0), Player.HP), nextId = 1); w.addFoe(FoeKind.PEHREDAR, Vec2(10.0, 30.0), Routine.Patrol(listOf(Vec2(10.0, 30.0), Vec2(60.0, 30.0), Vec2(60.0, 12.0))))
+            repeat(14) { val x = 8 + 60 * r.nextDouble(); val y = if (r.nextBoolean()) 27 + 2 * r.nextDouble() else 31 + 2 * r.nextDouble(); w.wall(x, y, 0.4 + 5 * r.nextDouble(), 0.4) }
+            w.play(); val far = w.copy(); far.sense().far = true
+            for (t in 0 until 6000) { val e = w.play(); far.play(); walkRoutine(far, far.foes[0], 1); val f = w.foes[0]; if (f.pos != far.foes[0].pos || f.heading != far.foes[0].heading) { bad += "seed $seed $t: twins part"; break }
+                if (e.any { it is Acted }) { n++; val look = w.mind(f).look; val a = w.open(f.pos, look); val way = turn(0.0, look - w.mind(f).side); val alt = listOf(look - 2 * w.mind(f).side, look + 2 * w.mind(f).side).map { w.open(f.pos, it) }.max(); if (a < 0.4 && alt > 0.9 && way < 99) shut++ } } }
+        println("TMP H2 $n looks, $shut into a wall with the other side open, ${bad.size} bad"); assertTrue(bad.isEmpty(), "$bad")
+    }
+    @Test fun `H3 beside a high bank or on a deck above a wall he looks where he can see`() {
+        val out = mutableListOf<String>()
+        fun looks(name: String, zones: List<Zone>, wall: Shape? = null) {
+            var bank = 0; var free = 0
+            for (seed in 1L..20L) { val s = Scenario("deck", Size(200.0, 60.0), Vec2(199.0, 59.0), foes = listOf(ScenarioFoe(1, FoeKind.PEHREDAR, Vec2(20.0, 20.0), Routine.Patrol(listOf(Vec2(20.0, 20.0), Vec2(150.0, 20.0))))), zones = zones, cover = listOfNotNull(wall).map { ScenarioCover(CoverKind.BRICK_WALL, it) })
+                val w = s.world(seed); w.play(60); repeat(2500) { if (w.play().any { it is Acted }) { val f = w.foes[0]; val h = w.mind(f).look; val sees = { a: Double -> lineOfSight(w, f.pos, 1.6, f.pos + forward(a) * 3.0, 1.6) }; if (sees(h)) { free++ } else if (sees(PI - h)) { bank++ } } } }
+            println("TMP H3 $name: $free open, $bank into the ground or wall with the other side open"); if (bank > 0) out += "$name: $bank of ${bank + free}" }
+        looks("a bank 3 m high, 1 m to the north", listOf(Zone(Shape.Box(5.0, 10.0, 180.0, 9.0), Surface.WOOD, 3.0)))
+        looks("a deck 4 m high, a wall 1.2 m below its edge", listOf(Zone(Shape.Box(5.0, 19.0, 180.0, 5.0), Surface.WOOD, 4.0)), Shape.Box(5.0, 18.0, 180.0, 0.4))
+        assertEquals(emptyList(), out)
+    }
+}

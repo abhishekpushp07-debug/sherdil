@@ -76,6 +76,23 @@ class TurnTest {
         world.mind().out = true
         val runs = RULES.with(Stage.AI) { face(world, world.foes[0], 3.0) }
         assertEquals(listOf(8, 8), world.turns(2, runs))
+
+        // N022 does not note any more where such a man looks when a tick begins, and he still turns on from tick to tick.
+        world.mind().out = false
+        world.foes[0].surrendered = true
+        assertEquals(List(5) { 8 }, world.turns(5, runs))
+    }
+
+    @Test
+    fun `Turns · who is turned by two rules in one tick turns once, the way the last one wants`() {
+        fun aims(first: Double, last: Double) = RULES.with(Stage.AI) {
+            it.mind().taken = true
+            face(it, it.foes[0], first)
+        }.with(Stage.AI) { face(it, it.foes[0], last) }
+        assertEquals(List(5) { 8 }, turning(FoeKind.BANDOOKCHI).turns(5, aims(3.0, 3.0)))
+
+        fun after(rules: Rules) = turning(FoeKind.BANDOOKCHI).also { it.play(1, rules) }.foes[0].heading
+        assertEquals(after(aims(-1.5, -1.5)), after(aims(1.5, -1.5)))
     }
 
     @Test

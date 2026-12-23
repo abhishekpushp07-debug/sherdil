@@ -1,0 +1,1723 @@
+From c44df05a4bcea86dc994631257a4154cdf3457e4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:00:18 +0000
+Subject: [PATCH 1/5] N022.10: A sentry on his beat looks aside, and warns
+ first
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FchHRnnKf8vp688fkS5PHa
+---
+ docs/v2/AI.md                                 |   2 +-
+ .../main/kotlin/app/sherdil/ai/minds/Minds.kt |  27 ++-
+ .../kotlin/app/sherdil/ai/minds/MindsCodec.kt |   4 +
+ .../kotlin/app/sherdil/ai/minds/Routines.kt   |  46 ++++-
+ .../main/kotlin/app/sherdil/ai/minds/Tells.kt |   4 +-
+ .../kotlin/app/sherdil/ai/minds/BeatTest.kt   |   3 +-
+ .../kotlin/app/sherdil/ai/minds/GlanceTest.kt | 194 ++++++++++++++++++
+ .../app/sherdil/ai/minds/MindsCodecTest.kt    |   2 +
+ .../app/sherdil/ai/minds/RoutinesTest.kt      |   3 +-
+ 9 files changed, 276 insertions(+), 9 deletions(-)
+ create mode 100644 native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/GlanceTest.kt
+
+diff --git a/docs/v2/AI.md b/docs/v2/AI.md
+index 90e55fccd..bc37124db 100644
+--- a/docs/v2/AI.md
++++ b/docs/v2/AI.md
+@@ -18,7 +18,7 @@ Every enemy is in one of five states. He acts on what he saw, heard or was told,
+ 
+ ## What the player sees in each state
+ 
+-- **Routine:** he walks his beat, stands at his post, warms his hands, sleeps, talks or works.
++- **Routine:** he walks his beat, stands at his post, warms his hands, sleeps, talks or works. A sentry on his beat stops every 10 to 20 s and looks aside for 2 s, to the right or the left by chance. He warns of it for 1 s while he still walks.
+ - **Suspicious:** he stops, turns to the place, walks there with the weapon down and looks both ways.
+ - **Alert:** he searches with the weapon up, from the last known place to the cover around it.
+ - **Combat:** he faces the soldier. The fighting rules move his feet and fire his gun.
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+index fe9112283..5becf78f7 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+@@ -122,6 +122,12 @@ class Mind {
+     val telling get() = pending != null
+     internal var progress: Progress? = null
+ 
++    /** Ticks until a sentry on his beat wants to look aside, and then ticks for which he still looks. Null when that has not begun. */
++    internal var glance: Int? = null
++
++    /** How far aside he is about to look, more than 0 for the right. Null as long as he has not warned of it. */
++    internal var side: Double? = null
++
+     /** The last tick in which he was near and able to act, so a gap shows that he was far away. */
+     internal var thoughtTick = -1L
+ 
+@@ -134,10 +140,19 @@ class Mind {
+     /** The tick of the last shot or blast he heard, or round he felt. The next quiet sound takes its place among his senses. */
+     internal var alarmTick: Long? = null
+ 
++    /** He does not look aside any more, and does not do it later either. */
++    internal fun endGlance() {
++        // The warning is his own only until the look begins.
++        if (side != null && glance == null) pending = null
++        side = null
++        glance = null
++    }
++
+     /** Whatever he waited for in the state before does not count in this one. */
+     internal fun enter(next: State) {
+         state = next
+         ticksLeft = null
++        endGlance()
+         leave()
+         balked = false
+         point = 0
+@@ -229,6 +244,8 @@ class Mind {
+         it.there = there
+         it.pending = pending
+         it.progress = progress
++        it.glance = glance
++        it.side = side
+         it.thoughtTick = thoughtTick
+         it.noiseTick = noiseTick
+         it.newsTick = newsTick
+@@ -265,6 +282,8 @@ class Mind {
+         add(there)
+         addOptional(pending) { it.digest(this) }
+         addOptional(progress) { it.digest(this) }
++        addOptional(glance) { add(it) }
++        addOptional(side) { add(it) }
+         add(thoughtTick)
+         add(noiseTick)
+         add(newsTick)
+@@ -326,6 +345,7 @@ internal fun minds(walker: Walker) = Rule { world ->
+         // Whoever moves him instead does so in a later rule.
+         foe.velocity = AT_REST
+         // He never does what he announced. For a far man it would come much later, when nobody remembers the warning.
++        mind.endGlance()
+         mind.pending = null
+     }
+ }
+@@ -349,7 +369,7 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
+     mind.noiseTick = noise?.tick ?: mind.noiseTick
+     if (noise?.alarms == true) mind.alarmTick = noise.tick
+ 
+-    countDown(world, foe, mind)
++    if (mind.busy) mind.endGlance()
+     if (free) foe.velocity = AT_REST
+     val change = reconsider(world, foe, mind, sense, news = sight || noise != null, missed = noise.takeIf { gap })
+     // Only now does he believe the new place. Earlier his old one would count as new.
+@@ -357,7 +377,10 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
+     if (change != null) {
+         mind.enter(change.to)
+         world.events += change
+-    } else if (free && !back) {
++    }
++    // After the change, so that an alarm in the last tick of a warning still stops a look aside.
++    countDown(world, foe, mind)
++    if (change == null && free && !back) {
+         // After a change, or a time far away, his body follows one tick later, so a later phase can take him first.
+         act(world, foe, mind, sense, walker)
+     }
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt
+index 79a411df6..1d29cf966 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt
+@@ -60,6 +60,8 @@ private fun SaveWriter.mind(mind: Mind) {
+         optional(it.around) { around -> point(around) }
+         flag(it.arrived)
+     }
++    optional(mind.glance) { int(it) }
++    optional(mind.side) { double(it) }
+     long(mind.thoughtTick)
+     long(mind.noiseTick)
+     long(mind.newsTick)
+@@ -96,6 +98,8 @@ private fun SaveReader.mind() = Mind().also {
+     it.there = flag()
+     it.pending = optional { Pending(choice(Act.entries), int()) }
+     it.progress = optional { Progress(point(), point(), double(), int(), optional { point() }, flag()) }
++    it.glance = optional { int() }
++    it.side = optional { double() }
+     it.thoughtTick = long()
+     it.noiseTick = long()
+     it.newsTick = long()
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
+index 45b52982e..d09515f1e 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
+@@ -10,7 +10,9 @@ import app.sherdil.rules.Vec2
+ import app.sherdil.rules.World
+ import app.sherdil.rules.distance
+ import app.sherdil.rules.hostile
++import app.sherdil.rules.turn
+ import kotlin.math.PI
++import kotlin.math.max
+ import kotlin.math.min
+ import kotlin.math.roundToInt
+ import kotlin.math.sin
+@@ -31,6 +33,15 @@ private const val RISE_TICKS = 3 * TICKS_PER_SECOND / 2
+ /** A man at a post looks to both sides once in 6 s. */
+ private const val SWEEP_TICKS = 6 * TICKS_PER_SECOND
+ 
++/** A sentry on his beat looks aside every so many seconds and warns before, from "unaware" in design2/enemies.json. */
++internal const val GLANCE_LEAST = 10.0
++internal const val GLANCE_MOST = 20.0
++internal const val GLANCE_WARNING = 1.0
++internal const val ASIDE_TICKS = 2 * TICKS_PER_SECOND
++
++/** So far aside, a little more than square to his way. */
++private const val ASIDE_ANGLE = 5 * PI / 9
++
+ /** Remembers where he began. It happens before anything can move him, and only once. */
+ internal fun settle(world: World, foe: Foe, mind: Mind) {
+     if (mind.route.isNotEmpty()) return
+@@ -57,8 +68,8 @@ internal fun Mind.stand(foe: Foe, at: Vec2) {
+ internal fun work(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
+     val usual = if (foe.kind == FoeKind.DHAAVA) DHAAVA_PAUSE else PAUSE
+     when (val duty = mind.duty) {
+-        null -> if (foe.routine is Routine.Patrol) patrol(world, foe, mind, walker, usual) else stay(world, foe, mind, walker, Pose.STAND)
+-        is Duty.Patrol -> patrol(world, foe, mind, walker, duty.pause ?: usual)
++        null -> if (foe.routine is Routine.Patrol) patrol(world, foe, mind, sense, walker, usual) else stay(world, foe, mind, walker, Pose.STAND)
++        is Duty.Patrol -> patrol(world, foe, mind, sense, walker, duty.pause ?: usual)
+         is Duty.Post -> watch(world, foe, mind, walker)
+         is Duty.Sleep -> sleep(world, foe, mind, sense, walker)
+         is Duty.Fire -> stay(world, foe, mind, walker, Pose.WARM)
+@@ -132,7 +143,9 @@ internal fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
+     if (!more) mind.ticksLeft = null
+ }
+ 
+-private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Double) {
++private fun patrol(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker, pause: Double) {
++    // A far man warns nobody and uses no chance.
++    if (foe.kind == FoeKind.PEHREDAR && !sense.far && glances(world, foe, mind)) return
+     if (!mind.there) {
+         val walk = stroll(world, foe, mind, mind.entry ?: mind.route[mind.leg], walker)
+         if (walk == Walk.WALKING) return
+@@ -158,6 +171,33 @@ private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Do
+     if (!waits) nextLeg(foe, mind)
+ }
+ 
++/** One tick of the time between two looks aside, or of such a look. True while he stands and looks. */
++private fun glances(world: World, foe: Foe, mind: Mind): Boolean {
++    val side = mind.side
++    if (side == null) {
++        val left = mind.glance ?: world.ticks(GLANCE_LEAST, GLANCE_MOST)
++        mind.glance = max(0, left - 1)
++        // Where he pauses he looks round anyway, so he waits until he walks and stops well before his next place.
++        val walks = mind.pose == Pose.WALK && distance(foe.pos, mind.entry ?: mind.route[mind.leg]) > 2 * CALM_SPEED * GLANCE_WARNING
++        if (left > 0 || !walks || !startTell(world, foe, Act.TURN, GLANCE_WARNING)) return false
++        mind.side = if (world.rng.below(2) == 0) -ASIDE_ANGLE else ASIDE_ANGLE
++        mind.glance = null
++        return false
++    }
++    // He walks on while he warns.
++    if (mind.glance == null && mind.telling) return false
++    val left = mind.glance ?: ASIDE_TICKS.also { mind.look = turn(0.0, foe.heading + side) }
++    if (left == 0) {
++        mind.endGlance()
++        return false
++    }
++    hold(foe, mind, Pose.STAND)
++    // The two seconds begin when he looks there.
++    mind.glance = if (foe.heading == mind.look) left - 1 else left
++    face(world, foe, mind.look)
++    return true
++}
++
+ private fun nextLeg(foe: Foe, mind: Mind) {
+     mind.leg = (mind.leg + 1) % mind.route.size
+     // With one point he is there already. A new start would make each look begin where the last one ended.
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Tells.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Tells.kt
+index 58f7e5661..45eb1bf54 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Tells.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Tells.kt
+@@ -44,7 +44,9 @@ fun startTell(world: World, foe: Foe, act: Act, seconds: Double): Boolean {
+ 
+ /** Takes a running warning back, so that he does not do what he announced. */
+ fun cancelTell(world: World, foe: Foe) {
+-    Minds.of(world)[foe].pending = null
++    val mind = Minds.of(world)[foe]
++    mind.endGlance()
++    mind.pending = null
+ }
+ 
+ /** Lets one tick of his warning pass. */
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/BeatTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/BeatTest.kt
+index 9c7d1f804..ab3523f5e 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/BeatTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/BeatTest.kt
+@@ -82,7 +82,8 @@ class BeatTest {
+             beat("a", "b", pause = null), Duty.Stand,
+         )
+         for (duty in duties) for (size in listOf(1, 7, 30)) {
+-            val near = camp(duty)
++            // A sentry who is near also looks aside, so this is another man.
++            val near = camp(duty, kind = FoeKind.BANDOOKCHI)
+             near.addCover(CoverKind.CRATE, Shape.Box(12.0, 9.6, 1.0, 1.0))
+             near.play()
+             val far = near.copy()
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/GlanceTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/GlanceTest.kt
+new file mode 100644
+index 000000000..88ab232ca
+--- /dev/null
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/GlanceTest.kt
+@@ -0,0 +1,194 @@
++package app.sherdil.ai.minds
++
++import app.sherdil.rules.FoeKind
++import app.sherdil.rules.Player
++import app.sherdil.rules.Routine
++import app.sherdil.rules.Size
++import app.sherdil.rules.Soldier
++import app.sherdil.rules.TICKS_PER_SECOND
++import app.sherdil.rules.Vec2
++import app.sherdil.rules.World
++import app.sherdil.rules.distance
++import app.sherdil.rules.fingerprint
++import app.sherdil.rules.turn
++import com.google.gson.JsonParser
++import java.io.File
++import kotlin.math.PI
++import kotlin.math.abs
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertNull
++import kotlin.test.assertTrue
++
++/** A sentry on his beat looks aside now and then. He warns first, so the player can stop in time. */
++class GlanceTest {
++    private val ends = listOf(Vec2(10.0, 20.0), Vec2(30.0, 20.0))
++
++    /** One man on a beat of 20 m, by his duty or by the plain routine of the scenario. */
++    private fun beat(seed: Long, duty: Boolean = true, kind: FoeKind = FoeKind.PEHREDAR): World {
++        val world = World(seed, Size(60.0, 60.0), Soldier(0, Vec2(59.0, 59.0), Player.HP), nextId = 1)
++        world.addFoe(kind, ends[0], if (duty) Routine.Stand else Routine.Patrol(ends))
++        if (duty) world.assign(Roster(ends.mapIndexed { index, at -> Place("$index", at) }, mapOf(1L to Duty.Patrol(listOf("0", "1")))))
++        return world
++    }
++
++    private fun World.atEnd() = ends.any { distance(it, foes[0].pos) < 0.01 }
++
++    /** Plays until he warns, and answers with the ticks that took. */
++    private fun World.untilWarning() = (1..2000).first { play().any { event -> event is Tell } }
++
++    @Test
++    fun `Glance · on his beat he warns for a second, then stops and looks aside for two`() {
++        for (duty in listOf(true, false)) {
++            val sides = mutableSetOf<Boolean>()
++            for (seed in 1L..10L) {
++                val world = beat(seed, duty)
++                val man = world.foes[0]
++                repeat(8) {
++                    val case = "Duty $duty, seed $seed, look $it"
++                    // 10 to 20 s, and as long as it takes until he walks again.
++                    val waited = world.untilWarning()
++                    assertTrue(waited in 299..900, "$case: after $waited ticks")
++                    assertEquals(listOf(1L to Act.TURN), world.events.filterIsInstance<Tell>().map { tell -> tell.who to tell.act })
++                    // He walks on while he warns.
++                    repeat(29) {
++                        val at = man.pos
++                        assertEquals(emptyList(), world.play().filterIsInstance<Acted>(), case)
++                        assertTrue(man.pos != at, "$case: he stops too early")
++                    }
++                    val (way, at) = man.heading to man.pos
++                    assertEquals(listOf(Acted(1, Act.TURN)), world.play().filterIsInstance<Acted>(), case)
++                    var aside = 0
++                    var stood = 0
++                    while (man.pos == at) {
++                        assertTrue(stood++ < 120, "$case: he does not walk on")
++                        assertEquals(Pose.STAND, world.mind().pose)
++                        val degrees = turn(way, man.heading) * 180 / PI
++                        if (abs(degrees) >= 90.0) aside++
++                        if (abs(degrees) >= 90.0) sides += degrees > 0
++                        world.play()
++                    }
++                    assertTrue(aside in 60..66, "$case: he looked aside for $aside ticks")
++                    assertTrue(distance(at, world.mind().route[world.mind().leg]) > 1.3, "$case: he looks where he pauses anyway")
++                }
++            }
++            assertEquals(setOf(true, false), sides, "He looks to both sides")
++        }
++    }
++
++    @Test
++    fun `Glance · every pause at an end of the beat stays whole`() {
++        for (seed in 1L..20L) {
++            val world = beat(seed)
++            world.play(200)
++            var rests = 0
++            var rest = 0
++            repeat(6000) {
++                world.play()
++                if (world.atEnd()) {
++                    rest++
++                    assertTrue(!world.mind().telling, "Seed $seed: he warns in a pause")
++                } else {
++                    // The four seconds, and the half turn before he sets off. The first rest may have begun earlier.
++                    if (rest > 0 && rests++ > 0) assertTrue(rest in 120..146, "Seed $seed: he rested $rest ticks")
++                    rest = 0
++                }
++            }
++            assertTrue(rests >= 6, "Seed $seed: $rests rests")
++        }
++    }
++
++    @Test
++    fun `Glance · whatever stops him, he does not do it later`() {
++        val stops = listOf<Pair<String, (World) -> Unit>>(
++            "alarm" to { it.sense().aware = 40.0; it.sense().hear(it, Vec2(20.0, 30.0)) },
++            "taken" to { it.mind().taken = true },
++            "out" to { it.mind().out = true },
++            "far" to { it.sense().far = true },
++            "new orders" to { it.assign(Roster(listOf(Place("gate", Vec2(12.0, 30.0))), mapOf(1L to Duty.Post("gate", 0.0)))) },
++        )
++        // In the first tick of the warning, in its last one, while he turns and while he looks.
++        for (after in listOf(0, 1, 15, 29, 30, 35, 60, 90)) for ((name, stop) in stops) {
++            val case = "$name after $after ticks"
++            val world = beat(3)
++            world.untilWarning()
++            world.play(after)
++            stop(world)
++            assertEquals(emptyList(), world.play().filterIsInstance<Acted>(), case)
++            assertNull(world.mind().pending, case)
++            if (name == "taken") {
++                // Let go again he turns back to his way and does not finish the old look.
++                world.play(20)
++                val at = world.foes[0].pos
++                world.play()
++                assertTrue(world.foes[0].pos != at || world.atEnd(), "$case: he still stands")
++            }
++            assertTrue(List(60) { world.play() }.flatten().none { it is Acted }, case)
++        }
++        // Whoever takes the warning back takes the look back too.
++        val world = beat(3)
++        world.untilWarning()
++        world.play(10)
++        cancelTell(world, world.foes[0])
++        repeat(60) {
++            val at = world.foes[0].pos
++            world.play()
++            assertTrue(world.foes[0].pos != at || world.atEnd())
++        }
++    }
++
++    @Test
++    fun `Glance · a warning of another rule during the look neither ends it nor is lost with it`() {
++        val world = beat(3)
++        world.untilWarning()
++        world.play(50)
++        val at = world.foes[0].pos
++        assertTrue(startTell(world, world.foes[0], Act.BURST, 1.0))
++        world.play(15)
++        assertEquals(at, world.foes[0].pos)
++        world.sense().aware = 40.0
++        world.sense().hear(world, Vec2(20.0, 30.0))
++        assertEquals(listOf(Acted(1, Act.BURST)), List(20) { world.play() }.flatten().filterIsInstance<Acted>())
++    }
++
++    @Test
++    fun `Glance · only a sentry who walks near the soldier uses chance for it`() {
++        for (kind in FoeKind.entries) for (far in listOf(true, false)) {
++            val looks = kind == FoeKind.PEHREDAR && !far
++            val world = beat(5, kind = kind)
++            world.sense().far = far
++            val draw = world.rng.copy().next()
++            val events = List(1200) {
++                if (far) walkRoutine(world, world.foes[0], 1)
++                world.play()
++            }.flatten()
++            assertEquals(looks, events.any { it is Tell }, "$kind, far $far")
++            assertEquals(looks, draw != world.rng.copy().next(), "$kind, far $far")
++        }
++        // One who stands at a single place looks round there already.
++        val world = beat(5)
++        world.assign(Roster(listOf(Place("gate", ends[0])), mapOf(1L to Duty.Patrol(listOf("gate")))))
++        assertTrue(List(2000) { world.play() }.flatten().none { it is Tell })
++    }
++
++    @Test
++    fun `Glance · its times are those of the design`() {
++        val design = JsonParser.parseString(File(System.getProperty("repo"), "design2/enemies.json").readText()).asJsonArray
++        val unaware = design.map { it.asJsonObject }.single { it["id"].asString == "pehredar" }["unaware"].asJsonObject
++        assertEquals(listOf(GLANCE_LEAST, GLANCE_MOST), unaware["look_every"].asJsonArray.map { it.asDouble })
++        assertEquals(GLANCE_WARNING, unaware["look_warn"].asDouble)
++        assertEquals(ASIDE_TICKS, (unaware["look_for"].asDouble * TICKS_PER_SECOND).toInt())
++    }
++
++    @Test
++    fun `Glance · a copy in the middle of the warning or the look plays on alike`() {
++        for (after in listOf(0, 10, 31, 60)) {
++            val world = beat(4)
++            world.untilWarning()
++            world.play(after)
++            val twin = world.copy()
++            assertEquals(world.play(900), twin.play(900))
++            assertEquals(world.fingerprint(), twin.fingerprint())
++        }
++    }
++}
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt
+index 140815762..dc7d8f31c 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt
+@@ -59,6 +59,8 @@ class MindsCodecTest {
+         it.there = true
+         it.pending = Pending(Act.THROW, 6)
+         it.progress = Progress(spots[0], spots[1], gained = 0.125, ticks = 4, around = spots[3], arrived = true)
++        it.glance = 21
++        it.side = -1.5
+         it.thoughtTick = 40
+         it.noiseTick = 39
+         it.newsTick = 37
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/RoutinesTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/RoutinesTest.kt
+index 5189ba0c4..146785f9f 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/RoutinesTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/RoutinesTest.kt
+@@ -326,7 +326,8 @@ class RoutinesTest {
+     @Test
+     fun `Routines · far away he keeps the same beat in fewer calls and without a word`() {
+         val duty = Duty.Patrol(listOf("a", "b", "c"), pause = 3.0)
+-        val near = camp(Vec2(10.0, 12.0) to duty)
++        // A sentry who is near also looks aside, so this is another man.
++        val near = camp(Vec2(10.0, 12.0) to duty, kind = FoeKind.BANDOOKCHI)
+         val far = near.copy()
+         far.play()
+         near.play()
+-- 
+2.43.0
+
+
+From 56a9f83d4a805457d4445c30394af7bba2f924c3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:19:57 +0000
+Subject: [PATCH 2/5] N022.10: A far sentry makes the same stops, and nobody's
+ beat tells where the soldier is
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FchHRnnKf8vp688fkS5PHa
+---
+ docs/v2/AI.md                                 |  2 +-
+ .../main/kotlin/app/sherdil/ai/minds/Minds.kt | 20 +++--
+ .../kotlin/app/sherdil/ai/minds/MindsCodec.kt |  6 +-
+ .../kotlin/app/sherdil/ai/minds/Routines.kt   | 73 +++++++++-------
+ .../kotlin/app/sherdil/ai/minds/BeatTest.kt   |  3 +-
+ .../kotlin/app/sherdil/ai/minds/GlanceTest.kt | 86 +++++++++++++++----
+ .../app/sherdil/ai/minds/MindsCodecTest.kt    |  1 +
+ .../app/sherdil/ai/minds/RoutinesTest.kt      |  3 +-
+ 8 files changed, 132 insertions(+), 62 deletions(-)
+
+diff --git a/docs/v2/AI.md b/docs/v2/AI.md
+index bc37124db..eb91a7244 100644
+--- a/docs/v2/AI.md
++++ b/docs/v2/AI.md
+@@ -18,7 +18,7 @@ Every enemy is in one of five states. He acts on what he saw, heard or was told,
+ 
+ ## What the player sees in each state
+ 
+-- **Routine:** he walks his beat, stands at his post, warms his hands, sleeps, talks or works. A sentry on his beat stops every 10 to 20 s and looks aside for 2 s, to the right or the left by chance. He warns of it for 1 s while he still walks.
++- **Routine:** he walks his beat, stands at his post, warms his hands, sleeps, talks or works. A sentry on his beat stops every 10 to 20 s and looks aside for 2 s, to the right or the left by chance. He warns of it for 1 s while he still walks. Far from the soldier he makes the same stops without a warning, so that no beat depends on where the soldier is.
+ - **Suspicious:** he stops, turns to the place, walks there with the weapon down and looks both ways.
+ - **Alert:** he searches with the weapon up, from the last known place to the cover around it.
+ - **Combat:** he faces the soldier. The fighting rules move his feet and fire his gun.
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+index 5becf78f7..2b5ad2f78 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+@@ -122,11 +122,14 @@ class Mind {
+     val telling get() = pending != null
+     internal var progress: Progress? = null
+ 
+-    /** Ticks until a sentry on his beat wants to look aside, and then ticks for which he still looks. Null when that has not begun. */
++    /** Ticks until a sentry on his beat is done with his next look aside: the wait, the warning and the look. Null when he has none before him. */
+     internal var glance: Int? = null
+ 
+-    /** How far aside he is about to look, more than 0 for the right. Null as long as he has not warned of it. */
+-    internal var side: Double? = null
++    /** How far aside that look goes, more than 0 for the right. */
++    internal var side = 0.0
++
++    /** How many such looks he has begun to wait for. Each one gets its own chance from this number. */
++    internal var glances = 0
+ 
+     /** The last tick in which he was near and able to act, so a gap shows that he was far away. */
+     internal var thoughtTick = -1L
+@@ -142,9 +145,7 @@ class Mind {
+ 
+     /** He does not look aside any more, and does not do it later either. */
+     internal fun endGlance() {
+-        // The warning is his own only until the look begins.
+-        if (side != null && glance == null) pending = null
+-        side = null
++        if (warns(glance) && pending?.act == Act.TURN) pending = null
+         glance = null
+     }
+ 
+@@ -246,6 +247,7 @@ class Mind {
+         it.progress = progress
+         it.glance = glance
+         it.side = side
++        it.glances = glances
+         it.thoughtTick = thoughtTick
+         it.noiseTick = noiseTick
+         it.newsTick = newsTick
+@@ -283,7 +285,8 @@ class Mind {
+         addOptional(pending) { it.digest(this) }
+         addOptional(progress) { it.digest(this) }
+         addOptional(glance) { add(it) }
+-        addOptional(side) { add(it) }
++        add(side)
++        add(glances)
+         add(thoughtTick)
+         add(noiseTick)
+         add(newsTick)
+@@ -345,7 +348,6 @@ internal fun minds(walker: Walker) = Rule { world ->
+         // Whoever moves him instead does so in a later rule.
+         foe.velocity = AT_REST
+         // He never does what he announced. For a far man it would come much later, when nobody remembers the warning.
+-        mind.endGlance()
+         mind.pending = null
+     }
+ }
+@@ -403,7 +405,7 @@ internal fun hold(foe: Foe, mind: Mind, pose: Pose) {
+ private fun act(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
+     if (wakes(foe, mind, sense)) return
+     when (val state = mind.state) {
+-        State.Routine -> work(world, foe, mind, sense, walker)
++        State.Routine -> work(world, foe, mind, sense, walker, aloud = true)
+         is State.Suspicious -> goAndLook(world, foe, mind, state, walker)
+         is State.Alert -> search(world, foe, mind, state, walker)
+         is State.Combat -> {
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt
+index 1d29cf966..8f242b4f7 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt
+@@ -61,7 +61,8 @@ private fun SaveWriter.mind(mind: Mind) {
+         flag(it.arrived)
+     }
+     optional(mind.glance) { int(it) }
+-    optional(mind.side) { double(it) }
++    double(mind.side)
++    int(mind.glances)
+     long(mind.thoughtTick)
+     long(mind.noiseTick)
+     long(mind.newsTick)
+@@ -99,7 +100,8 @@ private fun SaveReader.mind() = Mind().also {
+     it.pending = optional { Pending(choice(Act.entries), int()) }
+     it.progress = optional { Progress(point(), point(), double(), int(), optional { point() }, flag()) }
+     it.glance = optional { int() }
+-    it.side = optional { double() }
++    it.side = double()
++    it.glances = int()
+     it.thoughtTick = long()
+     it.noiseTick = long()
+     it.newsTick = long()
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
+index d09515f1e..d909bb89a 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
+@@ -4,6 +4,7 @@ import app.sherdil.ai.senses.Sense
+ import app.sherdil.ai.senses.Senses
+ import app.sherdil.rules.Foe
+ import app.sherdil.rules.FoeKind
++import app.sherdil.rules.Rng
+ import app.sherdil.rules.Routine
+ import app.sherdil.rules.TICKS_PER_SECOND
+ import app.sherdil.rules.Vec2
+@@ -12,7 +13,6 @@ import app.sherdil.rules.distance
+ import app.sherdil.rules.hostile
+ import app.sherdil.rules.turn
+ import kotlin.math.PI
+-import kotlin.math.max
+ import kotlin.math.min
+ import kotlin.math.roundToInt
+ import kotlin.math.sin
+@@ -39,6 +39,9 @@ internal const val GLANCE_MOST = 20.0
+ internal const val GLANCE_WARNING = 1.0
+ internal const val ASIDE_TICKS = 2 * TICKS_PER_SECOND
+ 
++/** The warning and the look together. */
++private const val WARNED_TICKS = (GLANCE_WARNING * TICKS_PER_SECOND).toInt() + ASIDE_TICKS
++
+ /** So far aside, a little more than square to his way. */
+ private const val ASIDE_ANGLE = 5 * PI / 9
+ 
+@@ -64,12 +67,12 @@ internal fun Mind.stand(foe: Foe, at: Vec2) {
+     facing = foe.heading
+ }
+ 
+-/** One tick of his job. */
+-internal fun work(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
++/** One tick of his job. Only aloud does he warn of what he does. */
++internal fun work(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker, aloud: Boolean) {
+     val usual = if (foe.kind == FoeKind.DHAAVA) DHAAVA_PAUSE else PAUSE
+     when (val duty = mind.duty) {
+-        null -> if (foe.routine is Routine.Patrol) patrol(world, foe, mind, sense, walker, usual) else stay(world, foe, mind, walker, Pose.STAND)
+-        is Duty.Patrol -> patrol(world, foe, mind, sense, walker, duty.pause ?: usual)
++        null -> if (foe.routine is Routine.Patrol) patrol(world, foe, mind, walker, usual, aloud) else stay(world, foe, mind, walker, Pose.STAND)
++        is Duty.Patrol -> patrol(world, foe, mind, walker, duty.pause ?: usual, aloud)
+         is Duty.Post -> watch(world, foe, mind, walker)
+         is Duty.Sleep -> sleep(world, foe, mind, sense, walker)
+         is Duty.Fire -> stay(world, foe, mind, walker, Pose.WARM)
+@@ -143,9 +146,8 @@ internal fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
+     if (!more) mind.ticksLeft = null
+ }
+ 
+-private fun patrol(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker, pause: Double) {
+-    // A far man warns nobody and uses no chance.
+-    if (foe.kind == FoeKind.PEHREDAR && !sense.far && glances(world, foe, mind)) return
++private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Double, aloud: Boolean) {
++    if (foe.kind == FoeKind.PEHREDAR && glances(world, foe, mind, aloud)) return
+     if (!mind.there) {
+         val walk = stroll(world, foe, mind, mind.entry ?: mind.route[mind.leg], walker)
+         if (walk == Walk.WALKING) return
+@@ -171,33 +173,44 @@ private fun patrol(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Wal
+     if (!waits) nextLeg(foe, mind)
+ }
+ 
+-/** One tick of the time between two looks aside, or of such a look. True while he stands and looks. */
+-private fun glances(world: World, foe: Foe, mind: Mind): Boolean {
+-    val side = mind.side
+-    if (side == null) {
+-        val left = mind.glance ?: world.ticks(GLANCE_LEAST, GLANCE_MOST)
+-        mind.glance = max(0, left - 1)
+-        // Where he pauses he looks round anyway, so he waits until he walks and stops well before his next place.
+-        val walks = mind.pose == Pose.WALK && distance(foe.pos, mind.entry ?: mind.route[mind.leg]) > 2 * CALM_SPEED * GLANCE_WARNING
+-        if (left > 0 || !walks || !startTell(world, foe, Act.TURN, GLANCE_WARNING)) return false
+-        mind.side = if (world.rng.below(2) == 0) -ASIDE_ANGLE else ASIDE_ANGLE
+-        mind.glance = null
+-        return false
+-    }
+-    // He walks on while he warns.
+-    if (mind.glance == null && mind.telling) return false
+-    val left = mind.glance ?: ASIDE_TICKS.also { mind.look = turn(0.0, foe.heading + side) }
++/**
++ * One tick of the time between two looks aside, or of such a look. True while he stands and looks. A far man does the
++ * same without a word, and nobody uses the chance of the world here. Otherwise the beats would tell where the soldier is.
++ */
++private fun glances(world: World, foe: Foe, mind: Mind, aloud: Boolean): Boolean {
++    val left = mind.glance ?: nextGlance(world, foe, mind)
+     if (left == 0) {
+         mind.endGlance()
+         return false
+     }
+-    hold(foe, mind, Pose.STAND)
+-    // The two seconds begin when he looks there.
+-    mind.glance = if (foe.heading == mind.look) left - 1 else left
+-    face(world, foe, mind.look)
+-    return true
++    if (left <= ASIDE_TICKS) {
++        hold(foe, mind, Pose.STAND)
++        // The two seconds begin when he looks there.
++        mind.glance = if (foe.heading == mind.look) left - 1 else left
++        face(world, foe, mind.look)
++        return true
++    }
++    if (left == WARNED_TICKS) {
++        // Where he pauses he looks round anyway, so he waits until he walks and stops well before his next place.
++        val walks = mind.pose == Pose.WALK && distance(foe.pos, mind.entry ?: mind.route[mind.leg]) > 2 * CALM_SPEED * GLANCE_WARNING
++        if (!walks || aloud && !startTell(world, foe, Act.TURN, GLANCE_WARNING)) return false
++    }
++    // He walks on until the warning is over.
++    mind.glance = left - 1
++    mind.look = turn(0.0, foe.heading + mind.side)
++    return false
++}
++
++/** Decides when and to which side he looks next, from his number and the number of the look. */
++private fun nextGlance(world: World, foe: Foe, mind: Mind): Int {
++    val chance = Rng(world.seed + foe.id * 7919 + mind.glances++ * 104_729L)
++    mind.side = if (chance.below(2) == 0) -ASIDE_ANGLE else ASIDE_ANGLE
++    return WARNED_TICKS + (chance.between(GLANCE_LEAST, GLANCE_MOST) * TICKS_PER_SECOND).roundToInt()
+ }
+ 
++/** He has warned of a look, or would have if he were near, and has not looked there yet. */
++internal fun warns(glance: Int?) = glance != null && glance >= ASIDE_TICKS && glance < WARNED_TICKS
++
+ private fun nextLeg(foe: Foe, mind: Mind) {
+     mind.leg = (mind.leg + 1) % mind.route.size
+     // With one point he is there already. A new start would make each look begin where the last one ended.
+@@ -227,6 +240,6 @@ fun walkRoutine(world: World, foe: Foe, ticks: Int, walker: Walker = ::walkTo) {
+     repeat(ticks) {
+         own.began = foe.heading
+         foe.velocity = AT_REST
+-        if (!wakes(foe, own, sense)) work(world, foe, own, sense, walker)
++        if (!wakes(foe, own, sense)) work(world, foe, own, sense, walker, aloud = false)
+     }
+ }
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/BeatTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/BeatTest.kt
+index ab3523f5e..9c7d1f804 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/BeatTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/BeatTest.kt
+@@ -82,8 +82,7 @@ class BeatTest {
+             beat("a", "b", pause = null), Duty.Stand,
+         )
+         for (duty in duties) for (size in listOf(1, 7, 30)) {
+-            // A sentry who is near also looks aside, so this is another man.
+-            val near = camp(duty, kind = FoeKind.BANDOOKCHI)
++            val near = camp(duty)
+             near.addCover(CoverKind.CRATE, Shape.Box(12.0, 9.6, 1.0, 1.0))
+             near.play()
+             val far = near.copy()
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/GlanceTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/GlanceTest.kt
+index 88ab232ca..6e1cb076a 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/GlanceTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/GlanceTest.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.ai.minds
+ 
++import app.sherdil.rules.Event
+ import app.sherdil.rules.FoeKind
+ import app.sherdil.rules.Player
+ import app.sherdil.rules.Routine
+@@ -46,9 +47,9 @@ class GlanceTest {
+                 val man = world.foes[0]
+                 repeat(8) {
+                     val case = "Duty $duty, seed $seed, look $it"
+-                    // 10 to 20 s, and as long as it takes until he walks again.
++                    // 10 to 20 s, less the half second in which he turned back, and as long as it takes until he walks again.
+                     val waited = world.untilWarning()
+-                    assertTrue(waited in 299..900, "$case: after $waited ticks")
++                    assertTrue(waited in 284..900, "$case: after $waited ticks")
+                     assertEquals(listOf(1L to Act.TURN), world.events.filterIsInstance<Tell>().map { tell -> tell.who to tell.act })
+                     // He walks on while he warns.
+                     repeat(29) {
+@@ -139,22 +140,24 @@ class GlanceTest {
+ 
+     @Test
+     fun `Glance · a warning of another rule during the look neither ends it nor is lost with it`() {
+-        val world = beat(3)
+-        world.untilWarning()
+-        world.play(50)
+-        val at = world.foes[0].pos
+-        assertTrue(startTell(world, world.foes[0], Act.BURST, 1.0))
+-        world.play(15)
+-        assertEquals(at, world.foes[0].pos)
+-        world.sense().aware = 40.0
+-        world.sense().hear(world, Vec2(20.0, 30.0))
+-        assertEquals(listOf(Acted(1, Act.BURST)), List(20) { world.play() }.flatten().filterIsInstance<Acted>())
++        // While he still turns, and while he looks.
++        for ((after, more) in listOf(32 to 3, 50 to 15)) {
++            val world = beat(3)
++            world.untilWarning()
++            world.play(after)
++            val at = world.foes[0].pos
++            assertTrue(startTell(world, world.foes[0], Act.BURST, 1.0))
++            world.play(more)
++            assertEquals(at, world.foes[0].pos)
++            world.sense().aware = 40.0
++            world.sense().hear(world, Vec2(20.0, 30.0))
++            assertEquals(listOf(Acted(1, Act.BURST)), List(30) { world.play() }.flatten().filterIsInstance<Acted>())
++        }
+     }
+ 
+     @Test
+-    fun `Glance · only a sentry who walks near the soldier uses chance for it`() {
++    fun `Glance · only a sentry who is near warns, and nobody uses the chance of the world`() {
+         for (kind in FoeKind.entries) for (far in listOf(true, false)) {
+-            val looks = kind == FoeKind.PEHREDAR && !far
+             val world = beat(5, kind = kind)
+             world.sense().far = far
+             val draw = world.rng.copy().next()
+@@ -162,15 +165,66 @@ class GlanceTest {
+                 if (far) walkRoutine(world, world.foes[0], 1)
+                 world.play()
+             }.flatten()
+-            assertEquals(looks, events.any { it is Tell }, "$kind, far $far")
+-            assertEquals(looks, draw != world.rng.copy().next(), "$kind, far $far")
++            assertEquals(kind == FoeKind.PEHREDAR && !far, events.any { it is Tell || it is Acted }, "$kind, far $far")
++            assertEquals(draw, world.rng.copy().next(), "$kind, far $far")
+         }
++        // Ticks that he lives through all at once, when he has just come near, pass without a word too.
++        val late = beat(5)
++        late.play()
++        walkRoutine(late, late.foes[0], 1200)
++        assertTrue(late.events.none { it is Tell } && late.mind().pending == null && late.mind().glances > 1)
+         // One who stands at a single place looks round there already.
+         val world = beat(5)
+         world.assign(Roster(listOf(Place("gate", ends[0])), mapOf(1L to Duty.Patrol(listOf("gate")))))
+         assertTrue(List(2000) { world.play() }.flatten().none { it is Tell })
+     }
+ 
++    @Test
++    fun `Glance · a man who comes near in the middle of it goes on, without a late word`() {
++        for (after in listOf(1, 15, 29, 30, 45, 80)) {
++            val near = beat(3)
++            near.untilWarning()
++            val far = beat(3)
++            far.play()
++            far.sense().far = true
++            fun World.walk(ticks: Int) = repeat(ticks) {
++                play()
++                walkRoutine(this, foes[0], 1)
++            }
++            far.walk(near.tick.toInt() - 1)
++            assertEquals(near.foes[0].pos, far.foes[0].pos)
++            near.play(after)
++            far.walk(after)
++            far.sense().far = false
++            val events = mutableListOf<Event>()
++            repeat(110 - after) {
++                near.play()
++                events += far.play()
++                assertEquals(near.foes[0].let { it.pos to it.heading }, far.foes[0].let { it.pos to it.heading }, "Near after $after ticks, tick $it")
++            }
++            assertEquals(emptyList(), events, "Near after $after ticks")
++        }
++    }
++
++    @Test
++    fun `Glance · the men of one camp do not look aside together`() {
++        val world = World(7, Size(60.0, 60.0), Soldier(0, Vec2(59.0, 59.0), Player.HP), nextId = 1)
++        repeat(8) { world.addFoe(FoeKind.PEHREDAR, Vec2(5.0, 5.0 + 5 * it), Routine.Patrol(listOf(Vec2(5.0, 5.0 + 5 * it), Vec2(45.0, 5.0 + 5 * it)))) }
++        val first = mutableMapOf<Long, Long>()
++        repeat(800) { for (event in world.play()) if (event is Tell) first.putIfAbsent(event.who, world.tick) }
++        assertEquals(8, first.size)
++        assertTrue(first.values.toSet().size >= 6, "$first")
++        // And none of them waits equally long each time.
++        val waits = mutableSetOf<Int>()
++        val man = beat(3)
++        repeat(6000) {
++            val looks = man.mind().glances
++            man.play()
++            if (man.mind().glances > looks) waits += man.mind().glance!!
++        }
++        assertTrue(waits.size >= 5, "$waits")
++    }
++
+     @Test
+     fun `Glance · its times are those of the design`() {
+         val design = JsonParser.parseString(File(System.getProperty("repo"), "design2/enemies.json").readText()).asJsonArray
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt
+index dc7d8f31c..1dd77dd63 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt
+@@ -61,6 +61,7 @@ class MindsCodecTest {
+         it.progress = Progress(spots[0], spots[1], gained = 0.125, ticks = 4, around = spots[3], arrived = true)
+         it.glance = 21
+         it.side = -1.5
++        it.glances = 5
+         it.thoughtTick = 40
+         it.noiseTick = 39
+         it.newsTick = 37
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/RoutinesTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/RoutinesTest.kt
+index 146785f9f..5189ba0c4 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/RoutinesTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/RoutinesTest.kt
+@@ -326,8 +326,7 @@ class RoutinesTest {
+     @Test
+     fun `Routines · far away he keeps the same beat in fewer calls and without a word`() {
+         val duty = Duty.Patrol(listOf("a", "b", "c"), pause = 3.0)
+-        // A sentry who is near also looks aside, so this is another man.
+-        val near = camp(Vec2(10.0, 12.0) to duty, kind = FoeKind.BANDOOKCHI)
++        val near = camp(Vec2(10.0, 12.0) to duty)
+         val far = near.copy()
+         far.play()
+         near.play()
+-- 
+2.43.0
+
+
+From 35907c8c5f14fe6cc3faa46ecc40dbc926497d55 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:35:08 +0000
+Subject: [PATCH 3/5] N022.08: An order repeated leaves a man on his beat, and
+ a wall across it costs no time
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FchHRnnKf8vp688fkS5PHa
+---
+ .../kotlin/app/sherdil/ai/minds/Duties.kt     | 35 ++++++++--
+ .../kotlin/app/sherdil/ai/minds/LaneTest.kt   | 69 +++++++++++++++++++
+ 2 files changed, 99 insertions(+), 5 deletions(-)
+
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Duties.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Duties.kt
+index fe0e82912..afe3dfcc3 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Duties.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Duties.kt
+@@ -167,13 +167,15 @@ private fun open(from: Vec2, to: Vec2, size: Size, cover: List<Shape>): Boolean
+ 
+ /**
+  * The beat of a man who walks it with others. The whole beat moves by one step, to the right if there is room, so that
+- * on every leg he keeps his distance from the men before him. A lane that runs into something between two stops
+- * counts only when there is no better one. Null where no lane fits.
++ * on every leg he keeps his distance from the men before him. A lane that runs into something between two stops, where
++ * the beat itself does not, counts only when there is no better one. Null where no lane fits.
+  */
+ private fun lane(stops: List<Vec2>, before: List<List<Vec2>>, size: Size, cover: List<Shape>, taken: List<Vec2>): List<Vec2>? {
+     if (before.isEmpty()) return stops
+     val ways = stops.indices.map { stops[(it + 1) % stops.size] - stops[it] }.filter { it.length > 0.0 }.map { it * (1 / it.length) }
+     val ahead = ways.firstOrNull()?.let { headingOf(it) } ?: 0.0
++    fun open(route: List<Vec2>, leg: Int) = open(route[leg], route[(leg + 1) % route.size], size, cover)
++    val clear = stops.indices.filter { open(stops, it) }
+     var blocked: List<Vec2>? = null
+     var metres = LANE_METRES
+     while (metres <= FARTHEST_LANE_METRES) {
+@@ -185,7 +187,7 @@ private fun lane(stops: List<Vec2>, before: List<List<Vec2>>, size: Size, cover:
+                 gap.length >= LANE_METRES - 1e-9 && ways.all { abs(it.x * gap.y - it.y * gap.x) >= LANE_METRES - 1e-9 }
+             }
+             if (!apart || !stops.indices.all { free(route[it], stops[it], size, cover, taken) }) continue
+-            if (route.indices.all { open(route[it], route[(it + 1) % route.size], size, cover) }) return route
++            if (clear.all { open(route, it) }) return route
+             blocked = blocked ?: route
+         }
+         metres += FARTHER_METRES
+@@ -193,6 +195,11 @@ private fun lane(stops: List<Vec2>, before: List<List<Vec2>>, size: Size, cover:
+     return blocked
+ }
+ 
++/** Whether this is the beat itself or a lane beside it. */
++private fun List<Vec2>.follows(stops: List<Vec2>) =
++    size == stops.size && indices.all { distance(this[it] - stops[it], this[0] - stops[0]) < 1e-6 } &&
++        distance(this[0], stops[0]) < FARTHEST_LANE_METRES + FARTHER_METRES
++
+ /** Puts him on a beat with the men before him. This answers false when there is no lane for him. */
+ internal fun Mind.walkLane(foe: Foe, stops: List<Vec2>, before: List<List<Vec2>>, world: World, taken: List<Vec2>): Boolean {
+     // A mission may name no stops at all. Then he stays where he is.
+@@ -306,6 +313,23 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup
+         }
+     }
+ 
++    /**
++     * Men who walk the beat they are sent on already. They go on as they are, or an order given again and again would
++     * never let them reach their next stop. When nobody walks the author's own line any more, the first of them is not
++     * among them and gets it.
++     */
++    private fun kept(world: World, minds: Minds): Set<Long> {
++        val kept = mutableSetOf<Long>()
++        for ((duty, men) in duties.keys.sorted().groupBy { duties.getValue(it) }) {
++            if (duty !is Duty.Patrol) continue
++            val stops = duty.stops.mapNotNull { stop -> places.find { it.id == stop }?.pos }
++            val same = men.filter { id -> world.foe(id)?.let { minds[it] }?.let { it.duty == duty && it.route.follows(stops) } == true }
++            val walked = world.foes.any { minds[it].duty == duty && minds[it].route == stops }
++            kept += if (walked) same else same.drop(1)
++        }
++        return kept
++    }
++
+     /** He stays where the scenario puts him. */
+     private fun stands(id: Long, routine: Routine) = when (duties[id]) {
+         null -> routine !is Routine.Patrol || routine.points.isEmpty()
+@@ -334,14 +358,15 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup
+      */
+     internal fun give(world: World, minds: Minds, exact: Boolean = false) {
+         val cover = world.cover.map { it.shape }
++        val kept = kept(world, minds)
+         // Whoever gets a new duty leaves his old place free for the others.
+-        for (id in duties.keys) world.foe(id)?.let { minds.own(it).relieve() }
++        for (id in duties.keys - kept) world.foe(id)?.let { minds.own(it).relieve() }
+         val starts = if (exact) emptyMap() else world.foes.filter { stands(it.id, it.routine) }.associate { it.id to it.pos }
+         val standing = standing(starts, world.size, cover)
+         for ((id, at) in standing) if (at != starts[id]) world.foe(id)?.let { minds.own(it).stand(it, at) }
+         val claimed = if (exact) emptyList() else standing.values + footings<Duty.Chat>()
+         // Copies have higher numbers than the author's men, so his men keep the places themselves.
+-        for ((id, duty) in duties.toSortedMap()) {
++        for ((id, duty) in (duties - kept).toSortedMap()) {
+             val foe = requireNotNull(world.foe(id)) { "Foe $id has a duty but is not in the world" }
+             val mind = minds.own(foe)
+             mind.duty = duty
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/LaneTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/LaneTest.kt
+index da758e497..4f0da78eb 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/LaneTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/LaneTest.kt
+@@ -17,6 +17,8 @@ import app.sherdil.rules.between
+ import app.sherdil.rules.distance
+ import app.sherdil.rules.fingerprint
+ import app.sherdil.rules.minus
++import app.sherdil.rules.plus
++import java.lang.management.ManagementFactory
+ import kotlin.math.abs
+ import kotlin.math.max
+ import kotlin.math.sqrt
+@@ -363,4 +365,71 @@ class LaneTest {
+         world.play(300)
+         assertEquals(at, world.foes[0].pos)
+     }
++
++    @Test
++    fun `Lanes · a wall across the author's own line does not make him feel along every lane`() {
++        // Each step along a line leaves some memory behind, so that counts the steps.
++        val memory = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
++        fun used(wall: Boolean): Long {
++            val crates = List(120) { Shape.Box(40.0 + it % 12 * 8, 40.0 + it / 12 * 8, 1.0, 1.0) }
++            val walls = if (wall) listOf(Shape.Box(20.0, 5.0, 0.4, 30.0)) else emptyList()
++            val scenario = beat(straight, 3, crates + walls)
++            val world = scenario.world(1)
++            val roster = scenario.setups.single() as Roster
++            return (1..5).minOf {
++                world.assign(Roster(listOf(Place("post", Vec2(5.0, 5.0))), roster.duties.mapValues { Duty.Post("post", 0.0) }))
++                val before = memory.currentThreadAllocatedBytes
++                world.assign(roster)
++                memory.currentThreadAllocatedBytes - before
++            }.also { assertEquals(4, world.foes.map { man -> world.mind(man).route }.toSet().size) }
++        }
++        used(wall = true)
++        val (free, crossed) = used(wall = false) to used(wall = true)
++        assertTrue(crossed < 2 * free, "$crossed bytes instead of $free")
++    }
++
++    @Test
++    fun `Lanes · an order that a man follows already does not make him begin his beat again`() {
++        for (men in 1..3) for (every in listOf(30, 300)) {
++            val scenario = beat(straight, men - 1)
++            val world = scenario.world(1)
++            val alone = scenario.world(1)
++            // The men are on their lanes or on the way there, and wait at a stop or walk.
++            repeat(2000) { tick ->
++                if (tick % every == 0) world.assign(scenario.setups.single() as Roster)
++                world.play()
++                alone.play()
++                assertEquals(alone.foes.map { it.pos to it.heading }, world.foes.map { it.pos to it.heading }, "$men men, every $every ticks, tick $tick")
++            }
++        }
++    }
++
++    @Test
++    fun `Lanes · with the first man gone the next one takes the author's line, and with other places all move`() {
++        val scenario = beat(straight, 2)
++        val roster = scenario.setups.single() as Roster
++        val world = scenario.world(1)
++        world.play(300)
++        val lanes = world.foes.map { world.mind(it).route }
++        assertEquals(straight, lanes[0])
++        world.foes.removeAt(0)
++        world.assign(roster.copy(duties = roster.duties - 1L))
++        assertEquals(listOf(straight, lanes[2]), world.foes.map { world.mind(it).route })
++
++        val moved = Roster(listOf(Place("0", Vec2(10.0, 50.0)), Place("1", Vec2(30.0, 60.0))), roster.duties - 1L)
++        world.assign(moved)
++        assertEquals(moved.places.map { it.pos }, world.mind(world.foes[0]).route)
++        assertTrue(world.mind(world.foes[1]).route.let { it[0].y in 47.0..53.0 && it[1].y in 57.0..63.0 })
++
++        // Places with the old names, all of them moved alike or only one of them, are another beat. So is another pause.
++        fun after(change: Roster) = world.copy().also { it.assign(change) }.let { twin -> twin.foes.map { twin.mind(it).route to twin.mind(it).duty } }
++        for (at in listOf(Vec2(0.0, 30.0) to Vec2(0.0, 30.0), Vec2(0.0, 0.0) to Vec2(0.0, 9.0))) {
++            val places = moved.places.zip(at.toList()) { place, by -> place.copy(pos = place.pos + by) }
++            val routes = after(moved.copy(places = places)).map { it.first }
++            assertEquals(places.map { it.pos }, routes[0])
++            assertTrue(routes[1].zip(places).all { (stop, place) -> distance(stop, place.pos) < 3.1 }, "$routes")
++        }
++        val short = Duty.Patrol(listOf("0", "1"), pause = 1.0)
++        assertEquals(listOf<Duty?>(short, short), after(moved.copy(duties = moved.duties.mapValues { short })).map { it.second })
++    }
+ }
+-- 
+2.43.0
+
+
+From 0c7d40e4a658cf368016a5d503c8c223dc883db6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:48:11 +0000
+Subject: [PATCH 4/5] N022.10: From look to look it is 10 to 20 s, and nobody
+ looks into a wall
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FchHRnnKf8vp688fkS5PHa
+---
+ docs/v2/AI.md                                 |  2 +-
+ .../main/kotlin/app/sherdil/ai/minds/Minds.kt |  2 +-
+ .../kotlin/app/sherdil/ai/minds/Routines.kt   | 20 +++++--
+ .../kotlin/app/sherdil/ai/minds/GlanceTest.kt | 54 ++++++++++++++++++-
+ 4 files changed, 71 insertions(+), 7 deletions(-)
+
+diff --git a/docs/v2/AI.md b/docs/v2/AI.md
+index eb91a7244..a62bf101e 100644
+--- a/docs/v2/AI.md
++++ b/docs/v2/AI.md
+@@ -18,7 +18,7 @@ Every enemy is in one of five states. He acts on what he saw, heard or was told,
+ 
+ ## What the player sees in each state
+ 
+-- **Routine:** he walks his beat, stands at his post, warms his hands, sleeps, talks or works. A sentry on his beat stops every 10 to 20 s and looks aside for 2 s, to the right or the left by chance. He warns of it for 1 s while he still walks. Far from the soldier he makes the same stops without a warning, so that no beat depends on where the soldier is.
++- **Routine:** he walks his beat, stands at his post, warms his hands, sleeps, talks or works. A sentry on his beat stops every 10 to 20 s, or later when a pause at one of his places comes between, and looks aside for 2 s, to the right or the left by chance, but not into a wall when the other side is open. He warns of it for 1 s while he still walks. Far from the soldier he makes the same stops without a warning, so that no beat depends on where the soldier is.
+ - **Suspicious:** he stops, turns to the place, walks there with the weapon down and looks both ways.
+ - **Alert:** he searches with the weapon up, from the last known place to the cover around it.
+ - **Combat:** he faces the soldier. The fighting rules move his feet and fire his gun.
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+index 2b5ad2f78..841d9254e 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+@@ -125,7 +125,7 @@ class Mind {
+     /** Ticks until a sentry on his beat is done with his next look aside: the wait, the warning and the look. Null when he has none before him. */
+     internal var glance: Int? = null
+ 
+-    /** How far aside that look goes, more than 0 for the right. */
++    /** How far aside chance sends that look, more than 0 for the right. */
+     internal var side = 0.0
+ 
+     /** How many such looks he has begun to wait for. Each one gets its own chance from this number. */
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
+index d909bb89a..e7b42bee2 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
+@@ -10,7 +10,10 @@ import app.sherdil.rules.TICKS_PER_SECOND
+ import app.sherdil.rules.Vec2
+ import app.sherdil.rules.World
+ import app.sherdil.rules.distance
++import app.sherdil.rules.forward
+ import app.sherdil.rules.hostile
++import app.sherdil.rules.plus
++import app.sherdil.rules.times
+ import app.sherdil.rules.turn
+ import kotlin.math.PI
+ import kotlin.math.min
+@@ -45,6 +48,9 @@ private const val WARNED_TICKS = (GLANCE_WARNING * TICKS_PER_SECOND).toInt() + A
+ /** So far aside, a little more than square to his way. */
+ private const val ASIDE_ANGLE = 5 * PI / 9
+ 
++/** A wall this near takes his whole view. */
++private const val CLOSE_METRES = 3.0
++
+ /** Remembers where he began. It happens before anything can move him, and only once. */
+ internal fun settle(world: World, foe: Foe, mind: Mind) {
+     if (mind.route.isNotEmpty()) return
+@@ -176,6 +182,7 @@ private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Do
+ /**
+  * One tick of the time between two looks aside, or of such a look. True while he stands and looks. A far man does the
+  * same without a word, and nobody uses the chance of the world here. Otherwise the beats would tell where the soldier is.
++ * On a beat whose stops are less than 2.8 m apart he looks round only at the stops.
+  */
+ private fun glances(world: World, foe: Foe, mind: Mind, aloud: Boolean): Boolean {
+     val left = mind.glance ?: nextGlance(world, foe, mind)
+@@ -197,15 +204,22 @@ private fun glances(world: World, foe: Foe, mind: Mind, aloud: Boolean): Boolean
+     }
+     // He walks on until the warning is over.
+     mind.glance = left - 1
+-    mind.look = turn(0.0, foe.heading + mind.side)
++    if (mind.glance == ASIDE_TICKS) mind.look = aside(world, foe, mind)
+     return false
+ }
+ 
+-/** Decides when and to which side he looks next, from his number and the number of the look. */
++/** Where he looks: to the side that chance gave him, or to the other one when only that one is open. */
++private fun aside(world: World, foe: Foe, mind: Mind): Double {
++    val (first, other) = listOf(mind.side, -mind.side).map { turn(0.0, foe.heading + it) }
++    fun sees(heading: Double) = clear(world, foe.pos, foe.pos + forward(heading) * CLOSE_METRES)
++    return if (!sees(first) && sees(other)) other else first
++}
++
++/** Decides when and to which side he looks next, from his number and the number of the look. The time runs from look to look. */
+ private fun nextGlance(world: World, foe: Foe, mind: Mind): Int {
+     val chance = Rng(world.seed + foe.id * 7919 + mind.glances++ * 104_729L)
+     mind.side = if (chance.below(2) == 0) -ASIDE_ANGLE else ASIDE_ANGLE
+-    return WARNED_TICKS + (chance.between(GLANCE_LEAST, GLANCE_MOST) * TICKS_PER_SECOND).roundToInt()
++    return (chance.between(GLANCE_LEAST, GLANCE_MOST) * TICKS_PER_SECOND).roundToInt()
+ }
+ 
+ /** He has warned of a look, or would have if he were near, and has not looked there yet. */
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/GlanceTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/GlanceTest.kt
+index 6e1cb076a..a6c0166f0 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/GlanceTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/GlanceTest.kt
+@@ -1,9 +1,11 @@
+ package app.sherdil.ai.minds
+ 
++import app.sherdil.rules.CoverKind
+ import app.sherdil.rules.Event
+ import app.sherdil.rules.FoeKind
+ import app.sherdil.rules.Player
+ import app.sherdil.rules.Routine
++import app.sherdil.rules.Shape
+ import app.sherdil.rules.Size
+ import app.sherdil.rules.Soldier
+ import app.sherdil.rules.TICKS_PER_SECOND
+@@ -16,6 +18,7 @@ import com.google.gson.JsonParser
+ import java.io.File
+ import kotlin.math.PI
+ import kotlin.math.abs
++import kotlin.math.roundToInt
+ import kotlin.test.Test
+ import kotlin.test.assertEquals
+ import kotlin.test.assertNull
+@@ -47,9 +50,9 @@ class GlanceTest {
+                 val man = world.foes[0]
+                 repeat(8) {
+                     val case = "Duty $duty, seed $seed, look $it"
+-                    // 10 to 20 s, less the half second in which he turned back, and as long as it takes until he walks again.
++                    // What is left of 10 to 20 s after the last look and before the warning, and as long as it takes until he walks again.
+                     val waited = world.untilWarning()
+-                    assertTrue(waited in 284..900, "$case: after $waited ticks")
++                    assertTrue(waited in 195..900, "$case: after $waited ticks")
+                     assertEquals(listOf(1L to Act.TURN), world.events.filterIsInstance<Tell>().map { tell -> tell.who to tell.act })
+                     // He walks on while he warns.
+                     repeat(29) {
+@@ -245,4 +248,51 @@ class GlanceTest {
+             assertEquals(world.fingerprint(), twin.fingerprint())
+         }
+     }
++
++    /** One man on a line of 500 m, so that no pause comes between two looks. */
++    private fun line(seed: Long, vararg cover: Pair<CoverKind, Shape>): World {
++        val world = World(seed, Size(600.0, 60.0), Soldier(0, Vec2(599.0, 59.0), Player.HP), nextId = 1)
++        world.addFoe(FoeKind.PEHREDAR, Vec2(20.0, 20.0), Routine.Patrol(listOf(Vec2(20.0, 20.0), Vec2(520.0, 20.0))))
++        for ((kind, shape) in cover) world.addCover(kind, shape)
++        world.play(150)
++        return world
++    }
++
++    @Test
++    fun `Glance · it is 10 to 20 s from one look to the next`() {
++        val times = (1L..5L).flatMap { seed ->
++            val world = line(seed)
++            (1..6000).filter { world.play().any { event -> event is Acted } }.zipWithNext { one, next -> next - one }
++        }
++        // Until he looks aside he turns for half a second.
++        assertTrue(times.size > 50 && times.min() in 300..340 && times.max() in 560..616, "${times.min()} to ${times.max()}")
++    }
++
++    @Test
++    fun `Glance · along a wall he looks to the open side, near and far alike`() {
++        /** To which sides he looks, in degrees from his way. He walks east, so the right is the south. */
++        fun looks(vararg cover: Pair<CoverKind, Shape>): List<Int> = (1L..3L).flatMap { seed ->
++            val near = line(seed, *cover)
++            val far = near.copy()
++            far.sense().far = true
++            val sides = mutableListOf<Int>()
++            repeat(4000) {
++                val looks = near.play().any { event -> event is Acted }
++                far.play()
++                walkRoutine(far, far.foes[0], 1)
++                assertEquals(near.foes[0].let { it.pos to it.heading }, far.foes[0].let { it.pos to it.heading })
++                if (looks) sides += (turn(PI / 2, near.mind().look) * 180 / PI).roundToInt()
++            }
++            sides
++        }
++        val (north, south) = Shape.Box(20.0, 18.0, 520.0, 0.4) to Shape.Box(20.0, 21.6, 520.0, 0.4)
++        val wall = CoverKind.BRICK_WALL
++        assertEquals(setOf(100), looks(wall to north).toSet())
++        assertEquals(setOf(-100), looks(wall to south).toSet())
++        // Between two walls, beside a low one and beside one that is not close he looks where chance sends him.
++        for (cover in listOf(arrayOf(wall to north, wall to south), arrayOf(CoverKind.CRATE to north), arrayOf(wall to Shape.Box(20.0, 15.0, 520.0, 0.4)))) {
++            assertEquals(looks(), looks(*cover))
++        }
++        assertEquals(setOf(100, -100), looks().toSet())
++    }
+ }
+-- 
+2.43.0
+
+
+From 4cf40a5950357fc5332805aacf8651e9e3cd5559 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 05:03:42 +0000
+Subject: [PATCH 5/5] N022.19: A man who searched in vain walks past that place
+ from now on
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FchHRnnKf8vp688fkS5PHa
+---
+ docs/v2/AI.md                                 |   2 +-
+ .../kotlin/app/sherdil/ai/minds/Duties.kt     |  24 +-
+ .../main/kotlin/app/sherdil/ai/minds/Minds.kt |   9 +
+ .../kotlin/app/sherdil/ai/minds/MindsCodec.kt |   2 +
+ .../kotlin/app/sherdil/ai/minds/Routines.kt   |   2 +-
+ .../kotlin/app/sherdil/ai/minds/States.kt     |   1 +
+ .../app/sherdil/ai/minds/ComeBackTest.kt      | 211 ++++++++++++++++++
+ .../kotlin/app/sherdil/ai/minds/LaneTest.kt   |   3 +-
+ .../app/sherdil/ai/minds/MindsCodecTest.kt    |   1 +
+ 9 files changed, 247 insertions(+), 8 deletions(-)
+ create mode 100644 native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/ComeBackTest.kt
+
+diff --git a/docs/v2/AI.md b/docs/v2/AI.md
+index a62bf101e..f0cbafff1 100644
+--- a/docs/v2/AI.md
++++ b/docs/v2/AI.md
+@@ -14,7 +14,7 @@ Every enemy is in one of five states. He acts on what he saw, heard or was told,
+ | Combat | he has not seen him for 1 s | Lost | LOST_SIGHT | He walks towards the place where he saw the soldier last. |
+ | Lost | he sees him again | Combat | SAW | He turns straight back to the soldier. |
+ | Lost | another 6 s pass | Alert | SLIPPED_AWAY | He stops pressing forward and begins to look around. |
+-| Alert | 30 to 45 s pass without a sight or a sound | Routine | GAVE_UP | The weapon comes down and he returns to work, more watchful than before. |
++| Alert | 30 to 45 s pass without a sight or a sound | Routine | GAVE_UP | The weapon comes down and he returns to work, more watchful than before. From now on he also walks past the place where he searched, and a man without a beat walks between his old place and that one. |
+ 
+ ## What the player sees in each state
+ 
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Duties.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Duties.kt
+index afe3dfcc3..65b0874ec 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Duties.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Duties.kt
+@@ -216,6 +216,20 @@ internal fun Mind.walkLane(foe: Foe, stops: List<Vec2>, before: List<List<Vec2>>
+ private fun ground(from: Vec2, size: Size, cover: List<Shape>, taken: List<Vec2>) =
+     if (taken.all { distance(it, from) >= ELBOW_METRES - 1e-9 }) from else beside(from, from, ELBOW_METRES, size, cover, taken) ?: from
+ 
++/**
++ * After a search that found nobody he keeps an eye on that place. A man on a beat walks past it too, and anybody else
++ * walks between his old place and this one from now on. Only the place of his last search counts, or his way would
++ * grow for ever. The scenario still has his old duty.
++ */
++internal fun Mind.comeBack(world: World, foe: Foe, from: Vec2) {
++    val minds = Minds.of(world)
++    // Two men who searched together stop beside each other, and not in each other.
++    val taken = world.foes.filter { it !== foe && minds[it].searched }.map { minds[it].route.last() }
++    if (duty != null || foe.routine !is Routine.Patrol) duty = duty as? Duty.Patrol ?: Duty.Patrol(emptyList())
++    route = beat + ground(from, world.size, world.cover.map { it.shape }, taken)
++    searched = true
++}
++
+ /** Where this duty takes a man who starts here, or null when there is no free ground beside his place. */
+ private fun Duty.route(id: Long, from: Vec2, places: List<Vec2>, size: Size, cover: List<Shape>, taken: List<Vec2>): List<Vec2>? = when (this) {
+     is Duty.Fire -> beside(places.single(), from, FIRE_METRES, size, cover, taken)?.let { listOf(it) }
+@@ -315,16 +329,16 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup
+ 
+     /**
+      * Men who walk the beat they are sent on already. They go on as they are, or an order given again and again would
+-     * never let them reach their next stop. When nobody walks the author's own line any more, the first of them is not
+-     * among them and gets it.
++     * never let them reach their next stop. When nobody has the author's own line any more, the first of them is not
++     * among them and gets it. A man who is dead, gave up or runs away has it until he is removed or gets another duty.
+      */
+     private fun kept(world: World, minds: Minds): Set<Long> {
+         val kept = mutableSetOf<Long>()
+         for ((duty, men) in duties.keys.sorted().groupBy { duties.getValue(it) }) {
+             if (duty !is Duty.Patrol) continue
+             val stops = duty.stops.mapNotNull { stop -> places.find { it.id == stop }?.pos }
+-            val same = men.filter { id -> world.foe(id)?.let { minds[it] }?.let { it.duty == duty && it.route.follows(stops) } == true }
+-            val walked = world.foes.any { minds[it].duty == duty && minds[it].route == stops }
++            val same = men.filter { id -> world.foe(id)?.let { minds[it] }?.let { it.duty == duty && it.beat.follows(stops) } == true }
++            val walked = world.foes.any { minds[it].duty == duty && minds[it].beat == stops }
+             kept += if (walked) same else same.drop(1)
+         }
+         return kept
+@@ -377,7 +391,7 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup
+             val stops = duty.stops.map { stop -> requireNotNull(places.find { it.id == stop }) { "There is no place $stop" }.pos }
+             // A man on his beat only passes by.
+             val taken = claimed + world.foes.filter { it !== foe && minds[it].duty !is Duty.Patrol }.flatMap { minds[it].route }
+-            val before = world.foes.filter { it !== foe && minds[it].duty == duty }.map { minds[it].route }
++            val before = world.foes.filter { it !== foe && minds[it].duty == duty }.map { minds[it].beat }
+             val named = exact && (duty is Duty.Post || duty is Duty.Sleep)
+             val fits = if (duty is Duty.Patrol) {
+                 val others = if (exact && stops !in before) emptyList() else before
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+index 841d9254e..88a4bff6d 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+@@ -59,6 +59,12 @@ class Mind {
+     var route: List<Vec2> = emptyList()
+         internal set
+ 
++    /** The last point of his route is not part of his job. It is the place where he searched last. */
++    internal var searched = false
++
++    /** The points of his job alone. */
++    internal val beat get() = if (searched) route.dropLast(1) else route
++
+     /** Which point of his route he walks to, or stands at. */
+     var leg = 0
+         internal set
+@@ -185,6 +191,7 @@ class Mind {
+     internal fun relieve() {
+         duty = null
+         route = emptyList()
++        searched = false
+         entry = null
+     }
+ 
+@@ -226,6 +233,7 @@ class Mind {
+         it.out = out
+         it.duty = duty
+         it.route = route
++        it.searched = searched
+         it.leg = leg
+         it.entry = entry
+         it.facing = facing
+@@ -265,6 +273,7 @@ class Mind {
+         add(out)
+         addOptional(duty) { it.digest(this) }
+         addAll(route) { add(it) }
++        add(searched)
+         add(leg)
+         addOptional(entry) { add(it) }
+         add(facing)
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt
+index 8f242b4f7..8b18470cd 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt
+@@ -31,6 +31,7 @@ private fun SaveWriter.mind(mind: Mind) {
+     flag(mind.out)
+     optional(mind.duty) { duty(it) }
+     list(mind.route) { point(it) }
++    flag(mind.searched)
+     int(mind.leg)
+     optional(mind.entry) { point(it) }
+     double(mind.facing)
+@@ -80,6 +81,7 @@ private fun SaveReader.mind() = Mind().also {
+     it.out = flag()
+     it.duty = optional { duty() }
+     it.route = list { point() }
++    it.searched = flag()
+     it.leg = int()
+     it.entry = optional { point() }
+     it.facing = double()
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
+index e7b42bee2..4bae4204c 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
+@@ -59,7 +59,7 @@ internal fun settle(world: World, foe: Foe, mind: Mind) {
+     // All men of one beat get their lanes together, so it does not matter which of them is near first.
+     val minds = Minds.own(world)
+     val men = world.foes.filter { it.routine == routine && minds[it].duty == null }.sortedBy { it.id }
+-    val lanes = men.map { minds[it].route }.filter { it.size == routine.points.size }.toMutableList()
++    val lanes = men.map { minds[it].beat }.filter { it.size == routine.points.size }.toMutableList()
+     for (man in men) {
+         val his = minds.own(man)
+         if (his.route.isNotEmpty()) continue
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/States.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/States.kt
+index e923573f2..48caea203 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/States.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/States.kt
+@@ -187,6 +187,7 @@ private fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, sense
+     if (mind.waits { world.ticks(SEARCH_LEAST, SEARCH_MOST) }) return null
+     sense.base = max(sense.base, min(MOST_WARY, sense.base + WARIER))
+     sense.aware = max(sense.aware, sense.base)
++    mind.comeBack(world, foe, state.lastKnown)
+     return Changed(foe.id, state, State.Routine, Why.GAVE_UP)
+ }
+ 
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/ComeBackTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/ComeBackTest.kt
+new file mode 100644
+index 000000000..17242115c
+--- /dev/null
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/ComeBackTest.kt
+@@ -0,0 +1,211 @@
++package app.sherdil.ai.minds
++
++import app.sherdil.rules.BODY_RADIUS
++import app.sherdil.rules.CoverKind
++import app.sherdil.rules.FoeKind
++import app.sherdil.rules.Input
++import app.sherdil.rules.Player
++import app.sherdil.rules.Routine
++import app.sherdil.rules.Rules
++import app.sherdil.rules.Scenario
++import app.sherdil.rules.ScenarioCover
++import app.sherdil.rules.ScenarioFoe
++import app.sherdil.rules.Shape
++import app.sherdil.rules.Size
++import app.sherdil.rules.Soldier
++import app.sherdil.rules.Vec2
++import app.sherdil.rules.World
++import app.sherdil.rules.distance
++import app.sherdil.rules.fingerprint
++import kotlin.math.PI
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++/** What a man does after a search that found nobody. */
++class ComeBackTest {
++    private val home = Vec2(20.0, 20.0)
++    private val spot = Vec2(32.0, 26.0)
++    private val places = listOf(Place("home", home), Place("east", Vec2(26.0, 20.0)), Place("north", Vec2(20.0, 14.0)))
++    private val beat = Duty.Patrol(listOf("home", "east", "north"), pause = 1.0)
++
++    /** The soldier is too far away to shoot at anyone. */
++    private fun scenario(duties: Map<Long, Duty>, routine: Routine = Routine.Stand) = Scenario(
++        "back", Size(200.0, 200.0), Vec2(199.0, 199.0), setups = listOf(Roster(places, duties)),
++        foes = (duties.keys + 1L).sorted().map { ScenarioFoe(it, FoeKind.BANDOOKCHI, home + Vec2(0.0, 2.0 * it), routine) },
++        cover = if (duties[1L] is Duty.Fire) listOf(ScenarioCover(CoverKind.CRATE, Shape.Circle(home.x, home.y, 0.4))) else emptyList(),
++    )
++
++    private operator fun Vec2.plus(other: Vec2) = Vec2(x + other.x, y + other.y)
++
++    /** He searches at a place and gives up. */
++    private fun World.search(at: Vec2, vararg men: Long = longArrayOf(1)) {
++        for (id in men) mind(foe(id)!!).let {
++            it.enter(State.Alert(at))
++            it.ticksLeft = 60
++        }
++        play(120)
++        assertTrue(men.all { mind(foe(it)!!).state == State.Routine })
++    }
++
++    /** The places he stops at, in the order in which he comes to them. */
++    private fun World.stops(ticks: Int, id: Long = 1): List<Vec2> {
++        val stops = mutableListOf<Vec2>()
++        val man = foe(id)!!
++        repeat(ticks) {
++            play()
++            if (mind(man).there && stops.lastOrNull()?.let { distance(it, man.pos) < 0.5 } != true) stops += man.pos
++        }
++        return stops
++    }
++
++    private fun near(expected: List<Vec2>, actual: List<Vec2>, message: String) =
++        assertTrue(expected.size == actual.size && expected.zip(actual).all { (a, b) -> distance(a, b) < 0.4 }, "$message: $actual instead of $expected")
++
++    @Test
++    fun `States · a searched man changes his routine`() {
++        val jobs = listOf(
++            Duty.Stand, Duty.Post("home", 1.0), Duty.Fire("home"), Duty.Work("home"), Duty.Sleep("home"), Duty.Chat("home", 2), null,
++        )
++        for (job in jobs) {
++            val duties = if (job is Duty.Chat) mapOf(1L to job, 2L to Duty.Chat("home", 1)) else listOfNotNull(job).associateBy { 1L }
++            val scenario = scenario(duties)
++            val world = scenario.world(1)
++            world.play(300)
++            val old = world.foes[0].pos
++            world.search(spot)
++            val poses = mutableSetOf<Pose>()
++            repeat(2000) {
++                world.play()
++                poses += world.mind().pose
++            }
++            assertEquals(setOf(Pose.STAND, Pose.WALK), poses, "$job")
++            assertTrue(!world.sense().asleep)
++            val walked = world.stops(1600)
++            assertTrue(walked.size >= 3, "$job: $walked")
++            for ((index, at) in walked.withIndex()) {
++                val far = walked[0].let { if (distance(it, old) < 0.4) index % 2 == 1 else index % 2 == 0 }
++                assertTrue(distance(at, if (far) spot else old) < 0.4, "$job: $walked")
++            }
++            // His partner keeps watch alone, and the scenario still has the old jobs.
++            if (job is Duty.Chat) assertTrue(world.mind(world.foe(2)!!).let { it.pose == Pose.STAND && it.duty is Duty.Chat })
++            assertEquals(duties[1L], scenario.world(1).mind().duty)
++        }
++    }
++
++    @Test
++    fun `Back · a man on a beat walks past the place of his last search too`() {
++        for (duty in listOf(true, false)) {
++            val stops = places.map { it.pos }
++            val world = scenario(if (duty) mapOf(1L to beat) else emptyMap(), Routine.Patrol(stops)).world(1)
++            world.play(30)
++            val old = world.mind().duty
++            for (at in listOf(Vec2(40.0, 40.0), Vec2(40.0, 20.0), spot)) world.search(at)
++            assertEquals(old, world.mind().duty)
++            world.play(1500)
++            val walked = world.stops(2400)
++            val from = walked.indexOfFirst { distance(it, home) < 0.4 }
++            near(stops + spot + stops[0], walked.drop(from).take(5), "Duty $duty")
++        }
++    }
++
++    @Test
++    fun `Back · a place he cannot get to does not end his beat`() {
++        val world = scenario(mapOf(1L to beat)).world(1)
++        val yard = listOf(Shape.Box(40.0, 40.0, 6.0, 0.4), Shape.Box(40.0, 45.6, 6.0, 0.4), Shape.Box(40.0, 40.0, 0.4, 6.0), Shape.Box(45.6, 40.0, 0.4, 6.0))
++        for (wall in yard) world.addCover(CoverKind.BRICK_WALL, wall)
++        world.search(Vec2(43.0, 43.0))
++        world.play(1500)
++        val walked = world.stops(6000)
++        assertTrue(places.all { place -> walked.count { distance(it, place.pos) < 0.4 } >= 2 }, "$walked")
++    }
++
++    @Test
++    fun `Back · two men who searched together do not stop in each other`() {
++        val world = scenario(mapOf(1L to Duty.Post("home", 0.0), 2L to Duty.Post("east", 0.0))).world(1)
++        world.play(200)
++        world.search(spot, 1, 2)
++        val lasts = world.foes.map { world.mind(it).route.last() }
++        assertTrue(distance(lasts[0], lasts[1]) > 2 * BODY_RADIUS && lasts.all { distance(it, spot) < 1.0 }, "$lasts")
++    }
++
++    @Test
++    fun `Back · a false alarm changes nothing, and new orders end the change`() {
++        val post = Duty.Post("home", 1.0)
++        val world = scenario(mapOf(1L to post)).world(1)
++        world.play(100)
++        world.mind().enter(State.Suspicious(spot))
++        world.play(1500)
++        assertEquals(listOf(State.Routine, post, listOf(home)), world.mind().let { listOf(it.state, it.duty, it.route) })
++
++        world.search(spot)
++        world.assign(Roster(places, mapOf(1L to post)))
++        world.play(1200)
++        assertEquals(home to 1.0, world.foes[0].pos to world.mind().facing)
++        assertEquals(listOf(post, listOf(home)), world.mind().let { listOf(it.duty, it.beat) })
++
++        // The beat he has already is no new order.
++        val walker = scenario(mapOf(1L to beat)).world(1)
++        walker.search(spot)
++        walker.assign(Roster(places, mapOf(1L to beat)))
++        near(places.map { it.pos } + spot, walker.mind().route, "The same beat again")
++    }
++
++    @Test
++    fun `Back · the men who join a beat later still get a lane of it`() {
++        val world = scenario(mapOf(1L to beat, 2L to Duty.Stand)).world(1)
++        world.search(spot)
++        world.assign(Roster(places, mapOf(2L to beat)))
++        val (first, second) = world.foes.map { world.mind(it).beat }
++        assertEquals(places.map { it.pos }, first)
++        assertEquals(3, second.size)
++        assertTrue(first.zip(second).all { (a, b) -> distance(a, b) in 0.7..3.1 })
++
++        // The same without duties, when the second man was far away at first.
++        val plain = scenario(emptyMap(), Routine.Patrol(places.map { it.pos })).world(1)
++        plain.search(spot)
++        val late = plain.foe(plain.addFoe(FoeKind.BANDOOKCHI, Vec2(20.0, 30.0), plain.foes[0].routine))!!
++        plain.play(2)
++        assertTrue(distance(plain.mind(late).route[0], home) in 0.7..3.1, "${plain.mind(late).route}")
++    }
++
++    @Test
++    fun `Back · a copy walks the changed way alike`() {
++        val world = scenario(mapOf(1L to Duty.Sleep("home"))).world(1)
++        world.play(100)
++        world.search(spot)
++        val twin = world.copy()
++        assertEquals(world.play(900), twin.play(900))
++        assertEquals(world.fingerprint(), twin.fingerprint())
++    }
++
++    @Test
++    fun `Back · on the real senses he notices the soldier sooner than a fresh man`() {
++        val real = Rules.BASE.withMinds()
++        /** Ticks until a man on guard is sure of a soldier who stands in front of him. */
++        fun ticks(searched: Boolean): Int {
++            val world = World(7, Size(200.0, 80.0), Soldier(0, Vec2(190.0, 20.0), Player.HP), nextId = 1)
++            world.addFoe(FoeKind.BANDOOKCHI, home)
++            fun step() = real.step(world, Input(holdFire = true))
++            step()
++            if (searched) {
++                world.mind().enter(State.Alert(home))
++                world.mind().ticksLeft = 1
++                step()
++                assertEquals(20.0, world.sense().base)
++            }
++            repeat(600) { step() }
++            assertEquals(State.Routine, world.mind().state)
++            // Both stand at the same spot now and look the same way.
++            world.assign(Roster(places, mapOf(1L to Duty.Post("home", PI / 2))))
++            repeat(400) { step() }
++            world.soldier.pos = Vec2(45.0, 20.0)
++            return (1..600).first {
++                step()
++                world.mind().state is State.Combat
++            }
++        }
++        val (fresh, wary) = ticks(searched = false) to ticks(searched = true)
++        assertTrue(wary < fresh, "$wary ticks instead of $fresh")
++    }
++}
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/LaneTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/LaneTest.kt
+index 4f0da78eb..0517954f6 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/LaneTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/LaneTest.kt
+@@ -405,7 +405,7 @@ class LaneTest {
+     }
+ 
+     @Test
+-    fun `Lanes · with the first man gone the next one takes the author's line, and with other places all move`() {
++    fun `Lanes · with the first man gone the next one takes the author's line, and with places 3 m away or more all move`() {
+         val scenario = beat(straight, 2)
+         val roster = scenario.setups.single() as Roster
+         val world = scenario.world(1)
+@@ -422,6 +422,7 @@ class LaneTest {
+         assertTrue(world.mind(world.foes[1]).route.let { it[0].y in 47.0..53.0 && it[1].y in 57.0..63.0 })
+ 
+         // Places with the old names, all of them moved alike or only one of them, are another beat. So is another pause.
++        // After a shorter move of all places alike the old lanes still count as lanes of the new beat, so only the first man moves.
+         fun after(change: Roster) = world.copy().also { it.assign(change) }.let { twin -> twin.foes.map { twin.mind(it).route to twin.mind(it).duty } }
+         for (at in listOf(Vec2(0.0, 30.0) to Vec2(0.0, 30.0), Vec2(0.0, 0.0) to Vec2(0.0, 9.0))) {
+             val places = moved.places.zip(at.toList()) { place, by -> place.copy(pos = place.pos + by) }
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt
+index 1dd77dd63..cd1e72900 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt
+@@ -62,6 +62,7 @@ class MindsCodecTest {
+         it.glance = 21
+         it.side = -1.5
+         it.glances = 5
++        it.searched = true
+         it.thoughtTick = 40
+         it.noiseTick = 39
+         it.newsTick = 37
+-- 
+2.43.0
+

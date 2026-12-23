@@ -184,6 +184,7 @@ fun walkRoutine(world: World, foe: Foe, ticks: Int, walker: Walker = ::walkTo) {
     // He has lived these ticks, so he misses none when he is near again.
     own.thoughtTick += ticks
     repeat(ticks) {
+        own.began = foe.heading
         foe.velocity = AT_REST
         if (!wakes(foe, own, sense)) work(world, foe, own, sense, walker)
     }

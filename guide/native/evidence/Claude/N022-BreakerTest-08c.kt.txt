@@ -1,0 +1,67 @@
+package app.sherdil.ai.minds
+
+import app.sherdil.ai.senses.*
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import kotlin.math.*
+import kotlin.random.Random
+import kotlin.test.*
+
+/** Orders given again and again to men on one beat, whatever they do at that moment. */
+class BreakerTest {
+    private val real = Rules.BASE.withMinds()
+    private val beats = listOf(listOf(Vec2(20.0, 20.0), Vec2(36.0, 20.0)), listOf(Vec2(20.0, 20.0), Vec2(35.0, 20.0), Vec2(35.0, 35.0)), listOf(Vec2(20.0, 20.0), Vec2(28.0, 26.0), Vec2(20.0, 32.0), Vec2(12.0, 26.0)))
+    private fun places(stops: List<Vec2>) = stops.mapIndexed { i, p -> Place("p$i", p) }
+    private fun roster(stops: List<Vec2>, ids: Iterable<Long>) = Roster(places(stops), ids.associateWith { Duty.Patrol(places(stops).map { p -> p.id }) })
+    private fun plan(stops: List<Vec2>, men: Int, cover: List<Shape> = emptyList()) = Scenario("orders", Size(200.0, 200.0), Vec2(199.0, 199.0), foes = (1L..men).map { ScenarioFoe(it, FoeKind.PEHREDAR, Vec2(18.0 - 1.5 * it, 17.0)) },
+        cover = cover.map { ScenarioCover(CoverKind.CRATE, it) }, setups = listOf(roster(stops, 1L..men)))
+    private fun World.reopen(s: Scenario): World { val rec = Records(1, { app.sherdil.save.Place(s) }, listOf(SensesCodec, MindsCodec)); val c = rec.capture(this, 1, 1); return (rec.read(rec.write(c as? Capture ?: fail("$c"))) as? Reading.Opened ?: fail("does not open")).world }
+    private fun World.lanes() = foes.map { mind(it).route }
+    /** The longest time two men are in each other. */
+    private fun World.touching(n: Int): Int { val now = HashMap<Pair<Long, Long>, Int>(); var most = 0; repeat(n) { play(); for (a in foes) for (b in foes) if (a.id < b.id) { val k = a.id to b.id; now[k] = if (distance(a.pos, b.pos) < 0.7 - 1e-6) (now[k] ?: 0) + 1 else 0; most = max(most, now[k]!!) } }; return most }
+
+    @Test fun `O1 after orders at any time, saved, far, alarmed or in a pair, each man has a line and walks it in the end`() {
+        val bad = mutableListOf<String>(); var pairs = 0
+        for (seed in 1L..60L) { val r = Random(seed); val stops = beats[(seed % 3).toInt()]; val men = 2 + r.nextInt(3); val s = plan(stops, men); var w = s.world(seed); w.play(r.nextInt(400))
+            repeat(12) { when (r.nextInt(7)) { 0, 1 -> { val at = Vec2(15 + 20 * r.nextDouble(), 15 + 20 * r.nextDouble()); for (f in w.foes) w.mind(f).enter(State.Alert(at)) }; 2 -> w.foes[r.nextInt(men)].let { w.sense(it).far = !w.sense(it).far }
+                    3 -> w.mind(w.foes[r.nextInt(men)]).enter(State.Suspicious(Vec2(30.0, 30.0))); 4 -> { val o = w.reopen(s); assertEquals(w.fingerprint(), o.fingerprint()); w = o }; else -> {} }
+                w.play(1 + r.nextInt(250)); if (w.foes.any { w.mind(it).partner != null }) pairs++
+                val some = if (r.nextBoolean()) 1L..men else (1L..men).filter { r.nextBoolean() }; w.assign(roster(stops, some))
+                if (w.lanes().toSet().size != men) bad += "seed $seed: ${w.lanes().toSet().size} lines for $men men after order to ${some.toList()}"
+                if (w.lanes().any { l -> l.zip(stops).any { (a, b) -> distance(a, b) > 3.9 } }) bad += "seed $seed: a line drifts away: ${w.lanes().map { it[0] }}"
+                val a = w.copy(); val o = w.reopen(s); assertEquals(a.play(60), o.play(60)); assertEquals(a.fingerprint(), o.fingerprint(), "seed $seed") }
+            for (f in w.foes) w.sense(f).far = false; w.play(3200); val t = w.touching(3000); if (t > 60) bad += "seed $seed, $men men: in each other for $t ticks"
+            for (f in w.foes) { if (w.mind(f).state != State.Routine) bad += "seed $seed: ${f.id} ${w.mind(f).state}" }
+            val seen = w.foes.associate { it.id to mutableSetOf<Int>() }; repeat(3000) { w.play(); for (f in w.foes) w.mind(f).route.forEachIndexed { i, p -> if (distance(p, f.pos) < 0.31) seen[f.id]!! += i } }
+            for ((id, set) in seen) if (set.size < stops.size) bad += "seed $seed: $id reaches only stops $set of ${w.mind(w.foe(id)!!).route}" }
+        println("TMP O1 pairs at $pairs orders, ${bad.size} bad"); assertTrue(bad.isEmpty(), "${bad.size}: ${bad.distinct().take(8).joinToString("\n")}")
+    }
+    @Test fun `O2 the same order repeated every few seconds does not stop the men on their beat`() {
+        val out = mutableListOf<String>()
+        for (men in 1..3) for (every in listOf(30, 150, 300, 600)) { val w = plan(beats[0], men).world(1); w.play(600); val seen = w.foes.associate { it.id to mutableSetOf<Int>() }
+            repeat(6000) { t -> if (t % every == 0) w.assign(roster(beats[0], 1L..men)); w.play(); for (f in w.foes) w.mind(f).route.forEachIndexed { i, p -> if (distance(p, f.pos) < 0.31) seen[f.id]!! += i } }
+            println("TMP O2 $men men, order every $every ticks: stops reached ${seen.values.map { it.sorted() }}"); if (seen.values.any { it.size < 2 }) out += "$men men, every $every: ${seen.values.map { it.sorted() }}" }
+        assertEquals(emptyList(), out)
+    }
+    @Test fun `O3 orders while the first man is dead, gone or on another duty`() {
+        val bad = mutableListOf<String>()
+        for (stops in beats) for (how in 0..3) { val w = plan(stops, 3).world(1); w.play(333); val f = w.foes[0]
+            when (how) { 0 -> w.foes.remove(f); 1 -> f.surrendered = true; 2 -> w.assign(Roster(listOf(Place("post", Vec2(27.0, 20.0))), mapOf(1L to Duty.Post("post", 0.0)))); else -> w.mind(f).out = true }
+            repeat(3) { w.assign(roster(stops, listOf(2L, 3L))); w.play(100) }; val lines = listOf(2L, 3L).map { w.mind(w.foe(it)!!).route }
+            if (lines.toSet().size != 2) bad += "$how: $lines"; if (how in listOf(0, 2) && stops !in lines) bad += "$how: nobody walks the line itself"
+            // Then the first one is called back.
+            if (how == 2) { w.assign(roster(stops, listOf(1L))); if (w.lanes().toSet().size != 3) bad += "back: ${w.lanes()}" }
+            val t = w.touching(4000); println("TMP O3 how $how, ${stops.size} stops: touching $t"); if (t > 60) bad += "$how, ${stops.size} stops: in each other $t ticks" }
+        assertTrue(bad.isEmpty(), "${bad.size}: ${bad.joinToString("\n")}")
+    }
+    @Test fun `O4 orders in a yard full of crates never fail and no lane meets a crate where the line is free and there is room`() {
+        val bad = mutableListOf<String>(); var clear = 0
+        for (seed in 1L..150L) { val r = Random(seed); val stops = beats[(seed % 3).toInt()]; val c = List(3 + r.nextInt(10)) { Shape.Box(10 + 28 * r.nextDouble(), 14 + 24 * r.nextDouble(), 1.0, 1.0) }.filter { b -> stops.all { metres(it, b) > 0.5 } && (1..4).all { metres(Vec2(18 - 1.5 * it, 17.0), b) > 0.5 } }
+            val s = plan(stops, 3, c); val w = s.copy(setups = emptyList()).world(1); w.play(5); repeat(3) { w.assign(roster(stops, 1L..3L)); w.play(50) }
+            fun hits(l: List<Vec2>) = l.indices.sumOf { i -> (0..200).count { k -> c.any { metres(between(l[i], l[(i + 1) % l.size], k / 200.0), it) < 0.33 } } }
+            if (w.foes.all { hits(w.mind(it).route) == 0 }) clear++
+            if (w.foes.any { f -> w.mind(f).route.size != stops.size }) bad += "seed $seed: ${w.lanes()}"
+            w.play(1500); for (f in w.foes) if (c.any { metres(f.pos, it) < 0.3 }) bad += "seed $seed: ${f.id} in a crate" }
+        println("TMP O4 clear in $clear of 150, ${bad.size} bad"); assertTrue(bad.isEmpty(), "${bad.size}: ${bad.take(6).joinToString("\n")}")
+    }
+}

@@ -1,0 +1,41 @@
+package app.sherdil.ai.minds
+
+import app.sherdil.ai.senses.*
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import kotlin.math.*
+import kotlin.random.Random
+import kotlin.test.*
+
+/** Many rules turn one man in one tick. */
+class BreakerTest {
+    private fun most(f: Foe) = (if (f.kind == FoeKind.MACHINEGUN) PI / 3 else 4 * PI / 3) / 30
+    private fun World.reopen(s: Scenario): World { val rec = Records(1, { app.sherdil.save.Place(s) }, listOf(SensesCodec, MindsCodec)); val c = rec.capture(this, 1, 1); return (rec.read(rec.write(c as? Capture ?: fail("$c"))) as? Reading.Opened ?: fail("does not open")).world }
+    private fun plan() = Scenario("turns", Size(60.0, 60.0), Vec2(59.0, 59.0), foes = List(4) { ScenarioFoe(it + 1L, if (it == 3) FoeKind.MACHINEGUN else FoeKind.BANDOOKCHI, Vec2(15.0 + 9 * it, 25.0)) })
+
+    @Test fun `T1 three rules, pinned, new, far and near again, saved in between - nobody turns faster than one turn`() {
+        val bad = mutableListOf<String>(); var checked = 0; var halves = 0
+        for (seed in 1L..40L) { val r = Random(seed); val s = plan(); var w = s.world(seed); val held = mutableSetOf<Long>()
+            fun aim(pin: Boolean, walk: Boolean) = Rule { world -> for (f in world.foes) { if (!f.hostile || Senses.of(world)[f].far) continue; val m = mindOf(world, f); if (pin && f.id in held) m.pinned = true; if (f.id % 2 == 0L) m.taken = true
+                val h = (world.tick * 7919 + f.id * 104729 + (if (pin) 13 else 0) + (if (walk) 29 else 0)) % 63 / 10.0
+                if (walk && (world.tick / 40) % 2 == 0L) walkTo(world, f, Vec2(10 + (world.tick / 40 * 17 + f.id * 7) % 40.0, 40.0), 1.8) else face(world, f, h) } }
+            val rules = RULES.with(Stage.AI, aim(true, false)).with(Stage.AI, aim(false, true)).with(Stage.AI, aim(false, false)).with(Stage.AI) { world -> for (f in world.foes) if (Senses.of(world)[f].far) walkRoutine(world, f, 1) }
+            repeat(900) { t -> var fresh = t == 0; val n = r.nextInt(100); val f = w.foes[r.nextInt(w.foes.size)]
+                when { n < 3 -> w.sense(f).far = !w.sense(f).far; n < 5 -> if (!held.remove(f.id)) held += f.id; n < 6 -> w.mind(f).enter(State.Alert(Vec2(30.0, 10.0))); n < 7 && w.foes.size < 7 -> w.addFoe(FoeKind.PEHREDAR, Vec2(20 + 3.0 * w.foes.size, 45.0)); n < 8 && t > 0 -> { val o = w.reopen(s); assertEquals(w.fingerprint(), o.fingerprint()); w = o; fresh = true } }
+                val h = w.foes.associate { it.id to it.heading }; val pinned = w.foes.filter { it.id in held && !w.sense(it).far && w.mind(it).pinned }.map { it.id }; val twin = if (t % 9 == 0 && !fresh) w.reopen(s) else null
+                w.play(1, rules); twin?.let { it.play(1, rules); assertEquals(w.fingerprint(), it.fingerprint(), "seed $seed tick $t after a save") }
+                for (g in w.foes) { val turned = abs(turn(h[g.id] ?: continue, g.heading)); checked++; val limit = most(g) * if (g.id in pinned) { halves++; 0.5 } else 1.0
+                    if (turned > limit + 1e-9) bad += "seed $seed t $t: ${g.id} ${g.kind} turns ${turned / most(g)} of a turn, pinned ${g.id in pinned} far ${w.sense(g).far}" } } }
+        println("TMP T1 $checked checked, $halves pinned, ${bad.size} bad"); assertTrue(bad.isEmpty(), "${bad.size}: ${bad.take(6).joinToString("\n")}")
+    }
+    @Test fun `T2 the last of three rules decides, for a man of any kind, and the order of the first two does not matter`() {
+        fun end(vararg h: Double, kind: FoeKind = FoeKind.BANDOOKCHI, ticks: Int = 20): Double { val w = field(); w.addFoe(kind, Vec2(30.0, 30.0)); var r = RULES; for (a in h) r = r.with(Stage.AI) { it.mind().taken = true; face(it, it.foes[0], a) }; w.play(ticks, r); return w.foes[0].heading }
+        for (k in listOf(FoeKind.BANDOOKCHI, FoeKind.MACHINEGUN)) for (last in listOf(1.0, -2.0, 3.0)) for (t in listOf(1, 5, 60)) { val one = end(last, kind = k, ticks = t); assertEquals(one, end(2.0, -1.0, last, kind = k, ticks = t)); assertEquals(one, end(-1.0, 2.0, last, kind = k, ticks = t)) }
+    }
+    @Test fun `T3 a man who runs away or gave up is turned once as well`() {
+        val out = mutableListOf<String>()
+        for (how in listOf("out", "surrendered", "far")) { val w = field(Vec2(30.0, 30.0)); w.play(3); val f = w.foes[0]; when (how) { "out" -> w.mind().out = true; "far" -> w.sense().far = true; else -> f.surrendered = true }
+            val h = f.heading; w.play(1, RULES.with(Stage.AI) { face(it, f, 3.0) }.with(Stage.AI) { face(it, f, 3.0) }); val share = abs(turn(h, f.heading)) / most(f); println("TMP T3 $how: ${"%.2f".format(share)} turns in one tick"); if (share > 1.0 + 1e-9) out += "$how: $share" }
+        assertEquals(emptyList(), out)
+    }
+}

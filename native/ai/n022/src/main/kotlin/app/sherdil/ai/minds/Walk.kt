@@ -85,12 +85,13 @@ internal val AT_REST = Vec2(0.0, 0.0)
 /** How far his kind turns in one tick. */
 internal val Foe.turnPerTick get() = (if (kind == FoeKind.MACHINEGUN) MACHINEGUN_TURN else TURN) * DT
 
-/** Turns him towards a heading for one tick, at half his speed while rounds keep him down. */
+/** Turns him towards a heading for one tick, at half his speed while rounds keep him down. Of several calls in one tick the last one counts. */
 fun face(world: World, foe: Foe, heading: Double) {
-    val rest = turn(foe.heading, heading)
     val mind = Minds.of(world)[foe]
+    val from = if (mind.thoughtTick == world.tick) mind.began else foe.heading
+    val rest = turn(from, heading)
     val most = foe.turnPerTick * if (mind.pinned || mind.slowed) 0.5 else 1.0
-    foe.heading = if (abs(rest) <= most) heading else foe.heading + sign(rest) * most
+    foe.heading = if (abs(rest) <= most) heading else from + sign(rest) * most
 }
 
 /**
