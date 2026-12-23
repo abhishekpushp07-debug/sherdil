@@ -110,6 +110,26 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
         sheet("hold-hands", 4, listOf(20.0, 90.0, 200.0, 270.0).flatMap { from -> listOf(close(left, from, 5.0)) } +
             listOf(close(left, 90.0, -50.0), close(left, 270.0, 60.0), close(hold.gun.at, 90.0, 5.0), close(hold.gun.at, 270.0, 5.0)))
     },
+    "raise" to {
+        sheet("hold-raise", 6, listOf(0.0, 1.0).flatMap { crouch ->
+            (0..5).map { i ->
+                val hold = shoulder(Weapon.INSAS, stand(crouch), crouch, 0.0, 0.0, i / 5.0)
+                val eye = Vec3(0.05, 1.57 - 0.42 * crouch, -0.25)
+                Cell("%.2f s".format(i * 0.05), draw(listOf(BODY.posed(hold.pose)) + blockGun(Weapon.INSAS, hold.gun), Camera.around(eye - Vec3(0.0, 0.25, 0.1), 60.0, 1.25), 300, 380))
+            }
+        })
+    },
+    // What he sees along the sights. The front marker has to stand exactly behind the rear one.
+    "eye" to {
+        sheet("hold-eye", 4, listOf(0.0, 1.0).flatMap { crouch ->
+            listOf(0.6, 0.9, 1.0).map { raised -> "%.0f%% up".format(raised * 100) to shoulder(Weapon.INSAS, stand(crouch), crouch, 0.0, 0.0, raised) } +
+                ("pistol" to pistol(stand(crouch), crouch, 0.0, 0.0))
+        }.map { (label, hold) ->
+            val weapon = if (label == "pistol") Weapon.PISTOL else Weapon.INSAS
+            val eye = solve(hold.pose)[Bone.HEAD] * AIMING_EYE
+            Cell(label, draw(blockGun(weapon, hold.gun), Camera(eye, eye + Vec3.FORWARD, 0.6), 400, 400))
+        })
+    },
     "pistol" to {
         val hold = pistol(stand(), 0.0, 0.0, 0.0)
         turntable("hold-pistol", Weapon.PISTOL, hold)

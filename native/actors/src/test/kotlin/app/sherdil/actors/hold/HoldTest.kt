@@ -7,15 +7,19 @@ import app.sherdil.actors.hold.tools.SWEEP
 import app.sherdil.actors.hold.tools.stand
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Digit
+import app.sherdil.actors.rig.Pose
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Socket
 import app.sherdil.actors.rig.Solved
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.clamp
 import app.sherdil.actors.rig.knuckle
 import app.sherdil.actors.rig.solve
 import app.sherdil.actors.rig.turnY
+import app.sherdil.rules.DT
 import app.sherdil.rules.Weapon
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -90,6 +94,45 @@ class HoldTest {
                 }
                 before = now
             }
+        }
+    }
+
+    @Test
+    fun `his eye, the rear sight and the front sight lie on one line once he has settled`() {
+        everyAim { weapon, hold, said ->
+            val sight = SOCKETS.getValue(weapon).sight!!
+            val eye = solve(hold.pose)[Bone.HEAD] * AIMING_EYE
+            val (rear, front) = listOf(sight.rear, sight.front).map { hold.gun * it }
+            val along = (front - eye).unit()
+            val aside = (rear - eye) - along * ((rear - eye) dot along)
+            assertTrue(aside.length < 0.001, "$said the rear sight is ${aside.length} m off the line")
+            assertTrue((rear - eye) dot along in 0.05..0.45, "$said the rear sight is ${(rear - eye) dot along} m ahead of his eye")
+            assertTrue(hold.pose[Bone.HEAD].degreesTo(Pose().also { it[Bone.HEAD] = hold.pose[Bone.HEAD]; it.clamp(Bone.HEAD) }[Bone.HEAD]) < 0.01, said)
+            assertTrue(Misses(weapon, hold).faceDegrees < 40, "$said his face is turned away")
+        }
+    }
+
+    @Test
+    fun `raising the gun brings the eye down to the sights without a jerk, and the hands never let go`() {
+        for (weapon in SHOULDERED) for (crouch in listOf(0.0, 0.5, 1.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) {
+            // He raises it in the time the rules give this gun to settle.
+            val ticks = ceil(weapon.settle / DT).toInt()
+            var before: Hold? = null
+            var last = Double.MAX_VALUE
+            for (tick in 0..ticks) {
+                val hold = shoulder(weapon, stand(crouch), crouch, pitch, 0.0, tick.toDouble() / ticks)
+                val missed = Misses(weapon, hold)
+                val said = "$weapon crouch $crouch, $pitch up, tick $tick: $missed"
+                assertTrue(missed.rightMm < 1.0 && missed.leftMm < 1.0 && missed.buttMm < 1.0, said)
+                assertTrue(missed.eyeMm < last + 0.5, "$said, from $last")
+                before?.let {
+                    assertTrue(gap(it.gun * SOCKETS.getValue(weapon).support!!.at, hold.gun * SOCKETS.getValue(weapon).support!!.at) < PALM_LIMIT, said)
+                    assertTrue(solve(it.pose)[Bone.HEAD].turn.degreesTo(solve(hold.pose)[Bone.HEAD].turn) < 12, said)
+                }
+                before = hold
+                last = missed.eyeMm
+            }
+            assertTrue(last < 1.0, "$weapon ends $last mm off the sights")
         }
     }
 

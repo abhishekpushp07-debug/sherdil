@@ -36,6 +36,10 @@ private const val BLADE = 30.0
 /** The rifle leans toward his cheek, in degrees, and so meets the tilted head halfway. */
 private const val CANT = 8.0
 
+/** How far below the aim the barrel hangs before he raises it, and the lowest it goes for that. In degrees. */
+private const val LOWERED = 35.0
+private const val LOWEST = -60.0
+
 /** How the back shares a turn or a bend: as much as each joint can give. */
 private val BACK = listOf(Bone.WAIST to 12 / 45.0, Bone.SPINE to 15 / 45.0, Bone.CHEST to 18 / 45.0)
 
@@ -43,16 +47,26 @@ private val BACK = listOf(Bone.WAIST to 12 / 45.0, Bone.SPINE to 15 / 45.0, Bone
  * Raises a gun with a stock. Crouch goes from 0 for standing to 1. Pitch is up and bearing is clockwise from the way the model faces, both in degrees.
  * The legs may come from any walk: only the back, the head and the arms change.
  *
+ * Raised goes from 0, with the stock in the shoulder and the barrel down, to 1 with his eye on the sights.
+ *
  * The aim turns the back, the shoulder carries the gun, the eye goes to the sights and both hands go to the gun.
  */
-fun shoulder(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double): Hold {
+fun shoulder(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double = 1.0): Hold {
     val sockets = SOCKETS.getValue(weapon)
     val facing = turnY(-bearing)
     val pose = legs.turned(crouch, pitch, bearing, BLADE)
-    val level = facing * turnX(pitch)
+    val barrel = (pitch - LOWERED * (1 - raised)).coerceAtLeast(minOf(pitch, LOWEST))
+    val level = facing * turnX(barrel)
     val aim = level * turnZ(CANT)
     val gun = Frame(pose.frame(Bone.CHEST) * BUTT_REST - aim * sockets.butt!!, aim)
     pose.lookAlong(Frame(gun * sockets.sight!!.rear, level))
+    if (raised < 1.0) {
+        // Until the sights are up he looks over them, and his head comes down to them on the way.
+        val (neck, head) = pose[Bone.NECK] to pose[Bone.HEAD]
+        pose.face(facing * turnX(pitch))
+        pose[Bone.NECK] = slerp(pose[Bone.NECK], neck, raised)
+        pose[Bone.HEAD] = slerp(pose[Bone.HEAD], head, raised)
+    }
     pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * Vec3(1.0, -0.6, 0.2))
     pose.reachHand(Side.LEFT, gun * sockets.support!!, facing * Vec3(-0.25, -1.0, 0.1))
     pose.closeRight()
