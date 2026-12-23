@@ -332,7 +332,7 @@ internal class ValleyRenderer(data: ValleyData) {
         }
 
         fun update(world: World) {
-            if (world === current && world.tick == lastTick) return
+            if (world === current && start.presentationTick == lastTick) return
             val manager = engine.renderableManager
             var next = 0
             fun submit(id: Long, weapon: Weapon?, fallen: app.sherdil.game.night.PatrolPose? = null) {
@@ -376,7 +376,7 @@ internal class ValleyRenderer(data: ValleyData) {
             for (i in next until active) manager.setLayerMask(draws[i], 255, 0)
             active = next
             current = world
-            lastTick = world.tick
+            lastTick = start.presentationTick
         }
     }
 

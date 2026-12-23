@@ -1,6 +1,8 @@
 package app.sherdil.game.night
 
 import app.sherdil.rules.Foe
+import app.sherdil.rules.Status
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.World
 
 /**
@@ -18,6 +20,32 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
     private val roster = ArrayList<Foe>()
     private var current: World? = null
     private var observed = -1L
+    private var endFrame: Long? = null
+    private var fraction = 0L
+    private var shown = 0
+    val presentationTick: Long get() = session.world.tick + shown
+    val settling: Boolean get() = session.world.status != Status.PLAYING &&
+        fallen.bodies.any { it.age < maxOf(28, it.impact.duration(it.style)) }
+
+    fun pauseLanding() { endFrame = null }
+
+    // A terminal hit stops simulation. Finish just the visible movement and
+    // short effects, leaving the recorded result, health and world clock alone.
+    fun present(nanos: Long) {
+        syncWorld()
+        if (!settling) return
+        val previous = endFrame
+        if (previous != null && nanos <= previous) return
+        endFrame = nanos
+        if (previous == null) return
+        fraction += (nanos - previous).coerceAtMost(2_000_000_000L) * TICKS_PER_SECOND
+        while (fraction >= 1_000_000_000L && settling) {
+            fraction -= 1_000_000_000L
+            shown++
+            for (i in fallen.bodies.indices) fallen.bodies[i].advance(presentationTick)
+            session.bursts.finishFrame()
+        }
+    }
 
     init {
         val world = session.world
@@ -36,6 +64,9 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
         if (world !== current || world.tick < observed) {
             bodies.clear()
             fallen.clear()
+            shown = 0
+            fraction = 0L
+            endFrame = null
             roster.clear()
             current = world
         }

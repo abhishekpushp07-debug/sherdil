@@ -50,6 +50,14 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
     private class Round(val shot: Event.Shot, val tracer: NightBurst)
     private val pending = ArrayList<Round>()
 
+    fun finishFrame() {
+        for (i in active.lastIndex downTo 0) {
+            val burst = active[i]
+            burst.age++
+            if (burst.age >= 6) active.removeAt(i)
+        }
+    }
+
     fun clear() {
         active.clear()
         pending.clear()

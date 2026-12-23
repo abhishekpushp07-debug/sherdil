@@ -26,7 +26,8 @@ internal class ExpeditionView(
     FrameLayout(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
     private val surface = SurfaceView(context)
     private val walk = Walk()
-    private val session = data.mission?.start?.session
+    private val patrol = data.mission?.start
+    private val session = patrol?.session
     private val chase = if (session != null) ChaseCamera() else null
     private val pictures = NightFrames()
     private val hud = if (session != null) NightHud(context, session, chase!!, ::requestFrame) else null
@@ -71,6 +72,7 @@ internal class ExpeditionView(
     }
 
     private fun halt() {
+        patrol?.pauseLanding()
         if (queued) frames.removeFrameCallback(this)
         queued = false
         last = 0L
@@ -139,15 +141,19 @@ internal class ExpeditionView(
             last = frameTimeNanos
             renderer.draw(walk, frameTimeNanos)
         } else {
-            if (priming == 0) session.frame(frameTimeNanos)
+            val live = checkNotNull(patrol)
+            if (priming == 0) {
+                session.frame(frameTimeNanos)
+                live.present(frameTimeNanos)
+            }
             val lens = checkNotNull(chase)
-            if (priming == 0 && !pictures.changed(session.run, session.world.tick, lens.revision)) {
-                if (session.world.status == Status.PLAYING) requestFrame()
+            if (priming == 0 && !pictures.changed(session.run, live.presentationTick, lens.revision)) {
+                if (session.world.status == Status.PLAYING || live.settling) requestFrame()
                 return
             }
             renderer.draw(session, lens, frameTimeNanos).also {
                 if (it) {
-                    pictures.presented(session.run, session.world.tick, lens.revision)
+                    pictures.presented(session.run, live.presentationTick, lens.revision)
                     hud!!.refresh()
                 }
             }
@@ -158,7 +164,8 @@ internal class ExpeditionView(
             val kind = if (session != null) "PehliRaat" else "Survey"
             Log.i("SherdilValley", "Ready ${width}x$height $kind")
         }
-        if (!submitted || session?.world?.status == Status.PLAYING || walk.moving || priming > 0) requestFrame() else last = 0L
+        if (!submitted || session?.world?.status == Status.PLAYING || patrol?.settling == true ||
+            walk.moving || priming > 0) requestFrame() else last = 0L
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

@@ -44,6 +44,33 @@ class GuardFallTest {
         assertEquals("killed actor disappeared", 2, ByteBuffer.wrap(frame.toByteArray()).getInt(32))
     }
 
+    @Test fun landingFinishesWhenTheFinalHitAndEndOfTheMissionCoincide() {
+        ready()
+        strike()
+        world.status = Status.LOST
+        val before = world.fingerprint()
+        val down = start.falls.bodies.single()
+        val time = 9_000_000_000L
+        val first = start.presentationTick
+        start.present(time)
+        assertTrue(start.settling)
+        start.present(time + 33_333_333L)
+        assertEquals(0, down.age)
+        start.present(time + 33_333_334L)
+        assertEquals(first + 1, start.presentationTick)
+        start.pauseLanding()
+        start.present(time + 7_000_000_000L)
+        assertEquals(1, down.age)
+        start.present(time + 9_000_000_000L)
+        assertTrue(down.age in 25..40)
+        assertFalse(start.settling)
+        assertTrue(start.session.bursts.effects.isEmpty())
+        assertEquals(before, world.fingerprint())
+        val end = start.presentationTick
+        start.present(time + 10_000_000_000L)
+        assertEquals(end, start.presentationTick)
+    }
+
     @Test fun aConcealedKillNeverRevealsTheBodyOrTheHit() {
         ready()
         guard.pos = Vec2(man.pos.x + 900.0, man.pos.y)
