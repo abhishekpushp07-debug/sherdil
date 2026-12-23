@@ -35,3 +35,6 @@ object FirstNight {
     fun attempt(seed: Long, options: Options = Options(), slot: SaveSlot = SaveSlot.CAMPAIGN) =
         Attempt(mission, rules, seed, options, slot = slot)
 }
+
+/** In the order of the campaign. */
+val MISSIONS: List<Mission> = listOf(FirstNight.mission)

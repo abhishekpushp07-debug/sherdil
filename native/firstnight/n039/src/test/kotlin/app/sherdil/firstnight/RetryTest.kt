@@ -12,6 +12,7 @@ import app.sherdil.rules.addToBag
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.moment
 import app.sherdil.rules.resumeAt
+import app.sherdil.save.forgetFingers
 import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -177,7 +178,7 @@ class RetryTest {
     }
 
     @Test
-    fun `Retry · it goes on with the hold that ran when the minute ended`() {
+    fun `Retry · a hold that ran when the minute ended begins again`() {
         val attempt = Attempt(Yard.mission, Rules.BASE, seed = 7)
         val spot = Yard.SPOTS[0]
         attempt.world.soldier.pos = spot.at
@@ -192,8 +193,9 @@ class RetryTest {
         assertTrue(held in 1..59)
         attempt.world.status = Status.LOST
         attempt.retry()
+        attempt.world.forgetFingers()
         attempt.step(press)
-        assertEquals(held + 1, Night.of(attempt.world).heldTicks)
+        assertEquals(1, Night.of(attempt.world).heldTicks)
     }
 
     @Test

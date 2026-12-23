@@ -33,7 +33,7 @@ private val YARD = Vec2(60.0, 112.0)
  */
 private val EASY: Mission = chowki7().let { night ->
     night.copy(
-        scenario = night.scenario.copy(foes = emptyList()),
+        scenario = night.scenario.copy(foes = emptyList(), setups = emptyList()),
         steps = night.steps.map { step ->
             if (step !is Step.Defend) return@map step
             val scout = step.probes.single { probe -> probe.men.any { it.id == ChowkiId.SCOUT } }
