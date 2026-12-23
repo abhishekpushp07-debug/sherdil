@@ -5,12 +5,13 @@ Pure Kotlin, package `app.sherdil.firstnight`. Everything here reads the night a
 ## The host loop
 
 ```kotlin
-var message = RadioMessage(attempt, saved)   // saved: the number below, or null
+var message = RadioMessage(attempt)          // before the first tick, also after opening a save
 var ending = Ending(message)
 
 // 30 times a second
 if (attempt.world.status == Status.PLAYING) {
-    attempt.step(input)
+    attempt.step(fingers.input(touch))
+    // the save at a change of step, only while he still plays
     message.step()?.let(::say)
 }
 val cues = ending.step()                     // does nothing until the night is won
@@ -31,10 +32,15 @@ ending.result?.let { show(it.counts()) }     // the result screen, asked for aga
 - **Stop the voice whenever `message.phrase` is null**, not only the caption. A win, a skip and a loss cut a phrase short, and otherwise two voices speak at once.
 - **One `Ending` for one `Attempt`**, made before the win or right after opening a saved game. Two of them light two fires.
 - **One `message.step()` for each tick.** A second call for the same tick does nothing. After a missed one the next phrase only comes a little late.
-- **A retry keeps both.** He hears what he has not heard yet. **After `startOver()` make a new message without a number and a new ending**, because the old ones still hold the old attempt, and the old number would skip the fire and Guru.
+- **A retry keeps both.** He hears what he has not heard yet. **After `startOver()` make a new message and a new ending**, because the old ones still hold the old attempt.
 - **`message.interrupt()`** when a call comes in, the headset is pulled out or the game goes to the background, and `message.resume()` once every reason is over: it does not count them. The message and the whole ending stand still, and the phrase that was cut is said again from its beginning.
 - **When the game opens during a call**, call `interrupt()` again. It is not saved.
-- **Save `message.heard`** with the night and give it back as `saved`. A won night that is not heard to the end lights the fire again and goes on with the first unheard phrase. A finished or skipped one shows the result at once, and so does a won night without the number.
+- **What he has heard is saved by itself**, in `attempt.sitting.notes`. So make the message before the first save: the night is saved on the very tick he takes the radio, and without the number a radio he carries already has said its message.
+- **Save when `StepSaves` says so**, with `attempt.sitting`: on the tick of the pickup, and after each retry. A game closed after that is back at the pickup, with the radio, and hears what that save does not know as heard.
+- **A won night cannot be saved.** `Records` refuses it. A game closed in the ending is back at the pickup too: he lights the fire again and gets the whole story, and nothing may be paid twice for it.
+- **`forgetFingers()`** after opening and after a retry, before the first tick. An old finger then neither takes the radio nor goes on lighting the fire: that hold begins at one. It changes nothing in what he hears.
+- **An `Attempt` that is won when its ending is made** lights the fire again and goes on with the first unheard phrase. A finished or skipped one shows the result at once, and so does one without the number.
+- **`attempt.izzatLine(counted)`** is one short line for under the counts, or null. `counted` is what the profile says about this attempt, and it must say the same again when the result is shown again.
 - **`ending.skip()`** gives the result at once, during a call too. Before the win and after a loss it does nothing. The screen of a loss belongs to N044.
 - `ending.ticks` is the clock of the camera. It only goes forward, and it stands still during a call and after the result.
 
