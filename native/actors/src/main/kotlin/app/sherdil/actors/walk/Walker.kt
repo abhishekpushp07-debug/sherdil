@@ -2,7 +2,9 @@ package app.sherdil.actors.walk
 
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.rules.Action
 import app.sherdil.rules.Body
+import app.sherdil.rules.CoverHeight
 import app.sherdil.rules.DT
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Soldier
@@ -46,7 +48,7 @@ internal const val APART = 0.3
 
 /** Moves one body's limbs by what the finished ticks of the world show. It only reads the world. */
 class Walker internal constructor(val id: Long, seed: Long, private val newFloor: () -> Floor) {
-    constructor(id: Long, seed: Long = 0) : this(id, seed, ::Grounded)
+    constructor(id: Long, seed: Long = 0) : this(id, seed, { Over(Grounded()) })
 
     private val habits = Habits(id, seed)
 
@@ -63,11 +65,16 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
     private var man: Man? = null
     private var floor = newFloor()
 
+    /** The floor he is on above the ground of the map. He walks on it as he would on the ground, so a change of floor changes nothing else. */
+    private var raised = 0.0
+
     /** Call once after every finished tick. The same tick again changes nothing. After a tick that was left out he simply stands there. */
     fun observe(world: World) {
         val body = (if (world.soldier.id == id) world.soldier else world.foe(id)) ?: return
         val known = man
         if (known != null && world.tick == tick && body.pos == place) return
+        // The rules lift him onto low cover while he climbs over it. How he gets up there is shown by [Over].
+        raised = if ((body as? Soldier)?.action is Action.Climb && body.raised == CoverHeight.LOW.metres) 0.0 else body.raised
         val follows = known != null && world.tick == tick + 1 && distance(place, body.pos) <= LONGEST_MOVE
         tick = world.tick
         contacts = emptyList()
@@ -84,19 +91,21 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         val from = if (floor.owns) floor.handover else null
         floor.observe(world, body, from ?: known.handover)
         if (floor.owns) {
-            contacts = floor.contacts
+            contacts = floor.contacts.map { it.raised() }
             return
         }
         // He gets back on his feet where the floor left him.
         val walks = if (from == null) known else Man(world, body, place, floor.handover).also { man = it }
         phase += walks.move(world, body)
-        contacts = walks.landed.map { (foot, at) -> Contact(foot, at, world.terrain.surface(Vec2(at.x, at.z)), tick) }
+        contacts = walks.landed.map { (foot, at) -> Contact(foot, at, world.terrain.surface(Vec2(at.x, at.z)), tick).raised() }
     }
+
+    private fun Contact.raised() = copy(at = at + Vec3.UP * raised)
 
     /** The body a share of the way from the tick before to the last one. */
     fun sample(fraction: Double): Moment {
         val known = checkNotNull(man) { "Observe a tick first" }
-        return if (floor.owns) floor.sample(fraction) else solve(known.plan(fraction))
+        return (if (floor.owns) floor.sample(fraction) else solve(known.plan(fraction))).raised(raised)
     }
 
     /** Everything that carries on from tick to tick. */

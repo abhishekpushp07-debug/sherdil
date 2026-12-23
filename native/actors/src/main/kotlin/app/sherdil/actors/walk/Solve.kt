@@ -49,6 +49,11 @@ class Moment internal constructor(
     val props: Map<Load, Vec3> = emptyMap(),
 ) {
     fun loaded(side: Side) = if (side == Side.LEFT) left else right
+
+    /** The same moment on a floor so many metres above the ground of the map. */
+    internal fun raised(by: Double) =
+        if (by == 0.0) this
+        else Moment(pose, placement.copy(feet = placement.feet + Vec3.UP * by), left, right, miss, props.mapValues { (_, at) -> at + Vec3.UP * by })
 }
 
 private val HIP = Bone.THIGH_R.rest
