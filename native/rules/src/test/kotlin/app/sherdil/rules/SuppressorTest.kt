@@ -177,6 +177,16 @@ class SuppressorTest {
         assertEquals(listOf(1L, null), listOf(chosen(fitted = false), chosen(fitted = true)))
     }
 
+    @Test
+    fun `Suppressor · he prefers a man whom the quiet pistol would shoot`() {
+        fun chosen(fitted: Boolean) = quietOrNot(world(foe = 22.5), fitted).also {
+            it.foes[0].aiming = true
+            it.foes += Foe(2, FoeKind.BANDOOKCHI, Vec2(20.0, 41.0), 100.0, Routine.Stand)
+            Rules.BASE.step(it, Input(holdFire = true))
+        }.soldier.aim.target
+        assertEquals(listOf<Long?>(1, 2), listOf(chosen(fitted = false), chosen(fitted = true)))
+    }
+
     /** The seeds with which the first round reaches a man who peeks. The same seed draws the same number with and without the part. */
     private fun reachesPeeking(fitted: Boolean) = (0..199).filter { draws ->
         val world = quietOrNot(world(foe = 21.0), fitted)
