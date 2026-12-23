@@ -13,7 +13,6 @@ import app.sherdil.actors.rig.reachHand
 import app.sherdil.actors.rig.turnX
 import app.sherdil.actors.rig.turnY
 import app.sherdil.actors.rig.turnZ
-import app.sherdil.rules.Stance
 import app.sherdil.rules.Weapon
 
 /** A man and the gun he holds, both in model space. */
@@ -38,19 +37,21 @@ private const val CANT = 8.0
 private val BACK = listOf(Bone.WAIST to 12 / 45.0, Bone.SPINE to 15 / 45.0, Bone.CHEST to 18 / 45.0)
 
 /**
- * Raises a gun with a stock. Pitch is up and bearing is clockwise from the way the model faces, both in degrees.
+ * Raises a gun with a stock. Crouch goes from 0 for standing to 1. Pitch is up and bearing is clockwise from the way the model faces, both in degrees.
  * The legs may come from any walk: only the back, the head and the arms change.
  *
  * The aim turns the back, the shoulder carries the gun, the eye goes to the sights and both hands go to the gun.
  */
-fun shoulder(weapon: Weapon, legs: Pose, stance: Stance, pitch: Double, bearing: Double): Hold {
+fun shoulder(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double): Hold {
     val sockets = SOCKETS.getValue(weapon)
     val pose = legs.copy()
     val facing = turnY(-bearing)
     val hips = -Math.toDegrees(legs[Bone.PELVIS].twistAbout(Vec3.UP).toRotationVector().y)
-    val lean = if (stance == Stance.CROUCH) 14.0 else 8.0
+    val lean = 8 + 6 * crouch - pitch / 2
     for ((bone, share) in BACK) {
-        pose.bend(bone, flex = share * (lean - pitch / 3), twist = share * (bearing + BLADE - hips))
+        // He leans the way he aims, whichever way his hips face.
+        val toward = pose.frame(bone.parent!!).turn.inverse() * facing * Vec3.FORWARD
+        pose.bend(bone, flex = -share * lean * toward.z, aside = share * lean * toward.x, twist = share * (bearing + BLADE - hips))
         pose.clamp(bone)
     }
     val level = facing * turnX(pitch)
@@ -63,10 +64,14 @@ fun shoulder(weapon: Weapon, legs: Pose, stance: Stance, pitch: Double, bearing:
     return Hold(pose, gun)
 }
 
+/** The right hand closes on the grip with its first finger at the trigger. The left one makes a cradle for the fore-end. */
 private fun Pose.closeHands() {
-    for (digit in Digit.entries) when (digit) {
-        Digit.THUMB -> { curl(Side.RIGHT, digit, 35.0); curl(Side.LEFT, digit, 25.0) }
-        Digit.INDEX -> { curl(Side.RIGHT, digit, 30.0, 45.0, 45.0); curl(Side.LEFT, digit, 45.0, 55.0, 35.0) }
-        else -> { curl(Side.RIGHT, digit, 65.0, 75.0, 45.0); curl(Side.LEFT, digit, 45.0, 55.0, 35.0) }
-    }
+    curl(Side.RIGHT, Digit.THUMB, 35.0)
+    curl(Side.RIGHT, Digit.INDEX, 30.0, 45.0, 45.0)
+    for (digit in listOf(Digit.MIDDLE, Digit.RING, Digit.LITTLE)) curl(Side.RIGHT, digit, 65.0, 75.0, 45.0)
+    curl(Side.LEFT, Digit.THUMB, 5.0)
+    curl(Side.LEFT, Digit.INDEX, 5.0, 60.0, 40.0)
+    curl(Side.LEFT, Digit.MIDDLE, 22.0, 60.0, 40.0)
+    curl(Side.LEFT, Digit.RING, 38.0, 60.0, 40.0)
+    curl(Side.LEFT, Digit.LITTLE, 50.0, 55.0, 40.0)
 }

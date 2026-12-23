@@ -21,17 +21,17 @@ import app.sherdil.actors.rig.tools.draw
 import app.sherdil.actors.rig.tools.posed
 import app.sherdil.actors.rig.tools.sheet
 import app.sherdil.actors.rig.tools.watch
+import app.sherdil.actors.rig.turnX
 import app.sherdil.actors.rig.turnY
-import app.sherdil.rules.Stance
 import app.sherdil.rules.Weapon
 import kotlin.math.hypot
 
-/** Legs to judge a hold on, with the left foot forward. The walk brings its own. */
-fun stand(): Pose = AT_EASE.copy().apply {
-    pelvis = Vec3(0.0, -0.03, 0.0)
+/** Legs to judge a hold on, with the left foot forward. Crouch goes from 0 to 1. The walk brings its own. */
+fun stand(crouch: Double = 0.0): Pose = AT_EASE.copy().apply {
+    pelvis = Vec3(0.0, -0.03 - 0.42 * crouch, 0.08 * crouch)
     this[Bone.PELVIS] = turnY(-20.0)
-    plantFoot(Side.LEFT, Frame(Vec3(-0.12, 0.0, -0.16)))
-    plantFoot(Side.RIGHT, Frame(Vec3(0.13, 0.0, 0.14), turnY(-40.0)))
+    plantFoot(Side.LEFT, Frame(Vec3(-0.12, 0.0, -0.16 - 0.10 * crouch)))
+    plantFoot(Side.RIGHT, Frame(Vec3(0.13, 0.10 * crouch, 0.14 + 0.12 * crouch), turnY(-40.0) * turnX(-45.0 * crouch)))
 }
 
 /** How far the solved man is from the gun: millimetres, and degrees for a hand. */
@@ -58,7 +58,7 @@ class Misses(weapon: Weapon, hold: Hold) {
 
 fun turntable(name: String, weapon: Weapon, hold: Hold) {
     val items = listOf(BODY.posed(hold.pose)) + blockGun(weapon, hold.gun)
-    val chest = Vec3(0.05, 1.40, -0.15)
+    val chest = solve(hold.pose)[Socket.EYES].at + Vec3(0.0, -0.18, -0.1)
     fun close(from: Int) = Cell("$from°", draw(items, Camera.around(chest, from.toDouble(), 0.95), 460, 560))
     fun whole(from: Int) = Cell("$from°", draw(items, Camera.around(Vec3(0.0, 0.88, -0.1), from.toDouble(), 1.95), 460, 560))
     val top = Cell("top", draw(items, Camera(Vec3(0.05, 3.4, -0.2), Vec3(0.05, 1.4, -0.21), 1.2), 460, 560))
@@ -71,21 +71,54 @@ val SHOULDERED = Weapon.entries.filter { it != Weapon.ROCKET && SOCKETS.getValue
 val SWEEP = -50.0..30.0
 private const val SWEEP_SECONDS = 4.0
 
+/** The steepest he aims up or down, in degrees. No ground a man can walk is steeper. */
+val STEEPEST = 45.0
+
+private fun sweep(name: String, weapon: Weapon, from: Double) {
+    val camera = Camera.around(Vec3(0.05, 1.40, -0.1), from, 1.05)
+    watch(name, SWEEP_SECONDS, 10, columns = 5, width = 360, camera = { camera }) { time ->
+        val bearing = SWEEP.start + time / SWEEP_SECONDS * (SWEEP.endInclusive - SWEEP.start)
+        val hold = shoulder(weapon, stand(), 0.0, 0.0, bearing)
+        listOf(BODY.posed(hold.pose)) + blockGun(weapon, hold.gun)
+    }
+}
+
 private val LOOKS: Map<String, () -> Unit> = mapOf(
     "table" to {
         for (weapon in SHOULDERED) for (pitch in listOf(-40.0, 0.0, 40.0)) {
-            println("M %-8s %3.0f° %s".format(weapon, pitch, Misses(weapon, shoulder(weapon, stand(), Stance.STAND, pitch, 0.0))))
+            println("M %-8s %3.0f° %s".format(weapon, pitch, Misses(weapon, shoulder(weapon, stand(), 0.0, pitch, 0.0))))
         }
     },
-    "sweep" to {
-        val front = Camera.around(Vec3(0.05, 1.40, -0.1), 40.0, 1.05)
-        watch("hold-sweep", SWEEP_SECONDS, 10, columns = 5, width = 360, camera = { front }) { time ->
-            val bearing = SWEEP.start + time / SWEEP_SECONDS * (SWEEP.endInclusive - SWEEP.start)
-            val hold = shoulder(Weapon.INSAS, stand(), Stance.STAND, 0.0, bearing)
-            listOf(BODY.posed(hold.pose)) + blockGun(Weapon.INSAS, hold.gun)
+    "sweep" to { sweep("hold-sweep", Weapon.INSAS, from = 40.0) },
+    // The support arm is seen from his left, on the gun that asks most of it.
+    "elbow" to { sweep("hold-elbow", Weapon.SHOTGUN, from = 300.0) },
+    "pitch" to {
+        sheet("hold-pitch", 5, listOf(0.0, 1.0).flatMap { crouch ->
+            listOf(-STEEPEST, -20.0, 0.0, 20.0, STEEPEST).map { pitch ->
+                val hold = shoulder(Weapon.AK, stand(crouch), crouch, pitch, 0.0)
+                val eye = solve(hold.pose)[Socket.EYES].at
+                Cell("%.0f°".format(pitch), draw(listOf(BODY.posed(hold.pose)) + blockGun(Weapon.AK, hold.gun), Camera.around(eye - Vec3(0.0, 0.2, 0.2), 90.0, 1.3), 360, 420))
+            }
+        })
+    },
+    "hands" to {
+        val hold = shoulder(Weapon.INSAS, stand(), 0.0, 0.0, 0.0)
+        val items = listOf(BODY.posed(hold.pose)) + blockGun(Weapon.INSAS, hold.gun)
+        fun close(at: Vec3, from: Double, above: Double) = Cell("%.0f°".format(from), draw(items, Camera.around(at, from, 0.32, above), 400, 400))
+        val left = hold.gun * SOCKETS.getValue(Weapon.INSAS).support!!.at
+        sheet("hold-hands", 4, listOf(20.0, 90.0, 200.0, 270.0).flatMap { from -> listOf(close(left, from, 5.0)) } +
+            listOf(close(left, 90.0, -50.0), close(left, 270.0, 60.0), close(hold.gun.at, 90.0, 5.0), close(hold.gun.at, 270.0, 5.0)))
+    },
+    "crouch" to { turntable("hold-crouch", Weapon.INSAS, shoulder(Weapon.INSAS, stand(1.0), 1.0, 0.0, 0.0)) },
+    "worst" to {
+        for (weapon in SHOULDERED) for (crouch in listOf(0.0, 1.0)) {
+            val all = (-9..9).flatMap { p -> (-10..6).map { b -> Misses(weapon, shoulder(weapon, stand(crouch), crouch, p * 5.0, b * 5.0)) } }
+            println("M %-8s crouch %.0f right %.1f mm %.0f°, left %.1f mm %.0f°, eye %.1f mm, face %.0f°".format(weapon, crouch,
+                all.maxOf { it.rightMm }, all.maxOf { it.rightDegrees }, all.maxOf { it.leftMm }, all.maxOf { it.leftDegrees },
+                all.maxOf { it.eyeMm }, all.maxOf { it.faceDegrees }))
         }
     },
-    "stand" to { turntable("hold-stand", Weapon.INSAS, shoulder(Weapon.INSAS, stand(), Stance.STAND, 0.0, 0.0)) },
+    "stand" to { turntable("hold-stand", Weapon.INSAS, shoulder(Weapon.INSAS, stand(), 0.0, 0.0, 0.0)) },
 )
 
 /** Draws the named looks, or all of them. */
