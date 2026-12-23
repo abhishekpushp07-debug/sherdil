@@ -1,0 +1,146 @@
+package app.sherdil.watch
+
+import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.tools.Camera
+import app.sherdil.rules.Body
+import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import java.awt.BasicStroke
+import java.awt.Color
+import java.awt.Graphics2D
+import java.awt.Rectangle
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tan
+
+/** Whose eyes a film looks through. [every] is how many ticks pass from one picture to the next. */
+sealed class View(val name: String, val every: Int) {
+    /** Men nearer to the lens than this are left out, or they would hide the one it shows. */
+    open val nearest = 0.0
+
+    /** Called once after every tick, so that a camera can swing after somebody. Null when there is nobody left to show. */
+    abstract fun follow(world: World, men: Map<Long, Man>): Camera?
+    open fun mark(world: World, notes: List<Note>, camera: Camera, on: Graphics2D) = Unit
+}
+
+/** Turns after somebody a little late, as a hand on the screen does. */
+private class Swing(private val share: Double) {
+    private var heading: Double? = null
+    fun toward(goal: Double): Double {
+        val old = heading ?: goal
+        return (old + Math.IEEEremainder(goal - old, 360.0) * share).also { heading = it }
+    }
+}
+
+/** From behind the soldier's right shoulder, as the player sees it. */
+class Shoulder : View("close", 1) {
+    private val swing = Swing(0.15)
+
+    override fun follow(world: World, men: Map<Long, Man>): Camera {
+        val soldier = world.soldier
+        val turn = Math.toRadians(swing.toward(men.getValue(soldier.id).heading(soldier)))
+        val ahead = Vec3(sin(turn), 0.0, -cos(turn))
+        val right = Vec3(cos(turn), 0.0, sin(turn))
+        val beside = world.place(soldier.pos) + right * 0.6
+        val eye = beside - ahead * 2.8 + Vec3.UP * 2.0
+        val target = beside + ahead * 12.0 + Vec3.UP * 0.9
+        return Camera(eye, target, height = 2 * (target - eye).length * tan(Math.toRadians(18.0)))
+    }
+}
+
+/** What the player sees: the offset of N029.01 and the angle of view of N029.02. */
+class Player : View("player", 1) {
+    private val swing = Swing(0.15)
+
+    override fun follow(world: World, men: Map<Long, Man>): Camera {
+        val soldier = world.soldier
+        val turn = Math.toRadians(swing.toward(men.getValue(soldier.id).heading(soldier)))
+        val level = Vec3(sin(turn), 0.0, -cos(turn))
+        val eye = world.place(soldier.pos) - level * 10.1 + Vec3.UP * 4.65
+        val ahead = level * cos(PI / 19) - Vec3.UP * sin(PI / 19)
+        return Camera(eye, eye + ahead * 10.0, height = 2 * 10.0 * tan(Math.toRadians(23.0)))
+    }
+}
+
+/**
+ * Five metres from one man and to his right, so that feet, hands and gun can all be judged. Foes are seen half from the front.
+ * The soldier is seen half from behind, because his cover is in front of him.
+ */
+class Follow(private val id: Long) : View("follow$id", 1) {
+    override val nearest = 3.0
+    private val swing = Swing(0.05)
+
+    override fun follow(world: World, men: Map<Long, Man>): Camera? {
+        val body: Body = if (id == world.soldier.id) world.soldier else world.foe(id) ?: return null
+        val from = swing.toward(Math.toDegrees(body.heading) + if (body is Foe) 55 else 125)
+        return Camera.around(world.place(body.pos) + Vec3.UP * 0.95, from, height = 2.6, above = 10.0, lens = 30.0)
+    }
+
+    override fun mark(world: World, notes: List<Note>, camera: Camera, on: Graphics2D) {
+        val note = notes.find { it.foe.id == id } ?: return
+        on.text(note.toString().replace("  ", "   "), 8, HEIGHT - 12, Color.WHITE)
+    }
+}
+
+/** From high on one side, standing still, to show how the men move together. */
+class High(private val middle: Vec2, private val across: Double, private val from: Double) : View("high", 3) {
+    private val shots = mutableListOf<Event.Shot>()
+
+    override fun follow(world: World, men: Map<Long, Man>): Camera {
+        shots += world.events.filterIsInstance<Event.Shot>()
+        return Camera.around(world.place(middle), from, across * HEIGHT / WIDTH, above = 42.0, lens = 20.0)
+    }
+
+    override fun mark(world: World, notes: List<Note>, camera: Camera, on: Graphics2D) {
+        fun pixel(at: Vec2, up: Double = 0.0) = camera.pixel(world.place(at) + Vec3.UP * up, WIDTH, HEIGHT).let { (x, y) -> x.toInt() to y.toInt() }
+        fun line(from: Pair<Int, Int>, to: Pair<Int, Int>) = on.drawLine(from.first, from.second, to.first, to.second)
+        for (note in notes) if (!note.dead) {
+            on.color = colourOf(note).let { Color(it.red, it.green, it.blue, 150) }
+            note.believes?.let {
+                on.stroke = BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL, 0f, floatArrayOf(3f, 7f), 0f)
+                val (x, y) = pixel(it)
+                line(pixel(note.foe.pos), x to y)
+                on.stroke = BasicStroke(2f)
+                line(x - 6 to y - 6, x + 6 to y + 6)
+                line(x - 6 to y + 6, x + 6 to y - 6)
+            }
+            on.stroke = BasicStroke(1.5f)
+            note.spot?.let { pixel(it) }?.let { (x, y) -> on.drawRect(x - 5, y - 3, 10, 6) }
+        }
+        on.stroke = BasicStroke(2f)
+        on.color = Color(255, 240, 170)
+        for (shot in shots) line(pixel(shot.from, 1.3), pixel(shot.to, 1.0))
+        shots.clear()
+        val taken = mutableListOf<Rectangle>()
+        // From near to far, so that a label that has no room moves up and away from the men before it.
+        for (note in notes.sortedByDescending { pixel(it.foe.pos).second }) {
+            val act = note.warns?.let { "warns $it" } ?: note.does?.let { "$it!" } ?: if (note.foe.aims) "aims" else note.pose.lowercase()
+            val name = "${note.foe.id} ${note.name}"
+            val state = if (note.dead) "dead" else if (note.foe.surrendered) "gave up" else "${note.state}, $act"
+            val (x, y) = pixel(note.foe.pos, 2.0)
+            val wide = maxOf(on.fontMetrics.stringWidth(name), on.fontMetrics.stringWidth(state)) + 6
+            val room = Rectangle(x - wide / 2, y - 34, wide, 34)
+            while (taken.any(room::intersects)) room.y -= 4
+            taken += room
+            on.color = colourOf(note)
+            on.stroke = BasicStroke(1f)
+            on.drawLine(x, room.y + 34, x, y)
+            on.text(name, room.x + 3, room.y + 14, colourOf(note))
+            on.text(state, room.x + 3, room.y + 29, colourOf(note))
+        }
+        val (x, y) = pixel(world.soldier.pos, 2.0)
+        on.text("soldier", x - 22, y - 4, Color(150, 230, 150))
+        on.text("x  where a man believes the soldier is     []  the cover he has chosen     bright line  a shot", 8, HEIGHT - 12, Color.WHITE)
+    }
+
+    private fun colourOf(note: Note) = when {
+        note.dead -> Color(170, 170, 170)
+        note.state == "Routine" -> Color.WHITE
+        note.state == "Suspicious" || note.state == "Lost" -> Color(250, 220, 90)
+        note.state == "Alert" -> Color(255, 170, 70)
+        else -> Color(255, 120, 100)
+    }
+}

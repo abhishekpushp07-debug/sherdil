@@ -82,7 +82,7 @@ class RoofSightTest {
         walk(fire)
         val shooter = man(Vec2(84.0, 110.0))
         val rifle = Weapon.AK
-        val rules = Rules.BASE.with(Stage.FIRE) { if (it.tick % 60 == 0L) shootAt(it, shooter, rifle, it.soldier, 1.0, 1) }.withMission()
+        val rules = Rules.BASE.with(Stage.FIRE) { if (it.tick % 60 == 0L) shootAt(it, shooter, rifle, it.soldier, 1.0) }.withMission()
         var most = 0
         repeat(300) {
             rules.step(world, Input(take = ChowkiId.FIRE, holdFire = true))
