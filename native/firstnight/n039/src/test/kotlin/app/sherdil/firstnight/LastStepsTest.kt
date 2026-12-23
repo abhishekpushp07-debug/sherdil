@@ -4,6 +4,7 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.addToBag
 import app.sherdil.rules.carriedWeight
@@ -84,5 +85,34 @@ class LastStepsTest {
         assertEquals("chowki7_mark", night.step?.id)
         assertEquals(bag, soldier.bag.map { it.itemId to it.count }, "It has its own place")
         assertFalse(world.events.any { it is Event.PackRefused })
+    }
+
+    @Test
+    fun `Fire · from the room below nothing happens, and from the roof the night is won`() {
+        with(night) {
+            arrived = 0
+            pressure = 0
+            postHeld = true
+            radioHeld = true
+        }
+        world.soldier.pos = Vec2(81.8, 91.0)
+        walk(Vec2(81.8, 95.0))
+        walk(night.mark.at)
+        assertEquals(Floor.ROOM, night.floor)
+        assertNull(attempt.view().button)
+        hold(ChowkiId.FIRE, 200)
+        assertFalse(night.lit)
+        assertEquals(STAIR_FOOT, attempt.view().target)
+
+        world.soldier.pos = STAIR_FOOT
+        walk(Vec2(85.5, 98.0))
+        walk(night.mark.at)
+        assertEquals(Floor.ROOF, night.floor)
+        val button = attempt.view().button
+        assertEquals(ChowkiId.FIRE, button)
+        hold(button, 89)
+        assertEquals(Status.PLAYING, world.status)
+        hold(button, 1)
+        assertEquals(Status.WON, world.status)
     }
 }
