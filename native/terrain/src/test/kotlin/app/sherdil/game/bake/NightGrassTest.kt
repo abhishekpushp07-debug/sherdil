@@ -1,5 +1,10 @@
 package app.sherdil.game.bake
 
+import app.sherdil.firstnight.chowki7
+import app.sherdil.firstnight.withArmouryDoor
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.contains
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -17,7 +22,7 @@ class NightGrassTest {
             return t * t * (3 - 2 * t)
         }
         return 78.65 + 1.86 * blend(116, 130) + 1.43 * sin((z - 136) * .132) * blend(136, 146) -
-            18.15 * (1 - blend(94, 113))
+            .95 * (1 - blend(102, 115))
     }
 
     @Test fun winterGrassIsOneBoundedRepeatableBatchWithGroundedRootsAndClearTreads() {
@@ -27,7 +32,7 @@ class NightGrassTest {
         val vertices = data.int
         val indices = data.int
         val cards = vertices / 4
-        assertTrue(cards in 500..4000)
+        assertTrue(cards in 500..2400)
         assertEquals(4 * cards, vertices)
         assertEquals(6 * cards, indices)
         val gaps = BooleanArray(30)
@@ -35,8 +40,14 @@ class NightGrassTest {
         var right = 0
         var sheltered = 0
         var reeds = 0
+        val walls = chowki7().withArmouryDoor().scenario.cover.map { it.shape }.filterIsInstance<Shape.Box>()
+        val pockets = IntArray(3)
+        var crowns = 0
         repeat(cards) {
             var start = 0
+            var tipX = 0.0
+            var tipZ = 0.0
+            var tipHeight = 0.0
             repeat(4) { corner ->
                 val x = data.float.toDouble()
                 val y = data.float.toDouble()
@@ -50,9 +61,16 @@ class NightGrassTest {
                 else assertTrue(ground - y in 0.01..0.15)
                 assertTrue("Winding track", abs(x - trail(z)) > 1.25)
                 assertTrue("Armoury fork", hypot(x - x.coerceIn(54.0, 84.0), z - 90.55) > 1.25)
+                assertTrue("Alley", hypot(x - x.coerceIn(59.9, 77.7), z - 101.45) > 1.25)
+                assertTrue("Turn", hypot(x - 59.9, z - z.coerceIn(90.55, 101.45)) > 1.25)
+                val point = Vec2(x, z)
+                assertTrue("Clear of cover at $point", walls.none { point in it })
                 assertTrue("Player spawn", hypot(x - 80, z - 138) >= 1.2)
                 assertTrue("Camera", hypot(x - 83.35, z - 143.4) > 1.0)
                 if (corner == 0) {
+                    tipX = x
+                    tipZ = z
+                    tipHeight = y - ground
                     start = u
                     assertTrue(start == 0 || start == 32768)
                     if (start == 32768) reeds++
@@ -63,6 +81,13 @@ class NightGrassTest {
                     if (hypot(x - 78, z - 131) in 1.0..1.9) sheltered++
                     if (z >= 120 && z < 150 && abs(offset) < 3) gaps[z.toInt() - 120] = true
                 }
+                if (corner == 2 && tipX > x + .016 && tipZ > z) {
+                    assertTrue("Ankle-high sedge", tipHeight in 0.12..0.30)
+                    if (z in 115.8..117.3) {
+                        for (i in pockets.indices) if (x in 70.0 + 10.5 * i..77.0 + 10.5 * i) pockets[i]++
+                    }
+                    if (z in 118.5..123.4 && abs(x - trail(z)) < 5) crowns++
+                }
                 assertEquals(if (corner < 2) 0 else 65535, v)
                 assertEquals(if (corner % 2 == 0) start else minOf(65535, start + 32768), u)
             }
@@ -71,6 +96,8 @@ class NightGrassTest {
         assertTrue("Anchor boulder", sheltered > 12)
         assertTrue("Sparse taller seed heads", reeds in 10..cards / 4)
         assertTrue("Breaks in verge", gaps.any { !it })
+        assertTrue("Broken grass against all three sandbag walls", pockets.all { it >= 12 })
+        assertTrue("Low, windblown verge at the crest", crowns >= 30)
         repeat(cards) { card ->
             repeat(6) { assertEquals(card, (data.short.toInt() and 65535) / 4) }
         }

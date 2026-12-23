@@ -1,5 +1,8 @@
 package app.sherdil.game.bake
 
+import app.sherdil.firstnight.chowki7
+import app.sherdil.firstnight.withArmouryDoor
+import app.sherdil.rules.Shape
 import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
@@ -39,11 +42,28 @@ internal fun nightGrass(): List<Geometry> {
     cover.drift(26, 151.0, 211.0, 9.3)
     cover.drift(18, 92.0, 114.0, 4.2)
     cover.drift(32, 117.0, 163.0, 35.0)
+    // Broken pockets of wind-bent straw catch against the south face of each trench.
+    // The two approaches and the lip of the shelf remain visible through the gaps.
+    cover.patch(70.53, 116.06, .34, 15, bent = true)
+    cover.patch(74.32, 116.23, .63, 23, bent = true)
+    cover.patch(76.28, 116.13, .32, 12, bent = true)
+    cover.patch(80.96, 116.12, .38, 18, bent = true)
+    cover.patch(83.91, 116.42, .96, 23, bent = true)
+    cover.patch(84.57, 116.11, .27, 11, bent = true)
+    cover.patch(92.27, 116.32, .51, 20, bent = true)
+    cover.patch(97.59, 116.16, .36, 17, bent = true)
+    cover.patch(76.10, 119.23, .65, 23, bent = true)
+    cover.patch(76.85, 119.60, .21, 12, bent = true)
+    cover.patch(75.37, 122.50, .82, 13, bent = true)
+    cover.patch(82.48, 118.98, .48, 17, bent = true)
+    cover.patch(81.86, 120.08, .43, 17, bent = true)
+    cover.patch(82.21, 120.59, .23, 12, bent = true)
     return listOf(cover.mesh)
 }
 
 private class WinterBank {
     val mesh = Geometry(176)
+    private val obstacles = chowki7().withArmouryDoor().scenario.cover.map { it.shape }
 
     /** Matches the snowy footpath in valley.mat, including its detour to the armoury. */
     private fun route(z: Double): Double {
@@ -52,7 +72,7 @@ private class WinterBank {
             return t * t * (3.0 - 2.0 * t)
         }
         return 78.65 + 1.86 * blend(116.0, 130.0) +
-            1.43 * sin((z - 136.0) * .132) * blend(136.0, 146.0) - 18.15 * (1.0 - blend(94.0, 113.0))
+            1.43 * sin((z - 136.0) * .132) * blend(136.0, 146.0) - .95 * (1.0 - blend(102.0, 115.0))
     }
 
     fun drift(count: Int, low: Double, high: Double, width: Double) {
@@ -67,15 +87,24 @@ private class WinterBank {
 
     private fun open(x: Double, z: Double): Boolean {
         if (abs(x - route(z)) < 1.31 || hypot(x - x.coerceIn(54.0, 84.0), z - 90.55) < 1.34) return false
+        if (hypot(x - x.coerceIn(59.9, 77.7), z - 101.45) < 1.34 ||
+            hypot(x - 59.9, z - z.coerceIn(90.55, 101.45)) < 1.34) return false
         if (hypot(x - 80, z - 138) < 1.28 || hypot(x - 83.35, z - 143.4) < 1.16) return false
-        if (hypot(x - 78, z - 131) < .98) return false
         if (z in 123.4..125.6 && abs(x - route(z)) < 3.6) return false
         if (x in 48.5..59.5 && z in 91.0..101.0 || x in 80.0..88.5 && z in 92.0..100.0) return false
-        if (x in 51.5..76.5 && z in 102.7..104.5 || x in 69.5..98.5 && z in 114.6..116.3) return false
         return true
     }
 
-    fun patch(east: Double, south: Double, spread: Double, count: Int) {
+    // Check the swept rectangle from roots to tips. A diagonal card can cross a corner
+    // even when all four of its vertices are clear of the wall.
+    private fun clear(west: Double, north: Double, east: Double, south: Double) = obstacles.none {
+        when (it) {
+            is Shape.Box -> east >= it.x && west <= it.x + it.w && south >= it.y && north <= it.y + it.h
+            is Shape.Circle -> hypot(it.x - it.x.coerceIn(west, east), it.y - it.y.coerceIn(north, south)) <= it.r
+        }
+    }
+
+    fun patch(east: Double, south: Double, spread: Double, count: Int, bent: Boolean = false) {
         // A site seeds only its own growth, so moving a clump leaves the others unchanged.
         val random = Random((east * 100).toLong() * 73217L + (south * 100).toLong())
         val heading = PI * random.nextDouble()
@@ -90,8 +119,9 @@ private class WinterBank {
             val across = spread * radius * sin(angle) * .48
             val x = east + ux * along - uz * across
             val z = south + uz * along + ux * across
-            val reeds = random.nextDouble() < .087
-            val high = if (reeds) .32 + .22 * random.nextDouble()
+            val reeds = !bent && random.nextDouble() < .087
+            val high = if (bent) .13 + .15 * (1 - .55 * radius) * random.nextDouble()
+                else if (reeds) .32 + .22 * random.nextDouble()
                 else .072 + growth * (1.0 - .67 * radius) * (.54 + .46 * random.nextDouble())
             val buried = .023 + .057 * random.nextDouble()
             val half = (high + buried) * (if (reeds) .35 else .73 + .29 * random.nextDouble())
@@ -100,17 +130,22 @@ private class WinterBank {
             val x1 = x + cos(turn) * half
             val z0 = z - sin(turn) * half
             val z1 = z + sin(turn) * half
-            if (!open(x0, z0) || !open(x1, z1)) continue
+            val dx = if (bent) high * (.25 + dry * .25) else 0.0
+            val dz = .27 * dx
+            if (!open(x0, z0) || !open(x1, z1) ||
+                bent && (!open(x0 + dx, z0 + dz) || !open(x1 + dx, z1 + dz))) continue
+            if (!clear(minOf(x0, x1), minOf(z0, z1), maxOf(x0, x1) + dx, maxOf(z0, z1) + dz)) continue
             val light = .74 + .38 * random.nextDouble()
             // Russet tips turn the isolated stems into last year's dry seed heads.
-            val tip = if (reeds) straw(181.0, 129.0, 69.0, light)
+            val tip = if (bent) straw(164.0 + 42 * dry, 117.0 + 26 * dry, 61.0 + 16 * dry, light)
+                else if (reeds) straw(181.0, 129.0, 69.0, light)
                 else straw(84.0 + 71 * dry, 86.0 + 32 * dry, 48.0 + 19 * dry, light)
             val base = straw(36.0 + 17 * dry, 38.0 + 5 * dry, 28.0, light)
             val u = if (reeds) .5f else 0f
-            val y0 = ((142.5 - z0) / 6.0).coerceIn(0.0, 4.0)
-            val y1 = ((142.5 - z1) / 6.0).coerceIn(0.0, 4.0)
-            val a = mesh.vertex(x0.toFloat(), (y0 + high).toFloat(), z0.toFloat(), tip, u, 0f)
-            val b = mesh.vertex(x1.toFloat(), (y1 + high).toFloat(), z1.toFloat(), tip, u + .5f, 0f)
+            val y0 = nightLevel(z0)
+            val y1 = nightLevel(z1)
+            val a = mesh.vertex((x0 + dx).toFloat(), (y0 + high).toFloat(), (z0 + dz).toFloat(), tip, u, 0f)
+            val b = mesh.vertex((x1 + dx).toFloat(), (y1 + high).toFloat(), (z1 + dz).toFloat(), tip, u + .5f, 0f)
             val c = mesh.vertex(x0.toFloat(), (y0 - buried).toFloat(), z0.toFloat(), base, u, 1f)
             val d = mesh.vertex(x1.toFloat(), (y1 - buried).toFloat(), z1.toFloat(), base, u + .5f, 1f)
             mesh.face(a, c, b)
