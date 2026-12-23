@@ -4,9 +4,11 @@ hit chance = clamp(acc x range x stance x move x (1 - bloom) x target, 0.02, 0.9
 
 ## Target rule
 
-Automatic fire considers visible, living foes who have not surrendered. Each candidate must be within the gun's sight limit and have a positive hit chance. The sight limit controls selection only. Iron sights and red dots reach 80 m, 2× sights reach 140 m, 4× sights reach 220 m and 8× sights reach 320 m. The DMR and rocket launcher carry 2× sights. The sniper rifle carries a 4× sight.
+Automatic fire considers visible, living foes who have not surrendered. Each candidate must be within the gun's sight limit and have a positive hit chance. The sight limit never changes the hit chance, but he never picks a man beyond it by himself and never shoots at one. Iron sights and red dots reach 80 m, 2× sights reach 140 m, 4× sights reach 220 m and 8× sights reach 320 m. The DMR and rocket launcher carry 2× sights. The sniper rifle carries a 4× sight.
 
-Keep the current target while eligible. Switch if another foe aims at the soldier while the current target is not aiming. When choosing a new target, prefer aiming foes, then the nearest 5 m distance band. Within a band, prefer the larger target factor, then the lower foe ID. A foe at exactly 20 m starts the 20–25 m band.
+A foe the player taps while he is in view stays the target until he is dead, surrendered or hidden for 2 seconds, also through a reload or a sprint. While he is hidden the soldier faces the place where he last saw him. Beyond the sight limit he is watched and not shot.
+
+Keep the current target while eligible. A magazine reload or a sprint drops it, and the choice then starts again. Switch if another foe aims at the soldier while the current target is not aiming. When choosing a new target, prefer aiming foes, then the nearest 5 m distance band. Within a band, prefer the larger target factor, then the lower foe ID. A foe at exactly 20 m starts the 20–25 m band.
 
 ## Bloom
 

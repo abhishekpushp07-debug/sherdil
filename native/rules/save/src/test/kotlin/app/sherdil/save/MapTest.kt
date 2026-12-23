@@ -49,6 +49,8 @@ class MapTest {
         "Scenario.cover" to "every piece is in the record",
         "Scenario.items" to "every item is in the record",
         "Scenario.foes" to "every foe is in the record",
+        "Scenario.civilians" to "every civilian is in the record",
+        "Scenario.kit" to "what he wears is in the record",
     )
 
     @Test

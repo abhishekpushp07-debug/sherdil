@@ -3,7 +3,7 @@ package app.sherdil.save
 import app.sherdil.rules.Vec2
 import java.nio.ByteBuffer
 
-/** Reads what SaveWriter wrote. Anything impossible throws, and Records answers with a damaged record. */
+/** Reads what SaveWriter wrote. Anything impossible throws, and Records answers for it. */
 class SaveReader internal constructor(bytes: ByteArray) {
     private val from = ByteBuffer.wrap(bytes)
 

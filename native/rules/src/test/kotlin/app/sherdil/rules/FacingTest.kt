@@ -74,6 +74,49 @@ class FacingTest {
     }
 
     @Test
+    fun `Aim · he watches the place where a tapped man went out of sight`() {
+        val world = world().apply { foes += Foe(6, FoeKind.BANDOOKCHI, Vec2(30.0, 50.0), 100.0, Routine.Stand) }
+        val soldier = world.soldier
+        val man = world.foe(5)!!
+        fun toward(at: Vec2) = headingOf(at - soldier.pos)
+        val hold = Input(holdFire = true)
+        world.step(Input(tap = 5, holdFire = true))
+        man.pos = Vec2(50.0, 31.0)
+        assertEquals(toward(man.pos), world.step(hold), 1e-12, "In view he is followed")
+
+        val last = man.pos
+        val wall = world.addCover(CoverKind.BRICK_WALL, Shape.Box(40.0, 20.0, 1.0, 20.0))
+        repeat(30) { tick ->
+            man.pos = Vec2(50.0, 30.8 - tick * 0.2)
+            assertEquals(toward(last), world.step(hold), 1e-12, "Hidden for ${tick + 1} ticks")
+        }
+        repeat(15) {
+            val heading = world.step(Input(my = -0.5, holdFire = true))
+            assertEquals(toward(last), heading, 1e-12, "The same place, while he walks himself")
+        }
+        world.removeCover(wall)
+        assertEquals(toward(man.pos), world.step(hold), 1e-12, "Seen again, so his true place at once")
+
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(40.0, 20.0, 1.0, 20.0))
+        val again = man.pos
+        man.pos = Vec2(50.0, 28.0)
+        repeat(59) { assertEquals(toward(again), world.step(hold), 1e-12) }
+        assertEquals(5, soldier.aim.target)
+        assertEquals(toward(world.foe(6)!!.pos), world.step(hold), 1e-12, "The wait is over and he takes the man in view")
+        assertEquals(null, soldier.aim.tappedAt)
+    }
+
+    @Test
+    fun `Aim · a tap on another man forgets the place of the first`() {
+        val world = world().apply { foes += Foe(6, FoeKind.BANDOOKCHI, Vec2(30.0, 50.0), 100.0, Routine.Stand) }
+        world.step(Input(tap = 5, holdFire = true))
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(40.0, 20.0, 1.0, 20.0))
+        assertEquals(east, world.step(Input(holdFire = true)), 1e-12)
+        assertEquals(PI, world.step(Input(tap = 6, holdFire = true)), 1e-12)
+        assertEquals(Vec2(30.0, 50.0), world.soldier.aim.tappedAt)
+    }
+
+    @Test
     fun `Aim · a foe on the same spot turns nobody`() {
         val world = world(foe = Vec2(30.0, 30.0))
         world.soldier.heading = 1.0
