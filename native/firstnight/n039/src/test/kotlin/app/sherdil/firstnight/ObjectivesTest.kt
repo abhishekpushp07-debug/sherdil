@@ -19,6 +19,7 @@ import app.sherdil.rules.Stick
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.addToBag
 import app.sherdil.rules.contains
 import app.sherdil.rules.plus
 import com.google.gson.JsonParser
@@ -62,8 +63,10 @@ class ObjectivesTest {
         assertContains(problems(Step.Reach("reach", Vec2(-1.0, 50.0))), "Step reach is outside the map")
         assertContains(problems(Step.Collect("collect", Yard.RADIO, scout = 99)), "Nobody has the scout's id 99")
         assertContains(problems(Step.Plant("plant", emptyList(), 60)), "Step plant has no spots")
+        val defend = Yard.STEPS[2] as Step.Defend
+        assertContains(problems(defend.copy(fence = 99)), "Step defend has no fence 99")
         val nobody = listOf(Yard.PROBES[0].copy(men = emptyList()))
-        assertContains(problems(Step.Defend("defend", Yard.HUT, nobody, 210)), "Step defend has a group with no men")
+        assertContains(problems(defend.copy(probes = nobody)), "Step defend has a group with no men")
     }
 
     @Test
@@ -120,6 +123,12 @@ class ObjectivesTest {
         assertFalse(Night.of(near).radioHeld)
         near.play()
         assertEquals("mark", Night.of(near).step?.id)
+
+        val sliding = safe()
+        sliding.play(1, Input(take = 900))
+        sliding.play(5, take)
+        sliding.play()
+        assertEquals("collect", Night.of(sliding).step?.id, "The finger was already down for something else")
 
         val far = safe { soldier.pos = Vec2(22.01, 20.0) }
         far.play(5, take)
@@ -250,7 +259,7 @@ class ObjectivesTest {
     /** The minute has begun, he carries both devices and he stands at the first spot. */
     private fun preparing(change: World.(Night) -> Unit = {}) = Yard.world {
         it.arrived = 0
-        Kit.of(this).add(DEVICE, 2)
+        addToBag(soldier, DEVICE, 2)
         soldier.pos = Yard.SPOTS[0].at
         change(it)
     }
@@ -261,24 +270,24 @@ class ObjectivesTest {
     fun `Objectives · plant needs both spots`() {
         val world = preparing()
         world.play(59, place(0))
-        assertEquals(2, Kit.of(world)[DEVICE])
+        assertEquals(2, world.soldier.devices)
         world.play(1, place(0))
-        assertEquals(1, Kit.of(world)[DEVICE])
+        assertEquals(1, world.soldier.devices)
         assertEquals(listOf<Event>(NightEvent.DevicePlaced(1)), world.events)
         world.play(200, place(0))
-        assertEquals(1, Kit.of(world)[DEVICE], "A filled spot takes no second device")
+        assertEquals(1, world.soldier.devices, "A filled spot takes no second device")
         assertEquals("plant", Night.of(world).step?.id)
 
         world.soldier.pos = Yard.SPOTS[1].at
         world.play(60, place(1))
         assertEquals("defend", Night.of(world).step?.id)
         assertEquals(world.tick - 1, Night.of(world).pressure)
-        assertEquals(0, Kit.of(world)[DEVICE])
+        assertEquals(0, world.soldier.devices)
     }
 
     @Test
     fun `Objectives · a spot needs a device and a man within 2 m of it`() {
-        val empty = preparing { repeat(2) { Kit.of(this).use(DEVICE) } }
+        val empty = preparing { soldier.bag.clear() }
         empty.play(100, place(0))
         val far = preparing { soldier.pos += Vec2(-2.01, 0.0) }
         far.play(100, place(0))
@@ -309,7 +318,7 @@ class ObjectivesTest {
         }
         world.play(1741)
         world.play(60, place(0))
-        assertEquals(listOf<Event>(NightEvent.DevicePlaced(1), NightEvent.StepDone("plant")), world.events)
+        assertEquals(listOf<Event>(NightEvent.DevicePlaced(1), NightEvent.FlareUp, NightEvent.StepDone("plant")), world.events)
         assertEquals(1800, Night.of(world).pressure)
         assertTrue(Night.of(world).ready)
     }
@@ -329,11 +338,13 @@ class ObjectivesTest {
         val second = Foe(11, FoeKind.BHAARI, Vec2(41.0, 65.0), hp = 420.0, Routine.Stand)
         world.foes += second
         world.play(1, Input(holdFire = true))
-        assertContains(world.events, NightEvent.DeviceFired(1, listOf(10, 11)))
+        assertContains(world.events, NightEvent.DeviceFired(1))
         assertContains(world.events, Event.Noise(1, Yard.SPOTS[0].at, 150.0))
-        assertEquals(listOf(0.0, 220.0), world.foes.map { it.hp })
+        assertEquals(listOf(0.0, 330.0), world.foes.map { it.hp }, "Their jackets take a share")
+        val kill = world.events.filterIsInstance<Event.Kill>().single()
+        assertEquals(listOf(10L, world.soldier.id, null), listOf(kill.target, kill.who, kill.weapon))
         world.play(5, Input(holdFire = true))
-        assertEquals(220.0, second.hp, "It has only one charge")
+        assertEquals(330.0, second.hp, "It has only one charge")
         assertEquals(SpotState.SPENT, Night.of(world).spots[0])
     }
 
@@ -429,7 +440,7 @@ class ObjectivesTest {
     fun `Objectives · with a spot still open the clock waits at zero`() {
         val world = attacked {
             it.spotStates[0] = SpotState.EMPTY
-            Kit.of(this).add(DEVICE)
+            addToBag(soldier, DEVICE, 1)
         }
         world.play(6400, quiet)
         assertEquals("defend", Night.of(world).step?.id)
