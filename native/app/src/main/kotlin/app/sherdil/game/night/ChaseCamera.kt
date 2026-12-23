@@ -38,6 +38,7 @@ internal class ChaseCamera {
     private var cy = 0.0
     private var focal = 1.0
     private var landscape = false
+    private val posture = LowStancePose()
     var fov = 46.0
         private set
     val forwardX get() = sinYaw * cosPitch
@@ -73,6 +74,7 @@ internal class ChaseCamera {
 
     fun follow(world: World) {
         val soldier = world.soldier
+        posture.observe(world)
         foot = soldier.pos
         altitude = snowHeight(foot.y) + soldier.raised
         val yaw = Math.toRadians(yawDegrees)
@@ -100,18 +102,24 @@ internal class ChaseCamera {
         val u = max(0.0, 1.0 - distance)
         val room = u * u * (3.0 - 2.0 * u)
         val inside = Math.toRadians(7.0 - look)
-        val reach = yardReach + room * (4.25 * cos(inside) - yardReach)
-        val lift = yardLift + room * (4.25 * sin(inside) - yardLift)
+        // Follow the drop onto the elbows on the stance clock. Shorten the
+        // outside boom and lower its pivot without changing the look angle.
+        // Keep the interior clearance and the existing field of view.
+        val low = posture.prone
+        val pivot = .90 - .48 * low
+        val boom = 1.0 - .30 * low * (1.0 - room)
+        val reach = boom * (yardReach + room * (4.25 * cos(inside) - yardReach))
+        val lift = boom * (yardLift + room * (4.25 * sin(inside) - yardLift))
         eyeX = foot.x - sinYaw * reach
         eyeZ = foot.y + cosYaw * reach
         eye = Vec2(eyeX, eyeZ)
-        val desired = altitude + 0.90 + lift
+        val desired = altitude + pivot + lift
         val outside = hypot(eyeX - eyeX.coerceIn(0.0,world.size.w), eyeZ - eyeZ.coerceIn(0.0,world.size.h))
         // The first 7 m outside the perimeter stay level. Keep the longer yard boom clear
         // of the apron as the orbit passes beyond that band.
         val rim = max(0.0, outside - 6.0)
         eyeY = max(desired, snowHeight(eyeZ) + 0.75 + .55 * rim * rim)
-        val corrected = atan2(lift, reach) - atan2(eyeY - altitude - .90, reach)
+        val corrected = atan2(lift, reach) - atan2(eyeY - altitude - pivot, reach)
         val pitch = Math.toRadians(look) + corrected
         sinPitch = sin(pitch)
         cosPitch = cos(pitch)
