@@ -25,11 +25,11 @@ def sedge():
         return root+bow, 255-h
 
     for start in (0,128):
-        for i in range(68 if start == 0 else 36):
+        for i in range(46 if start == 0 else 32):
             x = uniform(21,107)
             reach = uniform(64,250) if start == 0 else uniform(50,113)
             height = reach * (1 - abs(x-64)/140)
-            blade(start, start+x, height, uniform(-18,22) + (x-64)*.46, uniform(.55,1.52), uniform(140,244))
+            blade(start, start+x, height, uniform(-18,22) + (x-64)*.46, uniform(.40,1.03), uniform(140,244))
     for x, h, dx in ((156,156,-9),(166,196,-5),(174,137,4),(186,222,12),(198,158,13),(212,187,18),(215,135,19)):
         top, y = blade(128, x, h, dx, .73, 214)
         for i in range(6):
