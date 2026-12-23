@@ -150,9 +150,15 @@ def bank_depth(target, bank, poses, joints, meshes, frame):
 
 
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
-           bank=False, rail=False, sights=False, tank_return=False):
+           bank=False, rail=False, sights=False, tank_return=False, low_trail=False):
     ascent = ascent or tank_return
-    route = bunker or ascent or armoury or bank or rail or sights
+    route = bunker or ascent or armoury or bank or rail or sights or low_trail
+    if low_trail:
+        if trace.name != "low-trail.bin":
+            raise ValueError("Expected the live climb from LowTrailTest")
+        limit = 330
+        crawl_pixels = []
+        obscured = []
     width, height = (vista or trench, 720) if (vista or trench) else (640, 360) if bank else (960, 540)
     if sights:
         if trace.name != "sights.bin":
@@ -321,15 +327,26 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 if 203 not in shown or abs(z - 104.8) > .09 or abs(x - (75. - frame * 22 / limit)) > .16:
                     raise ValueError(f"Left the bank at {frame}")
                 poses = []
-            if tank_return:
+            if tank_return or low_trail:
                 # Save solid scene depth before adding the soldier, his rifle and any other actors.
                 scene = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
             for i in range(people):
                 weapon = tape.read(read(tape, ">H")[0]).decode()
                 palette = np.frombuffer(tape.read(69 * 64), dtype=">f4")
                 pose = palette.astype("f4").tobytes()
-                if tank_return and i == 0:
+                if (tank_return or low_trail) and i == 0:
                     player = pose
+                if low_trail and i == 0:
+                    # The same HEAD joint and rest point used by LowSilhouetteTest.
+                    head = palette.reshape(69, 4, 4)[5].T @ [0., 1.555, .005, 1.]
+                    height_agl = head[1] - np.clip((142.5 - head[2]) / 6., 0., 4.)
+                    if 55 <= frame <= 124:
+                        if not .25 <= height_agl <= .50 or not 4.3 < np.hypot(x - ex, z - ez) < 5.1:
+                            raise ValueError(f"Lost prone pose or close camera at {frame}")
+                    if 150 <= frame <= 170 and not .8 <= height_agl <= 1.20:
+                        raise ValueError(f"Lost crouch at {frame}")
+                    if 188 <= frame <= 205 and not 1.3 <= height_agl <= 1.8:
+                        raise ValueError(f"Failed to stand at {frame}")
                 if bank:
                     poses.append(pose)
                 joints.write(pose)
@@ -361,16 +378,24 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                     raise ValueError(f"{name}: clipped or low contrast landmark")
                 continue
             pixels = target.read(components=3, alignment=1)
-            if tank_return:
+            if tank_return or low_trail:
                 # The encoded picture is already captured. Compare the isolated moving body
                 # against the scenery at this exact tick, including the return past the feet.
                 target.clear(depth=1)
                 joints.write(player)
                 equipment["soldier"].render()
                 unladen = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
-                equipment["ruck1"].render()
-                body = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
-                visible_pack.append(int(((body < unladen) & (body <= scene + .00015)).sum()))
+                body = unladen
+                if tank_return:
+                    equipment["ruck1"].render()
+                    body = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
+                    visible_pack.append(int(((body < unladen) & (body <= scene + .00015)).sum()))
+                if low_trail and 55 <= frame <= 124:
+                    rows, cols = np.nonzero(body.reshape(height, width) < 1.)
+                    if not len(rows) or min(rows.min(), height - 1 - rows.max(), cols.min(),
+                                            width - 1 - cols.max()) < 10:
+                        raise ValueError(f"Clipped crawling soldier at {frame}")
+                    crawl_pixels.append(int(((body < 1.) & (body <= scene + .00015)).sum()))
                 if (body < 1).sum() < 350:
                     raise ValueError(f"Lost the returning soldier at {frame}")
                 obscured.append(float(np.mean((body - scene)[body < 1] > .00015)))
@@ -410,6 +435,11 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         encoder.stdin.close()
         if encoder.wait():
             raise RuntimeError("Movie encoding failed")
+        if low_trail:
+            print(f"Crawling soldier visible over {min(crawl_pixels)} pixels or more, "
+                  f"peak terrain overlap {max(obscured):.2%} at {1+np.argmax(obscured)}")
+            if len(crawl_pixels) != 70 or min(crawl_pixels) < 2000 or max(obscured) > .05:
+                raise ValueError("The trail lost the player")
         if tank_return:
             count = sum(v >= 100 for v in visible_pack)
             print(f"Pack visible over 100 pixels on {count}/{len(visible_pack)} frames")
@@ -437,6 +467,8 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--frames", type=int, default=210)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--low-trail", action="store_true",
+                      help="Follow the first approach, crawl and return to standing in LowTrailTest")
     mode.add_argument("--bunker", action="store_true",
                       help="Replay all 420 frames from BunkerEntryTest, respecting the recorded visible set")
     mode.add_argument("--armoury", action="store_true",
@@ -455,4 +487,5 @@ if __name__ == "__main__":
                         help="Draw the four 720-unit NightVistaTest stills into the output directory")
     opts = parser.parse_args()
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
-           opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights, opts.tank_return)
+           opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights, opts.tank_return,
+           opts.low_trail)
