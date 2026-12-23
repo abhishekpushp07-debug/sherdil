@@ -41,10 +41,6 @@ class Grid private constructor(
     private val masonry = pieces.filter { it.id < 0 }
     private val newest = pieces.maxOfOrNull { it.id } ?: -1
 
-    /** Whether this change had to name every area again, which takes as long as many nodes of a search. */
-    internal var renamed = false
-        private set
-
     private constructor(size: Size, pieces: List<Piece>, cells: Int) : this(size, pieces, BooleanArray(cells), ByteArray(cells), IntArray(cells)) {
         for (cell in 0 until cells) open[cell] = onMap(centre(cell))
         for (cell in 0 until cells) exits[cell] = waysOut(cell, emptyList())
@@ -59,16 +55,22 @@ class Grid private constructor(
     /** A save brings only the pieces and the size. */
     internal constructor(pieces: List<Piece>, size: Size) : this(size, pieces, ceil(size.w).toInt() * ceil(size.h).toInt())
 
-    /** The grid after pieces came or went. Only the cells near them are worked out again, because a full build is too slow for one tick. */
-    internal fun changed(cover: List<Cover>): Grid {
+    /**
+     * The grid after pieces came or went. Only the cells near them are worked out again, because a full build is too slow for one tick.
+     * onRenamed hears when every area had to be named again, which takes as long as many nodes of a search.
+     */
+    internal fun changed(cover: List<Cover>, onRenamed: () -> Unit = {}): Grid {
         val old = pieces.associateBy { it.id }
         val now = masonry + cover.map { old[it.id] ?: Piece(it) }
         val kept = now.mapTo(hashSetOf()) { it.id }
         val changes = pieces.filter { it.id !in kept } + now.filter { it.id !in old }
-        return Grid(size, now, open.copyOf(), exits.copyOf(), areas.copyOf()).also { it.settle(changes, onlyGone = now.size + changes.size == pieces.size) }
+        return Grid(size, now, open.copyOf(), exits.copyOf(), areas.copyOf()).also {
+            if (it.settle(changes, onlyGone = now.size + changes.size == pieces.size)) onRenamed()
+        }
     }
 
-    private fun settle(changes: List<Piece>, onlyGone: Boolean = false) {
+    /** Answers whether it had to name every area again. */
+    private fun settle(changes: List<Piece>, onlyGone: Boolean = false): Boolean {
         for (change in changes) {
             val near = pieces.filter(change::isNear)
             eachCellNear(change) { cell ->
@@ -80,7 +82,9 @@ class Grid private constructor(
             val near = pieces.filter(change::isNear)
             eachCellNear(change) { exits[it] = waysOut(it, near) }
         }
-        if (!onlyGone || !changes.all(::joinsOneArea)) nameAreas()
+        if (onlyGone && changes.all(::joinsOneArea)) return false
+        nameAreas()
+        return true
     }
 
     /** A piece that goes usually opens ground beside one area only. Then the new cells take its name. */
@@ -96,7 +100,6 @@ class Grid private constructor(
     }
 
     private fun nameAreas() {
-        renamed = true
         areas.fill(0)
         val waiting = IntArray(cells)
         var area = 0
