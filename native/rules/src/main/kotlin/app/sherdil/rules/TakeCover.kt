@@ -310,10 +310,6 @@ internal fun blindFire(world: World, gun: Gun): Boolean {
     }
     // The gun asks for the same standing chance as ever. Only the rounds go wide.
     if (target == null || aimChance(world, risen, target, gun.weapon, gun.bloom, soldier.gait) < gun.weapon.fireAt) return false
-    if (civilianInLine(world, risen.pos, target.pos)) {
-        soldier.holding = Holding.CIVILIAN
-        return false
-    }
     fireOn(world, gun, risen, target, chance(target) * BLIND)
     return true
 }
