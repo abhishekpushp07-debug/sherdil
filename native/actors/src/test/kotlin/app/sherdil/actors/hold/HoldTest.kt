@@ -7,6 +7,7 @@ import app.sherdil.actors.hold.tools.SWEEP
 import app.sherdil.actors.hold.tools.stand
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Socket
+import app.sherdil.actors.rig.Solved
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.solve
 import app.sherdil.actors.rig.turnY
@@ -14,6 +15,9 @@ import app.sherdil.rules.Weapon
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+
+/** The farthest an elbow may go in a tick of a fast sweep. The turn of the body alone takes about 2 cm. */
+private const val ELBOW_LIMIT = 0.03
 
 class HoldTest {
     private val bearings = generateSequence(SWEEP.start) { it + 1 }.takeWhile { it <= SWEEP.endInclusive }
@@ -51,6 +55,45 @@ class HoldTest {
             assertTrue(missed.rightMm < 1.0, "$said $missed")
             assertTrue(missed.rightDegrees < 30, "$said $missed")
         }
+    }
+
+    @Test
+    fun `the support glove stays on the fore-end through every sweep`() {
+        everyAim { weapon, hold, said ->
+            val missed = Misses(weapon, hold)
+            assertTrue(missed.leftMm < 1.0, "$said $missed")
+            assertTrue(missed.leftDegrees < 27, "$said $missed")
+        }
+    }
+
+    @Test
+    fun `neither elbow flips or darts while he sweeps`() {
+        for (weapon in SHOULDERED) for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) {
+            var before: Pair<Vec3, Vec3>? = null
+            // Three degrees a tick is 90 a second.
+            for (bearing in bearings.filterIndexed { i, _ -> i % 3 == 0 }) {
+                val hold = shoulder(weapon, stand(crouch), crouch, pitch, bearing)
+                val said = "$weapon crouch $crouch at $pitch up, $bearing right"
+                val man = solve(hold.pose)
+                val left = man.elbow(Bone.UPPER_ARM_L, Bone.FOREARM_L, Bone.HAND_L)
+                val right = man.elbow(Bone.UPPER_ARM_R, Bone.FOREARM_R, Bone.HAND_R)
+                assertTrue((hold.gun.turn.inverse() * left).y < -0.02, "$said: the left elbow left the underside, $left")
+                assertTrue((hold.gun.turn.inverse() * right).x > 0.1, "$said: the right elbow came in, $right")
+                val now = man[Bone.FOREARM_L].at to man[Bone.FOREARM_R].at
+                before?.let { (l, r) ->
+                    val fastest = maxOf(gap(l, now.first), gap(r, now.second))
+                    assertTrue(fastest < ELBOW_LIMIT, "$said: an elbow went $fastest m in one tick")
+                }
+                before = now
+            }
+        }
+    }
+
+    /** From the straight line between shoulder and wrist to the elbow. It turns to zero on the way through a flip. */
+    private fun Solved.elbow(shoulder: Bone, elbow: Bone, wrist: Bone): Vec3 {
+        val line = (this[wrist].at - this[shoulder].at).unit()
+        val out = this[elbow].at - this[shoulder].at
+        return out - line * (out dot line)
     }
 
     private fun everyAim(check: (Weapon, Hold, String) -> Unit) {
