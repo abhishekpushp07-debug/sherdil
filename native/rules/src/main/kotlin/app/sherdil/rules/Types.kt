@@ -123,6 +123,9 @@ class Aim {
     var tapped: Long? = null
     var tappedHiddenTicks = 0
 
+    /** How long somebody he must spare has been in the line to his target. */
+    var coveredTicks = 0
+
     /** The foe he keeps facing while a new magazine goes in, when he has no target. */
     var watched: Long? = null
 
@@ -143,6 +146,7 @@ class Aim {
         it.settledGun = settledGun
         it.tapped = tapped
         it.tappedHiddenTicks = tappedHiddenTicks
+        it.coveredTicks = coveredTicks
         it.watched = watched
         it.seenAt = seenAt
     }
@@ -154,6 +158,7 @@ class Aim {
         addOptional(settledGun) { add(it) }
         addOptional(tapped) { add(it) }
         add(tappedHiddenTicks)
+        add(coveredTicks)
         addOptional(watched) { add(it) }
         addOptional(seenAt) { add(it) }
     }

@@ -92,7 +92,7 @@ private fun Soldier.requirePlayable(now: Long) {
     }
     val action = action
     require(action !is Action.Roll || action.heading.isFinite()) { "The roll has no heading" }
-    for (ticks in listOfNotNull(lockTicks, change?.ticksLeft, action?.ticksLeft, aim.settle, aim.tappedHiddenTicks)) requireTicks(ticks)
+    for (ticks in listOfNotNull(lockTicks, change?.ticksLeft, action?.ticksLeft, aim.settle, aim.tappedHiddenTicks, aim.coveredTicks)) requireTicks(ticks)
 }
 
 /** Guns and rounds have their own places. */
