@@ -1,5 +1,6 @@
 package app.sherdil.watch
 
+import app.sherdil.actors.walk.Contact
 import app.sherdil.ai.fight.Fighting
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Acted
@@ -13,6 +14,8 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.length
+import app.sherdil.rules.guard
 import kotlin.math.roundToInt
 
 /** How long a finished act stays on his label, so that an eye can catch it. */
@@ -68,11 +71,12 @@ private val State.place get() = when (this) {
     is State.Lost -> lastKnown
 }
 
-/** One line for each man and one for each thing that happened in the tick. */
-fun tickLog(world: World, notes: List<Note>) = buildString {
+/** One line for each man and one for each thing that happened in the tick. [landed] are the feet of the soldier that met the ground. */
+fun tickLog(world: World, notes: List<Note>, landed: List<Contact>) = buildString {
     val soldier = world.soldier
     appendLine("tick ${world.tick}  %.2f s".format(world.tick * DT))
-    appendLine("  soldier  at %.1f, %.1f  heading %.0f  ${soldier.stance}  ${soldier.gait}  health %.0f".format(soldier.pos.x, soldier.pos.y, Math.toDegrees(soldier.heading).mod(360.0), soldier.hp))
+    appendLine("  soldier  at %.1f, %.1f  heading %.0f  ${soldier.stance}  ${soldier.gait}  ${soldier.guard}  health %.0f  speed %.2f".format(soldier.pos.x, soldier.pos.y, Math.toDegrees(soldier.heading).mod(360.0), soldier.hp, soldier.velocity.length))
     for (note in notes) appendLine("  $note")
+    for (contact in landed) appendLine("  footfall ${contact.foot}  at %.2f, %.2f".format(contact.at.x, contact.at.z))
     for (event in world.events) if (event !is Event.Noise) appendLine("  > $event")
 }
