@@ -88,3 +88,19 @@ python3 -B app/checks/night_replay.py "$apk" app/build/reports/approach.bin /tmp
 The replay uses the Kotlin pose trace, the packaged geometry, local photos and the same shader expressions adapted to desktop GLSL. It draws the first approach only, with the initial equipment, before anything is collected or destroyed. It requires FFmpeg plus the host dependencies above. It excludes the HUD, phone timing and touch latency. For a device-rendered image use the emulator launch instructions above and add `--mission` to `chowki_emulator.py`. Inspect the PNG for both the playable soldier and the objective. Check the same process after the opening frames. A frame count alone cannot detect a missing character.
 
 The stock skinning shader failed to link on an ES 3.0 software driver limited to 256 vertex uniform vectors. The patrol now reads a four-texel-wide floating-point texture with one column-major matrix per joint. The final joint carries the selected firearm. Upload buffers return to the pool only when Filament releases them. The first render is prepared before the opening frame. At a higher display frequency an unchanged world and stationary camera reuse the prior frame.
+
+### Snow, depth and foot placement
+
+The standing soldier used to lose part of both shins at the exact terrace edge at spawn. The rules put one sample on a half-metre step. The visible incline crosses that step halfway between the two centres. Feeding the stepped grid to the gait solver produced a left heel clearance of −0.503 m at spawn. Moving the root afterwards could not fix the knee and ankle pose. At revision `27fe466e4` the animation samples the visible incline for both heels and toes before solving the hips. The observed world and combat recorder keep their original terrain.
+
+`BootGroundTest` checks the actual skin palette for the soldier and a sentry, including the spawn and three headings at and on both sides of all eight edges. All 146 standing poses keep every heel and toe within 35 mm of the visible surface. The moving check requires a stride higher than 5 cm and rejects penetration over 35 mm. `TrailTravelTest` checks an exposed piece of the baked verge against an actual boulder, then removes the blocker to test stale collision data.
+
+From the `native/` directory use a matching APK and the host environment above.
+
+```sh
+./gradlew --offline :terrain:test --tests '*TrailTravelTest' --tests '*TrailFragmentsTest'
+./gradlew --offline :app:testDebugUnitTest --tests '*BootGroundTest' --tests '*PatrolPoseTest'
+python3 -B app/checks/night_parallax.py "$apk" /tmp/pehli-side
+```
+
+At 640 × 360 the five-metre host sidestep of build `dce50973e` moved the foreground boulder 180.75 pixels and the mountain silhouette 6 pixels. Average absolute sky change stayed below 0.001 of one 8-bit channel value. The probe reads the sky, the ridge silhouette and the first approach rock from successive stages of the same depth buffer at one-metre intervals. A missing landmark, empty sky, clipped rock or stationary ridge fails the check. This measures depth in a controlled scene. It leaves regional character and realism for independent assessment.

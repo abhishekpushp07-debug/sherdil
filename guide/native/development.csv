@@ -30,12 +30,16 @@ N015.03,checked,993c1f742,Closed belt test checks buried edges and exclusion fro
 N015.04,partial,993c1f742,Split north summit has separate shoulders and crest detail,Review the notch on the integrated hill
 N015.05,partial,993c1f742,West pass visible in the rendered 3D approach,Check the two final climb routes
 N015.06,partial,96a177cb0,Colour tests and offscreen views distinguish woodland rock and snow,Confirm readability under neutral light at phone size
+N015.09,partial,f55e6cb66,night_parallax.py measured 180.75 pixels for the rock and 6 for the ridge during a five metre host sidestep with stable sky,Review the full motion on Android and verify distant layer bearings
 N015.10,partial,6ec4e9621,Offscreen bearings every 45 degrees plus 360 matched unsplit terrain pixel for pixel,Check continuous orbit in both directions in Android
 N015.11,partial,96a177cb0,Mesh normals and altitude drive snow retention and exposed rock,Review final ledges from close range
 N015.12,partial,02c9cbd99,Multi-scale rock and fracturing applied in map coordinates,Check overhead repeat at three adjacent patches
+N015.13,partial,67add0743,Oblique cliff bedding crosses the gully and fracture samples in the integrated mountain material,Review two close views at separate altitudes
 N015.14,partial,96a177cb0,Seeded scree placement tests and tread exclusion pass,Check slope mask and building access after integration
+N015.15,checked,6787a0bdc,TrailTravelTest crosses a rendered chip and checks the boulder stops movement and low sight and bullet rays until removed,Confirm other blocking rock variants at integration
 N015.16,partial,96a177cb0,Embedded rocks and directionally projected contact shadows pass host checks,Inspect low views behind blocking rocks
 N015.17,partial,993c1f742,Retention responds to elevation light and local slope,Check sheltered ledges against movement zones
+N015.18,partial,698d4f3c3,The trail mixes two scans of boot marks and snow with interrupted wheel grooves and contact shade on the angled approach,Inspect the crust from both light directions on the candidate
 N015.23,partial,da7e7c0f5,Filament generates mip chains on launch with near-field bias on oblique gravel and grass,Compare precomputed mip costs and check distant shimmer on device
 N015.24,partial,6ec4e9621,Eight sectors per range preserve all faces and cull at least one third of ridge vertices at eight tested headings,Measure live GPU cost before deciding on lower detail
 N015.25,partial,6ec4e9621,Rendered ridge geometry is isolated from the sampled walking surface,Verify future sight and collision queries
@@ -57,6 +61,7 @@ N028.08,partial,0f98d9655,NightPostsTest exercises every authored Chowki blocker
 N028.10,partial,39d9ecf64,NightApproachTest confirms the real motion and camera trace preserves the world fingerprint every sampled tick,Include a complete mission and every render layer in the replay
 N028.16,partial,39d9ecf64,Visible guards have independent FoeBody histories and share geometry by weapon,Inspect all six poses including surrender and death
 N028.18,partial,0f98d9655,NightLootTest covers 25 world pickups and filters the hidden cache and a taken item,Runtime drops and tier lighting still need integration
+N028.19,partial,8b8f71f96,NightBurstsTest and PatrolPoseTest check six tick expiry and muzzle attachment and suppressed shots and hidden guards,Inspect each effect against the Android camera and cover at combat speed
 N028.21,partial,39d9ecf64,Separate shared weapon and body meshes are loaded once and draw slots reused for the active patrol,Profile a 60-foe 200-item scene and resident memory
 N028.24,partial,979f77db5,ChaseCameraTest checks restored cover after rotating and independent armoury and signal roof visibility,Replace hard cutaway with a graded camera-only fade
 N028.25,checked,979f77db5,PatrolPoseTest repeats the moving pose and idle pose with exact float and world fingerprint equality,Confirm interpolation through checkpoints on final hardware
@@ -69,6 +74,8 @@ N029.22,partial,979f77db5,ChaseCameraTest removes the nearby armoury roof while 
 N029.25,partial,e876f55ba,NightSessionTest retains a hostile shot warning until the run ends and clears it on retry,Verify independent seen and heard contacts across all enemy types
 N029.26,partial,39d9ecf64,NightHud orders threat candidates by distance and ID and allocates up to six independent edge lanes,Exercise eight surrounding sources and tap selection on both layouts
 N032.01,partial,39d9ecf64,Health bar shows the 75 mark and a 100 point value on the actual Android mission surface,Verify all health fixtures against the layout anchors
+N032.03,checked,8b8f71f96,FieldReadoutTest covers a swap from 5.56 ball to 7.62 tracer with distinct reserves and removal of the held gun,Inspect labels on the narrowest panel
+N032.04,checked,8b8f71f96,FieldReadoutTest confirms steady at six of twenty and pulse at five including both phases and reload reset,Check blinking readability on phone
 N032.05,partial,e876f55ba,NightSessionTest confirms ducking then timed peeking and the overlay reads the resolved guard,Provide all stance icons and prone and roll transitions
 N032.10,partial,39d9ecf64,The first Android mission shows the armoury objective and 49 m opening distance,Review all five target changes including collection and roof placement
 N033.03,partial,d86eb65dd,AmmoPanelTest clears the stick and cover and soldier in ten widths from 720 to 1728,Test every action centre empty gap and gesture cancel in the actual view
