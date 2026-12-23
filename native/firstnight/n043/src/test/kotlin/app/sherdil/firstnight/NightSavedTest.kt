@@ -52,6 +52,7 @@ class NightSavedTest {
 
     /** The step collect has been saved, as it is on the tick the post is safe. */
     private fun atTheRadio(): Game {
+        phone.begin()
         val night = start.twin(RealEnemy().rules)
         RadioMessage(night.attempt)
         phone.save(phone.records.capture(night.world, ATTEMPT, step = 4, night.attempt.sitting))

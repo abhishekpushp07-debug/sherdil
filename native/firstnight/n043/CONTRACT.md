@@ -24,6 +24,13 @@ draw(attempt.world.props(), attempt.view().target)
 caption(message.phrase)                      // the speaker and the words, null is no caption
 if (message.phrase == null) stopVoice()
 ending.result?.let { show(it.counts()) }     // the result screen, asked for again and again like draw
+
+// once, when ending.result is first there, and never on the winning tick
+if (ending.result != null && won == null && attempt.slot != SaveSlot.PRACTICE) {
+    won = profiles.win(number, scenario.id, best) { izzatAfter(it, attempt.deeds) }    // when it throws, ask again
+    pay(won.pay)
+}
+won?.let { attempt.izzatLine(it.counted) }   // the line under the counts
 ```
 
 ## Rules
@@ -36,11 +43,14 @@ ending.result?.let { show(it.counts()) }     // the result screen, asked for aga
 - **`message.interrupt()`** when a call comes in, the headset is pulled out or the game goes to the background, and `message.resume()` once every reason is over: it does not count them. The message and the whole ending stand still, and the phrase that was cut is said again from its beginning.
 - **When the game opens during a call**, call `interrupt()` again. It is not saved.
 - **What he has heard is saved by itself**, in `attempt.sitting.notes`. So make the message before the first save: the night is saved on the very tick he takes the radio, and without the number a radio he carries already has said its message.
-- **Save when `StepSaves` says so**, with `attempt.sitting`: on the tick of the pickup, and after each retry. A game closed after that is back at the pickup, with the radio, and hears what that save does not know as heard.
-- **A won night cannot be saved.** `Records` refuses it. A game closed in the ending is back at the pickup too: he lights the fire again and gets the whole story, and nothing may be paid twice for it.
+- **Save when `StepSaves` says so**, with `attempt.sitting`: on the tick of the pickup, and after each retry. A game closed after that is back at the pickup, with the radio, and hears what that save does not know as heard. On the level Sherdil and in practice there is no save, so a closed game begins the night again.
+- **A won night cannot be saved.** `Records` refuses it. A game closed in the ending is back at the pickup too: he lights the fire again and hears whatever that save does not know as heard. That is the whole story, unless he had lost and tried again.
 - **`forgetFingers()`** after opening and after a retry, before the first tick. An old finger then neither takes the radio nor goes on lighting the fire: that hold begins at one. It changes nothing in what he hears.
 - **An `Attempt` that is won when its ending is made** lights the fire again and goes on with the first unheard phrase. A finished or skipped one shows the result at once, and so does one without the number.
-- **`attempt.izzatLine(counted)`** is one short line for under the counts, or null. `counted` is what the profile says about this attempt, and it must say the same again when the result is shown again.
+- **Call `ProfileStore.win` when `ending.result` is first there**, whether the ending ran out or he skipped it. From then on that night is not offered again, so a call on the winning tick would take the rest of the story from a game closed in the ending. `CheckpointStore` needs `profiles::open` for this. The host deletes no save itself: once `win` has answered the old save is not offered any more, and while `win` throws it must stay.
+- **Pay whatever `win` returns.** When it throws, ask again until it answers, and show no izzat line until then. A result that is opened again may ask again: it gets the same `counted` and is never paid twice.
+- **No call for practice, a loss or a night he leaves.** `ending.result` is null after a loss and while he plays, but a won night of practice has one, so look at `attempt.slot`.
+- **`attempt.izzatLine(won.counted)`** is one short line for under the counts after a later win of the mission, or null. A night whose `begin` failed also gets `counted = false`, so show no line for it: its izzat was not counted for another reason.
 - **`ending.skip()`** gives the result at once, during a call too. Before the win and after a loss it does nothing. The screen of a loss belongs to N044.
 - `ending.ticks` is the clock of the camera. It only goes forward, and it stands still during a call and after the result.
 
