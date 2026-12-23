@@ -240,6 +240,7 @@ private fun SaveWriter.action(action: Action) {
             text("roll")
             double(action.heading)
         }
+        is Action.Recover -> text("recover")
         is Action.Climb -> text("climb")
     }
     int(action.ticksLeft)
@@ -249,6 +250,7 @@ private fun SaveReader.action(): Action = when (val kind = text()) {
     "swap" -> Action.Swap(to = choice(Slot.entries), ticksLeft = int())
     "reload" -> Action.Reload(gun = long(), stage = choice(ReloadStage.entries), ticksLeft = int())
     "roll" -> Action.Roll(heading = double(), ticksLeft = int())
+    "recover" -> Action.Recover(ticksLeft = int())
     "climb" -> Action.Climb(ticksLeft = int())
     else -> throw IllegalArgumentException("No action is called $kind")
 }

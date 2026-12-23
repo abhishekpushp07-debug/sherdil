@@ -192,11 +192,17 @@ class RadioTest {
             field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 180.0, 100.0, FoeKind.SARDAR), man(5, 100.0, 250.0, FoeKind.SARDAR)),
             listOf(1, 2), listOf(5),
         )
-        trial.step(4)
+        fun play(ticks: Int) = repeat(ticks) {
+            trial.step()
+            for ((tick, radio) in trial.all<Radio>()) {
+                if (tick == trial.world.tick - 1) assertEquals(trial.world.foe(radio.sender)!!.pos, radio.at, "The call comes from where the sender stands")
+            }
+        }
+        play(4)
         trial.notices(2, 150.0, 90.0)
-        trial.step(20)
+        play(20)
         trial.notices(1, 160.0, 95.0)
-        trial.step(200)
+        play(200)
         val radios = trial.all<Radio>()
         assertEquals(
             listOf(4L to 2L, 64L to 2L, 64L to 1L, 124L to 1L),
@@ -204,7 +210,6 @@ class RadioTest {
         )
         assertEquals(listOf(4L, 4L, 24L, 24L), radios.map { it.second.contact.seen })
         assertEquals(listOf(150.0, 150.0, 160.0, 160.0), radios.map { it.second.contact.place.x })
-        assertEquals(listOf(180.0, 180.0, 100.0, 100.0), radios.map { it.second.at.x })
     }
 
     @Test

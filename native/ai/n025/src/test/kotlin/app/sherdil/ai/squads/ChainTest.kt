@@ -2,7 +2,6 @@ package app.sherdil.ai.squads
 
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
-import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Senses
@@ -36,8 +35,7 @@ import kotlin.test.assertTrue
 
 /** The real rules, senses, minds and squads. The tests place men on a map. One also puts a vague sound in a man's ears. */
 class ChainTest {
-    // Drop withMinds() here on the day withPressure() brings it, or every man thinks twice.
-    private val rules = Rules.BASE.withMinds().withSquads()
+    private val rules = Rules.BASE.withSquads()
 
     /** A high wall hides the soldier from everyone east of x = 60. The men face north. */
     private fun walled(id: String, vararg men: ScenarioFoe) = Scenario(
