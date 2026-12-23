@@ -10,7 +10,7 @@ material {
         { type : float, name : evening },
         { type : float2, name : boots },
         { type : sampler2d, name : grain },
-        { type : sampler2d, name : relief },
+        { type : sampler2d, name : patrolShade },
         { type : sampler2d, name : bough },
         { type : sampler2d, name : canopy },
         { type : sampler2d, name : trailLight },
@@ -40,7 +40,7 @@ fragment {
         bool night = materialParams.evening > 0.5;
         float layer = getColor().a;
         float opacity = 1.0;
-        float sun = max(0.0, dot(dir, normalize(vec3(-0.88, 0.36, -0.20))));
+        float sun = max(0.0, dot(dir, normalize(vec3(-0.88, 0.43, -0.20))));
         float sunset = pow(sun, 6.0);
         // Display-referred colours for the view with post-processing disabled.
         if (layer < 0.1) {
@@ -64,8 +64,8 @@ fragment {
             float strata = texture(materialParams_cliff, along).g - 0.34;
             highp vec2 crags = vec2(-angle * 4.77464829 + pos.y * 0.004, bed * 0.0125);
             crags += vec2(0.15, 0.20) * fold;
-            float ridge = texture(materialParams_relief, crags).r - 0.50;
-            float shale = texture(materialParams_relief, crags.yx * vec2(3.75,3.0)).r - 0.50;
+            float ridge = texture(materialParams_grain, crags).g - 0.50;
+            float shale = texture(materialParams_grain, crags.yx * vec2(3.75,3.0)).g - 0.50;
             float moraine = texture(materialParams_scree, (side + vec2(0.24,0.43) * pos.y) * 0.074).g - 0.30;
             float gully = variation((side + vec2(-0.27,0.43) * pos.y) * 0.032);
             float relief = 0.22 * moraine + 0.21 * strata + 0.39 * ridge + 0.17 * shale;
@@ -189,9 +189,18 @@ fragment {
                 float contact = texture(materialParams_trailLight, uv).r;
                 if (night) {
                     highp vec2 foot = xz - materialParams.boots;
-                    highp vec2 shadow = (foot - vec2(0.49,0.11)) * vec2(0.89,2.73);
-                    contact *= 0.63 + 0.37 * smoothstep(0.0,1.0,dot(shadow,shadow));
-                    contact *= 0.57 + 0.43 * smoothstep(0.0,0.24,dot(foot,foot));
+                    if (abs(foot.x) < 7.0 && abs(foot.y) < 3.2) {
+                        // Trace along the same solar bearing as the firs and the stone revetments.
+                        // PatrolShadow projects the animated joints into this light plane.
+                        highp float base = clamp((142.5 - materialParams.boots.y) / 6.0, 0.0, 4.0);
+                        highp vec3 local = vec3(foot.x, pos.y - base, foot.y);
+                        highp vec2 plane = vec2(dot(local, vec3(.419454,.902757,.095330)),
+                                                dot(foot, vec2(-.221621,.975133)));
+                        highp vec2 st = (vec2(46.0,56.0) + 32.0 * plane) / vec2(128.0,112.0);
+                        float silhouette = textureLod(materialParams_patrolShade, st, 0.0).r;
+                        contact *= 1.0 - .54 * silhouette;
+                        contact *= .72 + .28 * smoothstep(.0,.19,dot(foot,foot));
+                    }
                 }
                 col *= mix(vec3(0.71,0.78,0.92),vec3(1.0),contact) * (0.47 + 0.53 * contact);
                 col *= mix(vec3(0.79,0.87,1.1),vec3(1.085,1.025,0.919),shade) * (0.27 + 0.73 * shade);
@@ -238,7 +247,7 @@ fragment {
                 float granite = texture(materialParams_cliff, vec2(pos.x + pos.z * 0.46, pos.y) * 0.69).g - 0.30;
                 float stem = smoothstep(0.015, 0.107, col.g - col.b);
                 if (night) stem = max(stem, 0.62);
-                col = mix(col + crack * 0.72 + granite * 0.31 + 0.21 * (texture(materialParams_relief, fault * 0.71).r - 0.50), col, stem);
+                col = mix(col + crack * 0.72 + granite * 0.31 + 0.21 * (texture(materialParams_grain, fault * 0.71).g - 0.50), col, stem);
                 col *= 0.96 + 0.18 * variation(fault * 0.34);
                 if (night && pos.z >= 115.0 && pos.z <= 115.8 && pos.x >= 70.0 && pos.x <= 98.0) {
                     // Keep the horizontal folds while varying the coarse weave over the seams.
@@ -264,6 +273,17 @@ fragment {
                 highp vec2 d2 = pos.xz - vec2(84.0,91.5);
                 float lamp = 1.0 / (1.0 + 0.28 * min(dot(d1,d1), dot(d2,d2)));
                 col += lamp * vec3(0.50,0.26,0.06);
+                if (pos.z > 88.0 && pos.z < 101.0 && pos.x > 48.0 && pos.x < 89.0) {
+                    // The hood of each lintel light limits its throw to the jamb and snow below.
+                    highp vec2 delta = pos.xz - (pos.x < 68.0 ? vec2(54.3,91.8) : vec2(81.95,92.8));
+                    float pool = 1.0 - smoothstep(.03, 3.7, dot(delta,delta));
+                    col += vec3(.37,.185,.037) * pool * (1.0 - smoothstep(6.48,6.83,pos.y));
+                    if (layer > .76 && layer < .83) {
+                        vec3 paint = getColor().rgb;
+                        float glass = smoothstep(.31,.52,paint.r - paint.b) * smoothstep(.73,.98,paint.r);
+                        col = mix(col, paint * vec3(1.18,1.04,.89), glass);
+                    }
+                }
             }
         }
         material.baseColor = vec4(clamp(col, 0.0, 1.0), opacity);

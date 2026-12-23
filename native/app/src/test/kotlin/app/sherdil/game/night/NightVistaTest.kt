@@ -16,6 +16,7 @@ class NightVistaTest {
         val man = world.soldier
         assertTrue(world.visible.isEmpty())
         val pose = patrol.pose(man.id)
+        val shade = PatrolShadow()
         // Let each layout choose the first view. Subsequent bearings are deliberate thumb turns.
         val views = listOf(null, 307.0 to 4.8, 357.0 to 3.8, 282.0 to 4.8)
         for (width in listOf(1280,864)) {
@@ -35,6 +36,7 @@ class NightVistaTest {
                     for (v in doubleArrayOf(camera.eyeX, camera.eyeY, camera.eyeZ, camera.yawDegrees,
                         Math.toDegrees(asin(camera.forwardY)), man.pos.x, man.pos.y)) out.writeFloat(v.toFloat())
                     out.writeInt(1)
+                    out.write(shade.draw(world, pose))
                     out.writeUTF(requireNotNull(man.gun).weapon.id)
                     val bones = pose.matrices(world)
                     while (bones.hasRemaining()) out.writeFloat(bones.get())

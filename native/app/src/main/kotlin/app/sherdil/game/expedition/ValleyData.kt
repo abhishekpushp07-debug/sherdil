@@ -24,7 +24,22 @@ internal class PatrolAssets(
     val soldier: PatrolMesh, val sentry: PatrolMesh, val weapons: Map<Weapon, PatrolMesh>, val material: ByteBuffer,
 )
 
-internal class SurfaceTexture(val name: String, val width: Int, val height: Int, val pixels: ByteBuffer, val mono: Boolean)
+internal class SurfaceTexture(
+    val name: String, val width: Int, val height: Int, val pixels: ByteBuffer, val channels: Int,
+) {
+    init {
+        require(pixels.remaining() == width * height * channels)
+    }
+}
+
+/** Both repeat with the same mip filter. One RG8 sampler keeps their values independent. */
+internal fun grainRelief(grain: ByteArray, relief: ByteArray): SurfaceTexture {
+    require(grain.size == 256 * 256 && relief.size == grain.size)
+    val pixels = ByteBuffer.allocateDirect(grain.size * 2).order(ByteOrder.nativeOrder())
+    for (i in grain.indices) pixels.put(grain[i]).put(relief[i])
+    pixels.flip()
+    return SurfaceTexture("grain", 256, 256, pixels, 2)
+}
 
 internal class ValleyData(
     val floor: WalkSurface,
@@ -40,11 +55,10 @@ internal class ValleyData(
         private fun DataInputStream.packedInt() = Integer.reverseBytes(readInt())
 
         fun load(assets: AssetManager, mission: Boolean = false): ValleyData {
-            fun read(path: String) = assets.open("materials/$path").use { it.readBytes().direct() }
+            fun bytes(path: String) = assets.open("materials/$path").use { it.readBytes() }
+            fun read(path: String) = bytes(path).direct()
             val material = read("valley.filamat")
-            fun gray(name: String) = SurfaceTexture(name, 256, 256, read("$name.r8"), true).also {
-                require(it.pixels.remaining() == 256 * 256)
-            }
+            fun gray(name: String) = SurfaceTexture(name, 256, 256, read("$name.r8"), 1)
 
             // Decode off the UI thread. Keep the footpath sharp and downsample the broad surfaces.
             fun color(name: String, source: String, reduction: Int = 2): SurfaceTexture {
@@ -59,8 +73,7 @@ internal class ValleyData(
                     val bytes = ByteBuffer.allocateDirect(bitmap.byteCount).order(ByteOrder.nativeOrder())
                     bitmap.copyPixelsToBuffer(bytes)
                     bytes.flip()
-                    check(bytes.remaining() == bitmap.width * bitmap.height * 4)
-                    return SurfaceTexture(name, bitmap.width, bitmap.height, bytes, false)
+                    return SurfaceTexture(name, bitmap.width, bitmap.height, bytes, 4)
                 } finally {
                     bitmap.recycle()
                 }
@@ -86,9 +99,9 @@ internal class ValleyData(
                 val light = ByteArray(512 * 704).also(input::readFully)
                 val contact = ByteArray(768 * 1152).also(input::readFully)
                 val maps = listOf(
-                    gray("grain"), gray("relief"), gray("bough"), gray("spruce"), gray("sedge"),
-                    SurfaceTexture("canopy", 512, 704, light.direct(), true),
-                    SurfaceTexture("trailLight", 768, 1152, contact.direct(), true),
+                    grainRelief(bytes("grain.r8"), bytes("relief.r8")), gray("bough"), gray("spruce"), gray("sedge"),
+                    SurfaceTexture("canopy", 512, 704, light.direct(), 1),
+                    SurfaceTexture("trailLight", 768, 1152, contact.direct(), 1),
                     color("meadow", if (mission) "snow_03" else "grass_ground"), color("gravel", "rocky_trail", 1),
                     color("cliff", "cliff_side"), color("scree", "aerial_rocks_02")) +
                     if (mission) listOf(color("snowpack", "snow_01")) else emptyList()

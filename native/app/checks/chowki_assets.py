@@ -23,7 +23,7 @@ def audit(path):
             image = get(name + ".jpg")
             assert image.startswith(b"\xff\xd8") and image.endswith(b"\xff\xd9"), name
         material = get("valley.filamat")
-        for sampler in ("grain", "bough", "relief", "sedge", "spruce", "canopy", "trailLight",
+        for sampler in ("grain", "bough", "patrolShade", "sedge", "spruce", "canopy", "trailLight",
                         "meadow", "scree", "cliff", "gravel"):
             assert sampler.encode() + b"\0" in material, sampler
         stream = io.BytesIO(apk.read("assets/landscape/chowki7.bin"))

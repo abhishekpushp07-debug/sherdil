@@ -10,6 +10,7 @@ import android.view.Surface
 import app.sherdil.actors.rig.JOINTS
 import app.sherdil.game.night.ChaseCamera
 import app.sherdil.game.night.NightSession
+import app.sherdil.game.night.PatrolShadow
 import app.sherdil.rules.World
 import app.sherdil.rules.Weapon
 import com.google.android.filament.*
@@ -62,6 +63,9 @@ internal class ValleyRenderer(data: ValleyData) {
             if (data.mission != null) {
                 patrol = Patrol(data.mission, scene)
                 patrol!!.update(data.mission.start.session.world)
+            } else {
+                // The survey never samples the moving night shadow.
+                instance.setParameter("patrolShade", textures.first(), TextureSampler())
             }
         } catch (error: Throwable) {
             destroy()
@@ -83,13 +87,18 @@ internal class ValleyRenderer(data: ValleyData) {
 
     private fun upload(map: SurfaceTexture): Texture {
         val levels = Integer.SIZE - Integer.numberOfLeadingZeros(max(map.width, map.height))
+        val (storage, fmt) = when (map.channels) {
+            1 -> Texture.InternalFormat.R8 to Texture.Format.R
+            2 -> Texture.InternalFormat.RG8 to Texture.Format.RG
+            4 -> Texture.InternalFormat.RGBA8 to Texture.Format.RGBA
+            else -> error("Unsupported channel count for ${map.name}")
+        }
         val texture = Texture.Builder().width(map.width).height(map.height).levels(levels)
             .sampler(Texture.Sampler.SAMPLER_2D)
             .usage(Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE)
-            .format(if (map.mono) Texture.InternalFormat.R8 else Texture.InternalFormat.RGBA8)
+            .format(storage)
             .build(engine)
         own(texture, engine::destroyTexture)
-        val fmt = if (map.mono) Texture.Format.R else Texture.Format.RGBA
         texture.setImage(engine, 0, Texture.PixelBufferDescriptor(map.pixels, fmt, Texture.Type.UBYTE))
         texture.generateMipmaps(engine)
         return texture
@@ -159,6 +168,27 @@ internal class ValleyRenderer(data: ValleyData) {
         private val handler = Handler(Looper.getMainLooper())
         private val reusable = ArrayDeque<FloatBuffer>()
         private val palettes = ArrayList<Texture>()
+        private val shadow = PatrolShadow()
+        private val masks = ArrayDeque<ByteBuffer>()
+        private val shade = own(Texture.Builder().width(PatrolShadow.WIDTH).height(PatrolShadow.HEIGHT)
+            .levels(1).sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.R8)
+            .build(engine), engine::destroyTexture)
+
+        init {
+            landscape.setParameter("patrolShade", shade, TextureSampler(TextureSampler.MinFilter.LINEAR,
+                TextureSampler.MagFilter.LINEAR, TextureSampler.WrapMode.CLAMP_TO_EDGE))
+        }
+
+        private fun cast(world: World) {
+            val pixels = shadow.draw(world, start.pose(world.soldier.id))
+            val bytes = masks.removeFirstOrNull() ?: ByteBuffer.allocateDirect(pixels.size)
+            bytes.clear()
+            bytes.put(pixels)
+            bytes.flip()
+            shade.setImage(engine, 0, Texture.PixelBufferDescriptor(bytes, Texture.Format.R,
+                Texture.Type.UBYTE, 1, 0, 0, 0, handler, Runnable { masks.addLast(bytes) }))
+        }
+
         private val nearest = TextureSampler(TextureSampler.MinFilter.NEAREST,
             TextureSampler.MagFilter.NEAREST, TextureSampler.WrapMode.CLAMP_TO_EDGE)
         private val ours = Uniform(data.soldier)
@@ -223,6 +253,7 @@ internal class ValleyRenderer(data: ValleyData) {
                 upload(next, start.pose(id).matrices(world))
                 next++
             }
+            cast(world)
             submit(world.soldier.id, world.soldier.gun?.weapon)
             for (id in world.visible) {
                 val foe = world.foe(id) ?: continue

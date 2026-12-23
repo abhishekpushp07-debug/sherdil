@@ -37,7 +37,7 @@ fragment {
         highp vec3 at = getWorldPosition();
         highp vec3 face = normalize(cross(dFdx(at), dFdy(at)));
         highp vec3 ray = getWorldCameraPosition() - at;
-        float key = max(0.0, dot(face, normalize(vec3(-0.88, 0.36, -0.20))));
+        float key = max(0.0, dot(face, normalize(vec3(-0.88, 0.43, -0.20))));
         float rim = pow(1.0 - abs(dot(normalize(ray), face)), 3.0);
         vec3 light = vec3(0.82,0.91,1.04) + vec3(0.46,0.31,0.19) * key;
         vec3 cloth = getColor().rgb * light + vec3(0.12,0.15,0.18) * rim;

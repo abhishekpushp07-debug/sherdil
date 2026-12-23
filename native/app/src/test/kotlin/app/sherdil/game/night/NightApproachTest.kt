@@ -17,6 +17,7 @@ class NightApproachTest {
         val world = night.world
         val soldier = world.soldier
         val hero = PatrolPose(soldier.id, true)
+        val shade = PatrolShadow()
         val camera = ChaseCamera().apply { resize(960, 540) }
         val guards = world.foes.associate { it.id to PatrolPose(it.id, false) }
         val rounds = requireNotNull(soldier.gun).rounds
@@ -50,7 +51,7 @@ class NightApproachTest {
                 if (tick % 30 == 0) assertEquals(world.fingerprint(), twin.world.fingerprint())
                 if (tick > 210) continue
                 val phase = (tick / 156.0).coerceAtMost(1.0)
-                val heading = 328.0 + 33.0 * phase * phase * (3 - 2 * phase)
+                val heading = 335.0 + 26.0 * phase * phase * (3 - 2 * phase)
                 camera.turn(heading - camera.yawDegrees, 0.0)
                 camera.follow(world)
                 val before = world.fingerprint()
@@ -59,6 +60,7 @@ class NightApproachTest {
                 for (value in doubleArrayOf(camera.eyeX,camera.eyeY,camera.eyeZ,camera.yawDegrees,
                     Math.toDegrees(kotlin.math.asin(camera.forwardY)),soldier.pos.x,soldier.pos.y)) out.writeFloat(value.toFloat())
                 out.writeInt(visible.size + 1)
+                out.write(shade.draw(world, hero))
                 fun write(actor: PatrolPose, gun: String) {
                     out.writeUTF(gun)
                     val bones = actor.matrices(world)

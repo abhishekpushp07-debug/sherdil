@@ -106,6 +106,7 @@ def replay(apk, trace, output, limit, vista=None):
         for frame in range(1, limit + 1):
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
             assert tick == frame and 1 <= people <= 3
+            textures["patrolShade"].write(tape.read(128 * 112))
             eye = (ex, ey, ez)
             matrix = camera(eye, yaw, pitch, width / height)
             for program in (ground, actors):

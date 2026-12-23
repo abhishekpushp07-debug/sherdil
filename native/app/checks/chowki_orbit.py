@@ -53,7 +53,7 @@ def material(context):
         uniform float evening;
         uniform vec2 boots;
         uniform vec3 eye;
-        uniform sampler2D materialParams_grain, materialParams_relief, materialParams_trailLight,
+        uniform sampler2D materialParams_grain, materialParams_patrolShade, materialParams_trailLight,
             materialParams_spruce, materialParams_sedge, materialParams_meadow, materialParams_gravel,
             materialParams_snowpack, materialParams_scree, materialParams_cliff, materialParams_bough, materialParams_canopy;
     """ + body)
@@ -64,7 +64,10 @@ def upload(ctx, program, apk, stream, mission=False):
         return apk.read("assets/materials/" + name)
 
     textures = {}
-    for name in ("grain", "relief", "bough", "spruce", "sedge"):
+    grain = bytearray(256 * 256 * 2)
+    grain[::2], grain[1::2] = asset("grain.r8"), asset("relief.r8")
+    textures["grain"] = ctx.texture((256, 256), 2, bytes(grain))
+    for name in ("bough", "spruce", "sedge"):
         textures[name] = ctx.texture((256, 256), 1, asset(name + ".r8"))
     for name, w, h in (("canopy", 512, 704), ("trailLight", 768, 1152)):
         textures[name] = ctx.texture((w, h), 1, stream.read(w*h))
@@ -87,6 +90,15 @@ def upload(ctx, program, apk, stream, mission=False):
         program["materialParams_" + name].value = unit
         if not mission and name == "meadow":
             program["materialParams_snowpack"].value = unit
+    if mission:
+        unit = len(textures)
+        shade = textures["patrolShade"] = ctx.texture((128, 112), 1, bytes(128 * 112))
+        shade.repeat_x = shade.repeat_y = False
+        shade.filter = (gl.LINEAR, gl.LINEAR)
+        shade.use(unit)
+        program["materialParams_patrolShade"].value = unit
+    else:
+        program["materialParams_patrolShade"].value = 0
     return textures
 
 
@@ -107,7 +119,7 @@ def camera(eye, bearing, pitch, aspect, mission=True):
 def mip_bytes(texture):
     # Android uploads RGBA8 even for JPEG. This counts texels before driver padding.
     w, h = texture.size
-    channels = 1 if texture.components == 1 else 4
+    channels = 4 if texture.components == 3 else texture.components
     size = 0
     while True:
         size += w * h * channels
@@ -165,7 +177,7 @@ def orbit(path, directory, width, height, mission=False):
     directory.mkdir(exist_ok=True, parents=True)
     start = None
     visits = []
-    storage = sum(mip_bytes(texture) for texture in textures.values())
+    storage = sum(128 * 112 if name == "patrolShade" else mip_bytes(t) for name, t in textures.items())
     for turn in range(0, 361, 45):
         matrix = camera(eye, bearing+turn, pitch, width/height, mission=mission)
         program["m"].write(np.ascontiguousarray(matrix.T, dtype="f4").tobytes())
