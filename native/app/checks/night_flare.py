@@ -1,0 +1,110 @@
+"""N040.25. Compare the same world samples before, during and after the mission flare."""
+from argparse import ArgumentParser
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from chowki_orbit import camera, landscape
+
+WIDTH, HEIGHT = 960, 540
+# WesternSaddleTest 1/2, ArmouryPassageTest 191/255/345 and BunkerEntryTest 336.
+# Freeze these lenses and omit the moving soldier, shadow and HUD to compare the
+# gate, brass and shelter. FlarePoolTest checks the actual timing separately.
+VIEWS = {
+    "west": ((83.580605, 8.193075, 114.648514), 259., -7.924461),
+    "east": ((104.580635, 8.193104, 114.648354), 259., -7.924560),
+    "door": ((53.147812, 6.221587, 86.697327), 172.182617, -9.473684),
+    "inside": ((53.873989, 6.105194, 92.686798), 174., -9.473684),
+    "gable": ((57.597179, 6.105194, 94.344467), 234., -9.473684),
+    "signal": ((82.692993, 6.105194, 91.546158), 146.897507, -9.473684),
+}
+
+
+def inspect(name, matrix, depth, dusk, burn):
+    row, col = np.indices((HEIGHT, WIDTH))
+    clip = np.stack((2 * (col + .5) / WIDTH - 1, 1 - 2 * (row + .5) / HEIGHT,
+                     2 * depth - 1, np.ones_like(depth)), axis=2)
+    world = clip @ np.linalg.inv(matrix).T
+    x, y, z = np.moveaxis(world[:, :, :3] / world[:, :, 3:], -1, 0)
+    changed = np.any(burn != dusk, axis=2)
+    radius2 = (x - 35.) ** 2 + (z - 108.) ** 2
+    if np.any(changed & ((radius2 > 55.2 ** 2) | (y > 18.))):
+        raise ValueError(f"Flare leaked past the footprint or onto the range at {name}")
+    if name in ("inside", "gable"):
+        if changed.any():
+            raise ValueError(f"Flare lit {changed.sum()} sheltered pixels at {name}")
+        print(f"{name} ceiling, walls and floor unchanged")
+        return
+    before, after = (image @ [.2126, .7152, .0722] for image in (dusk, burn))
+    delta = after - before
+    if name in ("west", "east"):
+        gate = (abs(x - 5.7) < .19) & (abs(z - 118.) < 1.5) & (y > 4.02)
+        centre = (radius2 < 100.) & (abs(y - 4.) < .01)
+        if gate.sum() < 70 or centre.sum() < 1000:
+            raise ValueError(f"Lost the gate or flare centre at {name}")
+        glow = delta[gate].mean()
+        peak = delta[centre].mean()
+        print(f"{name} gate +{glow:.1f} centre +{peak:.1f}")
+        if not 18. < glow < peak < 50.:
+            raise ValueError(f"Missing or excessive light at {name}")
+    elif name == "door":
+        lever = (abs(x - 53.858) < .14) & (abs(y - 5.09) < .038) & (abs(z - 92.086) < .003)
+        plate = (abs(x - 53.755) < .09) & (abs(y - 5.09) < .16) & (abs(z - 92.107) < .004)
+        if lever.sum() < 90 or plate.sum() < 240:
+            raise ValueError("Missing lever or iron plate")
+        contrasts = [np.median(image[lever]) - np.median(image[plate]) for image in (before, after)]
+        print(f"Latch contrast dusk={contrasts[0]:.1f} flare={contrasts[1]:.1f}")
+        if min(contrasts) < 60 or delta[lever].mean() < 16:
+            raise ValueError("Unlit or indistinct brass against iron")
+    else:
+        room = (abs(x - 84.) < 2.68) & (abs(z - 96.) < 2.68) & (y < 6.98)
+        print(f"Signal room {room.sum()} samples")
+        if room.sum() < 1000 or np.any(changed & room):
+            raise ValueError("Signal shelter missing or lit")
+
+
+def check(apk, output):
+    ctx, target, program, maps, _, batches = landscape(apk, WIDTH, HEIGHT, mission=True)
+    if "flare" not in program:
+        raise ValueError("Missing flare parameter")
+    output.mkdir(exist_ok=True, parents=True)
+    program["evening"].value = 1.
+    program["boots"].value = program["deckBoots"].value = (-500., -500.)
+    for name, (eye, yaw, pitch) in VIEWS.items():
+        matrix = camera(eye, yaw, pitch, WIDTH / HEIGHT)
+        program["eye"].value = eye
+        program["m"].write(np.ascontiguousarray(matrix.T, dtype="f4").tobytes())
+
+        def render(level):
+            program["flare"].value = (35., 108., 1 / 55, level)
+            target.clear(1, 0, 1, 1, depth=1)
+            for _, mesh, _, _, _ in batches:
+                mesh.render()
+            raw = target.read(components=3, alignment=1)
+            depth = target.read(attachment=-1, components=1, dtype="f4")
+            return (np.frombuffer(raw, np.uint8).reshape(HEIGHT, WIDTH, 3)[::-1],
+                    np.frombuffer(depth, np.float32).reshape(HEIGHT, WIDTH)[::-1])
+
+        dusk, depth = render(0.)
+        burn, current = render(1.)
+        if not np.array_equal(depth, current):
+            raise ValueError(f"Changed geometry at {name}")
+        for condition, image in (("dusk", dusk), ("flare", burn)):
+            Image.fromarray(image).save(output / f"{name}-{condition}.png")
+        inspect(name, matrix, depth, dusk, burn)
+        if name == "west":
+            fading, _ = render(.5)
+            off, _ = render(0.)
+            difference = np.abs(fading.astype(float) - (dusk.astype(float) + burn) / 2)
+            if np.quantile(difference, .99) > 1 or not np.array_equal(off, dusk):
+                raise ValueError("Wrong fade or stale flare after burnout")
+    ctx.release()
+
+
+if __name__ == "__main__":
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("apk", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    check(args.apk, args.output)

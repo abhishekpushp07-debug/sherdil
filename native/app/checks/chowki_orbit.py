@@ -18,7 +18,7 @@ def material(context):
     adapters = {
         "highp ": "",
         "materialParams.evening": "evening", "materialParams.boots": "boots",
-        "materialParams.deckBoots": "deckBoots",
+        "materialParams.deckBoots": "deckBoots", "materialParams.flare": "flare",
         "void material(inout MaterialInputs material)": "void main()",
         "prepareMaterial(material);": "",
         "getUserWorldPosition()": "world",
@@ -53,6 +53,7 @@ def material(context):
         in vec4 tint;
         out vec4 pixel;
         uniform float evening;
+        uniform vec4 flare;
         uniform vec2 boots, deckBoots;
         uniform vec3 eye;
         uniform sampler2D materialParams_grain, materialParams_patrolShade, materialParams_trailLight,

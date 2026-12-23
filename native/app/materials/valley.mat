@@ -8,6 +8,7 @@ material {
     flipUV : false,
     parameters : [
         { type : float, name : evening },
+        { type : float4, name : flare, precision : high },
         { type : float2, name : boots },
         { type : float2, name : deckBoots },
         { type : sampler2d, name : grain },
@@ -542,6 +543,19 @@ fragment {
                 }
                 // Do not add the bulb's colour back onto the iron cage or the plinth.
                 float casting = building && getUV0().x > .75 && getUV0().x < .85 ? .19 : 1.0;
+                // Exclude distant treetops and the two sheltered rooms. Only
+                // the upper side of the folded metal roof faces the flare.
+                if (materialParams.flare.w > .0 && layer < .87) {
+                    highp vec2 delta = (pos.xz - materialParams.flare.xy) * materialParams.flare.z;
+                    float pool = (1.0 - smoothstep(.035, 1., dot(delta, delta))) * materialParams.flare.w;
+                    highp vec2 room = pos.xz - vec2(54.0,96.0);
+                    float edge = max(abs(room.x) - .5, abs(room.y));
+                    bool underRoof = pos.y < 7.0 ?
+                        (edge < 3.71 || max(abs(pos.x - 84.0), abs(room.y)) < 2.71) :
+                        (edge < 4.08 && (pos.y < 9.95 - .68 * abs(room.y) ||
+                            ray.y + .68 * sign(room.y) * ray.z > .0));
+                    if (!underRoof) col += pool * vec3(.70,.68,.59) * col * max(vec3(.0), 1.0 - col);
+                }
                 col += lamp * casting * vec3(0.50,0.26,0.06);
                 if (pos.z > 88.0 && pos.z < 101.0 && pos.x > 48.0 && pos.x < 89.0) {
                     // The roof slab and its folded seams receive the player's

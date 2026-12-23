@@ -37,6 +37,7 @@ internal class ValleyRenderer(data: ValleyData) {
     private val camera: Camera
     private val floor = data.floor
     private val landscape: MaterialInstance
+    private val flare: FlarePool
     private class Piece(val id: Long, val instance: Int, var shown: Boolean = true)
     private val pieces = mutableListOf<Piece>()
     private var doorTransform = 0
@@ -60,6 +61,9 @@ internal class ValleyRenderer(data: ValleyData) {
             val textures = data.maps.map(::upload)
             val instance = own(material.createInstance(), engine::destroyMaterialInstance)
             landscape = instance
+            flare = FlarePool { x, z, inverseRadius, strength ->
+                instance.setParameter("flare", x, z, inverseRadius, strength)
+            }
             instance.setParameter("evening", if (data.mission != null) 1f else 0f)
             instance.setParameter("boots", -500f, -500f)
             instance.setParameter("deckBoots", -500f, -500f)
@@ -292,6 +296,7 @@ internal class ValleyRenderer(data: ValleyData) {
         val chain = output ?: return false
         if (!renderer.beginFrame(chain, frameTime)) return false
         val world = session.world
+        flare.update(session.view)
         chase.follow(world)
         camera.lookAt(chase.eyeX, chase.eyeY, chase.eyeZ, chase.eyeX + chase.forwardX,
             chase.eyeY + chase.forwardY, chase.eyeZ + chase.forwardZ, 0.0, 1.0, 0.0)
