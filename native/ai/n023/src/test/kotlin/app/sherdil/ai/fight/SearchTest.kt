@@ -7,6 +7,9 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.plus
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Stage
+import app.sherdil.ai.minds.Walk
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -130,7 +133,7 @@ class SearchTest {
     }
 
     @Test
-    fun `Nav · a far man keeps only his way, and his search waits for the fighters`() {
+    fun `Nav · a far foe keeps only his way`() {
         val world = largeMap(foes = 2)
         val (far, near) = world.foes
         val fighting = searching(world)
@@ -144,9 +147,38 @@ class SearchTest {
             fight.step(world, Input())
         }
         repeat(60) { fight.step(world, Input()) }
+        assertNotNull(fighting.pathOf(far))
         assertFalse(fighting[far].holds)
         assertNotNull(fighting.pathOf(near))
-        assertNotNull(fighting.pathOf(far))
+    }
+
+    @Test
+    fun `Nav · a far foe on his round walks past a wall between two of its points`() {
+        val world = map(60.0, 60.0, CoverKind.BRICK_WALL to Shape.Box(14.0, 41.0, 12.0, 0.6))
+        val foe = world.bandookchi(20.0, 38.0)
+        val points = listOf(Vec2(20.0, 44.0), Vec2(20.0, 38.0))
+        var reached = 0
+        // Someone else walks the far ones, five times a second.
+        val rules = Rules.EMPTY.withFighting().with(Stage.AI) {
+            Senses.of(it)[foe].far = true
+            if (it.tick % 6 == 0L && followPath(it, foe, points[reached % 2], 6 * 1.8) == Walk.ARRIVED) reached++
+        }
+        repeat(1800) { rules.step(world, Input()) }
+        assertTrue(reached >= 3, "He reached $reached points in a minute")
+    }
+
+    @Test
+    fun `Nav · men who fight get their way before those who stroll`() {
+        fun ticks(fights: Boolean): Int {
+            val world = largeMap(foes = 40)
+            val fighting = searching(world)
+            for (foe in world.foes) fighting.ask(foe, corner)
+            val last = world.foes.last(fighting::waits)
+            if (fights) fighting[last].plan = Plan(Step.RUN, ready = 0)
+            return generateSequence { fighting.search(world) }.takeWhile { fighting.waits(last) }.count() + 1
+        }
+        val (fighter, stroller) = ticks(fights = true) to ticks(fights = false)
+        assertTrue(fighter * 5 < stroller, "$fighter ticks against $stroller")
     }
 
     @Test
