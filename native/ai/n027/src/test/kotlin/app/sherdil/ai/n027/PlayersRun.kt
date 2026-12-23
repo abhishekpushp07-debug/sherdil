@@ -22,6 +22,7 @@ import app.sherdil.rules.Options
 import app.sherdil.rules.Pilot
 import app.sherdil.rules.Player
 import app.sherdil.rules.Routine
+import app.sherdil.rules.Rng
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
@@ -106,7 +107,7 @@ internal fun sitter(rest: Int = TICKS_PER_SECOND * 3 / 2, place: Vec2 = GOOD_COV
 }
 
 /**
- * A. He presses the cover button a quarter of a second after every warning and stays down until a second after the shot
+ * A. He presses the cover button after every warning, each time after 0.35 to 0.7 s like a person, and stays down until a second after the shot
  * was due. Otherwise he fights from cover: he takes a new place when someone stands beside his front, goes looking when he
  * has seen nobody for ten seconds, and runs out of the circle of a grenade.
  */
@@ -115,7 +116,11 @@ internal class Ducker(
     private val weighs: Boolean = false,
     /** Added after the first results: he never leaves the first sandbags, so only the ducking differs from the sitter. */
     private val stays: Boolean = false,
+    /** He heeds only the warnings of men he sees, and not those behind a wall or while he is down himself. */
+    private val sees: Boolean = false,
+    seed: Long = 1,
 ) : Pilot {
+    private val rng = Rng(seed)
     private var presses = listOf<LongRange>()
     private var place: Vec2? = GOOD_COVER
     private var beside = 0
@@ -126,8 +131,8 @@ internal class Ducker(
     private val run = careful(::fight)
 
     override fun invoke(world: World): Input {
-        for (event in world.events) if (event is Tell) {
-            presses = presses + listOf(world.tick - 1 + REACT..world.tick - 1 + (event.seconds * TICKS_PER_SECOND).roundToInt() + TICKS_PER_SECOND)
+        for (event in world.events) if (event is Tell && (!sees || event.who in world.visible)) {
+            presses = presses + listOf(world.tick - 1 + (rng.between(0.35, 0.7) * TICKS_PER_SECOND).roundToInt()..world.tick - 1 + (event.seconds * TICKS_PER_SECOND).roundToInt() + TICKS_PER_SECOND)
         }
         presses = presses.filter { it.last >= world.tick }
         val foes = seen(world)
@@ -189,8 +194,6 @@ internal class Ducker(
     }
 
     private companion object {
-        /** A quarter of a second, in whole ticks. */
-        const val REACT = 7
         const val ROOM = 0.5
 
         /** The circle of a grenade as the screen draws it, in metres. */

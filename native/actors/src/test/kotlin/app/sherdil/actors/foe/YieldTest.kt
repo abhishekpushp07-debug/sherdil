@@ -3,6 +3,8 @@ package app.sherdil.actors.foe
 import app.sherdil.actors.rig.*
 import app.sherdil.actors.walk.Walker
 import app.sherdil.rules.Cause
+import app.sherdil.rules.Cover
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -10,6 +12,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stage
@@ -22,6 +25,7 @@ import app.sherdil.rules.ZoneTerrain
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.forward
 import app.sherdil.rules.plus
+import app.sherdil.rules.row
 import app.sherdil.rules.times
 import kotlin.math.PI
 import kotlin.math.hypot
@@ -39,10 +43,10 @@ class YieldTest {
     }
 
     /** One man in the real world, two pictures a tick. The rules do not play, so the test does what they would do. */
-    private class Man(val middle: Middle, val kind: FoeKind = FoeKind.BANDOOKCHI, seed: Long = 0, val id: Long = 1) {
+    private class Man(val middle: Middle, val kind: FoeKind = FoeKind.BANDOOKCHI, seed: Long = 0, val id: Long = 1, cover: List<Cover> = emptyList()) {
         val world = World(
             seed = 5, size = Size(60.0, 60.0), soldier = Soldier(0, Vec2(30.0, 50.0), 100.0), nextId = 10,
-            foes = listOf(Foe(id, kind, Vec2(30.0, 30.0), 100.0, Routine.Stand).also { it.heading = PI; it.stance = middle.stance }),
+            foes = listOf(Foe(id, kind, Vec2(30.0, 30.0), 100.0, Routine.Stand).also { it.heading = PI; it.stance = middle.stance }), cover = cover,
         )
         val foe = world.foes[0]
         val body = FoeBody(id, seed)
@@ -90,7 +94,7 @@ class YieldTest {
         }
 
         fun surrender(ticks: Int = 45) = play(ticks) { if (it == 0) giveUp() }
-        fun tie(ticks: Int = 60) = play(ticks) { if (it == 0) { tied = true; world.foes -= foe } }
+        fun tie(ticks: Int = 100) = play(ticks) { if (it == 0) { tied = true; world.foes -= foe } }
         fun takeArms(ticks: Int = 30) = play(ticks) { if (it == 0) { foe.surrendered = false; world.items.clear() } }
         val last get() = take.last()
     }
@@ -145,7 +149,7 @@ class YieldTest {
             assertTrue(seen.gunInMan().value < 10, "$kind ${seen.gunInMan()}")
             assertTrue(seen.sunk().value < 15, "$kind ${seen.sunk()}")
             man.tie()
-            assertTrue(Measure(man.take).gunInMan().value < 10, "$kind when he kneels, ${Measure(man.take).gunInMan()}")
+            assertTrue(Measure(man.take).gunInMan().value < 10, "$kind when he sits, ${Measure(man.take).gunInMan()}")
             assertEquals(gun.frame, man.last.gun!!.frame)
             man.play(1) { man.world.items.clear() }
             assertNull(man.last.gun)
@@ -153,20 +157,33 @@ class YieldTest {
     }
 
     @Test
-    fun `Yield · a tied man kneels with his hands together behind him and only breathes`() {
-        val man = Man(Middle.WATCHING).also { it.start(); it.surrender(); it.tie(60) }
-        val end = man.last
-        val front = end.placement.frame.turn * Vec3.FORWARD
-        val hands = Side.entries.map { end.joint(hand(it)) }
-        assertTrue((hands[0] - hands[1]).length < 0.2, "$hands")
-        for (hand in hands) assertTrue((hand - end.joint(Bone.SPINE)) dot front < -0.08, "$hand")
-        for (side in Side.entries) assertEquals(0.078, end.joint(shin(side)).y, 0.02, "His $side knee is on the ground")
-        assertTrue(end.joint(Bone.PELVIS).y in 0.3..0.55)
-        val rest = man.play(200).take.takeLast(400)
-        assertTrue(Measure(rest).slide().value < 5, "${Measure(rest).slide()}")
-        val chest = rest.map { it.joint(Bone.NECK) }
-        val far = chest.maxOf { (it - chest[0]).length }
-        assertTrue(far in 0.001..0.03, "He moves by $far m")
+    fun `Yield · a tied man sits upright with his hands together behind him, no higher than the rules make him`() {
+        for (seed in 0L..5L) {
+            val man = Man(Middle.WATCHING, seed = seed).also { it.start(); it.surrender(); it.tie() }
+            val end = man.last
+            val front = end.placement.frame.turn * Vec3.FORWARD
+            val hands = Side.entries.map { end.joint(hand(it)) }
+            assertTrue((hands[0] - hands[1]).length < 0.2, "$hands")
+            for (hand in hands) assertTrue((hand - end.joint(Bone.SPINE)) dot front < -0.08, "$hand")
+            assertTrue(end.joint(Bone.PELVIS).y in 0.12..0.2)
+            val knees = Side.entries.map { end.joint(shin(it)).y }
+            assertTrue(knees.min() < 0.27, "One leg lies, $knees")
+            assertTrue(knees.max() > 0.35, "and one is up, $knees")
+            val spine = (end.joint(Bone.NECK) - end.joint(Bone.PELVIS)).unit()
+            assertTrue(spine.y > 0.96, "His back is upright, $spine")
+            val rest = man.play(400).take.takeLast(800)
+            for (moment in rest) {
+                val head = solve(moment.pose, moment.placement)[Bone.HEAD]
+                assertTrue((head * Vec3(0.0, 0.08, -0.09)).y < Stance.CROUCH.row.eyes, "His eyes are at most as high as those of a crouched man")
+                val nod = Math.toDegrees(StrictMath.asin((head.turn * Vec3.FORWARD).y))
+                assertTrue(nod in -20.0..5.0, "His head is not bowed, $nod")
+            }
+            assertTrue(Measure(rest).slide().value < 5, "${Measure(rest).slide()}")
+            val far = rest.maxOf { (it.joint(Bone.NECK) - rest[0].joint(Bone.NECK)).length }
+            assertTrue(far in 0.005..0.06, "He moves by $far m")
+            val looks = rest.map { (solve(it.pose, it.placement)[Bone.HEAD].turn * Vec3.FORWARD) dot (it.placement.frame.turn * Vec3.RIGHT) }
+            assertTrue(looks.max() - looks.min() > 0.3, "He looks round")
+        }
     }
 
     @Test
@@ -194,15 +211,67 @@ class YieldTest {
     }
 
     @Test
+    fun `Yield · when he dies beside his gun he does not come to lie on it`() {
+        for (kind in listOf(FoeKind.BANDOOKCHI, FoeKind.DHAAVA, FoeKind.PEHREDAR)) for (seed in 0L..7L) for (tick in listOf(20, 60)) {
+            val man = Man(Middle.AIMING, kind, seed).also { it.start(); it.surrender(tick); it.play(50) { _ -> it.foe.hp = 0.0 } }
+            val seen = Measure(man.take.takeLast(3))
+            assertTrue(seen.gunInMan().value < 10, "$kind $seed $tick ${seen.gunInMan()}")
+        }
+    }
+
+    @Test
+    fun `Yield · if he dies while he takes up arms the gun falls back to the ground`() {
+        for (tick in listOf(1, 4, 9, 14, 17, 20)) for (seed in 0L..2L) {
+            val man = Man(Middle.WATCHING, seed = seed).also { it.start(); it.surrender(60); it.take.clear(); it.play(2); it.takeArms(tick) }
+            val last = man.last
+            val at = man.take.size
+            man.play(50) { man.foe.hp = 0.0 }
+            assertTrue((man.take[at].gun!!.frame.at - last.gun!!.frame.at).length < 0.12, "$tick $seed")
+            for (bone in Bone.entries) assertTrue((man.take[at].joint(bone) - last.joint(bone)).length < 0.06, "$tick $bone")
+            val seen = Measure(man.take)
+            assertTrue(seen.pastLimits().value < 1 && seen.sunk().value < 15, "$tick $seed ${seen.pastLimits()} ${seen.sunk()}")
+            assertTrue(man.last.gun!!.frame.at.y < 0.1 && seen.gunTilt()!! < 25, "$tick $seed ${man.last.gun!!.frame.at} ${seen.gunTilt()}")
+            assertTrue(seen.gunInMan().value < 10, "$tick $seed ${seen.gunInMan()}")
+        }
+    }
+
+    @Test
+    fun `Yield · with cover beside him the gun and he himself stay out of it`() {
+        val walls = mapOf(
+            "right" to Shape.Box(29.3, 28.0, 0.35, 4.0), "left" to Shape.Box(30.35, 28.0, 0.35, 4.0),
+            "behind" to Shape.Box(28.0, 29.3, 4.0, 0.35), "ahead" to Shape.Box(28.0, 30.4, 4.0, 0.35),
+        )
+        for ((where, wall) in walls) for (seed in 0L..2L) {
+            val cover = listOf(Cover(50, CoverKind.BRICK_WALL, wall, 100.0))
+            val man = Man(Middle.WATCHING, seed = seed, cover = cover).also { it.start(); it.surrender(60); it.tie() }
+            val seen = Measure(man.take, cover = cover)
+            val end = Measure(man.take.takeLast(3), cover = cover)
+            val up = Measure(man.take.subList(110, 120), cover = cover)
+            for ((what, worst) in listOf("hands up" to up.inside(), "sitting" to end.inside(), "gun in him" to end.gunInMan(), "sunk" to seen.sunk())) {
+                assertTrue(worst.value < 15, "wall $where, $seed: $what $worst")
+            }
+            assertTrue(seen.pastLimits().value < 1 && seen.kick(gun = false).value < 2.5, "wall $where, $seed")
+        }
+    }
+
+    @Test
+    fun `Yield · a man who has left the world stands still`() {
+        val man = Man(Middle.RUNNING).also { it.start() }
+        man.play(3) { man.world.foes -= man.foe }
+        val end = man.last
+        for (fraction in listOf(0.0, 0.5)) for (bone in Bone.entries) assertEquals(end.joint(bone), man.body.sample(fraction)!!.joint(bone))
+    }
+
+    @Test
     fun `Yield · a loaded game shows him as he is`() {
         val man = Man(Middle.WATCHING).also { it.start(); it.surrender(60) }
         val late = FoeBody(1).also { it.observe(man.world, man.doing()) }
         val there = late.sample(0.5)!!
         for (bone in listOf(Bone.HAND_R, Bone.HAND_L)) assertTrue(there.joint(bone).y > 1.6)
         assertEquals(man.last.gun!!.frame, there.gun!!.frame)
-        man.tie(60)
+        man.tie()
         val later = FoeBody(1).also { it.observe(man.world, man.doing()) }.sample(0.0)!!
-        assertTrue(later.joint(Bone.PELVIS).y < 0.55)
+        assertTrue(later.joint(Bone.PELVIS).y < 0.2)
         assertEquals(Vec3(30.0, 0.0, 30.0), later.placement.feet)
     }
 
@@ -218,7 +287,7 @@ class YieldTest {
     }
 
     @Test
-    fun `Yield · on a slope his knees, his boots and his gun are on the ground`() {
+    fun `Yield · on a slope his seat, his boots and his gun are on the ground`() {
         for ((east, south) in listOf(0.0 to 0.15, 0.0 to -0.15, 0.15 to 0.0, -0.15 to 0.1)) {
             val ground = { p: Vec2 -> (p.x - 30) * east + (p.y - 30) * south }
             val world = World(
@@ -228,7 +297,7 @@ class YieldTest {
             )
             val foe = world.foes[0]
             val body = FoeBody(1)
-            val take = (0 until 120).map { tick ->
+            val take = (0 until 160).map { tick ->
                 Rules.EMPTY.with(Stage.FIRE) {
                     if (tick == 10) { foe.surrendered = true; world.addItem("ak", foe.pos, gun = world.newGun(Weapon.AK)) }
                     if (tick == 60) world.foes -= foe
@@ -236,11 +305,23 @@ class YieldTest {
                 body.observe(world, Doing(if (tick < 10) Deed.WATCH else if (tick < 60) Deed.SURRENDER else Deed.TIED, 0, weapon = if (tick < 10) Weapon.AK else null))
                 body.sample(1.0)!!
             }
-            // On such a slope his boots sink in by up to 43 mm while he stands, in the walk as it is. Kneeling must be better than that.
-            val seen = Measure(take.drop(100), dt = DT, ground = ground)
-            assertTrue(seen.sunk().value < 25, "$east $south ${seen.sunk()}")
+            // On such a slope his boots sink in by up to 43 mm while he stands, in the walk as it is. Sitting must be better.
+            val seen = Measure(take.drop(130), dt = DT, ground = ground)
+            assertTrue(seen.sunk().value < 15, "$east $south ${seen.sunk()}")
             assertTrue(seen.pastLimits().value < 1, "$east $south ${seen.pastLimits()}")
-            for (side in Side.entries) take.last().joint(shin(side)).let { assertEquals(0.078, it.y - ground(Vec2(it.x, it.z)), 0.03, "$east $south $side") }
+            val seat = take.last().joint(Bone.PELVIS).let { it.y - ground(Vec2(it.x, it.z)) }
+            assertEquals(0.172, seat, 0.02, "$east $south")
+        }
+    }
+
+    /** About one man in fourteen did, with his fingers or a toe on it. */
+    @Test
+    fun `Yield · a man who dies with his gun in his hands does not come to lie on it`() {
+        for (again in listOf(false, true)) for (seed in 0L..39L) {
+            val man = Man(Middle.WATCHING, seed = seed).also { it.start(); if (again) { it.surrender(60); it.play(2); it.takeArms(20) } }
+            man.play(50) { man.foe.hp = 0.0 }
+            val deep = Measure(man.take.takeLast(3)).gunInMan()
+            assertTrue(deep.value < 10, "$again $seed $deep")
         }
     }
 }

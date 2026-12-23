@@ -1,5 +1,7 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.rules.Difficulty
+import app.sherdil.save.Best
 import app.sherdil.save.Claim
 import app.sherdil.save.Language
 import app.sherdil.save.Profile
@@ -76,6 +78,24 @@ class ProfileInTheWayTest {
         val before = disk.content.toMap()
         ProfileStore(Silent(disk, mutableMapOf(FIRST to 1))).clearTheWay()
         assertEquals(before, disk.content.toMap())
+    }
+
+    @Test
+    fun `Profile · while a file does not answer, no call says that saving failed, because nothing was written`() {
+        val calls = mapOf<String, (ProfileStore) -> Any?>(
+            "open" to { it.open() }, "notice" to { it.notice() }, "language" to { it.chooseLanguage(Language.HINDI) }, "level" to { it.chooseLevel(Difficulty.JAWAN) },
+            "begin" to { it.begin(2) }, "resume" to { it.resume(1) }, "claim" to { it.claim(Claim(1, "camp")) }, "win" to { it.win(1, "camp", Best(ticks = 9)) { izzat -> izzat } },
+        )
+        for ((name, call) in calls) {
+            val disk = disk()
+            val before = disk.content.toMap()
+            val problem = assertFailsWith<IOException>(name) { call(ProfileStore(Silent(disk, mutableMapOf(FIRST to Int.MAX_VALUE, SECOND to Int.MAX_VALUE)))) }
+            assertEquals(Notice.COULD_NOT_READ, noticeOf(problem), name)
+            assertEquals(before, disk.content.toMap(), name)
+        }
+        // The disk reads well and does not write.
+        val stuck = disk().let { disk -> object : Files by disk { override fun create(name: String) = throw IOException("EIO") } }
+        assertEquals(Notice.SAVE_FAILED, noticeOf(assertFailsWith<IOException> { ProfileStore(stuck).begin(2) }))
     }
 
     /** Whole, but of a format that this game does not know. */

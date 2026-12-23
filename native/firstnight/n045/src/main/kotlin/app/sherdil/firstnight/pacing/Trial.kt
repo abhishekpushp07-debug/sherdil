@@ -19,7 +19,10 @@ private val SIDE_ROUNDS = 7..13
 
 private const val MOST_CALLS = 3
 
-/** Rounds this near the place of the first step are part of what he is sent to fetch, in metres. */
+/**
+ * Rounds this near the place of the first step are part of what he is sent to fetch, in metres. This is our own number and not the
+ * card's. On the authored map those rounds lie within 3.6 m and the others from 11.7 m on.
+ */
 private const val FETCHED = 6.0
 
 /**
@@ -38,6 +41,9 @@ fun Mission.trialProblems(trial: Mission): List<String> = trial.problems() + bui
         if (tried.withTimesAndMenOf(step) != step) {
             add("Step ${step.id} changes more than its times and men")
             continue
+        }
+        if (tried is Step.Defend) tried.probes.forEachIndexed { index, probe ->
+            if (probe.advances < probe.enters) add("Group ${index + 1} advances at ${probe.advances}, before it enters at ${probe.enters}")
         }
         for ((name, time) in step.times()) {
             val other = tried.times().getValue(name)
@@ -70,7 +76,7 @@ fun Mission.trialProblems(trial: Mission): List<String> = trial.problems() + bui
     for (kind in help.squads.flatten().distinct() - MEN.keys) add("${kind.id}: no such man may come as help")
 }
 
-private fun within(tenths: IntRange, authored: Int, tried: Int) = tried * 10 in authored * tenths.first..authored * tenths.last
+private fun within(tenths: IntRange, authored: Int, tried: Int) = tried * 10L in authored.toLong() * tenths.first..authored.toLong() * tenths.last
 
 /** By the name an author reads. The attack counts in seconds and its groups in ticks, as in the mission. */
 private fun Step.times(): Map<String, Int> = when (this) {

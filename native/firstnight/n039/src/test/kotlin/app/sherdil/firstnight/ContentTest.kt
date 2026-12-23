@@ -46,6 +46,8 @@ class ContentTest {
             "the length of the defence" to { change<Step.Defend> { it.copy(seconds = 211) } },
             "the flare" to { change<Step.Defend> { it.copy(flare = Shape.Circle(1.0, 2.0, 3.0)) } },
             "the fence" to { change<Step.Defend> { it.copy(fence = it.fence + 1) } },
+            "the trench" to { change<Step.Defend> { it.copy(trench = it.trench?.copy(w = 9.0)) } },
+            "no trench" to { change<Step.Defend> { it.copy(trench = null) } },
             "when a group enters" to { changeGroup { it.copy(enters = it.enters + 1) } },
             "where it waits" to { changeGroup { it.copy(wait = it.wait + aside) } },
             "when it advances" to { changeGroup { it.copy(advances = it.advances + 1) } },
