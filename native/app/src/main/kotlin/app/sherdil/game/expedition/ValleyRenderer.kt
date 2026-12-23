@@ -8,6 +8,7 @@ import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import android.view.Surface
 import app.sherdil.actors.rig.JOINTS
+import app.sherdil.firstnight.ARMOURY_DOOR
 import app.sherdil.game.night.ChaseCamera
 import app.sherdil.game.night.NightSession
 import app.sherdil.game.night.PatrolShadow
@@ -38,6 +39,9 @@ internal class ValleyRenderer(data: ValleyData) {
     private val landscape: MaterialInstance
     private class Piece(val id: Long, val instance: Int, var shown: Boolean = true)
     private val pieces = mutableListOf<Piece>()
+    private var doorTransform = 0
+    private var doorAngle = 0.0
+    private val doorMatrix = FloatArray(16)
     private var patrol: Patrol? = null
     private var output: SwapChain? = null
 
@@ -148,6 +152,10 @@ internal class ValleyRenderer(data: ValleyData) {
         scene.addEntity(id)
         releases.addFirst { scene.removeEntity(id) }
         if (data.coverId != 0L) pieces.add(Piece(data.coverId, engine.renderableManager.getInstance(id)))
+        if (data.coverId == ARMOURY_DOOR) {
+            val transforms = engine.transformManager
+            doorTransform = if (transforms.hasComponent(id)) transforms.getInstance(id) else transforms.create(id)
+        }
     }
 
     private inner class Uniform(mesh: PatrolMesh) {
@@ -283,9 +291,18 @@ internal class ValleyRenderer(data: ValleyData) {
         else landscape.setParameter("boots", -500f, -500f)
         if (world.soldier.raised == 3.0) landscape.setParameter("deckBoots", feet.x.toFloat(), feet.y.toFloat())
         else landscape.setParameter("deckBoots", -500f, -500f)
+        val leaf = session.armouryLeaf
+        if (doorTransform != 0 && doorAngle != leaf.radians) {
+            leaf.writeMatrix(doorMatrix)
+            engine.transformManager.setTransform(doorTransform, doorMatrix)
+            doorAngle = leaf.radians
+        }
         for (piece in pieces) {
-            val shown = if (piece.id >= 10_000L) world.items.any { it.id == piece.id - 10_000L }
-                else chase.showPiece(piece.id, world)
+            val shown = when {
+                piece.id == ARMOURY_DOOR -> leaf.shown(chase, world)
+                piece.id >= 10_000L -> world.items.any { it.id == piece.id - 10_000L }
+                else -> chase.showPiece(piece.id, world)
+            }
             if (shown == piece.shown) continue
             engine.renderableManager.setLayerMask(piece.instance, 255, if (shown) 1 else 0)
             piece.shown = shown

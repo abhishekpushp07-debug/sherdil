@@ -4,6 +4,7 @@ import app.sherdil.actors.rig.Vec3
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.senses.Senses
 import app.sherdil.firstnight.Attempt
+import app.sherdil.firstnight.DoorOpened
 import app.sherdil.firstnight.NIGHT_RULES
 import app.sherdil.firstnight.NightResult
 import app.sherdil.firstnight.NightView
@@ -35,6 +36,7 @@ internal class NightSession(private val attempt: Attempt) {
     )
 
     val world: World get() = attempt.world
+    val armouryLeaf = ArmouryLeaf()
     val run: Int get() = attempt.run
     var view: NightView = attempt.view()
         private set
@@ -188,6 +190,7 @@ internal class NightSession(private val attempt: Attempt) {
 
     private fun observe() {
         for (event in world.events) {
+            if (event is DoorOpened) armouryLeaf.open(world, event)
             if (event !is Event.Shot) continue
             if (event.who == world.soldier.id) {
                 playerShots++
@@ -198,6 +201,7 @@ internal class NightSession(private val attempt: Attempt) {
             lastShot = event
             lastShotTick = world.tick
         }
+        armouryLeaf.advance(world)
         // Offscreen warnings are separate from visibility. Never reveal a calm
         // patrol just because its pose exists in the simulation.
         firedUntil.entries.removeAll { (id, until) -> until <= world.tick || world.foe(id)?.hostile != true }
@@ -234,6 +238,7 @@ internal class NightSession(private val attempt: Attempt) {
         if (world.status != Status.LOST) return
         pause()
         attempt.retry()
+        armouryLeaf.restore(world)
         view = attempt.view()
         result = null
         lastShot = null
