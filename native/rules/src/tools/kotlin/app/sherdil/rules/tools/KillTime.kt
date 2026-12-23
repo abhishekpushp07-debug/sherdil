@@ -1,5 +1,6 @@
 package app.sherdil.rules.tools
 
+import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.DT
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
@@ -47,7 +48,7 @@ private const val ALLOWED = 0.1
  * Shoots one man with 100 health in the open with the real rules of settling, firing and damage. The trigger is held for
  * the soldier, because at some of these distances he would not choose to fire: beyond his sight, or with a chance too low.
  */
-fun measure(weapon: Weapon, metres: Double, trials: Int): Measured {
+fun measure(weapon: Weapon, metres: Double, trials: Int, vest: ArmourLevel? = null): Measured {
     require(weapon.rpm > 0.0) { "The ${weapon.id} does not fire by itself" }
     require(metres > 0.0 && metres.isFinite() && trials > 0) { "Cannot measure $trials trials at $metres metres" }
     val lane = Scenario(
@@ -62,6 +63,7 @@ fun measure(weapon: Weapon, metres: Double, trials: Int): Measured {
         val soldier = world.soldier
         val foe = world.foes.single()
         foe.hp = 100.0
+        foe.vest = vest?.newVest()
         val gun = Gun(serial = 1000, weapon, ROUNDS)
         soldier.hand = Slot.entries.first { it.fits(weapon) }
         soldier[soldier.hand] = gun
@@ -89,6 +91,9 @@ data class GunRow(
     val distances get() = listOf(best / 2, best, (best + most) / 2)
 }
 
+/** A vest as its author wrote it. */
+data class VestRow(val share: Double, val durability: Double)
+
 /** The authored tables, read here a second time so that a wrong number in the rules shows up as a difference. */
 class Tables(folder: File) {
     val guns = read(folder, "weapons").asJsonArray.map { it.asJsonObject }.filter { it.number("rpm") > 0.0 }.map { row ->
@@ -101,6 +106,14 @@ class Tables(folder: File) {
         )
     }
 
+    /** By level. Level 0 wears nothing. */
+    val vests: List<VestRow?> = listOf(null) + (1..3).map { level ->
+        val gear = read(folder, "gear").asJsonObject["gear"].asJsonArray.map { it.asJsonObject }
+        val effect = gear.single { it["id"].asString == "vest$level" }["effect"].asString
+        val (share, durability) = checkNotNull(Regex("""absorbs (\d+)%.*durability (\d+)""").find(effect)) { effect }.destructured
+        VestRow(share.toInt() / 100.0, durability.toDouble())
+    }
+
     private fun read(folder: File, name: String) = JsonParser.parseString(folder.resolve("$name.json").readText())
     private fun JsonObject.number(name: String) = get(name).asDouble
 }
@@ -109,7 +122,7 @@ class Tables(folder: File) {
  * What docs/v2/ACCURACY.md says should happen, played with its own dice from the authored numbers alone.
  * It must never call the rules of aim, fire or damage, or it would agree with their mistakes.
  */
-fun expect(gun: GunRow, metres: Double, trials: Int = EXPECTED_TRIALS): Measured {
+fun expect(gun: GunRow, metres: Double, vest: VestRow? = null, trials: Int = EXPECTED_TRIALS): Measured {
     val dice = Random(1)
     val beyond = (metres - gun.best) / (gun.most - gun.best)
     val range = if (beyond <= 0.0) 1.0 else max(0.35, 1 - 0.65 * beyond)
@@ -119,6 +132,7 @@ fun expect(gun: GunRow, metres: Double, trials: Int = EXPECTED_TRIALS): Measured
     var ticks = 0L
     repeat(trials) {
         var health = 100.0
+        var left = vest?.durability ?: 0.0
         var bloom = 0.0
         var quiet = 0
         var inBurst = 0
@@ -140,7 +154,12 @@ fun expect(gun: GunRow, metres: Double, trials: Int = EXPECTED_TRIALS): Measured
             inBurst %= gun.burst
             if (dice.nextDouble() >= chance) continue
             hits++
-            health -= gun.damage * range * if (dice.nextDouble() < gun.head) 2.2 else 1.0
+            if (dice.nextDouble() < gun.head) health -= gun.damage * range * 2.2
+            else {
+                val absorbed = min(left, gun.damage * range * (vest?.share ?: 0.0))
+                left -= absorbed
+                health -= gun.damage * range - absorbed
+            }
         }
         ticks += tick
     }
@@ -148,7 +167,7 @@ fun expect(gun: GunRow, metres: Double, trials: Int = EXPECTED_TRIALS): Measured
 }
 
 /** One gun at one distance, as the game plays it and as the design says. */
-data class KillTimeRow(val weapon: String, val metres: Double, val real: Measured, val expected: Measured) {
+data class KillTimeRow(val weapon: String, val metres: Double, val vest: Int, val real: Measured, val expected: Measured) {
     val problems get() = listOfNotNull(
         problem("hit rate", real.hitRate, expected.hitRate),
         problem("seconds", real.seconds, expected.seconds),
@@ -157,22 +176,24 @@ data class KillTimeRow(val weapon: String, val metres: Double, val real: Measure
     /** Written so that a value that is not a number fails too. */
     private fun problem(what: String, real: Double, expected: Double) =
         if (abs(real - expected) <= ALLOWED * expected) null
-        else "$weapon at ${tidy(metres)} m: $what $real, expected $expected"
+        else "$weapon at ${tidy(metres)} m, vest $vest: $what $real, expected $expected"
 
-    override fun toString() = "%-8s %6.1f m  hits %5.1f%% of %5.1f%%  kills in %6.3f s of %6.3f s  %s".format(
-        java.util.Locale.ROOT, weapon, metres, 100 * real.hitRate, 100 * expected.hitRate, real.seconds, expected.seconds,
+    override fun toString() = "%-8s %6.1f m  vest %d  hits %5.1f%% of %5.1f%%  kills in %6.3f s of %6.3f s  %s".format(
+        java.util.Locale.ROOT, weapon, metres, vest, 100 * real.hitRate, 100 * expected.hitRate, real.seconds, expected.seconds,
         if (problems.isEmpty()) "OK" else "WRONG",
     )
 }
 
 /** Three distances for each gun of the table, or for the one named. */
-fun killTimes(tables: Tables, only: String? = null, trials: Int = TRIALS): List<KillTimeRow> {
+fun killTimes(tables: Tables, vest: Int, only: String? = null, trials: Int = TRIALS): List<KillTimeRow> {
+    require(vest in tables.vests.indices) { "A vest has level 0 to 3, not $vest" }
     val guns = tables.guns.filter { only == null || it.id == only }
     require(guns.isNotEmpty()) { "No gun $only. Choose from ${tables.guns.map { it.id }}" }
     // Every duel has its own seed, so the rows can be measured side by side and still come out the same.
     return guns.flatMap { gun -> gun.distances.map { gun to it } }.parallelStream().map { (gun, metres) ->
         val weapon = Weapon.entries.single { it.id == gun.id }
-        KillTimeRow(gun.id, metres, measure(weapon, metres, trials), expect(gun, metres))
+        val worn = if (vest == 0) null else ArmourLevel.entries[vest - 1]
+        KillTimeRow(gun.id, metres, vest, measure(weapon, metres, trials, worn), expect(gun, metres, tables.vests[vest]))
     }.toList()
 }
 
@@ -180,8 +201,13 @@ fun main(args: Array<String>) {
     try {
         val words = args.toMutableList()
         val check = words.remove("--check")
-        require(words.size <= 1) { "Use: killTime [gun] [--check]" }
-        val rows = killTimes(Tables(File(System.getProperty("repo"), "design2")), words.firstOrNull())
+        val at = words.indexOf("--vest")
+        val vest = if (at < 0) 0 else {
+            words.removeAt(at)
+            requireNotNull(words.getOrNull(at)?.toIntOrNull()) { "--vest needs a level from 0 to 3" }.also { words.removeAt(at) }
+        }
+        require(words.size <= 1) { "Use: killTime [gun] [--vest 0..3] [--check]" }
+        val rows = killTimes(Tables(File(System.getProperty("repo"), "design2")), vest, words.firstOrNull())
         rows.forEach(::println)
         val problems = rows.flatMap { it.problems }
         problems.forEach(System.err::println)
