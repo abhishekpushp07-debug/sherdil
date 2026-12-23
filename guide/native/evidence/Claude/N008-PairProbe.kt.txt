@@ -1,0 +1,48 @@
+package app.sherdil.ai.n027
+import app.sherdil.rules.*
+import kotlin.math.*
+import kotlin.test.Test
+class RealFightProbe {
+    private class N { var ticks = 0L; var all = 0L; var silent = 0L; var inc = 0; var bad = false; var longest = 0; var sw = 0; var back = 0; var shots = 0; var kills = 0; var withTarget = 0L; var fast = 0; var any = 0; var held = 0; var hurt = 0.0; val why = mutableMapOf<String, Int>() }
+    private fun fight(weapon: Weapon, seed: Long, still: Boolean, civ: Int): N {
+        val n = N(); val rng = Rng(seed * 31 + 3)
+        val side = (min(weapon.sight.limit, weapon.maxRange * 1.15) * 1.6).coerceIn(50.0, 220.0)
+        fun spot() = Vec2(rng.between(3.0, side - 5.0), rng.between(3.0, side - 5.0))
+        val kinds = listOf(CoverKind.SANDBAG_WALL, CoverKind.BRICK_WALL, CoverKind.CRATE, CoverKind.STONE_WALL_HIGH)
+        val c = Vec2(side / 2, side / 2)
+        val cover = List(16) { i -> ScenarioCover(kinds[i % 4], generateSequence(::spot).first { distance(it, c) > 6.0 }.let { Shape.Box(it.x, it.y, 3.0, 0.6) }) }
+        fun free(at: Vec2) = cover.none { val b = it.shape as Shape.Box; at.x in b.x - 1..b.x + b.w + 1 && at.y in b.y - 1..b.y + b.h + 1 }
+        fun open() = generateSequence(::spot).first { free(it) && distance(it, c) > 8.0 }
+        val foes = List(10) { i -> val at = open(); ScenarioFoe(1000L + i, FoeKind.entries[i % FoeKind.entries.size], at, if (i % 2 == 0) Routine.Stand else Routine.Patrol(listOf(at, open()))) }
+        val world = Scenario("y", Size(side, side), soldier = c, cover = cover, foes = foes).world(seed)
+        world.soldier[Slot.LONG0] = null; world.soldier[Slot.SIDE] = null
+        repeat(civ) { world.civilians += Civilian(9000L + it, open()) }
+        val sl = if (weapon == Weapon.PISTOL) Slot.SIDE else Slot.LONG0
+        world.soldier[sl] = world.newGun(weapon); world.soldier.hand = sl; world.soldier.hp = 1e4
+        val rules = Rules.BASE.withDirector().with(Stage.END) { w -> n.hurt += 1e4 - w.soldier.hp; w.soldier.hp = 1e4; w.soldier.ammo.add(weapon.calibre!!, weapon.calibre!!.carry); }
+        val pr = Rng(seed + 5); var mv = Vec2(0.0, 0.0); var streak = 0; var last: Long? = null; var before: Long? = null; var changed = -9999
+        for (t in 0 until 1800) {
+            if (world.status != Status.PLAYING || world.foes.none { it.hostile }) break
+            if (!still && t % 60 == 0) mv = if (pr.next() < 0.4) forward(pr.between(-PI, PI)) else Vec2(0.0, 0.0)
+            rules.step(world, Input(mx = mv.x, my = mv.y))
+            val s = world.soldier; val gun = s.gun!!; val id = s.aim.target
+            val fired = world.events.count { it is Event.Shot && it.who == s.id }
+            n.ticks++; n.shots += fired; if (id != null) n.withTarget++
+            n.kills += world.events.count { it is Event.Kill }
+            if (last != null && id != null && id != last && last in world.visible) { n.sw++; if (id == before) n.back++ }
+            if (s.holding != null) n.held++
+            if (last != null && id != null && id != last) { n.any++; if (id == before && t - changed <= 60) n.fast++; changed = t }
+            if (id != last && id != null) { before = last; last = id }
+        }
+        return n
+    }
+    @Test fun pairs() {
+        val from = System.getenv("FROM").toLong(); val to = System.getenv("TO").toLong()
+        for (id in System.getenv("GUNS").split(",")) { val w = Weapon.entries.first { it.id == id }
+            for (off in listOf(true, false)) { NO61 = off
+                val r = eachSeed(from..to) { fight(w, it, it / 2 % 2 == 0L, if (it % 2 == 0L) 4 else 0) }
+                java.io.File("pairs.csv").appendText(r.withIndex().joinToString("") { (i, n) -> "$id,${if (off) 42 else 61},${from + i},${n.ticks},${n.hurt},${n.kills},${n.shots},${n.any}\n" }) }
+        }
+        NO61 = false
+    }
+}

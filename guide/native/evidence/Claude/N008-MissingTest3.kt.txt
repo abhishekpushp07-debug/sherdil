@@ -1,0 +1,23 @@
+package app.sherdil.rules
+import kotlin.math.*
+import kotlin.test.*
+class MissingTest {
+    private fun lane(metres: Double = 10.0, weapon: Weapon = Weapon.INSAS, weather: Weather = Weather.CLEAR, seed: Long = 7) = Scenario("lane", Size(60.0, 320.0), Vec2(20.0, 300.0), foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 300.0 - metres))), weather = weather).world(seed).apply { foes[0].hp = 1e9; soldier[Slot.LONG0] = newGun(weapon) }
+    private fun World.wall() = apply { addCover(CoverKind.SANDBAG_WALL, Shape.Box(18.0, 299.0, 4.0, .4)) }
+    private fun World.shots(n: Int, i: Input = Input()) = (1..n).flatMap { t -> Rules.BASE.step(this, i); List(events.count { it is Event.Shot }) { t } }
+    private val hold = Input(holdFire = true); private val blind = Input(aad = true, blind = true)
+    @Test fun deadChoosesNobody() { val w = lane(); w.shots(1, hold); w.soldier.hp = 0.0; assertEquals(null, bestTarget(w)) }
+    @Test fun tapPrisonerKeepsChoice() { val w = lane(40.0); for ((id, x) in listOf(6L to 21.0, 7L to 23.0)) w.foes += Foe(id, FoeKind.BANDOOKCHI, Vec2(x, 285.0), 100.0, Routine.Stand); w.foes[2].surrendered = true; w.shots(1, hold.copy(tap = 5)); w.shots(1, hold.copy(tap = 7)); assertEquals(5L, w.soldier.aim.target) }
+    @Test fun forgetTapped() { val w = lane(); w.foes[0].hp = 1.0; w.shots(1, hold.copy(tap = 5)); shootAt(w, w.soldier, Weapon.INSAS, w.foes[0], 1.0); assertEquals(null, w.soldier.aim.tapped) }
+    @Test fun forgetTappedAt() { val w = lane(); w.foes[0].hp = 1.0; w.shots(1, hold.copy(tap = 5)); shootAt(w, w.soldier, Weapon.INSAS, w.foes[0], 1.0); assertEquals(null, w.soldier.aim.tappedAt) }
+    @Test fun restingStick() { val w = lane(); w.foes[0].hp = 0.0; w.soldier.heading = 1.0; w.shots(1, Input(mx = .1)); assertEquals(1.0, w.soldier.heading) }
+    @Test fun equality() { var equal = 0; for (k in -40..40) { val w = lane(); w.shots(20, hold); val g = w.soldier.gun!!; g.bloom = 1 - g.weapon.fireAt / g.weapon.accuracy + k / (1L shl 53).toDouble(); val c = aimChance(w, w.soldier, w.foes[0], g.weapon, g.bloom); assertEquals(c >= g.weapon.fireAt, w.shots(1).isNotEmpty()); if (c == g.weapon.fireAt) equal++ }; assertTrue(equal > 0) }
+    @Test fun tappedOutOfSightInStorm() { val w = lane(110.0, Weapon.DMR, Weather.STORM); w.shots(1, hold.copy(tap = 5)); w.shots(30, hold); w.foes[0].stance = Stance.CROUCH; assertEquals(emptyList(), w.shots(20)); assertEquals(5L, w.soldier.aim.target); assertTrue(aimChance(w, w.soldier, w.foes[0], Weapon.DMR) > Weapon.DMR.fireAt) }
+    @Test fun spentRoundDraws() { val w = lane(200.0); val d = Rng(w.rng.state.toLong()); shootAt(w, w.soldier, Weapon.INSAS, w.foes[0], 1.0); repeat(3) { d.next() }; assertEquals(d.state, w.rng.state) }
+    @Test fun exactDice() { val w = lane(); shootAt(w, w.soldier, Weapon.INSAS, w.foes[0], Rng(w.rng.state.toLong()).next()); assertEquals(1, w.events.count { it is Event.Miss }) }
+    @Test fun blindThreshold() { val far = lane(35.0, Weapon.SMG).wall(); val best = lane(15.0, Weapon.SMG).wall(); assertTrue(best.shots(20, blind).isNotEmpty()); assertTrue(far.shots(20, blind).isEmpty()) }
+    @Test fun blindSightLimit() { assertTrue(lane(80.0).wall().shots(20, blind).isNotEmpty()); assertEquals(emptyList(), lane(82.0).wall().shots(20, blind)) }
+    @Test fun blindUnseenOther() { val w = lane(110.0, Weapon.DMR, Weather.STORM).wall(); w.foes[0].stance = Stance.CROUCH; assertEquals(emptyList(), w.shots(60, blind)) }
+    @Test fun blindUnseenMark() { val w = lane(110.0, Weapon.DMR, Weather.STORM).wall(); w.shots(3, hold); w.shots(3, hold.copy(aad = true)); w.foes[0].stance = Stance.CROUCH; assertEquals(emptyList(), w.shots(60, blind)) }
+    @Test fun blindWhilePeeking() { val w = lane().wall(); w.shots(3, hold.copy(aad = true)); w.shots(PEEK_TICKS, hold); assertEquals(Guard.PEEKING, w.soldier.guard); w.soldier.aim.unsettle(); assertEquals(11, w.shots(4, Input(blind = true)).firstOrNull() ?: w.shots(20).firstOrNull()?.plus(4)) }
+}

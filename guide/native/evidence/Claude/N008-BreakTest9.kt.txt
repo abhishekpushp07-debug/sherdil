@@ -1,0 +1,67 @@
+package app.sherdil.rules
+import kotlin.math.*
+import kotlin.test.*
+class BreakTest {
+    private val factor = mapOf(Weather.CLEAR to 1.0, Weather.DUSK to .8, Weather.NIGHT to .5, Weather.FOG to .6, Weather.BLIZZARD to .4, Weather.STORM to .4)
+    /** The rule said again: the light where the man stands. */
+    private fun share(w: World, at: Vec2, tick: Long): Double {
+        val lit = w.lamps.any { distance(it, at) <= 10.0 + 1e-9 } || w.lights.any { tick < it.until && distance(it.at, at) <= it.radius + 1e-9 }
+        return if ((w.weather == Weather.NIGHT || w.weather == Weather.DUSK) && lit) 1.0 else factor.getValue(w.weather)
+    }
+    private fun map(rng: Rng, n: Int, people: Boolean, solid: Boolean): World {
+        val size = rng.pick(listOf(60.0, 120.0, 220.0))
+        fun place() = Vec2(rng.between(1.0, size - 1), rng.between(1.0, size - 1))
+        fun Vec2.inn() = Vec2(x.coerceIn(.5, size - .5), y.coerceIn(.5, size - .5))
+        val s = Soldier(0, place(), 1e9); val weapon = rng.pick(Weapon.entries.filter { it.rpm > 0 }); val gun = Gun(100, weapon, 100000); if (rng.next() < .3 && gun.takes(SUPPRESSOR)) gun.attachments += SUPPRESSOR; if (weapon == Weapon.PISTOL) { s[Slot.SIDE] = gun; s.hand = Slot.SIDE } else { s[Slot.LONG0] = gun; s.hand = Slot.LONG0 }
+        val foes = List(4) { val d = weapon.sight.limit * rng.pick(listOf(.4, .5, .6, .8, 1.0)); val p = if (rng.next() < .6) (s.pos + forward(rng.between(-PI, PI)) * (d + rng.between(-2.0, 2.0))).inn() else place(); Foe(10L + it, FoeKind.BANDOOKCHI, p, 1e9, Routine.Stand).apply { posture = rng.pick(listOf(Posture.OPEN, Posture.OPEN, Posture.PEEK, Posture.SHIELD)); aiming = rng.next() < .2; if (people && it == 3) surrendered = true } }
+        val civ = if (!people) emptyList() else List(5) { Civilian(30L + it, (rng.pick(foes).pos + forward(rng.between(-PI, PI)) * rng.between(.9, 3.2)).inn()) }
+        val cover = List(if (solid) 6 else 0) { k -> val c = if (k == 0) s.pos + forward(rng.between(-PI, PI)) * rng.between(.6, 1.2) else place(); val a = rng.between(.3, 5.0); val b = rng.between(.3, 3.0); Cover(k + 1L, if (k == 0) CoverKind.SANDBAG_WALL else rng.pick(CoverKind.entries), Shape.Box(c.x - a / 2, c.y - b / 2, a, b), 1e6) }.filter { p -> (foes.map { it.pos } + s.pos).none { val (a, b, d, e) = p.shape.bounds; distance(it, Vec2(it.x.coerceIn(a, d), it.y.coerceIn(b, e))) < BODY_RADIUS } }
+        val zones = if (solid && rng.next() < .3) List(3) { val a = place(); Zone(Shape.Circle(a.x, a.y, rng.between(2.0, 25.0)), Surface.GROUND, rng.between(0.0, 5.0)) } else emptyList()
+        val w = World(n.toLong(), Size(size, size), s, 200, foes, civilians = civ, cover = cover, zones = zones, weather = rng.pick(listOf(Weather.NIGHT, Weather.NIGHT, Weather.NIGHT, Weather.DUSK, Weather.FOG, Weather.BLIZZARD, Weather.CLEAR)), lamps = List(3) { (rng.pick(foes).pos + Vec2(rng.between(-10.0, 10.0), rng.between(-10.0, 10.0))).inn() }.take(rng.below(4)), options = Options(autoReload = false))
+        if (people) repeat(3) { w.tied += (rng.pick(foes).pos + forward(rng.between(-PI, PI)) * rng.between(.9, 3.2)).inn() }
+        return w
+    }
+    @AfterTest fun back() { OLDW = false }
+    private fun people(w: World) = w.civilians.map { it.pos } + w.foes.filter { it.surrendered && it.hp > 0 }.map { it.pos } + w.tied
+    private fun clear(w: World, from: Vec2, to: Vec2): Boolean { val d = distance(from, to); val e = if (d == 0.0) to else to + (to - from) * (3.0 / d); return people(w).none { p -> (p - from).let { it.x * (to.x - from.x) + it.y * (to.y - from.y) } >= 0 && distanceToLine(p, from, e) <= 1.0 + 1e-9 } }
+    private fun near(w: World, e: Event.Shot): Boolean { val at = w.events.firstNotNullOf { (it as? Event.Impact)?.at ?: (it as? Event.Hit)?.at }; return people(w).any { p -> (p - e.from).let { it.x * (e.to.x - e.from.x) + it.y * (e.to.y - e.from.y) } > 0 && distanceToLine(p, e.from, at) < .5 - 1e-9 } }
+    @Test fun blind() {
+        val rng = Rng(465); val c = sortedMapOf<String, Int>(); val first = sortedMapOf<String, String>(); var n = 0; val end = System.nanoTime() + 45_000_000_000
+        fun add(k: String, s: () -> String = { "" }) { c.merge(k, 1, Int::plus); if (k !in first) first[k] = s() }
+        while (System.nanoTime() < end) { n++
+            val o = Vec2(110.0, 110.0); val s = Soldier(0, o, 1e9); val weapon = rng.pick(Weapon.entries.filter { it.rpm > 0 }); val gun = Gun(9, weapon, 100000); if (rng.next() < .3 && gun.takes(SUPPRESSOR)) gun.attachments += SUPPRESSOR; val slot = if (weapon == Weapon.PISTOL) Slot.SIDE else Slot.LONG0; s[slot] = gun; s.hand = slot
+            val kind = rng.pick(listOf(CoverKind.SANDBAG_WALL, CoverKind.BRICK_WALL, CoverKind.STONE_WALL_HIGH, CoverKind.TREE, CoverKind.WRECK, CoverKind.CRATE)); val left = rng.pick(listOf(rng.between(.1, .7), rng.between(3.3, 3.9), 2.0)); val far = min(weapon.sight.limit, weapon.maxRange)
+            val foes = List(4) { Foe(10L + it, FoeKind.BANDOOKCHI, o + forward(rng.between(-1.3, 1.3)) * min(100.0, far * rng.between(.1, 1.05)), 1e9, Routine.Stand).apply { posture = rng.pick(listOf(Posture.OPEN, Posture.OPEN, Posture.PEEK, Posture.SHIELD)); stance = rng.pick(listOf(Stance.STAND, Stance.STAND, Stance.CROUCH, Stance.PRONE)) } }; if (rng.next() < .4) foes[3].surrendered = true
+            fun by() = rng.pick(foes).pos.let { o + (it - o) * rng.between(.05, 1.1) + forward(rng.between(-PI, PI)) * rng.between(0.0, 1.6) }
+            val w = World(n.toLong(), Size(220.0, 220.0), s, 200, foes, civilians = List(rng.below(4)) { Civilian(30L + it, by()) }, cover = listOf(Cover(20, kind, Shape.Box(o.x - left, o.y - 1.0, 4.0, .4), 1e9)), weather = rng.pick(listOf(Weather.CLEAR, Weather.CLEAR, Weather.NIGHT, Weather.FOG)), lamps = if (rng.next() < .5) listOf(rng.pick(foes).pos) else emptyList(), options = Options(autoReload = false)); repeat(rng.below(3)) { w.tied += by() }
+            var risen: Soldier? = null; var good = emptyList<Foe>(); var want: Long? = null; var cool = 0.0; var can = false; val v = HashMap<Long, Vec2>(); var i = Input(aad = true, blind = true)
+            val move = { x: World -> x.civilians.forEach { f -> f.pos = slide(x, f.pos, v[f.id] ?: Vec2(0.0, 0.0)).end }; x.foes.forEach { f -> f.pos = slide(x, f.pos, v[f.id] ?: Vec2(0.0, 0.0)).end } }
+            val look = { x: World -> risen = blindShooter(x); good = emptyList(); want = null; can = false; cool = gun.cooldown; risen?.let { r -> good = x.foes.filter { f -> f.hostile && distance(r.pos, f.pos) <= weapon.sight.limit * share(x, f.pos, x.tick) + 1e-12 && canSee(x, r, f) && aimChance(x, r, f, weapon, gait = Gait.STILL, range = gun.range) >= weapon.fireAt && clear(x, r.pos, f.pos) }; val m = x.soldier.shelter?.mark; val g = good.find { it.id == m } ?: good.minByOrNull { distance(it.pos, r.pos) }; want = g?.id; can = g != null && x.soldier.actionAllowsAim && aimChance(x, r, g, weapon, gun.bloom, x.soldier.gait, gun.range) >= weapon.fireAt
+                add("ducked ticks, ${if (distance(r.pos, x.soldier.pos) < .05) "over it" else "leaning"}"); if (good.isNotEmpty() && x.foes.any { it.hostile && it !in good && canSee(x, r, it) }) add("a choice between good and bad"); if (g != null && !can) { add("the good man chosen fails for walk or bloom"); if (good.any { aimChance(x, r, it, weapon, gun.bloom, x.soldier.gait, gun.range) >= weapon.fireAt }) add("AND ANOTHER GOOD MAN WOULD DO, gait ${x.soldier.gait}") { "$n $weapon bloom ${gun.bloom} mark $m want $want" } } }; Unit }
+            val rules = Rules.BASE.with(Stage.AI, move).with(Stage.AIM, look)
+            for (t in 0 until 70) { if (t % 20 == 0) { v.clear(); for (id in w.foes.map { it.id } + w.civilians.map { it.id }) if (rng.next() < .4) v[id] = Vec2(rng.between(-.08, .08), rng.between(-.08, .08)); i = Input(aad = t < 40 || t > 50, blind = true, mx = if (rng.next() < .25) rng.between(-1.0, 1.0) else 0.0) }
+                rules.step(w, i); val e = w.events.firstOrNull { it is Event.Shot } as Event.Shot?; if (e != null && near(w, e)) add("PERSON WITHIN 0.5 m") { "$n $t $e" }; if (e != null && !clear(w, e.from, e.to)) add("PERSON WITHIN 1 m OF THE LINE") { "$n $t" }
+                if (risen == null) { if (e != null) add("rounds standing"); continue }; if (e != null) { add("blind rounds"); if (people(w).isNotEmpty()) add("blind rounds with people about"); if (e.target != want) add("FIRES AT ANOTHER") { "$n $t $e want $want good ${good.map { it.id }}" }; if (e.from != risen!!.pos) add("FROM ELSEWHERE") }
+                else if (can && cool < 1e-9) add("FIRES AT NOBODY") { "$n $t $weapon want $want holding ${w.soldier.holding} guard ${w.soldier.guard}" } } }
+        println("BLIND worlds $n"); c.forEach { (k, x) -> println("BLIND $k: $x ${first[k]}") }
+    }
+    @Test fun waits() {
+        val rng = Rng(78); val c = sortedMapOf<String, Int>(); val first = sortedMapOf<String, String>(); var n = 0; var most = 0; val end = System.nanoTime() + 45_000_000_000
+        fun add(k: String, s: () -> String = { "" }) { c.merge(k, 1, Int::plus); if (k !in first) first[k] = s() }
+        while (System.nanoTime() < end) { n++
+            val w = map(rng, n, people = true, solid = n % 3 == 0); if (rng.next() < .5) w.foes[0].pos = (w.soldier.pos + forward(rng.between(-PI, PI)) * rng.between(2.0, 9.0)).let { Vec2(it.x.coerceIn(.5, w.size.w - .5), it.y.coerceIn(.5, w.size.h - .5)) }
+            w.civilians.forEach { it.pos = w.soldier.pos + (rng.pick(w.foes).pos - w.soldier.pos) * rng.between(.2, .9) }; val s = w.soldier; val g = s.gun!!.weapon; var cnt = 0; var prev: Long? = null; var want: Long? = null; var run = 0; val v = HashMap<Long, Vec2>(); var i = Input(); val bad = w.tied.isNotEmpty() && rng.next() < .5; if (bad) w.tied.clear()
+            val move = { x: World -> (x.civilians.map { it.id }).forEach { id -> x.civilians.find { it.id == id }!!.let { it.pos = slide(x, it.pos, v[id] ?: Vec2(0.0, 0.0)).end } }; x.foes.forEach { f -> f.pos = slide(x, f.pos, v[f.id] ?: Vec2(0.0, 0.0)).end }
+                prev = s.aim.target; if (s.aim.tapped == null) { val p = prev?.let(x::foe); cnt = if (p != null && !clear(x, s.pos, p.pos)) min(cnt + 1, 15) else 0 }
+                fun good(f: Foe) = aimChance(x, s, f, g, gait = Gait.STILL, range = s.gun!!.range) >= g.fireAt && (f.id == prev && cnt < 15 || clear(x, s.pos, f.pos))
+                val list = if (s.actionAllowsAim) x.foes.filter { it.hostile && it.id in x.visible && distance(it.pos, s.pos) <= g.sight.limit * share(x, it.pos, x.tick) + 1e-12 && hitChance(x, s, it, g, 0.0, range = s.gun!!.range) > 0 } else emptyList()
+                val b = list.sortedWith(compareBy<Foe>({ !good(it) }, { !it.aiming }, { it.id != prev }, { floor(distance(it.pos, s.pos) / 5) }, { -targetFactor(x, s, it) }, { it.id })).firstOrNull(); val p = prev?.let(x::foe)
+                want = if (b != null && p != null && s.aim.settle > 0 && p in list && good(p) && distance(b.pos, s.pos) >= 5) p.id else b?.id }
+            val look = { x: World -> if (s.aim.tapped == null) { add("ticks"); if (s.aim.target != want) add("NOT WHAT THE RULE SAYS") { "$n want $want got ${s.aim.target} prev $prev count $cnt/${s.aim.coveredTicks} $g gait ${s.gait}" }; if (s.aim.target != prev) cnt = 15; if (cnt != s.aim.coveredTicks) add("COUNT DIFFERS") { "$n $cnt ${s.aim.coveredTicks}" }
+                val t = s.aim.target?.let(x::foe); if (t != null && t.id !in x.visible) add("HOLDS ONE HE DOES NOT SEE"); if (t != null && !clear(x, s.pos, t.pos) && x.foes.any { it.hostile && it.id in x.visible && it != t && distance(it.pos, s.pos) <= g.sight.limit * share(x, it.pos, x.tick) && aimChance(x, s, it, g, gait = Gait.STILL, range = s.gun!!.range) >= g.fireAt && clear(x, s.pos, it.pos) }) { run++; most = max(most, run); add("waits though another is clear") } else run = 0 } else run = 0 }
+            val rules = Rules.BASE.with(Stage.AI, move).with(Stage.AIM, look)
+            for (t in 0 until 90) { if (t % 10 == 0) { v.clear(); for (id in w.foes.map { it.id } + w.civilians.map { it.id }) if (rng.next() < .6) v[id] = Vec2(rng.between(-.12, .12), rng.between(-.12, .12)); val walk = rng.next() < .2; i = Input(mx = if (walk) rng.between(-1.0, 1.0) else 0.0, my = if (walk) rng.between(-1.0, 1.0) else 0.0, reload = rng.next() < .05, tap = if (rng.next() < .04) 10L + rng.below(4) else null) }
+                if (rng.next() < .05) rng.pick(w.foes).let { it.aiming = !it.aiming }; rules.step(w, i); val e = w.events.firstOrNull { it is Event.Shot } as Event.Shot?; if (e != null) { add("rounds"); if (near(w, e)) add("PERSON WITHIN 0.5 m") { "$n $t" }; if (!clear(w, e.from, e.to)) add("PERSON WITHIN 1 m OF THE LINE") } } }
+        println("WAIT worlds $n longest wait $most"); c.forEach { (k, x) -> println("WAIT $k: $x ${first[k]}") }
+    }
+}

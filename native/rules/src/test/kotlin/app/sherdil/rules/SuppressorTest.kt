@@ -240,7 +240,7 @@ class SuppressorTest {
     @Test
     fun `Suppressor · blind fire leaves a marked man out of its reach for one within it`() {
         fun chosen(fitted: Boolean): Long? {
-            val world = quietOrNot(world(foe = 32.0), fitted)
+            val world = quietOrNot(world(foe = 22.5), fitted)
             world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(20.4, 16.0, 0.8, 8.0))
             world.foes += Foe(2, FoeKind.BANDOOKCHI, Vec2(35.0, 20.0), hp = 100.0, routine = world.foes[0].routine)
             repeat(30) { Rules.BASE.step(world, Input(aad = true, blind = true, holdFire = true)) }
@@ -248,7 +248,7 @@ class SuppressorTest {
             world.soldier.shelter = checkNotNull(world.soldier.shelter).copy(mark = 1)
             return blindAim(world, world.side())?.second?.id
         }
-        // The plain pistol could just reach the marked man, but the chance is too small to fire. The quiet one cannot, so it turns to the other.
-        assertEquals(listOf(null, 2L), listOf(chosen(fitted = false), chosen(fitted = true)))
+        // He would shoot the marked man with the plain pistol. With the quiet one he would not, so it turns to the other.
+        assertEquals(listOf<Long?>(1, 2), listOf(chosen(fitted = false), chosen(fitted = true)))
     }
 }

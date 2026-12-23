@@ -58,6 +58,7 @@ class PlayableTest {
         "ticks" to { it.soldier.action = Action.Climb(-5) },
         "ticks" to { it.soldier.aim.settle = -1 },
         "ticks" to { it.soldier.aim.tappedHiddenTicks = Int.MAX_VALUE },
+        "ticks" to { it.soldier.aim.coveredTicks = Int.MAX_VALUE },
         "ticks" to { it.soldier.gun!!.bloomIdleTicks = Int.MAX_VALUE },
         "full push" to { it.soldier.fullPushTick = it.tick + 1 },
         "climb" to { it.soldier.action = climb.copy(way = climb.way!!.copy(to = Vec2(Double.NaN, 100.0))) },

@@ -100,7 +100,7 @@ private fun Soldier.requirePlayable(now: Long) {
     require(action !is Action.Heal || action.limit in 0.0..MOST_POINTS && action.left in 0.0..MOST_POINTS && action.ticksLeft in 1..(action.remedy?.ticks ?: 0)) {
         "He cannot heal like this: $action"
     }
-    for (ticks in listOfNotNull(lockTicks, change?.ticksLeft, action?.ticksLeft, aim.settle, aim.tappedHiddenTicks)) requireTicks(ticks)
+    for (ticks in listOfNotNull(lockTicks, change?.ticksLeft, action?.ticksLeft, aim.settle, aim.tappedHiddenTicks, aim.coveredTicks)) requireTicks(ticks)
 }
 
 /** Guns and rounds have their own places. */

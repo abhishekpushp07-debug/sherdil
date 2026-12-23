@@ -235,6 +235,41 @@ class TargetTest {
     }
 
     @Test
+    fun `Aim · he waits half a second for somebody who walks past his man`() {
+        val middle = Vec2(30.0, 100.0)
+        fun settled() = pair().also { it.settled() }
+        fun World.cover(byTied: Boolean = false) { if (byTied) tied += middle else civilians += Civilian(90, middle) }
+        fun World.clear() { tied.clear(); civilians.clear() }
+        val waits = List<Long?>(14) { 1 }
+        for (tied in listOf(false, true)) {
+            val world = settled()
+            repeat(2) {
+                world.cover(tied)
+                assertEquals(waits, waits.map { world.step(Input()).also { _ -> assertTrue(world.events.none { it is Event.Shot }) } }, "Tied: $tied")
+                world.clear()
+                assertEquals(1, world.step(), "Clear again, so the time starts again")
+            }
+            world.cover(tied)
+            assertEquals(waits + listOf<Long?>(2, 2), List(16) { world.step() })
+        }
+        fun after(change: (World) -> Unit) = settled().also { it.cover() }.also(change).step()
+        assertEquals(2, after { it.foes[0].hp = 0.0 })
+        assertEquals(2, after { it.foes[1].aiming = true }, "A new danger comes first as ever")
+        val lying = pair(Weapon.SNIPER).also { it.cover() }
+        lying.foes[0].stance = Stance.PRONE
+        assertEquals(2, lying.step(), "He could not hit that man anyway")
+
+        val new = world(20.0).also { it.cover() }
+        assertEquals(1, new.step(), "Nobody else is there")
+        new.foes += Foe(2, FoeKind.BANDOOKCHI, Vec2(36.0, 82.0), 1e9, Routine.Stand)
+        assertEquals(2, new.step(), "He had never been able to shoot that man")
+
+        val alone = world(20.0).also { it.cover() }
+        repeat(100) { assertEquals(1, alone.step()) }
+        assertEquals(15, alone.soldier.aim.coveredTicks, "The count stops, or a save would find an impossible time")
+    }
+
+    @Test
     fun `Aim · men who aim by turns do not keep a slow gun silent`() {
         for (half in listOf(10, 15, 30, 45, 60, 90)) {
             val turns = pair(Weapon.SNIPER)
@@ -269,13 +304,73 @@ class TargetTest {
         val covered = targets({ it.second(4.99); it.foes[1].aiming = true; it.civilians += Civilian(90, it.soldier.pos + Vec2(2.0, 0.0)) })
         assertEquals(List<Long?>(12) { 1 }, covered, "nor one he may not shoot")
 
+        // Two steps make the man clear before him, and then somebody walks past while the gun settles and the other man aims.
+        val passed = pair().also { it.civilians += Civilian(90, Vec2(30.0, 100.0)); it.foes[1].aiming = true }
+        assertEquals(List<Long?>(8) { 1 } + 2L, List(9) { passed.step() }, "Somebody who walks past does not end the wait")
+
         val losses = mapOf<String, (World) -> Unit>(
             "dead" to { it.foes[0].hp = 0.0 }, "surrendered" to { it.foes[0].surrendered = true },
             "hidden" to { it.addCover(CoverKind.BRICK_WALL, Shape.Box(29.0, 95.0, 2.0, 1.0)) },
-            "behind a civilian" to { it.civilians += Civilian(90, Vec2(30.0, 100.0)) },
         )
         for ((name, lose) in losses) assertEquals(atOnce, targets(lose), name)
         assertEquals(atOnce, targets({}, Input(tap = 2)), "A tap never waits")
+    }
+
+    @Test
+    fun `Aim · blind fire goes first to a man it would shoot too`() {
+        val blind = Input(aad = true, blind = true)
+        val middle = Vec2(30.0, 100.0)
+        // With a mark he aimed at the first man before he went down. Without one blind fire looks for itself.
+        fun ducked(weapon: Weapon = Weapon.INSAS, marked: Boolean = true) = pair(weapon).also {
+            if (!marked) it.soldier.aim.target = null
+            it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 109.0, 4.0, 0.4))
+        }
+        for (marked in listOf(true, false)) {
+            fun shot(weapon: Weapon = Weapon.INSAS, change: (World) -> Unit = {}): Set<Long?> {
+                val world = ducked(weapon, marked).also(change)
+                world.shots(20, blind.copy(holdFire = true))
+                assertEquals(Guard.DUCKED, world.soldier.guard)
+                if (!marked) world.soldier.shelter = world.soldier.shelter!!.copy(mark = null)
+                return world.shots(100, blind).keys.toSet()
+            }
+            assertEquals(setOf<Long?>(1), shot(), "The marked man, or the nearest")
+            assertEquals(setOf<Long?>(2), shot { it.civilians += Civilian(90, middle) }, "Marked: $marked, behind a civilian")
+            assertEquals(setOf<Long?>(2), shot { it.tied += middle }, "Marked: $marked, behind a tied man")
+            assertEquals(setOf<Long?>(2), shot(Weapon.SNIPER) { it.foes[0].stance = Stance.PRONE }, "Marked: $marked, lying down")
+            assertEquals(setOf<Long?>(1), shot { world ->
+                val (first, second) = world.foes
+                second.pos = first.pos.also { first.pos = second.pos }
+                world.civilians += Civilian(90, middle)
+            }, "Marked: $marked, and the nearer man comes later in the list")
+            assertEquals(emptySet(), shot { it.civilians += listOf(middle, Vec2(32.0, 100.0)).map { at -> Civilian(90, at) } }, "Nobody is clear")
+        }
+        val nobody = ducked().also { it.civilians += listOf(middle, Vec2(32.0, 100.0)).map { at -> Civilian(90, at) } }
+        nobody.shots(20, blind)
+        assertEquals(1, blindAim(nobody, nobody.soldier.gun!!)?.second?.id, "Then the old order holds")
+
+        // Round high cover the line runs from the gun he holds out. This civilian is clear of the line from his own place.
+        val high = pair()
+        high.addCover(CoverKind.STONE_WALL_HIGH, Shape.Box(28.3, 109.0, 2.0, 0.4))
+        high.civilians += Civilian(90, Vec2(31.3, 100.0))
+        assertEquals(null, protectedInLine(high, high.soldier.pos, high.foes[0].pos))
+        assertEquals(setOf<Long?>(2), high.shots(100, blind).keys)
+    }
+
+    @Test
+    fun `Aim · the gun he asks about decides, and exactly good enough is enough`() {
+        val pistol = pair(Weapon.SNIPER).also { it.foes[0].aiming = true; it.foes[1].pos = Vec2(40.0, 107.0) }
+        val chance = aimChance(pistol, pistol.soldier, pistol.foes[0], Weapon.PISTOL)
+        assertTrue(chance >= Weapon.PISTOL.fireAt && chance < Weapon.SNIPER.fireAt, "$chance")
+        assertEquals(1, bestTarget(pistol, Gun(100, Weapon.PISTOL), current = null))
+        pistol.foes[0].pos = Vec2(30.0, 80.0)
+        assertTrue(aimChance(pistol, pistol.soldier, pistol.foes[0], Weapon.PISTOL) < Weapon.PISTOL.fireAt)
+        assertEquals(2, bestTarget(pistol, Gun(100, Weapon.PISTOL), current = null))
+
+        val edge = world(74.95726495726495, 20.0).also { it.soldier[Slot.LONG0] = it.newGun(Weapon.CARBINE) }
+        edge.foes[1].pos += Vec2(10.0, 0.0)
+        edge.foes[0].aiming = true
+        assertEquals(Weapon.CARBINE.fireAt, aimChance(edge, edge.soldier, edge.foes[0], Weapon.CARBINE))
+        assertEquals(1, edge.step())
     }
 
     /** The rule of docs/v2/ACCURACY.md written as one sort, with sight checked for everyone. */
@@ -286,7 +381,7 @@ class TargetTest {
         }.map {
             val worth = aimChance(this, soldier, it, gun.weapon, gait = Gait.STILL) >= gun.weapon.fireAt
             it to listOf(
-                if (worth && protectedInLine(this, soldier.pos, it.pos) == null) 0.0 else 1.0, if (it.aiming) 0.0 else 1.0, if (it.id == soldier.aim.target) 0.0 else 1.0, floor(distance(soldier.pos, it.pos) / 5),
+                if (worth && (it.id == soldier.aim.target && soldier.aim.coveredTicks < 15 || protectedInLine(this, soldier.pos, it.pos) == null)) 0.0 else 1.0, if (it.aiming) 0.0 else 1.0, if (it.id == soldier.aim.target) 0.0 else 1.0, floor(distance(soldier.pos, it.pos) / 5),
                 -targetFactor(this, soldier, it), it.id.toDouble(),
             )
         }.sortedWith { (_, a), (_, b) -> a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: 0 }
@@ -327,6 +422,7 @@ class TargetTest {
             for (foe in foes) if (rng.next() < 0.2) foe.pos = place()
             for (last in world.visible.lastIndex downTo 1) world.visible.add(world.visible.removeAt(rng.below(last + 1)))
             soldier.aim.target = rng.pick(listOf(null, 1L, 4L))
+            soldier.aim.coveredTicks = rng.pick(listOf(0, 14, 15))
 
             val ranked = world.ranked()
             assertEquals(ranked.firstOrNull()?.first?.id, bestTarget(world), "World $index")

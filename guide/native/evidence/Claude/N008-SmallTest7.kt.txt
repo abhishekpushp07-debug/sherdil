@@ -1,0 +1,41 @@
+package app.sherdil.rules
+import kotlin.math.*
+import kotlin.test.*
+class SmallTest {
+    @AfterTest fun back() { OLD42 = false }
+    private class Way(val name: String, val men: List<Vec2>, val weather: Weather = Weather.CLEAR, val civ: Vec2? = null, val lamps: List<Vec2> = emptyList(), val prone: Int? = null, val move: (World, Double, Boolean) -> Vec2)
+    private val none = Vec2(0.0, 0.0)
+    private fun v(x: Double, y: Double) = Vec2(100 + x, 200 - y)
+    /** Each change lasts p ticks. x runs from -1 to 1 and back in 2p ticks. */
+    private fun play(w0: Way, gun: Weapon, p: Int, old: Boolean, ticks: Int = 600): Triple<Int, Int, Int> { OLD42 = old
+        val s = Soldier(0, v(0.0, 0.0), 1e9); val slot = if (gun == Weapon.PISTOL) Slot.SIDE else Slot.LONG0; s[slot] = Gun(9, gun, 1000000); s.hand = slot
+        val w = World(1, Size(200.0, 210.0), s, 200, w0.men.mapIndexed { i, at -> Foe(1L + i, FoeKind.BANDOOKCHI, at, 1e12, Routine.Stand).also { if (i == w0.prone) it.stance = Stance.PRONE } }, civilians = listOfNotNull(w0.civ?.let { Civilian(90, it) }), lamps = w0.lamps, weather = w0.weather, options = Options(autoReload = false))
+        var step = none; val rules = Rules.BASE.with(Stage.AI) { x -> val t = x.tick.toInt() % (2 * p); step = w0.move(x, if (t < p) 2.0 * t / p - 1 else 3 - 2.0 * t / p, t < p) }
+        var shots = 0; var flips = 0; var could = 0; var last: Long? = null
+        repeat(ticks) { rules.step(w, Input()); shots += w.events.count { it is Event.Shot }; if (w.soldier.aim.target != last) flips++; last = w.soldier.aim.target; if (w.foes.any { f -> f.id in w.visible && distance(f.pos, s.pos) <= sightLimit(w, gun, f.pos) && aimChance(w, s, f, gun, gait = Gait.STILL) >= gun.fireAt && protectedInLine(w, s.pos, f.pos) == null }) could++ }
+        OLD42 = false; return Triple(shots, flips, could) }
+    @Test fun small() {
+        val hide = { x: World, on: Boolean, at: Vec2 -> val c = x.cover.firstOrNull(); if (on && c == null) { x.addCover(CoverKind.BRICK_WALL, Shape.Box(at.x - .5, at.y - .5, 1.0, 1.0)) } else if (!on && c != null) x.removeCover(c.id); none }
+        fun sight(g: Weapon) = min(g.sight.limit, g.maxRange * .999)
+        for (g in listOf(Weapon.PISTOL, Weapon.SMG, Weapon.SHOTGUN, Weapon.INSAS, Weapon.AK, Weapon.CARBINE, Weapon.LMG, Weapon.DMR, Weapon.SNIPER)) { val d = min(20.0, g.maxRange * .5); val l = g.sight.limit
+            // The farthest place at which he would still shoot a man who stands, and a man beside it whom he would not.
+            val far = (1..4000).map { it * .1 }.lastOrNull { m -> val s = Soldier(0, Vec2(500.0, 500.0), 1.0).also { it[if (g == Weapon.PISTOL) Slot.SIDE else Slot.LONG0] = Gun(1, g) }; m <= l && aimChance(World(1, Size(999.0, 999.0), s, 9), s, Foe(1, FoeKind.BANDOOKCHI, Vec2(500.0, 500.0 - m), 1.0, Routine.Stand), g, gait = Gait.STILL) >= g.fireAt } ?: continue
+            val ways = listOf(
+                Way("civilian to and fro between two lines, amp .3 m", listOf(v(-d * .2, d), v(d * .2, d)), civ = v(0.0, d * .5)) { x, k, _ -> x.civilians[0].pos = v(k * .3, d * .5); none },
+                Way("same, amp .6 m", listOf(v(-d * .2, d), v(d * .2, d)), civ = v(0.0, d * .5)) { x, k, _ -> x.civilians[0].pos = v(k * .6, d * .5); none },
+                Way("civilian stands, both men sway 1 m side by side", listOf(v(-2.0, d), v(2.0, d)), civ = v(0.0, d * .5)) { x, k, _ -> x.foes[0].pos = v(-2.0 + k, d); x.foes[1].pos = v(2.0 + k, d); none },
+                Way("one man alone behind a wall by turns", listOf(v(0.0, d))) { x, _, on -> hide(x, on, v(0.0, d - 2)) },
+                Way("the same and a second man lying too far", listOf(v(0.0, d), v(20.0, far)), prone = 1) { x, _, on -> hide(x, on, v(0.0, d - 2)) },
+                Way("one man alone at a lamp's edge +-.5 m", listOf(v(0.0, l * .7)), Weather.NIGHT, lamps = listOf(v(0.0, l * .7 - 10))) { x, k, _ -> x.foes[0].pos = v(0.0, l * .7 + k * .5); none },
+                Way("two men, two lamps, edges by turns +-.5 m", listOf(v(0.0, l * .7), v(30.0, l * .7)), Weather.NIGHT, lamps = listOf(v(0.0, l * .7 - 10), v(30.0, l * .7 - 10))) { x, k, _ -> x.foes[0].pos = v(0.0, l * .7 + k * .5); x.foes[1].pos = v(30.0, l * .7 - k * .5); none },
+                Way("one man at the edge of his shot +-.5 m", listOf(v(0.0, far))) { x, k, _ -> x.foes[0].pos = v(0.0, far + k * .5); none },
+                Way("two men at the edge by turns +-.5 m", listOf(v(0.0, far), v(9.0, far))) { x, k, _ -> x.foes[0].pos = v(0.0, far + k * .5); x.foes[1].pos = v(0.0, 0.0) + (v(9.0, far) - v(0.0, 0.0)) * ((far - k * .5) / distance(v(9.0, far), v(0.0, 0.0))); none },
+                Way("two men lie and rise by turns", listOf(v(0.0, far * .97), v(9.0, far * .97))) { x, _, on -> x.foes[0].stance = if (on) Stance.PRONE else Stance.STAND; x.foes[1].stance = if (on) Stance.STAND else Stance.PRONE; none },
+                Way("two men walk across and along by turns", listOf(v(0.0, far * .97), v(9.0, far * .97))) { x, _, on -> x.foes[0].velocity = if (on) Vec2(1.5, 0.0) else Vec2(0.0, 1.5); x.foes[1].velocity = if (on) Vec2(0.0, 1.5) else Vec2(1.5, 0.0); none },
+                Way("two men aim by turns", listOf(v(0.0, d), v(5.0, d))) { x, _, on -> x.foes[0].aiming = on; x.foes[1].aiming = !on; none },
+                Way("one man aims by turns, the other stands", listOf(v(0.0, d), v(5.0, d * .4))) { x, _, on -> x.foes[0].aiming = on; none },
+            )
+            println("SMALL $g settles in ${ceil(g.settle / DT).toInt()} ticks, would shoot to ${"%.1f".format(far)} m")
+            for (y in ways) { val zero = (2..60).filter { play(y, g, it, false).first == 0 }; if (zero.isEmpty()) continue; val top = zero.max(); val a = play(y, g, top, false); val b = play(y, g, top, true); println("SMALL    ${y.name}: 0 rounds for half periods ${zero.min()}..$top (${zero.size}); at $top changes ${a.second}, could ${a.third} of 600, old rule ${b.first} rounds") } }
+    }
+}

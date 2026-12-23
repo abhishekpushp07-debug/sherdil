@@ -24,6 +24,9 @@ internal object Accuracy {
 /** Foes within the same five metres count as equally near. */
 private const val BAND = 5.0
 
+/** Once somebody he must spare has stood before his target this long, he takes another. Before that it is only a person who walks past. */
+private const val COVERED_TICKS = TICKS_PER_SECOND / 2
+
 /** A chosen foe stays chosen until he has been hidden this long. */
 val TAPPED_HIDDEN_TICKS = 2 * TICKS_PER_SECOND
 
@@ -117,10 +120,16 @@ private fun urgency(a: Foe, bandA: Double, b: Foe, bandB: Double, current: Long?
     return bandB.compareTo(bandA)
 }
 
-/** Whether he would fire at this man if he stood still: the chance is good enough and nobody he must spare is in the line. */
-internal fun wouldShoot(world: World, foe: Foe, gun: Gun) =
-    aimChance(world, world.soldier, foe, gun.weapon, gait = Gait.STILL, range = gun.range) >= gun.weapon.fireAt &&
-        protectedInLine(world, world.soldier.pos, foe.pos) == null
+private fun covered(world: World, foe: Foe?, shooter: Soldier = world.soldier) = foe != null && protectedInLine(world, shooter.pos, foe.pos) != null
+
+/**
+ * Whether he would fire at this man if he stood still: the chance is good enough and nobody he must spare is in the line. For the
+ * man he already has, somebody who has only just walked into the line does not count. He holds his fire all the same. The shooter is
+ * the soldier, or a stand-in where he holds his gun out of cover.
+ */
+internal fun wouldShoot(world: World, foe: Foe, gun: Gun, current: Long? = null, shooter: Soldier = world.soldier) =
+    aimChance(world, shooter, foe, gun.weapon, gait = Gait.STILL, range = gun.range) >= gun.weapon.fireAt &&
+        (foe.id == current && world.soldier.aim.coveredTicks < COVERED_TICKS || !covered(world, foe, shooter))
 
 /**
  * First the men he would shoot. Among those, and among the rest, first whoever aims at him, then the foe he already has, then the
@@ -145,7 +154,7 @@ fun bestTarget(world: World, gun: Gun? = world.soldier.gun, current: Long? = wor
         if (reach(soldier, foe, weapon, soldier.gait, heightFactor(world, soldier, foe), gun.range) <= 0.0) continue
         val open = targetFactor(world, soldier, foe)
         if (open <= 0.0) continue
-        val shot = wouldShoot(world, foe, gun)
+        val shot = wouldShoot(world, foe, gun, current)
         if (bestShot && !shot) continue
         val level = order == 0 && best != null && (open < bestOpen || open == bestOpen && foe.id > best.id)
         if (shot == bestShot && (order < 0 || level)) continue
@@ -167,8 +176,8 @@ private fun settlesOnAnother(world: World, best: Long): Boolean {
     val gun = world.soldier.gun
     if (aim.settle == 0 || gun == null || aim.target == best) return false
     val current = aim.target?.let(world::foe) ?: return false
-    if (!current.hostile || distance(world.soldier.pos, world.foe(best)!!.pos) < BAND) return false
-    return distance(world.soldier.pos, current.pos) <= sightLimit(world, gun.weapon, current.pos) && wouldShoot(world, current, gun)
+    if (!current.hostile || current.id !in world.visible || distance(world.soldier.pos, world.foe(best)!!.pos) < BAND) return false
+    return distance(world.soldier.pos, current.pos) <= sightLimit(world, gun.weapon, current.pos) && wouldShoot(world, current, gun, current.id)
 }
 
 internal fun chooseTarget(world: World) {
@@ -194,8 +203,12 @@ internal fun chooseTarget(world: World) {
     val watching = world.soldier.healing || world.soldier.action is Action.Reload && !world.soldier.actionAllowsAim
     val watched = (aim.target ?: aim.watched)?.takeIf { watching }?.let(world::foe)?.takeIf { it.hostile }
     aim.watched = watched?.id
+    val before = aim.target
+    aim.coveredTicks = if (covered(world, before?.let(world::foe))) minOf(aim.coveredTicks + 1, COVERED_TICKS) else 0
     val best = bestTarget(world)
     if (best == null || !settlesOnAnother(world, best)) aim.target = best
+    // The half second is only for a man whom he has had clear before him, so a new one starts without it.
+    if (aim.target != before) aim.coveredTicks = COVERED_TICKS
     rememberPlace(world, aim.target ?: aim.watched)
 }
 
