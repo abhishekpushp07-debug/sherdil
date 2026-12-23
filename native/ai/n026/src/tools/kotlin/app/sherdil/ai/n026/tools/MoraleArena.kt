@@ -155,7 +155,7 @@ internal fun moraleArena(): String {
     check(blows >= 20) { "Only $blows blows" }
 
     // Balance decides these fights, so they are only counted. What may never happen still fails.
-    val stories = (1..STORIES).map(::Story)
+    val stories = (1..STORIES).map { Story(it) }
     val faults = stories.flatMap { it.faults }
     check(faults.isEmpty()) { "The shared scene: ${faults.joinToString("; ")}" }
     val (lives, breaks, givesUp) = listOf(stories.count { it.lives }, stories.count { it.breaks }, stories.count { it.gaveUpAfter != null })

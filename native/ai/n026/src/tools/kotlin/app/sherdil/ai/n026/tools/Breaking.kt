@@ -14,14 +14,17 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Pilot
+import app.sherdil.rules.Rng
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weather
 import app.sherdil.rules.distance
+import kotlin.math.ceil
 import kotlin.math.max
 
 /** The men the player means to shoot, the one near him and the one by the door. */
@@ -48,22 +51,35 @@ fun breakingScene(): Scenario {
     )
 }
 
-/** Ticks from a warning to the button, and how long he then stays down. After a hit he stays down longer. */
+/** Ticks from a warning to the button. The staged scene and the pictures play with this one, so that a change of the person leaves them alone. */
 private const val REACTION = 12
+
+/** A person needs between these seconds, and each time anew. */
+private const val QUICKEST = 0.35
+private const val SLOWEST = 0.7
+
+/** He draws from dice of his own, so the same seed gives the same fight and the world's dice are not touched. */
+fun humanReaction(seed: Long): () -> Int {
+    // The world begins with the seed itself, and he must not draw the same numbers.
+    val dice = Rng(-seed)
+    return { ceil(dice.between(QUICKEST, SLOWEST) * TICKS_PER_SECOND).toInt() }
+}
+
+/** How long he stays down. After a hit he stays down longer. */
 private const val DOWN = 15
 private const val DOWN_HURT = 45
 
 /**
  * A steady player. He shoots the nearest marked man he sees, ducks when he is hit or sees someone about to fire,
- * runs from grenades and lowers his rifle when the squad breaks.
+ * runs from grenades and lowers his rifle when the squad breaks. He is asked anew for each warning how many ticks he needs.
  */
-fun steadyPlayer(marked: LongRange = MARKED): Pilot {
+fun steadyPlayer(marked: LongRange = MARKED, reaction: () -> Int = { REACTION }): Pilot {
     val warnings = mutableListOf<Long>()
     var downUntil = 0L
     var broken = false
     val fight: Pilot = { world ->
         if (world.events.any { it is Event.Hit && it.target == world.soldier.id }) downUntil = max(downUntil, world.tick + DOWN_HURT)
-        if (world.events.any { it is Tell && it.act == Act.SHOT && it.who in world.visible }) warnings += world.tick + REACTION
+        if (world.events.any { it is Tell && it.act == Act.SHOT && it.who in world.visible }) warnings += world.tick + reaction()
         if (warnings.removeAll { it <= world.tick }) downUntil = max(downUntil, world.tick + DOWN)
         broken = broken || world.events.any { it is NerveLost && it.level == NerveLevel.BROKEN }
         val mark = marked.mapNotNull(world::foe).filter { it.hp > 0.0 && it.id in world.visible }.minByOrNull { distance(it.pos, world.soldier.pos) }

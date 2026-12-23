@@ -3,6 +3,7 @@ package app.sherdil.ai.n026
 import app.sherdil.ai.n026.tools.LAST_MAN
 import app.sherdil.ai.n026.tools.RUNNER
 import app.sherdil.ai.n026.tools.Story
+import app.sherdil.ai.n026.tools.humanReaction
 import app.sherdil.ai.n026.tools.playStaged
 import app.sherdil.rules.Event
 import app.sherdil.rules.distance
@@ -36,5 +37,14 @@ class RealTest {
     @Test
     fun `Real · an open fight breaks no rule on any seed`() {
         assertEquals(emptyList(), (1L..40L).flatMap { Story(it).faults })
+    }
+
+    @Test
+    fun `Real · the player of the open fight reacts like a person, and in the same way on the same seed`() {
+        fun times(seed: Long) = humanReaction(seed).let { react -> List(500) { react() } }
+        assertEquals((11..21).toSet(), times(1).toSet(), "From 0.35 to 0.7 s, in whole ticks")
+        assertEquals(times(1), times(1))
+        assertEquals(false, times(1) == times(2))
+        assertEquals(Story(3).toString(), Story(3).toString())
     }
 }
