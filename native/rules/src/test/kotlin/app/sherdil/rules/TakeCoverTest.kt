@@ -443,12 +443,15 @@ class TakeCoverTest {
         val blind = Input(aad = true, blind = true)
         val high = Shape.Box(28.0, 28.0, 2.0, 0.4)
         val foeAt = Vec2(29.7, 10.0)
-        for ((wall, place) in listOf(
-            (CoverKind.SANDBAG_WALL to high) to Vec2(29.7, 29.0),
-            (CoverKind.STONE_WALL_HIGH to high) to Vec2(30.3, 29.0),
+        // The round is worth half as much at a foe who peeks.
+        for ((wall, place, posture) in listOf(
+            Triple(CoverKind.SANDBAG_WALL, Vec2(29.7, 29.0), Posture.OPEN),
+            Triple(CoverKind.STONE_WALL_HIGH, Vec2(30.3, 29.0), Posture.OPEN),
+            Triple(CoverKind.SANDBAG_WALL, Vec2(29.7, 29.0), Posture.PEEK),
         )) {
-            val world = world(Vec2(29.7, 29.0), wall, foe = foeAt).play(Input(aad = true), ticks = 5)
+            val world = world(Vec2(29.7, 29.0), wall to high, foe = foeAt).play(Input(aad = true), ticks = 5)
             val foe = world.foes[0]
+            foe.posture = posture
             var shots = 0
             var hits = 0
             repeat(1500) {
@@ -513,6 +516,9 @@ class TakeCoverTest {
             val weak = far(79.0, Weapon.INSAS, mark = mark).also { it.soldier.gun?.bloom = 0.4 }
             assertTrue(weak.standing() * 0.6 in 0.02..Weapon.INSAS.fireAt)
             assertEquals(0, weak.blindShots(ticks = 1), "He might hit, but his aim is not good enough")
+            fun walking(mx: Double) = far(75.0, Weapon.INSAS, mark = mark).also { it.soldier.gun?.bloom = 0.2 }
+                .eventsOf(Input(aad = true, blind = true, mx = mx), ticks = 1).count { it is Event.Shot }
+            assertEquals(listOf(1, 0), listOf(0.0, 1.0).map(::walking), "Good enough only while he stays put")
 
             assertTrue(far(138.0, Weapon.DMR, mark = mark).blindShots() > 0)
             val beyond = far(142.0, Weapon.DMR, mark = mark)
@@ -562,6 +568,13 @@ class TakeCoverTest {
         val far = beside(1.1)
         assertTrue(far.blindShots() > 0)
         assertEquals(null, far.soldier.holding)
+
+        // Past high cover the round leaves from where he holds the gun out, so that line counts.
+        for ((x, holds) in listOf(31.2 to true, 31.4 to false)) {
+            val high = world(Vec2(29.7, 29.0), CoverKind.STONE_WALL_HIGH to Shape.Box(28.0, 28.0, 2.0, 0.4), foe = Vec2(29.7, 10.0)).play(Input(aad = true))
+            high.civilians += Civilian(20, Vec2(x, 28.0))
+            assertEquals(holds, high.blindShots() == 0, "A civilian at $x")
+        }
     }
 
     @Test
@@ -584,6 +597,12 @@ class TakeCoverTest {
         val hits = events.filterIsInstance<Event.Hit>()
         assertTrue(hits.isNotEmpty())
         assertEquals(setOf<Long?>(gun.serial), hits.map { it.gun }.toSet())
+
+        // A few rounds pushed in by hand are no reason to say it again.
+        world.soldier.action = null
+        gun.rounds = 10
+        assertTrue(gun.warned)
+        assertTrue(world.eventsOf(Input(aad = true, blind = true), ticks = 200).takeWhile { it !is Event.ReloadStarted }.none { it is Event.LowMagazine })
     }
 
     @Test
