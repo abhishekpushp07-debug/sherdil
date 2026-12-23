@@ -2,6 +2,7 @@ package app.sherdil.ai.fight
 
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Cover
+import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
@@ -18,7 +19,13 @@ import app.sherdil.rules.times
 import kotlin.math.sqrt
 
 /** A place to hide behind one piece of cover, and the place to shoot from. Behind low cover they are the same. */
-data class Spot(val cover: Long, val at: Vec2, val peek: Vec2)
+data class Spot(val cover: Long, val at: Vec2, val peek: Vec2) {
+    internal fun digest(into: Digest) = with(into) {
+        add(cover)
+        add(at)
+        add(peek)
+    }
+}
 
 private const val REACH = 15.0
 private const val SPOTS_PER_PIECE = 2
@@ -48,14 +55,24 @@ private fun hides(world: World, at: Vec2, threat: Vec2) = !lineOfSight(world, th
 
 private fun sees(world: World, from: Vec2, threat: Vec2) = lineOfSight(world, from, UP, threat, UP)
 
+/** The places other men have claimed, to hide and to shoot from. */
+private fun claimed(world: World, foe: Foe) = Fighting.of(world).let { fighting ->
+    world.foes.filter { it.id != foe.id }.mapNotNull(fighting::spotOf).flatMap { listOf(it.at, it.peek) }
+}
+
+private fun List<Vec2>.leave(at: Vec2) = none { distance(it, at) < 2 * BODY_RADIUS }
+
+/** Whether a place that somebody else chose for him hides him, is free and can be reached. */
+internal fun isGood(world: World, foe: Foe, threat: Vec2, spot: Spot) = claimed(world, foe).run { leave(spot.at) && leave(spot.peek) } &&
+    hides(world, spot.at, threat) && gridOf(world).clear(spot.at, spot.peek) &&
+    coverScore(world, foe, threat, spot) > Double.NEGATIVE_INFINITY
+
 /** Free places near a foe where cover stands between him and the threat, at most two for each piece, in the order of the ids. */
 fun coverSpots(world: World, foe: Foe, threat: Vec2): List<Spot> {
     val grid = gridOf(world)
-    val fighting = Fighting.of(world)
-    val taken = world.foes.filter { it.id != foe.id }.mapNotNull { fighting.spotOf(it) }.flatMap { listOf(it.at, it.peek) }
-    fun isFree(at: Vec2) = taken.none { distance(it, at) < 2 * BODY_RADIUS }
+    val claimed = claimed(world, foe)
     return world.cover.filter { it.shape.gapTo(foe.pos) <= REACH }.sortedBy { it.id }.flatMap { piece ->
-        fun check(at: Vec2, peek: Vec2) = grid.clear(at, peek) && isFree(at) && isFree(peek) && grid.cellsAround(at).isNotEmpty() &&
+        fun check(at: Vec2, peek: Vec2) = grid.clear(at, peek) && claimed.leave(at) && claimed.leave(peek) && grid.cellsAround(at).isNotEmpty() &&
             hides(world, at, threat) && sees(world, peek, threat)
         val places = if (piece.kind.height.metres < UP) piece.shape.placesBehind(foe.pos, threat).map { sequenceOf(it to it) }
         else piece.shape.placesAtTheEnds(threat)
