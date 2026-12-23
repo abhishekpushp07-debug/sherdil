@@ -43,14 +43,16 @@ private fun near(world: World, foe: Foe, reach: Double): List<Near> = buildList 
     val fighting = Fighting.of(world)
     val fights = fighting.fighters[foe.id]?.plan != null
     fun reaches(at: Vec2) = abs(at.x - from.x) < reach && abs(at.y - from.y) < reach
-    for (other in world.foes) if (other !== foe && reaches(other.pos) && abs(other.raised - foe.raised) < FLOOR_METRES) {
+    fun meets(raised: Double) = abs(raised - foe.raised) < FLOOR_METRES
+    for (other in world.foes) if (other !== foe && reaches(other.pos) && meets(other.raised)) {
         val alive = other.hp > 0
         // Whoever has arrived stands, whatever his last step was.
         val walks = alive && other.velocity != STILL && fighting[other].route.goal.let { it != null && distance(other.pos, it) > THERE_METRES }
         add(Near(other.pos, alive, keeps = alive && (fights || !other.surrendered) && !walks, if (walks) other.velocity else STILL))
     }
-    for (civilian in world.civilians) if (reaches(civilian.pos)) add(Near(civilian.pos, alive = true, keeps = fights, STILL))
-    if (reaches(world.soldier.pos)) add(Near(world.soldier.pos, alive = true, keeps = true, STILL))
+    // Civilians are always on the ground.
+    if (meets(0.0)) for (civilian in world.civilians) if (reaches(civilian.pos)) add(Near(civilian.pos, alive = true, keeps = fights, STILL))
+    if (reaches(world.soldier.pos) && meets(world.soldier.raised)) add(Near(world.soldier.pos, alive = true, keeps = true, STILL))
 }
 
 /** Whether somebody stands so near to this place that nobody else can stand there. */

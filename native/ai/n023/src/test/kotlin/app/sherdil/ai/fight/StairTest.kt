@@ -3,6 +3,7 @@ package app.sherdil.ai.fight
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Walk
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.rules.Civilian
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
 import app.sherdil.rules.Deck
@@ -210,6 +211,34 @@ class StairTest {
             world.search()
         }
         error("He is still at ${world.foes[0].pos}")
+    }
+
+    @Test
+    fun `Stair · whoever stands on another floor is not in his way`() {
+        // The soldier stands on the roof, straight above the place in the room, and a civilian in the room under a place on the roof.
+        val world = hut(west to 0.0, Vec2(86.0, 95.0) to 3.0)
+        world.soldier.pos = inside
+        world.soldier.raised = 3.0
+        world.civilians += Civilian(900, Vec2(84.5, 97.0))
+        val (below, above) = world.foes
+        // Only a man in a fight leaves a civilian his place.
+        Fighting.attach(world)[above].plan = Plan(Step.RUN, ready = 0)
+        val there = mutableSetOf<Long>()
+        repeat(600) {
+            if (below.id !in there && world.go(below, inside, 0.0) == Walk.ARRIVED) there += below.id
+            if (above.id !in there && world.go(above, Vec2(84.5, 97.0), 3.0) == Walk.ARRIVED) there += above.id
+            world.search()
+        }
+        assertEquals(inside, below.pos)
+        assertEquals(Vec2(84.5, 97.0), above.pos)
+        // On his own floor the soldier keeps his place.
+        world.soldier.raised = 0.0
+        world.soldier.pos = Vec2(84.0, 96.5)
+        repeat(300) {
+            world.go(below, Vec2(84.0, 96.5), 0.0)
+            world.search()
+        }
+        assertTrue(distance(below.pos, world.soldier.pos) >= 0.69, "${below.pos}")
     }
 
     /** Two stairs, and the way to each leads first towards the other. */
