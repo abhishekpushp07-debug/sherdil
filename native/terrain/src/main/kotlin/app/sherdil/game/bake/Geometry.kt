@@ -1,0 +1,38 @@
+package app.sherdil.game.bake
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/** A build-time batch. The phone uploads the interleaved bytes directly to Filament. */
+internal class Geometry(private val layer: Int) {
+    private val vertices = ByteBuffer.allocate(65535 * 16).order(ByteOrder.LITTLE_ENDIAN)
+    private val indices = ByteBuffer.allocate(65535 * 12).order(ByteOrder.LITTLE_ENDIAN)
+    val size get() = vertices.position() / 16
+
+    fun vertex(x: Float, y: Float, z: Float, rgb: Int): Int {
+        require(x.isFinite() && y.isFinite() && z.isFinite() && size < 65535)
+        val id = size
+        vertices.putFloat(x).putFloat(y).putFloat(z)
+        vertices.put((rgb shr 16).toByte()).put((rgb shr 8).toByte()).put(rgb.toByte()).put(layer.toByte())
+        return id
+    }
+
+    fun face(a: Int, b: Int, c: Int) {
+        require(a in 0 until size && b in 0 until size && c in 0 until size)
+        require(a != b && b != c && c != a)
+        indices.putShort(a.toShort()).putShort(b.toShort()).putShort(c.toShort())
+    }
+
+    fun faces(source: ShortArray) {
+        for (i in source.indices step 3) {
+            face(source[i].toInt() and 65535, source[i + 1].toInt() and 65535, source[i + 2].toInt() and 65535)
+        }
+    }
+
+    fun encode(): ByteArray {
+        require(indices.position() > 0)
+        return ByteBuffer.allocate(8 + vertices.position() + indices.position()).order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(size).putInt(indices.position() / 2)
+            .put(vertices.array(), 0, vertices.position()).put(indices.array(), 0, indices.position()).array()
+    }
+}
