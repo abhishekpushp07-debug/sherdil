@@ -16,7 +16,7 @@ fun containerRadius(metres: Double) = metres.coerceIn(8.0, 15.0)
 internal fun makeNoise(world: World) {
     val soldier = world.soldier
     val senses = Senses.of(world)
-    fun sound(sound: Sound) { world.events += Event.Noise(soldier.id, soldier.pos, sound.radius) }
+    fun sound(sound: Sound) { world.events += Event.Noise(soldier.id, soldier.pos, sound.radius, soldier.raised) }
 
     if (world.events.any { it is Event.ReloadStarted }) sound(Sound.RELOAD)
     if (world.events.any { it is Event.Picked }) sound(Sound.PICKUP)

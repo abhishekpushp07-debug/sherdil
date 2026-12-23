@@ -152,6 +152,18 @@ class NoiseTest {
         Rules.EMPTY.with(Stage.NOISE) { it.events += sounds }.with(Stage.END, ::hear).step(this, Input())
 
     @Test
+    fun `Noise · a sound on a roof is heard over the wall below, and so is any sound by a man up there`() {
+        val wall = Cover(9, CoverKind.HUT_WALL, Shape.Box(40.0, 247.0, 20.0, 0.3), hp = 100.0)
+        fun exact(floor: Double, ear: Double): Boolean {
+            val world = duel(20.0, cover = listOf(wall))
+            world.foes[0].raised = ear
+            world.hears(Event.Noise(0, SOLDIER_AT, 80.0, raised = floor))
+            return checkNotNull(world.sense.heard).blur == 0.0
+        }
+        assertEquals(listOf(false, true, true), listOf(exact(0.0, ear = 0.0), exact(4.0, ear = 0.0), exact(0.0, ear = 40.0)))
+    }
+
+    @Test
     fun `Noise · heard memory keeps the noise spot`() {
         val spot = Vec2(10.0, 10.0)
         fun listener(metres: Double, change: Foe.(Sense) -> Unit = {}) =
