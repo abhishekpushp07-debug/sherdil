@@ -1,0 +1,118 @@
+package app.sherdil.firstnight
+
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.n027.withDirector
+import app.sherdil.ai.senses.Senses
+import app.sherdil.firstnight.tools.Walker
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rng
+import app.sherdil.rules.Rule
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Status
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.distance
+import app.sherdil.rules.hostile
+import java.util.TreeMap
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** What each single rule did to a man in the running tick. */
+class Moves {
+    val of = HashMap<Long, MutableList<Pair<String, Double>>>()
+
+    @Suppress("UNCHECKED_CAST")
+    fun watch(rules: Rules): Rules {
+        val field = Rules::class.java.getDeclaredField("byStage").also { it.isAccessible = true }
+        val plain = field.get(rules) as Map<Stage, List<Rule>>
+        val watched = plain.mapValues { (stage, list) ->
+            list.mapIndexed { index, rule ->
+                val name = "$stage#$index ${rule.javaClass.name.substringAfterLast('.').substringBefore("$\$Lambda")}"
+                Rule { world ->
+                    val before = world.foes.associate { it.id to it.pos }
+                    rule.run(world)
+                    for (foe in world.foes) before[foe.id]?.let { if (it != foe.pos) of.getOrPut(foe.id) { mutableListOf() } += name to distance(it, foe.pos) * 30 }
+                }
+            }
+        }
+        return Rules::class.java.declaredConstructors.first { it.parameterCount == 1 }.also { it.isAccessible = true }.newInstance(watched) as Rules
+    }
+}
+
+/** Whole first nights. Every rule is watched, so whoever moves a man twice in one tick is named. */
+class MeetNightTest {
+    private val pairs = TreeMap<String, MutableList<String>>()
+    private val single = TreeMap<String, Double>()
+
+    private fun note(what: String, where: String) = synchronized(pairs) { pairs.getOrPut(what) { mutableListOf() } += where; Unit }
+
+    private fun night(seed: Long, how: Int, enemy: String) {
+        val moves = Moves()
+        val rules = moves.watch(if (enemy == "orders") NIGHT_RULES else Rules.BASE.withDirector())
+        val attempt = Attempt(chowki7(), rules, seed)
+        // From player 4 on the attack has already begun, and he stands in the yard and later behind the trench.
+        if (how >= 4) with(attempt.world) {
+            foes.clear()
+            soldier.pos = Vec2(84.0, 112.0)
+            with(Night.of(this)) {
+                arrived = 0
+                spotStates.fill(SpotState.SPENT)
+            }
+        }
+        val walker = Walker()
+        val rng = Rng(seed * 31 + how)
+        var until = 0L
+        var input = Input()
+        // He cannot die here, and the hut cannot fall, so every night runs to its end.
+        while (attempt.world.tick < 7500 && attempt.world.status == Status.PLAYING) {
+            attempt.world.soldier.hp = maxOf(attempt.world.soldier.hp, 1e6)
+            Night.of(attempt.world).hutLoss = 0
+            if (how >= 4 && attempt.world.tick == 1800L) attempt.world.soldier.pos = Vec2(60.0, 120.0)
+            val next = if (how >= 4) Input(holdFire = how == 4, stance = Stance.CROUCH.takeIf { how == 6 && attempt.world.tick % 600 == 300L }) else if (how == 0) Input(holdFire = true) else if (attempt.world.tick < 1900 || how == 1) walker.next(attempt.world) else {
+                if (attempt.world.tick >= until) {
+                    until = attempt.world.tick + rng.between(30.0, 240.0).toLong()
+                    val roams = rng.next() < 0.5
+                    input = Input(
+                        mx = if (roams) rng.between(-1.0, 1.0) else 0.0, my = if (roams) rng.between(-1.0, 1.0) else 0.0,
+                        stance = if (rng.next() < 0.3) Stance.CROUCH else Stance.STAND, holdFire = how == 2 || rng.next() < 0.4,
+                    )
+                }
+                input
+            }
+            val before = attempt.world.foes.associate { foe -> foe.id to Triple(foe.pos, Minds.of(attempt.world)[foe].state::class.simpleName!!, Senses.of(attempt.world)[foe].far) }
+            moves.of.clear()
+            attempt.step(next)
+            for (foe in attempt.world.foes) {
+                val (from, state, far) = before[foe.id] ?: continue
+                val mine = moves.of[foe.id].orEmpty()
+                val where = "$enemy seed $seed player $how tick ${attempt.world.tick - 1} man ${foe.id}"
+                for ((rule, speed) in mine) synchronized(pairs) { single.merge("$rule ${if (far) "FAR" else state} share of his speed", speed / foe.kind.speed) { a, b -> maxOf(a, b) } }
+                val ratio = distance(from, foe.pos) * 30 / foe.kind.speed
+                if (mine.size > 1) note("PAIR " + mine.joinToString(" + ") { it.first } + " far=$far", "$where x${"%.5f".format(ratio)} $state ${foe.kind}")
+                else if (ratio > 1.01 && !far) note("FAST ${mine.map { it.first }}", "$where x${"%.5f".format(ratio)} $state ${foe.kind}")
+            }
+        }
+        note("END ${attempt.world.status}", "$enemy seed $seed player $how tick ${attempt.world.tick} left ${attempt.world.foes.count { it.hostile }}")
+    }
+
+    @Test
+    fun `Meet · whole nights`() {
+        val first = (System.getenv("MEET_FIRST") ?: "1").toLong()
+        val seeds = (System.getenv("MEET_SEEDS") ?: "2").toLong()
+        val pool = Executors.newFixedThreadPool(2)
+        val runs = (first until first + seeds).flatMap { seed -> (System.getenv("MEET_PLAYERS") ?: "0123").map { it - '0' }.flatMap { how -> (System.getenv("MEET_ENEMY") ?: "orders alone").split(" ").map { Triple(seed, how, it) } } }
+        try {
+            pool.invokeAll(runs.map { (seed, how, enemy) -> Callable { night(seed, how, enemy) } }).forEach { it.get() }
+        } finally {
+            pool.shutdownNow()
+        }
+        for ((what, share) in single) println("SINGLE $what ${"%.4f".format(share)}")
+        for ((what, where) in pairs) println("$what: ${where.size}\n   ${where.take(8).joinToString("\n   ")}")
+        println(pairs.values.flatten().filter { "tick 5412 man 114" in it })
+        assertTrue(pairs.keys.none { it.startsWith("PAIR") || it.startsWith("FAST") })
+    }
+}

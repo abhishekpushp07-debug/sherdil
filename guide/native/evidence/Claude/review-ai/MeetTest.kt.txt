@@ -1,0 +1,322 @@
+package app.sherdil.ai.n027
+
+import app.sherdil.ai.fight.BlindShot
+import app.sherdil.ai.fight.Fighting
+import app.sherdil.ai.fight.fighterOf
+import app.sherdil.ai.minds.Act
+import app.sherdil.ai.minds.Acted
+import app.sherdil.ai.minds.Chatter
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.Tell
+import app.sherdil.ai.n026.Morale
+import app.sherdil.ai.n026.SquadNerve
+import app.sherdil.ai.pressure.Danger
+import app.sherdil.ai.pressure.Pressure
+import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.squads.CallStage
+import app.sherdil.ai.squads.EntryKind
+import app.sherdil.ai.squads.EntryPoint
+import app.sherdil.ai.squads.HelpCall
+import app.sherdil.ai.squads.PlannedSquad
+import app.sherdil.ai.squads.Radio
+import app.sherdil.ai.squads.RadioStage
+import app.sherdil.ai.squads.Shout
+import app.sherdil.ai.squads.SquadPlan
+import app.sherdil.ai.squads.Squads
+import app.sherdil.ai.squads.expectSquad
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rng
+import app.sherdil.rules.Routine
+import app.sherdil.rules.Rule
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Slot
+import app.sherdil.rules.Soldier
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
+import app.sherdil.rules.World
+import app.sherdil.rules.crossing
+import app.sherdil.rules.distance
+import app.sherdil.rules.fingerprint
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.hostile
+import app.sherdil.rules.minus
+import app.sherdil.rules.shootAt
+import java.util.TreeMap
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+private const val DT30 = 1.0 / 30
+
+/** Reads a field that another module keeps to itself. */
+internal fun Any.secret(name: String): Any? {
+    var type: Class<*>? = javaClass
+    while (type != null) {
+        type.declaredFields.find { it.name == name }?.let { it.isAccessible = true; return it.get(this) }
+        type = type.superclass
+    }
+    error("${javaClass.simpleName} has no $name")
+}
+
+/** What each single rule did to a man in the running tick. */
+class Moves {
+    val of = HashMap<Long, MutableList<Pair<String, Double>>>()
+
+    @Suppress("UNCHECKED_CAST")
+    fun watch(rules: Rules): Rules {
+        val field = Rules::class.java.getDeclaredField("byStage").also { it.isAccessible = true }
+        val plain = field.get(rules) as Map<Stage, List<Rule>>
+        val watched = plain.mapValues { (stage, list) ->
+            list.mapIndexed { index, rule ->
+                val name = "$stage#$index ${rule.javaClass.name.substringAfterLast('.').substringBefore("$\$Lambda")}"
+                Rule { world ->
+                    val before = world.foes.associate { it.id to it.pos }
+                    rule.run(world)
+                    for (foe in world.foes) before[foe.id]?.let { if (it != foe.pos) of.getOrPut(foe.id) { mutableListOf() } += name to distance(it, foe.pos) * 30 }
+                }
+            }
+        }
+        return Rules::class.java.declaredConstructors.first { it.parameterCount == 1 }.also { it.isAccessible = true }.newInstance(watched) as Rules
+    }
+}
+
+private class Before(val pos: Vec2, val free: Boolean, val far: Boolean, val state: String, val flank: String, val busy: Boolean, val taken: Boolean)
+
+/** Random runs of the whole enemy. Every tick is checked where two phases could claim the same man. */
+class MeetTest {
+    private val finds = TreeMap<String, MutableList<String>>()
+    private val shares = TreeMap<String, Double>()
+    private val counts = TreeMap<String, Int>()
+    private fun find(what: String, where: String) = synchronized(finds) { finds.getOrPut(what) { mutableListOf() } += where; Unit }
+    private fun count(what: String) = synchronized(finds) { counts.merge(what, 1, Int::plus); Unit }
+
+    private fun build(seed: Long): World {
+        val rng = Rng(seed)
+        val world = World(seed, if (seed % 5 == 0L) Size(400.0, 130.0) else Size(130.0, 130.0), Soldier(0, Vec2(65.0, 65.0), 1e9), nextId = 1)
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.INSAS)
+        world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(63.0, 62.9, 4.0, 0.8))
+        // In a siege he has a wall on every side, and most of them are riflemen.
+        val siege = seed % 4 == 1L
+        if (siege) for (box in listOf(Shape.Box(63.0, 66.3, 4.0, 0.8), Shape.Box(62.0, 63.7, 0.8, 2.6), Shape.Box(67.2, 63.7, 0.8, 2.6))) world.addCover(CoverKind.SANDBAG_WALL, box)
+        repeat(26) {
+            val x = rng.between(4.0, 122.0)
+            val y = rng.between(4.0, 122.0)
+            if (distance(Vec2(x, y), Vec2(65.0, 65.0)) > 7.0) {
+                val kind = rng.pick(listOf(CoverKind.SANDBAG_WALL, CoverKind.STONE_WALL_HIGH, CoverKind.ROCK, CoverKind.CRATE, CoverKind.BRICK_WALL))
+                val wide = rng.next() < 0.5
+                val long = rng.between(1.5, 7.0)
+                world.addCover(kind, Shape.Box(x, y, if (wide) long else 0.8, if (wide) 0.8 else long))
+            }
+        }
+        val kinds = listOf(FoeKind.DHAAVA, FoeKind.DHAAVA, FoeKind.GOLABAAZ, FoeKind.RADIOWALA, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.PEHREDAR, FoeKind.SARDAR, FoeKind.DHAALWALA, FoeKind.MACHINEGUN)
+        repeat(3) { group ->
+            val way = rng.between(0.0, 6.28)
+            val far = if (group == 2) 58.0 else rng.between(if (seed % 4 == 2L) 9.0 else 20.0, if (seed % 4 == 2L) 20.0 else 42.0)
+            repeat(4) {
+                val at = Vec2((65 + far * sin(way) + rng.between(-5.0, 5.0)).coerceIn(2.0, 128.0), (65 - far * cos(way) + rng.between(-5.0, 5.0)).coerceIn(2.0, 128.0))
+                if (world.cover.none { it.shape.near(at) }) {
+                    val beat = if (rng.next() < 0.4) Routine.Patrol(listOf(at, Vec2(at.x.coerceIn(8.0, 122.0) + rng.between(-6.0, 6.0), at.y))) else Routine.Stand
+                    val foe = world.foe(world.addFoe(if (siege && rng.next() < 0.8) (if (seed % 8 == 1L) FoeKind.GOLABAAZ else FoeKind.BANDOOKCHI) else rng.pick(kinds), at, beat))!!
+                    foe.heading = headingOf(world.soldier.pos - at) + rng.between(-1.5, 1.5)
+                }
+            }
+        }
+        if (seed % 5 == 0L) repeat(8) {
+            val at = Vec2(rng.between(150.0, 390.0), rng.between(10.0, 120.0))
+            world.addFoe(rng.pick(kinds), at, Routine.Patrol(listOf(at, Vec2(at.x - rng.between(5.0, 40.0), at.y))))
+        }
+        val plan = SquadPlan(
+            squads = world.foes.map { it.id }.chunked(4).mapIndexed { index, men -> PlannedSquad(1L + index, men) },
+            entries = listOf(EntryPoint(1, Vec2(2.0, 65.0), EntryKind.EDGE), EntryPoint(2, Vec2(128.0, 65.0), EntryKind.EDGE), EntryPoint(3, Vec2(65.0, 2.0), EntryKind.EDGE)),
+        )
+        world.parts["n025"] = plan.make(world)
+        // Help comes too, so men arrive in the middle of a run.
+        expectSquad(world, List(3) { FoeKind.BANDOOKCHI }, Vec2(65.0, 40.0), plan.entries.map { it.pos }, optional = false)
+        return world
+    }
+
+    private fun Shape.near(at: Vec2) = this is Shape.Box && at.x > x - 0.5 && at.x < x + w + 0.5 && at.y > y - 0.5 && at.y < y + h + 0.5
+
+    /** Kills or hurts someone, by preference a man in the middle of something. */
+    private fun rules(killer: Boolean) = if (!killer) Rules.BASE.withDirector() else Rules.BASE.withDirector().with(Stage.DAMAGE) { world ->
+        // A squad loses heart in the middle of whatever its men do.
+        if (world.tick > 90 && world.rng.next() < 0.004) {
+            val squad = world.rng.pick(Squads.of(world).all)
+            val nerve = Morale.of(world)[squad.id]
+            if (nerve != null) SquadNerve::class.java.getDeclaredField("morale").also { it.isAccessible = true }.setDouble(nerve, minOf(nerve.morale, if (world.rng.next() < 0.6) 25.0 else 10.0))
+        }
+    }.with(Stage.FIRE) { world ->
+        if (world.tick > 60 && world.rng.next() < 0.015) {
+            val busy = world.foes.filter { it.hostile && isInMiddle(world, it) }.ifEmpty { world.foes.filter { it.hostile } }
+            if (busy.isNotEmpty()) shootAt(world, world.soldier, Weapon.INSAS, busy[(world.rng.next() * busy.size).toInt()], 1.0, null)
+        }
+    }
+
+    private fun flankOf(world: World, foe: Foe) = (Pressure.of(world).secret("flanks") as Map<*, *>)[foe.id]
+    private fun isInMiddle(world: World, foe: Foe) = Minds.of(world)[foe].secret("pending") != null ||
+        flankOf(world, foe)?.secret("runs") == true
+
+    private fun pilot(rng: Rng, seed: Long): (World) -> Input {
+        var until = 0L
+        var mode = 0
+        var mx = 0.0
+        var my = 0.0
+        return { world ->
+            if (seed % 4 == 1L) {
+                mode = if (world.tick < 200) 1 else 0
+            } else if (world.tick >= until) {
+                mode = (rng.next() * 5).toInt()
+                until = world.tick + rng.between(40.0, if (mode == 0) 330.0 else 150.0).toLong()
+                mx = rng.between(-1.0, 1.0)
+                my = rng.between(-1.0, 1.0)
+            }
+            val surrendered = world.foes.any { it.surrendered && it.hp > 0 && distance(it.pos, world.soldier.pos) <= 1.5 }
+            when (mode) {
+                0 -> Input(stance = Stance.CROUCH.takeIf { world.soldier.stance != Stance.CROUCH }, holdFire = seed % 4 < 2, tie = surrendered)
+                1 -> Input(stance = Stance.STAND.takeIf { world.soldier.stance != Stance.STAND }, tie = surrendered)
+                2 -> Input(mx = if (seed % 5 == 0L) 1.0 else mx, my = my, tie = surrendered)
+                3 -> Input(stance = Stance.STAND.takeIf { world.soldier.stance != Stance.STAND }, mx = mx * 0.3, my = my * 0.3, holdFire = true)
+                else -> Input(aad = world.tick % 90 < 70, holdFire = world.tick % 90 < 70)
+            }
+        }
+    }
+
+    private fun play(seed: Long, ticks: Int, killer: Boolean) {
+        val world = build(seed)
+        val moves = Moves()
+        val plain = rules(killer)
+        val rules = moves.watch(plain)
+        val pilot = pilot(Rng(seed * 77), seed)
+        val warned = HashMap<Long, Long>()
+        val tells = HashMap<Long, String>()
+        var twin: World? = null
+        var twinFrom = ""
+        var twinLeft = 0
+        val gone = HashMap<Long, Long>()
+        repeat(ticks) {
+            val pressure = Pressure.of(world)
+            val before = world.foes.associate { foe ->
+                val sense = Senses.of(world)[foe]
+                val mind = Minds.of(world)[foe]
+                val flank = flankOf(world, foe)
+                foe.id to Before(foe.pos, foe.hostile && !mind.out, sense.far, mind.state::class.simpleName!!, flank?.secret("runs")?.toString() ?: "none", fighterOf(world, foe).busy, mind.taken)
+            }
+            // A copy is made in the middle of something, and has to go the same way.
+            if (twin == null && world.tick % 7 == 0L) {
+                val why = listOfNotNull(
+                    "windup".takeIf { pressure.secret("windUp") != null }, "call".takeIf { Squads.of(world).all.any { it.secret("call") != null } },
+                    "flank".takeIf { before.values.any { it.flank == "true" } }, "grenade".takeIf { pressure.grenades.isNotEmpty() },
+                    "out".takeIf { world.foes.any { it.hostile && Minds.of(world)[it].out } }, "warning".takeIf { warned.isNotEmpty() },
+                )
+                if (why.isNotEmpty()) {
+                    twin = world.copy()
+                    twinFrom = why.joinToString("+")
+                    twinLeft = 45
+                    for (each in why) count("copy in the middle of a $each")
+                }
+            }
+            val input = pilot(world)
+            val where = "seed $seed tick ${world.tick}"
+            moves.of.clear()
+            rules.step(world, input)
+            twin?.let {
+                plain.step(it, input)
+                if (it.fingerprint() != world.fingerprint()) { find("COPY differs", "$where from $twinFrom"); twin = null }
+                else if (--twinLeft == 0) twin = null
+            }
+            check(world.soldier.hp > 0.0)
+
+            for (foe in world.foes) {
+                val was = before[foe.id] ?: continue
+                val moved = distance(was.pos, foe.pos)
+                val now = flankOf(world, foe)?.secret("runs")?.toString() ?: "none"
+                val mine = moves.of[foe.id].orEmpty()
+                for ((rule, speed) in mine) synchronized(finds) { shares.merge("$rule ${if (was.far) "FAR" else was.state}${if (!was.free) " RUNS AWAY" else ""}", speed) { a, b -> maxOf(a, b) } }
+                if (mine.size > 1) find("PAIR " + mine.joinToString(" + ") { it.first } + " far=${was.far}", "$where man ${foe.id} ${foe.kind} ${was.state} x${"%.5f".format(moved / foe.kind.speed * 30)}")
+                val context = "${foe.kind} ${was.state}->${Minds.of(world)[foe].state::class.simpleName} flank ${was.flank}->$now far ${was.far}->${Senses.of(world)[foe].far} busy=${was.busy} taken=${was.taken} ${was.pos}->${foe.pos}"
+                if (!was.far && moved > foe.kind.speed * DT30 * 1.0001) find("FAST ${if (now == "true" && was.flank != "true") "flank starts" else "other"}", "$where man ${foe.id} x${"%.5f".format(moved / foe.kind.speed * 30)} $context")
+                if (!foe.hostile && !was.free && moved > 0) find("GONE man moved", "$where $context")
+                if (moved > 0 && world.cover.any { crossing(was.pos, foe.pos, it.shape) != null }) find("WALL", "$where man ${foe.id} $moved $context")
+            }
+            val ends = world.foes.associateBy { it.id }
+            fun actor(who: Long, what: String, late: Boolean = false) {
+                if (who == 0L) return
+                count(what)
+                val was = before[who]
+                if (was != null && !was.free) find("GONE man acts: $what", "$where man $who")
+                if (late && ends[who]?.let { it.hp > 0 } != true) find("DEAD man acts late: $what", "$where man $who")
+            }
+            for (event in world.events) when (event) {
+                is Event.Shot -> actor(event.who, "Shot")
+                is BlindShot -> actor(event.who, "BlindShot")
+                is Tell -> { actor(event.who, "Tell ${event.act}"); warned[event.who] = world.tick - 1; tells[event.who] = "told ${world.tick - 1} ${before[event.who]?.state} flank ${before[event.who]?.flank}" }
+                is Acted -> {
+                    actor(event.who, "Acted ${event.act}")
+                    warned -= event.who
+                    if (event.act == Act.SHOT && world.events.none { it is Event.Shot && it.who == event.who || it is BlindShot && it.who == event.who }) {
+                        val was = before.getValue(event.who)
+                        val how = if (was.flank == "true") "running a flank" else if (was.busy) "busy" else "${was.state} not busy"
+                        find("EMPTY warning, $how", "$where man ${event.who} ${tells[event.who]} -> ${Minds.of(world)[ends.getValue(event.who)].state::class.simpleName} sees ${Senses.of(world)[ends.getValue(event.who)].seesNow} pose ${Minds.of(world)[ends.getValue(event.who)].pose} soldier ${world.soldier.stance}")
+                    }
+                    if (event.act == Act.THROW && world.events.none { it is Danger && it.by == event.who }) find("EMPTY throw", "$where man ${event.who}")
+                    if (event.act == Act.CALL && world.events.none { it is HelpCall && it.caller == event.who }) find("EMPTY call", "$where man ${event.who}")
+                }
+                is Danger -> { count("Danger"); if (before[event.by]?.free == false) find("GONE man throws", "$where man ${event.by}") }
+                is Shout -> actor(event.who, "Shout", late = true)
+                is Radio -> if (event.stage == RadioStage.entries.first()) actor(event.sender, "Radio", late = true) else count("Radio ${event.stage}")
+                is HelpCall -> if (event.stage != CallStage.CUT) actor(event.caller, "HelpCall ${event.stage}", late = true) else count("HelpCall CUT")
+                is Chatter -> actor(event.who, "Chatter")
+                else -> count(event::class.simpleName ?: "?")
+            }
+            warned.keys.removeAll { id -> before[id]?.free != true }
+
+            // Whoever was gone before this tick holds nothing after it.
+            val free = world.foes.filter { it.hostile && !Minds.of(world)[it].out }.map { it.id }.toSet()
+            for (id in before.keys) if (id !in free) gone.putIfAbsent(id, world.tick) else gone -= id
+            val lost = gone.filterValues { it < world.tick }.keys
+            val fighting = Fighting.of(world)
+            val fighters = fighting.secret("fighters") as Map<*, *>
+            for (id in lost) {
+                fighters[id]?.let {
+                    if (it.secret("spot") != null) find("GONE man holds cover", "$where man $id")
+                    if (it.secret("plan") != null) find("GONE man has a plan", "$where man $id")
+                }
+                if ((pressure.secret("flanks") as Map<*, *>)[id] != null) find("GONE man has a flank", "$where man $id")
+                if (pressure.secret("windUp")?.secret("by") == id) find("GONE man winds up", "$where man $id")
+                for (squad in Squads.of(world).all) {
+                    if (squad.secret("call")?.secret("caller") == id) find("GONE man calls", "$where man $id")
+                    if (squad.members.any { it.id == id && (it.half != null || it.order != null || it.job != null) }) find("GONE man has a job", "$where man $id")
+                }
+                world.foe(id)?.let { if (it.aiming) find("GONE man aims", "$where man $id") }
+            }
+            for (it in fighting.secret("requests") as Collection<*>) if (it!!.secret("foe") in lost.filter { id -> world.foe(id)?.hostile != true }) find("GONE man has a request", where)
+            val spots = world.foes.filter { it.id in free }.mapNotNull { foe -> fighters[foe.id]?.secret("spot")?.let { (it as app.sherdil.ai.fight.Spot).at } }
+            for (i in spots.indices) for (j in 0 until i) if (distance(spots[i], spots[j]) < 0.3) find("TWO men on one place", where)
+            val caller = Squads.of(world).all.mapNotNull { it.secret("call")?.secret("caller") as Long? }
+            for (id in caller) world.foe(id)?.let { foe -> before[id]?.let { if (it.busy && distance(it.pos, foe.pos) > 0) find("CALLER moved", "$where man $id") } }
+            val thrower = pressure.secret("windUp")?.secret("by") as Long?
+            if (thrower != null) world.foe(thrower)?.let { foe -> before[thrower]?.let { if (it.busy && distance(it.pos, foe.pos) > 0) find("THROWER moved", "$where man $thrower ${it.flank}") } }
+        }
+    }
+
+    @Test
+    fun `Meet · random runs`() {
+        val step = (System.getenv("MEET_STEP") ?: "1").toLong()
+        val seeds = (System.getenv("MEET_SEEDS") ?: "24").toLong()
+        val first = (System.getenv("MEET_FIRST") ?: "1").toLong()
+        eachSeed(0L until seeds) { index -> val it = first + index * step; play(it, 1500, killer = it % 3 != 0L) }
+        for ((what, speed) in shares) println("METRES A SECOND $what ${"%.3f".format(speed)}")
+        println("COUNTS $counts")
+        for ((what, where) in finds) println("FIND $what: ${where.size}\n   ${where.take(6).joinToString("\n   ")}")
+        assertTrue(finds.isEmpty(), "${finds.mapValues { it.value.size }}")
+    }
+}
