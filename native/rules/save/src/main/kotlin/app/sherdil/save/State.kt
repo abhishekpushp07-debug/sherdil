@@ -336,6 +336,7 @@ private fun SaveWriter.aim(aim: Aim) {
     optional(aim.settledGun) { long(it) }
     optional(aim.tapped) { long(it) }
     int(aim.tappedHiddenTicks)
+    optional(aim.watched) { long(it) }
     optional(aim.tappedAt) { point(it) }
 }
 
@@ -346,6 +347,7 @@ private fun SaveReader.aim(aim: Aim) {
     aim.settledGun = optional { long() }
     aim.tapped = optional { long() }
     aim.tappedHiddenTicks = int()
+    aim.watched = optional { long() }
     aim.tappedAt = optional { point() }
 }
 
