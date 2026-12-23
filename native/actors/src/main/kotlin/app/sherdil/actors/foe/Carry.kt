@@ -36,14 +36,26 @@ private val Weapon.carried get() = this != Weapon.ROCKET && this != Weapon.KHUKR
 private val Weapon.shouldered get() = carried && this != Weapon.PISTOL
 
 /** From the shoulder to the palm of an arm that is nearly straight, in metres. */
-private const val ARM = 0.595
+internal const val ARM = 0.595
+
+/** This gun, moved straight toward his left shoulder until that arm reaches its place with [most] metres. */
+internal fun Frame.nearer(pose: Pose, support: Frame, most: Double): Frame {
+    val short = pose.frame(Bone.UPPER_ARM_L).at - this * support.at
+    return Frame(at + short * (1 - most / short.length).coerceAtLeast(0.0), turn)
+}
 
 /** How closed hands lie on each gun, which is the same wherever he holds it. */
 private val GRIPS: Map<Weapon, Array<Quat>> by lazy {
-    Weapon.entries.filter { it.carried }.associateWith { weapon ->
+    Weapon.entries.associateWith { weapon ->
         val held = hold(weapon, Pose(), 0.0, 0.0, 0.0).pose
         Array(FINGERS.size) { held[FINGERS[it]] }
     }
+}
+
+/** Closes both hands on what he holds. */
+internal fun Pose.grip(weapon: Weapon) {
+    val grip = GRIPS.getValue(weapon)
+    for (i in FINGERS.indices) this[FINGERS[i]] = grip[i]
 }
 
 /** How one man carries his gun while he only watches. It depends on who he is and on nothing else. */
@@ -66,6 +78,28 @@ internal class Carry(id: Long, seed: Long) {
     private val elbow = Vec3(rng.between(0.05, 0.25), -0.5, 1.0)
     private val stoop = rng.between(-4.0, 3.0)
     private val slant = rng.between(-3.0, 3.0)
+
+    /**
+     * The same from his feet down to his belly. [flat] is how far he lies, from 0 to 1, and [pitch] how far up he aims.
+     * On the way down he keeps both hands on the gun.
+     */
+    fun draw(weapon: Weapon, legs: Pose, facing: Quat, now: Carrying, flat: Double, pitch: Double, hold: (Double) -> Hold): Hold {
+        if (flat <= 0.0) return draw(weapon, legs, facing, now, hold)
+        val low = lying(weapon, legs, facing, pitch, now)
+        if (flat >= 1.0) return low
+        val high = draw(weapon, legs, facing, now, hold)
+        val pose = high.pose.copy()
+        for (bone in TRUNK) pose[bone] = slerp(pose[bone], low.pose[bone], flat)
+        fun between(a: Frame, b: Frame) = Frame(mix(a.at, b.at, flat), slerp(a.turn, b.turn, flat))
+        val gun = between(high.gun, low.gun)
+        val hands = Side.entries.map { side ->
+            // Each hand keeps its place on the gun.
+            val place = between(high.gun.inverse() * high.pose.palm(side), low.gun.inverse() * low.pose.palm(side))
+            pose.reachHand(side, gun * place, facing * Vec3(if (side == Side.RIGHT) 1.0 else -0.4, -0.8, 0.2))
+        }
+        pose.grip(weapon)
+        return Hold(pose, gun, hands[Side.RIGHT.ordinal], hands[Side.LEFT.ordinal])
+    }
 
     /**
      * Carries the gun on these legs with the trunk that the walk gave him. The common hold takes over by [up], from 0 to 1.
@@ -122,15 +156,8 @@ internal class Carry(id: Long, seed: Long) {
         }
         val right = pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * (if (pistol) DOWN else mix(elbow, WING, lead)))
         val left = pose.reachHand(Side.LEFT, gun * support, facing * (if (pistol) Vec3(-DOWN.x, DOWN.y, DOWN.z) else Vec3(-0.25, -1.0, 0.1)))
-        val grip = GRIPS.getValue(weapon)
-        for (i in FINGERS.indices) pose[FINGERS[i]] = grip[i]
+        pose.grip(weapon)
         return Hold(pose, gun, right, left)
-    }
-
-    /** This gun, moved straight toward his left shoulder until that arm reaches its place with [most] metres. */
-    private fun Frame.nearer(pose: Pose, support: Frame, most: Double): Frame {
-        val short = pose.frame(Bone.UPPER_ARM_L).at - this * support.at
-        return Frame(at + short * (1 - most / short.length).coerceAtLeast(0.0), turn)
     }
 
     private companion object {

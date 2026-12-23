@@ -143,6 +143,14 @@ class JoltsTest {
             val after = Bone.entries.maxOf { (struck[36][it].at - still[36][it].at).length }
             // When he aims his knees are bent by 6 cm already.
             val down = if (stance != Stance.STAND) 0.05 else if (deed == Deed.AIM) 0.08 else 0.1
+            if (stance == Stance.PRONE) {
+                // He lies on what carries him. Only his head and shoulders jolt, and his hips and boots stay.
+                val drops = (19..30).maxOf { still[it][Socket.EYES].at.y - struck[it][Socket.EYES].at.y }
+                val rolls = (19..30).maxOf { struck[it][Bone.CHEST].turn.degreesTo(still[it][Bone.CHEST].turn) }
+                val stays = (19..30).maxOf { i -> listOf(Bone.PELVIS, Bone.SHIN_L, Bone.SHIN_R, Bone.FOOT_L, Bone.FOOT_R).maxOf { (struck[i][it].at - still[i][it].at).length } }
+                if (drops !in 0.012..0.10 || rolls !in 5.0..14.0 || stays > 0.005 || after > 0.002) wrong += "$name: eyes down %.3f, shoulders %.1f, hips and boots %.4f, after 17 ticks %.4f".format(drops, rolls, stays, after)
+                continue
+            }
             val shows = tips(Bone.CHEST) > 8 && tips(Bone.HEAD) > 11 && twist() > 9 && sinks > down
             if (!shows || after > 0.002) {
                 wrong += "$name: chest %.1f, head %.1f, twist %.1f, hips down %.3f, after 17 ticks %.4f".format(tips(Bone.CHEST), tips(Bone.HEAD), twist(), sinks, after)

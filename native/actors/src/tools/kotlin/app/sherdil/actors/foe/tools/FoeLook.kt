@@ -291,6 +291,17 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
         val rows = listOf(struck(Vec2(30.0, 50.0), Deed.WATCH, 1), struck(Vec2(30.0, 50.0), Deed.AIM, 1), struck(Vec2(50.0, 30.0), Deed.WATCH, 1))
         small("foe-hit-small", 10, rows.flatMap { motion -> List(10) { "%.2f s".format(it / 15.0) to motion(it / 15.0) } })
     },
+    "prone" to {
+        val down = { tick: Long -> if (tick < 32) Stance.STAND else Stance.PRONE }
+        fun aims(weapon: Weapon, from: Long): (Long) -> Doing = { tick -> if (tick < from) Doing(Deed.WATCH, 0, weapon = weapon) else Doing(Deed.AIM, from, 15, Vec3(30.0, 1.6, 50.0), weapon) }
+        film("foe-prone-down", 0.9, 18, motion = staged(Weapon.AK, 0.9, 1.0, { Doing(Deed.WATCH, 0, weapon = Weapon.AK) }, stance = down) { emptyList() })
+        for (weapon in listOf(Weapon.AK, Weapon.PISTOL, Weapon.LMG, Weapon.ROCKET, Weapon.KHUKRI)) {
+            film("foe-prone-${weapon.name.lowercase()}", 0.6, 6, motion = staged(weapon, 0.6, 1.0, aims(weapon, 31), stance = { Stance.PRONE }) { emptyList() })
+        }
+        for (deed in listOf(Deed.WATCH, Deed.AIM)) film("foe-prone-hit-${deed.name.lowercase()}", 0.55, 6, motion = staged(Weapon.AK, 0.8, 1.0, { Doing(deed, 0, 1, null, Weapon.AK) }, stance = { Stance.PRONE }) { tick ->
+            if (tick == 1) listOf(Event.Hit(0, 1, Vec2(30.0, 30.0), 34.0, Cause.BULLET, Vec2(30.0, 50.0), Weapon.INSAS, null, false)) else emptyList()
+        })
+    },
     "cover" to {
         film("foe-cover-ak", 1.6, 18, Ground(cover = BAGS), motion = rising(Weapon.AK, 1))
         film("foe-cover-pistol", 1.6, 12, Ground(cover = BAGS), motion = rising(Weapon.PISTOL, 2))

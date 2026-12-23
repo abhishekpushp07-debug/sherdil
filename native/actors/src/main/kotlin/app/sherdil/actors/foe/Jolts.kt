@@ -4,6 +4,7 @@ import app.sherdil.actors.hold.smooth
 import app.sherdil.actors.rig.Pose
 import app.sherdil.actors.rig.Quat
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.slerp
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Weapon
@@ -38,6 +39,10 @@ private const val HIT_TWIST = 25.0
 /** His knees give by so many metres, which shows from the front too. */
 private const val HIT_SINK = 0.155
 private const val HIT_DIP = 30.0
+
+/** The face of a man on his belly drops by so many degrees, and goes aside by this share of what it does when he stands. */
+private const val HIT_DROP = 16.0
+private const val ASIDE_FLAT = 0.6
 
 /** The same for one round of a common rifle that leaves his gun. */
 private const val KICK_TILT = 1.3
@@ -128,21 +133,25 @@ internal class Jolts(private val id: Long) {
     private fun shove(age: Double) = smooth((age / HIT_BENDS).coerceIn(0.0, 1.0)) * (1 - smooth(((age - HIT_HOLDS) / (HIT_TICKS - HIT_HOLDS)).coerceIn(0.0, 1.0)))
 }
 
-/** How his hips lean and where they go for a jolt, seen from the model. [aim] is the way his gun points. In a crouch his knees have less to give. */
-internal class Give(jolt: Jolt, low: Double, aim: Vec3, toModel: Quat) {
+/** How his hips lean and where they go for a jolt, seen from the model. [aim] is the way his gun points. In a crouch his knees have less to give, and [flat] on the ground
+ * nothing gives way: his hips stay where they are, and his head and shoulders drop. */
+internal class Give(jolt: Jolt, low: Double, private val aim: Vec3, toModel: Quat, private val flat: Double) {
     private val hit = toModel * Vec3(jolt.east, 0.0, jolt.south)
-    private val lean = (hit * HIT_TILT - aim * (jolt.kick * KICK_TILT))
+    private val lean = (hit * HIT_TILT - aim * (jolt.kick * KICK_TILT)) * (1 - flat)
+    private val drop = jolt.hit * jolt.head * HIT_DROP
     private val nod = hit * (HIT_HEAD * jolt.head)
     val tilt = toward(lean)
 
     /** How far a round from ahead takes his cheek off the stock, from 0 to 1. */
     val off = (-(hit dot aim)).coerceIn(0.0, 0.8)
-    val push = (hit * HIT_PUSH - aim * (jolt.kick * KICK_PUSH)).let { it - Vec3.UP * (it.length * 0.4 + jolt.hit * HIT_SINK * (1 - 0.5 * low)) }
+    val push = (hit * HIT_PUSH - aim * (jolt.kick * KICK_PUSH)).let { it - Vec3.UP * (it.length * 0.4 + jolt.hit * HIT_SINK * (1 - 0.5 * low)) } * (1 - flat)
 
     /** His head goes further than the trunk. Whatever his hands hold stays where it is. */
     fun nod(pose: Pose) {
-        if (nod.length < 1e-6) return
-        pose.turnHead(toward(nod))
+        if (nod.length < 1e-6 && drop < 1e-6) return
+        // On his belly his neck is bent back already, so his face goes down, and aside when the round comes from there.
+        val down = Quat.ofRotationVector((aim cross Vec3.UP).unit() * Math.toRadians(-drop))
+        pose.turnHead(if (flat <= 0) toward(nod) else slerp(toward(nod), down * toward((nod - aim * (nod dot aim)) * ASIDE_FLAT), flat))
     }
 
     /** Tips what stands upright over by so many degrees. */

@@ -72,6 +72,9 @@ private const val ROOM = 4.0
 /** So far his hips turn over his feet, in degrees. */
 private const val PIVOT = 45.0
 
+/** The same for a man on his belly, whose boots lie on the ground. He turns the rest of the way as a whole. */
+private const val LYING_PIVOT = 12.0
+
 /** A standing man's eyes, for a target of which only the place is known. */
 private val STANDING = Stance.STAND.row.eyes
 
@@ -191,15 +194,16 @@ internal class Living(private val id: Long, seed: Long) {
         val point = heading.at(fraction)
         val lift = raised.at(fraction).coerceIn(0.0, 1.0)
         val lead = 1 - (1 - lift) * (1 - lift) * (1 - lift)
-        // The walk draws a prone man in a squat, so here he is a man who crouches.
+        // A man who lies down goes through a crouch.
         val low = crouch.at(fraction).coerceIn(0.0, 1.0)
+        val flat = moment.pose.flat
         val give = jolt?.let {
             val aim = Math.toRadians(point).let { way -> Vec3(StrictMath.sin(way), 0.0, -StrictMath.cos(way)) }
             val toModel = placement.frame.turn.inverse()
-            Give(it, 1 - (1 - low) * (1 - 0.4 * lead), toModel * aim, toModel)
+            Give(it, 1 - (1 - low) * (1 - 0.4 * lead), toModel * aim, toModel, flat)
         }
         val weapon = weapon ?: return FoeMoment(moment.pose.moved(0.0, give).also {
-            if (jolt != null) it.twist(jolt.twist)
+            if (jolt != null) it.twist(jolt.twist * mix(1.0, LYING_TURNS, flat))
             give?.nod(it)
         }, placement, null)
         val range = AIM_RANGES.getValue(weapon)
@@ -207,14 +211,16 @@ internal class Living(private val id: Long, seed: Long) {
         // His arms reach only so far round, so his hips go first and his feet stay.
         val over = bearing - bearing.coerceIn(range.least + ROOM, range.most - ROOM)
         // He sinks a little into the shot, unless he is low already.
-        val sink = SINK_IN * lead * (1 - low)
-        val legs = moment.pose.moved(over.coerceIn(-PIVOT, PIVOT), give, sink)
+        val sink = SINK_IN * lead * (1 - low) * (1 - flat)
+        // On his belly he cannot turn in the back, so what is left goes to his hips.
+        val pivot = mix(over.coerceIn(-PIVOT, PIVOT), bearing.coerceIn(-LYING_PIVOT, LYING_PIVOT), flat)
+        val legs = moment.pose.moved(pivot, give, sink)
         // A tilt turns his hips a little too, and the gun must not follow that.
         val reach = short(Math.toDegrees(placement.heading) + legs.hips, point).coerceIn(range.least + ROOM / 2, range.most - ROOM / 2)
         val up = pitch.at(fraction) + (jolt?.climb ?: 0.0)
         val free = loose.at(fraction)
         val breath = mix(habits.breath(tick - 1), habits.breath(tick), fraction)
-        val held = carry.draw(weapon, legs, turnY(-(legs.hips + reach)), Carrying(mix(lift, smooth(lift), 0.75), lead, breath, alert.at(fraction), jolt?.dip ?: 0.0, jolt?.twist ?: 0.0, free, give?.off ?: 0.0, tuck.at(fraction).coerceIn(0.0, 1.0))) {
+        val held = carry.draw(weapon, legs, turnY(-(legs.hips + reach)), Carrying(mix(lift, smooth(lift), 0.75), lead, breath, alert.at(fraction), jolt?.dip ?: 0.0, jolt?.twist ?: 0.0, free, give?.off ?: 0.0, tuck.at(fraction).coerceIn(0.0, 1.0)), flat, up) {
             hold(weapon, legs, low, up, reach, it)
         }
         give?.nod(held.pose)
