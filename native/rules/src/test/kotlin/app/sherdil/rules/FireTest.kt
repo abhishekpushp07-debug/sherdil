@@ -126,7 +126,7 @@ class FireTest {
         assertEquals(1, world.shots(30).first(), "He stops, and fires at once")
         assertEquals(0.52, lane(metres = 75.0).chance(), 0.01)
 
-        // Every gun, each metre of the way: a shot exactly where the authored number is reached.
+        // Every gun, each third metre of the way: a shot exactly where the authored number is reached.
         for (weapon in Weapon.entries.filter { it.rpm > 0.0 }) {
             var near = 0
             var far = 0
@@ -243,6 +243,18 @@ class FireTest {
         assertEquals(0, trial(10.0, 0.0, far) { it.foes[0].hp = 0.0 })
         assertEquals(0, trial(10.0, 0.0, far) { it.civilians += Civilian(90, Vec2(20.0, 295.0)) })
         assertEquals(0, trial(10.0, 0.0, far) { it.soldier.gait = Gait.SPRINT })
+
+        // A sniper reaches farther than he sees. Nobody shoots at a man he cannot see.
+        val long = Scenario("long", Size(60.0, 400.0), Vec2(20.0, 390.0), foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 40.0)))).world(seed = 7)
+        long.soldier[Slot.LONG0] = long.newGun(Weapon.SNIPER)
+        lookAround(long)
+        long.soldier.aim.target = 5
+        repeat(120) { fireWhen(long, 0.0, far) }
+        assertTrue(long.soldier.ready && aimChance(long, long.soldier, long.foes[0], Weapon.SNIPER) > 0.3)
+        assertEquals(0, long.events.count { it is Event.Shot }, "At 350 m, past his sight of 340 m")
+        long.visible += 5L
+        fireWhen(long, 0.0, far)
+        assertEquals(1, long.events.count { it is Event.Shot }, "Being seen is all that was missing")
     }
 
     @Test
