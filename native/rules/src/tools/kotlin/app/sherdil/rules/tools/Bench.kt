@@ -147,23 +147,27 @@ private fun runner(): Pilot {
     }
 }
 
-/** The time of each step, and how many of them put rounds in his reserve. Nothing but walking over a pile does that here. */
-private fun timeSteps(world: World, pilot: Pilot, steps: Int): Pair<LongArray, Int> {
+/** The time of each step, and again of each that put rounds in his reserve. Nothing but walking over a pile does that here. */
+private fun timeSteps(world: World, pilot: Pilot, steps: Int): Pair<LongArray, LongArray> {
     val times = LongArray(steps)
-    var walkOvers = 0
+    val walkOvers = mutableListOf<Long>()
     for (step in 0 until steps) {
         val input = pilot(world)
         val before = world.soldier.ammo[Calibre.MM556]
         val start = System.nanoTime()
         Rules.BASE.step(world, input)
         times[step] = System.nanoTime() - start
-        if (world.soldier.ammo[Calibre.MM556] > before) walkOvers++
+        if (world.soldier.ammo[Calibre.MM556] > before) walkOvers += times[step]
     }
     check(world.tick == steps.toLong()) { "The run ended at tick ${world.tick}, so later samples are empty" }
-    return times to walkOvers
+    return times to walkOvers.toLongArray()
 }
 
-/** Times a man who keeps picking rounds up, and a man who stands on 400 piles that do not fit. It answers with the slower p99. */
+/**
+ * Times a man who keeps picking rounds up, and a man who stands on 400 piles that do not fit.
+ * So few steps pick something up that a slow pickup would hide in the p99 of all steps. They have their own, which is the slowest.
+ * It answers with the slowest of the three.
+ */
 private fun timeLoot(crowd: Scenario): Double {
     fun heap() = crowd.copy(items = crowd.items.map { it.copy(itemId = "ammo_5.56_ball", pos = crowd.soldier) }).world(seed = 1).also {
         it.soldier.pack = 3
@@ -177,14 +181,19 @@ private fun timeLoot(crowd: Scenario): Double {
     // Fresh worlds, so all 400 things lie there when the first sample is taken.
     val (route, walkOvers) = timeSteps(crowd.world(seed = 1), runner(), SAMPLES)
     val (standing, _) = timeSteps(heap(), still, SAMPLES)
-    println("Crowd with loot: p99 %.4f ms, walk-over pickups %d. On 400 piles: p99 %.4f ms".format(p99(route) / 1e6, walkOvers, p99(standing) / 1e6))
-    check(walkOvers >= 20) { "Walk-over pickups: $walkOvers. The time says nothing about picking up" }
-    return maxOf(p99(route), p99(standing)) / 1e6
+    check(walkOvers.size >= 20) { "Walk-over pickups: ${walkOvers.size}. The time says nothing about picking up" }
+    val slowest = listOf(route, walkOvers, standing).map { p99(it) / 1e6 }
+    println("Crowd with loot: p99 %.4f ms. Walk-over pickups: %d, p99 %.4f ms. On 400 piles: p99 %.4f ms".format(slowest[0], walkOvers.size, slowest[1], slowest[2]))
+    return slowest.max()
 }
+
+/** The limit in milliseconds. A step is never slower than NaN or infinity, so those would let everything pass. */
+fun limitOf(args: Array<String>): Double = args.getOrElse(0) { "4" }.toDouble()
+    .also { require(it > 0.0 && it < Double.POSITIVE_INFINITY) { "A limit of $it ms means nothing" } }
 
 /** Graphics have their own budget and their own check. */
 fun main(args: Array<String>) {
-    val limit = args.getOrElse(0) { "4" }.toDouble()
+    val limit = limitOf(args)
     val crowd = SCENARIOS.getValue("crowd")()
     val slowest = maxOf(timeWalking(), timeSight("Crowd", crowd), timeSight("Crowd on hills", hills(crowd)), timeLoot(crowd))
     println("Slowest p99 over %d warmed steps: %.4f ms, limit %.4f ms".format(SAMPLES, slowest, limit))
