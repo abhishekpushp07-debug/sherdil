@@ -9,11 +9,9 @@ import app.sherdil.rules.PEEK_TICKS
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
-import app.sherdil.rules.fingerprint
 import app.sherdil.rules.guard
 import java.io.DataOutputStream
 import java.io.File
-import kotlin.math.asin
 import kotlin.math.hypot
 import org.junit.Assert.*
 import org.junit.Test
@@ -26,7 +24,7 @@ class BunkerEntryTest {
     private val man = world.soldier
     private val floor get() = Night.of(world).floor
     private val camera = ChaseCamera().apply { resize(960, 540) }
-    private val shade = PatrolShadow()
+    private val recorder = NightRouteRecorder(patrol)
     private val report = File("build/reports/bunker.bin")
     private var tape: DataOutputStream? = null
     private var frame = 0
@@ -119,7 +117,7 @@ class BunkerEntryTest {
                 for ((i, heading) in views.withIndex()) {
                     lens.turn(heading - lens.yawDegrees, if (i == 0) 2.0 else .0)
                     lens.follow(world)
-                    write(out, lens, i + 1)
+                    recorder.write(out, lens, i + 1)
                 }
             }
         }
@@ -230,38 +228,6 @@ class BunkerEntryTest {
             assertTrue("Lens below the lintel at $frame", camera.eyeY < 6.25)
             assertTrue("Slab must still shelter the room at $frame", camera.showPiece(-2L, world))
         }
-        write(out, camera, frame)
-    }
-
-    /** NightApproach header, followed by a counted list of signed 64-bit visible batch keys. */
-    private fun write(out: DataOutputStream, lens: ChaseCamera, index: Int) {
-        val before = world.fingerprint()
-        val visible = world.foes.filter { it.hp > 0 && it.id in world.visible }
-        out.writeInt(index)
-        for (value in doubleArrayOf(lens.eyeX, lens.eyeY, lens.eyeZ, lens.yawDegrees,
-            Math.toDegrees(asin(lens.forwardY)), man.pos.x, man.pos.y)) out.writeFloat(value.toFloat())
-        out.writeInt(visible.size + 1)
-        if (climbing) out.writeFloat(man.raised.toFloat())
-        val keys = buildList {
-            for (id in -3L..-1L) if (lens.showPiece(id, world)) add(id)
-            for (piece in world.cover) if (lens.showPiece(piece.id, world)) add(piece.id)
-            for (item in world.items) add(10_000L + item.id)
-        }
-        out.writeInt(keys.size)
-        keys.forEach(out::writeLong)
-        val shadow = shade.draw(world, patrol.pose(man.id))
-        if (climbing) {
-            val ink = shadow.any { it != 0.toByte() }
-            assertEquals("Shadow receiver at frame $frame", man.raised == 0.0 || floor == Floor.ROOF, ink)
-        }
-        out.write(shadow)
-        fun actor(id: Long, gun: String) {
-            out.writeUTF(gun)
-            val bones = patrol.pose(id).matrices(world)
-            while (bones.hasRemaining()) out.writeFloat(bones.get())
-        }
-        actor(man.id, requireNotNull(man.gun).weapon.id)
-        for (foe in visible) actor(foe.id, foe.kind.weapon.id)
-        assertEquals(before, world.fingerprint())
+        recorder.write(out, camera, frame, climbing)
     }
 }

@@ -1,0 +1,47 @@
+package app.sherdil.game.night
+
+import app.sherdil.firstnight.Floor
+import app.sherdil.firstnight.Night
+import app.sherdil.rules.fingerprint
+import java.io.DataOutputStream
+import kotlin.math.asin
+import org.junit.Assert.assertEquals
+
+/** A read-only capture of the same world, joint palette and visible batch IDs as the Android frame. */
+internal class NightRouteRecorder(private val patrol: PatrolStart) {
+    private val shade = PatrolShadow()
+
+    /** NightApproach header, followed by a counted list of signed 64-bit visible batch keys. */
+    fun write(out: DataOutputStream, lens: ChaseCamera, index: Int, climbing: Boolean = false) {
+        val world = patrol.session.world
+        val man = world.soldier
+        val before = world.fingerprint()
+        val visible = world.foes.filter { it.hp > 0 && it.id in world.visible }
+        out.writeInt(index)
+        for (value in doubleArrayOf(lens.eyeX, lens.eyeY, lens.eyeZ, lens.yawDegrees,
+            Math.toDegrees(asin(lens.forwardY)), man.pos.x, man.pos.y)) out.writeFloat(value.toFloat())
+        out.writeInt(visible.size + 1)
+        if (climbing) out.writeFloat(man.raised.toFloat())
+        val keys = buildList {
+            for (id in -3L..-1L) if (lens.showPiece(id, world)) add(id)
+            for (piece in world.cover) if (lens.showPiece(piece.id, world)) add(piece.id)
+            for (item in world.items) add(10_000L + item.id)
+        }
+        out.writeInt(keys.size)
+        keys.forEach(out::writeLong)
+        val shadow = shade.draw(world, patrol.pose(man.id))
+        if (climbing) {
+            val ink = shadow.any { it != 0.toByte() }
+            assertEquals("Shadow receiver at frame $index", man.raised == 0.0 || Night.of(world).floor == Floor.ROOF, ink)
+        }
+        out.write(shadow)
+        fun actor(id: Long, gun: String) {
+            out.writeUTF(gun)
+            val bones = patrol.pose(id).matrices(world)
+            while (bones.hasRemaining()) out.writeFloat(bones.get())
+        }
+        actor(man.id, requireNotNull(man.gun).weapon.id)
+        for (foe in visible) actor(foe.id, foe.kind.weapon.id)
+        assertEquals(before, world.fingerprint())
+    }
+}

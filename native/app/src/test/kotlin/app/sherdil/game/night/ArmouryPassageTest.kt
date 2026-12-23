@@ -12,6 +12,8 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.canSee
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
+import java.io.DataOutputStream
+import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -20,7 +22,7 @@ import org.junit.Test
 class ArmouryPassageTest {
     private data class Visit(val metres: Double, val ticks: Int, val exposed: Int, val rounds: Int)
 
-    private fun travel(bank: Boolean, delay: Int = 0): Visit {
+    private fun travel(bank: Boolean, delay: Int = 0, tape: DataOutputStream? = null): Visit {
         var exposed = 0
         val rules = NIGHT_RULES.withArmouryDoor().withSignalStair().with(Stage.SENSES) { world ->
             if (world.foes.any { it.hostile && it.id in 101L..102L && canSee(world, it, world.soldier) }) {
@@ -28,6 +30,9 @@ class ArmouryPassageTest {
             }
         }
         val game = NightSession(Attempt(chowki7().withArmouryDoor(), rules, 7L))
+        val recorder = tape?.let { NightRouteRecorder(PatrolStart(game)) }
+        val camera = ChaseCamera().apply { resize(960, 540) }
+        var frame = 0
         val world = game.world
         val man = world.soldier
         var metres = 0.0
@@ -42,6 +47,18 @@ class ArmouryPassageTest {
             if (world.events.any { it is DoorOpened && it.door == ARMOURY_DOOR }) {
                 assertTrue("Door opened from inside", man.pos.y < 92.0)
                 opened++
+                if (tape != null) println("Door opened on frame ${frame + 1} at ${man.pos}")
+            }
+            if (tape != null && world.tick > 715) {
+                frame++
+                fun sweep(start: Int, end: Int): Double {
+                    val t = ((frame - start).toDouble() / (end - start)).coerceIn(0.0, 1.0)
+                    return t * t * (3 - 2 * t)
+                }
+                val look = 310 + 76 * sweep(0, 80) + 120 * sweep(91, 189) + 24 * sweep(189, 224)
+                camera.turn(Math.IEEEremainder(look - camera.yawDegrees, 360.0), 0.0)
+                camera.follow(world)
+                checkNotNull(recorder).write(tape, camera, frame)
             }
         }
         fun go(x: Double, z: Double) {
@@ -78,20 +95,32 @@ class ArmouryPassageTest {
         assertEquals(1, opened)
         assertTrue(world.cover.none { it.id == ARMOURY_DOOR })
         assertTrue(distance(man.pos, Vec2(54.3, 93.1)) <= .08)
-        return Visit(metres, world.tick.toInt() - delay, exposed, game.enemyShots)
+        val result = Visit(metres, world.tick.toInt() - delay, exposed, game.enemyShots)
+        if (tape != null) {
+            assertEquals(210, frame)
+            go(54.3, 95.4)
+            game.move(0.0, 0.0, 0.0)
+            while (frame < 240) step()
+            assertEquals(240, frame)
+        }
+        return result
+    }
+
+    @Test fun roundTheSnowbankToTheOpenArmoury() {
+        val report = File("build/reports/armoury.bin")
+        checkNotNull(report.parentFile).mkdirs()
+        DataOutputStream(report.outputStream().buffered()).use { tape ->
+            assertEquals(travel(true), travel(true, tape = tape))
+        }
     }
 
     @Test fun crossingTheOpenYardSavesDistanceAtTheCostOfExposure() {
-        var openTicks = 0
-        var bankTicks = 0
         for (delay in 0..720 step 120) {
             val yard = travel(false, delay)
             val bank = travel(true, delay)
             println("delay=$delay yard=$yard bank=$bank")
             assertTrue(yard.metres < bank.metres && yard.ticks < bank.ticks)
-            openTicks += yard.exposed
-            bankTicks += bank.exposed
+            assertTrue("At $delay ticks the detour lost its concealment", yard.exposed > bank.exposed)
         }
-        assertTrue("Yard $openTicks vs bank $bankTicks", openTicks > bankTicks)
     }
 }
