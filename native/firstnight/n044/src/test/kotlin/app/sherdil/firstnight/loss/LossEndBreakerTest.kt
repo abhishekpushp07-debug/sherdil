@@ -1,6 +1,7 @@
 package app.sherdil.firstnight.loss
 
 import app.sherdil.rules.*
+import app.sherdil.save.Language
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.test.Test

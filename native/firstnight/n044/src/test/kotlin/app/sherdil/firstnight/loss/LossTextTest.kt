@@ -3,6 +3,7 @@ package app.sherdil.firstnight.loss
 import app.sherdil.rules.Cause
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Vec2
+import app.sherdil.save.Language
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,8 +11,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-internal fun lostPost(name: String, maxHp: Double, hp: Double = 0.0) =
-    LossReport(Loss(3, listOf(LossCause.PostFell(Post(90, name, hp, maxHp)))), viewHeading = 0.0)
+/** The record brings a name in one language, and the screen must not show it. */
+internal fun lostPost(maxHp: Double, hp: Double = 0.0) =
+    LossReport(Loss(3, listOf(LossCause.PostFell(Post(90, "Name in the record", hp, maxHp)))), viewHeading = 0.0)
 
 /** Shot from the west while the camera looked north-east. */
 private fun fallen(kind: FoeKind, cause: Cause, distance: Double, reason: Reason?, seen: Boolean = true) = LossReport(
@@ -25,15 +27,16 @@ private fun LossReport.with(other: LossReport) = copy(loss = loss.copy(causes = 
 class LossTextTest {
     @Test
     fun `Loss text · a lost post is named with its final health in every language`() {
-        fun facts(language: Language, name: String, maxHp: Double) = lostPost(name, maxHp).text(language).facts
-        assertEquals(listOf("Signal hut: health 0 / 250"), facts(Language.ENGLISH, "Signal hut", 250.0))
-        assertEquals(listOf("Signal jhopdi: haalat 0 / 250"), facts(Language.HINGLISH, "Signal jhopdi", 250.0))
-        assertEquals(listOf("पानी की टंकी: हालत 0 / 90"), facts(Language.HINDI, "पानी की टंकी", 90.0))
+        // The same report, so a language that is changed later is right too.
+        val report = lostPost(250.0)
+        assertEquals(listOf("Signal hut: health 0 / 250"), report.text(Language.ENGLISH).facts)
+        assertEquals(listOf("Signal jhopdi: haalat 0 / 250"), report.text(Language.HINGLISH).facts)
+        assertEquals(listOf("सिग्नल झोपड़ी: हालत 0 / 250"), report.text(Language.HINDI).facts)
     }
 
     @Test
     fun `Loss text · a lost post blames no shooter and claims no injury`() {
-        val report = lostPost("Signal hut", 250.0)
+        val report = lostPost(250.0)
         assertNull(report.shooter)
         assertNull(report.cause)
         assertEquals("The post is lost", report.text(Language.ENGLISH).title)
@@ -46,8 +49,7 @@ class LossTextTest {
 
     @Test
     fun `Loss text · pictures of a lost post are drawn for inspection`() {
-        val names = mapOf(Language.HINGLISH to "Signal jhopdi", Language.HINDI to "सिग्नल झोपड़ी", Language.ENGLISH to "Signal hut")
-        for ((language, name) in names) LossPicture.save("post-${language.name.lowercase()}", lostPost(name, 250.0), language)
+        for (language in Language.entries) LossPicture.save("post-${language.name.lowercase()}", lostPost(250.0), language)
     }
 
     @Test
@@ -81,7 +83,7 @@ class LossTextTest {
 
     @Test
     fun `Loss text · a hut lost on the same tick is told after his fall`() {
-        val both = fallen(FoeKind.BANDOOKCHI, Cause.BULLET, 20.0, reason = null).with(lostPost("Signal hut", 250.0)).text(Language.ENGLISH)
+        val both = fallen(FoeKind.BANDOOKCHI, Cause.BULLET, 20.0, reason = null).with(lostPost(250.0)).text(Language.ENGLISH)
         assertEquals("Not this time", both.title)
         assertEquals(listOf("Rifleman · bullet · 20 m", "Signal hut: health 0 / 250"), both.facts)
     }
@@ -99,7 +101,7 @@ class LossTextTest {
     @Test
     fun `Loss text · the man who leads the others is never called Sardar`() {
         for (language in Language.entries) for (kind in FoeKind.entries) for (cause in Cause.entries) for (reason in Reason.entries + null) {
-            val said = fallen(kind, cause, 20.0, reason).with(lostPost("Signal hut", 250.0)).text(language).toString()
+            val said = fallen(kind, cause, 20.0, reason).with(lostPost(250.0)).text(language).toString()
             assertFalse("sardar" in said.lowercase() || "सरदार" in said, said)
         }
         val leader = fallen(FoeKind.SARDAR, Cause.BULLET, 20.0, reason = null)
@@ -108,14 +110,8 @@ class LossTextTest {
 
     @Test
     fun `Loss text · everything it can say fits a small phone at the largest text`() {
-        // Names of about 35 letters, longer than any post has today.
-        val names = mapOf(
-            Language.HINGLISH to "Purani chowki ki uttari signal jhopdi",
-            Language.HINDI to "पुरानी चौकी की उत्तरी सिग्नल झोपड़ी",
-            Language.ENGLISH to "Northern signal hut of the old post",
-        )
-        for ((language, name) in names) {
-            val post = lostPost(name, 1250.0)
+        for (language in Language.entries) {
+            val post = lostPost(1250.0)
             assertFits(post, language)
             for (kind in FoeKind.entries) for (cause in Cause.entries) for (reason in Reason.entries + null) {
                 assertFits(fallen(kind, cause, 320.0, reason), language)
@@ -162,7 +158,7 @@ class LossTextTest {
             save("open", fallen(FoeKind.NISHANCHI, Cause.BULLET, 180.0, Reason.OPEN_GROUND))
             save("blast", fallen(FoeKind.GOLABAAZ, Cause.BLAST, 3.0, Reason.BLAST))
             save("hidden", fallen(FoeKind.NISHANCHI, Cause.BULLET, 180.0, Reason.EXPOSED_SIDE, seen = false))
-            save("both", fallen(FoeKind.DRONEWALA, Cause.BULLET, 45.0, Reason.OPEN_GROUND).with(lostPost("Signal", 250.0)))
+            save("both", fallen(FoeKind.DRONEWALA, Cause.BULLET, 45.0, Reason.OPEN_GROUND).with(lostPost(250.0)))
         }
     }
 }
