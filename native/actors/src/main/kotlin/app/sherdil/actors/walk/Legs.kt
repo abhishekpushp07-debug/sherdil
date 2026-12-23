@@ -125,7 +125,7 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
     private fun home(terrain: Terrain, side: Side): Foot {
         val far = course.toTurn
         val most = course.hipTurn - 0.2
-        val facing = course.aim - far + far.coerceIn(-most, most)
+        val facing = course.face - far + far.coerceIn(-most, most)
         val beside = course.root + right(facing) * (side.sign * (course.stride.width + feet.wider))
         // On a hill his feet stay side by side until his first steps there can start with one foot ahead (N019.14).
         val on = if (level(terrain)) feet.on(side) else side.sign * -0.03
@@ -147,7 +147,7 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
         val stands = other(if (side == Side.LEFT) left else right).foot
         val wide = if (stands.planted) (PASS - ((place - stands.at) dot own)).coerceIn(0.0, 0.18) else 0.0
         val at = place + own * wide
-        val yaw = course.hips.at + (course.toTurn + 0.3 * course.twist).coerceIn(-0.75, 0.75)
+        val yaw = course.hips.at + (course.toTurn + course.splay).coerceIn(-course.footTurn, course.footTurn)
         return print(terrain, at, yaw + side.sign * 0.09)
     }
 
