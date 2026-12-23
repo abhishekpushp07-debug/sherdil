@@ -480,6 +480,19 @@ internal class NightHud(
     private fun bearing(pos: Vec2) =
         (Math.toDegrees(atan2(pos.x - man.pos.x, man.pos.y - pos.y)) - camera.yawDegrees).toFloat()
 
+    private fun Canvas.reticle(x: Float, y: Float, sight: FieldReticle) {
+        val r = sight.radius
+        val blocked = sight == FieldReticle.BLOCKED
+        val color = if (blocked) danger else gold
+        drawCircle(x, y, r, ink(panel, 5.5f))
+        drawCircle(x, y, r, ink(color, 2.5f))
+        if (blocked) {
+            val d = r * .7071f
+            drawLine(x - d, y + d, x + d, y - d, ink(panel, 5.5f))
+            drawLine(x - d, y + d, x + d, y - d, ink(color, 2.5f))
+        }
+    }
+
     private fun combat(c: Canvas) {
         edges.clear()
         for (foe in world.foes) {
@@ -493,11 +506,13 @@ internal class NightHud(
             val onScreen = seen && point.depth > 0 && x in 24f..w - 24f && y in 94f..h - 84f
             val mark = threatMark(onScreen, warns) { camera.figureHeight(foe, scale) }
             if (onScreen) {
-                val selected = man.aim.target == foe.id
-                val color = if (selected) gold else danger
-                c.drawLine(x - 10f, y - 31f, x, y - 24f, ink(color, 4f))
-                c.drawLine(x + 10f, y - 31f, x, y - 24f, ink(color, 4f))
-                if (mark == ThreatMark.RING || selected) c.drawCircle(x, y, 19f, ink(color, 2.5f))
+                if (man.aim.target == foe.id && man.gun != null) {
+                    c.reticle(x, y, world.reticleFor(foe) ?: continue)
+                } else {
+                    c.drawLine(x - 10f, y - 31f, x, y - 24f, ink(danger, 4f))
+                    c.drawLine(x + 10f, y - 31f, x, y - 24f, ink(danger, 4f))
+                    if (mark == ThreatMark.RING) c.drawCircle(x, y, 19f, ink(danger, 2.5f))
+                }
             } else if (mark == ThreatMark.EDGE) {
                 edges.offer(foe, man.pos, warningSpan[foe.kind.ordinal])
             }
