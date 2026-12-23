@@ -96,7 +96,7 @@ sealed interface Action {
     data class Heal(val itemId: String, val limit: Double, val left: Double, override val ticksLeft: Int) : Action
 }
 
-/** Why a press of the heal button began nothing. Healthy also means that nothing he carries could raise his health any more. */
+/** Why a press of the heal button began nothing. Healthy means that no thing in the game could raise his health. */
 enum class NoHealing { HEALTHY, NOTHING_THAT_HELPS, BUSY }
 
 /** A climb over one piece, from the place it started to the place it ends. */
@@ -499,7 +499,7 @@ interface Event {
     data class Dropped(val itemId: String, val count: Int) : Event
     data class PackRefused(val itemId: String, val reason: Refusal) : Event
 
-    data class HealBegan(val itemId: String, val ticks: Int) : Event
+    data class HealStarted(val itemId: String, val ticks: Int) : Event
 
     /** Done is false when something broke it off. He keeps the health he has gained, and the item is gone. */
     data class HealEnded(val itemId: String, val done: Boolean) : Event
