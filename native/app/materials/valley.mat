@@ -313,6 +313,19 @@ fragment {
                     field *= vec3(1.02,.98,1.03);
                     float breakUp = smoothstep(.0,.21, .93*moss + .48*wind + .58*grit + (outcrop.g-.35)*.76);
                     field = mix(field, (earth + debris)*.55, breakUp * (.24 + .58*bank) * snow);
+                    // Boot traffic along the eastern parapet fans out at the stair.
+                    if (abs(pos.x - 91.5) < 5.0 && abs(pos.z - 106.0) < 9.5) {
+                        highp float t = clamp((pos.z - 98.05) / 15.5, .0, 1.0);
+                        highp vec2 run = pos.xz - vec2(89.2 + t * (.30 + 4.72*t), 98.05 + 15.5*t);
+                        run.x += .82*moss + .47*wind;
+                        highp vec2 toe = (pos.xz - vec2(88.85,98.05))*vec2(.69,1.0);
+                        float scuff = .81*(outcrop.g - .35) + .47*grit + .34*(pebbles - .42);
+                        float radius2 = min(dot(run,run), dot(toe,toe));
+                        float traffic = 1.0 - smoothstep(.01, .50, radius2 + scuff);
+                        traffic *= 1.0 - smoothstep(110.4,114.65,pos.z + 2.6*moss);
+                        vec3 wornEarth = mix(earth,trail,.68) + .33*(pebbles-.40) + .08*(prints-.74);
+                        field = mix(field,wornEarth,traffic*(.51 + .41*disturbed));
+                    }
                     // The second grain channel stores height. Shade the stones and
                     // wheel lips from the west in metres, fading before distant mips.
                     // Cross in eye-relative coordinates to keep the basis precise.
