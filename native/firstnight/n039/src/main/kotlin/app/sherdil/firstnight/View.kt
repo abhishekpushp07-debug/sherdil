@@ -12,6 +12,8 @@ import kotlin.math.max
 data class NightView(
     /** Null when the night is over. */
     val step: Step?,
+    /** What the screen tells him to do now. */
+    val word: Word?,
     /** The next place to go, and how far away it is. */
     val target: Vec2?, val metres: Double?,
     /** Only while he prepares or defends. */
@@ -45,6 +47,7 @@ fun World.nightView(): NightView {
     val target = night.target(this)
     return NightView(
         step = step,
+        word = if (night.sentTo(this) != null) Word.TRENCH else step?.word,
         target = target,
         metres = target?.let { distance(soldier.pos, it) },
         secondsLeft = when (step) {
@@ -71,7 +74,7 @@ private fun World.secondsLeft(since: Long?, seconds: Int) = (ticksLeft(since, ti
 private fun Night.target(world: World): Vec2? {
     return when (step) {
         reach -> reach.at
-        plant, defend -> openSpot(world)
+        plant, defend -> sentTo(world) ?: openSpot(world)
         collect -> radioAt
         mark -> if (floor == Floor.ROOF) mark.at else defend.hut.foot
         else -> null

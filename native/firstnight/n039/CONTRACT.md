@@ -8,7 +8,7 @@ Pure Kotlin, package `app.sherdil.firstnight`. `n039` holds the mission, the map
 val night = FirstNight.attempt(seed, options, slot)  // M20's, beside N044. Start kit and mission state included
 night.step(input)        // one tick
 night.world              // draw it, and read its events
-night.view()             // step, target, metres, seconds left, hut health, spots, the Uthao button, goals
+night.view()             // step, its text, target, metres, seconds left, hut health, spots, the Uthao button, goals
 night.retry()            // Rangroot, Jawan and Commando: the last step. Sherdil: the whole operation. Only after a loss.
 night.run                // 0, then 1 more for each retry
 night.sitting            // what a save keeps beside the world
@@ -60,6 +60,8 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 - **The roof** can be left only by the stair. On it `soldier.raised` is 3 m and he can be seen and hit. In the room and outside it is 0. The rules know no floors, so a man in the room would see and hit him through the roof. No order leads there and nobody has followed him in, but a path through the door exists.
 - **Ids.** Everything authored has its id reserved from the first tick, so nothing made later can take one.
 
+**The heal hint** (N041) is a small part of its own, `HealHint`, with `HealHintCodec`. `nightWithDoor()` adds its rule, so `chowki7()` with `NIGHT_RULES` has none. The host reads `world.healHint`. It comes when he is below 60 health, has a bandage, is behind cover and was not hit for 60 ticks, at most twice, and never again once he has begun to heal. A retry takes it back with the world.
+
 ## Home
 
 M20's `FirstNight` beside N044 is what the campaign offers. `Attempt(..., slot = SaveSlot.PRACTICE)` plays the same night for nothing: it has no deeds, so izzat stays as it is, and its saves belong in `SaveSlot.folder`, apart from the campaign's.
@@ -67,7 +69,9 @@ M20's `FirstNight` beside N044 is what the campaign offers. `Attempt(..., slot =
 ## The view
 
 - `button` is what `Uthao` sends as `Input.take` for as long as the finger stays down. Null hides it. The nearer thing wins, equal distances go to the lower id, and a running hold keeps its id. A spot is offered only while he carries a device.
-- `target` is the marker, the nearest open spot (or the nearest device on the ground while he carries none), the radio, the foot of the stair and then the fire. It is null in the defence once both spots are filled.
+- `target` is the marker, the nearest open spot (or the nearest device on the ground while he carries none), the trench, the radio, the foot of the stair and then the fire.
+- **The trench.** When the attack has begun and he has nothing to place, the marker leads to `Step.Defend.trench`. It goes when he has been within 1 m of it, or when the first enemy sees him. After that there is no marker, or the one for a device that is still missing, because where he stands is his own choice. This is advice, and nothing waits for him there. A retry of the defence gives it again.
+- `word` is what the screen tells him to do now. It is the text of the step, and `Word.TRENCH` for as long as the marker leads to the trench.
 - `goals` has the lowest health of the night, whether he has pressed the button on the thing in the hidden crate, even with a full bag, and his kills with a bullet while the rules hold him in cover. A retry takes all three back with the world.
 
 ## A loss

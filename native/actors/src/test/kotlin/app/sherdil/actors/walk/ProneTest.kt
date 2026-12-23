@@ -9,6 +9,7 @@ import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Input
 import app.sherdil.rules.PRONE_TICKS
 import app.sherdil.rules.Rules
@@ -19,6 +20,7 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.guard
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -119,6 +121,29 @@ class ProneTest {
         // Behind the cover his boots may miss their places by a centimetre.
         check("to the cover", take.ticks(1, 59), slide = 0.01)
         check("down again", take.ticks(62, 110), hop = 0.09)
+    }
+
+    @Test fun `Rise · behind his cover he comes up no higher than he sits there`() {
+        val wall = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(40.0, 49.4, 20.0, 0.6))
+        val world = Scenario("wall", Size(100.0, 100.0), Vec2(50.0, 50.5), cover = listOf(wall)).world(seed = 7)
+        world.soldier.stance = Stance.PRONE
+        val walker = Walker(world.soldier.id, seed = 7).also { it.observe(world) }
+        val moments = mutableListOf(walker.sample(1.0))
+        repeat(40) {
+            Rules.BASE.step(world, Input(aad = true))
+            walker.observe(world)
+            assertEquals(Guard.DUCKED, world.soldier.guard, "The rules protect him from the first tick")
+            for (i in 1..8) moments += walker.sample(i / 8.0)
+        }
+        val take = Take(moments.map(::figure), emptyList(), emptyList(), perTick = 8)
+        val helmet = StillMeasure(moments, DT / 8, List(moments.size) { (it + 7L) / 8 }).helmetHeights()
+        for (f in helmet.indices) {
+            assertTrue(helmet[f] < 1.0, "His helmet is at ${helmet[f]} m in tick ${f / 8.0}")
+            assertTrue(helmet.take(f + 1).max() - helmet[f] < 0.02, "His helmet sinks again to ${helmet[f]} m in tick ${f / 8.0}")
+        }
+        check("behind the wall", take)
+        val end = take.atTick(19)
+        for (boot in listOf(LEFT_TOE, RIGHT_TOE)) for (tick in 20..40) assertTrue((take.atTick(tick)[boot] - end[boot]).length < 0.004, "He steps again: $boot at tick $tick")
     }
 
     @Test fun `Prone · his helmet only sinks, his arms give, and he lies low with his head up`() {

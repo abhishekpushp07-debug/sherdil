@@ -1,0 +1,81 @@
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt
+index 7b345de02..930f2f9aa 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt
+@@ -67,7 +67,10 @@ internal fun keepApart(world: World, foe: Foe, from: Vec2, corner: Vec2, route:
+     val others = near(world, foe, APART_METRES + 2 * step)
+     fun inWay(at: Vec2, who: List<Near>) = who.any { distance(it.at, at) < APART_METRES && distance(it.at, at) < distance(it.at, from) }
+     if (!inWay(to, others)) {
+-        if (others.isEmpty()) route.crowded = 0
++        if (others.isEmpty()) {
++            route.crowded = 0
++            route.side = 1
++        }
+         return
+     }
+     val living = others.filter { it.alive }
+@@ -78,11 +81,13 @@ internal fun keepApart(world: World, foe: Foe, from: Vec2, corner: Vec2, route:
+     val ahead = (to - from) * (1 / step)
+     val right = Vec2(-ahead.y, ahead.x)
+     val grid = gridOf(world)
+-    for (side in listOf(1.0, -1.0)) for (way in ROUND) {
++    // He keeps to the side he has begun with, or he would step to and fro.
++    for (side in listOf(route.side, -route.side)) for (way in ROUND) {
+         val move = Vec2(ahead.x * way.x + right.x * way.y * side, ahead.y * way.x + right.y * way.y * side)
+         val end = slide(world, from, move * step).end
+         // He keeps his way: from there he must still see the corner.
+         if (distance(from, end) < step / 2 || inWay(end, others) || !grid.clear(end, corner)) continue
++        route.side = side
+         return moveTo(foe, from, end)
+     }
+     if (inWay(to, living)) moveTo(foe, from, from)
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
+index dc91a48fe..135a6cefe 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
+@@ -114,6 +114,9 @@ internal class Route {
+     /** For how many ticks somebody has stood in his way. */
+     var crowded = 0
+ 
++    /** The side on which he goes round them, 1 for his right and -1 for his left. */
++    var side = 1
++
+     fun copy() = Route().also {
+         it.goal = goal
+         it.avoid = avoid
+@@ -122,6 +125,7 @@ internal class Route {
+         it.stuck = stuck
+         it.left = left
+         it.crowded = crowded
++        it.side = side
+     }
+ 
+     fun digest(into: Digest) = with(into) {
+@@ -132,6 +136,7 @@ internal class Route {
+         add(stuck)
+         addOptional(left) { add(it) }
+         add(crowded)
++        add(side)
+     }
+ }
+ 
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt
+index 6cb1d732a..8719575d8 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt
+@@ -175,6 +175,7 @@ private fun SaveWriter.route(route: Route) {
+     flag(route.stuck)
+     optional(route.left) { point(it) }
+     int(route.crowded)
++    int(route.side)
+ }
+ 
+ private fun SaveReader.route() = Route().also {
+@@ -185,6 +186,7 @@ private fun SaveReader.route() = Route().also {
+     it.stuck = flag()
+     it.left = optional { point() }
+     it.crowded = int()
++    it.side = int()
+ }
+ 
+ private fun SaveWriter.plan(plan: Plan) {

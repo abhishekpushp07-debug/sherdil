@@ -44,8 +44,10 @@ data class Quat(val x: Double, val y: Double, val z: Double, val w: Double) {
     )
 
     operator fun times(v: Vec3): Vec3 {
-        val t = (vector cross v) * 2.0
-        return v + t * w + (vector cross t)
+        val tx = (y * v.z - z * v.y) * 2.0
+        val ty = (z * v.x - x * v.z) * 2.0
+        val tz = (x * v.y - y * v.x) * 2.0
+        return Vec3(v.x + tx * w + (y * tz - z * ty), v.y + ty * w + (z * tx - x * tz), v.z + tz * w + (x * ty - y * tx))
     }
 
     fun inverse() = Quat(-x, -y, -z, w)
@@ -55,16 +57,16 @@ data class Quat(val x: Double, val y: Double, val z: Double, val w: Double) {
 
     /** The part of this turn that spins about a unit [axis]. What is left, `this * twist.inverse()`, only swings the axis. */
     fun twistAbout(axis: Vec3): Quat {
-        val along = vector dot axis
+        val along = x * axis.x + y * axis.y + z * axis.z
         if (along * along + w * w < 1e-12) return IDENTITY
         return Quat(axis.x * along, axis.y * along, axis.z * along, w).unit()
     }
 
     /** The turn as an axis scaled by its angle in radians, always the short way round. */
     fun toRotationVector(): Vec3 {
-        val q = if (w < 0) Quat(-x, -y, -z, -w) else this
-        val sine = q.vector.length
-        return if (sine < 1e-9) q.vector * 2.0 else q.vector * (2 * atan2(sine, q.w) / sine)
+        val sine = sqrt(x * x + y * y + z * z)
+        val by = if (sine < 1e-9) 2.0 else 2 * atan2(sine, abs(w)) / sine
+        return if (w < 0) Vec3(-x * by, -y * by, -z * by) else Vec3(x * by, y * by, z * by)
     }
 
     /** The angle between two attitudes, in degrees. */
@@ -79,10 +81,9 @@ data class Quat(val x: Double, val y: Double, val z: Double, val w: Double) {
 
         /** The shortest turn from one unit direction to another. */
         fun arc(from: Vec3, to: Vec3): Quat {
-            val axis = from cross to
             val w = 1 + (from dot to)
             if (w < 1e-9) return about(if (abs(from.x) < 0.9) from cross Vec3.RIGHT else from cross Vec3.UP, PI)
-            return Quat(axis.x, axis.y, axis.z, w).unit()
+            return Quat(from.y * to.z - from.z * to.y, from.z * to.x - from.x * to.z, from.x * to.y - from.y * to.x, w).unit()
         }
 
         /** The turn that takes the first pair of directions to the second. Each second direction only fixes the roll. */

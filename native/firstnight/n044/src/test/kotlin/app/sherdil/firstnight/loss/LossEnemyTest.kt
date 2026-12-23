@@ -118,8 +118,9 @@ class LossEnemyTest {
 
             repeat(2) { retry ->
                 attempt.loseAndRetry()
-                assertEquals(boundary.dropLast(2), attempt.world.facts().dropLast(2), "Retry ${retry + 1} in $goal")
-                assertEquals(boundary.last(), attempt.world.facts().last())
+                // Only what was decided on the boundary's own tick is not told again.
+                val decided = boundary.size - 2
+                assertEquals(boundary.filterIndexed { index, _ -> index != decided }, attempt.world.facts().filterIndexed { index, _ -> index != decided }, "Retry ${retry + 1} in $goal")
                 for ((tick, input) in inputs.withIndex()) {
                     attempt.step(input)
                     assertEquals(first[tick], attempt.world.facts(), "Retry ${retry + 1} in $goal, $tick ticks on")
