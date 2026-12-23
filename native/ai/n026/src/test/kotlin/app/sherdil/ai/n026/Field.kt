@@ -10,7 +10,6 @@ import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.ai.squads.Squads
 import app.sherdil.ai.squads.arrive
 import app.sherdil.ai.squads.expectSquad
-import app.sherdil.ai.squads.world
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.Size
@@ -23,7 +22,7 @@ import app.sherdil.rules.minus
 /** An open field of a hundred metres with an unarmed soldier in the middle, so only the test decides who is shot. */
 fun field(vararg exits: Vec2): World {
     val entries = exits.mapIndexed { index, pos -> EntryPoint(index + 1L, pos, EntryKind.DOOR) }
-    return Scenario("field", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0)).world(7, SquadPlan(entries = entries)).also {
+    return Scenario("field", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), setups = listOf(SquadPlan(entries = entries))).world(7).also {
         it.soldier[Slot.LONG0] = null
         it.soldier[Slot.SIDE] = null
     }
@@ -44,5 +43,8 @@ fun World.alarm(man: Long) {
 
 /** He fights the soldier, or lost sight of him only a moment ago. */
 fun World.fights(man: Long) = Minds.of(this)[foe(man)!!].state.let { it is State.Combat || it is State.Lost }
+
+/** He knows that someone is here, even when he only heard him or has searched for him since. */
+fun World.alert(man: Long) = Minds.of(this)[foe(man)!!].state.let { it is State.Alert || fights(man) }
 
 fun World.squadOf(man: Long) = Squads.of(this)[foe(man)!!]!!.id

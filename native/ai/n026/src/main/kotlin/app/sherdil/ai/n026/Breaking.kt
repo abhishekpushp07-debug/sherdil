@@ -109,12 +109,12 @@ private fun standDown(world: World, foe: Foe, pose: Pose) {
 }
 
 /**
- * The rules give a foe no gun of his own yet. Until they do, he drops a full one of his kind, and taking it back makes
- * him dangerous again whatever is left in it.
+ * N023 keeps every man's own gun to itself. Until it hands it over, he drops a full one of his kind, and taking it back
+ * makes him dangerous again whatever is left in it.
  */
 private fun dropGun(world: World, foe: Foe) = world.addItem(foe.kind.weapon.id, foe.pos, gun = world.newGun(foe.kind.weapon))
 
-/** One tick towards a way out. False when he cannot get there. N023's followPath belongs here once it leads men round things. */
+/** One tick towards a way out. False when he cannot get there. N023's followPath belongs here once N023 keeps the way of a man who is out of the fight. */
 private fun run(world: World, foe: Foe, to: Vec2) = walkTo(world, foe, to, foe.kind.speed) != Walk.STUCK
 
 private fun isOut(world: World, foe: Foe, way: Vec2) =

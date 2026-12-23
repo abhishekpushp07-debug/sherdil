@@ -35,6 +35,8 @@ class ToolsTest {
             assertTrue(Regex("range seed ${index + 1}: playing, 60 ticks, fingerprint [0-9a-f]{16}, kills \\d+ hp 100").matches(row), row)
         }
         assertEquals(3, rows.map { it.substringAfter("fingerprint ") }.toSet().size)
+        val fought = playRows("range", parseSeeds("1"), "idle", maxTicks = 1800).single()
+        assertTrue(fought.endsWith(", kills 2 hp 100"), fought)
         assertEquals(rows, playRows("range", parseSeeds("1-3"), "random", maxTicks = 60))
         assertFailsWith<IllegalArgumentException> { playRows("nowhere", parseSeeds("1"), "random", maxTicks = 60) }
         assertFailsWith<IllegalArgumentException> { playRows("range", parseSeeds("1"), "nobody", maxTicks = 60) }
@@ -47,6 +49,15 @@ class ToolsTest {
         assertEquals(listOf("range random 2: expected bb, got b0"), goldenProblems(right, right.toMutableList().also { it[1] = "range random 2 b0" }))
         assertEquals(listOf("range random 3: expected cc, got nothing"), goldenProblems(right, right.dropLast(1)))
         assertEquals(listOf("range random 3: expected nothing, got cc"), goldenProblems(right.dropLast(1), right))
+    }
+
+    @Test
+    fun `Golden · two results for one run never hide each other`() {
+        val right = listOf("range random 1 aa", "range random 2 bb")
+        val both = listOf("range random 2 b0") + right
+        assertEquals(listOf("range random 2: expected b0 and bb, got bb"), goldenProblems(both, right))
+        assertEquals(listOf("range random 2: expected bb, got b0 and bb"), goldenProblems(right, both))
+        assertEquals(listOf("range random 2: expected b0 and bb, got b0 and bb"), goldenProblems(both, both))
     }
 
     @Test

@@ -13,8 +13,11 @@ val tools by sourceSets.creating {
     runtimeClasspath += sourceSets.main.get().output
 }
 configurations[tools.implementationConfigurationName].extendsFrom(configurations.implementation.get())
+// The kill time check holds the trigger itself, so it needs the inside of the rules as the tests do.
+kotlin.target.compilations.run { getByName("tools").associateWith(getByName("main")) }
 
 dependencies {
+    tools.implementationConfigurationName("com.google.code.gson:gson:2.11.0")
     testImplementation(tools.output)
     testImplementation(kotlin("test"))
     testImplementation("com.google.code.gson:gson:2.11.0")
@@ -63,6 +66,10 @@ toolTask("goldenRecord", "Records the canonical replays again, on purpose", "Gol
 }
 
 toolTask("bench", "Fails when a step of the crowd with 200 walking enemies takes 4 ms or more at p99", "BenchKt")
+
+toolTask("killTime", "Compares hit rates and kill times with the design: --args=\"insas --vest 2 --check\"", "KillTimeKt") {
+    systemProperty("repo", rootDir.resolve("../..").canonicalPath)
+}
 
 toolTask("picture", "Draws a scenario from above into build/: --args=\"range 60\"", "PictureKt") {
     systemProperty("java.awt.headless", "true")

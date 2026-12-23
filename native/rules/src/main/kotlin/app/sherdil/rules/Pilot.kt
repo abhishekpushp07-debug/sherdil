@@ -62,12 +62,24 @@ val fighter: Pilot = { world ->
     }
 }
 
+/** Hides for a second, looks and shoots for two, hides again, and rolls away to the west. */
+val coverDrill: Pilot = script(
+    0L to Input(aad = true),
+    1L * TICKS_PER_SECOND to Input(),
+    3L * TICKS_PER_SECOND to Input(aad = true),
+    4L * TICKS_PER_SECOND to Input(mx = -1.0, roll = true),
+    4L * TICKS_PER_SECOND + 1 to Input(),
+)
+
 /** The figure of eight in metres, and how many points mark each of its two circles. */
 private const val LOOP_RADIUS = 8.0
 private const val LOOP_POINTS = 24
 private const val POINT_REACH = 0.5
 
-/** Runs a circle to the west and one to the east of where the run began, then rests there. */
+/**
+ * Runs a circle to the west and one to the east of where the run began, then rests there.
+ * It needs about 16 m free to the west and east, and 8 m to the north and south.
+ */
 fun figureEight(): Pilot {
     var start = Vec2(0.0, 0.0)
     var point = 0

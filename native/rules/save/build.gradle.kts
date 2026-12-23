@@ -33,3 +33,10 @@ tasks.test {
     useJUnitPlatform()
     testLogging.events("passed", "failed", "skipped")
 }
+
+tasks.register<JavaExec>("freeze") {
+    description = "Writes the frozen records again. N034.30 removes this."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "app.sherdil.save.FreezeKt"
+    args(layout.projectDirectory.dir("src/test/resources"))
+}

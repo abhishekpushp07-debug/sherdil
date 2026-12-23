@@ -20,7 +20,6 @@ import app.sherdil.ai.squads.Squads
 import app.sherdil.ai.squads.Told
 import app.sherdil.ai.squads.fairEntry
 import app.sherdil.ai.squads.fairPoint
-import app.sherdil.ai.squads.world
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
@@ -497,6 +496,7 @@ class DirectorTest {
         for ((id, row) in Design.rows("difficulty")) {
             val level = Difficulty.valueOf(id.uppercase())
             assertEquals("eases off" in row.get("note").asString, level.row.eases, "$level against the note in the table")
+            assertEquals(row.get("numbers").asDouble, level.row.numbers, "$level against the numbers in the table")
         }
 
         // Afterwards only the memory of the ease tells the two worlds apart.
@@ -879,7 +879,8 @@ class DirectorTest {
         val world = Scenario(
             "shout", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0), foes = listOf(scout, near, beyond),
             cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(100.0, 270.0, 200.0, 1.0))),
-        ).world(seed = 7, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3)))))
+            setups = listOf(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3))))),
+        ).world(seed = 7)
         fun man(id: Long) = checkNotNull(world.foe(id))
         var told = emptyList<Long>()
         while (told.isEmpty()) {

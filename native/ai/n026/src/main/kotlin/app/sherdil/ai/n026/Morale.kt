@@ -157,8 +157,8 @@ class Morale : Part {
     /** Where every tied man was left. He is no foe any more, so nothing can aim at him. */
     val tied = sortedMapOf<Long, TiedMan>()
 
-    /** Freed people on their way, and the shelter each of them walks to. They are nobody's foes and stand on no roster. */
-    internal val freed = sortedMapOf<Long, Vec2>()
+    /** Freed people on their way, and where each of them is going. They are nobody's foes and stand on no roster. */
+    internal val freed = sortedMapOf<Long, Errand>()
 
     private val done = linkedSetOf<Deed>()
 
@@ -220,8 +220,8 @@ class Morale : Part {
         }
     }
 
-    /** Whoever lost sight of the soldier a moment ago is still in the fight. */
-    private fun engaged(world: World, foe: Foe) = Minds.of(world)[foe].state.let { it is State.Combat || it is State.Lost }
+    /** Whoever knows that someone is here is in the fight, seen or not. A squad shot from behind must not recover meanwhile. */
+    private fun engaged(world: World, foe: Foe) = Minds.of(world)[foe].state.let { it != State.Routine && it !is State.Suspicious }
 
     internal fun isBroken(man: Long) = squads.getValue(squadOf.getValue(man)).morale <= Nerve.BROKEN + ROUNDING
 
@@ -249,7 +249,7 @@ class Morale : Part {
         it.prisoners += prisoners
         it.tying = tying
         it.tied += tied
-        it.freed += freed
+        for ((person, errand) in freed) it.freed[person] = errand.copy()
         it.done += done
         it.intel += intel
     }
@@ -283,9 +283,11 @@ class Morale : Part {
             add(left.pos)
             add(left.heading)
         }
-        addAll(freed.entries) { (person, shelter) ->
+        addAll(freed.entries) { (person, errand) ->
             add(person)
-            add(shelter)
+            add(errand.shelter)
+            addAll(errand.corners) { add(it) }
+            add(errand.nextTry)
         }
         addAll(done) {
             add(it.who)

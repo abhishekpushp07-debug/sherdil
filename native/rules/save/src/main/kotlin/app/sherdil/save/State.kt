@@ -70,10 +70,10 @@ internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, 
     )
     world.resumeAt(moment)
     world.controls = moment.lastControls
-    if (fromOlderRules) world.fitToday()
     world.visible += list { long() }
     world.parts += list { part(codecs) }
     finish("The payload")
+    if (fromOlderRules) world.fitToday()
     return world
 }
 
@@ -178,6 +178,7 @@ private fun SaveWriter.soldier(soldier: Soldier) {
     long(soldier.id)
     point(soldier.pos)
     double(soldier.hp)
+    double(soldier.lowestHp)
     body(soldier)
     choice(soldier.gait)
     optional(soldier.change) {
@@ -205,6 +206,7 @@ private fun SaveWriter.soldier(soldier: Soldier) {
 }
 
 private fun SaveReader.soldier(fromOlderRules: Boolean) = Soldier(id = long(), pos = point(), hp = double()).also {
+    it.lowestHp = double()
     body(it)
     it.gait = choice(Gait.entries)
     it.change = optional { StanceChange(to = choice(Stance.entries), ticksLeft = int()) }
@@ -239,6 +241,7 @@ private fun SaveWriter.action(action: Action) {
         is Action.Roll -> {
             text("roll")
             double(action.heading)
+            choice(action.then)
         }
         is Action.Recover -> text("recover")
         is Action.Climb -> text("climb")
@@ -249,7 +252,7 @@ private fun SaveWriter.action(action: Action) {
 private fun SaveReader.action(): Action = when (val kind = text()) {
     "swap" -> Action.Swap(to = choice(Slot.entries), ticksLeft = int())
     "reload" -> Action.Reload(gun = long(), stage = choice(ReloadStage.entries), ticksLeft = int())
-    "roll" -> Action.Roll(heading = double(), ticksLeft = int())
+    "roll" -> Action.Roll(heading = double(), then = choice(Stance.entries), ticksLeft = int())
     "recover" -> Action.Recover(ticksLeft = int())
     "climb" -> Action.Climb(ticksLeft = int())
     else -> throw IllegalArgumentException("No action is called $kind")
@@ -264,6 +267,7 @@ private fun SaveWriter.shelter(shelter: Shelter) {
     optional(shelter.mark) { long(it) }
     int(shelter.side)
     point(shelter.lean)
+    flag(shelter.waits)
 }
 
 private fun SaveReader.shelter() = Shelter(
@@ -275,6 +279,7 @@ private fun SaveReader.shelter() = Shelter(
     mark = optional { long() },
     side = int(),
     lean = point(),
+    waits = flag(),
 )
 
 private fun SaveWriter.gun(gun: Gun) {
@@ -322,6 +327,7 @@ private fun SaveWriter.aim(aim: Aim) {
     optional(aim.settledGun) { long(it) }
     optional(aim.tapped) { long(it) }
     int(aim.tappedHiddenTicks)
+    optional(aim.tappedAt) { point(it) }
 }
 
 private fun SaveReader.aim(aim: Aim) {
@@ -331,6 +337,7 @@ private fun SaveReader.aim(aim: Aim) {
     aim.settledGun = optional { long() }
     aim.tapped = optional { long() }
     aim.tappedHiddenTicks = int()
+    aim.tappedAt = optional { point() }
 }
 
 private fun SaveWriter.foe(foe: Foe) {
@@ -381,10 +388,12 @@ private fun SaveWriter.item(item: Item) {
     int(item.count)
     optional(item.gun) { gun(it) }
     optional(item.left) { double(it) }
+    flag(item.held)
 }
 
 private fun SaveReader.item() =
     Item(id = long(), itemId = text(), pos = point(), count = int(), gun = optional { gun() }, left = optional { double() })
+        .also { it.held = flag() }
 
 /** Kind and shape are saved too, because a piece can be added during play. */
 private fun SaveWriter.cover(piece: Cover) {

@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -116,6 +117,296 @@ class FireTest {
     private fun gun(weapon: Weapon, mode: FireMode) = Gun(1, weapon).also { it.mode = mode }
 
     @Test
+    fun `Fire · auto fire waits for the threshold`() {
+        val world = lane(metres = 75.0)
+        val walk = Input(mx = 0.5)
+        assertEquals(emptyList(), world.shots(60) { walk }, "Walking sideways at 75 m")
+        assertTrue(world.soldier.ready, "He is steady, so only the chance holds him back")
+        assertEquals(0.36, world.chance(), 0.01)
+        assertEquals(1, world.shots(30).first(), "He stops, and fires at once")
+        assertEquals(0.52, lane(metres = 75.0).chance(), 0.01)
+
+        // Every gun, each metre of the way: a shot exactly where the authored number is reached.
+        for (weapon in Weapon.entries.filter { it.rpm > 0.0 }) {
+            var near = 0
+            var far = 0
+            for (metres in 1..220 step 3) {
+                val lane = lane(metres.toDouble())
+                lane.soldier.hand = if (weapon == Weapon.PISTOL) Slot.SIDE else Slot.LONG0
+                lane.soldier[lane.soldier.hand] = lane.newGun(weapon)
+                val due = metres <= weapon.sight.limit && aimChance(lane, lane.soldier, lane.foes[0], weapon) >= weapon.fireAt
+                assertEquals(due, lane.shots(60).isNotEmpty(), "${weapon.id} at $metres m")
+                if (due) near++ else far++
+            }
+            assertTrue(near > 0 && far > 0, weapon.id)
+        }
+        for (launcher in listOf(Weapon.UBGL, Weapon.ROCKET)) {
+            val lane = lane(metres = 30.0)
+            lane.soldier[Slot.LONG0] = lane.newGun(launcher)
+            assertEquals(emptyList(), lane.shots(200), launcher.id)
+        }
+    }
+
+    @Test
+    fun `Fire · a raised shield stops him, even when the player taps the man`() {
+        val world = lane()
+        world.foes[0].posture = Posture.SHIELD
+        world.foes[0].heading = PI
+        assertEquals(0.0, aimChance(world, world.soldier, world.foes[0], Weapon.INSAS))
+        assertEquals(emptyList(), world.shots(40) { Input(tap = 5) })
+        world.foes[0].posture = Posture.OPEN
+        assertEquals(1, world.shots(1).size, "He was steady, so only the shield held him back")
+    }
+
+    @Test
+    fun `Fire · he does not fire in the tick he dies`() {
+        fun lastTick(hp: Double): Int {
+            val world = lane()
+            world.shots(20) { Input(tap = 5, holdFire = true) }
+            Rules.BASE.with(Stage.AI) { it.soldier.hp = hp }.step(world, Input(tap = 5))
+            return world.events.count { it is Event.Shot }
+        }
+        assertEquals(1, lastTick(hp = 1.0))
+        assertEquals(0, lastTick(hp = 0.0))
+    }
+
+    @Test
+    fun `Fire · an unsteady gun waits, and its rounds go wide`() {
+        val waiting = lane(metres = 30.0)
+        waiting.shots(11) { Input(holdFire = true) }
+        waiting.soldier.gun?.bloom = 0.5
+        assertEquals(emptyList(), waiting.shots(1), "0.37 is less than he waits for")
+
+        // The round at a man who peeks has a chance of its own, and that one loses to bloom as well.
+        var wide = 0
+        for (seed in 1L..100L) {
+            val world = lane(metres = 30.0, seed = seed)
+            world.soldier[Slot.LONG0] = world.newGun(Weapon.AK)
+            world.foes[0].posture = Posture.PEEK
+            world.shots(11) { Input(holdFire = true) }
+            world.soldier.gun?.bloom = 0.3
+            assertEquals(1, world.shots(1).size)
+            val draw = Rng(seed).next()
+            val chance = 0.66 * 0.7 * 0.5
+            assertEquals(draw < chance, world.events.any { it is Event.Hit }, "Seed $seed")
+            if (draw in chance..0.33) wide++
+        }
+        assertTrue(wide > 3, "Only $wide rounds went wide through bloom alone")
+    }
+
+    @Test
+    fun `Fire · another gun of the same model settles from the beginning`() {
+        for (before in listOf(6, 20)) {
+            val world = lane()
+            world.shots(before) { Input(holdFire = true) }
+            world.soldier[Slot.LONG0] = world.newGun(Weapon.INSAS)
+            assertEquals(11, world.shots(20).first(), "After $before ticks with the old one")
+        }
+    }
+
+    @Test
+    fun `Fire · an empty shotgun is not ready while the first round goes in`() {
+        val world = lane()
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.SHOTGUN)
+        world.shots(20) { Input(holdFire = true) }
+        val gun = checkNotNull(world.soldier.gun)
+        world.soldier.action = Action.Reload(gun.serial, ReloadStage.START, 9)
+        assertTrue(world.soldier.ready)
+        gun.rounds = 0
+        assertFalse(world.soldier.ready)
+    }
+
+    @Test
+    fun `Fire · a trial asks for another chance and distance and nothing else changes`() {
+        fun trial(metres: Double, fireAt: Double, limit: Double, input: Input = Input(), change: (World) -> Unit = {}): Int {
+            val world = lane(metres)
+            lookAround(world)
+            world.soldier.aim.target = 5
+            change(world)
+            return (1..60).sumOf {
+                world.events.clear()
+                world.controls = input
+                fireWhen(world, fireAt, limit)
+                world.events.count { it is Event.Shot }
+            }
+        }
+        val far = Double.MAX_VALUE
+        assertEquals(0, trial(100.0, Weapon.INSAS.fireAt, Weapon.INSAS.sight.limit), "Too far for him by himself")
+        assertEquals(0, trial(100.0, 0.0, Weapon.INSAS.sight.limit))
+        assertEquals(0, trial(100.0, Weapon.INSAS.fireAt, far))
+        assertTrue(trial(100.0, 0.0, far) > 0)
+        assertEquals(0, trial(200.0, 0.0, far), "A round that cannot hit is never fired")
+        assertEquals(lane().shots(60).size, trial(10.0, 0.0, far), "As fast as in play")
+
+        assertEquals(0, trial(10.0, 0.0, far, Input(holdFire = true)))
+        assertEquals(0, trial(10.0, 0.0, far) { it.foes[0].surrendered = true })
+        assertEquals(0, trial(10.0, 0.0, far) { it.foes[0].hp = 0.0 })
+        assertEquals(0, trial(10.0, 0.0, far) { it.civilians += Civilian(90, Vec2(20.0, 295.0)) })
+        assertEquals(0, trial(10.0, 0.0, far) { it.soldier.gait = Gait.SPRINT })
+    }
+
+    @Test
+    fun `Fire · goli roko stops all fire`() {
+        val world = lane()
+        assertEquals(emptyList(), world.shots(120) { Input(holdFire = true) })
+        assertTrue(world.soldier.ready, "He settles while he waits")
+        assertEquals(listOf(1), world.shots(1), "He fires on the tick of the release")
+        assertEquals(emptyList(), world.shots(120) { Input(holdFire = true) }, "Held in the middle of a burst")
+    }
+
+    @Test
+    fun `Fire · seeded dice hit, miss and kill`() {
+        val world = lane()
+        val foe = world.foes[0]
+        val landed = mutableListOf<Double>()
+        repeat(2000) { round ->
+            // A copy of the dice shows what each draw must be, and how many a round takes.
+            val dice = Rng(world.rng.state.toLong())
+            world.events.clear()
+            val before = foe.hp
+            shootAt(world, world.soldier, Weapon.INSAS, foe, chance = 0.3)
+            val hit = dice.next() < 0.3
+            repeat(if (hit) 1 else 2) { dice.next() }
+            assertEquals(dice.state, world.rng.state, "Draws of round $round")
+            assertEquals(hit, foe.hp < before, "Round $round")
+            assertEquals(if (hit) 0 else 1, world.events.count { it is Event.Miss })
+            world.events.filterIsInstance<Event.Miss>().forEach {
+                landed += distance(it.at, foe.pos)
+                assertEquals(it.at, world.events.filterIsInstance<Event.Impact>().single().at)
+            }
+        }
+        assertTrue(landed.min() in 0.5..0.55 && landed.max() in 1.95..2.0, "${landed.min()} to ${landed.max()}")
+
+        fun fight(seed: Long) = lane(metres = 30.0, seed = seed).let { fight ->
+            fight.foes[0].hp = 100.0
+            val events = (1..300).flatMap { tick -> Rules.BASE.step(fight, Input()); fight.events.map { tick to it } }
+            assertEquals(0.0, fight.foes[0].hp)
+            val death = events.single { it.second is Event.Kill }.first
+            assertEquals(death, events.last { it.second is Event.Shot }.first, "No round after his death")
+            assertEquals(null, fight.soldier.aim.target)
+            events
+        }
+        assertEquals(fight(7), fight(7), "The same dice, the same fight")
+        assertTrue((1L..5L).map(::fight).distinct().size > 1)
+
+        val late = lane().also { it.foes[0].hp = 0.0 }
+        shootAt(late, late.soldier, Weapon.INSAS, late.foes[0], chance = 1.0)
+        assertEquals(emptyList(), late.events.filter { it is Event.Hit || it is Event.Kill }, "Nobody dies twice")
+    }
+
+    @Test
+    fun `Fire · cover blocks and weakens a round`() {
+        /** Ten metres to the man, with this piece halfway, and a round that is sure to hit or sure to go wide. */
+        fun shoot(kind: CoverKind?, chance: Double, seed: Long = 7, weapon: Weapon = Weapon.INSAS): World {
+            val world = lane(seed = seed)
+            world.soldier.stance = Stance.CROUCH
+            world.foes[0].stance = Stance.CROUCH
+            if (kind != null) world.addCover(kind, Shape.Box(10.0, 294.0, 20.0, 1.0))
+            shootAt(world, world.soldier, weapon, world.foes[0], chance)
+            return world
+        }
+        fun World.end() = events.filterIsInstance<Event.Impact>().single().also { assertEquals(it.at, events.filterIsInstance<Event.Miss>().single().at) }
+        fun World.damage() = events.filterIsInstance<Event.Hit>().single().damage
+
+        val stone = shoot(CoverKind.STONE_WALL_HIGH, chance = 1.0)
+        assertEquals(Event.Impact(Vec2(20.0, 295.0), CoverMaterial.STONE), stone.end(), "It stops at the near face")
+        assertEquals(1e9, stone.foes[0].hp)
+        assertEquals(shoot(null, chance = 1.0).damage() / 2, shoot(CoverKind.CRATE, chance = 1.0).damage(), 1e-6)
+        assertEquals(CoverMaterial.WOOD, shoot(CoverKind.CRATE, chance = 1.0, weapon = Weapon.PISTOL).end().material, "A pistol does not get through")
+
+        for (seed in 1L..50L) {
+            val open = shoot(null, chance = 0.0, seed)
+            val walled = shoot(CoverKind.STONE_WALL_HIGH, chance = 0.0, seed)
+            assertEquals(null, open.end().material)
+            assertEquals(CoverMaterial.STONE, walled.end().material, "A round that goes wide does not fly through a wall")
+            assertEquals(295.0, walled.end().at.y, 1e-9)
+            val crate = shoot(CoverKind.CRATE, chance = 0.0, seed)
+            assertEquals(open.end().at, crate.end().at, "It flies on through wood")
+            assertEquals(CoverKind.CRATE.hp, crate.cover.single().hp, "and wears nothing away")
+            assertEquals(open.rng.state, walled.rng.state, "The wall takes no draw")
+        }
+    }
+
+    @Test
+    fun `Fire · a shot makes noise`() {
+        for (row in Design.table("weapons").asJsonArray.map { it.asJsonObject }) {
+            val weapon = Weapon.entries.first { it.id == row["id"].asString }
+            for (chance in listOf(0.0, 1.0)) {
+                val world = lane()
+                shootAt(world, world.soldier, weapon, world.foes[0], chance)
+                val noise = world.events.filterIsInstance<Event.Noise>().single()
+                assertEquals(Event.Noise(0, Vec2(20.0, 300.0), row["noise"].asDouble), noise, "${weapon.id} at chance $chance")
+            }
+        }
+
+        // Tick by tick in play: walking, holding his fire, and pulling on an empty gun.
+        val world = lane().also { it.soldier.gun?.rounds = 7 }
+        world.soldier.ammo.take(Calibre.MM556, Calibre.MM556.carry)
+        var rounds = 0
+        for (tick in 1..200) {
+            Rules.BASE.step(world, Input(mx = 0.5, holdFire = tick in 20..40))
+            val shots = world.events.filterIsInstance<Event.Shot>()
+            assertEquals(shots.map { it.who to it.from }, world.events.filterIsInstance<Event.Noise>().map { it.who to it.at }, "Tick $tick")
+            assertTrue(shots.all { it.from == world.soldier.pos }, "From where he stands now")
+            rounds += shots.size
+        }
+        assertEquals(7, rounds)
+        assertEquals(0, world.soldier.gun?.rounds)
+    }
+
+    @Test
+    fun `Fire · the ground stops a round`() {
+        val ridge = Scenario(
+            "ridge", Size(60.0, 60.0), soldier = Vec2(20.0, 50.0), foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 20.0))),
+            zones = listOf(Zone(Shape.Box(0.0, 30.0, 60.0, 10.0), Surface.GROUND, ground = 5.0)),
+        ).world(seed = 7)
+        // The second time a hut stands in front of the ridge. The round goes through its wall and still ends in the ground.
+        for (hut in listOf(false, true)) for (chance in listOf(1.0, 0.0)) {
+            if (hut && ridge.cover.isEmpty()) ridge.addCover(CoverKind.HUT_WALL, Shape.Box(0.0, 45.0, 60.0, 0.5))
+            ridge.events.clear()
+            shootAt(ridge, ridge.soldier, Weapon.DMR, ridge.foes[0], chance)
+            val end = ridge.events.filterIsInstance<Event.Impact>().single()
+            assertEquals(null, end.material)
+            assertEquals(40.0, end.at.y, 1e-9, "At the foot of the ridge")
+        }
+
+        // Hills everywhere: men who shoot straight at each other, and a ducked soldier who holds his gun out of cover.
+        val rng = Rng(3)
+        var stopped = 0
+        var blind = 0
+        repeat(5_000) { index ->
+            fun place() = Vec2(rng.between(2.0, 58.0), rng.between(2.0, 28.0))
+            val hills = List(3) { place().let { Zone(Shape.Circle(it.x, it.y, rng.between(1.0, 12.0)), Surface.GROUND, ground = rng.between(-2.0, 4.0)) } }
+            val soldier = Soldier(0, Vec2(30.0, 30.0), 100.0).apply { this[Slot.LONG0] = Gun(100, Weapon.DMR) }
+            val foe = Foe(5, FoeKind.BANDOOKCHI, place(), 1e9, Routine.Stand)
+            val wall = Cover(20, CoverKind.SANDBAG_WALL, Shape.Box(28.0, 29.0, 4.0, 0.4), hp = 0.0)
+            val world = World(index.toLong(), Size(60.0, 60.0), soldier, nextId = 200, foes = listOf(foe), cover = listOf(wall), zones = hills)
+            for ((shooter, target) in listOf(soldier to foe, foe to soldier)) {
+                world.events.clear()
+                shootAt(world, shooter, Weapon.DMR, target, chance = 1.0)
+                if (world.events.any { it is Event.Impact && it.material == null }) stopped++
+            }
+            soldier.stance = Stance.CROUCH
+            soldier.shelter = Shelter(cover = 20, heading = 0.0, Guard.DUCKED)
+            world.events.clear()
+            world.controls = Input(blind = true)
+            fireWhen(world, 0.0, Double.MAX_VALUE)
+            if (world.events.any { it is Event.Shot }) blind++
+        }
+        assertTrue(stopped > 100 && blind > 100, "$stopped stopped by the ground, $blind fired blind")
+    }
+
+    @Test
+    fun `Fire · a launcher round is a blast and every other round a bullet`() {
+        for (weapon in Weapon.entries.filter { it != Weapon.KHUKRI }) {
+            val world = lane()
+            shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            val cause = if (weapon == Weapon.UBGL || weapon == Weapon.ROCKET) Cause.BLAST else Cause.BULLET
+            assertEquals(cause, world.events.filterIsInstance<Event.Hit>().single().cause, weapon.id)
+        }
+    }
+
+    @Test
     fun `Fire · bloom grows while firing and recovers after`() {
         val ak = gun(Weapon.AK, FireMode.AUTO)
         for (shot in 1..10) {
@@ -153,6 +444,20 @@ class FireTest {
 
     /** Ticks of settling until he is ready. The target is set by hand, so nothing but the settling is at work. */
     private fun World.ticksToReady() = (1..99).first { settle(this); soldier.ready }
+
+    @Test
+    fun `Fire · every gun he does not hold steadies, also while he holds the khukri`() {
+        val world = lane()
+        val second = world.newGun(Weapon.AK).also { world.soldier[Slot.LONG1] = it }
+        val first = checkNotNull(world.soldier.gun)
+        for (hand in listOf(Slot.LONG0, Slot.KHUKRI)) {
+            world.soldier.hand = hand
+            first.bloom = 0.3
+            second.bloom = 0.3
+            world.shots(60) { Input(holdFire = true) }
+            assertEquals(0.0 to 0.0, first.bloom to second.bloom, "Holding $hand")
+        }
+    }
 
     @Test
     fun `Fire · settle delays the first shot`() {

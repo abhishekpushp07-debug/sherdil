@@ -30,9 +30,12 @@ class WaitsTest {
         return world
     }
 
+    /** Another phase holds his feet, so only the test moves him. */
+    private val held = RULES.with(Stage.AI) { world -> world.mind().taken = true }
+
     /** Ticks until his next change, and the change itself. */
-    private fun World.nextChange(limit: Int = 1800): Pair<Int, Changed>? {
-        repeat(limit) { index -> play().firstNotNullOfOrNull { it as? Changed }?.let { return index + 1 to it } }
+    private fun World.nextChange(limit: Int = 1800, rules: Rules = RULES): Pair<Int, Changed>? {
+        repeat(limit) { index -> play(1, rules).firstNotNullOfOrNull { it as? Changed }?.let { return index + 1 to it } }
         return null
     }
 
@@ -52,10 +55,11 @@ class WaitsTest {
 
     @Test
     fun `States · the look begins only at the spot, or where the sound may have been`() {
-        assertTrue(suspicious(Vec2(21.49, 20.0)).nextChange() != null)
-        assertEquals(null, suspicious(Vec2(21.51, 20.0)).nextChange())
-        assertEquals(null, suspicious(Vec2(27.5, 20.0), blur = 7.0).nextChange())
-        assertTrue(suspicious(Vec2(26.9, 20.0), blur = 7.0).nextChange() != null)
+        fun looks(x: Double, blur: Double = 0.0) = suspicious(Vec2(x, 20.0), blur = blur).nextChange(rules = held) != null
+        assertTrue(looks(21.49))
+        assertTrue(!looks(21.51))
+        assertTrue(!looks(27.5, blur = 7.0))
+        assertTrue(looks(26.9, blur = 7.0))
     }
 
     @Test
@@ -242,7 +246,7 @@ class WaitsTest {
             world.play(750)
             tell(world)
             assertEquals(emptyList(), world.play(1 + 899))
-            assertEquals(State.Alert(new), world.mind().state)
+            assertEquals(new, (world.mind().state as State.Alert).lastKnown)
             assertEquals(State.Routine, world.nextChange()?.second?.to)
             assertEquals(null, world.nextChange(), "Old news does not start another search")
         }
@@ -305,8 +309,6 @@ class WaitsTest {
 
     @Test
     fun `States · a noise far off in the middle of a look waits for him to get there`() {
-        // Another phase holds his feet, so only the test moves him.
-        val held = RULES.with(Stage.AI) { world -> world.mind().taken = true }
         val world = field(spot)
         world.mind().enter(State.Suspicious(spot))
         world.play(100, held)
