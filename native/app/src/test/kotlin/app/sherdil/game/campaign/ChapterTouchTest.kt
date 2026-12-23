@@ -1,5 +1,11 @@
 package app.sherdil.game.campaign
 
+import app.sherdil.game.night.BurstKind
+import app.sherdil.game.night.PatrolStart
+import app.sherdil.rules.Event
+import app.sherdil.rules.Weapon
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.minus
 import kotlin.math.hypot
 import org.junit.Assert.*
 import org.junit.Test
@@ -18,6 +24,7 @@ class ChapterTouchTest {
         private val layout = ChapterLayout(width.toFloat(), height.toFloat())
         private val controls = ChapterControls(layout)
         private var now = 0L
+        var observe: (Orders) -> Unit = {}
 
         init {
             run.lens.resize(width, height)
@@ -26,7 +33,7 @@ class ChapterTouchTest {
 
         fun tick() {
             if (chapter.result != Result.LIVE) return
-            run.frame(now, controls::input) {}
+            run.frame(now, controls::input, observe)
             now += 33_333_334L
         }
 
@@ -213,17 +220,40 @@ class ChapterTouchTest {
                 fingers(act = true) { repeat(18) { tick() } }
             }
             assertEquals(3, chapter.step)
-            repeat(4) {
+            val cast = ChapterCast(PatrolStart())
+            val hero = cast.world.soldier
+            cast.patrol.session.bursts.bloodEnabled = width > height
+            cast.sync(chapter, Orders())
+            observe = { cast.sync(chapter, it) }
+            repeat(4) { index ->
                 walkToGoal()
                 waitForShot(bolt)
                 tick()
                 aimAtGoal()
                 fingers(act = true) { tick() }
+                val shot = cast.world.events.filterIsInstance<Event.Shot>().single()
+                assertEquals(hero.id, shot.who)
+                assertEquals(Weapon.DMR, shot.weapon)
+                assertEquals(headingOf(shot.to - shot.from), hero.heading, 1e-7)
+                val hit = cast.world.events.filterIsInstance<Event.Hit>().single()
+                assertEquals(if (index < 3) 68.0 else 56.0, hit.damage, .0)
+                val burst = cast.patrol.session.bursts.effects
+                val flash = burst.single { it.kind == BurstKind.FLASH && it.age == 0 }
+                assertEquals(cast.patrol.pose(hero.id).muzzle(cast.world), flash.from)
+                assertEquals(width > height, burst.single { it.kind == BurstKind.HIT }.blood)
                 if (chapter.step == 3) fingers(crouch = true) { repeat(35) { tick() } }
             }
             assertEquals(4, chapter.step)
             assertEquals(100, chapter.hp)
+            val fallen = cast.patrol.falls.bodies.single()
+            assertEquals(0, fallen.age)
+            val struck = fallen.rig.matrices(cast.world)
+            val before = FloatArray(struck.remaining()).also { struck.duplicate().get(it) }
             walk(-9.0, 66.0)
+            assertSame(fallen, cast.patrol.falls.bodies.single())
+            assertTrue(fallen.age > 24)
+            val settled = fallen.rig.matrices(cast.world)
+            assertFalse(before.contentEquals(FloatArray(settled.remaining()).also { settled.duplicate().get(it) }))
             walkToGoal()
             fingers(act = true) { tick() }
             walkToGoal()

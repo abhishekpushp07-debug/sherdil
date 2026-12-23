@@ -1,7 +1,9 @@
 package app.sherdil.game.campaign
 
 import app.sherdil.game.night.PatrolStart
+import app.sherdil.rules.Cause
 import app.sherdil.rules.DT
+import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
@@ -45,13 +47,15 @@ internal class ChapterCast(val patrol: PatrolStart) {
             else -> Unit
         }
     }
+    private val sniper: Foe
+    private var lastReport = 0
     private var started = false
 
     init {
         world.visible.clear()
         world.foes.clear()
         repeat(MAX_VISIBLE) { prepare(FoeKind.BANDOOKCHI) }
-        prepare(FoeKind.NISHANCHI)
+        sniper = prepare(FoeKind.NISHANCHI)
         hero.heading = .0
         hero.hand = GunSlot.LONG0
         hero[GunSlot.LONG0] = world.newGun(Weapon.INSAS)
@@ -80,7 +84,6 @@ internal class ChapterCast(val patrol: PatrolStart) {
             hero.heading = .51
             hero.stance = Stance.CROUCH
         } else if (speed >= .05) hero.heading = headingOf(travel)
-        started = true
 
         markers.clear()
         glints.clear()
@@ -88,6 +91,12 @@ internal class ChapterCast(val patrol: PatrolStart) {
         // A nest or glint alone can be a decoy. Render a concealed sniper only
         // during the real tell at the actor's own location.
         markers.removeAll { it.kind == FoeKind.NISHANCHI && it.at !in glints }
+        // A close counter-shot can land outside the scope tell. A finishing one
+        // has already removed the live marker. Keep that contact for this tick.
+        val reply = chapter is Baaz && started && sniper.hp > chapter.bossHp
+        if (chapter is Baaz && reply && markers.none { it.kind == FoeKind.NISHANCHI }) {
+            markers.add(Marker(FoeKind.NISHANCHI, point(chapter.aimEast, chapter.aimNorth)))
+        }
         markers.sortWith(nearestHero)
         val count = minOf(MAX_VISIBLE, markers.size)
         for (slot in roster) slot.used = false
@@ -120,13 +129,67 @@ internal class ChapterCast(val patrol: PatrolStart) {
         }
 
         Rules.EMPTY.step(world, Input())
+        if (chapter is Baaz) observeDuel(chapter, reply, speed)
+        started = true
         // Force all visible rigs to see every settled tick, even if Filament has no frame to submit.
         patrol.pose(hero.id)
+        if (chapter is Baaz) patrol.session.bursts.observe(world)
     }
 
-    private fun prepare(kind: FoeKind) {
+    /** Mirror resolved chapter events in the pose world. Never run a second combat simulation. */
+    private fun observeDuel(game: Baaz, reply: Boolean, speed: Double) {
+        val report = game.lastReport
+        if (started && report != null && report.serial > lastReport) {
+            val from = point(report.sourceEast, report.sourceNorth)
+            val at = point(report.listenerEast, report.listenerNorth)
+            val gun = sniper.kind.weapon
+            world.events += Event.Shot(sniper.id, gun, from, at, hero.id)
+            if (report.damage > 0) {
+                world.events += Event.Hit(sniper.id, hero.id, at, report.damage.toDouble(),
+                    Cause.BULLET, from, gun, null, false)
+            } else {
+                // A passing round bites into the ground in front of the protected player.
+                val side = if (from.x < at.x) -.88 else .88
+                val impact = Vec2(at.x + side, at.y - 1.75)
+                world.events += Event.Miss(sniper.id, gun, hero.id, impact)
+                world.events += Event.Impact(impact, null)
+            }
+        }
+        lastReport = report?.serial ?: 0
+
+        val aim = hero.aim
+        // Only raise the rifle for a real exposed nest. False glints never steer a player.
+        val brace = game.step == 3 && speed < .05 && sniper.id in world.visible &&
+            distance(hero.pos, point(game.goalX, game.goalY)) <= 3.2
+        if (reply || brace) {
+            if (sniper.pos != hero.pos) hero.heading = headingOf(sniper.pos - hero.pos)
+            aim.target = sniper.id
+            aim.settledOn = sniper.id
+            aim.settledGun = hero.gun?.serial
+            aim.settle = 0
+        } else if (aim.target != null) {
+            aim.target = null
+            aim.unsettle()
+        }
+
+        val damage = sniper.hp - game.bossHp
+        sniper.hp = game.bossHp.toDouble()
+        if (!reply) return
+        val gun = checkNotNull(hero.gun)
+        val from = hero.pos
+        val to = sniper.pos
+        world.events += Event.Shot(hero.id, gun.weapon, from, to, sniper.id)
+        world.events += Event.Hit(hero.id, sniper.id, to, damage, Cause.BULLET, from, gun.weapon, gun.serial, false)
+        if (game.bossHp == 0) {
+            world.events += Event.Kill(hero.id, sniper.id, to, Cause.BULLET, from, gun.weapon, gun.serial, false)
+        }
+    }
+
+    private fun prepare(kind: FoeKind): Foe {
         val id = world.addFoe(kind, point(.0, .0), Routine.Stand)
-        roster += Slot(requireNotNull(world.foe(id)))
+        val foe = requireNotNull(world.foe(id))
+        roster += Slot(foe)
+        return foe
     }
 
     private fun place(slot: Slot, marker: Marker, continuing: Boolean) {
