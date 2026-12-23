@@ -129,7 +129,12 @@ private fun standDown(world: World, foe: Foe, pose: Pose) {
 }
 
 /** He lays down his own gun as he left it. Null when he had none. */
-private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it) }
+private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { own ->
+    // Some guns never fall into other hands. Then he leaves the one of his kind, with the rounds he had, as far as they fit.
+    val kind = foe.kind.drops
+    val gun = if (own.weapon == kind) own else world.newGun(kind, rounds = minOf(own.rounds, kind.magazine))
+    world.addItem(gun.weapon.id, foe.pos, gun = gun)
+}
 
 /** One tick towards a way out. False when he cannot get there. */
 private fun run(world: World, foe: Foe, to: Vec2) = followPath(world, foe, footing(world, to), foe.kind.speed) != Walk.STUCK
