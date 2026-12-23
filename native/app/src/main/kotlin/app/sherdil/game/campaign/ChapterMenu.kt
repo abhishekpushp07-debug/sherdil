@@ -1,6 +1,7 @@
 package app.sherdil.game.campaign
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -8,9 +9,12 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import app.sherdil.game.R
+import app.sherdil.game.words.GameLanguage
 import kotlin.math.roundToInt
 
 /** A separate chapter picker leaves the original Pehli Raat and survey launches intact. */
@@ -18,6 +22,8 @@ internal class ChapterMenu(
     context: Context,
     previous: ChapterRun?,
     record: ChapterRecord,
+    radioLanguage: GameLanguage,
+    chooseLanguage: (GameLanguage) -> Unit,
     select: (Int) -> Unit,
     home: () -> Unit,
 ) : FrameLayout(context) {
@@ -91,6 +97,10 @@ internal class ChapterMenu(
             }
             column.addView(button, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
         }
+        column.addView(line("Radio subtitles · Chapter 03 only", 12f, sand, true).apply {
+            setPadding(dp(5), dp(12), 0, 0)
+        })
+        column.addView(radioChoices(radioLanguage, chooseLanguage))
         for (id in 2..4) {
             val clue = record.clue(id) ?: continue
             column.addView(line("0$id    /    $clue", 14f, paper).apply {
@@ -103,5 +113,34 @@ internal class ChapterMenu(
             isFocusable = true
             setOnClickListener { home() }
         })
+    }
+
+    private fun radioChoices(selected: GameLanguage, onChange: (GameLanguage) -> Unit): RadioGroup {
+        val group = RadioGroup(context).apply { orientation = RadioGroup.HORIZONTAL }
+        val ids = mutableMapOf<Int, GameLanguage>()
+        val tint = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(sand, 0xffccdad7.toInt()),
+        )
+        for (language in GameLanguage.entries) {
+            val option = RadioButton(context).apply {
+                id = View.generateViewId()
+                text = when (language) {
+                    GameLanguage.HINGLISH -> "Hinglish"
+                    GameLanguage.HINDI -> "हिन्दी"
+                    GameLanguage.ENGLISH -> "English"
+                }
+                setAllCaps(false)
+                setTextColor(paper)
+                textSize = 14f
+                minimumHeight = dp(48)
+                buttonTintList = tint
+            }
+            ids[option.id] = language
+            group.addView(option, RadioGroup.LayoutParams(0, -2, 1f))
+            if (language == selected) group.check(option.id)
+        }
+        group.setOnCheckedChangeListener { _, id -> ids[id]?.let(onChange) }
+        return group
     }
 }

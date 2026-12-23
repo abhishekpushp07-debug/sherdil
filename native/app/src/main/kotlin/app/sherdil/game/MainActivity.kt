@@ -29,6 +29,9 @@ class MainActivity : Activity() {
     private val enemyBlood by lazy {
         EnemyBloodPreference(getSharedPreferences("visual_preferences", MODE_PRIVATE))
     }
+    private val chapterLanguage by lazy {
+        ChapterLanguagePreference(getSharedPreferences("chapter_preferences", MODE_PRIVATE))
+    }
 
     private var expedition: ExpeditionView? = null
     private var launchId = 0
@@ -50,7 +53,12 @@ class MainActivity : Activity() {
         operation = 0
         val store = getSharedPreferences("chapter_progress", MODE_PRIVATE)
         val record = ChapterRecord(store.getString("best", "").orEmpty())
-        setContentView(ChapterMenu(this, previous, record, { showTitle(route = it) }, { showTitle() }))
+        setContentView(ChapterMenu(
+            this, previous, record, chapterLanguage.radioLanguage,
+            chooseLanguage = { chapterLanguage.radioLanguage = it },
+            select = { showTitle(route = it) },
+            home = { showTitle() },
+        ))
     }
 
     private fun saveWin(run: ChapterRun) {
@@ -122,7 +130,8 @@ class MainActivity : Activity() {
                     }
                     valley.mission?.start?.session?.bursts?.bloodEnabled = enemyBlood.enabled
                     val view = tryGraphics {
-                        ExpeditionView(this, valley, ::surfaceFailed, ::finished, ::saveWin)
+                        ExpeditionView(this, valley, ::surfaceFailed, ::finished, ::saveWin,
+                            radioLanguage = chapterLanguage.radioLanguage)
                     }.getOrElse { error ->
                         Log.e("SherdilValley", "Cannot initialize graphics", error)
                         if (route != 0) return@runOnUiThread showTitle(retry = true)

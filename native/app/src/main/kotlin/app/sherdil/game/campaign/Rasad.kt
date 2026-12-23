@@ -1,5 +1,6 @@
 package app.sherdil.game.campaign
 
+import app.sherdil.game.words.Words
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -22,6 +23,10 @@ internal class Rasad : Chapter {
         private set
 
     private var elapsed = 0
+    private var radioLine = RasadRadio.ESCORT
+    private var radioUntil = RasadRadio.TICKS
+    val radio: Words?
+        get() = radioLine.takeIf { result == Result.LIVE && elapsed < radioUntil }
     private var phaseTicks = 0
     val slideTick get() = if (step == 1) phaseTicks else -1
     val ledgeShot get() = step == 1 && (phaseTicks == 29 || phaseTicks > 0 && phaseTicks % 150 == 0)
@@ -158,6 +163,7 @@ internal class Rasad : Chapter {
         if (cacheWork >= 20) {
             caches = caches or cache
             cacheWork = 0
+            transmit(RasadRadio.CACHE)
         }
         val act = input.act && !usingCache
         when (step) {
@@ -206,10 +212,14 @@ internal class Rasad : Chapter {
             if (work >= 12) {
                 charge = true
                 work = 0
+                transmit(RasadRadio.CHARGE)
             }
         } else {
             work = if (act && near(0.0, 36.0, 2.0)) work + 1 else 0
-            if (work >= 36) fuse = FUSE_TIME
+            if (work >= 36) {
+                fuse = FUSE_TIME
+                transmit(RasadRadio.FUSE)
+            }
         }
     }
 
@@ -232,14 +242,17 @@ internal class Rasad : Chapter {
             roundsFired++
             if (rushing && !repelled && aimedAtRush(input)) {
                 suppression++
-                if (repelled) retreatAt = fordTicks
-                else if (suppression % 4 == 0) stalledUntil = fordTicks + 7
+                if (repelled) {
+                    retreatAt = fordTicks
+                    transmit(RasadRadio.REPELLED)
+                } else if (suppression % 4 == 0) stalledUntil = fordTicks + 7
             }
         }
         if (waveTick == WAVE_HIT && !repelled) {
             living -= 2
             if (atGun) hp -= 10
             retreatAt = fordTicks
+            transmit(RasadRadio.MULE_LOSS)
         }
         if (fordTicks >= FORD_TIME && living >= MIN_MULES) next()
     }
@@ -311,6 +324,12 @@ internal class Rasad : Chapter {
         step++
         phaseTicks = 0
         work = 0
+        transmit(RasadRadio.STEPS[step])
+    }
+
+    private fun transmit(line: Words) {
+        radioLine = line
+        radioUntil = elapsed + RasadRadio.TICKS
     }
 
     private fun near(east: Double, north: Double, radius: Double) =

@@ -21,6 +21,7 @@ import app.sherdil.game.night.NightFrames
 import app.sherdil.rules.Status
 import app.sherdil.game.layout.layoutClass
 import app.sherdil.game.layout.needsTurn
+import app.sherdil.game.words.GameLanguage
 import com.google.android.filament.Filament
 import kotlin.math.min
 
@@ -31,6 +32,7 @@ internal class ExpeditionView(
     private val surfaceFailed: (ExpeditionView, Throwable) -> Unit,
     private val chapterEnded: (ExpeditionView, ChapterRun) -> Unit = { _, _ -> },
     onWin: (ChapterRun) -> Unit = {},
+    radioLanguage: GameLanguage = GameLanguage.HINGLISH,
 ) :
     FrameLayout(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
     private val surface = SurfaceView(context)
@@ -40,7 +42,7 @@ internal class ExpeditionView(
     private val cast = route?.let { run ->
         ChapterCast(checkNotNull(data.mission).start).apply { sync(run.chapter, Orders()) }
     }
-    private val field = route?.let { ChapterHud(context, it) }
+    private val field = route?.let { ChapterHud(context, it, radioLanguage) }
     private var reported = false
     private val patrol = if (route == null) data.mission?.start else null
     private val session = patrol?.session

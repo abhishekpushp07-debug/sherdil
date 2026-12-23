@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.View
+import app.sherdil.game.words.GameLanguage
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -153,8 +154,20 @@ internal class ChapterControls(var layout: ChapterLayout) {
     }
 }
 
+/** Keep the urgent channel clear. The localized fuse command is itself the warning. */
+internal fun Chapter.subtitle(language: GameLanguage): String? {
+    if (this !is Rasad) return null
+    val message = radio ?: return null
+    if (canMarkRush || risk > 0f && message != RasadRadio.FUSE) return null
+    return message[language]
+}
+
 /** Transparent native overlay over the chapter scene. The host owns the frame clock. */
-internal class ChapterHud(context: Context, val run: ChapterRun) : View(context) {
+internal class ChapterHud(
+    context: Context,
+    val run: ChapterRun,
+    private val radioLanguage: GameLanguage = GameLanguage.HINGLISH,
+) : View(context) {
     private val controls = ChapterControls(ChapterLayout(1f, 1f))
     private val layout get() = controls.layout
     private val unit get() = layout.unit
@@ -270,13 +283,21 @@ internal class ChapterHud(context: Context, val run: ChapterRun) : View(context)
         if (chapter.risk > 0f) bar(canvas, meterLeft, meterRight, 36f * u, chapter.risk, RED)
         wrapped(canvas, chapter.status, meterLeft, 48f * u, meterRight - meterLeft, 10.5f, 11f, MUTED)
 
-        if (chapter.cue.isNotBlank()) {
+        val radio = chapter.subtitle(radioLanguage)
+        val message = radio ?: chapter.cue
+        if (message.isNotBlank()) {
             type.textSize = 12f * u
-            val cueWidth = min(min(layout.width - 28f * u, 398f * u), type.measureText(chapter.cue) + 22f * u)
+            val width = type.measureText(message)
+            val cueWidth = min(min(layout.width - 28f * u, 398f * u), width + 22f * u)
             val cueX = (layout.width - cueWidth) / 2f
-            panel(canvas, cueX, 71f * u, cueX + cueWidth, 99f * u)
-            wrapped(canvas, chapter.cue, cueX + 10f * u, 84f * u, cueWidth - 20f * u, 12f, 11f,
-                if (chapter.risk > 0f) RED else CREAM)
+            val lines = if (width > cueWidth - 20f * u) 2 else 1
+            val tint = when {
+                chapter.risk > 0f -> RED
+                radio != null -> GOLD
+                else -> CREAM
+            }
+            panel(canvas, cueX, 70f * u, cueX + cueWidth, (if (lines == 2) 108f else 95f) * u)
+            wrapped(canvas, message, cueX + 10f * u, 86f * u, cueWidth - 20f * u, 12f, 14f, tint)
         }
     }
 
