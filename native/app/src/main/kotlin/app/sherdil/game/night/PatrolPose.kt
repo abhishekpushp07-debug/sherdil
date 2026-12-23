@@ -15,15 +15,12 @@ import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
-import app.sherdil.rules.distance
-import app.sherdil.rules.eyes
 import app.sherdil.rules.moment
 import app.sherdil.rules.resumeAt
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.sign
 
@@ -316,23 +313,8 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         }
         val weapon = foe.kind.weapon
         val tell = checkNotNull(warning)
-        val raised = when {
-            foe.aiming -> .5 + .5 * tell.ready
-            Minds.of(world)[foe].pose == GuardPose.AIM -> .5
-            else -> 0.0
-        }
-        // Only a firing solution follows the player's elevation. Pistols
-        // have no shoulder stock, so their solver uses pitch for low ready.
-        val pitch = when {
-            foe.aiming -> {
-                val man = world.soldier
-                val rise = snowHeight(man.pos.y) + man.eyes - snowHeight(foe.pos.y) - foe.eyes
-                val target = Math.toDegrees(atan2(rise, distance(foe.pos, man.pos)))
-                mix(if (weapon == Weapon.PISTOL) -12.0 else .0, target, tell.ready)
-            }
-            weapon == Weapon.PISTOL -> -24.0 * (1.0 - raised)
-            else -> 0.0
-        }
+        val raised = tell.level(foe.aiming, Minds.of(world)[foe].pose == GuardPose.AIM)
+        val pitch = tell.pitch(world, foe, raised)
         val bearing = Math.toDegrees(Math.IEEEremainder(foe.heading - place.heading, 2 * Math.PI)) - pose.hips
         val held = hold(weapon, pose, if (foe.stance == Stance.STAND) 0.0 else 1.0, pitch, bearing, raised)
         val braced = tell.brace(held.pose)
