@@ -926,3 +926,27 @@ The fence, ascent and sound recordings and all 34 packaged assets match
 40 exactly. The 18 focused app cases passed. The physical trial stays open.
 Debug SHA-256 for 41 is
 `c0837214ac8c9e5a84a40fa119ea1c0abfd526a87a703c46db20b8316186796a`.
+
+### Landing and action checks
+
+The 41 Android launch script timed out. An independent check of that
+same process showed the PehliRaat Ready line at 960×540 and a live
+frame with the armoury objective 49 m away. The software emulator
+reported skipped frames. No launch-time or frame-rate pass is claimed.
+
+On the 42 geometry, run SignalDescentPoseTest and then
+`python3 -B app/checks/night_flight.py "$apk" app/build/reports/signal-flight.bin --reference "$before"`.
+Use the pre-correction full flight captured with the same test fixture.
+The old trace starting with SHA-256 94a5e167 had 117 board contacts
+at ticks and 324 between ticks. The corrected trace starting with
+d9def37b cleared the step, boot and rail probes over four descents.
+The worst support depth was 7.2 mm. The turn still needs a separate
+slip check. The two uphill fixtures and the final landing did not change.
+
+The 43 debug APK has SHA-256
+`d523f53614f1e845bf46ac0616214938cec20cb92b3a027486048f08c7bbf59a`.
+Its 34 assets match 42. The ascent, loaded return, sound sidecar and
+hut retreat are byte-identical. All 50 selected app tests passed with
+no skips, including CrowdedBearingTest, BrokenCoverTest, LowCountTest,
+HealthBarTest and FieldControlsTest. The debug signature, offline DEX
+audit and both geometry audits passed. Android capture is still due for 43.
