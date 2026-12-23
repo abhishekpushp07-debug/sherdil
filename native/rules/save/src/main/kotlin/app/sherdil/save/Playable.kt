@@ -62,7 +62,7 @@ private fun World.requireIds() {
     val aim = soldier.aim
     val reload = soldier.action as? Action.Reload
     val used = foes.map { it.id } + civilians.map { it.id } + items.map { it.id } + cover.map { it.id } + guns.map { it.serial } + soldier.id + visible +
-        listOfNotNull(aim.target, aim.settledOn, aim.settledGun, aim.tapped, soldier.shelter?.cover, soldier.shelter?.mark, reload?.gun)
+        listOfNotNull(aim.target, aim.settledOn, aim.settledGun, aim.tapped, aim.watched, soldier.shelter?.cover, soldier.shelter?.mark, reload?.gun)
     require(used.max() < nextId) { "The next id is $nextId, but ${used.max()} is still in use" }
 }
 
