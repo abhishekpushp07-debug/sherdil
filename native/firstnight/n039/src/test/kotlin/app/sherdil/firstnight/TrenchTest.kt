@@ -77,7 +77,7 @@ class TrenchTest {
     }
 
     @Test
-    fun `Trench · the first enemy who sees him ends the advice, and a noise does not`() {
+    fun `Trench · it goes on when an enemy hears or sees him on the way there`() {
         val world = ready()
         val foe = Foe(90, FoeKind.BANDOOKCHI, Vec2(60.0, 30.0), FoeKind.BANDOOKCHI.hp, Routine.Stand)
         world.foes += foe
@@ -85,10 +85,7 @@ class TrenchTest {
         notice(Notice.ALERT)
         assertSent(world)
         notice(Notice.SEEN)
-        assertFree(world)
-        world.foes -= foe
-        world.play()
-        assertFree(world)
+        assertSent(world)
     }
 
     @Test
@@ -116,9 +113,12 @@ class TrenchTest {
         night.arrived = 0
         night.spotStates[0] = SpotState.ARMED
         world.soldier.pos = Vec2(60.0, 20.0)
-        addToBag(world.soldier, DEVICE, 1)
         val mark = Yard.SPOTS[1].at
-        assertFree(world, mark)
+        world.addItem(DEVICE, Vec2(65.0, 20.0))
+        assertFree(world, Vec2(65.0, 20.0), Word.NO_DEVICE)
+        world.items.removeLast()
+        addToBag(world.soldier, DEVICE, 1)
+        assertFree(world, mark, night.plant.word)
         assertEquals("plant", world.nightView().step?.id)
 
         night.pressure = -30

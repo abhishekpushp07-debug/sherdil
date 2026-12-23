@@ -26,7 +26,7 @@ class CalledOffTest {
         with(Night.of(world)) {
             arrived = 0
             pressure = world.tick - ticks(defend.seconds - seconds)
-            choosesPlace = true
+            wasInTrench = true
             spotStates.fill(SpotState.SPENT)
         }
     }
