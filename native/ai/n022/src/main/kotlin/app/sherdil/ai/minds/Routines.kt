@@ -13,7 +13,6 @@ import app.sherdil.rules.hostile
 import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /** Metres per second of a man who suspects nothing. */
 private const val CALM_SPEED = 1.4
@@ -152,7 +151,7 @@ private fun nextLeg(foe: Foe, mind: Mind) {
  * One look to the right, one to the left and back to the middle. In a short time, or when he turns slowly, he looks less
  * far aside, so that he can follow it and ends in the middle.
  */
-internal fun sweep(foe: Foe, tick: Int, ticks: Int) = min(LOOK_ANGLE, foe.turnPerTick * ticks / (2 * PI)) * sin(2 * PI * tick / ticks)
+internal fun sweep(foe: Foe, tick: Int, ticks: Int) = min(LOOK_ANGLE, foe.turnPerTick * ticks / (2 * PI)) * StrictMath.sin(2 * PI * tick / ticks)
 
 /**
  * Lets a calm man who is far away go on with his job for so many ticks at once, on the same path and with the same
