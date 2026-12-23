@@ -25,10 +25,13 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.forward
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hitChance
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
 import app.sherdil.rules.shootAt
+import app.sherdil.rules.times
 import app.sherdil.rules.turn
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -348,6 +351,31 @@ class GunTest {
         world.playUntil { gun.rounds > 0 }
         world.playUntil { world.events.any { it is Event.Shot } }
         assertEquals(ready, fighterOf(world, foe).plan?.ready)
+    }
+
+    @Test
+    fun `Combat · he never stays up for long at a man he cannot turn to`() {
+        for (cover in listOf(CoverKind.SANDBAG_WALL, null)) {
+            val world = duel(cover, FoeKind.MACHINEGUN)
+            val foe = world.foes[0]
+            world.playUntil { fighterOf(world, foe).plan?.step == Step.DOWN && world.tick > 100 }
+            var angle = foe.heading + 0.5
+            var up = 0
+            var most = 0
+            var looks = 0
+            repeat(600) {
+                angle += Math.toRadians(2.0)
+                world.soldier.pos = foe.pos + forward(angle) * 15.0
+                world.believes(foe, world.soldier.pos)
+                world.play(1)
+                val looking = fighterOf(world, foe).plan?.step == Step.LOOK
+                if (looking) looks++
+                up = if (looking) up + 1 else 0
+                most = maxOf(most, up)
+            }
+            // With cover he is mostly on the way round it.
+            assertTrue((looks > 10 || cover != null) && most <= 31, "$cover: $looks ticks up and $most of them together")
+        }
     }
 
     private companion object {
