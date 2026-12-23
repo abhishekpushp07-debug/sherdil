@@ -34,6 +34,32 @@ class NightPostsTest {
         return List(indices / 3) { List(3) { points[data.short.toInt() and 65535] } }
     }
 
+    @Test fun eachStoneWallHasOneExposedCapAboveTheMasonry() {
+        val world = chowki7().withArmouryDoor().start(7L)
+        val posts = nightPosts(world)
+        val walls = world.cover.filter { it.kind == CoverKind.STONE_WALL_HIGH }
+        assertEquals(setOf(204L, 205L, 210L, 216L), walls.map { it.id }.toSet())
+        for (wall in walls) {
+            val shape = wall.shape as Shape.Box
+            val height = wall.kind.height.metres
+            val faces = posts.getValue(wall.id).triangles()
+            val crest = faces.filter { face -> face.all { kotlin.math.abs(it.y - height) < .00001 } }
+            val stone = faces.filter { face -> face.all { it.finish == 3 } }
+            assertEquals("Masonry meets the coping on ${wall.id}", height - .14,
+                stone.flatten().maxOf { it.y }, .00001)
+            // Project each section onto the map to remove the slope. A second
+            // coplanar face would have the right silhouette but count twice.
+            val area = crest.sumOf { (a, b, c) ->
+                kotlin.math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2
+            }
+            val length = maxOf(shape.w, shape.h)
+            val width = minOf(shape.w, shape.h) + .05
+            val across = crest.flatten().map { if (shape.w > shape.h) it.z else it.x }
+            assertEquals("Keep both 25 mm overhangs on ${wall.id}", width, across.max() - across.min(), .00002)
+            assertEquals("Exactly one top surface on ${wall.id}", length * width, area, .0001)
+        }
+    }
+
     @Test fun tankRestsOnFourBuriedFeetAndKeepsItsFoldedShellInsideSteelCover() {
         val world = chowki7().withArmouryDoor().start(7L)
         val tank = world.cover.single { it.id == ChowkiId.TANK }

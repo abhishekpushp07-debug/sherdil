@@ -464,8 +464,11 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 val p = origin + delta * (start + u)
                 box(p.x, v, p.z, if (east) w else depth, height, if (east) depth else w, tint)
             }
-            block(lengthHere / 2, -.15, lengthHere, h + .15, thickness, if (hut) HEARTWOOD else 0x47403B)
             val stone = if (!hut) h - .14 else if (armoury) .94 else 1.025
+            // Stop the stone core at the underside of the coping. Its top
+            // otherwise competes with the lighter cap as the camera turns.
+            val core = if (hut) h else stone
+            block(lengthHere / 2, -.15, lengthHere, core + .15, thickness, if (hut) HEARTWOOD else 0x47403B)
             val count = if (lengthHere < 5.0) 1 else 2
             val span = lengthHere / count
             // Pair each jamb with a load-bearing upright. Braces fill the gaps between
