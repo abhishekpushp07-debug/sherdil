@@ -1,5 +1,6 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.ai.senses.assertNoCheating
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
@@ -13,19 +14,29 @@ import kotlin.test.assertTrue
 
 /** Enemies know only what their own senses tell them. */
 class HonestyTest {
-    private val comments = Regex("""/\*.*?\*/|//[^\n]*""", RegexOption.DOT_MATCHES_ALL)
+    /** Strings stay in, so a comment mark in a string hides nothing, and what a template in a string reads is seen too. */
+    private val textOrComment = Regex("\"{3}.*?\"{3}|\"(?:\\\\.|[^\"\\\\\n])*\"|'(?:\\\\.|[^'\\\\])+'|/\\*.*?\\*/|//[^\n]*", RegexOption.DOT_MATCHES_ALL)
 
-    /** Where the soldier is, whom he sees, what his player presses, and what happened where no foe may have noticed. */
-    private val secrets = Regex("""\b(soldier|visible|controls|lastControls|canSee|Step|Noise|Shot)\b|\bevents\b(?!\s*\+=)""")
+    /** Where the soldier is, whom he sees, what his player presses, what happened where no foe may have noticed, and ways round this scan. */
+    private val secrets = Regex(
+        """\b(soldier|visible|controls|lastControls|canSee|Step|Noise|Shot|javaClass|java|getMethod|getDeclaredField|reflect)\b|\bevents\b(?!\s*\+=)""",
+    )
 
-    private fun leaks(source: String) = secrets.findAll(source.replace(comments, "")).map { it.value }.toList()
+    private fun code(source: String) = textOrComment.replace(source) { if (it.value.startsWith("/")) "" else it.value }
+
+    private fun leaks(source: String) = secrets.findAll(code(source)).map { it.value }.toList()
+
+    /** A map is plain data. It names the soldier once, to say where he starts, and touches no world that is being played. */
+    private fun mapFaults(source: String) = leaks(code(source).replaceFirst(Regex("""\bsoldier = Vec2\("""), "")) +
+        Regex("""\b([Ww]orld|Rules?|Stage)\b""").findAll(code(source)).map { it.value }
 
     @Test
     fun `Honesty · the code of the minds never reads the soldier`() {
         val main = File(System.getProperty("repo"), "native/ai/n022/src/main")
-        // A map says where the soldier starts. It is plain data, so it may not touch a world that is being played.
-        val (maps, sources) = main.walk().filter { it.extension == "kt" }.partition { it.parentFile.name == "scenarios" }
-        for (map in maps) assertTrue("World" !in map.readText(), "$map does more than place things")
+        val files = main.walk().filter { it.isFile }.toList()
+        assertEquals(emptyList(), files.filter { it.extension != "kt" }, "The scan cannot read these")
+        val (maps, sources) = files.partition { it.parentFile.name == "scenarios" }
+        for (map in maps) assertEquals(emptyList(), mapFaults(map.readText()), "$map does more than place things")
         assertTrue(sources.any { it.name == "Minds.kt" }, "The scan found no code in $main")
         for (source in sources) assertEquals(emptyList(), leaks(source.readText()), "$source looks at the soldier")
     }
@@ -36,6 +47,44 @@ class HonestyTest {
         assertEquals(listOf("soldier"), leaks("with(world) { soldier.pos }"))
         assertEquals(listOf("events", "Shot"), leaks("world.events.filterIsInstance<Event.Shot>()"))
         assertEquals(emptyList(), leaks("/** The soldier\n * is visible. */ val soldiers = 1"))
+        val q = '"'
+        val hidden = listOf(
+            "val a = $q/*$q\nval p = world.soldier.pos\nval b = $q*/$q",
+            "val a = $q//$q; val p = world.soldier.pos",
+            "val a = $q\\$q//$q; val p = world.soldier.pos",
+            "val a = $q\${world.soldier.pos}$q",
+            "val c = '$q'; val p = world.soldier.pos // $q",
+        )
+        for (cheat in hidden) assertEquals(listOf("soldier"), leaks(cheat), cheat)
+        assertEquals(emptyList(), leaks("val a = 1 // world.soldier\n/* $q world.soldier $q */"))
+        assertTrue(leaks("w.javaClass.getMethod($q$q)").isNotEmpty())
+    }
+
+    @Test
+    fun `Honesty · a map that moves men to the soldier is caught`() {
+        val camp = File(System.getProperty("repo"), "native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/scenarios/Camp.kt").readText()
+        assertEquals(emptyList(), mapFaults(camp))
+        val cheat = "Rule { world -> for (foe in world.foes) foe.pos = world.soldier.pos }"
+        assertEquals(listOf("soldier", "Rule", "world", "world", "world"), mapFaults(camp + cheat))
+        assertEquals(listOf("soldier"), mapFaults(camp + "val hook = with(live) { soldier.pos }"))
+        // A map can also give his start by position, without his name.
+        val unnamed = camp.replace(Regex("""\bsoldier\s*=\s*"""), "")
+        assertEquals(listOf("soldier"), mapFaults(unnamed + "val hook = with(live) { soldier.pos }"))
+        assertEquals(listOf("soldier", "Rules", "Stage"), mapFaults(unnamed + "val spy = Rules.BASE.with(Stage.AI) { w -> for (foe in w.foes) foe.pos = w.soldier.pos }"))
+    }
+
+    @Test
+    fun `Honesty · nobody in a mixed crowd acts on a soldier who hides`() {
+        val rules = Rules.BASE.withMinds()
+        assertNoCheating(rules)
+        var planned = 0
+        // The same with duties. The places are where some of them start, so there is room.
+        assertNoCheating(rules) { plan ->
+            val places = plan.foes.map { Place("${it.id}", it.pos) }
+            val duties = mapOf(3L to Duty.Patrol(listOf("3", "5")), 4L to Duty.Post("4", 1.0), 6L to Duty.Sleep("6"), 7L to Duty.Work("7"))
+            plan.copy(setups = plan.setups + Roster(places, duties)).takeIf { it.problems().isEmpty() }?.also { planned++ } ?: plan
+        }
+        assertTrue(planned >= 75, "Only $planned worlds had duties")
     }
 
     @Test

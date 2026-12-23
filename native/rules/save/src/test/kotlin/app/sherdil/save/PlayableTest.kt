@@ -62,6 +62,8 @@ class PlayableTest {
         "climb" to { it.soldier.action = climb.copy(way = climb.way!!.copy(to = Vec2(Double.NaN, 100.0))) },
         "climb" to { it.soldier.action = climb.copy(way = climb.way!!.copy(from = Vec2(30.0, -1.0))) },
         "next id" to { it.soldier.action = climb.copy(way = climb.way!!.copy(piece = it.nextId)) },
+        "heal" to { it.soldier.action = Action.Heal("bandage", limit = 75.0, left = Double.NaN, ticksLeft = 5) },
+        "heal like" to { it.soldier.action = Action.Heal("bandage", limit = 1e9, left = 5.0, ticksLeft = 5) },
         "roll" to { it.soldier.action = Action.Roll(Double.NaN, 5) },
         "speed" to { it.soldier.velocity = Vec2(Double.POSITIVE_INFINITY, 0.0) },
         "speed" to { it.foes[0].velocity = Vec2(0.0, Double.NaN) },

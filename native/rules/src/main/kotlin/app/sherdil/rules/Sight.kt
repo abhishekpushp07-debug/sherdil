@@ -13,7 +13,7 @@ private const val HIGH_GROUND = 3.0
 private const val HIGH_GROUND_FACTOR = 1.15
 
 /** How far a man leans out over the ledge under him. */
-private const val LEAN_METRES = 1.0
+internal const val LEAN_METRES = 1.0
 private const val LAMP_METRES = 10.0
 private const val SOLDIER_SIGHT = 340.0
 private const val HALVED = 0.5
@@ -75,13 +75,19 @@ private fun obstructed(
 }
 
 /**
- * Where the line goes below the ground, or null. Unlike cover, bare ground does not stop a line that only touches it.
+ * Where the line goes below the ground, into masonry or through a ceiling, or null. Unlike cover, bare ground does not stop a line that only touches it.
  * A man leans over the ledge or the roof he stands on, so within his reach the ground stops nothing unless it rises above his feet.
  * Without this nobody could defend a roof.
  */
 private fun World.groundStop(
     from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double, fromRaised: Double = 0.0, toRaised: Double = 0.0,
 ): Double? {
+    val earth = earthStop(from, fromHeight, to, toHeight, fromRaised, toRaised)
+    val deck = deckStop(from, fromHeight, to, toHeight) ?: return earth
+    return min(deck, earth ?: deck)
+}
+
+private fun World.earthStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double, fromRaised: Double, toRaised: Double): Double? {
     if (terrain.level) return null
     val ground = terrain.height(from)
     val farGround = terrain.height(to)

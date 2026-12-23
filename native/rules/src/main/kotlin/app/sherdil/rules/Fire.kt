@@ -126,7 +126,7 @@ fun fireWhen(world: World, fireAt: Double, limit: Double) {
 private fun lostInTheDark(world: World, gun: Gun, fireAt: Double, limit: Double): Holding? {
     val soldier = world.soldier
     if (world.weather == Weather.CLEAR || world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
-    val shooter = if (soldier.guard == Guard.DUCKED) blindShooter(world) ?: return null else soldier
+    val shooter = if (soldier.goesDown) blindShooter(world) ?: return null else soldier
     val target = soldier.aim.target?.takeIf { shooter === soldier }?.let(world::foe)
     val chosen = target != null && soldier.aim.tapped != null
     if (target != null && !chosen && wouldShoot(world, target, gun)) return null
@@ -174,7 +174,7 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
     val from = shooter.pos
     val to = target.pos
     world.events += Event.Shot(shooter.id, weapon, from, to, target.id, flash = gun?.suppressed != true)
-    world.events += Event.Noise(shooter.id, from, gun?.noise ?: weapon.noise, shooter.raised)
+    world.events += Event.Noise(shooter.id, from, gun?.noise ?: weapon.noise, shooter.raised, height = shooter.eyes - shooter.raised)
     val damage = damageAt(weapon, distance(from, to) / (gun?.range ?: 1.0), heightFactor(world, shooter, target))
     // A round that has lost all its force falls short, however well it was aimed.
     val wide = world.rng.next() >= chance || damage <= 0.0

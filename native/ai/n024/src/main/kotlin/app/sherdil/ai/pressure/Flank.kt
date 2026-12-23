@@ -2,7 +2,6 @@ package app.sherdil.ai.pressure
 
 import app.sherdil.ai.fight.Avoid
 import app.sherdil.ai.fight.gridOf
-import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
@@ -63,9 +62,7 @@ private fun overlooks(world: World, from: Vec2, place: Vec2): Boolean {
 }
 
 /** The soldier's front as this foe remembers it. Null when he is not in the fight. */
-internal fun remembered(world: World, foe: Foe): Avoid? = quarry(world, foe)?.let { known ->
-    Avoid(known, checkNotNull(Senses.of(world)[foe].lastSeenHeading))
-}
+internal fun remembered(world: World, foe: Foe): Avoid? = quarry(world, foe)?.front
 
 /** Whether cover beside a place hides a man who ducks there from someone who stands over there. */
 internal fun isHidden(world: World, at: Vec2, watcher: Vec2) =

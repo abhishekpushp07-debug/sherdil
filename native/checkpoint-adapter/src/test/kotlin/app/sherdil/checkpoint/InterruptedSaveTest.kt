@@ -229,12 +229,12 @@ class InterruptedSaveTest {
             val start = mapOf(LATEST to latest, PREVIOUS to previous, EARLIER to earlier)
             val disk = MemoryFiles(start.toSortedMap())
             val store = CheckpointStore(Stuck(disk, stuck), RECORDS)
-            repeat(2) { assertIs<Saved.Failed>(store.save(next), stuck) }
-            if (stuck == LATEST) assertEquals(setOf(stuck), assertIs<Found.CouldNotRead>(store.open()).silent)
+            repeat(2) { assertEquals(Notice.COULD_NOT_READ, assertIs<Saved.Failed>(store.save(next), stuck).notice) }
+            if (stuck == LATEST) assertEquals(setOf(stuck) to Notice.COULD_NOT_READ, assertIs<Found.CouldNotRead>(store.open()).run { silent to notice })
             val asked = assertIs<Saved.Failed>(store.save(next)).silent
             assertEquals(setOf(stuck), asked)
             // He was asked about something else, or about nothing.
-            for (other in listOf(emptySet(), start.keys - stuck)) assertEquals(asked, assertIs<Saved.Failed>(store.clearTheWay(other)).silent)
+            for (other in listOf(emptySet(), start.keys - stuck)) assertEquals(asked to Notice.COULD_NOT_READ, assertIs<Saved.Failed>(store.clearTheWay(other)).run { silent to notice })
             assertEquals(start.keys, disk.content.keys)
 
             assertEquals(Saved.Done, store.clearTheWay(asked), stuck)

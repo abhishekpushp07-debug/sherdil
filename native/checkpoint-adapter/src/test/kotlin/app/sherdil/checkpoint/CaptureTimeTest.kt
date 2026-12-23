@@ -93,6 +93,7 @@ class CaptureTimeTest {
         val rng = Rng(5)
         var way = Vec2(0.0, 0.0)
         var fought = 0
+        val searches = ArrayList<Pair<Long, Int>>()
         for (sample in -WARM_UP until SAMPLES) {
             if (world.tick % 90 == 0L) way = forward(rng.between(0.0, 2 * PI))
             val before = CLOCK.currentThreadCpuTime
@@ -108,6 +109,7 @@ class CaptureTimeTest {
             both[sample] = captured - before
             waits[sample] = end - start
             fought += fighting?.invoke(world) ?: 0
+            if (fighting != null && searching(world)) searches += captures[sample] to records.write(capture).size
         }
         worker.close()
 
@@ -116,6 +118,9 @@ class CaptureTimeTest {
         println("$name, $SAMPLES captures of $size bytes, processor time of the play thread:")
         println("   capture p50 %.3f ms, p99 %.3f ms, longest %.3f ms. By the wall clock the longest took %.3f ms, and the very first %.1f ms".format(captures.at(0.5), captures.at(0.99), captures.at(1.0), waits.at(1.0), first / 1e6))
         println("   tick and capture together p99 %.3f ms. The capture's p99 is %.0f%% of the %.0f ms that a tick may take".format(both.at(0.99), captures.at(0.99) / TICK_LIMIT * 100, TICK_LIMIT))
+        if (fighting != null) println(
+            "   while a search for a way was going on, ${searches.size} captures: longest %.3f ms, largest %d bytes".format(searches.maxOf { it.first } / 1e6, searches.maxOf { it.second }),
+        )
         println("   trace: " + disk.did.entries.sortedBy { "${it.key}" }.joinToString { (key, count) -> "${key.first} did ${key.second} $count times" })
         println("   answers: $answers")
 
@@ -124,6 +129,9 @@ class CaptureTimeTest {
         assertTrue(answers.values.sumOf { it.get() } > 20, "Too few saves ran beside the game")
         assertTrue(captures.at(0.99) < TICK_LIMIT, "A capture takes longer than a tick may")
         // An idle crowd would remember little.
-        if (fighting != null) assertTrue(fought > SAMPLES * 12, "Only ${fought / SAMPLES} men fought")
+        if (fighting != null) {
+            assertTrue(fought > SAMPLES * 12, "Only ${fought / SAMPLES} men fought")
+            assertTrue(searches.size >= 10, "Only ${searches.size} captures fell into a search")
+        }
     }
 }

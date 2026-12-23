@@ -59,6 +59,8 @@ private fun World.print(parts: Collection<Map.Entry<String, Part>>): String {
         add(weather)
         addAll(zones) { it.digest(this) }
         addAll(lamps) { add(it) }
+        // A map without decks keeps the print it had before there were any.
+        if (decks.isNotEmpty()) addAll(decks) { it.digest(this) }
         addAll(lights) {
             add(it.at)
             add(it.radius)

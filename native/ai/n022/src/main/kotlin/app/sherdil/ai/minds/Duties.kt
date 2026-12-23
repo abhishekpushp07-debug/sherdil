@@ -3,6 +3,8 @@ package app.sherdil.ai.minds
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.CoverHeight
 import app.sherdil.rules.Digest
+import app.sherdil.rules.Foe
+import app.sherdil.rules.Routine
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.Setup
 import app.sherdil.rules.Shape
@@ -14,10 +16,13 @@ import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
 import app.sherdil.rules.forward
 import app.sherdil.rules.headingOf
+import app.sherdil.rules.length
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
 import app.sherdil.rules.times
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
 
 /** A named spot on the map where men have something to do. */
 data class Place(val id: String, val pos: Vec2)
@@ -114,30 +119,78 @@ private const val WORK_METRES = 0.8
 private const val FARTHEST_METRES = 1.5
 private const val FARTHER_METRES = 0.1
 
+/** Two men on the same beat walk this far beside each other, so they never touch. */
+private const val LANE_METRES = 0.8
+
+/** A lane farther from the first one is another beat. */
+private const val FARTHEST_LANE_METRES = 3.0
+
 /** Two men who sit beside each other keep this much room. */
 private const val ELBOW_METRES = 0.8
 
 /** So many places are tried round a circle. */
 private const val DIRECTIONS = 36
 
+/** First straight ahead, and then one step to each side, two steps, and so on. */
+private fun outward(step: Int) = if (step % 2 == 0) step / 2 else -(step + 1) / 2
+
+/** A body has room on this spot, away from the men who are there already, and nothing lies between it and the place. */
+private fun free(spot: Vec2, place: Vec2, size: Size, cover: List<Shape>, taken: List<Vec2>) =
+    fits(spot, size, cover.asSequence()) && taken.all { distance(it, spot) >= ELBOW_METRES - 1e-9 } &&
+        // The fire itself may be a piece of cover, and that does not stand between him and the fire.
+        cover.all { place in it || crossing(spot, place, it) == null }
+
 /** The spot beside a place that asks for the shortest way round, with nothing between the two. Null when all are taken. */
 private fun beside(place: Vec2, from: Vec2, metres: Double, size: Size, cover: List<Shape>, taken: List<Vec2>): Vec2? {
     val nearest = headingOf(from - place)
-    // The fire itself may be a piece of cover, and that does not stand between him and the fire.
-    val between = cover.filter { place !in it }
     var radius = metres
-    while (radius <= FARTHEST_METRES + 1e-9) {
+    while (radius <= max(FARTHEST_METRES, metres) + 1e-9) {
         for (step in 0 until DIRECTIONS) {
-            // First straight ahead, and then one step to each side, two steps, and so on.
-            val side = if (step % 2 == 0) step / 2 else -(step + 1) / 2
-            val spot = place + forward(nearest + side * 2 * PI / DIRECTIONS) * radius
-            val free = fits(spot, size, cover.asSequence()) && taken.all { distance(it, spot) >= ELBOW_METRES }
-            if (free && between.all { crossing(spot, place, it) == null }) return spot
+            val spot = place + forward(nearest + outward(step) * 2 * PI / DIRECTIONS) * radius
+            if (free(spot, place, size, cover, taken)) return spot
         }
         radius += FARTHER_METRES
     }
     return null
 }
+
+/**
+ * The beat of a man who walks it with others. The whole beat moves by one step, to the right if there is room, so that on every leg he keeps his distance from the men before him. Null where no lane fits.
+ */
+private fun lane(stops: List<Vec2>, before: List<List<Vec2>>, size: Size, cover: List<Shape>, taken: List<Vec2>): List<Vec2>? {
+    if (before.isEmpty()) return stops
+    val ways = stops.indices.map { stops[(it + 1) % stops.size] - stops[it] }.filter { it.length > 0.0 }.map { it * (1 / it.length) }
+    val ahead = ways.firstOrNull()?.let { headingOf(it) } ?: 0.0
+    var metres = LANE_METRES
+    while (metres <= FARTHEST_LANE_METRES) {
+        for (step in 0 until DIRECTIONS) {
+            val shift = forward(ahead + PI / 2 + outward(step) * 2 * PI / DIRECTIONS) * metres
+            val route = stops.map { it + shift }
+            val apart = before.all { other ->
+                val gap = route[0] - other[0]
+                gap.length >= LANE_METRES - 1e-9 && ways.all { abs(it.x * gap.y - it.y * gap.x) >= LANE_METRES - 1e-9 }
+            }
+            if (apart && stops.indices.all { free(route[it], stops[it], size, cover, taken) }) return route
+        }
+        metres += FARTHER_METRES
+    }
+    return null
+}
+
+/** Puts him on a beat with the men before him. This answers false when there is no lane for him. */
+internal fun Mind.walkLane(foe: Foe, stops: List<Vec2>, before: List<List<Vec2>>, world: World, taken: List<Vec2>): Boolean {
+    route = lane(stops, before, world.size, world.cover.map { it.shape }, taken) ?: return false
+    facing = foe.heading
+    // Men on one beat are at different stops of it.
+    leg = before.size % route.size
+    // Straight to a stop he would cross the others for a whole leg.
+    if (before.isNotEmpty()) entry = nearest(route[(leg + route.size - 1) % route.size], route[leg], foe.pos)
+    return true
+}
+
+/** Where a man stands who only wants to stay: right here, or close by when others need this ground. */
+private fun ground(from: Vec2, size: Size, cover: List<Shape>, taken: List<Vec2>) =
+    if (taken.all { distance(it, from) >= ELBOW_METRES - 1e-9 }) from else beside(from, from, ELBOW_METRES, size, cover, taken) ?: from
 
 /** Where this duty takes a man who starts here, or null when there is no free ground beside his place. */
 private fun Duty.route(id: Long, from: Vec2, places: List<Vec2>, size: Size, cover: List<Shape>, taken: List<Vec2>): List<Vec2>? = when (this) {
@@ -180,8 +233,14 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
         }
         val men = scenario.foes.map { it.id }.toSet()
         val cover = scenario.cover.map { it.shape }
-        val taken = mutableListOf<Vec2>()
-        for ((id, duty) in duties) {
+        val starts = scenario.foes.filter { stands(it.id, it.routine) }.associate { it.id to it.pos }
+        val standing = standing(starts, scenario.size, cover)
+        // Nobody chose the start of a copy, so only the scenario as its author wrote it can be wrong here.
+        val authored = scenario.level == null
+        if (authored) for ((id, at) in starts) if (id !in duties && standing[id] != at) add("Foe $id has no duty and starts where another man has to be")
+        val taken = (standing.values + footings<Duty.Chat>()).toMutableList()
+        val pairs = mutableSetOf<Vec2>()
+        for ((id, duty) in duties.toSortedMap()) {
             if (id !in men) add("Foe $id has a duty but is not in the scenario")
             for (stop in duty.stops) {
                 val place = places.find { it.id == stop }
@@ -193,10 +252,16 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
             }
             val from = scenario.foes.find { it.id == id }?.pos
             val stops = duty.stops.mapNotNull { stop -> places.find { it.id == stop }?.pos }
-            if (from != null && stops.size == duty.stops.size) {
+            // A man without a lane of his own is no mistake. He stands where he starts, and so does a copy without room.
+            if (from != null && stops.size == duty.stops.size && duty !is Duty.Patrol && duty != Duty.Stand) {
                 val route = duty.route(id, from, stops, scenario.size, cover, taken)
-                if (route == null) add("Foe $id finds no free ground within $FARTHEST_METRES m of \"${duty.stops.single()}\"")
-                else if (duty !is Duty.Patrol) taken += route
+                if (duty is Duty.Chat) {
+                    if (!pairs.add(route!!.single())) add("Foe $id has no room to talk at \"${duty.place}\": another pair stands there")
+                } else if (route != null) {
+                    taken += route
+                } else if (authored) {
+                    add("Foe $id finds no free ground within $FARTHEST_METRES m of \"${duty.stops.single()}\"")
+                }
             }
             when (duty) {
                 is Duty.Patrol -> {
@@ -216,24 +281,70 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
         }
     }
 
-    /** With exact, a man who stands or sleeps gets the very spot the roster names, whoever is near it. */
+    /** He stays where the scenario puts him. */
+    private fun stands(id: Long, routine: Routine) = when (duties[id]) {
+        null -> routine !is Routine.Patrol || routine.points.isEmpty()
+        else -> duties[id] == Duty.Stand
+    }
+
+    /** The very ground that men with this kind of duty need. */
+    private inline fun <reified T : Duty> footings() = duties.values.filterIsInstance<T>().flatMap { duty ->
+        duty.stops.flatMap { stop -> places.find { it.id == stop }?.let { duty.footing(it.pos) }.orEmpty() }
+    }.distinct()
+
+    /** Where the men stay who only stand, given where they start. They leave pairs, posts and beds to those who need them. */
+    private fun standing(starts: Map<Long, Vec2>, size: Size, cover: List<Shape>): Map<Long, Vec2> {
+        val needed = footings<Duty.Chat>() + footings<Duty.Post>() + footings<Duty.Sleep>()
+        val spots = starts.toSortedMap()
+        for ((id, from) in starts.toSortedMap()) {
+            // Two men whom the author put close together stay so.
+            if (needed.any { distance(it, from) < ELBOW_METRES }) spots[id] = ground(from, size, cover, needed + spots.filterKeys { it != id }.values)
+        }
+        return spots
+    }
+
+    /** With exact, a man who stands, sleeps or walks a beat gets the very spots the roster names, whoever is near them. */
     internal fun give(world: World, minds: Minds, exact: Boolean = false) {
         val cover = world.cover.map { it.shape }
-        for ((id, duty) in duties) {
+        // Whoever gets a new duty leaves his old place free for the others.
+        for (id in duties.keys) world.foe(id)?.let { minds.own(it).relieve() }
+        val starts = if (exact) emptyMap() else world.foes.filter { stands(it.id, it.routine) }.associate { it.id to it.pos }
+        val standing = standing(starts, world.size, cover)
+        for ((id, at) in standing) if (at != starts[id]) world.foe(id)?.let { minds.own(it).stand(it, at) }
+        val claimed = if (exact) emptyList() else standing.values + footings<Duty.Chat>()
+        // Copies have higher numbers than the author's men, so his men keep the places themselves.
+        for ((id, duty) in duties.toSortedMap()) {
             val foe = requireNotNull(world.foe(id)) { "Foe $id has a duty but is not in the world" }
             val mind = minds.own(foe)
+            mind.duty = duty
+            if (!exact && duty == Duty.Stand) {
+                mind.stand(foe, standing.getValue(id))
+                continue
+            }
             val stops = duty.stops.map { stop -> requireNotNull(places.find { it.id == stop }) { "There is no place $stop" }.pos }
             // A man on his beat only passes by.
-            val taken = if (exact && (duty is Duty.Post || duty is Duty.Sleep)) emptyList()
-            else world.foes.filter { it !== foe && minds[it].duty !is Duty.Patrol }.flatMap { minds[it].route }
-            mind.duty = duty
-            mind.route = requireNotNull(duty.route(id, foe.pos, stops, world.size, cover, taken)) { "Foe $id finds no free ground for his duty" }
+            val taken = claimed + world.foes.filter { it !== foe && minds[it].duty !is Duty.Patrol }.flatMap { minds[it].route }
+            val before = world.foes.filter { it !== foe && minds[it].duty == duty }.map { minds[it].route }
+            val named = exact && (duty is Duty.Post || duty is Duty.Sleep)
+            val fits = if (duty is Duty.Patrol && !exact) {
+                mind.walkLane(foe, stops, before, world, taken)
+            } else {
+                val route = duty.route(id, foe.pos, stops, world.size, cover, if (named) emptyList() else taken)
+                // An order in the middle of a fight never fails. Without room he goes as close to the place as he can.
+                mind.route = route ?: stops
+                mind.leg = if (duty is Duty.Patrol) before.size % mind.route.size else 0
+                exact || route != null
+            }
+            if (!fits) {
+                mind.duty = Duty.Stand
+                mind.stand(foe, ground(foe.pos, world.size, cover, taken))
+                continue
+            }
             mind.facing = when (duty) {
                 is Duty.Post -> duty.facing
                 is Duty.Fire, is Duty.Work, is Duty.Chat -> headingOf(stops.single() - mind.route.single())
                 else -> foe.heading
             }
-            mind.leg = 0
             // He leaves the pause or the walk of the old duty. A man on alert goes on with that first.
             if (mind.state == State.Routine) mind.enter(State.Routine)
         }

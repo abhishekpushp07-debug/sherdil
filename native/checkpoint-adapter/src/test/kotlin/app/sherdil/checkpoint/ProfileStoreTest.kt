@@ -214,10 +214,11 @@ class ProfileStoreTest {
     })
 
     @Test
-    fun `Izzat · a mission counts once for each attempt, and the value stays between 0 and 100`() {
+    fun `Izzat · a mission counts once, and the value stays between 0 and 100`() {
         assertEquals(100, profiles.open().izzat)
-        assertEquals(Counted(izzat = 80, emptySet()), profiles.countIzzat(5) { it - 20 })
-        assertEquals(80, profiles.countIzzat(5) { error("This attempt was counted already") }.izzat)
+        for (attempt in 5L..8L) profiles.begin(attempt)
+        assertEquals(80, profiles.countIzzat(5) { it - 20 }.izzat)
+        assertEquals(80, profiles.countIzzat(5) { error("This mission was counted already") }.izzat)
         assertEquals(0, profiles.countIzzat(6) { it - 500 }.izzat)
         assertEquals(100, profiles.countIzzat(7) { it + 500 }.izzat)
         profiles.countIzzat(8) { it - 1 }
@@ -234,6 +235,7 @@ class ProfileStoreTest {
     fun `Izzat · after a write that failed half way the value and the count still fit each other, and asking again finishes it`() {
         for (lost in listOf(null, "profile.save", "profile.copy")) {
             folder.listFiles()!!.forEach { it.delete() }
+            for (attempt in 5L..6L) profiles.begin(attempt)
             profiles.countIzzat(5) { it - 20 }
             assertFailsWith<IOException> { half().countIzzat(6) { it - 30 } }
             if (lost != null) File(folder, lost).delete()
@@ -247,12 +249,13 @@ class ProfileStoreTest {
     fun `Izzat · a result that a broken save left in one file is paid here too`() {
         begun()
         assertFailsWith<IOException> { half().claim(claim) }
-        assertEquals(Counted(izzat = 90, setOf(claim)), profiles.countIzzat(5) { it - 10 })
+        assertEquals(setOf(claim, Claim(5, "mission 5_won")), profiles.countIzzat(5) { it - 10 }.pay)
         assertEquals(emptySet(), profiles.claim(claim))
     }
 
     @Test
     fun `Izzat · a mission that is counted while the language is being saved is not lost`() {
+        profiles.begin(5)
         whileSavingTheLanguage { it.countIzzat(5) { izzat -> izzat - 20 }.pay }
         assertEquals(Triple(80, setOf(5L), Language.ENGLISH), profiles.open().run { Triple(izzat, counted, language) })
     }
