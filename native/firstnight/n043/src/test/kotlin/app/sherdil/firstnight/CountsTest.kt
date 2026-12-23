@@ -74,6 +74,11 @@ class CountsTest {
     }
 
     @Test
+    fun `Result · every defeated man counts, by whatever weapon he fell`() {
+        assertEquals("5", won.copy(kills = mapOf(Weapon.INSAS to 2, null to 3)).numbers()[1])
+    }
+
+    @Test
     fun `Result · the time is in minutes and whole seconds`() {
         assertEquals(listOf("0:00", "0:00", "0:01", "0:59", "1:00", "9:05", "61:01"), listOf(0, 29, 30, 1799, 1800, 16350, 109_830).map(::time))
     }
