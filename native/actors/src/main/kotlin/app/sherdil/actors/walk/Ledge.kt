@@ -16,10 +16,16 @@ private const val SPACED = 0.03
 private const val EDGE = 0.05
 
 /** A boot keeps this far from an edge beside it, and farther from a wall before its toe, where it has to go up next. On a short tread it takes what there is. */
-private val ROOM = listOf(0.03 to 0.12, 0.03 to 0.03, 0.005 to 0.005)
+private val ROOM = listOf(0.03 to 0.12, 0.03 to 0.03, 0.015 to 0.02, 0.005 to 0.005)
+
+/** Going up, the wall before his toes counts more, because his leg pulls the boot against it as it leaves. */
+private val ROOM_UP = listOf(0.03 to 0.12, 0.03 to 0.03, 0.001 to 0.025, 0.001 to 0.012, 0.005 to 0.005)
 
 /** Where the ground changes level by an edge, his hips go up or down over this distance to either side. */
 private const val RAMP = 0.40
+
+/** At rest no boot stands higher above him, or lower, than this. */
+private const val ONE_STEP = 0.25
 private const val LATE = 0.12
 
 /** The heights along a line, from so far before its start to so far past its end. */
@@ -52,20 +58,29 @@ internal fun Terrain.ramp(at: Vec2, travel: Vec2): Double {
  * The boot on the tread nearest to this place where the whole sole fits, for no boot stands across an edge. Where the ground goes up from the
  * standing boot, he does not step beside it again.
  */
-internal fun Terrain.tread(at: Vec2, yaw: Double, travel: Vec2, stands: Double): Foot {
+internal fun Terrain.tread(at: Vec2, yaw: Double, travel: Vec2, stands: Double) = seat(at, yaw, travel, stands) ?: print(this, at, yaw)
+
+/**
+ * Where a boot rests: the nearest such place along his way or to its side, because he may stand along an edge. It is no more than one step
+ * above or below his own height.
+ */
+internal fun Terrain.rest(at: Vec2, yaw: Double, travel: Vec2, own: Double) =
+    listOf(travel, Vec2(-travel.y, travel.x)).mapNotNull { seat(at, yaw, it, own - ONE_STEP, own + ONE_STEP) }.minByOrNull { distance(it.at, at) } ?: print(this, at, yaw)
+
+private fun Terrain.seat(at: Vec2, yaw: Double, travel: Vec2, stands: Double, highest: Double = 1e9): Foot? {
     if (level) return print(this, at, yaw)
     val ahead = forward(yaw)
     fun fits(place: Vec2, room: Pair<Double, Double>): Boolean {
         val sole = Profile(this, place, ahead, -HEEL_BACK - room.first, TIP_AHEAD + room.second)
         return !sole.edge || !Profile(this, place, ahead, -HEEL_BACK - room.first, TIP_AHEAD + room.first).edge && sole.highest(-1.0, 1.0) < height(place) + EDGE
     }
-    if (fits(at, ROOM[0])) return print(this, at, yaw)
+    if (highest == 1e9 && fits(at, ROOM[0])) return print(this, at, yaw)
     val up = height(at + ahead * TIP_AHEAD) > stands + EDGE
-    for (room in ROOM) for (tries in 0..80) {
+    for (room in if (up) ROOM_UP else ROOM) for (tries in 0..80) {
         val place = at + travel * ((tries + 1) / 2 * if (tries % 2 == 0) 0.01 else -0.01)
-        if (fits(place, room) && !(up && height(place) < stands + EDGE)) return print(this, place, yaw)
+        if (fits(place, room) && (if (highest == 1e9) !(up && height(place) < stands + EDGE) else height(place) in stands..highest)) return print(this, place, yaw)
     }
-    return print(this, at, yaw)
+    return null
 }
 
 /**
@@ -90,5 +105,7 @@ internal fun Terrain.over(from: Foot, goal: Foot, gone: Double, time: Double): D
     while (at < long) { steepest = max(steepest, (needs(at) - start) / at); at += SPACED }
     steepest = max(steepest, (end - start) / long)
     val way = if (steepest > 0) start + steepest * gone else start + (end - start) * time
-    return max(way, if (gone > 0.02) (0..8).maxOf { needs(gone * it / 8) } else start)
+    if (gone <= 0.02) return max(way, start)
+    // Down over an edge he must not cut its corner within this tick.
+    return max(way, (1..8).filter { gone * it / 8 >= 0.02 }.maxOf { needs(gone * it / 8).let { need -> if (need < start) start + (need + 0.01 - start) * 8 / it else need } })
 }

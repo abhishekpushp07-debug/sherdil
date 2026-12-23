@@ -91,6 +91,8 @@ internal class Course(body: Body, place: Vec2 = body.pos, facing: Double = body.
         private set
     var stepMetres = Steps.length(Stance.STAND, Gait.STILL)
         private set
+    /** On a stair his steps are no longer than this. */
+    fun shorten(most: Double) { stepMetres = min(stepMetres, most) }
     val steps get() = if (gait == Gait.STILL) 0.0 else moved.length / stepMetres
 
     /** The way the hips face. The boots lead them. */

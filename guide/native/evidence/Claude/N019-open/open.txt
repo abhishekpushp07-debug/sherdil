@@ -1,0 +1,3 @@
+rest-crouched.patch: puts back the one stop in 1200 that is left out of RestOnStepsTest: crouched, down the roof stair, a tap at 45 degrees after 66 ticks. Missing: his boot comes to rest up to 5 ticks later than two seconds after he stops.
+red-tests-29181f7cc.patch: 12 tests, 11 of them red at eccfd941d, for slopes, stairs, terraces, raised floors and the roof stair. Missing: apply and run them again. The later stair and slope commits should have cured some, and the names may clash with new tests.
+crouched-kick.patch: his heel comes up 15 cm instead of 30 in the crouched walk. Missing: a foot slides 19 mm (limit 5) up a slope of 0.5, and a boot reaches 694 m/s2 (limit 600) after a new target in 4 of 64 walks; the Crouch, Lowering and Behind tests were not run with it.

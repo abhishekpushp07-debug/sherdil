@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 
 /**
  * The two stepped grounds of Chowki 7: its south slope with 20 edges of 0.2 m, and the stair of 18 rises to its roof. The numbers of the slope
- * are those of c94b5f1a9, because this build cannot see that map. The stair stands in for the deck that the rules will get.
+ * are those of c94b5f1a9, because this build cannot see that map. The stair of the first tests is a bare shape. [DeckTest] walks the one that the rules build.
  */
 class PostTest {
     private class Case(val name: String, val take: Take, val measure: Measure)
@@ -63,14 +63,18 @@ class PostTest {
         hold(30.0, cases(::up, Gait.WALK, Stance.STAND, angles)) { it.flight() }
     }
 
-    @Test fun `down the south slope he walks, runs and crouches without falling into a step`() {
+    @Test fun `down the south slope he walks, runs, sprints and crouches without falling into a step`() {
         val crouched = cases(::down, Gait.WALK, Stance.CROUCH, angles)
-        val all = listOf(Gait.WALK, Gait.RUN).flatMap { cases(::down, it, Stance.STAND, angles) } + crouched
-        hold(10.0, all) { it.sunk() }
-        hold(15.0, all) { it.slide() }
-        hold(45.0, all) { it.speed(true, BOOTS) }
-        hold(17.0, crouched) { it.flight() }
-        hold(105.0, cases(::down, Gait.WALK, Stance.STAND, angles)) { it.flight() }
+        val walked = cases(::down, Gait.WALK, Stance.STAND, angles)
+        val run = cases(::down, Gait.RUN, Stance.STAND, angles)
+        val all = walked + run + cases(::down, Gait.SPRINT, Stance.STAND, angles) + crouched
+        hold(5.0, walked + crouched) { it.sunk() }
+        hold(7.0, run) { it.sunk() }
+        // A sprinter's toe is 11 mm in the ground, on the level as well.
+        hold(11.0, all) { it.sunk() }
+        hold(13.0, all) { it.slide() }
+        hold(30.0, all) { it.speed(true, BOOTS) }
+        hold(0.0, walked + crouched) { it.flight() }
     }
 
     @Test fun `he climbs the whole roof stair, the last step and the landing with it`() {

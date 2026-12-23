@@ -51,6 +51,9 @@ internal const val APART = 0.3
 private const val CROUCH_UPHILL = 1.0
 private const val CROUCH_BACK = 2.0
 
+/** Downhill too they come up instead of going down, or the hind boot would be pressed into the stair that he leaves. */
+private const val CROUCH_DOWNHILL = 1.5
+
 /** The floor may leave him this far behind, in metres. From further away he makes it up by his own steps, faster by this share, and at most at this many metres per second. */
 private const val FAR_BEHIND = 0.45
 private const val HURRIES = 1.0
@@ -83,7 +86,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         val body = (if (world.soldier.id == id) world.soldier else world.foe(id)) ?: return
         val known = man
         if (known != null && world.tick == tick && body.pos == place) return
-        raised = floorUnder(body)
+        raised = world.floorUnder(body)
         val follows = known != null && world.tick == tick + 1 && distance(place, body.pos) <= LONGEST_MOVE
         tick = world.tick
         contacts = emptyList()
@@ -157,7 +160,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
 
         /** Grows from 0 to 1 while nothing happens. A calm man looks around. */
         private var calm = 0.0
-        private var now = from?.let(::takeOver) ?: pose()
+        private var now = from?.let(::takeOver) ?: legs.stand(::pose)
         private var last = now
         private var before = now
 
@@ -211,8 +214,10 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
             val fall = if (still) 0.0 else under(soon - step) - under(soon + step)
             val tilt = tilt(world.ground(body), soon, course.hips.at, if (still) forward(course.hips.at) else course.travel)
             val folded = min(1.0, course.low.at)
-            ground.follow(under(soon))
-            dip.follow((if (fall > 0) DIP else (DIP_UPHILL + CROUCH_UPHILL) * folded - DIP_UPHILL) * fall + 0.5 * (1 - folded) * tilt)
+            // At rest on steps his hips go by the boots he stands on.
+            val rest = if (still) legs.rests(world.ground(body)) else null
+            ground.follow(rest ?: under(soon))
+            dip.follow(if (rest != null) 0.0 else (if (fall > 0) DIP * (1 - CROUCH_DOWNHILL * folded) else (DIP_UPHILL + CROUCH_UPHILL) * folded - DIP_UPHILL) * fall + 0.5 * (1 - folded) * tilt)
             val beat = 2 * PI * (legs.left.cycle + 0.05)
             bob += (stride.bob * StrictMath.cos(beat) + stride.bobLate * StrictMath.sin(beat) - bob) * 0.7
             // Over the foot that has just landed, and there before the other one lifts.
