@@ -10,6 +10,8 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.addToBag
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.moment
+import app.sherdil.rules.resumeAt
 import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -116,8 +118,8 @@ class RetryTest {
         world.play(1, Input(take = Yard.RADIO))
         val loaded = world.copy()
         // Nobody touches the screen when a save opens.
-        loaded.lastControls = loaded.lastControls.copy(take = null)
-        loaded.controls = loaded.lastControls
+        loaded.resumeAt(loaded.moment.copy(lastControls = Input()))
+        loaded.controls = Input()
         loaded.play(1)
         assertEquals("collect", Night.of(loaded).step?.id)
         loaded.play(1, Input(take = Yard.RADIO))
