@@ -12,6 +12,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.headingOf
+import app.sherdil.rules.length
 import app.sherdil.rules.minus
 import app.sherdil.rules.turn
 import kotlin.math.PI
@@ -245,7 +246,7 @@ class PairTest {
             world.play()
             farthest = maxOf(farthest, world.gap())
         }
-        assertTrue(farthest < 5.0, "$farthest m apart")
+        assertTrue(farthest < 5.5, "$farthest m apart")
     }
 
     @Test
@@ -257,5 +258,62 @@ class PairTest {
             repeat(150) { assertEquals(world.play(), twin.play()) }
             assertEquals(world.fingerprint(), twin.fingerprint())
         }
+    }
+
+    @Test
+    fun `Pair · a second man who is left far behind runs and looks ahead`() {
+        val world = alarmed(Vec2(50.0, 30.0), Vec2(50.0, 16.0))
+        world.play(60)
+        val (leader, second) = world.leader to world.second
+        assertTrue(distance(leader.pos, second.pos) > 6.0)
+        assertTrue(abs(turn(second.heading, headingOf(leader.pos - second.pos))) < 0.01, "He runs backwards")
+        assertEquals(3.2, second.velocity.length, 1e-6)
+        while (world.gap() > 4.0) {
+            world.play()
+            assertTrue(abs(turn(second.heading, headingOf(leader.pos - second.pos))) < 0.2, "He turns round at ${world.gap()} m")
+        }
+        world.play(60)
+        assertTrue(world.gap() < 3.5 && abs(turn(second.heading, headingOf(second.pos - leader.pos))) < 0.01, "He does not cover him again")
+    }
+
+    @Test
+    fun `Pair · both get the longer of their two times`() {
+        for (old in 0..1) {
+            val world = alarmed(Vec2(50.0, 40.0), Vec2(50.0, 34.0), cover = crates)
+            world.minds[old].ticksLeft = 700
+            world.minds[1 - old].ticksLeft = 300
+            world.play(2)
+            assertTrue(world.minds.all { it.ticksLeft in 697..700 }, "${world.minds.map { it.ticksLeft }}")
+        }
+    }
+
+    @Test
+    fun `Pair · a partner who has another partner is none`() {
+        val world = alarmed(Vec2(50.0, 40.0), Vec2(50.0, 34.0), Vec2(56.0, 38.0), cover = crates)
+        world.minds[0].partner = 2
+        world.minds[1].partner = 3
+        world.minds[2].partner = 2
+        world.minds[2].covers = true
+        world.play(1)
+        assertEquals(null, world.minds[0].partner)
+        assertEquals(listOf<Long?>(3, 2), world.partners.drop(1))
+    }
+
+    @Test
+    fun `Pair · two second men who meet do not wait for each other`() {
+        val world = alarmed(Vec2(50.0, 50.0), Vec2(50.0, 56.0), Vec2(50.0, 61.0), Vec2(50.0, 55.0))
+        for ((leader, second) in listOf(0 to 1, 2 to 3)) {
+            world.minds[leader].partner = world.foes[second].id
+            world.minds[second].partner = world.foes[leader].id
+            world.minds[second].covers = true
+            world.minds[leader].lookRound(0.0)
+            world.minds[leader].state = State.Alert(last, listOf(last))
+        }
+        world.foes.forEach { it.velocity = Vec2(0.0, 0.0) }
+        val passed = (1..90).any {
+            world.play()
+            world.foes[1].pos.y < world.foes[3].pos.y - 0.7
+        }
+        assertTrue(passed, "They stand at ${world.foes.map { it.pos }}")
     }
 }

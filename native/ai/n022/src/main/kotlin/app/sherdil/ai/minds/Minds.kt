@@ -77,6 +77,10 @@ class Mind {
     internal var partner: Long? = null
     internal var covers = false
 
+    /** Ticks for which he still waits for another searcher, and whether the second man runs to catch up. */
+    internal var still = 0
+    internal var runs = false
+
     /** Where he looks while he walks backwards, and null when he looks where he walks. */
     internal var guard: Double? = null
 
@@ -108,6 +112,8 @@ class Mind {
         setOff = null
         partner = null
         covers = false
+        still = 0
+        runs = false
         looked = 0
     }
 
@@ -174,6 +180,8 @@ class Mind {
         it.setOff = setOff
         it.partner = partner
         it.covers = covers
+        it.still = still
+        it.runs = runs
         it.guard = guard
         it.look = look
         it.looked = looked
@@ -202,6 +210,8 @@ class Mind {
         addOptional(setOff) { add(it) }
         addOptional(partner) { add(it) }
         add(covers)
+        add(still)
+        add(runs)
         addOptional(guard) { add(it) }
         add(look)
         add(looked)

@@ -1,6 +1,7 @@
 package app.sherdil.ai.minds
 
 import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.CoverHeight
 import app.sherdil.rules.Foe
 import app.sherdil.rules.TICKS_PER_SECOND
@@ -25,12 +26,20 @@ private const val PAIR_METRES = 20.0
 private const val BEHIND_METRES = 3.0
 
 /** When he is farther behind than this he runs after him and looks ahead. */
-private const val LEFT_BEHIND_METRES = 4.5
+private const val LEFT_BEHIND_METRES = 6.0
+private const val CAUGHT_UP_METRES = 4.0
 private const val HURRY_SPEED = 3.2
 
-/** Closer than this he makes room, and lets a leader who comes back pass this far beside him. */
+/** Closer than this he makes room. Behind a corner he comes closer to see the leader, but not as close as that. */
 private const val ROOM_METRES = 2.0
+private const val CORNER_METRES = 2.5
+
+/** He lets a leader who comes back pass this far beside him. */
 private const val PASS_METRES = 1.0
+
+/** He waits when someone is so close in front of him. */
+private const val WAIT_METRES = 1.3
+internal const val STILL_TICKS = TICKS_PER_SECOND / 2
 
 /** So far before a place he sees that another man has it already. */
 private const val IN_USE_METRES = 3.0
@@ -89,38 +98,92 @@ private fun pair(world: World, foe: Foe, mind: Mind): Mind? {
     return his
 }
 
-/** One tick of the man who covers the leader's back. He walks backwards behind him and lets him pass when he turns round. */
+/**
+ * One tick of the man who covers the leader's back. He walks backwards behind him and lets him pass when he turns round.
+ * Once he stands he stands for a while, or every small change would make him step to and fro.
+ */
 internal fun cover(world: World, foe: Foe, mind: Mind, leader: Foe, walker: Walker) {
     hold(foe, mind, Pose.AIM)
     val apart = foe.pos - leader.pos
     val metres = apart.length
-    val out = if (metres > 0.0) apart * (1 / metres) else Vec2(1.0, 0.0)
-    if (metres > LEFT_BEHIND_METRES) {
-        walker(world, foe, leader.pos, HURRY_SPEED)
-        return
+    val away = if (metres > 0.0) headingOf(apart) else foe.heading
+    val inside = inside(world, foe)
+    if (mind.still > 0) {
+        mind.still--
+        // Held up on a run he looks ahead all the time.
+        return if (mind.runs) Unit else face(world, foe, away)
     }
-    val away = headingOf(out)
+    mind.runs = metres > if (mind.runs) CAUGHT_UP_METRES else LEFT_BEHIND_METRES
+    // He walks out of a man he brushed against, and does not stop there.
+    val to = if (inside != null) foe.pos - forward(towards(foe, inside.pos)) else nextStep(world, foe, mind, leader, away)
+    if (to == null || blocked(world, foe, mind, to)) {
+        mind.still = STILL_TICKS
+        return if (mind.runs) Unit else face(world, foe, away)
+    }
+    val pull = metres - BEHIND_METRES
+    // Only a man who runs looks ahead.
+    mind.guard = if (mind.runs) null else away
+    walker(world, foe, to, if (to == leader.pos && pull > 0.0) min(HURRY_SPEED, pull * TICKS_PER_SECOND) else SEARCH_SPEED)
+    mind.guard = null
+}
+
+/** A man who stands so close that they touch. Of two second men only the one with the higher number makes room. */
+private fun inside(world: World, foe: Foe): Foe? {
+    val minds = Minds.of(world)
+    return world.foes.find {
+        it !== foe && it.velocity == AT_REST && distance(it.pos, foe.pos) < 2 * BODY_RADIUS && (it.id < foe.id || !minds[it].covers) && world.near(it)
+    }
+}
+
+/** Where the second man goes now, or null when he is well where he is. */
+private fun nextStep(world: World, foe: Foe, mind: Mind, leader: Foe, away: Double): Vec2? {
+    val apart = foe.pos - leader.pos
+    val metres = apart.length
     val pace = leader.velocity.length
-    val comes = pace > 0.0 && apart.x * leader.velocity.x + apart.y * leader.velocity.y > 0.0
-    val crowd = world.foes.find { it !== foe && it !== leader && distance(it.pos, foe.pos) < PASS_METRES && world.near(it) }
-    val to = when {
-        crowd != null -> foe.pos + forward(towards(foe, crowd.pos)) * -PASS_METRES
-        comes -> {
+    return when {
+        mind.runs -> leader.pos
+        pace > 0.0 && apart.x * leader.velocity.x + apart.y * leader.velocity.y > 0.0 -> {
             // How far to the right of the leader's way he stands, and to the left when it is less than 0.
             val right = Vec2(-leader.velocity.y, leader.velocity.x) * (1 / pace)
             val beside = apart.x * right.x + apart.y * right.y
             val side = if (beside < 0.0) -1.0 else 1.0
             if (beside * side < PASS_METRES) foe.pos + right * side else null
         }
-        metres < ROOM_METRES -> leader.pos + out * BEHIND_METRES
-        metres > BEHIND_METRES || !clear(world, foe.pos, leader.pos) -> leader.pos
+        metres < ROOM_METRES -> leader.pos + forward(away) * BEHIND_METRES
+        metres > BEHIND_METRES || metres > CORNER_METRES && !clear(world, foe.pos, leader.pos) -> leader.pos
         else -> null
     }
-    if (to == null) return face(world, foe, away)
-    val pull = metres - BEHIND_METRES
-    mind.guard = away
-    walker(world, foe, to, if (to == leader.pos && pull > 0.0) min(HURRY_SPEED, pull * TICKS_PER_SECOND) else SEARCH_SPEED)
-    mind.guard = null
+}
+
+/** Another man is in his way. He waits for everybody but the second men with a higher number, so two of them never wait for each other. */
+private fun blocked(world: World, foe: Foe, mind: Mind, to: Vec2): Boolean {
+    val way = to - foe.pos
+    val minds = Minds.of(world)
+    return world.foes.any {
+        val gap = it.pos - foe.pos
+        it !== foe && it.id != mind.partner && gap.length < WAIT_METRES && gap.x * way.x + gap.y * way.y > 0.0 &&
+            (it.id < foe.id || !minds[it].covers) && world.near(it)
+    }
+}
+
+/** The place he searches now, or null for a second man and for everyone who does not search. */
+private val Mind.goal get() = (state as? State.Alert)?.takeIf { !covers }?.let { it.points.getOrElse(point) { _ -> it.lastKnown } }
+
+/** Another searcher walks the same way right in front of him, so he lets that man go ahead. */
+internal fun queues(world: World, foe: Foe, to: Vec2): Boolean {
+    val way = to - foe.pos
+    val minds = Minds.of(world)
+    return world.foes.any {
+        val gap = it.pos - foe.pos
+        val his = minds[it]
+        if (it === foe || gap.length >= WAIT_METRES || gap.x * way.x + gap.y * way.y <= 0.0) false
+        else {
+            val goes = his.goal?.let { goal -> goal - it.pos } ?: it.velocity
+            val along = goes.x * way.x + goes.y * way.y
+            // Of two who stand and would wait for each other the one with the lower number goes.
+            along > 0.0 && (it.velocity != AT_REST || it.id < foe.id) && world.near(it)
+        }
+    }
 }
 
 /** He can see over low cover. */
@@ -129,9 +192,12 @@ private fun clear(world: World, from: Vec2, to: Vec2) = world.cover.none { it.ki
 /** Another man stands before him on the last metres to a place, so he looks from here. */
 internal fun inUse(world: World, foe: Foe, at: Vec2): Boolean {
     val mine = distance(foe.pos, at)
+    val minds = Minds.of(world)
     return mine <= IN_USE_METRES && world.foes.any {
         val his = distance(it.pos, at)
-        it !== foe && distance(it.pos, foe.pos) < PASS_METRES && (his < mine || his == mine && it.id < foe.id) && world.near(it)
+        it !== foe && min(mine, distance(it.pos, foe.pos)) < PASS_METRES && (his < mine || his == mine && it.id < foe.id) && world.near(it) &&
+            // Someone who is only on his way past does not count.
+            (it.velocity == AT_REST && (minds[it].there || minds[it].covers) && his < APART_METRES || minds[it].goal?.let { goal -> distance(goal, at) < APART_METRES } == true)
     }
 }
 
@@ -141,8 +207,8 @@ internal fun nextPlace(world: World, foe: Foe, mind: Mind, points: List<Vec2>): 
     return (mind.point + 1..points.lastIndex).firstOrNull { index ->
         world.foes.none {
             val his = minds[it]
-            val places = (his.state as? State.Alert)?.points.orEmpty()
-            it !== foe && !his.covers && his.point in places.indices && distance(places[his.point], points[index]) < APART_METRES && world.near(it)
+            val looks = his.there && distance(it.pos, points[index]) < APART_METRES
+            it !== foe && !his.covers && (looks || his.goal?.let { goal -> distance(goal, points[index]) < APART_METRES } == true) && world.near(it)
         }
     }
 }

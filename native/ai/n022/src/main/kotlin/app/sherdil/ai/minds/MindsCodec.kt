@@ -38,6 +38,8 @@ private fun SaveWriter.mind(mind: Mind) {
     optional(mind.setOff) { point(it) }
     optional(mind.partner) { long(it) }
     flag(mind.covers)
+    int(mind.still)
+    flag(mind.runs)
     optional(mind.guard) { double(it) }
     double(mind.look)
     int(mind.looked)
@@ -76,6 +78,8 @@ private fun SaveReader.mind() = Mind().also {
     it.setOff = optional { point() }
     it.partner = optional { long() }
     it.covers = flag()
+    it.still = int()
+    it.runs = flag()
     it.guard = optional { double() }
     it.look = double()
     it.looked = int()
