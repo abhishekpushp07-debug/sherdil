@@ -244,15 +244,15 @@ Two trials with this player at 0ce166c6, wins of 100. Neither is in the game.
 
 The shot rule costs him wins on every level. Half of the aim gives nothing that chance could not. Whoever ducks only to reload changes by 3 wins at most in both trials.
 
-**Whose warnings he heeds matters more than how fast he is.** Until now this player ducked at every warning on the map, also from men behind a wall and while he was down already, which kept him down. `CoverRun` now shows him both ways. The same rules, with N012's shot rule and without decisions 80 and 82, wins of 100. The first two columns of numbers are seeds 1 to 100 and the last two are 1001 to 1100, in a trial player with the same habits.
+**Whose warnings he heeds matters more than how fast he is.** Until now this player ducked at every warning on the map, also from men behind a wall and while he was down already, which kept him down. `CoverRun` now shows him both ways. The same rules, with N012's shot rule and without decisions 80 and 82, wins of 100.
 
-| Level | Heeds men he sees | Ducks only to reload | Heeds men he sees, fresh seeds | Ducks only to reload, fresh seeds |
-|---|---|---|---|---|
-| Rangroot | 92 | 91 | 89 | 88 |
-| Jawan | 67 | 58 | 57 | 45 |
-| Commando | 33 | 15 | 23 | 11 |
-| Sherdil | 4 | 3 | 5 | 2 |
+| Level | Heeds men he sees, `CoverRun` | Ducks only to reload, `CoverRun` | Trial player who heeds men he sees, seeds 1 to 100 | The same on seeds 1001 to 1100 | Ducks only to reload on those |
+|---|---|---|---|---|---|
+| Rangroot | 92 | 91 | 92 | 89 | 88 |
+| Jawan | 58 | 58 | 67 | 57 | 45 |
+| Commando | 24 | 15 | 33 | 23 | 11 |
+| Sherdil | 2 | 3 | 4 | 5 | 2 |
 
-He is down 13, 15, 22 and 38 percent of the time, and 5, 3, 2 and 2 of 100 fights have no end. Without the shot rule, on the fresh seeds: 88, 67, 29, 4. What a person notices lies between the two players: the HUD is meant to mark men outside the picture too (N029.25, N029.27).
+So heeding the warnings one sees is as good as ducking only to reload, and better on Commando in all three rows. The trial player has the same habits with small differences in when he looks and rises, so differences of about nine wins mean little here. In `CoverRun` he is down 14, 19, 25 and 42 percent of the time, and 3, 5, 0 and 0 fights have no end. Without the shot rule the trial player wins 88, 67, 29 and 4 on the fresh seeds. What a person notices lies between the two players: the HUD is meant to mark men outside the picture too (N029.25, N029.27).
 
 **The player `ducks` of M05** (WATCH-nights, round 3) heeds only men he sees, but also ducks at every round fired, rises soon after the last one and reacts in 0.2 to 1.0 s. With his habits and our reaction he wins 76, 34, 7 and 1 at our sandbags. So the 20, 19 and 17 of 20 in the trench come from the place and from the task, which is to hold it, and not from better ducking.
