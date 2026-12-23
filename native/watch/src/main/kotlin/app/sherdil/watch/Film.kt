@@ -130,6 +130,8 @@ private fun viewsOf(word: String, start: () -> Take, from: Double, until: Double
         word.startsWith("follow") -> ids("follow")?.map { Follow(it) }
         word.startsWith("behind") -> ids("behind")?.map { Follow(it, "behind", round = 0.0) }
         word.startsWith("beside") -> ids("beside")?.map { Follow(it, "beside", round = 90.0) }
+        // The left hand does the work of a reload, so this one stands on the soldier's left.
+        word.startsWith("hands") -> ids("hands")?.map { Follow(it, "hands", round = -90.0, height = 1.1, up = 0.75) }
         word.startsWith("side") -> ids("side")?.map { Follow(it, "side", round = 90.0, lens = 7.4) }
         else -> null
     }
@@ -147,7 +149,7 @@ fun main(args: Array<String>) {
 
 private fun usage(): Nothing {
     System.err.println("Use: film <${TAKES.keys.joinToString("|")}> <cameras> <from> <until> <folder>, in seconds")
-    System.err.println("Cameras: close, player, player7.5 (nearer), high, high104,105 (fitted to these men), follow104,105 (a film for each, beside him), behind0 and beside0 (near), side104 (from 20 m), eyes104 (zoomed), fall104 (standing still where he falls). Join several with +")
+    System.err.println("Cameras: close, player, player7.5 (nearer), high, high104,105 (fitted to these men), follow104,105 (a film for each, beside him), behind0 and beside0 (near), side104 (from 20 m), hands0 (his hands from the left), eyes104 (zoomed), fall104 (standing still where he falls). Join several with +")
     exitProcess(2)
 }
 
