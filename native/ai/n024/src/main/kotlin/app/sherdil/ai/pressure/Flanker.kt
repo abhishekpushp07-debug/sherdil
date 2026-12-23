@@ -97,6 +97,10 @@ private fun plan(world: World, foe: Foe, old: Flank?): Flank? {
     if (Pressure.of(world).hold || fighterOf(world, foe).holds) return old
     // A soldier who turns with him would only make him run on and on.
     if (old != null && inFrontArc(front.at, front.heading, foe.pos)) return old.copy(front = front, goal = null, runs = false)
+    // One who comes upon him from the side is where he wants to be.
+    if (Senses.of(world)[foe].seesNow && distance(foe.pos, front.at) <= FLANK_METRES && !inFrontArc(front.at, front.heading, foe.pos)) {
+        return (old ?: Flank(front, foe.pos)).copy(front = front, goal = foe.pos, runs = false)
+    }
     val others = Pressure.of(world).flanks.filterKeys { it != foe.id }.values.mapNotNull { it.goal }
     val goal = flankGoal(world, foe.pos, front.at, front.heading, others)
     return old?.copy(front = front, goal = goal, runs = goal != null) ?: Flank(front, goal)

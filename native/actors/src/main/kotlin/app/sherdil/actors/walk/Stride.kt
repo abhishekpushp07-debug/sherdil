@@ -45,7 +45,7 @@ internal fun stride(
 
 // Walking is highest over the standing leg. Running is highest in flight.
 private val STILL = stride(1.12, 0.0, 0.12, 0.918, 0.000, 0.56, 0.000, 0.05, 0.00, -0.30, 0.03, 0.30, 0.30)
-private val WALK = stride(1.12, 0.285, 0.075, 0.922, 0.009, 0.56, 0.018, 0.045, 0.32, -1.10, 0.06, 0.60, 0.40)
+private val WALK = stride(1.12, 0.275, 0.075, 0.917, 0.009, 0.56, 0.018, 0.045, 0.32, -1.10, 0.06, 0.60, 0.40)
 private val RUN = stride(0.66, 0.24, 0.06, 0.868, 0.028, 0.83, 0.012, 0.17, 0.14, -1.15, 0.16, 0.85, 1.35)
 private val SPRINT = stride(0.50, 0.24, 0.05, 0.865, 0.026, 0.75, 0.010, 0.26, 0.10, -1.25, 0.26, 1.05, 1.45)
 private val CROUCH_STILL = STILL.copy(hips = 0.58, lean = 0.0, width = 0.14)

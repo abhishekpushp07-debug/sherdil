@@ -4,8 +4,8 @@ package app.sherdil.rules
 private fun Soldier.wants(item: Item): Boolean {
     val row = itemRow(item.itemId) ?: return false
     return when (row.wear) {
-        Wear.VEST -> row.level > (vest?.level?.ordinal ?: -1) + 1
-        Wear.HELMET -> row.level > (helmet?.level?.ordinal ?: -1) + 1
+        Wear.VEST -> row.level > (vest?.level?.number ?: 0)
+        Wear.HELMET -> row.level > (helmet?.level?.number ?: 0)
         Wear.PACK -> row.level > pack
         null -> when (row.kind) {
             ItemKind.WEAPON -> item.gun != null && Slot.entries.any { it.fits(item.gun.weapon) && this[it] == null }

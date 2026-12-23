@@ -141,7 +141,7 @@ class Records(
 private fun sameGround(a: Terrain, b: Terrain, size: Size) = (0..GRID).all { column ->
     (0..GRID).all { row ->
         val at = Vec2(size.w * column / GRID, size.h * row / GRID)
-        a.height(at) == b.height(at) && a.surface(at) == b.surface(at)
+        a.height(at) == b.height(at) && a.surface(at) == b.surface(at) && a.ceiling(at) == b.ceiling(at)
     }
 }
 
