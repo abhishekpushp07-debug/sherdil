@@ -4,10 +4,13 @@ import app.sherdil.actors.hold.tools.exchange
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.tools.Camera
 import app.sherdil.rules.Feed
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.row
 import kotlin.math.acos
 import kotlin.math.hypot
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class TracerTest {
@@ -39,10 +42,11 @@ class TracerTest {
 
     @Test
     fun `Tracer · on the tick of the shot it goes on along the barrel to where the round went`() {
-        for (weapon in guns) exchange(weapon, crouch = 0.0) { moment ->
+        for (weapon in guns) for ((higher, his) in listOf(0.0 to Stance.STAND, 3.0 to Stance.CROUCH)) exchange(weapon, crouch = 0.0, higher = higher, his = his) { moment ->
             val shot = moment.shot ?: return@exchange
             val tracer = moment.tracers.last()
             assertTrue(hypot(tracer.to.x - shot.to.x, tracer.to.z - shot.to.y) < 1e-9, "$weapon ends at ${tracer.to}")
+            assertEquals(higher + his.row.eyes, tracer.to.y, 1e-9, "$weapon, a man $higher m up: the height of the end")
             val angle = Math.toDegrees(acos(((tracer.to - tracer.from).unit() dot (moment.gun.turn * Vec3.FORWARD)).coerceIn(-1.0, 1.0)))
             // The barrel is some 15 cm below and beside his eyes, from where the rules measure.
             assertTrue(angle < 3, "$weapon, tick ${moment.tick}: the tracer leaves the barrel at $angle degrees")

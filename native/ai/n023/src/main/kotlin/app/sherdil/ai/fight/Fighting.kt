@@ -322,6 +322,10 @@ class Fighting internal constructor() : Part {
     internal fun mayLook(world: World, foe: Foe) =
         owed == 0 || owed + FLOOD_NODES <= NODES_PER_TICK && owed + FLOOD_NODES + lookingRound(world, foe) <= NODES_PER_TICK
 
+    /** Whether a man who has a place already may look for a better one. That is only when nobody without a place needs the time. */
+    internal fun mayGlance(world: World) =
+        owed == 0 && world.foes.none { mate -> mate.hp > 0.0 && fighters[mate.id]?.plan.let { it != null && it.spot == null } }
+
     /** Whether there is time for one more choice of cover, and he has a reason to look. If not, he waits. */
     internal fun mayChoose(world: World, foe: Foe, threat: Vec2) =
         mayLook(world, foe) && this[foe].tried.let { it == null || world.tick - it.tick >= LOOK_AGAIN_TICKS || changed > it.tick || distance(threat, it.threat) >= LOOK_AGAIN_METRES }
@@ -344,10 +348,17 @@ class Fighting internal constructor() : Part {
         return spot
     }
 
+    internal fun chooseSooner(world: World, foe: Foe, threat: Vec2, now: Spot, seconds: Double): Spot? {
+        owed += lookingRound(world, foe)
+        return soonerSpot(world, foe, threat, now, seconds) { owed += it }
+    }
+
     /** Puts a foe in the queue for a path, hidden from the threat if there is one. A goal in plain reach needs no search. */
     internal fun ask(foe: Foe, to: Vec2, danger: Vec2? = null) {
-        // In the open under far shots only the shortest way is quick enough.
-        val threat = danger.takeUnless { this[foe].dash?.runs == true }
+        // Only the shortest way to cover is quick enough, and in the open under far shots. Whoever was sent may take his time.
+        val fighter = this[foe]
+        val toCover = fighter.avoid == null && fighter.plan?.own == true && fighter.plan?.spot?.at == to
+        val threat = danger.takeUnless { toCover || fighter.dash?.runs == true }
         val route = this[foe].route
         route.goal = to
         route.avoid = this[foe].avoid

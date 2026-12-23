@@ -106,6 +106,13 @@ internal class HandWork {
             from = before
             idle = 0
         }
+        // After a shot he closes his hand round a loose round, because he needs that hand on the gun again within a tenth of a second.
+        val single = held.weapon.feed == Feed.PER_ROUND
+        if (shot && single) {
+            val rest = atWork(held)
+            from = before!!.copy(part = rest.part, right = Vec3.ZERO, bolt = rest.bolt)
+            idle = 0
+        }
         val start = from!!
         val next = when {
             seated -> reloading(held, Loading(ReloadStage.END, 1.0), start)
@@ -114,10 +121,9 @@ internal class HandWork {
         }
         // A gun never fires with its action open or without his hand on the grip. Nobody knows of a shot before it leaves.
         now = if (shot) next.copy(right = Vec3.ZERO, bolt = atWork(held).bolt, lid = 0.0) else next
-        if (seated || shot) {
-            // A round that is in the gun is no longer in his hand. After a shot he closes his hand round a loose one,
-            // because he needs that hand on the gun again within a tenth of a second.
-            from = if (seated || held.weapon.feed == Feed.PER_ROUND) now!!.copy(part = atWork(held).part) else now
+        if (seated || shot && !single) {
+            // A round that is in the gun is no longer in his hand.
+            from = if (seated) now!!.copy(part = atWork(held).part) else now
             idle = 0
         }
         wasSeated = seated

@@ -1,0 +1,54 @@
+diff --git a/native/checkpoint-adapter/build.gradle.kts b/native/checkpoint-adapter/build.gradle.kts
+index 9a5fa1524..be7ff260b 100644
+--- a/native/checkpoint-adapter/build.gradle.kts
++++ b/native/checkpoint-adapter/build.gradle.kts
+@@ -13,6 +13,7 @@ dependencies {
+     testImplementation(kotlin("test"))
+     testImplementation(testFixtures("app.sherdil:save:0.1.0"))
+     testImplementation("app.sherdil.firstnight:n039:0.1.0")
++    testImplementation("app.sherdil.firstnight:n044:0.1.0")
+ }
+ 
+ kotlin {
+diff --git a/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt b/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt
+index 94b48b775..3bf268f44 100644
+--- a/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt
++++ b/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt
+@@ -152,8 +152,12 @@ class CheckpointStore(private val files: Files, private val records: Records, pr
+                 // The silent one may be newer, so nothing older is offered in its place.
+                 silent.isNotEmpty() -> {}
+                 reading is Reading.Opened -> {
+-                    val begunLast = now == null || now.attempts.lastOrNull() == reading.header.attempt
+-                    val from = if (begunLast) generation else Generation.ANOTHER_RUN
++                    val from = when {
++                        now == null -> generation
++                        now.attempts.lastOrNull() != reading.header.attempt -> Generation.ANOTHER_RUN
++                        // He went on with it since, and has not reached the next step.
++                        else -> if (generation == Generation.ANOTHER_RUN) Generation.LATEST else generation
++                    }
+                     return Found.Game(reading.header, reading.world, from, reading.sitting, (first as? Reading.MapChanged)?.header)
+                 }
+                 reading is Reading.TooNew -> return Found.TooNew
+diff --git a/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/FirstNight.kt b/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/FirstNight.kt
+index 46169f385..d5a01afaa 100644
+--- a/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/FirstNight.kt
++++ b/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/FirstNight.kt
+@@ -53,7 +53,7 @@ object FirstNight {
+         Attempt(mission, rules, world, sitting as Sitting, slot = slot)
+ 
+     /** The step he is in, as [StepSaves] counts it: from 1, and 0 when the night is over. */
+-    fun stepOf(world: World) = mission.steps.indexOf(Night.of(world).step) + 1
++    fun stepOf(world: World) = with(Night.of(world)) { mission.steps.indexOf(step) + 1 }
+ 
+     /**
+      * After a loss he plays the last step again. Null when he has not lost. The order matters: the save holds the world of the
+diff --git a/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/loss/Reward.kt b/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/loss/Reward.kt
+index f28520df5..30fcaedca 100644
+--- a/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/loss/Reward.kt
++++ b/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/loss/Reward.kt
+@@ -10,4 +10,4 @@ import app.sherdil.save.Best
+  * still goes on, and then the host does not call it. Whether a won night is paid is decided by the store.
+  */
+ fun Attempt.best(): Best? = result()?.takeIf { it.status == Status.WON && slot != SaveSlot.PRACTICE }
+-    ?.let { Best(it.ticks.toLong(), it.kills.values.sum(), world.options.difficulty) }
++    ?.let { Best(it.ticks.toLong(), world.options.difficulty) }

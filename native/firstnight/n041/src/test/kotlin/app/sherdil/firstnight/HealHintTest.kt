@@ -1,0 +1,139 @@
+package app.sherdil.firstnight
+
+import app.sherdil.rules.Cause
+import app.sherdil.rules.Hit
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Status
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.applyHit
+import app.sherdil.rules.plus
+import app.sherdil.save.assertPartIsSaved
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** On the real map with the kit of the night, at the snowbank. Nobody acts but him, and a hit comes when the test says so. */
+class HealHintTest {
+    private class Hurt(hp: Double = 50.0) {
+        private var hit: Long? = null
+        private val rules = Rules.BASE.with(Stage.DAMAGE) {
+            hit?.let { target -> applyHit(it, Hit(target, 1.0, Cause.BULLET, it.soldier.pos + Vec2(0.0, -20.0), by = if (target == it.soldier.id) 101 else it.soldier.id)) }
+            hit = null
+        }.withHealHint()
+        val world = nightWithDoor().first.start(seed = 1)
+        val man = world.soldier.also {
+            it.pos = Vec2(64.0, 104.7)
+            it.hp = hp
+        }
+        val shown get() = world.healHint != null
+
+        fun step(ticks: Int = 1, input: Input = COVER) = apply { repeat(ticks) { rules.step(world, input) } }
+
+        fun hit(target: Long = man.id) = apply {
+            hit = target
+            step()
+        }
+
+        /** Until he has left the cover, and back behind it on the next tick. */
+        fun leaveAndReturn() = apply {
+            var ticks = 0
+            while (man.shelter != null) {
+                check(ticks++ < 60) { "He never left his cover" }
+                step(input = Input(my = 1.0, holdFire = true))
+            }
+            assertFalse(shown, "It stays although he left the cover")
+            man.pos = Vec2(64.0, 104.7)
+            step(2)
+            assertNotNull(man.shelter)
+        }
+    }
+
+    private companion object {
+        val COVER = Input(aad = true, holdFire = true)
+        val HEAL = COVER.copy(heal = true)
+    }
+
+    @Test
+    fun `Hint · he is told to bandage himself only when he is hurt, has a bandage, is behind cover and was not hit for 2 s`() {
+        assertEquals(Word.HEAL, Hurt().step(2).world.healHint)
+        assertTrue(Hurt(hp = 59.9).step(2).shown)
+        assertFalse(Hurt(hp = 60.0).step(90).shown, "60 health is enough")
+        assertFalse(Hurt().step(90, Input(holdFire = true)).shown, "He stands in the open")
+        assertFalse(Hurt().apply { man.bag.removeAll { it.itemId == "bandage" } }.step(90).shown, "He has no bandage")
+        val hit = Hurt().hit()
+        assertFalse(hit.step(59).shown, "59 ticks after the hit")
+        assertTrue(hit.step().shown, "60 ticks after the hit")
+        assertTrue(hit.hit(102).shown, "Somebody else was hit")
+    }
+
+    @Test
+    fun `Hint · it goes when he is hit or leaves the cover, and comes back once and never again`() {
+        for ((name, disturb) in listOf<Pair<String, Hurt.() -> Unit>>("hit" to { hit().step(60) }, "left" to { leaveAndReturn() })) {
+            val night = Hurt().step(2)
+            assertTrue(night.shown, name)
+            if (name == "hit") assertFalse(night.copyOfHit(), "It stays although he is hit")
+            night.disturb()
+            assertTrue(night.shown, "$name once")
+            night.step(300)
+            assertTrue(night.shown, "It stays as long as he does")
+            night.disturb()
+            assertFalse(night.shown, "$name twice")
+            assertFalse(night.step(300).shown)
+        }
+    }
+
+    private fun Hurt.copyOfHit() = Hurt().step(2).hit().shown
+
+    @Test
+    fun `Hint · once he has begun to heal himself it never comes back, not even when he is broken off`() {
+        val night = Hurt().step(2)
+        assertFalse(night.step(input = HEAL).shown)
+        assertFalse(night.hit().step(300).shown)
+        assertTrue(night.man.hp < 60.0 && night.man.bag.any { it.itemId == "bandage" }, "He could use another one")
+
+        // He knew it already, before anybody told him.
+        val early = Hurt(hp = 70.0).step(2).step(input = HEAL)
+        early.hit()
+        early.man.hp = 40.0
+        assertFalse(early.step(300).shown)
+    }
+
+    @Test
+    fun `Hint · nothing is shown once the night is over`() {
+        val night = Hurt().step(2)
+        night.world.status = Status.LOST
+        assertNull(night.world.healHint)
+    }
+
+    @Test
+    fun `Hint · it is part of the night, and a retry begins where the step began`() {
+        val attempt = Attempt(nightWithDoor().first, nightWithDoor().second, seed = 1)
+        attempt.world.soldier.pos = Vec2(64.0, 104.7)
+        attempt.world.soldier.hp = 50.0
+        repeat(3) { attempt.step(COVER) }
+        assertEquals(Word.HEAL, attempt.world.healHint)
+        attempt.world.soldier.hp = 0.0
+        attempt.step(COVER)
+        assertEquals(Status.LOST, attempt.world.status)
+        assertNull(attempt.world.healHint)
+        attempt.retry()
+        assertNull(attempt.world.healHint)
+        attempt.world.soldier.pos = Vec2(64.0, 104.7)
+        attempt.world.soldier.hp = 50.0
+        repeat(3) { attempt.step(COVER) }
+        assertEquals(Word.HEAL, attempt.world.healHint)
+    }
+
+    @Test
+    fun `Hint · a save keeps all of it`() = assertPartIsSaved(HealHintCodec, HealHint().apply {
+        shown = true
+        showings = 1
+        lastHit = 40
+        learned = true
+    })
+}

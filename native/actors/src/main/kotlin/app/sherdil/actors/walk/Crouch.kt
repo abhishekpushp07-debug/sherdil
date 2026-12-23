@@ -72,8 +72,8 @@ internal class Lowering {
     /** He is somewhere new, so nothing leads up to how he stands. */
     fun restart(body: Body) = rest(body, restOf(body))
 
-    /** Somebody else has moved him and leaves him simply in his stance, not yet behind cover. */
-    fun leftAt(body: Body) = rest(body, low(body.stance))
+    /** Somebody else has moved him and leaves him simply in his stance, or tucked in if the rules protect him already. */
+    fun leftAt(body: Body) = rest(body, if ((body as? Soldier)?.guard == Guard.DUCKED) 2.0 else low(body.stance))
 
     private fun rest(body: Body, there: Double) {
         known = true

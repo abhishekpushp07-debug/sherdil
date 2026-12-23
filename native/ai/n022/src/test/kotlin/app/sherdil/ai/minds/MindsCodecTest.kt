@@ -61,6 +61,7 @@ class MindsCodecTest {
         it.progress = Progress(spots[0], spots[1], gained = 0.125, ticks = 4, around = spots[3], arrived = true)
         it.thoughtTick = 40
         it.noiseTick = 39
+        it.newsTick = 37
         it.alarmTick = 38
     }
 

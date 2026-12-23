@@ -145,7 +145,8 @@ class ArmouryDoorTest {
 
     private enum class Way { OPEN, PUSH, KICK }
 
-    private class Ending(val won: Boolean, val doors: List<Boolean>)
+    /** Inside holds the tick and his health when he is first past the doorway. */
+    private class Ending(val won: Boolean, val doors: List<Boolean>, val inside: Pair<Long, Double>)
 
     /** The careful players of n039, who open the door on their way to the armoury. The path finder knows the way in only from then on. */
     private fun play(seed: Long, tankFirst: Boolean, way: Way): Ending {
@@ -165,16 +166,23 @@ class ArmouryDoorTest {
             finish(me)
         }
         val doors = mutableListOf<Boolean>()
+        var inside: Pair<Long, Double>? = null
         while (outside.playing && attempt.world.tick < ticks(15 * 60)) {
             attempt.step(if (controls.hasNext()) controls.next() else Input())
             attempt.world.events.filterIsInstance<DoorOpened>().mapTo(doors) { it.kicked }
+            val man = attempt.world.soldier
+            if (inside == null && man.pos.x in 53.5..55.1 && man.pos.y in 93.0..94.0) inside = attempt.world.tick to man.hp
         }
-        return Ending(attempt.world.status == Status.WON, doors)
+        return Ending(attempt.world.status == Status.WON, doors, checkNotNull(inside) { "He never went in" })
     }
 
-    /** How many nights they win is the balance of the night, which others tune. Here the same nights without a door judge the door. */
+    /**
+     * How many nights they win is the balance of the night, which others tune. Here the same nights without a door judge the
+     * door. Up to the doorway they are twins, so there any harm shows. What follows differs by luck, and the wins say only
+     * that no door ruins the night.
+     */
     @Test
-    fun `Armoury · a door that is pushed or kicked costs the careful players hardly a night`() {
+    fun `Armoury · a door that is pushed or kicked costs the careful players no health and a moment, and ruins no night`() {
         val pool = Executors.newFixedThreadPool(3)
         val nights = Way.entries.associateWith { way ->
             listOf(false, true).map { tankFirst -> (1L..SEEDS).map { seed -> pool.submit(Callable { play(seed, tankFirst, way) }) } }
@@ -184,6 +192,10 @@ class ArmouryDoorTest {
         File("build/doors.txt").writeText(wins.entries.joinToString("") { (way, won) -> "%-4s won from the shelf %2d, with the tank first %2d, of %d each\n".format(way, won[0], won[1], SEEDS) })
         for ((way, plans) in nights) for (run in plans.flatten()) {
             assertEquals(if (way == Way.OPEN) emptyList() else listOf(way == Way.KICK), run.doors, "$way")
+        }
+        for (way in listOf(Way.PUSH, Way.KICK)) for ((twins, plans) in nights.getValue(Way.OPEN) zip nights.getValue(way)) for ((twin, run) in twins zip plans) {
+            assertEquals(twin.inside.second, run.inside.second, "His health inside after a $way")
+            assertTrue(run.inside.first - twin.inside.first in 0..10, "A $way costs him ${run.inside.first - twin.inside.first} ticks")
         }
         val open = wins.getValue(Way.OPEN).sum()
         assertTrue(open > 2 * SPARE, "Too few nights are won to judge a door: $wins")

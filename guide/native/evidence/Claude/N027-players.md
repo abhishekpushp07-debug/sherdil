@@ -190,3 +190,35 @@ Before them, badly hurt men could heal again and again, and fights in cover drag
 | Sandbags, ducks at each warning | 5 | 2 | 4 | 1 |
 
 Without N024's rule cover was worth little, and on Commando nothing. With it cover is clearly worth it. Whoever ducks at every warning hardly wins: he fires 0.31 rounds a second, and 41 of his 100 fights on Jawan reach the end of the three minutes.
+
+## The ladder, and how many men there are
+
+Goal of the lead (decision 78) for the simple player: Rangroot 70 percent or more, Jawan about 50, Commando 25, Sherdil 10. Only the number of men at once and the pace of the waves may change. Trial join of sherdil-next 35ebf4bd with N023 at 71fe041e and N024 at d2d85210, 120 seeds a level, wins in percent.
+
+| Riflemen at the start, before the level scales them | Later | Rangroot | Jawan | Commando | Sherdil |
+|---|---|---|---|---|---|
+| 6 (the old fight) | nobody | 89 | 33 | 15 | 6 |
+| 5 | nobody | 100 | 53 | 35 | 24 |
+| 4 | nobody | 100 | 84 | 52 | 42 |
+| 5 | 1 after 30 s | 100 | 53 | 35 | 24 |
+| 5 | 2 after 30 s | 100 | 52 | 31 | 22 |
+| **5** | **3 after 30 s** | **98** | **47** | **25** | **13** |
+| 5 | 3 after 15 s | 98 | 41 | 16 | 5 |
+| 5 | 4 after 30 s | 96 | 38 | 10 | 5 |
+
+- One man more at the start costs more than two men who come later. A single late man costs nothing.
+- The fight in bold was picked from eleven variants (1 more after 15 s and 2 more after 45 s are like their neighbours, and the eleventh is below), so it was played again on two fresh sets of 120 seeds: 98, 44, 22, 11 and 98, 53, 21, 13.
+- **Tried and dropped:** a limit on how many men may be up to fire at once. In the old fight nobody is up for 75 to 80 percent of the time in which someone fights him, one man for about 20, and more than one for 3. Only one at a time gives Jawan 39 instead of 33, and 62 instead of 53 with five men. It is not worth a new rule.
+- **A bandage does not help this player.** With two bandages, used under 60 health after two seconds without a hit and with nobody in sight, he wins 86, 28, 10, 3 in the old fight, because he stands in the open meanwhile.
+
+## Ducking at each warning
+
+Sherdil-next at 35ebf4bd, behind sandbags, armour of level 2, wins of 100 on Rangroot, Jawan, Commando and Sherdil.
+
+| Player | With N012's shot rule (05ce87e6) | Without it | With it and N024's d2d85210 |
+|---|---|---|---|
+| Ducks at each warning | 7, 5, 2, 0 | 31, 14, 12, 5 | 8, 4, 1, 0 |
+| Ducks only to reload | 90, 37, 5, 0 | 90, 37, 6, 0 | 91, 58, 15, 3 |
+| In the open | 76, 27, 5, 1 | 76, 27, 5, 1 | 65, 11, 1, 0 |
+
+Whoever obeys every warning is down for 72 to 76 percent of the time, and most of his fights on Rangroot and Jawan have no end.
