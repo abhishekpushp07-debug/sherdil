@@ -966,3 +966,47 @@ All 17 affected tests passed. All 34 assets match 43. Ascent, exit,
 loaded return, noise and hut recordings still match the previous build.
 The signed debug APK passed the offline and geometry checks. Its SHA-256 is
 `fa9954386f18c9a4b27fe2357fd277bec80bc7a81973d1eb6151f510828f487f`.
+
+### First uphill crawl and opposing lenses
+
+Run from `native/`. The low trail starts at the actual spawn. Press the
+stance button while moving, hold for at least 350 ms, crawl, tap to
+crouch and tap again to stand. In this take the player reaches the
+sandbags, ducks and releases cover before firing.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*LowSilhouetteTest' --tests '*LowTransitionTest' --tests '*LowSlopeTest' --tests '*LowCrawlTest' --tests '*LowCameraTest' --tests '*LowTrailTest'
+python3 -B app/checks/night_low.py "$apk" app/build/reports/prone-slope.bin
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/low-trail.bin /tmp/low-trail.mp4 --low-trail
+python3 -B app/checks/night_flare.py "$apk" /tmp/night-light
+```
+
+Build 45 at `2d76f135c` passed 91 selected JVM tests. On the silent host
+replay the 70 crawling frames retained at least 11,214 visible body pixels
+each at 960 × 540. Peak scenery overlap across the 330 frames was 1.37%
+at frame 302. The 11 s H.264 stream decoded fully. It uses the camera,
+poses and cutaways of the recorded session with the APK assets. It
+omits the Android HUD, sound and device timing. The tank still has a
+mountain backdrop. The band across its zinc shell is a visual landmark.
+The debug APK SHA-256 was
+`6d416ecd89cf9a002383cb796e34a1ca92bf6cd6905007594c635870679cb78d`.
+
+Build 46 at `79dc4e19e` passed 114 selected JVM tests with no skips, plus
+NightPostsTest, the signature, offline and geometry checks. It removes
+the walker's step anticipation from the crawl, separates the stance icon
+from the next tap and darkens the door behind the brass lever. At dusk
+and during the flare, the grip above the boards now measures 68.4 and
+80.2 luminance levels above its background, up from 30.0 and 34.4.
+Of 34 assets only the landscape changed. The loaded return and sound
+tapes match 45 exactly. In 624 static poses the lowest skin and rifle
+clearances were 0.02 and 73.58 mm, with boot support 0.02 to 6.11 mm.
+Oblique sleeve contact and the moving transitions still need review.
+The signed debug APK SHA-256 is
+`44b3b96ea2da1601eb9911ee4e06f9cd514ce2cc8b2c422b758a654a301a3f12`.
+
+The focused LowTrailTest rerun at `b0e858482` recorded the same forward
+tape as 46. Two independent sessions used identical world-space inputs,
+with look angles 180° apart. Cover cutaways differed on 186 ticks. All
+330 positions, round counts, last shots and world fingerprints matched,
+ending on `b7cda05767e1e1d8` after five shots with 15 rounds left.
+Physical phone performance and human review remain open.
