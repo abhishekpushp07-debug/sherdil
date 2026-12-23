@@ -1,6 +1,7 @@
 package app.sherdil.rules
 
 import kotlin.math.PI
+import kotlin.math.nextUp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -255,6 +256,30 @@ class FireTest {
         long.visible += 5L
         fireWhen(long, 0.0, far)
         assertEquals(1, long.events.count { it is Event.Shot }, "Being seen is all that was missing")
+    }
+
+    @Test
+    fun `Fire · a chance exactly at the threshold is enough`() {
+        fun steady() = lane(metres = 1.0).also { it.shots(11) { Input(holdFire = true) } }
+        fun chance(bloom: Double) = steady().let { aimChance(it, it.soldier, it.foes[0], Weapon.INSAS, bloom) }
+        val exact = 0.4594594594594594
+        val below = generateSequence(exact) { it.nextUp() }.first { chance(it) != chance(exact) }
+        assertEquals(Weapon.INSAS.fireAt, chance(exact))
+        assertTrue(chance(below) < chance(exact) && chance(exact) - chance(below) < 1e-15, "The next chance down")
+        for ((bloom, shots) in listOf(exact to 1, below to 0)) {
+            val world = steady()
+            world.soldier.gun?.bloom = bloom
+            assertEquals(shots, world.shots(1).size, "Chance ${chance(bloom)}")
+        }
+        // The same edge from the other side: his chance stays and the threshold moves.
+        for ((up, shots) in listOf(false to 1, true to 0)) {
+            val world = steady()
+            val aim = aimChance(world, world.soldier, world.foes[0], Weapon.INSAS)
+            world.events.clear()
+            world.controls = Input()
+            fireWhen(world, if (up) aim.nextUp() else aim, Double.MAX_VALUE)
+            assertEquals(shots, world.events.count { it is Event.Shot })
+        }
     }
 
     @Test
