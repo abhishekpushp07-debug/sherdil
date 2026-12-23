@@ -34,7 +34,10 @@ data class NightView(
 )
 
 /** The optional goals of the night as they stand now. */
-data class Goals(val lowestHealth: Double, val cacheFound: Boolean, val coverKills: Int)
+data class Goals(val lowestHealth: Double, val cacheFound: Boolean, val coverKills: Int) {
+    val healthKept get() = lowestHealth >= 40.0
+    val coverKillsDone get() = coverKills >= 5
+}
 
 fun World.nightView(): NightView {
     val night = Night.of(this)

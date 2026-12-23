@@ -11,7 +11,8 @@ night.world              // draw it, and read its events
 night.view()             // step, target, metres, seconds left, hut health, spots, the Uthao button, goals
 night.retry()            // Rangroot, Jawan and Commando: the last step. Sherdil: the whole operation. Only after a loss.
 night.run                // 0, then 1 more for each retry
-night.result()           // when the run has ended
+night.result()           // when the run has ended: grade, counts, deeds and goals
+izzat = night.settleDeeds(izzat)
 ```
 
 `Mission.start(seed, options)` gives a bare `World`, and `Rules.withMission()` adds the mission's rules to any others. Add it last, because it judges the tick when everyone's health is final. `Night.of(world)` is the mission's `Part` and knows its `Mission`.
@@ -52,6 +53,10 @@ night.result()           // when the run has ended
 - `goals` has the lowest health of the night, whether he has been within 2 m of the hidden crate, and his kills with a bullet while the rules hold him in cover. A retry takes all three back with the world.
 
 ## Counting
+
+- `night.result()` is null until the night is won or lost. Its counts cover the whole sitting, with the parts he played again. Its goals are those of the last try.
+- Call `izzat = night.settleDeeds(izzat)` after the end and store the answer. Each man counts once for harm and once for tying, however often he retries or the host calls it. What was settled is not saved yet, so call it once more only on the same `Attempt`.
+- A kill is silent when it was made with a blade or no living enemy stood within the noise.
 
 A device kills through `applyHit`, so the rules send `Event.Kill` with the soldier's id and no weapon. `DeviceFired` only says that it went off. Never count both.
 

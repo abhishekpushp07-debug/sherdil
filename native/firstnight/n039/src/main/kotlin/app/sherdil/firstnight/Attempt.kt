@@ -19,15 +19,25 @@ class Attempt(mission: Mission, rules: Rules, seed: Long, options: Options = Opt
 
     /** Kept outside the world, so a copy of the world never carries another world. */
     private var checkpoint = world.copy()
+    private val tally = Tally()
 
+    /** Nothing happens after the end, until a retry. */
     fun step(input: Input) {
+        if (world.status != Status.PLAYING) return
         val before = Night.of(world).step
         rules.step(world, input)
+        tally.count(world)
         // On the hardest level the only checkpoint is the start.
         if (world.options.difficulty != Difficulty.SHERDIL && Night.of(world).step !== before) checkpoint = world.copy()
     }
 
     fun view() = world.nightView()
+
+    /** What the night came to, won or lost. Null while he plays. */
+    fun result() = if (world.status == Status.PLAYING) null else tally.result(world, retries = run)
+
+    /** His izzat with the deeds of this night that were not settled before. Store what it returns. */
+    fun settleDeeds(izzat: Int) = tally.settleDeeds(izzat)
 
     /** After a loss he plays the last step again. A second press does nothing. */
     fun retry() {
