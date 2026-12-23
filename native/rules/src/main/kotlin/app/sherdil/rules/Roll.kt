@@ -18,7 +18,14 @@ fun startRoll(world: World, heading: Double): Boolean {
     }
     soldier.shelter?.let { leaveCover(world, it) }
     soldier.action = Action.Roll(heading, ROLL_TICKS)
+    breakLocks(world)
     return true
+}
+
+private fun breakLocks(world: World) {
+    if (world.foes.none { it.aiming }) return
+    for (foe in world.foes) foe.aiming = false
+    world.events += Event.LockBroken
 }
 
 /** One press gives one roll, along the stick or the way he faces. Until it ends he stays low and the stick does nothing. */

@@ -79,6 +79,29 @@ class RollTest {
         assertEquals(0.3 * standing, hits / 2000.0, 0.03)
     }
 
+    @Test
+    fun `Roll · a roll breaks a lock`() {
+        fun aimedAt(first: Boolean, second: Boolean) = world(foe = Vec2(30.0, 10.0)).also {
+            it.addFoe(FoeKind.NISHANCHI, Vec2(10.0, 30.0))
+            it.foes[0].aiming = first
+            it.foes[1].aiming = second
+        }
+        fun World.broken(ticks: Int = 1) = (1..ticks).sumOf { play(Input(roll = true)).events.count { event -> event == Event.LockBroken } }
+
+        for ((first, second) in listOf(true to true, true to false, false to true)) {
+            val world = aimedAt(first, second)
+            assertEquals(1, world.broken())
+            assertTrue(world.foes.none { it.aiming })
+            world.foes[0].aiming = true
+            assertEquals(0, world.broken(ticks = 14), "Only the start of a roll shakes him off")
+            assertTrue(world.foes[0].aiming)
+        }
+        assertEquals(0, aimedAt(first = false, second = false).broken())
+        val tired = aimedAt(first = true, second = true).also { it.soldier.stamina = 10.0 }
+        assertEquals(0, tired.broken())
+        assertTrue(tired.foes.all { it.aiming }, "Without a roll they keep him in their sights")
+    }
+
     private fun clear(world: World) = world.cover.all { piece -> (0 until 64).all { world.soldier.pos + forward(it * PI / 32) * 0.349 !in piece.shape } }
 
     @Test

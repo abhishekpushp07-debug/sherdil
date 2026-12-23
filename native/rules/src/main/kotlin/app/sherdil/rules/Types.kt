@@ -385,6 +385,9 @@ interface Event {
     data object Ducked : Event
     data object Peeked : Event
     data object LeftCover : Event
+
+    /** Someone was aiming at the soldier and lost him when he rolled. */
+    data object LockBroken : Event
     data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double) : Event
 
     data class Noise(val who: Long, val at: Vec2, val radius: Double) : Event
