@@ -11,8 +11,11 @@ interface Files {
     fun read(name: String): ByteArray
     fun create(name: String): Output
 
-    /** Replaces the target in one move. */
+    /** Replaces the target in one move. After a power cut the phone may have forgotten it, until syncFolder() has returned. */
     fun rename(from: String, to: String)
+
+    /** Returns only when the disk has every rename so far. */
+    fun syncFolder()
 }
 
 interface Output {
@@ -23,8 +26,11 @@ interface Output {
     fun close()
 }
 
-/** Files inside one private folder of the game. */
-class DiskFiles(private val folder: File) : Files {
+/**
+ * Files inside one private folder of the game. Java alone cannot sync a folder, so the host says how. On Android it opens the
+ * folder, calls fsync on it and closes it. The function throws IOException when that fails.
+ */
+class DiskFiles(private val folder: File, private val sync: (File) -> Unit) : Files {
     private fun file(name: String) = File(folder, name)
 
     override fun size(name: String): Long? = file(name).takeIf { it.exists() }?.length()
@@ -39,6 +45,8 @@ class DiskFiles(private val folder: File) : Files {
             override fun close() = out.close()
         }
     }
+
+    override fun syncFolder() = sync(folder)
 
     override fun rename(from: String, to: String) {
         if (!file(from).renameTo(file(to))) throw IOException("$from could not become $to")
@@ -59,11 +67,17 @@ internal fun Files.writeWaiting(name: String, bytes: ByteArray) {
     }
 }
 
+/** Gives a file another name for good. Every rename goes through here, so that a power cut cannot undo what somebody was told. */
+internal fun Files.move(from: String, to: String) {
+    rename(from, to)
+    syncFolder()
+}
+
 /** A reader finds the old bytes or all of the new ones, whenever this stops. */
 internal fun Files.replace(name: String, bytes: ByteArray) {
     writeWaiting(name, bytes)
-    rename(waiting(name), name)
+    move(waiting(name), name)
 }
 
 /** Moves a file out of the way under a name that no other file has. */
-internal fun Files.setAside(name: String) = rename(name, generateSequence(1) { it + 1 }.map { "$name.kept$it" }.first { size(it) == null })
+internal fun Files.setAside(name: String) = move(name, generateSequence(1) { it + 1 }.map { "$name.kept$it" }.first { size(it) == null })

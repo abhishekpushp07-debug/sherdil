@@ -5,7 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 
 /** Writes typed values. SaveReader has a twin for each function, and both sides must name the same values in the same order. */
-class SaveWriter internal constructor() {
+class SaveWriter {
     private val bytes = ByteArrayOutputStream()
     private val out = DataOutputStream(bytes)
 
@@ -41,5 +41,7 @@ class SaveWriter internal constructor() {
     }
 
     internal fun raw(value: ByteArray) = out.write(value)
-    internal fun done(): ByteArray = bytes.toByteArray()
+
+    /** Everything written so far. */
+    fun done(): ByteArray = bytes.toByteArray()
 }

@@ -28,7 +28,7 @@ internal val STEP_Y = intArrayOf(0, 1, 1, 1, 0, -1, -1, -1)
  */
 class Grid private constructor(
     private val size: Size,
-    private val pieces: List<Piece>,
+    internal val pieces: List<Piece>,
     private val open: BooleanArray,
     /** One bit for each way out of a cell. */
     private val exits: ByteArray,
@@ -50,7 +50,10 @@ class Grid private constructor(
         settle(pieces)
     }
 
-    constructor(size: Size, cover: List<Cover>) : this(size, cover.map(::Piece), ceil(size.w).toInt() * ceil(size.h).toInt())
+    constructor(size: Size, cover: List<Cover>) : this(cover.map(::Piece), size)
+
+    /** A loaded save brings only the pieces. */
+    internal constructor(pieces: List<Piece>, size: Size) : this(size, pieces, ceil(size.w).toInt() * ceil(size.h).toInt())
 
     /** The grid after pieces came or went. Only the cells near them are worked out again, because a full build is too slow for one tick. */
     internal fun changed(cover: List<Cover>): Grid {
@@ -191,9 +194,9 @@ class Grid private constructor(
 }
 
 /** A piece of cover with its edges at hand, so most questions end after four comparisons. */
-internal class Piece(cover: Cover) {
-    val id = cover.id
-    private val shape = cover.shape
+internal class Piece(val id: Long, val shape: Shape) {
+    constructor(cover: Cover) : this(cover.id, cover.shape)
+
     val left = when (shape) { is Shape.Box -> shape.x; is Shape.Circle -> shape.x - shape.r }
     val top = when (shape) { is Shape.Box -> shape.y; is Shape.Circle -> shape.y - shape.r }
     val right = when (shape) { is Shape.Box -> shape.x + shape.w; is Shape.Circle -> shape.x + shape.r }
