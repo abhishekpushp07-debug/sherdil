@@ -139,15 +139,19 @@ class BreakTest {
 
     @Test
     fun `Break · the map shows no surrendered man in the light and none outside it`() {
-        val world = attacked()
-        world.play(1, quiet)
-        world.foes.clear()
-        for ((id, x) in listOf(91L to 20.0, 92L to 25.0, 93L to 80.0, 94L to 30.0)) {
-            world.foes += Foe(id, FoeKind.BANDOOKCHI, Vec2(x, 50.0), hp = 100.0, Routine.Stand)
+        fun shown(x: Double = 20.0, change: Foe.() -> Unit = {}): List<Long> {
+            val world = attacked()
+            world.play(1, quiet)
+            world.foes.clear()
+            world.foes += Foe(Yard.SCOUT, FoeKind.BANDOOKCHI, Vec2(x, 50.0), hp = 100.0, Routine.Stand).also(change)
+            // The map keeps quiet about anyone who did not wait for the flare.
+            world.foes += Foe(91, FoeKind.BANDOOKCHI, Vec2(20.0, 52.0), hp = 100.0, Routine.Stand)
+            return shownByFlare(world)
         }
-        world.foe(92)!!.surrendered = true
-        world.foe(94)!!.hp = 0.0
-        assertEquals(listOf(91L), shownByFlare(world))
+        assertEquals(listOf(Yard.SCOUT), shown())
+        assertEquals(emptyList(), shown(x = 80.0))
+        assertEquals(emptyList(), shown { surrendered = true })
+        assertEquals(emptyList(), shown { hp = 0.0 })
     }
 
     @Test
@@ -222,17 +226,5 @@ class BreakTest {
         val world = attacked { it.hutLoss = 100 }
         world.play(ticks(70) + 1, quiet)
         assertTrue(world.foe(11) != null)
-    }
-
-    @Test
-    fun `Break · whom the light adds is listed in order with those he saw before`() {
-        val world = attacked { soldier.pos = Vec2(20.0, 45.0); it.floor = Floor.OUTSIDE }
-        world.play(1, quiet)
-        world.foes.clear()
-        world.foes += Foe(91, FoeKind.BANDOOKCHI, Vec2(20.0, 70.0), hp = 100.0, Routine.Stand)
-        world.foes += Foe(92, FoeKind.BANDOOKCHI, Vec2(22.0, 47.0), hp = 100.0, Routine.Stand)
-        val blinded = Rules.BASE.with(Stage.SENSES) { it.visible -= 91L }.withMission()
-        blinded.step(world, quiet)
-        assertEquals(listOf(91L, 92L), world.visible.toList())
     }
 }

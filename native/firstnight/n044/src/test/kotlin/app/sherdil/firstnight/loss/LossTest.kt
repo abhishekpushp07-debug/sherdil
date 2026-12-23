@@ -1,8 +1,8 @@
 package app.sherdil.firstnight.loss
 
 import app.sherdil.firstnight.ARMOURY
+import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.chowki7
-import app.sherdil.firstnight.withMission
 import app.sherdil.rules.Action
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Cause
@@ -791,8 +791,8 @@ class LossTest {
     @Test
     fun `Loss · adding the record twice is refused on the first tick`() {
         assertFailsWith<IllegalStateException> { rules {}.withLossRecord { null }.step(yard(), Input()) }
-        // The rules of the night bring their own record.
-        assertFailsWith<IllegalStateException> { Rules.BASE.withMission().withLossRecord { null }.step(chowki7().start(seed = 7), Input()) }
+        // An attempt brings its own record.
+        assertFailsWith<IllegalStateException> { Attempt(chowki7(), Rules.BASE.withLossRecord { null }, seed = 7).step(Input()) }
     }
 
     @Test

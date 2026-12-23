@@ -8,6 +8,7 @@ import app.sherdil.rules.Scenario
 import app.sherdil.rules.World
 import app.sherdil.rules.scenarios.range
 import app.sherdil.save.Capture
+import app.sherdil.save.PartCodec
 import app.sherdil.save.Place
 import app.sherdil.save.Reading
 import app.sherdil.save.Records
@@ -25,9 +26,15 @@ fun capture(rounds: Int, attempt: Long = 1, step: Int = 1): Capture = assertIs<C
 
 val Found.rounds get() = assertIs<Found.Game>(this).world.soldier.gun!!.rounds
 
-/** Through the bytes and back, with a codec that stands in for each part the world has. */
-fun savedAndOpened(scenario: Scenario, world: World): World {
-    val records = Records(rules = 1, { Place(scenario) }, world.parts.keys.map(::StandInCodec))
-    val bytes = records.write(assertIs<Capture>(records.capture(world, attempt = 1, step = 1)))
-    return assertIs<Reading.Opened>(records.read(bytes)).world
+/**
+ * Through the bytes and back. Give it the codec of every owner who has one. For the other parts one stands in.
+ * The owner's own assertPartIsSaved is needed as well, because a run does not notice every lost field.
+ */
+fun savedAndOpened(scenario: Scenario, world: World, codecs: List<PartCodec<*>> = emptyList()): World {
+    val standIns = (world.parts.keys - codecs.map { it.name }.toSet()).map(::StandInCodec)
+    val records = Records(rules = 1, { Place(scenario) }, codecs + standIns)
+    val captured = records.capture(world, attempt = 1, step = 1)
+    val bytes = records.write(assertIs<Capture>(captured, "The world was not saved: $captured"))
+    val reading = records.read(bytes)
+    return assertIs<Reading.Opened>(reading, "The save did not open: $reading").world
 }

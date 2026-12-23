@@ -25,8 +25,12 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.hitChance
+import app.sherdil.rules.minus
 import app.sherdil.rules.shootAt
+import app.sherdil.rules.turn
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -61,7 +65,7 @@ class GunTest {
     private fun World.gun(foe: Foe) = Fighting.attach(this).gunOf(this, foe)
 
     @Test
-    fun `Combat · he reloads only while he is down`() {
+    fun `Combat · an empty magazine is changed ducked`() {
         val full = FoeKind.BANDOOKCHI.weapon.magazine
         val reload = (FoeKind.BANDOOKCHI.weapon.reload / DT).roundToInt()
         for (cover in listOf(CoverKind.SANDBAG_WALL, CoverKind.STONE_WALL_HIGH, null)) {
@@ -100,8 +104,10 @@ class GunTest {
         val breaks = listOf<Pair<String, (World) -> Unit>>(
             "a new fight" to { Fighting.attach(it).standDown(it.foes[0]) },
             "his cover breaks" to { it.removeCover(it.cover[0].id) },
+            "his cover breaks and nothing is left of it" to { it.removeCover(it.cover[0].id); fighterOf(it, it.foes[0]).spot = null },
             "he goes far" to { Fighting.attach(it).keepOnly(it, emptySet()) },
             "his hands are busy" to { fighterOf(it, it.foes[0]).busy = true },
+            "his hands are busy at once" to { fighterOf(it, it.foes[0]).busy = true },
         )
         for ((name, happens) in breaks) {
             val world = duel()
@@ -113,7 +119,8 @@ class GunTest {
                 world.play(1)
                 if (foe.stance == Stance.CROUCH && gun.rounds == 0) down++
             }
-            repeat(40) { play() }
+            // In one case right after his last round, and otherwise in the middle of the reload.
+            if (name != "his hands are busy at once") repeat(40) { play() }
             assertEquals(0, gun.rounds)
             happens(world)
             while (gun.rounds == 0) {
@@ -125,7 +132,7 @@ class GunTest {
     }
 
     @Test
-    fun `Combat · his chance is the rule times his skill`() {
+    fun `Combat · enemy hit chance follows skill and difficulty`() {
         for (difficulty in Difficulty.entries) for (kind in FoeKind.entries) for (metres in listOf(3.0, 25.0, 34.8)) {
             val world = duel(cover = null, kind = kind, options = Options(difficulty), metres = metres)
             val foe = world.foes[0]
@@ -141,7 +148,7 @@ class GunTest {
     }
 
     @Test
-    fun `Combat · the first shot waits his reaction time`() {
+    fun `Combat · first shot waits the reaction time`() {
         for (difficulty in Difficulty.entries) for (kind in FoeKind.entries) {
             val world = duel(cover = null, kind = kind, options = Options(difficulty), metres = 20.0)
             val foe = world.foes[0]
@@ -262,6 +269,85 @@ class GunTest {
             }
             assertTrue(rises > 10 && hurt > 5, "$cover: $rises warnings and $hurt hits")
         }
+    }
+
+    @Test
+    fun `Combat · a man whose way back is blocked does not reload upright beside his cover`() {
+        val world = duel(CoverKind.STONE_WALL_HIGH)
+        val foe = world.foes[0]
+        val gun = world.gun(foe)
+        world.playUntil { gun.rounds == 0 }
+        val spot = fighterOf(world, foe).spot!!
+        val middle = Vec2((spot.at.x + spot.peek.x) / 2, spot.at.y)
+        assertTrue(distance(foe.pos, spot.at) > 0.5)
+        world.addCover(CoverKind.ROCK, Shape.Box(middle.x - 0.05, middle.y - 0.4, 0.1, 1.5))
+        var down = 0
+        while (gun.rounds == 0) {
+            check(world.tick < 3000)
+            world.play(1)
+            if (gun.rounds == 0 && foe.stance == Stance.CROUCH) down++
+        }
+        assertTrue(down in 76..80, "$down ticks down")
+    }
+
+    @Test
+    fun `Combat · nobody fires where he does not look`() {
+        for (kind in listOf(FoeKind.MACHINEGUN, FoeKind.BANDOOKCHI)) for (cover in listOf(null, CoverKind.SANDBAG_WALL)) {
+            val world = duel(cover, kind)
+            val foe = world.foes[0]
+            var shots = 0
+            var tells = 0
+            world.play(1500) { events ->
+                val off = abs(turn(foe.heading, headingOf(soldier - foe.pos)))
+                if (events.any { it is Event.Shot }) {
+                    shots++
+                    assertTrue(off < 0.1, "$kind $cover: he fires $off beside his heading")
+                }
+                if (events.any { it is Tell }) {
+                    tells++
+                    assertTrue(off < 0.1, "$kind $cover: he warns before he has turned")
+                }
+                // Something turns him away while he is up, now and then.
+                if (world.tick % 200 == 0L) foe.heading += 1.5
+            }
+            assertTrue(shots > 15 && tells > 5, "$kind $cover: $shots shots and $tells warnings")
+        }
+    }
+
+    @Test
+    fun `Combat · his reaction starts again after two seconds up without sight`() {
+        // In the open he is always up. The brick wall in the corner hides the soldier.
+        for (kind in listOf(FoeKind.BANDOOKCHI, FoeKind.NISHANCHI)) for (away in listOf(20, 57, 63, 120)) {
+            val world = duel(cover = null, kind = kind, metres = 20.0)
+            val foe = world.foes[0]
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(44.0, 9.0, 12.0, 1.0))
+            world.playUntil { world.events.any { it is Event.Shot } }
+            world.play(100)
+            world.playUntil { fighterOf(world, foe).plan?.step == Step.DOWN && Senses.of(world)[foe].seesNow }
+            world.soldier.pos = Vec2(50.0, 5.0)
+            world.playUntil { !Senses.of(world)[foe].seesNow }
+            world.play(away - 1)
+            world.soldier.pos = soldier
+            world.playUntil { Senses.of(world)[foe].seesNow }
+            val back = world.tick
+            world.playUntil { world.events.any { it is Event.Shot } && world.events.none { it is BlindShot } }
+            val waited = (world.tick - back).toInt()
+            val reaction = kind.react * 30
+            if (away > 60) assertTrue(waited >= reaction - 1, "$kind away $away ticks: $waited ticks of $reaction")
+            else assertTrue(fighterOf(world, foe).plan!!.ready < back, "$kind away $away ticks: he waits again")
+        }
+    }
+
+    @Test
+    fun `Combat · a long reload is no reason to wait again`() {
+        val world = duel(kind = FoeKind.MACHINEGUN)
+        val foe = world.foes[0]
+        val gun = world.gun(foe)
+        world.playUntil { gun.rounds == 0 }
+        val ready = fighterOf(world, foe).plan?.ready
+        world.playUntil { gun.rounds > 0 }
+        world.playUntil { world.events.any { it is Event.Shot } }
+        assertEquals(ready, fighterOf(world, foe).plan?.ready)
     }
 
     private companion object {

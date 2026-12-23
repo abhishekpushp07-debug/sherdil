@@ -41,8 +41,8 @@ class SiegeTest {
     private val rules = Rules.BASE.withPressure()
 
     /** Grenadiers north of the soldier, who has a long row of sandbags in front of him. */
-    private fun fight(vararg foes: Vec2) = field().also { world ->
-        for (at in foes) world.man(at.x, at.y, FoeKind.GOLABAAZ).heading = PI
+    private fun fight(vararg foes: Vec2, kind: FoeKind = FoeKind.GOLABAAZ) = field().also { world ->
+        for (at in foes) world.man(at.x, at.y, kind).heading = PI
         world.piece(CoverKind.SANDBAG_WALL, 10.0, 48.8, 90.0, 49.4)
         world.soldier.hp = 1e9
     }
@@ -285,6 +285,26 @@ class SiegeTest {
         raise(world, world.foes[0], Notice.ALERT, Vec2(80.0, 25.0))
         assertEquals(emptyList(), world.duck(300))
         assertTrue(Minds.of(world)[world.foes[0]].state is State.Alert)
+    }
+
+    @Test
+    fun `Flank · an alarmed man with a grenade waits for his throw, and all others search`() {
+        /** How far he walks before six seconds are over, and what he had in mind. */
+        fun walks(kind: FoeKind = FoeKind.GOLABAAZ, used: Int = 0, hold: Boolean = false): Double {
+            val world = fight(Vec2(50.0, 25.0), kind = kind)
+            val man = world.foes[0]
+            world.up(30)
+            raise(world, man, Notice.ALERT, world.soldier.pos)
+            Pressure.of(world).used[man.id] = used
+            Pressure.of(world).hold = hold
+            world.duck(170)
+            assertTrue(Minds.of(world)[man].state is State.Alert, "${Minds.of(world)[man].state}")
+            return distance(man.pos, Vec2(50.0, 25.0))
+        }
+        assertTrue(walks() < 0.2)
+        assertTrue(walks(FoeKind.BANDOOKCHI) > 2.0, "He has no grenade")
+        assertTrue(walks(used = 3) > 2.0, "He has none left")
+        assertTrue(walks(hold = true) > 2.0, "He may not throw")
     }
 
     @Test

@@ -26,7 +26,7 @@ class VisionTest {
                     Zone(Shape.Circle(20.0, 20.0, 2.0), Surface.GROUND, target),
                 ),
             ),
-            from, to,
+            Soldier(0, from, 100.0), Soldier(1, to, 100.0),
         )
         // 4.1 less 1.1 falls a hair short of 3 in binary, yet the map says three metres.
         for ((shooter, target) in listOf(5.0 to 2.0, 5.25 to 2.0, 4.1 to 1.1, 1.0 to -2.0)) {
