@@ -39,6 +39,8 @@ class World(
     /** Change it only through breakCover and addCover, so sight never uses a piece that is gone. */
     val cover: List<Cover> get() = pieces
     private var coverGrid: CoverGrid? = null
+
+    /** Sight and slide() reuse the list this gives, so call neither while looping over it. */
     internal val grid get() = coverGrid ?: CoverGrid(pieces).also { coverGrid = it }
 
     /** The foes the soldier sees this tick, by id, lowest first. */

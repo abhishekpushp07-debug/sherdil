@@ -20,6 +20,9 @@ enum class Sight(val id: String, val limit: Double) {
     IRON("iron", 80.0), REDDOT("reddot", 80.0), X2("x2", 140.0), X4("x4", 220.0), X8("x8", 320.0)
 }
 
+/** How rare a find is, from the plainest to the best. */
+enum class Tier(val id: String) { AAM("aam"), ACHHA("achha"), DURLABH("durlabh"), KHAAS("khaas") }
+
 /** The places on a gun where something can be fitted. */
 enum class Attachment(val id: String) {
     MUZZLE("muzzle"), SIGHT("sight"), MAG("mag"), GRIP("grip"), UNDER("under"), BIPOD("bipod")
