@@ -201,6 +201,30 @@ class LivingTest {
         }
     }
 
+    @Test
+    fun `Living · every man keeps both hands on every gun while he turns, crouches and warns`() {
+        val wrong = ArrayList<String>()
+        for (kind in kinds) for (seed in 1L..40L) for (interrupt in listOf(1, 8, WARNING + 3)) {
+            val world = yard(kind)
+            val body = FoeBody(1, seed)
+            val foe = world.foe(1)!!
+            var worst = 0.0
+            var at = 0
+            repeat(90) { tick ->
+                val since = tick % (interrupt + 9)
+                val began = world.tick + 1 - since
+                // Every man turns and crouches at other moments.
+                foe.heading = PI + 1.6 * sin((tick + seed * 5) / 9.0)
+                foe.stance = if ((tick + seed * 3) / 17 % 2 == 0L) Stance.STAND else Stance.CROUCH
+                world.play(body, if (since < interrupt) warning(began, weapon = kind.weapon) else watch(began, kind.weapon))
+                val off = body.sample(1.0)!!.palms()
+                if (off > worst) { worst = off; at = tick }
+            }
+            if (worst >= 1.0) wrong += "$kind, man $seed, $interrupt: %.1f mm at tick $at".format(worst)
+        }
+        assertTrue(wrong.isEmpty(), "${wrong.size}: " + wrong.take(12).joinToString("; "))
+    }
+
     /** He turns as fast as the rules let him, in both directions, standing and crouching, and warns meanwhile. */
     @Test
     fun `Living · both hands stay on the gun and nothing jumps, whatever interrupts what`() {
