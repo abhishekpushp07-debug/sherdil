@@ -1,6 +1,5 @@
 package app.sherdil.ai.n027
 
-import app.sherdil.ai.squads.fairPoint
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Player
@@ -10,12 +9,14 @@ import app.sherdil.rules.Size
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.lineOfSight
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The planned camera against the rule for a fair entry. It looks over walls that hide a man from the soldier's own eyes. */
@@ -54,7 +55,7 @@ class CameraRun {
         fun sees(metres: Double, look: Double): List<Boolean> {
             val wall = Cover(1, CoverKind.BRICK_WALL, Shape.Box(85.0, 100.0 - metres, 30.0, 1.0), 0.0)
             val world = World(seed = 1, Size(200.0, 200.0), Soldier(0, Vec2(100.0, 100.0), Player.HP), nextId = 9, cover = listOf(wall))
-            assertTrue(fairPoint(world, Vec2(100.0, 60.0)), "His own eyes never see him")
+            assertFalse(lineOfSight(world, Vec2(100.0, 100.0), 1.6, Vec2(100.0, 60.0), 1.6), "The soldier himself never sees him")
             return PlannedCamera.entries.map { it.sees(world, look, Vec2(100.0, 60.0)) }
         }
         // The line falls 2.85 m over 50.1 m. It is 3.5 m high over the near wall and 2.4 m over the far one.
@@ -65,12 +66,21 @@ class CameraRun {
         assertEquals(listOf(true, false), sees(metres = 10.0, look = 40 * PI / 180))
     }
 
-    /** N025 owns the rule. The camera reaches the guide in N028 and N029. */
+    /**
+     * N025 owns the rule. It can only try some places for the camera, so a gap between two walls may still show a man
+     * while the camera turns less than 2 degrees, which moves it 35 cm. Anything wider fails.
+     */
     @Test
     @Ignore("Needs the camera in N025's fairPoint")
     fun `Director · nobody appears where the player could turn the camera to see him`() {
         val maps = gaps + Gap(camp(6).world(1), step = 1.0)
         assertTrue(maps.sumOf { it.fair.size } > 1_000)
-        for (map in maps) for ((camera, seen) in map.seen) assertEquals(emptyList(), seen, "$camera, soldier at ${map.world.soldier.pos}")
+        for (map in maps) for ((camera, seen) in map.seen) {
+            val open = seen.filter { at ->
+                val shows = PlannedCamera.LOOKS.map { camera.sees(map.world, it, at) }
+                shows.indices.any { shows[it] && shows[(it + 1) % shows.size] && shows[(it + 2) % shows.size] }
+            }
+            assertEquals(emptyList(), open, "$camera, soldier at ${map.world.soldier.pos}")
+        }
     }
 }
