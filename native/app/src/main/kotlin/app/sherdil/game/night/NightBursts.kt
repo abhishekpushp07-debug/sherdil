@@ -21,16 +21,16 @@ internal enum class BurstKind { FLASH, TRACER, HIT, MISS, STEP }
 
 /** World metres (east, up, south). The tick and ordinal identify the source event. */
 internal class NightBurst(
-    val kind: BurstKind,
-    val tick: Long,
-    val ordinal: Int,
-    val from: Vec3,
+    var kind: BurstKind,
+    var tick: Long,
+    var ordinal: Int,
+    var from: Vec3,
     to: Vec3 = from,
-    internal val source: Event.Shot? = null,
-    val incoming: Vec3? = null,
-    val material: CoverMaterial? = null,
-    val surface: Surface? = null,
-    val blood: Boolean = false,
+    internal var source: Event.Shot? = null,
+    var incoming: Vec3? = null,
+    var material: CoverMaterial? = null,
+    var surface: Surface? = null,
+    var blood: Boolean = false,
 ) {
     var to = to
         internal set
@@ -45,25 +45,19 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
     var bloodEnabled = true
     var contact: ((Event.Hit) -> Vec3?)? = null
     var boot: ((Event.Step) -> Vec3?)? = null
-    private val active = ArrayList<NightBurst>()
+    private val active = BurstPool()
     val effects: List<NightBurst> get() = active
 
     private var previous: World? = null
     private var completed = -1L
-    private class Round(val shot: Event.Shot, val tracer: NightBurst)
-    private val pending = ArrayList<Round>()
 
     fun finishFrame() {
-        for (i in active.lastIndex downTo 0) {
-            val burst = active[i]
-            burst.age++
-            if (burst.age >= 6) active.removeAt(i)
-        }
+        for (i in active.indices) active[i].age++
+        active.trim()
     }
 
     fun clear() {
-        active.clear()
-        pending.clear()
+        active.reset()
         previous = null
         completed = -1L
     }
@@ -79,11 +73,7 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
         for (i in active.lastIndex downTo 0) {
             val burst = active[i]
             val age = tick - burst.tick
-            if (age >= 6) {
-                active.removeAt(i)
-                continue
-            }
-            burst.age = age.toInt()
+            burst.age = minOf(6L, age).toInt()
             // Only the light on the muzzle follows the pose. The departing
             // bullet and impact retain their original world coordinates.
             if (burst.kind != BurstKind.FLASH) continue
@@ -97,6 +87,7 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
             }
             burst.displayOrigin = if (stillHeld) muzzle(shot.who) else null
         }
+        active.trim()
         world.events.forEachIndexed { ordinal, event ->
             when (event) {
                 is Event.Step -> {
@@ -106,35 +97,30 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
                     val p = boot?.invoke(event) ?: bootContact(body, event, tick)
                     val velocity = body.velocity
                     val behind = Vec3(p.x - velocity.x, p.y, p.z - velocity.y)
-                    active += NightBurst(BurstKind.STEP, tick, ordinal, p, incoming = behind, surface = event.surface)
+                    active.emit(BurstKind.STEP, tick, ordinal, p, incoming = behind, surface = event.surface)
                 }
                 is Event.Shot -> {
                     val source = visibleBody(world, event.who) ?: return@forEachIndexed
                     val target = visibleBody(world, event.target)
                     val start = muzzle(event.who) ?: estimateMuzzle(event, source, target != null)
                     val aim = target?.let { bodyPoint(event.to, it) }
-                    val light = NightBurst(BurstKind.FLASH, tick, ordinal, start, aim ?: start, event)
-                    active += light
-                    if (aim != null) {
-                        // The rules record a fitted suppressor on the shot itself. Keep the
-                        // ray for impact placement even when there is no luminous trace.
-                        val ray = if (!event.flash) light else
-                            NightBurst(BurstKind.TRACER, tick, ordinal, start, aim, event).also { active += it }
-                        pending += Round(event, ray)
+                    active.emit(BurstKind.FLASH, tick, ordinal, start, aim ?: start, event)
+                    if (aim != null && event.flash) {
+                        active.emit(BurstKind.TRACER, tick, ordinal, start, aim, event)
                     }
                 }
                 is Event.Hit -> {
                     val target = visibleBody(world, event.target) ?: return@forEachIndexed
                     val end = contact?.invoke(event) ?: bodyPoint(event.at, target, event.head)
-                    val tracer = takeRound(event.who, event.weapon, event.target)
+                    val tracer = round(world, ordinal, event.who, event.weapon, event.target)
                     tracer?.to = end
                     val enemy = target !== world.soldier && world.foe(event.target)?.surrendered == false
-                    active += NightBurst(BurstKind.HIT, tick, ordinal, end, incoming = tracer?.from,
+                    active.emit(BurstKind.HIT, tick, ordinal, end, incoming = tracer?.from,
                         blood = bloodEnabled && enemy)
                 }
                 is Event.Miss -> {
                     val target = visibleBody(world, event.target) ?: return@forEachIndexed
-                    val tracer = takeRound(event.who, event.weapon, event.target)
+                    val tracer = round(world, ordinal, event.who, event.weapon, event.target)
                     // A blind round may land beside the player, or far away at an old position.
                     if (tracer == null && visibleBody(world, event.who) == null &&
                         (target !== world.soldier || distance(target.pos, event.at) > 2.0)
@@ -145,19 +131,37 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
                     val surface = if (contact != null && material == null) world.terrain.surface(event.at) else null
                     val end = missPoint(event.at, tracer, material != null)
                     tracer?.to = end
-                    active += NightBurst(BurstKind.MISS, tick, ordinal, end, incoming = tracer?.from,
+                    active.emit(BurstKind.MISS, tick, ordinal, end, incoming = tracer?.from,
                         material = material, surface = surface)
                 }
                 else -> Unit
             }
         }
-        pending.clear()
     }
 
-    /** Multiple rounds can share a tick, a shooter and even a target. Match each result once in order. */
-    private fun takeRound(who: Long?, weapon: Weapon?, target: Long): NightBurst? {
-        val i = pending.indexOfFirst { it.shot.who == who && it.shot.weapon == weapon && it.shot.target == target }
-        return if (i < 0) null else pending.removeAt(i).tracer
+    /** Count unmatched shots for this exact pair, then walk back from the newest ray.
+     * This preserves FIFO across interleaved shots, even if an extreme volley already
+     * evicted the oldest ray. A suppressed flash carries the ray without drawing a line. */
+    private fun round(world: World, ordinal: Int, who: Long?, weapon: Weapon?, target: Long): NightBurst? {
+        if (who == null || weapon == null) return null
+        var open = 0
+        for (i in 0 until ordinal) {
+            when (val e = world.events[i]) {
+                is Event.Shot -> if (e.who == who && e.weapon == weapon && e.target == target) open++
+                is Event.Miss -> if (open > 0 && e.who == who && e.weapon == weapon && e.target == target) open--
+                is Event.Hit -> if (open > 0 && e.who == who && e.weapon == weapon && e.target == target) open--
+                else -> Unit
+            }
+        }
+        if (open == 0) return null
+        for (i in active.lastIndex downTo 0) {
+            val burst = active[i]
+            if (burst.tick != completed - 1) break
+            val shot = burst.source ?: continue
+            if (shot.flash && burst.kind != BurstKind.TRACER) continue
+            if (shot.who == who && shot.weapon == weapon && shot.target == target && --open == 0) return burst
+        }
+        return null
     }
 
     private fun visibleBody(world: World, id: Long): Body? {
