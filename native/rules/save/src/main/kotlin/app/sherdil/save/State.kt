@@ -34,6 +34,7 @@ import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Stack
 import app.sherdil.rules.StanceChange
+import app.sherdil.rules.Way
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.moment
@@ -111,7 +112,8 @@ private fun SaveReader.part(codecs: Map<String, PartCodec<*>>): Pair<String, Par
     }
 }
 
-private fun SaveWriter.input(input: Input) {
+/** All controls of one tick, also for other kinds of files. A new field of Input is a new format for each of them. */
+fun SaveWriter.input(input: Input) {
     double(input.mx)
     double(input.my)
     flag(input.sprint)
@@ -134,7 +136,7 @@ private fun SaveWriter.input(input: Input) {
     }
 }
 
-private fun SaveReader.input() = Input(
+fun SaveReader.input() = Input(
     mx = double(),
     my = double(),
     sprint = flag(),
@@ -253,7 +255,10 @@ private fun SaveWriter.action(action: Action) {
             choice(action.then)
         }
         is Action.Recover -> text("recover")
-        is Action.Climb -> text("climb")
+        is Action.Climb -> {
+            text("climb")
+            optional(action.way) { way(it) }
+        }
     }
     int(action.ticksLeft)
 }
@@ -263,9 +268,19 @@ private fun SaveReader.action(): Action = when (val kind = text()) {
     "reload" -> Action.Reload(gun = long(), stage = choice(ReloadStage.entries), ticksLeft = int())
     "roll" -> Action.Roll(heading = double(), then = choice(Stance.entries), ticksLeft = int())
     "recover" -> Action.Recover(ticksLeft = int())
-    "climb" -> Action.Climb(ticksLeft = int())
+    "climb" -> Action.Climb(way = optional { way() }, ticksLeft = int())
     else -> throw IllegalArgumentException("No action is called $kind")
 }
+
+private fun SaveWriter.way(way: Way) {
+    long(way.piece)
+    point(way.from)
+    point(way.to)
+    choice(way.then)
+    flag(way.back)
+}
+
+private fun SaveReader.way() = Way(piece = long(), from = point(), to = point(), then = choice(Stance.entries), back = flag())
 
 private fun SaveWriter.shelter(shelter: Shelter) {
     long(shelter.cover)

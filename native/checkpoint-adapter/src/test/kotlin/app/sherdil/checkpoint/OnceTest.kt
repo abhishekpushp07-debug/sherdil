@@ -38,14 +38,14 @@ class OnceTest {
 
     @Test
     fun `Once · a step that he finishes again from the same checkpoint pays only the first time`() {
-        val profiles = ProfileStore(DiskFiles(folder))
+        val profiles = ProfileStore(disk(folder))
         profiles.begin(attempt = 5)
         val checkpoint = SmallNight.start().also { it.place(SmallNight.SPOT) }
 
         val paid = List(3) {
             val world = savedAndOpened(SmallNight.scenario, checkpoint)
             val done = world.place(SmallNight.OTHER_SPOT).filterIsInstance<NightEvent.StepDone>().single()
-            ProfileStore(DiskFiles(folder)).claim(Claim(attempt = 5, done.step)).size
+            ProfileStore(disk(folder)).claim(Claim(attempt = 5, done.step)).size
         }
         assertEquals(listOf(1, 0, 0), paid)
     }

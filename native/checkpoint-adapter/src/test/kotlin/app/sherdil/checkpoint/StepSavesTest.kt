@@ -22,7 +22,7 @@ class StepSavesTest {
 
     /** Plays 40 ticks with a new step on ticks 11 and 21, and answers with the ticks that were saved. The hero may die on one of them. */
     private fun play(mode: Mode, difficulty: Difficulty, dies: Int? = null): List<Long> {
-        val store = CheckpointStore(DiskFiles(folder), RECORDS)
+        val store = CheckpointStore(disk(folder), RECORDS)
         val world = range().world(seed = 7, Options(difficulty))
         val saves = StepSaves(RECORDS, mode, attempt = 5, step = 1)
         return (1..40).mapNotNull { tick ->
@@ -37,7 +37,7 @@ class StepSavesTest {
     @Test
     fun `Steps · a Jawan campaign saves once at each new step and on no other tick`() {
         assertEquals(listOf(11L, 21L), play(Mode.CAMPAIGN, Difficulty.JAWAN))
-        val header = assertIs<Found.Game>(CheckpointStore(DiskFiles(folder), RECORDS).open()).header
+        val header = assertIs<Found.Game>(CheckpointStore(disk(folder), RECORDS).open()).header
         assertEquals(5, header.attempt)
         assertEquals(3, header.step)
     }

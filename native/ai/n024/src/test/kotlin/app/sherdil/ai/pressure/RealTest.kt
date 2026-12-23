@@ -105,6 +105,8 @@ class RealTest {
             var hits = 0
             while (world.tick < 960 && world.status == Status.PLAYING) {
                 rules.step(world, ducks(world))
+                val inFront = world.events.filterIsInstance<Event.Shot>().filter { it.who != world.soldier.id && inFrontArc(world.soldier.pos, world.soldier.heading, it.from) }
+                assertEquals(emptyList(), inFront, "Seed $seed: nobody fires from the front")
                 if (world.tick > 60) hits += world.events.count { it is Event.Hit && it.target == world.soldier.id && it.cause == Cause.BULLET }
             }
             assertTrue(hits > 0, "Seed $seed")
