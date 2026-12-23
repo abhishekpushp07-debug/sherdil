@@ -85,6 +85,12 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
     var combatTicks = 0
         internal set
 
+    /** The call for help that is on the air. */
+    internal var call: Call? = null
+
+    /** It has called, and does not call again. */
+    internal var called = false
+
     /** Whether any of its men was above his routine a tick ago. */
     private var alarmed = false
 
@@ -111,6 +117,8 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
         it.lastKnown = lastKnown
         it.combatTicks = combatTicks
         it.alarmed = alarmed
+        it.call = call
+        it.called = called
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -120,6 +128,8 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
         addOptional(lastKnown) { it.digest(this) }
         add(combatTicks)
         add(alarmed)
+        addOptional(call) { it.digest(this) }
+        add(called)
     }
 }
 
@@ -219,5 +229,10 @@ fun Rules.withSquads(): Rules = withPressure()
         squads.enlist(world)
         squads.giveJobs(world)
         squads.splitLines(world)
+        squads.kneel(world)
     }
-    .with(Stage.DAMAGE) { world -> Squads.of(world).talk(world) }
+    .with(Stage.DAMAGE) { world ->
+        val squads = Squads.of(world)
+        squads.talk(world)
+        squads.callForHelp(world)
+    }

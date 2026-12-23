@@ -2,34 +2,23 @@ package app.sherdil.ai.squads
 
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
-import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.senses.raise
-import app.sherdil.rules.Cause
-import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
-import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
-import app.sherdil.rules.Scenario
-import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
-import app.sherdil.rules.Shape
-import app.sherdil.rules.Size
 import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
-import app.sherdil.rules.Weapon
-import app.sherdil.rules.World
-import app.sherdil.rules.applyHit
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
-import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
+import app.sherdil.rules.headingOf
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,30 +28,10 @@ import kotlin.test.assertTrue
 
 /** The real rules, senses, minds and squads. The tests place men on a map. One also puts a vague sound in a man's ears. */
 class ChainTest {
-    // Drop withMinds() here on the day withPressure() brings it, or every man thinks twice.
-    private val rules = Rules.BASE.withMinds().withSquads()
-
-    /** A high wall hides the soldier from everyone east of x = 60. The men face north. */
-    private fun walled(id: String, vararg men: ScenarioFoe) = Scenario(
-        id, Size(200.0, 200.0), soldier = Vec2(50.0, 40.0),
-        cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(56.0, 50.0, 140.0, 1.0))), foes = men.toList(),
-    )
-
     /** Man 1 sees the soldier 20 m before him. The others cannot. */
     private fun ambush(first: FoeKind = FoeKind.BANDOOKCHI) = walled(
         "ambush", man(1, 50.0, 60.0, first), man(2, 74.0, 60.0), man(3, 76.0, 60.0), man(4, 150.0, 60.0, FoeKind.RADIOWALA), man(5, 72.0, 62.0),
     ).world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3)), PlannedSquad(2, listOf(4)), PlannedSquad(3, listOf(5)))))
-
-    private fun World.state(foe: Long) = mindOf(this, foe(foe)!!).state
-
-    /** Plays until the first event of this kind, and answers with it. */
-    private inline fun <reified T : Event> until(world: World, crossinline wanted: (T) -> Boolean = { true }): T {
-        repeat(300) {
-            rules.step(world, Input(holdFire = true))
-            world.events.filterIsInstance<T>().firstOrNull { wanted(it) }?.let { return it }
-        }
-        error("No ${T::class.simpleName} in 10 s")
-    }
 
     @Test
     fun `Squad · a real sighting reaches the mate in earshot`() {
@@ -76,7 +45,7 @@ class ChainTest {
         repeat(90) {
             assertEquals(listOf(shout.contact, shout.contact, null), listOf(seer, near, away).map { it.contact }, "Tick ${world.tick}")
             assertEquals(shout.contact, Squads.of(world).all.first().lastKnown)
-            rules.step(world, Input(holdFire = true))
+            real.step(world, Input(holdFire = true))
             // One tick later he thinks of the place he was told.
             assertEquals(shout.contact.place, assertIs<State.Alert>(world.state(2), "Tick ${world.tick}").lastKnown)
             assertEquals(State.Routine, world.state(3))
@@ -93,13 +62,13 @@ class ChainTest {
         val listener = world.foe(4)!!
         Senses.of(world)[listener].heard = Heard(Vec2(170.0, 60.0), world.tick, radius = 20.0, blur = 15.0)
         raise(world, listener, Notice.SUSPICIOUS, Vec2(170.0, 60.0))
-        rules.step(world, Input(holdFire = true))
+        real.step(world, Input(holdFire = true))
         assertIs<State.Suspicious>(world.state(4))
 
         until<Told>(world) { it.receiver == 4L }
         val receiver = Squads.of(world).all.elementAt(1)
         repeat(90) {
-            rules.step(world, Input(holdFire = true))
+            real.step(world, Input(holdFire = true))
             assertEquals(listOf(report, report), listOf(receiver.members.single().contact, receiver.lastKnown), "Tick ${world.tick}")
             assertEquals(report.place, assertIs<State.Alert>(world.state(4)).lastKnown)
         }
@@ -109,7 +78,7 @@ class ChainTest {
     fun `Squad · a man who only heard the shot shouts once`() {
         // The shot carries 60 m, so only man 1 hears it. The wall hides the soldier from both.
         val world = walled("shot", man(1, 100.0, 62.0), man(2, 124.0, 62.0)).world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2)))))
-        val shot = rules.with(Stage.FIRE) { if (it.tick == 9L) it.events += Event.Noise(it.soldier.id, it.soldier.pos, radius = 60.0) }
+        val shot = real.with(Stage.FIRE) { if (it.tick == 9L) it.events += Event.Noise(it.soldier.id, it.soldier.pos, radius = 60.0) }
         val shouts = mutableListOf<Shout>()
         repeat(70) {
             shot.step(world, Input(holdFire = true))
@@ -128,7 +97,7 @@ class ChainTest {
             val world = walled("voice", man(1, 50.0, 60.0), mate).world(1, SquadPlan(squads.mapIndexed { index, men -> PlannedSquad(index + 1L, men) }))
             val shout = until<Shout>(world)
             assertEquals(1, shout.who)
-            repeat(60) { rules.step(world, Input(holdFire = true)) }
+            repeat(60) { real.step(world, Input(holdFire = true)) }
             assertNull(Senses.of(world)[2L].lastSeenTick, "He saw the soldier himself")
             return world.state(2) to shout.contact.place
         }
@@ -138,26 +107,11 @@ class ChainTest {
         assertEquals(State.Routine, believes(man(2, 74.0, 60.0), listOf(1), listOf(2)).first, "Another squad")
     }
 
-    /** Everything that happens in so many ticks, with the tick. */
-    private fun play(world: World, ticks: Int, rules: Rules = this.rules, input: Input = Input(holdFire = true)) = buildList {
-        repeat(ticks) {
-            val tick = world.tick
-            rules.step(world, input)
-            world.events.mapTo(this) { tick to it }
-        }
-    }
-
-    private inline fun <reified T : Event> List<Pair<Long, Event>>.only() = mapNotNull { (tick, event) -> if (event is T) tick to event else null }
-
-    private fun hurt(foe: Long, damage: Double, tick: Long) = rules.with(Stage.FIRE) {
-        if (it.tick == tick) applyHit(it, Hit(foe, damage, Cause.BULLET, it.soldier.pos, by = 0, Weapon.INSAS))
-    }
-
     @Test
     fun `Squad · an old report does not replace a newer sound`() {
         val world = ambush(first = FoeKind.RADIOWALA)
         val second = Vec2(150.0, 20.0)
-        val shots = rules.with(Stage.FIRE) {
+        val shots = real.with(Stage.FIRE) {
             if (it.tick == 5L) it.events += Event.Noise(it.soldier.id, Vec2(140.0, 20.0), radius = 60.0)
             if (it.tick == 60L) it.events += Event.Noise(it.soldier.id, second, radius = 60.0)
         }
@@ -197,7 +151,7 @@ class ChainTest {
         for (run in listOf(world, copy)) {
             run.foe(1)!!.hp = 0.0
             repeat(300) {
-                rules.step(run, Input(holdFire = true))
+                real.step(run, Input(holdFire = true))
                 assertEquals(told.contact, Squads.of(run)[run.foe(4)!!]?.members?.single()?.contact, "Tick ${run.tick}")
             }
         }
@@ -220,7 +174,7 @@ class ChainTest {
     fun `Squad · a hit delays the radio report and a death stops it`() {
         fun arrival(rules: Rules) = play(ambush(first = FoeKind.RADIOWALA), 300, rules).only<Told>().filter { it.second.receiver == 4L }.map { it.first }
         // He sees the soldier at tick 18 and needs two seconds.
-        assertEquals(listOf(78L), arrival(rules))
+        assertEquals(listOf(78L), arrival(real))
         assertEquals(listOf(100L), arrival(hurt(1, damage = 5.0, tick = 40)))
         assertEquals(emptyList(), arrival(hurt(1, damage = 1_000.0, tick = 40)))
         assertEquals(emptyList(), arrival(hurt(1, damage = 1_000.0, tick = 78)))
@@ -249,7 +203,7 @@ class ChainTest {
         var lost = 0
         var shouts = 0
         fun step() {
-            rules.step(world, Input(holdFire = true))
+            real.step(world, Input(holdFire = true))
             shouts += world.events.count { it is Shout }
             if (squad.state != moods.last()) moods += squad.state
             if (squad.state == Mood.ENGAGED) engaged++
