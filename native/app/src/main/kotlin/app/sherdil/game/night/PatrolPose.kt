@@ -30,6 +30,7 @@ import kotlin.math.sign
 /** An occupant owns its pose history. Never carry it across a checkpoint restore. */
 internal class PatrolPose(private val id: Long, private val player: Boolean) {
     private val walker = Walker(id)
+    private val warning = if (player) null else GuardTell()
     private val lowStance = if (player) LowStancePose() else null
     private val recent = if (player) Recent(id) else null
     private val dressing = if (player) DressingMotion() else null
@@ -79,6 +80,7 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         magazineDelta = null
         mechanism = null
         walker.observe(onSnow(world))
+        warning?.observe(world, id)
         recent?.observe(world)
         lowStance?.observe(world)
         if (player && world.tick != liftTick) {
@@ -313,8 +315,9 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
             return pack(pose, place, null)
         }
         val weapon = foe.kind.weapon
+        val tell = checkNotNull(warning)
         val raised = when {
-            foe.aiming -> 1.0
+            foe.aiming -> .5 + .5 * tell.ready
             Minds.of(world)[foe].pose == GuardPose.AIM -> .5
             else -> 0.0
         }
@@ -324,15 +327,17 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
             foe.aiming -> {
                 val man = world.soldier
                 val rise = snowHeight(man.pos.y) + man.eyes - snowHeight(foe.pos.y) - foe.eyes
-                Math.toDegrees(atan2(rise, distance(foe.pos, man.pos)))
+                val target = Math.toDegrees(atan2(rise, distance(foe.pos, man.pos)))
+                mix(if (weapon == Weapon.PISTOL) -12.0 else .0, target, tell.ready)
             }
             weapon == Weapon.PISTOL -> -24.0 * (1.0 - raised)
             else -> 0.0
         }
         val bearing = Math.toDegrees(Math.IEEEremainder(foe.heading - place.heading, 2 * Math.PI)) - pose.hips
         val held = hold(weapon, pose, if (foe.stance == Stance.STAND) 0.0 else 1.0, pitch, bearing, raised)
+        val braced = tell.brace(held.pose)
         val hit = reaction
-        val live = if (hit == null) held.pose else hit.recoil(held.pose, (world.tick - hit.tick).toInt())
+        val live = if (hit == null) braced else hit.recoil(braced, (world.tick - hit.tick).toInt())
         val gun = if (live === held.pose) held.gun else
             live.frame(Bone.CHEST) * held.pose.frame(Bone.CHEST).inverse() * held.gun
         sentry = GuardSample(live, place, place.frame * gun)
