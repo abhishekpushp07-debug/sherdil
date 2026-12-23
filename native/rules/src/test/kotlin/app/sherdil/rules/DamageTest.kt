@@ -711,8 +711,8 @@ class DamageTest {
         assertEquals(held, hold(Vec2(10.0, 3.0)), "Two metres behind the foe")
         assertEquals(held, hold(Vec2(10.0, 1.0)), "One metre past where the line ends")
         assertEquals(free, hold(Vec2(10.0, 0.9)))
-        assertEquals(held, hold(Vec2(10.0, 16.0)), "Close behind the soldier")
-        assertEquals(free, hold(Vec2(10.0, 16.1)))
+        assertEquals(free, hold(Vec2(10.0, 15.9)), "Behind the soldier, however close")
+        assertEquals(held, hold(Vec2(10.0, 14.1)), "As close, but in front of him")
         assertEquals(held, hold(Vec2(3.0, 3.0), Vec2(10.5, 10.0)), "One of two is enough")
 
         // On this slope one metre comes out as 1.0000000000000002, and must still count as one.
