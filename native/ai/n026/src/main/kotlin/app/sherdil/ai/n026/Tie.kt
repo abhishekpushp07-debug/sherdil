@@ -39,7 +39,7 @@ internal fun Morale.tie(world: World) {
         tying = null
         return
     }
-    val ticks = 1 + (tying?.takeIf { it.who == man.id }?.ticks ?: 0)
+    val ticks = 1 + (tying?.takeIf { it.who == man.id && world.lastControls.tie }?.ticks ?: 0)
     if (ticks < TIE_TICKS) {
         tying = Tying(man.id, ticks)
         return
