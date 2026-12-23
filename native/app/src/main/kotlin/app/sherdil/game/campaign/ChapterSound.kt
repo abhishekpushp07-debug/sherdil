@@ -5,6 +5,7 @@ import app.sherdil.game.night.CombatCues
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.hypot
 import kotlin.math.sin
 
 /** One sound source per operation. The simulation publishes snapshots and the audio worker owns sampling. */
@@ -19,13 +20,18 @@ internal class ChapterSound(private val operation: Int) {
     private val playheads = IntArray(clips.size) { -1 }
     private val directLeft = FloatArray(clips.size) { clips[it].left }
     private val directRight = FloatArray(clips.size) { clips[it].right }
+    private val reflectedLeft = FloatArray(clips.size)
+    private val reflectedRight = FloatArray(clips.size)
     private var pendingCues = 0
-    private var pendingSniperPan = 0f
+    private val pendingPan = FloatArray(clips.size)
+    private val pendingGain = FloatArray(clips.size)
     private var desiredRisk = 0f
     private var wantsBed = true
     private var previousStep = -1
     private var previousReport: Baaz.Report? = null
     private var lastLedgeTick = -1
+    private var lastBridgeTick = -1
+    private var grenadeWasImpacting = false
     private var previousRounds = 0
     private var warned = false
 
@@ -43,7 +49,7 @@ internal class ChapterSound(private val operation: Int) {
     private var tension = 0f
     private var bedGain = 0f
 
-    /** The audio pump owns playheads. Do not replay a sniper report after a phone call. */
+    /** The audio pump owns playheads. Discard queued attacks and tails when focus changes. */
     @Synchronized fun enable(active: Boolean) {
         pendingCues = 0
         if (!active) playheads.fill(-1)
@@ -62,18 +68,36 @@ internal class ChapterSound(private val operation: Int) {
             if (operation == 2 && phase == 3) enqueue(BELL)
             if (operation == 3 && phase == 1) enqueue(CLIFF)
         }
-        if (chapter is Rasad && chapter.ledgeShot && chapter.slideTick != lastLedgeTick) {
-            lastLedgeTick = chapter.slideTick
-            enqueue(LEDGE)
+        if (chapter is Rasad) {
+            if (chapter.ledgeShot && chapter.slideTick != lastLedgeTick) {
+                lastLedgeTick = chapter.slideTick
+                enqueue(LEDGE)
+            }
+            if (chapter.grenadeImpact && !grenadeWasImpacting) {
+                val dx = chapter.grenadeX - chapter.x
+                val dy = chapter.grenadeY - chapter.y
+                val gain = (1.0 / (1.0 + .048 * hypot(dx, dy))).coerceAtLeast(.35).toFloat()
+                enqueue(GRENADE, pan(dx, dy), gain)
+            }
+            grenadeWasImpacting = chapter.grenadeImpact
         }
         if (operation == 4 && chapter is Baaz) {
             val report = chapter.lastReport
             if (report != null && report !== previousReport) {
-                val east = report.sourceEast - report.listenerEast
-                val width = 8.0 + .055 * abs(report.sourceNorth - report.listenerNorth)
-                pendingSniperPan = (east / width).coerceIn(-.44, .44).toFloat()
+                enqueue(SNIPER, pan(report.sourceEast - report.listenerEast, report.sourceNorth - report.listenerNorth))
                 previousReport = report
-                enqueue(SNIPER)
+            }
+            if (chapter.bridgeTick > lastBridgeTick) {
+                if (chapter.lampHit || chapter.ropeHit) {
+                    enqueue(BRIDGE_SHOT, pan(chapter.aimEast - chapter.x, chapter.aimNorth - chapter.y))
+                }
+                when {
+                    chapter.lampHit -> enqueue(GLASS, pan(LAMP_EAST - chapter.x, LAMP_NORTH - chapter.y))
+                    chapter.ropeHit -> enqueue(ROPE, pan(ROPE_EAST - chapter.x, ROPE_NORTH - chapter.y))
+                    chapter.bridgeTick == ROPE_TICK + CLATTER_DELAY ->
+                        enqueue(CLATTER, pan(-chapter.x, ROPE_NORTH - chapter.y))
+                }
+                lastBridgeTick = chapter.bridgeTick
             }
         }
         if (risk >= .48f && !warned) {
@@ -98,10 +122,13 @@ internal class ChapterSound(private val operation: Int) {
             for (index in playheads.indices) {
                 if (pendingCues and (1 shl index) == 0) continue
                 playheads[index] = 0
-                if (index == SNIPER) {
-                    directLeft[index] = clips[index].left * (1f - pendingSniperPan)
-                    directRight[index] = clips[index].right * (1f + pendingSniperPan)
-                }
+                val clip = clips[index]
+                val pan = pendingPan[index]
+                val gain = pendingGain[index]
+                directLeft[index] = clip.left * gain * (1f - pan)
+                directRight[index] = clip.right * gain * (1f + pan)
+                reflectedLeft[index] = clip.reflection * gain * (1f - .55f * pan)
+                reflectedRight[index] = clip.reflection * gain * (1.21f + .55f * pan)
             }
             pendingCues = 0
         }
@@ -138,8 +165,8 @@ internal class ChapterSound(private val operation: Int) {
                 val tail = position - clip.delay
                 if (tail in samples.indices) {
                     val reply = samples[tail]
-                    left += reply * clip.reflection
-                    right += reply * clip.reflection * 1.21f
+                    left += reply * reflectedLeft[index]
+                    right += reply * reflectedRight[index]
                 }
                 playheads[index] = if (position + 1 == samples.size + clip.delay) -1 else position + 1
             }
@@ -149,9 +176,13 @@ internal class ChapterSound(private val operation: Int) {
         }
     }
 
-    private fun enqueue(index: Int) {
+    private fun enqueue(index: Int, pan: Float = 0f, gain: Float = 1f) {
+        pendingPan[index] = pan
+        pendingGain[index] = gain
         pendingCues = pendingCues or (1 shl index)
     }
+
+    private fun pan(east: Double, north: Double) = (east / (8.0 + .055 * abs(north))).coerceIn(-.44, .44).toFloat()
 
     private fun pcm(value: Float) = (value.coerceIn(-.82f, .82f) * 32767f).toInt().toShort()
 
@@ -181,6 +212,12 @@ private const val CRISIS = 3
 private const val BELT = 4
 private const val RIFLE = 5
 private const val LEDGE = 6
+private const val BRIDGE_SHOT = 7
+private const val GLASS = 8
+private const val ROPE = 9
+private const val CLATTER = 10
+private const val GRENADE = 11
+private const val CLATTER_DELAY = 19
 private const val RATE = ChapterSound.RATE
 private val waveTable = FloatArray(2048) { sin(2 * PI * it / 2048).toFloat() }
 private fun wave(phase: Int) = waveTable[phase ushr 21]
@@ -191,15 +228,118 @@ private class ChapterClip(
 )
 
 private object ChapterClips {
+    private val marksman = CombatCues.synthesize(CombatCue.SNIPER)
     val cues = arrayOf(
         ChapterClip(bell(), .78f, .55f, 2219, .16f),
         ChapterClip(cliff(), .62f, .80f, 1240, .19f),
-        ChapterClip(CombatCues.synthesize(CombatCue.SNIPER), .38f, .38f, 2560, .13f),
+        ChapterClip(marksman, .38f, .38f, 2560, .13f),
         ChapterClip(crisis(), .48f, .54f, 372, .10f),
         ChapterClip(CombatCues.synthesize(CombatCue.LMG), .37f, .36f, 1883, .12f),
         ChapterClip(CombatCues.synthesize(CombatCue.DMR), .42f, .38f, 2320, .14f),
         ChapterClip(CombatCues.synthesize(CombatCue.AK), .23f, .43f, 2176, .15f),
+        ChapterClip(marksman, .31f, .31f, 2261, .11f),
+        ChapterClip(glass(), .60f, .60f, 933, .08f),
+        ChapterClip(rope(), .67f, .67f, 1586, .11f),
+        ChapterClip(timber(), .58f, .58f, 1402, .14f),
+        ChapterClip(grenade(), .62f, .62f, 2431, .14f),
     )
+
+    private fun glass(): FloatArray {
+        val samples = FloatArray(RATE / 4)
+        val noise = SoundNoise(0x518dc)
+        val fragments = intArrayOf(0, 740, 2310, 5280, 6600)
+        val pitch = doubleArrayOf(2760.0, 3940.0, 2160.0, 5110.0, 3270.0)
+        for (index in fragments.indices) {
+            var phase = 0
+            var mellow = 0f
+            val step = phaseStep(pitch[index])
+            val level = .38f / (1f + .37f * index)
+            for (frame in fragments[index] until minOf(fragments[index] + 3900, samples.size)) {
+                val age = frame - fragments[index]
+                val fresh = noise.next()
+                mellow += (fresh - mellow) * .19f
+                val decay = 1f - age / 3900f
+                val edge = maxOf(0f, 1f - age / 420f) * (fresh - mellow)
+                val ring = .65f * wave(phase) + .21f * wave(phase * 2)
+                samples[frame] += level * decay * decay * minOf(1f, age / 55f) * (.72f * edge + ring)
+                phase += step
+            }
+        }
+        return samples
+    }
+
+    private fun rope(): FloatArray {
+        val samples = FloatArray(RATE * 54 / 100)
+        val noise = SoundNoise(0x50a7e)
+        var coarse = 0f
+        var pressure = 0f
+        var creak = 0
+        var bend = 0
+        val swingStep = phaseStep(4.2)
+        for (frame in samples.indices) {
+            val fresh = noise.next()
+            coarse += (fresh - coarse) * .28f
+            pressure += (coarse - pressure) * .013f
+            val t = frame.toFloat() / samples.size
+            val decay = 1f - t
+            val fracture = maxOf(0f, 1f - frame / 2400f) * (coarse - pressure)
+            val swing = .64f + .36f * wave(bend)
+            val groan = (wave(creak) * .23f + wave(creak * 3) * .052f) * swing
+            val rise = minOf(1f, frame / 1400f)
+            samples[frame] = minOf(1f, frame / 68f) * (fracture * .88f +
+                decay * rise * (groan + pressure * .66f))
+            creak += phaseStep(252.0 - 112 * t + 21 * wave(bend))
+            bend += swingStep
+        }
+        return samples
+    }
+
+    private fun timber(): FloatArray {
+        val samples = FloatArray(RATE * 34 / 100)
+        val noise = SoundNoise(0x4a7c3)
+        val contacts = intArrayOf(0, 1920, 4490, 7760)
+        for (index in contacts.indices) {
+            var phase = 0
+            var bark = 0f
+            val step = phaseStep(173.0 + 35.0 * index)
+            for (frame in contacts[index] until minOf(contacts[index] + 6300, samples.size)) {
+                val age = frame - contacts[index]
+                bark += (noise.next() - bark) * .18f
+                val decay = 1f - age / 6300f
+                val knock = maxOf(0f, 1f - age / 910f) * bark * .97f
+                val ring = .30f * wave(phase) + .14f * wave(phase * 3)
+                samples[frame] += (knock + ring) * decay * decay * minOf(1f, age / 105f) / (1f + .51f * index)
+                phase += step
+            }
+        }
+        return samples
+    }
+
+    private fun grenade(): FloatArray {
+        val samples = FloatArray(RATE * 73 / 100)
+        val noise = SoundNoise(0x1ed6fc)
+        var crack = 0f
+        var dust = 0f
+        var pitch = 0
+        for (frame in samples.indices) {
+            val fresh = noise.next()
+            crack += (fresh - crack) * .34f
+            dust += (crack - dust) * .024f
+            val t = frame.toFloat() / samples.size
+            val tail = (1f - t) * (1f - t)
+            val attack = minOf(1f, frame / 60f) * maxOf(0f, 1f - frame / 3300f)
+            val chest = .32f * wave(pitch) + .12f * wave(pitch * 2)
+            samples[frame] = attack * (.71f * (crack - dust) + .53f * chest) +
+                minOf(1f, frame / 280f) * tail * (1.65f * dust + chest * .63f)
+            pitch += phaseStep(111.0 - 40 * t)
+        }
+        val peak = samples.maxOf { abs(it) }
+        if (peak > .70f) {
+            val scale = .70f / peak
+            for (index in samples.indices) samples[index] *= scale
+        }
+        return samples
+    }
 
     private fun bell(): FloatArray {
         val length = RATE * 11 / 5
