@@ -159,9 +159,10 @@ internal class Behind : Floor() {
 
     override fun sample(fraction: Double) = solve(blend(before, last, now, fraction))
 
-    /** Somebody else moves him from now on. When he comes back here, he comes as from the walker. */
-    fun release() {
+    /** Somebody else moves him in this tick, and leaves him standing or crouched. From there he goes on down behind his cover. */
+    fun release(body: Body) {
         owns = false
+        low.leftAt(body)
     }
 
     private fun take(from: Handover, body: Body) {

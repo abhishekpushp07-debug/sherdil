@@ -69,10 +69,15 @@ internal class Lowering {
     }
 
     /** He is somewhere new, so nothing leads up to how he stands. */
-    fun restart(body: Body) {
+    fun restart(body: Body) = rest(body, restOf(body))
+
+    /** Somebody else has moved him and leaves him simply in his stance, not yet behind cover. */
+    fun leftAt(body: Body) = rest(body, low(body.stance))
+
+    private fun rest(body: Body, there: Double) {
         known = true
         place = body.pos
-        at = restOf(body)
+        at = there
         goal = at
         speed = 0.0
         left = 0
