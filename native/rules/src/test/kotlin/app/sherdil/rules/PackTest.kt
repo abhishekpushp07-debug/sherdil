@@ -483,6 +483,23 @@ class PackTest {
     }
 
     @Test
+    fun `Pack · a part that goes onto a gun he carries asks for no room`() {
+        val world = bare()
+        val soldier = world.soldier
+        for (slot in Slot.entries) if (slot != Slot.KHUKRI) soldier[slot] = null
+        soldier.hand = Slot.KHUKRI
+        for (calibre in Calibre.entries) soldier.ammo.take(calibre, calibre.carry)
+        soldier.bag += Stack("painkiller", 75)
+        val room = listOf(DropPack("painkiller", itemRow(SUPPRESSOR)!!.tenths / 10))
+        assertEquals(room, roomFor(soldier, SUPPRESSOR), "No gun of his takes it")
+        soldier[Slot.SIDE] = world.newGun(Weapon.PISTOL)
+        assertEquals(emptyList(), roomFor(soldier, SUPPRESSOR), "It goes onto the pistol")
+        assertEquals(room, roomFor(soldier, SUPPRESSOR, 2), "The second one goes into the pack")
+        soldier[Slot.SIDE]!!.attachments += SUPPRESSOR
+        assertEquals(room, roomFor(soldier, SUPPRESSOR), "The pistol has one")
+    }
+
+    @Test
     fun `Pack · room is asked for the wanted thing only`() {
         val soldier = bare().soldier
         soldier.bag += Stack("painkiller", 30)
