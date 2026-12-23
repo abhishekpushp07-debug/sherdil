@@ -101,12 +101,12 @@ class StillMeasure(
     /** The deepest skin below ground, and the joint it hangs on most. */
     fun sunk() = skins.withIndex().map { (f, it) -> Fault(max(0.0, -it.lowest) * 1000, f, jointName(SKIN.owner[it.lowestAt])) }.worst()
 
-    /** The deepest skin inside something solid. [depth] says how many metres a place in the world lies inside it, and less than 0 outside. */
-    fun into(depth: (Vec3) -> Double) = take.indices.map { f ->
+    /** The deepest skin of the [parts] inside something solid. [depth] says how many metres a place in the world lies inside it, and less than 0 outside. */
+    fun into(parts: (String) -> Boolean = { true }, depth: (Vec3) -> Double) = take.indices.map { f ->
         val skin = SKIN.posed(palettes[f])
         var worst = 0.0
         var at = 0
-        for (v in 0 until SKIN.vertices) depth(skin.at(v)).let { if (it > worst) { worst = it; at = v } }
+        for (v in 0 until SKIN.vertices) if (parts(jointName(SKIN.owner[v]))) depth(skin.at(v)).let { if (it > worst) { worst = it; at = v } }
         Fault(worst * 1000, f, if (worst > 0) jointName(SKIN.owner[at]) else "nothing")
     }.worst()
 
