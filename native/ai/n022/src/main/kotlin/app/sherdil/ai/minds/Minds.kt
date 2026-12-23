@@ -41,6 +41,9 @@ class Mind {
     var slowed = false
         internal set
 
+    /** Another phase moved him when this tick began, and N022 has cleared the mark since. */
+    internal var busy = false
+
     /** He runs for an exit and is done with all this. N022 leaves him alone, like a man who surrendered. */
     var out = false
 
@@ -118,6 +121,9 @@ class Mind {
     /** The tick of the newest noise he dealt with. */
     internal var noiseTick = -1L
 
+    /** The tick of the last shot or blast he heard, or round he felt. The next quiet sound takes its place among his senses. */
+    internal var alarmTick: Long? = null
+
     /** Whatever he waited for in the state before does not count in this one. */
     internal fun enter(next: State) {
         state = next
@@ -188,6 +194,7 @@ class Mind {
         it.taken = taken
         it.pinned = pinned
         it.slowed = slowed
+        it.busy = busy
         it.out = out
         it.duty = duty
         it.route = route
@@ -212,6 +219,7 @@ class Mind {
         it.progress = progress
         it.thoughtTick = thoughtTick
         it.noiseTick = noiseTick
+        it.alarmTick = alarmTick
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -220,6 +228,7 @@ class Mind {
         add(taken)
         add(pinned)
         add(slowed)
+        add(busy)
         add(out)
         addOptional(duty) { it.digest(this) }
         addAll(route) { add(it) }
@@ -244,6 +253,7 @@ class Mind {
         addOptional(progress) { it.digest(this) }
         add(thoughtTick)
         add(noiseTick)
+        addOptional(alarmTick) { add(it) }
     }
 }
 
@@ -316,9 +326,11 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
     val sight = (sense.lastSeenTick ?: -1) > mind.thoughtTick
     // Whoever moves him may use walkTo too, and then the memory of that walk is still needed.
     if (back) mind.leave() else if (mind.taken) mind.there = false
+    mind.busy = mind.taken
     mind.taken = false
     mind.thoughtTick = world.tick
     mind.noiseTick = noise?.tick ?: mind.noiseTick
+    if (noise?.alarms == true) mind.alarmTick = noise.tick
 
     countDown(world, foe, mind)
     if (free) foe.velocity = AT_REST

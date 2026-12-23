@@ -36,6 +36,7 @@ class MindsCodecTest {
         it.taken = true
         it.pinned = true
         it.slowed = true
+        it.busy = true
         it.out = true
         it.duty = duty
         it.route = spots.take(2)
@@ -60,6 +61,7 @@ class MindsCodecTest {
         it.progress = Progress(spots[0], spots[1], gained = 0.125, ticks = 4, around = spots[3], arrived = true)
         it.thoughtTick = 40
         it.noiseTick = 39
+        it.alarmTick = 38
     }
 
     private val states = listOf(

@@ -118,7 +118,7 @@ private fun rise(who: Long, from: State, sense: Sense, news: Boolean, missed: He
 }
 
 /** A shot or a blast. A round he only felt has no radius, and it is as bad. */
-private val Heard.alarms get() = radius >= Hearing.ALARM_METRES || radius == 0.0
+internal val Heard.alarms get() = radius >= Hearing.ALARM_METRES || radius == 0.0
 
 /** His clue is a sound, and not something he saw. */
 private val Sense.byEar get() = heard.let { it != null && !seesNow && it.tick > (lastSeenTick ?: -1) }

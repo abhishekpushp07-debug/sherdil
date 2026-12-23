@@ -22,6 +22,9 @@ import kotlin.math.min
 /** Two men on alert search together when they are at most this far apart. */
 private const val PAIR_METRES = 20.0
 
+/** So long after the last shot he feels safe enough to search with another man. */
+private const val UNDER_FIRE_TICKS = 10 * TICKS_PER_SECOND
+
 /** The second man stays this far behind the first. */
 private const val BEHIND_METRES = 3.0
 
@@ -46,18 +49,29 @@ private const val IN_USE_METRES = 3.0
 
 private fun World.near(foe: Foe) = foe.hostile && !Senses.of(this)[foe].far && !Minds.of(this)[foe].out
 
-private fun World.searches(foe: Foe) = near(foe) && Minds.of(this)[foe].state is State.Alert
+/**
+ * While shots fall each man looks to himself, or the second one would turn his back on the soldier. The ears count too,
+ * because a man who has not had his turn in this tick has not dealt with the shot yet.
+ */
+private fun World.underFire(foe: Foe) =
+    justNow(Minds.of(this)[foe].alarmTick) || Senses.of(this)[foe].heard.let { it != null && it.alarms && justNow(it.tick) }
+
+private fun World.justNow(alarm: Long?) = alarm != null && tick - alarm < UNDER_FIRE_TICKS
+
+/** He searches, and is free to do it with another man. */
+private fun World.searches(foe: Foe) =
+    near(foe) && Minds.of(this)[foe].let { it.state is State.Alert && !it.taken && !it.busy } && !underFire(foe)
 
 /**
- * The man he searches with. A pair stays as it is until one of them is gone, fights or is far away. Then the other goes on
- * alone: in the time that is left when his partner is only far away or has just given up, and otherwise all over again.
+ * The man he searches with. A pair stays as it is until one of them is gone, fights, is under fire, is far away or is moved
+ * by another phase. Then the other goes on alone: in the time that is left when his partner is only far away or has just given up, and otherwise all over again.
  */
 internal fun partner(world: World, foe: Foe, mind: Mind): Mind? {
     val minds = Minds.of(world)
-    val old = mind.partner ?: return pair(world, foe, mind)
+    val old = mind.partner ?: return if (world.searches(foe)) pair(world, foe, mind) else null
     val other = world.foe(old)
     val his = other?.let { minds[it] }
-    if (other != null && his?.partner == foe.id && world.searches(other)) return his
+    if (other != null && his?.partner == foe.id && world.searches(other) && world.searches(foe)) return his
     val state = mind.state as State.Alert
     val left = mind.ticksLeft
     // The leader has his own search already. The second man begins one.

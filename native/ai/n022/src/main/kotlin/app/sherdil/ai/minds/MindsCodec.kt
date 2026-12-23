@@ -27,6 +27,7 @@ private fun SaveWriter.mind(mind: Mind) {
     flag(mind.taken)
     flag(mind.pinned)
     flag(mind.slowed)
+    flag(mind.busy)
     flag(mind.out)
     optional(mind.duty) { duty(it) }
     list(mind.route) { point(it) }
@@ -61,6 +62,7 @@ private fun SaveWriter.mind(mind: Mind) {
     }
     long(mind.thoughtTick)
     long(mind.noiseTick)
+    optional(mind.alarmTick) { long(it) }
 }
 
 private fun SaveReader.mind() = Mind().also {
@@ -69,6 +71,7 @@ private fun SaveReader.mind() = Mind().also {
     it.taken = flag()
     it.pinned = flag()
     it.slowed = flag()
+    it.busy = flag()
     it.out = flag()
     it.duty = optional { duty() }
     it.route = list { point() }
@@ -93,6 +96,7 @@ private fun SaveReader.mind() = Mind().also {
     it.progress = optional { Progress(point(), point(), double(), int(), optional { point() }, flag()) }
     it.thoughtTick = long()
     it.noiseTick = long()
+    it.alarmTick = optional { long() }
 }
 
 private fun SaveWriter.state(state: State) = when (state) {

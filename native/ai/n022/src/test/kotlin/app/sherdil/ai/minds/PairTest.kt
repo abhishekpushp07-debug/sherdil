@@ -1,5 +1,6 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.ai.senses.Heard
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
@@ -382,6 +383,50 @@ class PairTest {
             assertEquals(!first, covers, case)
             assertTrue(near <= 5.0, "$case: never nearer than $near m")
             assertTrue(distance(slow.pos, other.pos) <= 8.0, "$case: ${distance(slow.pos, other.pos)} m apart")
+        }
+    }
+
+    @Test
+    fun `Pair · under fire every man looks to himself, and ten seconds later they pair up`() {
+        // A round he felt, a blast at the edge of an alarm and a shot, for either man, with a pair already formed or not.
+        for (radius in listOf(0.0, 40.0, 60.0)) for (hit in 0..1) for (paired in listOf(true, false)) for (steps in listOf(true, false)) {
+            val case = "Radius $radius for man $hit, paired $paired, steps $steps"
+            val world = alarmed(Vec2(50.0, 40.0), Vec2(50.0, 34.0), at = Vec2(50.0, 80.0))
+            if (paired) world.play(60)
+            assertEquals(paired, world.partners.any { it != null }, case)
+            world.sense(world.foes[hit]).heard = Heard(Vec2(50.0, 80.0), world.tick, radius, blur = 0.0)
+            world.play()
+            repeat(298) {
+                // The sound of steps right after the shot does not make him forget it.
+                if (steps && it % 10 == 0) world.sense(world.foes[hit]).hear(world, Vec2(50.0, 80.0))
+                assertEquals(listOf<Long?>(null, null), world.partners, "$case, $it ticks later")
+                assertTrue(world.minds.none { mind -> mind.covers }, case)
+                world.play()
+            }
+            world.play(3)
+            assertEquals(listOf<Long?>(2, 1), world.partners, case)
+        }
+        // A quieter sound is no reason to part.
+        val world = alarmed(Vec2(50.0, 40.0), Vec2(50.0, 34.0), at = Vec2(50.0, 80.0))
+        world.play(60)
+        world.sense().heard = Heard(Vec2(50.0, 80.0), world.tick, 39.0, blur = 0.0)
+        world.play(60)
+        assertEquals(listOf<Long?>(2, 1), world.partners)
+    }
+
+    @Test
+    fun `Pair · a man whom a later phase moves is in no pair until it lets him go`() {
+        for (index in 0..1) for (paired in listOf(true, false)) {
+            val world = alarmed(Vec2(50.0, 40.0), Vec2(50.0, 34.0), at = Vec2(50.0, 80.0))
+            if (paired) world.play(60)
+            // Not so long that the free one walks out of reach.
+            repeat(150) {
+                world.minds[index].taken = true
+                world.play()
+                assertEquals(listOf<Long?>(null, null), world.partners, "Man $index is taken, paired $paired, tick $it")
+            }
+            world.play(3)
+            assertEquals(listOf<Long?>(2, 1), world.partners)
         }
     }
 }
