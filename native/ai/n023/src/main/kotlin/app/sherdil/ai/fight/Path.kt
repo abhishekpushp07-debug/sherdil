@@ -80,6 +80,9 @@ private const val COS_FRONT = 0.5
 /** One look costs the budget as much as this many nodes. The evidence of N023.04 has the measurement. */
 private const val LOOK = 2
 
+/** Beginning a search costs as much as this many nodes, even when the answer is known at once. */
+internal const val BEGINNING = 25
+
 /**
  * One A-star search that can stop after any node and go on later. It keeps its memory for the next search.
  * With a threat it first finds the shortest way, then counts how much of it the threat can see, then looks for a better hidden one.
@@ -117,7 +120,7 @@ internal class PathSearch {
     private var looked = 0
     private var inView = 0
 
-    /** Nodes opened since the beginning, and looks at their own price. */
+    /** Nodes opened so far, with the beginning and every look at their own price. */
     var spent = 0
         private set
     var finished = false
@@ -131,7 +134,7 @@ internal class PathSearch {
         this.to = to
         this.threat = threat
         this.avoid = avoid
-        spent = 0
+        spent = BEGINNING
         finished = false
         path = null
         findEnds()

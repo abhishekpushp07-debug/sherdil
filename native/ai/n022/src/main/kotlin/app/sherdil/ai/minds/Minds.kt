@@ -9,11 +9,15 @@ import app.sherdil.rules.Part
 import app.sherdil.rules.Rule
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
+import app.sherdil.rules.minus
 
 /** What the body shows. The renderer draws it. */
-enum class Pose { STAND, WALK, SIT, WARM, LIE, TALK, WORK, AIM, POINT }
+enum class Pose { STAND, WALK, SIT, WARM, LIE, TALK, WORK, AIM, POINT, KNEEL }
 
 /** What goes on in one foe's head. */
 class Mind {
@@ -26,6 +30,20 @@ class Mind {
      * the next tick and clears the mark. His state still follows what he knows.
      */
     var taken = false
+
+    /** His job, or null when he has the simple routine of his scenario. */
+    var duty: Duty? = null
+        internal set
+
+    /** Where his job takes him, in order. */
+    var route: List<Vec2> = emptyList()
+        internal set
+
+    /** Ticks left of the wait he is in, or null when it has not begun. It moves only while he is near. */
+    internal var ticksLeft: Int? = null
+
+    /** He is where his state sends him, or as close as he can get. */
+    internal var there = false
     internal var pending: Pending? = null
     internal var progress: Progress? = null
 
@@ -35,10 +53,28 @@ class Mind {
     /** The tick of the last noise he dealt with. */
     internal var noiseTick = -1L
 
+    /** Whatever he waited for in the state before does not count in this one. */
+    internal fun enter(next: State) {
+        state = next
+        ticksLeft = null
+        there = false
+    }
+
+    /** Lets one tick of a wait pass. The length is asked for only when the wait begins. */
+    internal inline fun waits(length: () -> Int): Boolean {
+        val left = (ticksLeft ?: length()) - 1
+        ticksLeft = left
+        return left > 0
+    }
+
     internal fun copy() = Mind().also {
         it.state = state
         it.pose = pose
         it.taken = taken
+        it.duty = duty
+        it.route = route
+        it.ticksLeft = ticksLeft
+        it.there = there
         it.pending = pending
         it.progress = progress
         it.thoughtTick = thoughtTick
@@ -49,6 +85,11 @@ class Mind {
         state.digest(this)
         add(pose)
         add(taken)
+        // A duty is plain data, and its text holds all of it.
+        addOptional(duty) { add(it.toString()) }
+        addAll(route) { add(it) }
+        addOptional(ticksLeft) { add(it) }
+        add(there)
         addOptional(pending) { it.digest(this) }
         addOptional(progress) { it.digest(this) }
         add(thoughtTick)
@@ -97,37 +138,65 @@ internal fun minds(walker: Walker) = Rule { world ->
         when {
             sense.far -> {}
             foe.hostile -> live(world, foe, minds.own(foe), sense, walker)
-            // Whatever he announced will not happen any more.
-            else -> minds[foe].pending = null
+            else -> {
+                // Whatever he announced will not happen any more, and he walks no farther.
+                minds[foe].pending = null
+                foe.velocity = AT_REST
+            }
         }
     }
 }
 
 /** One tick of one man who is near and free to act. */
 private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
-    val back = world.tick - mind.thoughtTick > 1
+    // A gap means that he was far away until now. A man without any earlier tick may just have arrived instead.
+    val gap = world.tick - mind.thoughtTick > 1
+    val back = gap && mind.thoughtTick >= 0
     val free = back || !mind.taken
-    val missed = sense.heard?.takeIf { back && it.tick > mind.noiseTick }
+    val noise = sense.heard?.takeIf { it.tick > mind.noiseTick }
+    val sight = (sense.lastSeenTick ?: -1) > mind.thoughtTick
+    if (back) mind.there = false
     mind.taken = false
     mind.thoughtTick = world.tick
     mind.noiseTick = sense.heard?.tick ?: mind.noiseTick
 
     countDown(world, foe, mind)
     if (free) foe.velocity = AT_REST
-    val change = changeOf(foe.id, mind.state, sense, missed)
+    val change = reconsider(world, foe, mind, sense, news = sight || noise != null, missed = noise.takeIf { gap })
     if (change != null) {
-        // His body follows on the next tick, so a later phase may already move him on this one.
-        mind.state = change.to
+        mind.enter(change.to)
         world.events += change
-    } else if (free) {
-        act(mind)
+    } else if (free && !back) {
+        // After a change, or a time far away, his body follows one tick later, so a later phase can take him first.
+        act(world, foe, mind, walker)
+    }
+}
+
+/** Metres per second with the weapon up. */
+private const val SEARCH_SPEED = 1.8
+
+/** Shows a pose, and brings his body to the height that goes with it, so sight and shots find him where he is drawn. */
+private fun hold(foe: Foe, mind: Mind, pose: Pose) {
+    mind.pose = pose
+    foe.stance = when (pose) {
+        Pose.LIE -> Stance.PRONE
+        Pose.SIT, Pose.WARM, Pose.KNEEL -> Stance.CROUCH
+        Pose.STAND, Pose.WALK, Pose.TALK, Pose.WORK, Pose.AIM, Pose.POINT -> Stance.STAND
     }
 }
 
 /** What he does about what he believes. */
-private fun act(mind: Mind) {
-    mind.pose = when (mind.state) {
-        State.Routine, is State.Suspicious -> Pose.STAND
-        is State.Alert, is State.Combat, is State.Lost -> Pose.AIM
+private fun act(world: World, foe: Foe, mind: Mind, walker: Walker) {
+    when (val state = mind.state) {
+        State.Routine, is State.Suspicious -> hold(foe, mind, Pose.STAND)
+        is State.Alert -> hold(foe, mind, Pose.AIM)
+        is State.Combat -> {
+            hold(foe, mind, Pose.AIM)
+            if (state.lastKnown != foe.pos) face(foe, headingOf(state.lastKnown - foe.pos))
+        }
+        is State.Lost -> {
+            hold(foe, mind, Pose.AIM)
+            if (!mind.there) mind.there = walker(world, foe, state.lastKnown, SEARCH_SPEED) != Walk.WALKING
+        }
     }
 }

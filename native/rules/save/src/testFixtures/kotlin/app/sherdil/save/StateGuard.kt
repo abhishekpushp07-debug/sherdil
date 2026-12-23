@@ -1,9 +1,245 @@
 package app.sherdil.save
 
 import app.sherdil.rules.World
+import java.lang.reflect.InvocationTargetException
+import kotlin.reflect.KClass
+import kotlin.reflect.KType
+import kotlin.reflect.full.createType
+import kotlin.reflect.full.memberProperties
+import kotlin.reflect.full.primaryConstructor
+import kotlin.reflect.jvm.isAccessible
+import kotlin.test.fail
+
+/** The record takes these from the scenario or the run itself, and capture refuses a world where they differ. */
+private val FIXED = setOf(
+    "World.scenarioId", "World.size", "World.zones", "World.lamps", "World.weather", "World.terrain", "World.status",
+    // Always the same object as lastControls between two ticks, so the guard changes both together.
+    "World.controls",
+)
 
 /**
- * Changes every mutable field in the world, one at a time, saves and loads it, and compares everything reachable.
- * A field that is not saved fails by its name. A module calls this once with a world that holds its own part.
+ * Changes everything in the world, one thing at a time, and fails by name when the change is missing from the copy or from the save.
+ *
+ * One call is enough for a module: hand it records with the module's codec, and a world that holds the module's part.
+ * Give every value in that part something other than its starting value, and every list two different entries.
+ *
+ * Name in rebuilt, as "Class.field", what the part works out again after loading. Add to samples an example of any type
+ * that the guard says it cannot build.
  */
-fun assertEveryFieldIsSaved(records: Records, world: () -> World): Unit = TODO("N034.11")
+fun assertEveryFieldIsSaved(records: Records, world: World, rebuilt: Set<String> = emptySet(), samples: List<Any> = emptyList()) =
+    assertEveryFieldIsSaved(world, rebuilt, samples, records::saveAndOpen)
+
+/** The world that comes back from the bytes of a save. */
+fun Records.saveAndOpen(world: World): World = when (val captured = capture(world, attempt = 1, step = 1)) {
+    is Captured.Refused -> throw NotPlayable(captured.reason)
+    is Capture -> when (val reading = read(write(captured))) {
+        is Reading.Opened -> reading.world
+        else -> fail("The save does not open: $reading")
+    }
+}
+
+/** The changed world could never be saved, so the change proves nothing. */
+class NotPlayable(reason: String) : Exception(reason)
+
+/** For the guard's own tests, which hand it a save that forgets something. */
+fun assertEveryFieldIsSaved(world: World, rebuilt: Set<String> = emptySet(), samples: List<Any> = emptyList(), saveAndOpen: (World) -> World) {
+    assertSameWorld(world, world.copy(), rebuilt)
+    assertNothingShared(world, world.copy(), rebuilt)
+    assertSameWorld(world, saveAndOpen(world), rebuilt)
+    Guard(world, rebuilt, Examples(samples), saveAndOpen).run()
+}
+
+private class Guard(private val world: World, private val rebuilt: Set<String>, private val examples: Examples, private val saveAndOpen: (World) -> World) {
+    private val start = describe(world, rebuilt)
+    private val proved = HashSet<String>()
+
+    /** Why nothing has been proved about a name yet. */
+    private val doubts = LinkedHashMap<String, String>()
+
+    fun run() {
+        visit(world, null, "World") {}
+        difference(start, describe(world, rebuilt))?.let { fail("The guard did not put everything back: $it") }
+        (doubts - proved).entries.firstOrNull()?.let { (name, why) -> fail("Nothing proves that $name is saved: $why") }
+    }
+
+    /** Set puts another value in the place where this one was found. */
+    private fun visit(value: Any?, type: KType?, name: String, set: (Any?) -> Unit) {
+        val entries = value?.let(::entriesOf)
+        when {
+            entries != null -> visitContainer(value, entries, type!!, name, set)
+            isMutable(value, type) -> visitObject(value!!)
+            else -> change(name, examples.insteadOf(value, type!!), set, undo = { set(value) })
+        }
+        if (value != null && type?.isMarkedNullable == true) change(name, listOf(null), set, undo = { set(value) })
+    }
+
+    private fun visitObject(owner: Any) {
+        for (property in propertiesOf(owner.javaClass)) {
+            if (property.name in LEFT_OUT + rebuilt + FIXED) continue
+            visit(property[owner], property.type, property.name) {
+                property.field.set(owner, it)
+                if (property.name == "World.lastControls") world.controls = world.lastControls
+            }
+        }
+    }
+
+    /** Takes entries away, adds one, turns the order round, and then goes into each entry. */
+    private fun visitContainer(container: Any, entries: List<Any?>, type: KType, name: String, set: (Any?) -> Unit) {
+        val types = type.arguments.map { it.type }
+        val put = { changed: Any? -> if (isReadOnly(type)) set(likewise(container, changed as List<*>)) else refill(container, changed as List<*>) }
+        val undo = { if (isReadOnly(type)) set(container) else refill(container, entries) }
+        if (!container.javaClass.isArray) {
+            change(name, listOfNotNull(entries.drop(1), entries.dropLast(1), examples.entry(container, entries, types)?.let { entries + it }), put, undo)
+        }
+        if (container is List<*>) change("the order of $name", listOf(entries.reversed()), put, undo)
+        entries.forEachIndexed { index, entry ->
+            fun replace(by: Any?) = put(entries.toMutableList().also { it[index] = by })
+            if (container is Map<*, *>) {
+                val (key, value) = entry as Pair<*, *>
+                visit(key, types[0], name) { replace(it to value) }
+                visit(value, types[1], name) { replace(key to it) }
+            } else visit(entry, types.firstOrNull() ?: container.javaClass.componentType.kotlin.createType(), name) { replace(it) }
+        }
+    }
+
+    private fun change(name: String, changes: List<Any?>, set: (Any?) -> Unit, undo: () -> Unit) {
+        doubts.putIfAbsent(name, "the world holds no two different values of it")
+        for (change in changes) {
+            set(change)
+            try {
+                val changed = describe(world, rebuilt)
+                if (changed == start) continue
+                difference(changed, describe(copyOf(world), rebuilt))?.let { fail("$name is missing from the copy. $it") }
+                difference(changed, describe(saveAndOpen(world), rebuilt))?.let { fail("$name is not saved. $it") }
+                proved += name
+            } catch (refused: NotPlayable) {
+                doubts[name] = "every other value was refused, the last one because: ${refused.message}"
+            } catch (broken: RuntimeException) {
+                fail("$name cannot be saved as ${if (isPlain(change)) change else change!!.javaClass.simpleName}: $broken", broken)
+            } finally {
+                undo()
+            }
+        }
+    }
+}
+
+/** Some values are forbidden by the rules themselves, such as a khukri with rounds in it. */
+private fun copyOf(world: World) = try {
+    world.copy()
+} catch (impossible: IllegalArgumentException) {
+    throw NotPlayable(impossible.message.orEmpty())
+}
+
+@Suppress("UNCHECKED_CAST")
+private fun refill(container: Any, entries: List<*>) {
+    when {
+        container is MutableMap<*, *> -> (container as MutableMap<Any?, Any?>).let {
+            it.clear()
+            it.putAll(entries as List<Pair<Any?, Any?>>)
+        }
+        container is MutableCollection<*> -> (container as MutableCollection<Any?>).let {
+            it.clear()
+            it.addAll(entries)
+        }
+        else -> entries.forEachIndexed { index, entry -> java.lang.reflect.Array.set(container, index, entry) }
+    }
+}
+
+/** A read-only list, set or map like this one, with other entries. */
+private fun likewise(container: Any, entries: List<*>): Any = when (container) {
+    is Map<*, *> -> entries.associate { it as Pair<*, *> }
+    is Set<*> -> entries.toSet()
+    else -> entries
+}
+
+/** Makes other values of any immutable type. */
+private class Examples(private val samples: List<Any>) {
+    fun insteadOf(value: Any?, type: KType): List<Any?> = when (value) {
+        null -> listOfNotNull(if (canBuild(type)) example(type) else null)
+        is Boolean -> listOf(!value)
+        is Int -> listOf(value + 1, value - 1)
+        // Neighbours are often taken by another id.
+        is Long -> listOf(value + 1, value - 1, value - 3)
+        is Double -> listOf(value + 0.125, value - 0.125)
+        is Float -> listOf(value + 0.125f, value - 0.125f)
+        is String -> listOf(value + "x")
+        is Enum<*> -> value.declaringJavaClass.enumConstants.filter { it != value }
+        else -> {
+            val entries = entriesOf(value)
+            if (entries != null) insteadOfEntries(value, entries, type) else otherKinds(value, type) + otherParts(value)
+        }
+    }
+
+    /** One more entry for a container, when its entries are immutable. */
+    fun entry(container: Any, entries: List<Any?>, types: List<KType?>): Any? = when {
+        types.isEmpty() || types.any { it == null || !canBuild(it) } || entries.any { isMutable(it, null) } -> null
+        container is Map<*, *> -> example(types[0]!!) to example(types[1]!!)
+        else -> example(types[0]!!)
+    }
+
+    private fun insteadOfEntries(value: Any, entries: List<Any?>, type: KType): List<Any> {
+        val types = type.arguments.map { it.type!! }
+        val changed = entries.flatMapIndexed { index, entry ->
+            val others = if (entry is Pair<*, *> && value is Map<*, *>) {
+                insteadOf(entry.first, types[0]).map { it to entry.second } + insteadOf(entry.second, types[1]).map { entry.first to it }
+            } else insteadOf(entry, types[0])
+            others.map { other -> entries.toMutableList().also { it[index] = other } }
+        }
+        val more = entry(value, entries, types)?.let { listOf(entries + it) }.orEmpty()
+        return (changed + more + listOf(entries.drop(1), entries.reversed())).map { likewise(value, it) }
+    }
+
+    /** One of every other kind of a sealed type, so a new kind that nobody saves is found on the day it is added. */
+    private fun otherKinds(value: Any, type: KType) =
+        leaves(type.classifier as KClass<*>).filter { it != value::class }.map { example(it) }
+
+    private fun leaves(type: KClass<*>): List<KClass<*>> = if (type.isSealed) type.sealedSubclasses.flatMap(::leaves) else listOf(type)
+
+    /** The same thing with one of its parts changed. */
+    private fun otherParts(value: Any): List<Any> {
+        if (value::class.objectInstance != null) return emptyList()
+        val build = value::class.primaryConstructor ?: cannotBuild(value::class)
+        val parts = build.parameters.associateWith { parameter ->
+            val property = value::class.memberProperties.find { it.name == parameter.name } ?: cannotBuild(value::class)
+            property.isAccessible = true
+            property.getter.call(value)
+        }
+        return parts.flatMap { (parameter, part) -> insteadOf(part, parameter.type).map { build.callBy(parts + (parameter to it)) } }
+    }
+
+    /** An open type or one with changing state has no example, and the world must hold one instead. */
+    private fun canBuild(type: KType): Boolean {
+        val kind = type.classifier as? KClass<*> ?: return false
+        return samples.any(kind::isInstance) || !kind.java.isInterface && !kind.isAbstract && propertiesOrNone(kind).none { it.isVar } ||
+            kind.isSealed || kind in setOf(List::class, Set::class, Map::class)
+    }
+
+    private fun propertiesOrNone(kind: KClass<*>) = if (kind.java.name.startsWith("java.") || kind.java.isPrimitive || kind.java.isEnum) emptyList() else propertiesOf(kind.java)
+
+    private fun example(type: KType): Any {
+        val types = type.arguments.map { it.type!! }
+        return when (val kind = type.classifier as KClass<*>) {
+            List::class -> listOf(example(types[0]))
+            Set::class -> setOf(example(types[0]))
+            Map::class -> mapOf(example(types[0]) to example(types[1]))
+            else -> example(leaves(kind).first())
+        }
+    }
+
+    private fun example(kind: KClass<*>): Any = samples.find(kind::isInstance) ?: kind.objectInstance ?: when (kind) {
+        Boolean::class -> true
+        Int::class -> 3
+        Long::class -> 2L
+        Double::class -> 0.625
+        Float::class -> 0.625f
+        String::class -> "example"
+        else -> kind.java.enumConstants?.first() ?: try {
+            val build = kind.primaryConstructor ?: cannotBuild(kind)
+            build.callBy(build.parameters.associateWith { example(it.type) })
+        } catch (_: InvocationTargetException) {
+            cannotBuild(kind)
+        }
+    }
+
+    private fun cannotBuild(kind: KClass<*>): Nothing = fail("Add an example of ${kind.simpleName} to samples")
+}
