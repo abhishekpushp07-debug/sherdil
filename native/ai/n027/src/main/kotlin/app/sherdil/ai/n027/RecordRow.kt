@@ -2,6 +2,7 @@ package app.sherdil.ai.n027
 
 import app.sherdil.rules.Words
 import app.sherdil.save.Language
+import app.sherdil.save.LevelBook
 
 /** One line in the list of records. The level is its name in the player's language. */
 data class RecordRow(val ticks: Long, val kills: Int, val level: String)
