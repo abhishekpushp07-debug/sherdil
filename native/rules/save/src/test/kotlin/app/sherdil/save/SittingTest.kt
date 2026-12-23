@@ -68,7 +68,6 @@ class SittingTest {
         val old = game().opened(game().write(assertIs<Capture>(game().capture(world, attempt = 1, step = 5, tally(0.0)))))
         val second = StepSaves(game(), Mode.CAMPAIGN, attempt = 2, step = 1)
         assertNull(second.afterTick(world, step = 1, tally(0.0)))
-        assertNull(second.afterRetry(old.header, old.world, tally(1.0)))
         assertNull(second.afterRetry(old.world, step = 5, tally(1.0)))
         assertEquals(2, assertIs<Capture>(second.afterTick(world, step = 2, tally(1.0))).step, "Its own first step is saved as always")
         assertEquals(1.0, game().opened(game().write(assertIs<Capture>(second.afterRetry(world, step = 2, tally(1.0))))).retries)
@@ -77,24 +76,24 @@ class SittingTest {
     @Test
     fun `Sitting · the mission before this one is another run too, although the attempt is the same`() {
         val old = game().opened(game().saved(tally(0.0)))
-        val elsewhere = StepSaves(game(), Mode.CAMPAIGN, attempt = 1, step = 1)
+        val elsewhere = StepSaves(game(), Mode.CAMPAIGN, old.header)
         val yard = range().copy(id = "yard").world(seed = 7).also { Rules.BASE.step(it, Input()) }
-        assertNull(elsewhere.afterTick(yard, step = 1))
-        assertNull(elsewhere.afterRetry(old.header, old.world, tally(1.0)))
+        assertNull(elsewhere.afterTick(yard, step = 2))
+        assertNull(elsewhere.afterRetry(old.world, step = 2, tally(1.0)))
     }
 
     @Test
     fun `Sitting · after a new start of the game he tries again from the save of his own run`() {
         val own = game().opened(game().saved(tally(0.0)))
-        val capture = assertIs<Capture>(StepSaves(game(), Mode.CAMPAIGN, attempt = 1, step = 2).afterRetry(own.header, own.world, tally(1.0)))
+        val capture = assertIs<Capture>(StepSaves(game(), Mode.CAMPAIGN, own.header).afterRetry(own.world, step = 2, tally(1.0)))
         assertEquals(1L to 2, capture.attempt to capture.step)
     }
 
     @Test
     fun `Sitting · after a retry nothing is saved where there are no checkpoints`() {
         val practice = game().opened(game().saved(null))
-        assertNull(StepSaves(game(), Mode.PRACTICE, attempt = 1, step = 1).afterRetry(practice.header, practice.world, tally(1.0)))
+        assertNull(StepSaves(game(), Mode.PRACTICE, practice.header).afterRetry(practice.world, step = 2, tally(1.0)))
         val sherdil = range().world(seed = 7, Options(Difficulty.SHERDIL)).also { Rules.BASE.step(it, Input()) }
-        assertNull(StepSaves(game(), Mode.CAMPAIGN, attempt = 1, step = 1).afterRetry(practice.header, sherdil, tally(1.0)))
+        assertNull(StepSaves(game(), Mode.CAMPAIGN, practice.header).afterRetry(sherdil, step = 2, tally(1.0)))
     }
 }

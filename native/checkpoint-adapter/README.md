@@ -49,11 +49,14 @@ game around it, so these rules are the host's.
 - Give `afterTick` and `afterRetry` what the player did in this attempt that is not in the world, such as how often he tried again
   and what the result screen counts. Its owner writes a `PartCodec` for it, which `Records` gets as `sittings`. `Found.Game.sitting`
   gives it back.
-- When he tries again, go on from the checkpoint that the running game keeps in memory, and call `afterRetry(world, step, sitting)`
-  before `forgetFingers()`. Only a new start of the app takes the checkpoint from the disk. Then call
-  `afterRetry(found.header, found.world, sitting)`. Offer the capture. Then ending the game does not undo a loss. When the answer is null,
-  this run has no checkpoint of its own, so begin the mission again. The save on the disk may be of another run. On levels and in
-  modes without checkpoints it is always null.
+- Make one `StepSaves` for each run that starts: `StepSaves(records, mode, attempt, step)` for a new attempt, with the step it begins
+  with, and `StepSaves(records, mode, found.header)` for a save that the player goes on with. The opened save then counts as this
+  run's checkpoint.
+- Keep a `world.copy()` of the checkpoint in memory, with its step: of `found.world` before the first tick, and of the world at every
+  tick for which `afterTick` answered with a capture. When he tries again, go on from a copy of it, and before `forgetFingers()` call
+  `afterRetry(checkpoint, step, sitting)`. Offer the capture. Then ending the game does not undo a loss. When the answer is null, this
+  run has no checkpoint of its own, so begin the mission again. The save on the disk may be of another run. On levels and in modes
+  without checkpoints it is always null.
   What he did after the last save is still lost when the game ends before he tries again.
 - After a failed save you may offer the same capture again to the same worker. There it never pushes out a newer one. Wait a few
   seconds first, because a full disk stays full. What `onSaved` throws comes out of
