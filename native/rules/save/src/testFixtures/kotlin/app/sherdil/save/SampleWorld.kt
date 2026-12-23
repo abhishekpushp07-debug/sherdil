@@ -85,6 +85,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
         it.aim.settledOn = 5
         it.aim.settledGun = 21
         it.aim.tapped = 7
+        it.aim.watched = 5
         it.aim.tappedAt = Vec2(31.5, 64.25)
         it.aim.tappedHiddenTicks = 8
     }

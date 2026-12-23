@@ -36,6 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 internal fun degrees(angle: Double) = angle * PI / 180
@@ -217,6 +218,19 @@ class FlankTest {
             assertTrue(world.surprises(goal, known, facing), "Seed $seed: $goal")
         }
         assertTrue(found >= 45, "Only $found of 50 layouts had a goal")
+    }
+
+    @Test
+    fun `Flank · the goal is a place from which he sees the soldier`() {
+        // A high wall runs past the soldier. The nearest places at his side lie behind it.
+        val world = field().also { it.piece(CoverKind.STONE_WALL_HIGH, 20.0, 51.0, 80.0, 51.6) }
+        val known = Vec2(50.0, 50.0)
+        val goal = assertNotNull(flankGoal(world, Vec2(60.0, 65.0), known, PI))
+        assertTrue(goal.y < 51 && !inFrontArc(known, PI, goal), "$goal")
+        // With walls all round there is no such place, so any other will do.
+        for (y in listOf(48.0, 51.0)) world.piece(CoverKind.STONE_WALL_HIGH, 48.0, y, 52.0, y + 0.6)
+        for (x in listOf(47.4, 52.0)) world.piece(CoverKind.STONE_WALL_HIGH, x, 48.0, x + 0.6, 51.6)
+        assertNotNull(flankGoal(world, Vec2(60.0, 65.0), known, PI))
     }
 
     @Test

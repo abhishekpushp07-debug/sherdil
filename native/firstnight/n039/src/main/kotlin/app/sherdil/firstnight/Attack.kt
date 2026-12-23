@@ -24,7 +24,9 @@ private const val HUT_METRES = 4.0
 
 internal val FLARE_TICKS = ticks(20)
 private const val ROOM_TO_STAND = 1.0
-private const val ROW_METRES = 0.8
+
+/** More than the elbow room of a post in N022, or the second man would be sent to the ground beside his place. */
+private const val ROW_METRES = 0.9
 
 /** A blocked group looks for another way in after this long. */
 private val PATIENCE = ticks(10)

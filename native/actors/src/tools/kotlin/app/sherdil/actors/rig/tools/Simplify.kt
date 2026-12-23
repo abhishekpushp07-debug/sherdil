@@ -6,7 +6,7 @@ import kotlin.math.sqrt
 
 /**
  * Removes the vertices a closed surface misses least until [triangles] are left by quadric errors over [traits] (Garland and Heckbert).
- * The traits of a vertex are its place, its normal, its place in a bent pose, and its colour, all scaled to metres:
+ * The traits of a vertex are its place, its normal, its place and normal in a bent pose, and its colour, all scaled to metres:
  * the normal keeps the folds, where it goes in a bent pose keeps the joints supple, its colour keeps the brows.
  * Vertices never move, so all of them stay on the sculpted skin. Returns the corners that are left.
  */
@@ -47,8 +47,9 @@ fun simplified(corners: IntArray, traits: Array<DoubleArray>, triangles: Int): I
         }
         val face = across(then, PLACE)
         // The normals the corners bring along must still agree with the face, or it would be lit from the wrong side.
-        val lit = then.map { trait(it, NORMAL) }.reduce(Vec3::plus)
-        if ((face dot lit) < 0.5 * face.length * lit.length) return true
+        fun lit(corners: List<Int>, at: Int) = (across(corners, at) dot corners.map { trait(it, at + NORMAL) }.reduce(Vec3::plus))
+        if (lit(then, PLACE) < 0.5 * face.length * then.map { trait(it, NORMAL) }.reduce(Vec3::plus).length) return true
+        if (lit(then, BENT) < 0 && lit(now, BENT) >= 0) return true
         val longest = (0..2).maxOf { (trait(then[it], PLACE) - trait(then[(it + 1) % 3], PLACE)).length }
         return face.length < 0.08 * longest * longest
     }

@@ -1,6 +1,9 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
 import app.sherdil.save.Capture
+import app.sherdil.save.assertSameWorld
 import org.junit.jupiter.api.Timeout
 import java.io.IOException
 import java.util.concurrent.LinkedBlockingQueue
@@ -13,8 +16,11 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 
-/** The order comes from gates in the disk and never from waiting for a while. */
-@Timeout(30)
+/**
+ * The order comes from gates in the disk and never from waiting for a while. A gate that nobody opens would hold its thread for
+ * ever, because a save lets no exception out, so every test has a thread of its own.
+ */
+@Timeout(30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class SaveWorkerTest {
     /** A disk that stops each new file until the test lets it go on. */
     private class SlowDisk(private val real: MemoryFiles = MemoryFiles()) : Files by real {
@@ -171,5 +177,31 @@ class SaveWorkerTest {
         closing.join()
         assertEquals(null, problem)
         assertIs<Saved.Failed>(results.single())
+    }
+
+    @Test
+    fun `Worker · closing with one save running and one waiting writes both, in order`() {
+        worker.offer(step(1))
+        disk.reached.take()
+        worker.offer(step(2))
+        val closing = thread { worker.close() }
+        while (closing.state != Thread.State.WAITING && closing.isAlive) Thread.onSpinWait()
+        repeat(2) { disk.gates.put(Unit) }
+        closing.join()
+        assertEquals(listOf(1 to Saved.Done, 2 to Saved.Done), saved.toList())
+        assertEquals(2, store.open().rounds)
+    }
+
+    @Test
+    fun `Worker · it writes the moment of the capture, whatever the game does while it waits`() {
+        val live = world(rounds = 9)
+        worker.offer(step(1))
+        disk.reached.take()
+        worker.offer(assertIs<Capture>(RECORDS.capture(live, attempt = 1, step = 2)))
+        repeat(40) { Rules.BASE.step(live, Input(mx = 1.0)) }
+        live.soldier.gun!!.rounds = 1
+        repeat(2) { disk.gates.put(Unit) }
+        worker.close()
+        assertSameWorld(world(rounds = 9), assertIs<Found.Game>(store.open()).world)
     }
 }

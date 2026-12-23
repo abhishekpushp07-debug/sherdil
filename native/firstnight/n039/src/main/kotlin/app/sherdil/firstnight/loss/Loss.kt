@@ -23,6 +23,9 @@ import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
 import app.sherdil.rules.guard
 import app.sherdil.rules.insideArc
+import app.sherdil.save.PartCodec
+import app.sherdil.save.SaveReader
+import app.sherdil.save.SaveWriter
 
 /** The building the soldier defends, as the mission sees it. */
 data class Post(val id: Long, val name: String, val hp: Double, val maxHp: Double)
@@ -136,6 +139,14 @@ private class LossWatch : Part {
         add(openTicks)
         addOptional(loss) { it.digest(this) }
     }
+}
+
+/** Saves what the record remembers between two ticks. A run with a loss is over, and those are never saved. */
+object LossCodec : PartCodec<Part> {
+    override val name = PART
+    override val version = 1
+    override fun write(part: Part, to: SaveWriter) = to.int((part as LossWatch).openTicks)
+    override fun read(from: SaveReader, version: Int): Part = LossWatch().also { it.openTicks = from.int() }
 }
 
 /** His own fall is what the player just lived through, so it comes before the post. */

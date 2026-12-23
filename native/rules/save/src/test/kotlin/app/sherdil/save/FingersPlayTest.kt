@@ -92,7 +92,7 @@ class FingersPlayTest {
         for (touch in used) for ((world, fingers) in goneOn(hidden())) {
             val place = world.soldier.pos
             // The camera, the button that goes on and a finger that is lifted all leave the controls as they are.
-            for (idle in listOf(Input(), Input(mx = -0.0, my = -0.0))) repeat(30) { world.play(fingers.input(idle)) }
+            for (idle in listOf(Input(), Input(mx = -0.0, my = -0.0), Input(mx = 0.1, my = -0.1))) repeat(30) { world.play(fingers.input(idle)) }
             assertEquals(Guard.DUCKED to place, world.soldier.guard to world.soldier.pos)
 
             repeat(if (touch.aad) 30 else 1) { world.play(fingers.input(touch)) }

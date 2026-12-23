@@ -3,6 +3,7 @@ package app.sherdil.actors.rig.tools
 import app.sherdil.actors.rig.*
 import java.io.File
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.sin
 
 private val MIDDLE = Vec3(0.0, 0.90, 0.0)
@@ -25,8 +26,9 @@ private val LOOKS: Map<String, () -> File> = mapOf(
     "chest" to { turning("chest", SOLDIER, Vec3(0.0, 1.25, 0.0), 0.95, listOf(0, 45, 90, 180), 460, 600) },
     "legs" to { turning("legs", SOLDIER, Vec3(0.0, 0.48, 0.0), 1.05, listOf(0, 45, 90, 180), 420, 640) },
     "boots" to { turning("boots", SOLDIER, Vec3(0.0, 0.12, -0.03), 0.40, listOf(0, 45, 90, 180), 460, 460) },
+    "gloves" to { gloves() },
     "overhead" to {
-        watch("overhead", 2.0, 16, 8, 230, 330, camera = { Camera.around(Vec3(0.0, 1.45, 0.0), 0.0, 1.30) }) { time -> SOLDIER.posed(overhead(sin(PI * time / 2))) }
+        watch("overhead", 2.0, 16, 8, 230, 380, camera = { Camera.around(Vec3(0.0, 1.58, 0.0), 0.0, 1.50) }) { time -> SOLDIER.posed(overhead(sin(PI * time / 2))) }
     },
     "overhead-back" to {
         turning("overhead-back", SOLDIER, Vec3(0.0, 1.50, 0.0), 1.10, listOf(0, 60, 120, 180), 460, 560, overhead(1.0))
@@ -42,6 +44,44 @@ private val LOOKS: Map<String, () -> File> = mapOf(
         watch("bends", 2.0, 12, camera = { Camera.around(MIDDLE, 60.0, 2.3) }) { time -> SOLDIER.posed(bends(sin(PI * time / 2))) }
     },
 )
+
+/** Both hands open and closed, palm and back, with nothing else in the picture. */
+private fun gloves(): File {
+    val both = listOf(PARTS.getValue("glove right"), PARTS.getValue("glove left"))
+    val cells = listOf("open" to flatHands(), "closed" to fists()).flatMap { (name, pose) ->
+        val man = solve(pose)
+        listOf("palm" to 1.0, "back" to -1.0).flatMap { (face, sign) ->
+            Side.entries.map { side ->
+                val hand = man[hand(side)]
+                val out = hand.turn * Vec3(-side.sign * sign, 0.0, -0.15)
+                val at = hand * Vec3(0.0, -0.075, 0.0)
+                // Fingers point up in every picture.
+                val from = Math.toDegrees(atan2(out.x, -out.z))
+                Cell("$name, ${side.name.lowercase()}, $face", draw(listOf(both[side.ordinal]).posed(pose), Camera.around(at, from, 0.27, 8.0), 420, 440, Light(sun = (out.unit() + Vec3(0.5, 0.9, 0.0)).unit())))
+            }
+        }
+    }
+    return sheet("gloves", 4, cells)
+}
+
+/** Arms raised so the fingers point up, first with flat hands. */
+fun flatHands() = Pose().apply {
+    for (side in Side.entries) {
+        raiseArm(side, turnX(20.0))
+        bend(forearm(side), flex = 140.0)
+        for (digit in Digit.entries) curl(side, digit, 0.0)
+    }
+}
+
+/** Fingertips tucked into the palm and the thumb laid over them from outside. */
+fun fists() = flatHands().apply {
+    for (side in Side.entries) {
+        for (digit in Digit.entries.drop(1)) curl(side, digit, 90.0, 105.0, 70.0)
+        bend(knuckle(side, Digit.THUMB, 1), flex = 32.0, aside = 45.0)
+        bend(knuckle(side, Digit.THUMB, 2), flex = 28.0)
+        bend(knuckle(side, Digit.THUMB, 3), flex = 60.0)
+    }
+}
 
 /** Right elbow and knee from straight to as far as they go, the thigh out of the way. */
 fun folded(share: Double) = Pose().apply {

@@ -171,25 +171,39 @@ private class Talk(private val world: World, private val squads: Squads) {
         }
     }
 
-    /** False when he already knew something at least as good. */
     private fun tell(foe: Foe, member: Member, squad: Squad, contact: Contact, sender: Long): Boolean {
-        val sense = Senses.of(world)[foe]
-        // A sound is too vague to count here. A glimpse counts only once it has alarmed him, or a warning would be lost on him.
-        val saw = sense.lastSeenTick.takeIf { sense.aware >= Notice.ALERT.aware } ?: -1
-        if (saw >= contact.seen || !contact.beats(member.contact)) return false
-        val before = member.contact
-        member.contact = contact
-        squad.learn(contact)
-        if (member.voice == Voice.QUIET) member.voice = Voice.TOLD
-        // His mind goes to the newest place he heard of, so the words go where a sound would, unless he heard a better one himself.
-        // At his routine he is done with whatever he heard, and older words do not count either.
-        val sound = sense.heard.takeIf { Minds.of(world)[foe].state != State.Routine && it?.at != before?.place }
-        // He hears them now, though they are about an earlier moment. The contact keeps that one.
-        if (sound == null || contact.beats(sound.tick, sound.blur)) sense.heard = Heard(contact.place, world.tick, SquadTable.SHOUT_METRES, contact.blur)
-        raise(world, foe, Notice.ALERT, contact.place)
+        if (!brief(world, foe, member, squad, contact)) return false
         world.events += Told(contact, sender, foe.id, squad.id, world.tick)
         return true
     }
+}
+
+/** Gives a man news from somebody else. False when he already knew something at least as good. */
+internal fun brief(world: World, foe: Foe, member: Member, squad: Squad, contact: Contact): Boolean {
+    val sense = Senses.of(world)[foe]
+    // A sound is too vague to count here. A glimpse counts only once it has alarmed him, or a warning would be lost on him.
+    val saw = sense.lastSeenTick.takeIf { sense.aware >= Notice.ALERT.aware } ?: -1
+    if (saw >= contact.seen || !contact.beats(member.contact)) return false
+    member.contact = contact
+    squad.learn(contact)
+    if (member.voice == Voice.QUIET) member.voice = Voice.TOLD
+    if (leads(world, foe, member, contact)) {
+        // He hears it now, though it is about an earlier moment. The contact keeps that one.
+        sense.heard = Heard(contact.place, world.tick, SquadTable.SHOUT_METRES, contact.blur).also { member.words = it }
+    }
+    raise(world, foe, Notice.ALERT, contact.place)
+    return true
+}
+
+/** Whether the words send him to their place. Otherwise he saw or heard something better himself. */
+private fun leads(world: World, foe: Foe, member: Member, contact: Contact): Boolean {
+    // At his routine he is done with whatever he saw and heard.
+    if (Minds.of(world)[foe].state == State.Routine) return true
+    val sense = Senses.of(world)[foe]
+    if ((sense.lastSeenTick ?: -1) >= contact.seen) return false
+    // What he was told before counts by its contact, and this one beats that already.
+    val sound = sense.heard.takeIf { it != member.words } ?: return true
+    return contact.beats(sound.tick, sound.blur)
 }
 
 /** Runs after this tick's shots, so a man who has just been killed says nothing. */

@@ -1,0 +1,31 @@
+pocket,state,commit,waits_for
+N044.01,proved,80879dbe,
+N044.02,proved,80879dbe,
+N044.03,proved,80879dbe,
+N044.04,proved,80879dbe,
+N044.05,proved,80879dbe,
+N044.06,built,ac2c0e69,
+N044.07,built,e1c137c8,
+N044.08,built,e1c137c8,
+N044.09,proved,80879dbe,
+N044.10,waits,80879dbe,a phone for the native frame
+N044.11,waits,71ab01b8,a phone for the native frame and a Hindi speaker
+N044.12,waits,6af3222b,a phone
+N044.13,waits,9ec68cca,a phone and a listener
+N044.14,proved,9ec68cca,
+N044.15,built,42dc7bf8,
+N044.16,built,c22b3285,
+N044.17,built,c22b3285,
+N044.18,built,c22b3285,
+N044.19,built,9f008656,
+N044.20,built,6950ef80,
+N044.21,built,6950ef80,
+N044.22,built,6950ef80,
+N044.23,built,63605914,
+N044.24,built,9ec68cca,
+N044.25,waits,9ec68cca,a phone
+N044.26,waits,,a player
+N044.27,built,42dc7bf8,
+N044.28,open,42dc7bf8,the new attack map of N039
+N044.29,waits,9ec68cca,a phone
+N044.30,waits,,a player and a phone
