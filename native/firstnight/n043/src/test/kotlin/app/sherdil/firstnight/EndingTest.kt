@@ -10,8 +10,8 @@ class EndingTest {
     private val reply = Phrase.entries - MESSAGE.toSet()
     private val replyTicks = reply.sumOf { it.ticks }
 
-    /** The host of one ending. It writes down what starts on which tick after the win. */
-    private class Host(val night: Played, saved: Int) {
+    /** The host of one ending. It writes down what starts on which tick after the win, by the clock of the ending. */
+    private class Host(val night: Played, saved: Int?) {
         val message = RadioMessage(night.attempt, saved)
         val ending = Ending(message)
         val ignitions = mutableListOf<Int>()
@@ -21,7 +21,7 @@ class EndingTest {
         fun step() {
             message.step()
             val cues = ending.step()
-            if (night.world.status == Status.WON) tick++
+            tick = ending.ticks.toInt() - 1
             if (cues.ignition) ignitions += tick
             cues.phrase?.let { phrases += tick to it }
         }
@@ -99,23 +99,41 @@ class EndingTest {
     }
 
     @Test
-    fun `Ending · a call that cut the last words, before the win or after it, holds the result back until he has heard them`() {
-        val (before, after) = almost(2, 2)
-        before.message.interrupt()
-        listOf(before, after).win()
-        repeat(IGNITION_TICKS + 50) { after.step() }
-        assertEquals(Phrase.INSIDE, after.message.phrase)
-        after.message.interrupt()
-        for (host in listOf(before, after)) {
-            repeat(1000) { host.step() }
-            assertNull(host.ending.result)
-            assertNull(host.message.phrase)
+    fun `Ending · a call stops everything, and after it the ending goes on where it was`() {
+        val length = IGNITION_TICKS + Phrase.INSIDE.ticks + replyTicks + LAST_LOOK_TICKS
+        // Before the fire, alone with it, in the middle of the last words, and in the last look.
+        for (steps in listOf(0, 1, IGNITION_TICKS + 50, length - 5)) {
+            val host = almost(2).win().single()
             host.phrases.clear()
+            repeat(steps) { host.step() }
+            val current = host.message.phrase.takeIf { steps > 0 }
+            val said = host.phrases.toList()
+            host.message.interrupt()
+            repeat(1000) {
+                host.step()
+                assertNull(host.ending.fire)
+                assertNull(host.message.phrase)
+                assertEquals(steps.toLong(), host.ending.ticks)
+            }
+            assertNull(host.ending.result)
+            assertEquals(said, host.phrases)
             host.message.resume()
-            host.toTheResult()
-            assertEquals(listOf(Phrase.INSIDE) + reply, host.phrases.map { it.second })
-            assertEquals(listOf(0), host.ignitions)
+            host.step()
+            assertEquals(listOf(0), host.ignitions, "After $steps ticks")
+            assertEquals(current, host.message.phrase)
+            // The phrase that was cut is said again in full.
+            assertEquals(length + if (current == null) 0 else 50, host.toTheResult())
+            assertEquals(listOfNotNull(current) + (listOf(Phrase.INSIDE) + reply).drop(said.size), host.phrases.drop(said.size).map { it.second })
         }
+    }
+
+    @Test
+    fun `Ending · a skip during a call gives the result at once`() {
+        val host = almost(2).win().single()
+        repeat(IGNITION_TICKS + 50) { host.step() }
+        host.message.interrupt()
+        host.ending.skip()
+        assertEquals(host.night.attempt.result(), host.ending.result)
     }
 
     @Test
@@ -188,13 +206,41 @@ class EndingTest {
     }
 
     @Test
-    fun `Ending · a game that opens on a won night shows the result at once`() {
+    fun `Ending · closed before all is heard, it lights the fire again and goes on with the first unheard phrase`() {
+        val all = listOf(Phrase.INSIDE) + reply
+        val ends = IGNITION_TICKS + Phrase.INSIDE.ticks + replyTicks
+        for (steps in listOf(0, 1, IGNITION_TICKS + 5, IGNITION_TICKS + Phrase.INSIDE.ticks, IGNITION_TICKS + Phrase.INSIDE.ticks + 1, ends)) {
+            val closed = almost(2).win().single()
+            repeat(steps) { closed.step() }
+            val opened = Host(closed.night, closed.message.heard)
+            assertNull(opened.ending.result, "Closed after $steps ticks")
+            opened.toTheResult()
+            assertEquals(listOf(0), opened.ignitions)
+            assertEquals(starts(all.drop(closed.message.heard - 2)), opened.phrases)
+        }
+    }
+
+    @Test
+    fun `Ending · a game that opens on a finished or skipped night shows the result at once, and so does one without a saved number`() {
+        val (finished, skipped) = almost(3, 0).win()
+        finished.toTheResult()
+        skipped.ending.skip()
+        for (saved in listOf(finished.message.heard, skipped.message.heard, null)) {
+            val opened = Host(finished.night, saved)
+            assertEquals(finished.night.attempt.result(), opened.ending.result)
+            repeat(300) { opened.step() }
+            assertEquals(emptyList(), opened.ignitions)
+            assertEquals(emptyList(), opened.phrases)
+            assertNull(opened.ending.fire)
+        }
+    }
+
+    @Test
+    fun `Ending · a saved number that cannot be right still leads to the result`() {
         val night = almost(3).win().single().night
-        val opened = Host(night, 0)
-        assertEquals(night.attempt.result(), opened.ending.result)
-        repeat(300) { opened.step() }
-        assertEquals(emptyList(), opened.ignitions)
-        assertEquals(emptyList(), opened.phrases)
-        assertNull(opened.ending.fire)
+        assertEquals(night.attempt.result(), Host(night, 99).ending.result)
+        val low = Host(night, -7)
+        low.toTheResult()
+        assertEquals(Phrase.entries.toList(), low.phrases.map { it.second })
     }
 }

@@ -122,6 +122,19 @@ class RadioMessageTest {
     }
 
     @Test
+    fun `Radio message · a host that misses the losing tick still says the cut phrase again after the retry`() {
+        val night = collecting()
+        val message = RadioMessage(night.attempt)
+        night.take(ChowkiId.RADIO)
+        message.step()
+        assertEquals(listOf(Phrase.MEN), night.listen(message, Phrase.POST.ticks + 5).map { it.second })
+        night.man.hp = 0.0
+        night.step()
+        night.attempt.retry()
+        assertEquals(1 to Phrase.MEN, night.listen(message, whole).first())
+    }
+
+    @Test
     fun `Radio message · it stops on the tick the fire is lit`() {
         val night = collecting()
         val message = RadioMessage(night.attempt)

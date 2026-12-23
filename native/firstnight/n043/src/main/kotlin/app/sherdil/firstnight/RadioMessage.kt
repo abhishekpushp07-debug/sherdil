@@ -30,18 +30,24 @@ val MESSAGE = Phrase.entries.filter { it.speaker == Speaker.SARGANA }
 
 /**
  * Plays the message on the radio he carries. It only reads the night, so the enemy never hears it.
- * Call [step] after every tick of the attempt, the one that ends it too. After a win the [Ending] takes over. Save [heard] with the game and give it back as saved.
+ * Call [step] after every tick of the attempt. After a win the [Ending] takes over. Save [heard] with the game and give it back as saved.
  */
 class RadioMessage(internal val attempt: Attempt, saved: Int? = null) {
-    /** How many phrases he has heard to the end. Without a saved number, a radio he carries already has said it all. */
-    var heard = saved ?: if (Night.of(attempt.world).radioHeld) MESSAGE.size else 0
+    /** How many phrases he has heard to the end. Without a saved number, a radio he carries already has said all it can by now. */
+    var heard = saved?.coerceIn(0, Phrase.entries.size) ?: when {
+        attempt.world.status == Status.WON -> Phrase.entries.size
+        Night.of(attempt.world).radioHeld -> MESSAGE.size
+        else -> 0
+    }
         private set
 
     /** What the voice says and the screen shows now. */
     var phrase: Phrase? = null
         private set
     private var began = 0L
-    private var interrupted = false
+    private var run = attempt.run
+    internal var interrupted = false
+        private set
 
     /** The phrase that starts now. A second call for the same tick does nothing. */
     fun step(): Phrase? {
@@ -53,6 +59,9 @@ class RadioMessage(internal val attempt: Attempt, saved: Int? = null) {
 
     /** Talks up to this many phrases in all. The ending goes on from here, so there is only ever one voice. */
     internal fun speak(now: Long, until: Int): Phrase? {
+        // The host may have missed the loss. A retry turns the tick back, so the old phrase would never end.
+        if (attempt.run != run) phrase = null
+        run = attempt.run
         val length = phrase?.ticks
         if (length != null && now - began >= length) {
             heard++
@@ -66,6 +75,12 @@ class RadioMessage(internal val attempt: Attempt, saved: Int? = null) {
             return phrase
         }
         return null
+    }
+
+    /** Nothing more is to be said, now or when the game opens again. */
+    internal fun finish() {
+        heard = Phrase.entries.size
+        phrase = null
     }
 
     /** A call comes in, the headset is pulled out or the game goes to the background. */

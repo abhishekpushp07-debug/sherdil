@@ -35,8 +35,9 @@ private class CarelessHost(private val attempt: Attempt, private val habits: Hab
     private var interrupted = false
     private var skipped = false
 
-    /** The game was closed after the win and opened again. */
+    /** The game was closed after the last word and opened again. */
     private var reopened = false
+    private var run = 0
 
     // The book: what he has heard to the end, and what is being said since when.
     private var heard = 0
@@ -53,11 +54,11 @@ private class CarelessHost(private val attempt: Attempt, private val habits: Hab
     private fun happens(rate: Double) = chance.nextDouble() < rate
     private fun count(what: String) = counts.merge(what, 1, Int::plus)
 
-    /** Between two ticks. The last call of a try and the first of the ending are the two that he never misses. */
+    /** Between two ticks. The first call of the ending is the one that he never misses. */
     fun tick() {
         disturb()
         if (won) stepEnding()
-        else if (attempt.world.status == Status.LOST || !happens(habits.misses)) {
+        else if (!happens(habits.misses)) {
             stepMessage()
             if (happens(habits.repeats)) stepMessage()
         }
@@ -87,7 +88,12 @@ private class CarelessHost(private val attempt: Attempt, private val habits: Hab
             interrupted = false
             says = null
             if (won && !over) count("closed in the ending") else count("closed")
-            reopened = reopened || won
+            reopened = won && heard == Phrase.entries.size
+            // The fire is lit again, and the ending goes on with the first unheard phrase.
+            if (!over) {
+                afterWin = 0
+                ignitions = 0
+            }
         }
     }
 
@@ -101,7 +107,7 @@ private class CarelessHost(private val attempt: Attempt, private val habits: Hab
         if (!over) count(if (interrupted) "skipped while interrupted" else "skipped")
         skipped = true
         says = null
-        interrupted = true
+        heard = Phrase.entries.size
     }
 
     private fun stepMessage() {
@@ -115,6 +121,11 @@ private class CarelessHost(private val attempt: Attempt, private val habits: Hab
             return
         }
         val cues = ending.step()
+        if (interrupted) {
+            assertEquals(Cues(), cues, "$where: something starts during a call")
+            assertEquals(afterWin, ending.ticks, where)
+            return
+        }
         assertEquals(afterWin == 0L, cues.ignition, "$where: the fire")
         if (cues.ignition) ignitions++
         hear(cues.phrase, attempt.world.tick + afterWin, until = if (afterWin < IGNITION_TICKS) 0 else Phrase.entries.size)
@@ -125,6 +136,8 @@ private class CarelessHost(private val attempt: Attempt, private val habits: Hab
 
     /** The book after one call, and whether the call said the same. */
     private fun hear(starts: Phrase?, now: Long, until: Int) {
+        if (run != attempt.run) says = null
+        run = attempt.run
         says?.let {
             if (now - since >= it.ticks) {
                 heard++
@@ -145,8 +158,7 @@ private class CarelessHost(private val attempt: Attempt, private val habits: Hab
         assertEquals(heard, message.heard, where)
         assertTrue(says == null || attempt.world.fragment() == null, "$where: two voices at once")
         if (won) assertEquals(attempt.result().takeIf { over }, ending.result, where)
-        // How loud the fire is during an interruption is not decided here.
-        if (!interrupted || over) assertEquals(if (!won || over || afterWin == 0L) null else if (says != null) 0.4 else 1.0, ending.fire, where)
+        assertEquals(if (!won || over || interrupted || afterWin == 0L) null else if (says != null) 0.4 else 1.0, ending.fire, where)
     }
 
     /** Nobody disturbs him any more, so the result has to come. */
@@ -159,7 +171,7 @@ private class CarelessHost(private val attempt: Attempt, private val habits: Hab
         assertTrue(over, "$where: the result never comes")
         assertEquals(attempt.result(), assertNotNull(ending.result), where)
         assertNull(message.phrase, where)
-        if (!skipped && !reopened) assertEquals(Phrase.entries.size, heard, "$where: a phrase is lost")
+        assertEquals(Phrase.entries.size, heard, "$where: a phrase is lost")
         if (!skipped && !reopened) assertEquals(1, ignitions, where)
         repeat(100) { tick() }
         assertTrue(ignitions <= 1, where)
