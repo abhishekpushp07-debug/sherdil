@@ -137,3 +137,5 @@ For each opening frame the table gives mean 8-bit luma in a 16 × 16 window. The
 | Snow beside the path | (880, 634) 155.6 | (626, 631) 164.1 |
 
 These are static host samples. They do not measure handset contrast, actual Fold UI clearance, temporal stability or the viewer's judgement.
+
+The later `2d4ecf873` trimmed debug APK passed the offline package audit and signature check. The terrain asset audit found 102 batches and 275,772 triangles in the full first-night scene, plus 13 separate body and equipment meshes. The first emulator launch timed out before the process attached while Android System UI was unresponsive. A retry on API 26 x86_64 reached the title and entered Pehli Raat at 960 × 540. The same process submitted three frames. The frame shows the patrol's boots above the trail, broken snow deposits at the verge and readable calibre text. Startup still dropped frames on the software renderer. This is launch and appearance evidence only.
