@@ -19,7 +19,7 @@ class HonestyTest {
     private val secrets = Regex("""\b(soldier|visible|controls|lastControls|canSee|Step|Noise|Shot)\b|\bevents\b(?!\s*\+=)""")
 
     /** A map is plain data. It names the soldier once, to say where he starts, and touches no world that is being played. */
-    private fun mapFaults(source: String) = leaks(source).drop(1) + Regex("\\b([Ww]orld|Rule)\\b").findAll(source.replace(comments, "")).map { it.value }
+    private fun mapFaults(source: String) = leaks(source.replaceFirst(Regex("""\bsoldier\s*=(?!=)"""), "")) + Regex("\\b([Ww]orld|Rule)\\b").findAll(source.replace(comments, "")).map { it.value }
 
     private fun leaks(source: String) = secrets.findAll(source.replace(comments, "")).map { it.value }.toList()
 
@@ -47,6 +47,8 @@ class HonestyTest {
         val cheat = "Rule { world -> for (foe in world.foes) foe.pos = world.soldier.pos }"
         assertEquals(listOf("soldier", "Rule", "world", "world", "world"), mapFaults(camp + cheat))
         assertEquals(listOf("soldier"), mapFaults(camp + "val hook = with(live) { soldier.pos }"))
+        // A map can also give his start by position, without his name.
+        assertEquals(listOf("soldier"), mapFaults(camp.replace(Regex("""\bsoldier\s*=\s*"""), "") + "val hook = with(live) { soldier.pos }"))
     }
 
     @Test
