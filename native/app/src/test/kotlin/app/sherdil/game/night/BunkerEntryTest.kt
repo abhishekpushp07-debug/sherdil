@@ -85,6 +85,26 @@ class BunkerEntryTest {
         repeat(6) { tick() }
         assertEquals(cover, man.shelter?.cover)
         assertEquals(Guard.DUCKED, man.guard)
+        for (width in listOf(1280, 864)) {
+            val lens = ChaseCamera()
+            lens.resize(width, 720)
+            // From the west parapet the two roofs span more than the square
+            // lens. Keep its actual field of view and inspect both ends of a pan.
+            val views = when {
+                cover == 202L -> listOf(312.0)
+                width == 1280 -> listOf(348.0)
+                else -> listOf(337.0, 359.0)
+            }
+            val file = File("build/reports/trench-$cover-$width.bin")
+            requireNotNull(file.parentFile).mkdirs()
+            DataOutputStream(file.outputStream().buffered()).use { out ->
+                for ((i, heading) in views.withIndex()) {
+                    lens.turn(heading - lens.yawDegrees, if (i == 0) 2.0 else .0)
+                    lens.follow(world)
+                    write(out, lens, i + 1)
+                }
+            }
+        }
         session.cover(false)
         repeat(PEEK_TICKS) { tick() }
         assertEquals(Guard.PEEKING, man.guard)
@@ -184,20 +204,20 @@ class BunkerEntryTest {
             assertTrue("Lens below the lintel at $frame", camera.eyeY < 6.25)
             assertTrue("Slab must still shelter the room at $frame", camera.showPiece(-2L, world))
         }
-        write(out)
+        write(out, camera, frame)
     }
 
     /** NightApproach header, followed by a counted list of signed 64-bit visible batch keys. */
-    private fun write(out: DataOutputStream) {
+    private fun write(out: DataOutputStream, lens: ChaseCamera, index: Int) {
         val before = world.fingerprint()
         val visible = world.foes.filter { it.hp > 0 && it.id in world.visible }
-        out.writeInt(frame)
-        for (value in doubleArrayOf(camera.eyeX, camera.eyeY, camera.eyeZ, camera.yawDegrees,
-            Math.toDegrees(asin(camera.forwardY)), man.pos.x, man.pos.y)) out.writeFloat(value.toFloat())
+        out.writeInt(index)
+        for (value in doubleArrayOf(lens.eyeX, lens.eyeY, lens.eyeZ, lens.yawDegrees,
+            Math.toDegrees(asin(lens.forwardY)), man.pos.x, man.pos.y)) out.writeFloat(value.toFloat())
         out.writeInt(visible.size + 1)
         val keys = buildList {
-            for (id in -3L..-1L) if (camera.showPiece(id, world)) add(id)
-            for (piece in world.cover) if (camera.showPiece(piece.id, world)) add(piece.id)
+            for (id in -3L..-1L) if (lens.showPiece(id, world)) add(id)
+            for (piece in world.cover) if (lens.showPiece(piece.id, world)) add(piece.id)
             for (item in world.items) add(10_000L + item.id)
         }
         out.writeInt(keys.size)

@@ -46,8 +46,44 @@ def cloth(ctx):
     """ + fragment)
 
 
-def replay(apk, trace, output, limit, vista=None, bunker=False):
-    width, height = (vista, 720) if vista else (960, 540)
+def inspect_trench(target, deferred, width, height, subject):
+    """Measure each building after terrain, the parapet and the patrol have written depth."""
+    def capture():
+        return np.frombuffer(target.read(components=3, alignment=1), np.uint8).reshape(height, width, 3)
+
+    before = capture()
+    silhouettes = []
+    for name, keys in (("armoury", {-3, 234, 235, 236, 237, 238, 240}),
+                       ("signal", {-2, 230, 231, 232, 233})):
+        for key, vao in deferred:
+            if key in keys:
+                vao.render()
+        after = capture()
+        rows, cols = np.nonzero(np.any(after != before, axis=2))
+        if len(rows) < 1200:
+            raise ValueError(f"{name} has only {len(rows)} visible pixels")
+        margin = min(rows.min(), height-1-rows.max(), cols.min(), width-1-cols.max())
+        grey = after[rows, cols] @ np.array([.2126, .7152, .0722])
+        low, high = np.percentile(grey, [10, 90])
+        print(f"{width} {name} area={len(rows)}px margin={margin}px luma10-90={low:.1f}..{high:.1f}")
+        if subject in (None, name) and (margin < 6 or high - low < 18):
+            raise ValueError(f"{name} clipped or low contrast")
+        silhouettes.append((cols.min(), cols.max()))
+        before = after
+    gap = silhouettes[1][0] - silhouettes[0][1]
+    if gap < 12:
+        raise ValueError("Building footprints overlap or are too close")
+    print(f"Clear lateral separation {gap}px")
+
+
+def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None):
+    width, height = (vista or trench, 720) if (vista or trench) else (960, 540)
+    if trench:
+        if trace.name not in {f"trench-{cover}-{width}.bin" for cover in (200, 202)}:
+            raise ValueError("Use the matching width from BunkerEntryTest")
+        # Two separate looks in the narrower west view. Each must contain
+        # its complete subject. Every other view must contain both buildings.
+        limit = 2 if trace.name == "trench-200-864.bin" else 1
     if vista:
         # NightVistaTest records four independent views of one instant.
         if trace.name != f"vista-{width}.bin":
@@ -95,7 +131,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False):
     joints.filter = (gl.NEAREST, gl.NEAREST)
     joints.use(len(textures))
     actors["materialParams_joints"].value = len(textures)
-    writer = nullcontext(None) if vista else subprocess.Popen([
+    writer = nullcontext(None) if vista or trench else subprocess.Popen([
         "ffmpeg", "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{width}x{height}", "-r", "30", "-i", "-", "-vf", "vflip", "-c:v", "libx264",
         "-threads", "2", "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags",
@@ -107,7 +143,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False):
         for frame in range(1, limit + 1):
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
             assert tick == frame and 1 <= people <= 3
-            if bunker:
+            if bunker or trench:
                 # BunkerEntryTest captures the live cutaways and items after each game tick.
                 count, = read(tape, ">I")
                 if not 1 <= count <= 128:
@@ -124,17 +160,24 @@ def replay(apk, trace, output, limit, vista=None, bunker=False):
             ground["boots"].value = (x, z)
             planes = np.concatenate([matrix[3] + matrix[:3], matrix[3] - matrix[:3]])
             target.clear(1, 0, 1, 1, depth=1)
+            deferred = []
             for box, vao, key in batches:
-                if bunker and key and key not in shown:
+                if (bunker or trench) and key and key not in shown:
                     continue
                 if not np.any(planes[:, :3] @ box[:3] + planes[:, 3] + np.abs(planes[:, :3]) @ box[3:] < 0):
-                    vao.render()
+                    if trench and (key in (-3, -2, 240) or 230 <= key <= 238):
+                        deferred.append((key, vao))
+                    else:
+                        vao.render()
             for i in range(people):
                 weapon = tape.read(read(tape, ">H")[0]).decode()
                 palette = np.frombuffer(tape.read(69 * 64), dtype=">f4")
                 joints.write(palette.astype("f4").tobytes())
                 equipment["sentry" if i else "soldier"].render()
                 equipment[weapon].render()
+            if trench:
+                subject = ("armoury", "signal")[frame - 1] if limit == 2 else None
+                inspect_trench(target, deferred, width, height, subject)
             pixels = target.read(components=3, alignment=1)
             if bunker:
                 # Check every rendered frame, including the cutaway transitions. A
@@ -146,15 +189,20 @@ def replay(apk, trace, output, limit, vista=None, bunker=False):
                 if last_y is not None and abs(mean_y - last_y) > peak_step:
                     peak_step, peak_frame = abs(mean_y - last_y), frame
                 last_y = mean_y
-            if vista:
+            if vista or trench:
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
-                still.save(output / f"view-{width}-{round(yaw)}.png")
+                if vista:
+                    still.save(output / f"view-{width}-{round(yaw)}.png")
+                elif subject is None:
+                    still.save(output)
+                else:
+                    still.save(output.with_name(f"{output.stem}-{subject}.png"))
                 continue
             if frame in {1, 90, 150, limit} or (bunker and frame % 30 == 0):
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
                 still.save(output.with_name(f"{output.stem}-{frame}.png"))
             encoder.stdin.write(pixels)
-        if vista:
+        if vista or trench:
             if tape.read(1):
                 raise RuntimeError("Unexpected view count")
             return
@@ -178,7 +226,9 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--bunker", action="store_true",
                       help="Replay all 420 frames from BunkerEntryTest, respecting the recorded visible set")
+    mode.add_argument("--trench", type=int, choices=[1280, 864],
+                      help="Save a still from cover, or both ends of the west square-screen pan")
     mode.add_argument("--vista", type=int, choices=[1280, 864],
                         help="Draw the four 720-unit NightVistaTest stills into the output directory")
     opts = parser.parse_args()
-    replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker)
+    replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker, opts.trench)
