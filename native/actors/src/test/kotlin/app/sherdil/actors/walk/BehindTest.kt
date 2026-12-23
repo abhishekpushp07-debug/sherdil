@@ -50,7 +50,7 @@ class BehindTest {
                 val moment = walker.sample(part / 4.0)
                 val at = "$name, tick $tick.$part"
                 worst = maxOf(worst, moment.miss)
-                if (moment.miss > 0.010) faults += "$at: a loaded boot misses its place by ${moment.miss} m"
+                if (moment.miss > 0.008) faults += "$at: a loaded boot misses its place by ${moment.miss} m"
                 if (Side.entries.all { moment.loaded(it).isEmpty() }) faults += "$at: no boot carries him"
                 val skeleton = solve(moment.pose, moment.placement)
                 fun place(side: Side) = skeleton[if (side == Side.LEFT) app.sherdil.actors.rig.Bone.FOOT_L else app.sherdil.actors.rig.Bone.FOOT_R].at
@@ -100,7 +100,7 @@ class BehindTest {
                     aloft = if (Side.entries.all { moment.loaded(it).isEmpty() }) aloft + 1 else 0
                     // A runner may fly once he is up and away.
                     if (tick >= leave && aloft > 1 && (push < 0.7 || tick < leave + 11)) all += "$at: no boot carries him"
-                    if (moment.miss > 0.012) all += "$at: a loaded boot misses its place by ${moment.miss} m"
+                    if (moment.miss > 0.008) all += "$at: a loaded boot misses its place by ${moment.miss} m"
                     val hips = moment.placement.heading
                     old?.let { if (abs(app.sherdil.rules.turn(it, hips)) > Math.toRadians(9.0)) all += "$at: his hips spin by ${Math.toDegrees(abs(app.sherdil.rules.turn(it, hips)))} m a quarter tick" }
                     old = hips
