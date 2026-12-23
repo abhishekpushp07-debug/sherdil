@@ -121,7 +121,7 @@ class RadioRun {
         println("arena radio: OK checked ${measured.values.sumOf { it.size }}")
     }
 
-    @Ignore("Not true today: 2 of 18 and 1 of 22 long fights. Help seldom makes a second peak. Measure again after the dash of M13 and the bandages of M18")
+    @Ignore("Not true today: 2 of 18 and 1 of 22 long fights. Help seldom makes a second peak. 4 of 38 and 4 of 40 on a trial with the dash of M13. Measure again with the bandages of M18")
     @Test
     fun `Run · most long fights breathe with help by radio`() {
         for (men in lineUps.keys) {

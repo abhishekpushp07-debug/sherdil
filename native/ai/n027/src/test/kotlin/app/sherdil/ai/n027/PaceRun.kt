@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
  * - More than half of them must breathe. The card names no share, and "most" is what the lead asked for with help by radio.
  * - The player is the hunter who played before, and his health is refilled in every tick. **He is a stand-in:** no real player
  *   lasts like that. The heat still counts all the harm he takes, but his low health never makes the director ease the fight.
- *   What the same hunter does with one life is counted beside him and not judged.
+ *   What the same hunter does with one life is counted beside him on 20 seeds and not judged.
  *
  * He was chosen before anybody looked at the heat. The first rule was to take whoever lasts three minutes most often on seeds
  * 101 to 140. On today's rules and with N023's new ones the hunter lasted on 13 and 6 of 40, the strong v14 on 19 and 5, and two
@@ -38,7 +38,7 @@ class PaceRun {
 
     @Test
     fun `Run · most fights of three minutes with waves rise and fall`() {
-        val mortal = eachSeed(1L..SEEDS) { play(it, refill = false) }
+        val mortal = eachSeed(1L..20L) { play(it, refill = false) }
         println("with one life, only shown: lasts ${mortal.count { it.lived }} of ${mortal.size}, breathes ${mortal.count { it.heat.breathed }}, both ${mortal.count { it.lived && it.heat.breathed }}, the heat held a wave back on ${mortal.count { it.heat.held.isNotEmpty() }} seeds")
         val runs = eachSeed(1L..SEEDS) { play(it, refill = true) }
         for (run in runs) with(run) {
@@ -52,8 +52,8 @@ class PaceRun {
         println("SHARE pace: three minutes ${whole.size} of ${runs.size}, of these wave made it hot ${whole.count { it.heat.rose }}, breathes ${whole.count { it.heat.breathed }}")
         assertTrue(runs.all { it.waves.isNotEmpty() || !it.lived }, "A whole fight had no wave")
         assertTrue(held > 0, "The heat never held a wave back")
-        assertEquals(runs[0].print, play(1, refill = true).print, "A seed repeats exactly")
-        assertEquals(runs[0].samples, play(1, refill = true).samples, "Its rows repeat as well")
+        val again = play(1, refill = true)
+        assertEquals(runs[0].print to runs[0].samples, again.print to again.samples, "A seed repeats exactly, and its rows as well")
         assertTrue(2 * whole.size > runs.size, "Only ${whole.size} of ${runs.size} last three minutes")
         val good = whole.filter { it.heat.breathed }
         assertTrue(2 * good.size > whole.size, "Only ${good.size} of ${whole.size} rise and fall")
