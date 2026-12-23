@@ -4,10 +4,11 @@ import app.sherdil.ai.fight.findPath
 import app.sherdil.ai.fight.gridOf
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.ChowkiId
-import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Mission
+import app.sherdil.firstnight.NIGHT_RULES
 import app.sherdil.firstnight.STAIR_FOOT
 import app.sherdil.firstnight.Step
+import app.sherdil.firstnight.chowki7
 import app.sherdil.rules.Event
 import app.sherdil.rules.Input
 import app.sherdil.rules.InputLog
@@ -24,14 +25,19 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The real night with one man in the attack and no guards, so these tests do not depend on how hard it is. */
-private val EASY: Mission = FirstNight.mission.let { night ->
+private val YARD = Vec2(60.0, 112.0)
+
+/**
+ * The night without the door and the guards, and with one man in the attack. He goes to the yard and never comes near the
+ * hut, so nobody burns it, and these tests do not depend on how hard the night is.
+ */
+private val EASY: Mission = chowki7().let { night ->
     night.copy(
         scenario = night.scenario.copy(foes = emptyList()),
         steps = night.steps.map { step ->
             if (step !is Step.Defend) return@map step
             val scout = step.probes.single { probe -> probe.men.any { it.id == ChowkiId.SCOUT } }
-            step.copy(probes = listOf(scout.copy(men = scout.men.filter { it.id == ChowkiId.SCOUT }, advances = 0)))
+            step.copy(probes = listOf(scout.copy(men = scout.men.filter { it.id == ChowkiId.SCOUT }, wait = YARD, goal = YARD, hide = YARD, advances = 0)))
         },
     )
 }
@@ -83,7 +89,7 @@ class CompareTest {
     /** The first seed on which he wins. */
     private val won: Run by lazy {
         assertNotNull((1L..10L).firstNotNullOfOrNull { seed ->
-            val attempt = Attempt(EASY, FirstNight.rules, seed)
+            val attempt = Attempt(EASY, NIGHT_RULES, seed)
             val log = InputLog(EASY.scenario.id, seed)
             val ends = mutableListOf<StepEnd>()
             val shots = mutableListOf<Long>()
@@ -105,8 +111,8 @@ class CompareTest {
         assertEquals(5, won.ends.map { it.fingerprint }.toSet().size)
         assertEquals(won.attempt.world.fingerprint(), won.ends.last().fingerprint)
         // Played for exactly that many ticks, the log leads to that very world.
-        for (end in won.ends) assertEquals(end.fingerprint, EASY.replay(won.log.first(end.tick), FirstNight.rules).fingerprint(), end.step)
-        repeat(2) { assertEquals(won.ends, EASY.stepEnds(won.log, FirstNight.rules)) }
+        for (end in won.ends) assertEquals(end.fingerprint, EASY.replay(won.log.first(end.tick), NIGHT_RULES).fingerprint(), end.step)
+        repeat(2) { assertEquals(won.ends, EASY.stepEnds(won.log, NIGHT_RULES)) }
     }
 
     /** The log with another input on this one tick. */
@@ -118,28 +124,28 @@ class CompareTest {
 
     private fun InputLog.first(ticks: Long) = InputLog(scenario, seed, entries.filter { it.first < ticks }, ticks, options, start)
 
-    private fun soldierAfter(log: InputLog, ticks: Long) = EASY.replay(log.first(ticks), FirstNight.rules).soldier.pos
+    private fun soldierAfter(log: InputLog, ticks: Long) = EASY.replay(log.first(ticks), NIGHT_RULES).soldier.pos
 
     @Test
     fun `Compare · one changed push names the first tick and place that differ, with both values`() {
-        assertNull(EASY.divergence(won.log, won.log, FirstNight.rules))
+        assertNull(EASY.divergence(won.log, won.log, NIGHT_RULES))
         // On his way to the armoury, and much later in the fight.
         for (tick in listOf(40L, won.ends[1].tick + 5)) {
             val copy = won.log.with(tick) { it.copy(mx = -0.5, my = 0.5) }
             assertEquals(soldierAfter(won.log, tick), soldierAfter(copy, tick))
             val moved = Moved(tick + 1, 0, soldierAfter(won.log, tick + 1), soldierAfter(copy, tick + 1))
             assertNotEquals(moved.here, moved.there)
-            assertEquals(Divergence(tick + 1, moved), EASY.divergence(won.log, copy, FirstNight.rules))
+            assertEquals(Divergence(tick + 1, moved), EASY.divergence(won.log, copy, NIGHT_RULES))
         }
     }
 
     @Test
     fun `Compare · a change that moves nobody at once is found on its own tick, and the first step it changes later`() {
         val held = won.log.with(won.shot) { it.copy(holdFire = true) }
-        val found = assertNotNull(EASY.divergence(won.log, held, FirstNight.rules))
+        val found = assertNotNull(EASY.divergence(won.log, held, NIGHT_RULES))
         assertEquals(won.shot + 1, found.tick)
         val moved = assertNotNull(found.moved)
-        fun places(log: InputLog, ticks: Long) = EASY.replay(log.first(ticks), FirstNight.rules).let { world ->
+        fun places(log: InputLog, ticks: Long) = EASY.replay(log.first(ticks), NIGHT_RULES).let { world ->
             (world.foes.map { it.id to it.pos } + (world.soldier.id to world.soldier.pos)).toMap()
         }
         assertTrue(moved.tick > found.tick, "$found")
@@ -148,15 +154,15 @@ class CompareTest {
         assertNotEquals(moved.here, moved.there)
         // On the last tick nobody has time to move.
         val last = won.log.with(won.log.end - 1) { it.copy(reload = true) }
-        assertEquals(Divergence(won.log.end, null), EASY.divergence(won.log, last, FirstNight.rules))
+        assertEquals(Divergence(won.log.end, null), EASY.divergence(won.log, last, NIGHT_RULES))
     }
 
     @Test
     fun `Compare · a log that stops early parts where it stops, and another seed at the start`() {
         val short = won.log.first(100)
-        assertEquals(101, EASY.divergence(won.log, short, FirstNight.rules)?.tick)
-        assertEquals(101, EASY.divergence(short, won.log, FirstNight.rules)?.tick)
+        assertEquals(101, EASY.divergence(won.log, short, NIGHT_RULES)?.tick)
+        assertEquals(101, EASY.divergence(short, won.log, NIGHT_RULES)?.tick)
         val other = InputLog(won.log.scenario, won.log.seed + 1, end = 5)
-        assertEquals(0, EASY.divergence(other, won.log.first(5), FirstNight.rules)?.tick)
+        assertEquals(0, EASY.divergence(other, won.log.first(5), NIGHT_RULES)?.tick)
     }
 }
