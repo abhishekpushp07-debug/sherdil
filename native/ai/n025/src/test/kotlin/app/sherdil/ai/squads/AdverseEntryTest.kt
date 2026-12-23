@@ -185,12 +185,12 @@ class AdverseEntryTest {
             assertTrue(fairPoint(world, Vec2(200.0, 140.0)), "Behind the wall")
             assertFalse(fairPoint(world, Vec2(200.0, 120.0)), "He looks over the wall, $stance")
         }
-        // Low cover just before a soldier in a dip: he looks out over it, though a man on the bank cannot see him.
+        // Low cover just before a soldier in a dip: he looks out over it, though a man at the edge of the bank cannot see him.
         val dip = Scenario(
             "dip", Size(400.0, 400.0), soldier,
             cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(150.0, 197.6, 100.0, 1.0))),
             zones = listOf(
-                Zone(Shape.Box(100.0, 144.0, 200.0, 50.0), Surface.GROUND, ground = 2.9),
+                Zone(Shape.Box(100.0, 144.0, 200.0, 31.0), Surface.GROUND, ground = 2.9),
                 Zone(Shape.Box(150.0, 197.0, 100.0, 2.0), Surface.GROUND, ground = 0.7),
             ),
         ).world(7)

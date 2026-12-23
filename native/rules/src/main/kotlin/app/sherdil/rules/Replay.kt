@@ -35,10 +35,11 @@ class InputLog(
     }
 }
 
-/** The end of one finished or stopped run. */
-class Outcome(val world: World) {
+/** The end of one finished or stopped run. Kills are the soldier's own. */
+class Outcome(val world: World, val kills: Int) {
     val status = world.status
     val ticks = world.tick
+    val hp = world.soldier.hp
     val fingerprint = world.fingerprint()
 }
 
@@ -46,6 +47,11 @@ class Outcome(val world: World) {
 fun Scenario.run(seed: Long, rules: Rules, pilot: Pilot, maxTicks: Long): Outcome {
     require(maxTicks >= 0) { "A run needs a tick limit of 0 or more, not $maxTicks" }
     val world = world(seed)
-    while (world.tick < maxTicks && world.status == Status.PLAYING) rules.step(world, pilot(world))
-    return Outcome(world)
+    var kills = 0
+    while (world.tick < maxTicks && world.status == Status.PLAYING) {
+        rules.step(world, pilot(world))
+        // Events last one tick, so they are counted here.
+        kills += world.events.count { it is Event.Kill && it.who == world.soldier.id && it.target != world.soldier.id }
+    }
+    return Outcome(world, kills)
 }

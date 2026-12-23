@@ -88,3 +88,9 @@ fun applyHit(world: World, hit: Hit) {
     if (target is Soldier) world.death = kill
     forget(world, target.id)
 }
+
+/** The only way anyone gains health. It stops at the limit, never lowers whoever is above it, and never brings back the dead. */
+fun heal(body: Body, amount: Double, limit: Double) {
+    val hurt = body.hp > 0.0 && body.hp < limit
+    if (hurt && positive(amount)) body.hp = min(limit, body.hp + amount)
+}
