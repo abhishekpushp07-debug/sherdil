@@ -1,0 +1,22 @@
+package app.sherdil.ai.fight
+
+import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.*
+import kotlin.math.abs
+import kotlin.test.*
+
+/** A man stands in a door of 1.5 m and does not go away. Another one walks to his mate on the other side. */
+class BreakMateTest {
+    private fun pass(mateWalks: Boolean, mateAt: Double = 65.0, left: Double = 47.0, width: Double = 1.5): String? {
+        val w = map(100.0, 100.0, CoverKind.BRICK_WALL to Shape.Box(0.0, 50.0, left, 1.0), CoverKind.BRICK_WALL to Shape.Box(left + width, 50.0, 100 - left - width, 1.0))
+        w.bandookchi(47.66, 51.16); val man = w.bandookchi(47.36, 47.0); val mate = w.bandookchi(48.0, mateAt); var walk: Any? = null; var turns = 0; var x = 0.0; var most = 0
+        val rules = Rules.EMPTY.withFighting().with(Stage.AI) { now ->
+            for (f in now.foes) { Senses.of(now)[f].asleep = true; mindOf(now, f).taken = true }
+            if (mateWalks) followPath(now, now.foe(mate.id)!!, Vec2(48.0, if (now.tick / 300 % 2 == 0L) 70.0 else 60.0), 1.0)
+            walk = followPath(now, now.foe(man.id)!!, now.foe(mate.id)!!.pos, 3.2) }
+        repeat(900) { val old = man.pos; rules.step(w, Input(holdFire = true)); val dx = man.pos.x - old.x; if (dx * x < 0 && abs(dx) > .05) turns++; x = dx; most = maxOf(most, Fighting.of(w)[man].route.crowded); if (man.pos.y > 53) { println("PROBE DASH mate walks $mateWalks at $mateAt width $width: through at tick ${w.tick}, $turns turns from side to side, crowded up to $most"); return null } }
+        return "mate walks $mateWalks at $mateAt width $width: after 900 ticks he is at ${man.pos}, $walk, crowded ${Fighting.of(w)[man].route.crowded}, $turns turns from side to side" }
+    @Test fun `he passes one who stands in the door to reach a mate who walks`() { assertNull(pass(true)) }
+    @Test fun `he passes one who stands in the door to reach a mate who stands`() { assertEquals(emptyList(), listOf(55.5, 57.0, 60.0, 65.0, 80.0).mapNotNull { pass(false, it) }) }
+}

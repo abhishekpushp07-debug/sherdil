@@ -1,0 +1,34 @@
+package app.sherdil.ai.fight
+
+import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.*
+import kotlin.test.*
+
+/** A man who steps out from his cover or back behind it walks into nobody. */
+class BreakDuckTest {
+    private val quiet = Input(holdFire = true)
+
+    /** He is behind a high wall. As soon as he does the step, somebody stops 0.15 m beyond the place he will go to next. */
+    private fun together(from: Step): Int {
+        val w = Scenario("duck", Size(60.0, 60.0), Vec2(30.0, 10.0), listOf(ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(30.0, 30.0, 3.0, .8))),
+            foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, Vec2(28.0, 35.0), Routine.Patrol(listOf(Vec2(28.0, 35.0), Vec2(28.0, 33.0)))))).world(2)
+        val rules = Rules.BASE.withFighting()
+        val foe = w.foes[0]
+        fun plan() = Fighting.attach(w)[foe].plan
+        fun tick() { w.soldier.hp = 1e6; w.foes.getOrNull(1)?.let { Senses.of(w)[it].asleep = true; it.velocity = Vec2(0.0, 0.0) }; rules.step(w, quiet) }
+        var n = 0
+        while (!(plan()?.step == from && plan()!!.spot != null && (from != Step.DOWN || distance(foe.pos, plan()!!.spot!!.at) < .001))) { tick(); check(++n < 900) }
+        val spot = plan()!!.spot!!
+        val (here, there) = if (from == Step.DOWN) spot.at to spot.peek else spot.peek to spot.at
+        val gap = distance(here, there); assertTrue(gap > .5, "he steps aside here")
+        val at = there + (there - here) * (.15 / gap)
+        val other = w.foe(w.addFoe(FoeKind.BANDOOKCHI, at))!!
+        var over = 0; var longest = 0
+        repeat(600) { other.pos = at; tick(); other.pos = at; over = if (distance(foe.pos, at) < .5) over + 1 else 0; longest = maxOf(longest, over) }
+        println("PROBE DASH duck from $from: longest $longest, foe ${foe.pos} other $at plan ${plan()?.step} ${plan()?.spot}")
+        return longest
+    }
+
+    @Test fun `back behind cover`() { assertTrue(together(Step.TELL) < 45) }
+    @Test fun `out from cover`() { assertTrue(together(Step.DOWN) < 45) }
+}

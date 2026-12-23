@@ -1,0 +1,258 @@
+package app.sherdil.ai.fight
+
+import app.sherdil.rules.*
+import kotlin.math.*
+import kotlin.test.*
+
+class BreakPathTest {
+    private fun shape(r: Rng, w: Double, h: Double): Shape {
+        val x = r.between(0.0, w - 3.2); val y = r.between(0.0, h - 3.2)
+        return if (r.next() < .35) Shape.Circle(x + 1.1, y + 1.1, r.between(.1, 1.1)) else if (r.next() < .5) Shape.Box(x, y, r.between(.05, .3), r.between(.5, 3.2)) else Shape.Box(x, y, r.between(.5, 3.2), r.between(.05, .3))
+    }
+    private fun random(seed: Long, n: Int = 70, w: Double = 27.0, h: Double = 19.3): World {
+        val r = Rng(seed); return map(w, h, *Array(n) { CoverKind.BRICK_WALL to shape(r, w, h) }.filter { Vec2(.5, .5) !in it.second }.toTypedArray())
+    }
+    private fun big(foes: Int, walls: Int = 200): World {
+        val r = Rng(11)
+        val w = map(160.0, 220.0, *Array(walls) { CoverKind.BRICK_WALL to if (it % 2 == 0) Shape.Box(r.between(2.0, 145.0), r.between(2.0, 217.0), r.between(3.0, 14.0), .6) else Shape.Box(r.between(2.0, 158.0), r.between(2.0, 205.0), .6, r.between(3.0, 14.0)) })
+        val g = gridOf(w)
+        repeat(foes) { val p = generateSequence { Vec2(r.between(1.0, 159.0), r.between(1.0, 219.0)) }.first { g.clear(it, it) }; w.bandookchi(p.x, p.y) }
+        return w
+    }
+    /** Walls across the map with the door at alternate ends, so a search opens nearly every cell. */
+    private fun maze(foes: Int): World {
+        val w = map(60.0, 90.0, *Array(8) { CoverKind.BRICK_WALL to Shape.Box(if (it % 2 == 0) 0.0 else 3.0, 10.0 * (it + 1), 57.0, .6) })
+        repeat(foes) { w.bandookchi(20.0 + it * 1.3, 2.0 + it * .4) }
+        return w
+    }
+    private val exit = Vec2(30.2, 88.3)
+    private fun on(w: World) = Fighting.attach(w).also { it.refresh(w) }
+    private fun Fighting.points(f: Foe) = this[f].route.path?.points
+
+    @Test fun `updating near a change equals a full build and stays quick`() {
+        for (seed in 1L..20L) {
+            val w = random(seed); val r = Rng(seed + 77); var g = Grid(w.size, w.cover)
+            repeat(25) { turn ->
+                if (turn == 20) while (w.cover.isNotEmpty()) w.removeCover(w.cover[0].id)
+                else { repeat(r.below(4)) { if (w.cover.isNotEmpty()) w.removeCover(r.pick(w.cover).id) }; repeat(r.below(4)) { w.addCover(CoverKind.TREE, shape(r, 27.0, 19.3)) } }
+                val before = g; val snap = (0 until g.cells).map { c -> g.area(c) to (0 until 8).map { g.leads(c, it) } }
+                g = g.changed(w.cover); val f = Grid(w.size, w.cover)
+                for (c in 0 until g.cells) { for (d in 0 until 8) assertEquals(f.leads(c, d), g.leads(c, d)); assertEquals(f.isOpen(c % 27, c / 27), g.isOpen(c % 27, c / 27)) }
+                val pairs = (0 until g.cells).map { f.area(it) to g.area(it) }.toSet()
+                assertTrue(pairs.size == pairs.map { it.first }.toSet().size && pairs.size == pairs.map { it.second }.toSet().size, "areas, seed $seed turn $turn")
+                assertEquals(snap, (0 until before.cells).map { c -> before.area(c) to (0 until 8).map { before.leads(c, it) } }, "The old grid belongs to copies too")
+                assertTrue(g.matches(w))
+            }
+        }
+        val w = big(0); var g = Grid(w.size, w.cover)
+        val times = (1..400).map { i -> if (i % 2 == 0) w.removeCover(w.cover[i % 100].id) else w.addCover(CoverKind.CRATE, Shape.Box(80.0, 2.0 + i / 2, 1.0, 1.0)); val t = System.nanoTime(); g = g.changed(w.cover); (System.nanoTime() - t) / 1e6 }.drop(200).sorted()
+        println("PROBE changed(): median ${times[100]} ms worst ${times.last()} ms")
+    }
+
+    @Test fun `areas follow a wall that opens and closes`() {
+        val w = map(20.0, 9.0, CoverKind.BRICK_WALL to Shape.Box(0.0, 4.4, 10.0, .2)); val gate = w.addCover(CoverKind.CRATE, Shape.Box(10.0, 4.4, 10.0, .2))
+        val foe = w.bandookchi(3.5, 1.5); val f = on(w); val to = Vec2(3.5, 7.5)
+        f.ask(foe, to); assertTrue(f.search(w) <= 25); assertTrue(f[foe].route.stuck); assertNull(f.points(foe))
+        w.removeCover(gate); f.refresh(w); assertFalse(f[foe].route.stuck); assertNull(f[foe].route.goal)
+        f.ask(foe, to); f.search(w); assertNotNull(f.points(foe)); assertFalse(f[foe].route.stuck)
+        val old = f.points(foe)
+        w.addCover(CoverKind.CRATE, Shape.Box(10.0, 4.4, 10.0, .2)); f.refresh(w)
+        assertNull(f[foe].route.goal); assertEquals(old, f.points(foe))
+        f.ask(foe, to); assertTrue(f.search(w) <= 25); assertTrue(f[foe].route.stuck); assertNull(f.points(foe))
+    }
+
+    @Test fun `a foe the engine left slightly inside cover still gets a path`() {
+        var tried = 0; var none = 0; var example = ""
+        for (seed in 1L..200L) {
+            val w = random(seed, 40); val g = gridOf(w); val r = Rng(seed)
+            repeat(60) {
+                val from = Vec2(r.between(.4, 26.6), r.between(.4, 18.9)); if (!g.clear(from, from)) return@repeat
+                val m = slide(w, from, forward(r.between(0.0, 6.28)) * 3.0); if (g.clear(m.end, m.end)) return@repeat
+                val target = findPath(g, from, Vec2(.5, .5)) ?: return@repeat
+                tried++; if (findPath(g, m.end, target.points.last()) == null) { none++; example = "seed $seed at ${m.end}" }
+            }
+        }
+        println("PROBE left inside cover=$tried, no path=$none, $example")
+        assertTrue(tried > 5); assertEquals(0, none)
+    }
+
+    private fun shortest(g: Grid, froms: Map<Int, Double>): DoubleArray {
+        val best = DoubleArray(g.cells) { 1e18 }; froms.forEach { (c, d) -> best[c] = d }
+        do { var b = false; for (c in best.indices) if (best[c] < 1e18) for (d in 0 until 8) if (g.leads(c, d)) { val n = g.neighbour(c, d); val v = best[c] + if (d % 2 == 0) 1.0 else sqrt(2.0); if (v < best[n] - 1e-9) { best[n] = v; b = true } } } while (b)
+        return best
+    }
+    @Test fun `off-centre ends cost little`() {
+        var worst = 0.0; var ex = ""; var n = 0; var over = 0
+        for (seed in 1L..200L) { val w = random(seed); val g = gridOf(w); val r = Rng(seed + 5)
+            repeat(3) {
+                val a = Vec2(r.between(.4, 26.6), r.between(.4, 18.9)); val b = Vec2(r.between(.4, 26.6), r.between(.4, 18.9))
+                val s = g.cellsAround(a); val e = g.cellsAround(b); if (s.isEmpty() || e.isEmpty()) return@repeat
+                val best = shortest(g, s.associateWith { distance(a, g.centre(it)) }); val len = e.minOf { best[it] + distance(b, g.centre(it)) }
+                val p = findPath(g, a, b); if (len > 1e17) { if (!g.clear(a, b)) assertNull(p); return@repeat }
+                n++; val d = assertNotNull(p).metres - len; if (d > .05) over++; if (d > worst) { worst = d; ex = "seed $seed $a to $b: ${p.metres} not $len" }
+            } }
+        println("PROBE off-centre: $n paths, $over more than 5 cm long, worst $worst m; $ex")
+        assertTrue(worst < 1.5)
+    }
+
+    @Test fun `men who walk while they wait and copies taken on every tick agree`() {
+        val w = maze(8); val f = on(w); val r = Rng(3); val to = exit
+        for (foe in w.foes) f.ask(foe, to)
+        val all = mutableListOf(w); var t = 0; val firsts = mutableMapOf<Long, Vec2>()
+        while (w.foes.any(f::waits)) {
+            t++; if (t % 3 == 1) all += w.copy()
+            val dir = r.between(0.0, 6.28)
+            for (x in all) { for (foe in x.foes) foe.pos = slide(x, foe.pos, forward(dir) * .13).end; if (t == 4) x.addCover(CoverKind.CRATE, Shape.Box(20.0, 45.0, 20.0, .5)); if (t == 7) x.removeCover(x.cover[7].id)
+                Fighting.attach(x).refresh(x); Fighting.attach(x).search(x) }
+            assertEquals(1, all.map { it.fingerprint() }.toSet().size, "tick $t")
+            assertTrue(t < 300)
+        }
+        println("PROBE walking copies: $t ticks, ${all.size} worlds"); assertTrue(all.size > 8)
+    }
+
+    @Test fun `only what was already spent is forgiven after a copy`() {
+        val w = maze(1); val foe = w.foes[0]; val f = on(w)
+        f.ask(foe, exit); var a = 0; while (f.waits(foe)) a += f.search(w)
+        val v = maze(1); on(v).ask(v.foes[0], exit); var b = 0; var x = v; var n = 0
+        while (Fighting.attach(x).waits(x.foes[0])) { x = x.copy(); val k = Fighting.attach(x).search(x); assertTrue(k <= 1500); b += k; n++ }
+        println("PROBE copied before each tick: $n ticks $b nodes, straight $a"); assertEquals(a, b); assertTrue(n > 1)
+    }
+
+    @Test fun `a man at the head who changes his mind still gets his answers`() {
+        val w = maze(4); val f = on(w); val far = exit
+        val hard = w.foes.filter { val n = PathSearch().run { begin(gridOf(w), it.pos, far); advance(null, Int.MAX_VALUE); spent }; n > 1600 }
+        assertTrue(hard.size >= 3)
+        for (h in hard) f.ask(h, far); f.search(w); assertTrue(f.waits(hard[0]))
+        val other = Vec2(40.0, 25.0)
+        f.ask(hard[0], other)
+        val done = mutableListOf<Long>(); while (hard.any(f::waits)) { f.search(w); done += hard.filter { it.id !in done && !f.waits(it) }.map { it.id } }
+        assertEquals(hard.map { it.id }, listOf(done.last()) + done.dropLast(1), "His first goal is answered in turn, the new one after the others")
+        assertEquals(findPath(gridOf(w), hard[0].pos, other)?.points, f.points(hard[0])); assertEquals(findPath(gridOf(w), hard[1].pos, far)?.points, f.points(hard[1]))
+    }
+
+    @Test fun `a goal that moves a little on every tick is still answered`() {
+        val w = maze(4); val f = on(w); var best = w.foes[0]; var most = 0
+        for (foe in w.foes) { val n = PathSearch().run { begin(gridOf(w), foe.pos, exit); advance(null, Int.MAX_VALUE); spent }; if (n > most) { most = n; best = foe } }
+        repeat(300) { f.ask(best, Vec2(exit.x - it * .001, exit.y)); f.search(w) }
+        println("PROBE goal moving 1 mm a tick, search of $most nodes: path after 300 ticks=${f.points(best) != null}")
+        assertNotNull(f.points(best))
+    }
+
+    @Test fun `two equal ways round take the lower cell`() {
+        val w = map(21.0, 21.0, CoverKind.BRICK_WALL to Shape.Box(5.0, 10.0, 11.0, 1.0))
+        val p = assertNotNull(findPath(gridOf(w), Vec2(10.5, 5.5), Vec2(10.5, 15.5))); println("PROBE tie ${p.points}")
+        assertTrue(p.points.all { it.x <= 10.5 })
+    }
+
+    @Test fun `free answers in one tick are bounded too`() {
+        val w = big(200); val f = on(w)
+        val inside = Vec2(80.0, 80.0); for (s in listOf(Shape.Box(78.0, 78.0, 4.4, .2), Shape.Box(78.0, 82.2, 4.4, .2), Shape.Box(78.0, 78.0, .2, 4.4), Shape.Box(82.2, 78.0, .2, 4.4))) w.addCover(CoverKind.BRICK_WALL, s)
+        f.refresh(w); val g = gridOf(w); val goal = listOf(inside, Vec2(79.5, 79.5), Vec2(80.5, 80.5), Vec2(80.5, 79.5)).firstOrNull { g.clear(it, it) }
+        for (foe in w.foes) f.ask(foe, goal!!); var n = 0; var most = 0.0
+        while (w.foes.any(f::waits)) { val a = System.nanoTime(); assertTrue(f.search(w) <= 1500); most = max(most, (System.nanoTime() - a) / 1e6); n++ }
+        println("PROBE 200 sealed asks: $n ticks, worst $most ms"); assertTrue(n >= 3)
+        val h = big(200); val k = on(h); for (foe in h.foes) k.ask(foe, Vec2(155.5, 215.5)); val s = mutableListOf<Double>(); var c = 0
+        while (h.foes.any(k::waits)) { val a = System.nanoTime(); k.search(h); s += (System.nanoTime() - a) / 1e6; c++ }
+        println("PROBE 200 far searches: $c ticks, search ms p50 ${s.sorted()[s.size / 2]} p99 ${s.sorted()[s.size * 99 / 100]}")
+    }
+
+    /** What the rules of .04 say a metre costs, written again from the words of the decision. */
+    private fun priceAt(w: World, p: Vec2, a: Avoid): Int {
+        val d = distance(a.at, p)
+        if (d <= 25.0 && (d == 0.0 || abs(turn(a.heading, headingOf(p - a.at))) <= PI / 3 + 1e-9)) return 6
+        return if (lineOfSight(w, a.at, 1.6, p, 1.6)) 3 else 1
+    }
+
+    @Test fun `an avoiding way is the cheapest there is`() {
+        var n = 0; var longer = 0
+        for (seed in 1L..80L) { val w = random(seed, 40); val g = gridOf(w); val r = Rng(seed + 31)
+            fun spot() = generateSequence { g.centre(r.below(g.cells)) }.first { g.clear(it, it) }
+            val a = Avoid(spot(), r.between(-PI, PI)); val from = spot(); val to = spot()
+            val price = IntArray(g.cells) { priceAt(w, g.centre(it), a) }
+            val best = IntArray(g.cells) { 1 shl 29 }; best[g.cellAt(from)] = 0
+            do { var b = false; for (c in best.indices) if (best[c] < 1 shl 29) for (d in 0 until 8) if (g.leads(c, d)) { val x = g.neighbour(c, d); val v = best[c] + price[c] * if (d % 2 == 0) 70 else 99; if (v < best[x]) { best[x] = v; b = true } } } while (b)
+            val want = best[g.cellAt(to)]; val p = findPath(w, from, to, a)
+            if (want == 1 shl 29) { if (p != null) assertEquals(listOf(from, to), p.points); continue }
+            var got = 0; var at = g.cellAt(from)
+            // Walk the answer cell by cell where it keeps to the grid. Dropped end points make it leave the grid, so those are left out.
+            val pts = assertNotNull(p).points.map(g::cellAt)
+            var grid = true
+            for (q in pts.drop(1)) { while (at != q && grid) { val dx = (q % g.columns - at % g.columns); val dy = (q / g.columns - at / g.columns); if (dx != 0 && dy != 0 && abs(dx) != abs(dy)) { grid = false; break }; val d = (0 until 8).first { STEP_X[it] == dx.sign && STEP_Y[it] == dy.sign }; if (!g.leads(at, d)) { grid = false; break }; got += price[at] * if (d % 2 == 0) 70 else 99; at = g.neighbour(at, d) } }
+            if (!grid) continue
+            n++; assertTrue(got <= want, "seed $seed cost $got, best $want"); if (p!!.metres > (findPath(g, from, to)?.metres ?: 0.0) * 1.5) longer++
+        }
+        println("PROBE avoid: $n checked, $longer longer than 1.5"); assertTrue(n > 30)
+    }
+
+    @Test fun `a covered way is never too long and never for nothing`() {
+        var taken = 0; var kept = 0
+        for (seed in 1L..150L) { val w = random(seed, 45); val g = gridOf(w); val r = Rng(seed + 13)
+            fun spot() = generateSequence { Vec2(r.between(.4, 26.6), r.between(.4, 18.9)) }.first { g.clear(it, it) }
+            val from = spot(); val to = spot(); val threat = spot(); val plain = findPath(g, from, to); val p = coveredPath(w, from, to, threat)
+            if (plain == null) { assertNull(p); continue }
+            fun seen(q: Path): Double { val k = (q.metres * 10).toInt(); return (0..k).count { lineOfSight(w, threat, 1.6, q.at(it / 10.0), 1.6) } / 10.0 }
+            assertTrue(assertNotNull(p).metres <= plain.metres * 1.5 + 1e-9, "seed $seed")
+            if (p.points == plain.points) kept++ else { taken++; assertTrue(seen(p) < seen(plain) + 2.5, "seed $seed: seen ${seen(p)} m instead of ${seen(plain)}") }
+        }
+        println("PROBE covered: $taken taken, $kept kept"); assertTrue(taken > 15 && kept > 15)
+    }
+
+    @Test fun `mixed wishes that change while men wait play the same in every copy`() {
+        for (seed in 1L..4L) {
+            val w = maze(6); on(w); val all = mutableListOf(w); val r = Rng(seed); var t = 0
+            for ((i, foe) in w.foes.withIndex()) { if (i % 3 == 2) on(w)[foe].avoid = Avoid(Vec2(30.0, 45.0), 1.0); on(w).ask(foe, exit, if (i % 3 == 1) Vec2(30.0, 25.0) else null) }
+            while (w.foes.any(on(w)::waits)) {
+                t++; val who = r.below(6); val kind = r.below(4); val to = Vec2(r.between(5.0, 55.0), 88.0); val add = t % 9 == 5
+                val spent = all.map { x -> val f = Fighting.attach(x); val foe = x.foes[who]
+                    if (t < 40) when (kind) { 0 -> f.ask(foe, to); 1 -> f.ask(foe, to, Vec2(20.0, 35.0)); 2 -> { f[foe].avoid = Avoid(Vec2(20.0, 55.0), 2.0); f.ask(foe, exit) }; else -> {} }
+                    if (add && t < 40) x.addCover(CoverKind.CRATE, Shape.Box(10.0 + t, 34.0, 1.0, 1.0))
+                    foe.pos = slide(x, foe.pos, Vec2(.05, .02)).end; f.refresh(x); f.search(x) }
+                assertTrue(spent.all { it == spent[0] && it <= 1500 }, "seed $seed tick $t $spent")
+                assertEquals(1, all.map { it.fingerprint() }.toSet().size, "seed $seed tick $t")
+                if (t % 4 == 1) all += w.copy(); assertTrue(t < 400)
+            }
+            assertTrue(all.size > 3)
+        }
+    }
+
+    @Test fun `every wish still wanted is answered with today's best way`() {
+        val w = maze(5); val f = on(w); val av = Avoid(Vec2(30.0, 45.0), 1.0); val th = Vec2(30.0, 25.0)
+        for (foe in w.foes) f.ask(foe, exit)
+        f.search(w)
+        for ((i, foe) in w.foes.withIndex()) { if (i % 2 == 0) f[foe].avoid = av; f.ask(foe, Vec2(31.5, 87.5), if (i % 2 == 1) th else null) }
+        var first: Vec2? = null; while (w.foes.any(f::waits)) { f.search(w); if (first == null) first = f.points(w.foes[0])?.last() }
+        assertEquals(exit, first, "The search under way is delivered before the new wish")
+        for ((i, foe) in w.foes.withIndex()) { assertEquals((if (i % 2 == 0) findPath(w, foe.pos, Vec2(31.5, 87.5), av) else coveredPath(w, foe.pos, Vec2(31.5, 87.5), th))?.points, f.points(foe), "foe $i"); assertFalse(f[foe].route.stuck) }
+    }
+
+    @Test fun `a break is paid for once and in full`() {
+        val w = big(3); val f = on(w); for (foe in w.foes) f.ask(foe, Vec2(155.5, 215.5))
+        w.addCover(CoverKind.CRATE, Shape.Box(80.0, 2.0, 1.0, 1.0)); f.refresh(w); val c = w.copy()
+        assertEquals(w.fingerprint(), c.fingerprint())
+        val a = f.search(w); assertTrue(a <= 500, "$a"); assertEquals(a, Fighting.attach(c).search(c)); assertEquals(w.fingerprint(), c.fingerprint())
+    }
+
+    @Test fun `avoiding someone in the same small place does not walk him to the middle of the cell`() {
+        val w = map(20.0, 20.0); val p = findPath(w, Vec2(5.05, 5.05), Vec2(5.25, 5.05), Avoid(Vec2(15.0, 15.0), 0.0))
+        println("PROBE same cell avoid: ${p?.points} ${p?.metres} m for 0.2 m")
+    }
+
+    @Test fun `cost of covered and avoiding searches`() {
+        val w = big(200); val r = Rng(1)
+        for (mode in 0..2) { val x = w.copy(); val f = on(x); val at = Vec2(80.0, 110.0)
+            for (foe in x.foes) { if (mode == 2) f[foe].avoid = Avoid(at, 0.0); f.ask(foe, x.foes[r.below(200)].pos + Vec2(1e-3, 0.0), if (mode == 1) at else null) }
+            val s = mutableListOf<Double>(); while (x.foes.any(f::waits)) { val a = System.nanoTime(); f.search(x); s += (System.nanoTime() - a) / 1e6 }
+            println("PROBE 200 searches mode ${listOf("plain", "covered", "avoid")[mode]}: ${s.size} ticks, p50 ${s.sorted()[s.size / 2]} p99 ${s.sorted()[s.size * 99 / 100]} ms") }
+    }
+
+    @Test fun `zz exposure study`() {
+        var n = 0; var worse = 0; var w1 = 0; var ex = ""; var top = 0.0; var both = 0
+        for (seed in 1L..1500L) { val w = random(seed, 45); val g = gridOf(w); val r = Rng(seed + 13)
+            fun spot() = generateSequence { Vec2(r.between(.4, 26.6), r.between(.4, 18.9)) }.first { g.clear(it, it) }
+            val from = spot(); val to = spot(); val th = spot(); val plain = findPath(g, from, to) ?: continue; val p = coveredPath(w, from, to, th)!!
+            if (p.points == plain.points) continue
+            fun seen(q: Path): Double { val k = (q.metres * 50).toInt(); return (0..k).count { lineOfSight(w, th, 1.6, q.at(it / 50.0), 1.6) } / 50.0 }
+            val a = seen(p); val b = seen(plain); n++; if (a >= b) { worse++; if (p.metres > plain.metres) both++; if (a > b + 1) w1++; if (a - b > top) { top = a - b; ex = "seed $seed: seen $a of ${p.metres} m, plain $b of ${plain.metres} m, ${p.points} instead of ${plain.points}, threat $th" } } }
+        println("PROBE covered taken $n, not less exposed $worse, and longer too $both, over 1 m more exposed $w1; $ex")
+    }
+}

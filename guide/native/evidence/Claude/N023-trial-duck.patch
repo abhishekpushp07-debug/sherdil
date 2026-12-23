@@ -1,0 +1,26 @@
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+index 15a3a551b..d2e0ab3de 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+@@ -368,7 +368,7 @@ internal fun steadiness(world: World, foe: Foe) = if (Minds.of(world)[foe].slowe
+ /** Steps sideways without turning. True once he is there. */
+ private fun step(world: World, foe: Foe, to: Vec2): Boolean {
+     val rest = distance(foe.pos, to)
+-    if (rest <= THERE_METRES) return true
++    if (rest <= THERE_METRES || isTaken(world, foe, to)) return true
+     sidestep(world, foe, to, min(1.0, foe.kind.speed * DT / rest))
+     // Something that blocks him can still let him slide to and fro.
+     return distance(foe.pos, to).let { it <= THERE_METRES || it > rest - LEAST_STEP }
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt
+index 9cdc5ca0c..59c2fe1d8 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt
+@@ -54,7 +54,7 @@ private fun near(world: World, foe: Foe, reach: Double): List<Near> = buildList
+ }
+ 
+ /** Whether somebody stands so near to this place that nobody else can stand there. */
+-private fun isTaken(world: World, foe: Foe, at: Vec2) =
++internal fun isTaken(world: World, foe: Foe, at: Vec2) =
+     near(world, foe, distance(foe.pos, at) + APART_METRES).any { it.keeps && distance(it.at, at) < APART_METRES }
+ 
+ /** Whether a prisoner or a civilian stands on his goal and he is already beside them. He does not wait for them to go. */
