@@ -113,10 +113,10 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
             world.events += NightEvent.Entered(man.id)
         }
     }
-    val first = if (goal == probe.goal) burners(world, probe) else emptyList()
+    val first = if (goal == probe.goal) burners(world, probe) else probe.men.map { it.id }
     probe.men.forEachIndexed { index, man ->
         if (world.foes.none { it.id == man.id }) return@forEachIndexed
-        val back = if (goal == probe.goal && man.id !in first) GUARD_METRES else 0.0
+        val back = if (man.id in first) 0.0 else GUARD_METRES
         givenOrders[man.id] = beside(goal, index - (probe.men.size - 1) / 2.0, back)
     }
 }

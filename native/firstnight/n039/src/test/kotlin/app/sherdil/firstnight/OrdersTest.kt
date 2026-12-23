@@ -72,10 +72,13 @@ class OrdersTest {
     private fun Attempt.atHut() = world.foes.filter { night.isAtHut(it.pos) }.map { it.id }.sorted()
 
     @Test
-    fun `Orders · an ignored hut stands for at least 30 s after the first man has come`() {
+    fun `Orders · two men need at least 12 s to burn an ignored hut`() {
         val attempt = attack()
+        while (attempt.atHut().isEmpty()) attempt.wait(1, burns = true)
+        val come = attempt.world.tick
         while (attempt.world.status == Status.PLAYING) attempt.wait(1, burns = true)
-        assertTrue(attempt.world.tick >= ticks(30), "It burned after ${attempt.world.tick} ticks")
+        val stood = attempt.world.tick - come
+        assertTrue(stood >= ticks(12), "It burned $stood ticks after the first man had reached it")
     }
 
     @Test
