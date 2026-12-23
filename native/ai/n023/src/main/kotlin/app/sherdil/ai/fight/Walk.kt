@@ -37,7 +37,7 @@ private const val STAY_HIDDEN_TICKS = 13 * TICKS_PER_SECOND
 private const val SPREAD_TICKS = 4 * TICKS_PER_SECOND
 
 /** Has no common factor with the spread, so neighbours in the list come out well apart. */
-private const val SPREAD_STEP = 37
+internal const val SPREAD_STEP = 37
 
 /** walkTo is content this close to a place, and that is not close enough for a corner. */
 private const val NEAR_METRES = 0.3
@@ -69,7 +69,7 @@ internal fun isShotAtFromAfar(world: World, foe: Foe): Boolean {
 /** The tick of the last shot he heard, or null when it was too long ago to matter. */
 internal fun shotHeard(world: World, foe: Foe): Long? {
     val fighter = Fighting.of(world).fighters[foe.id]
-    val stays = if (fighter?.plan?.spot == null) STAY_LOW_TICKS else STAY_HIDDEN_TICKS + (foe.id * SPREAD_STEP).mod(SPREAD_TICKS)
+    val stays = if (fighter?.plan?.spot == null && fighter?.dash?.back != true) STAY_LOW_TICKS else STAY_HIDDEN_TICKS + (foe.id * SPREAD_STEP).mod(SPREAD_TICKS)
     val heard = Senses.of(world)[foe].heard?.takeIf { it.radius >= Hearing.ALARM_METRES }?.tick
     return listOfNotNull(heard, fighter?.shotAt).maxOrNull()?.takeIf { world.tick - it < stays }
 }
