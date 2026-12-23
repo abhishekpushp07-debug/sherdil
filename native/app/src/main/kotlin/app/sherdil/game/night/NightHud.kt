@@ -467,7 +467,7 @@ internal class NightHud(
         val prompt = session.fieldPrompt()
         if (prompt != null) {
             drawRoundRect(use, 16f, 16f, ink(gold))
-            label(prompt, use.centerX(), use.centerY() + 8f, 23f, dark)
+            label(prompt, use.centerX(), use.centerY() + 8f, FieldLabel.promptSize, dark)
             val pct = mission.progress.toFloat().coerceIn(0f, 1f)
             if (pct > 0f) drawRect(use.left + 10f, use.bottom - 15f, use.left + 10f + (use.width() - 20f) * pct, use.bottom - 9f, ink(dark))
         }
@@ -479,9 +479,9 @@ internal class NightHud(
         val r = area.height() / 2
         drawCircle(0f, 0f, r, ink(if (on) 0xe55a4522.toInt() else panel))
         drawCircle(0f, 0f, r, ink(if (on) gold else rim, 2f))
-        translate(0f, -9f)
+        translate(0f, FieldLabel.symbolY)
         symbol(if (on) gold else cream)
-        label(title, 0f, 40f, 21f)
+        label(title, 0f, FieldLabel.buttonBaseline - FieldLabel.symbolY, FieldLabel.buttonSize)
         restore()
     }
 

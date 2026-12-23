@@ -7,6 +7,11 @@ internal object FieldLabel {
     val backing = 0xc9142228.toInt()
     const val moveSize = 24f
     const val distanceSize = 24f
+    const val buttonSize = 24f
+    const val promptSize = 24f
+    // Both offsets are relative to the centre of the round button.
+    const val symbolY = -16f
+    const val buttonBaseline = 26f
     const val above = 24f
     const val below = 9f
 

@@ -2,6 +2,7 @@ package app.sherdil.game.night
 
 import org.junit.Assert.*
 import org.junit.Test
+import kotlin.math.hypot
 import kotlin.math.pow
 
 class FieldLabelTest {
@@ -55,6 +56,29 @@ class FieldLabelTest {
                 assertTrue(baseline + FieldLabel.below < 720f)
             }
         }
+    }
+
+    @Test fun actionTextAtTheSmallScreenMinimumFitsTheRoundButtonsAndGoldPrompt() {
+        assertTrue(FieldLabel.buttonSize >= 24f)
+        assertTrue(FieldLabel.promptSize >= 24f)
+        // Roboto Medium advances at 24 units rounded up, plus the deepest 5-unit descender.
+        val scale = FieldLabel.buttonSize / 24f
+        val bottom = FieldLabel.buttonBaseline + 5f * scale
+        assertTrue(hypot(64f * scale / 2, bottom) <= 51f - 2f) // Sprint
+        for (width in listOf(77f, 63f, 75f, 87f, 63f, 84f)) { // Crouch, Stand, Reload, Loading, Cover, Holding
+            assertTrue(hypot(width * scale / 2, bottom) <= 56f - 2f)
+        }
+        // Hold to plant is the longest action. Keep both rounded ends and the progress strip clear.
+        val prompt = FieldLabel.promptSize / 24f
+        assertTrue(138f * prompt + 2 * 16f <= 175f)
+        assertTrue(8f + 5f * prompt < 94f / 2 - 15f)
+    }
+
+    @Test fun theCrouchIconLeavesRoomForTheMinimumCaptionAt640By320() {
+        val top = FieldLabel.buttonBaseline - 18f * maxOf(24f, FieldLabel.buttonSize) / 24f
+        val knee = FieldLabel.symbolY + 17f + 3f // Half of the 6-unit leg stroke
+        assertTrue((top - knee) * 320f / 720f >= 1f)
+        assertTrue(FieldLabel.symbolY - 28f > -56f) // Head
     }
 
     @Test fun theOpeningDistanceDoesNotCoverTheHelmetOnAFold() {
