@@ -4,8 +4,11 @@ import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.withArmouryDoor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -121,6 +124,46 @@ class NightRoofTest {
             assertTrue("Free snow edge $p must end below its support",
                 p.y < checkNotNull(topAt(support, p.x, p.z)))
         }
+    }
+
+    @Test fun signalFireHasAnOpenIronRimWithFuelAndSupportFromTheDeck() {
+        val signal = faces(-2L)
+        fun Point.radius() = hypot(x - 84.0, z - 95.0)
+        val basket = signal.filter { face -> face.all { it.radius() < .5 } }
+        val rim = basket.filter { face -> face.all {
+            abs(it.finish - .8) < .001 && it.radius() in 0.39..0.49 && it.y in 3.479..3.571
+        } }
+        val fuel = basket.filter { face -> face.all { abs(it.finish - .1) < .001 || abs(it.finish - .2) < .001 } }
+        assertTrue("Keep the throat open", basket.flatten().none { it.radius() < .30 && it.y > 3.451 })
+        var timberInside = false
+        // Cut between the spokes as well as near them. Rod tips alone do not make a hoop.
+        for (i in 0..15) {
+            val angle = (i + .23) * PI / 8
+            val dx = cos(angle)
+            val dz = sin(angle)
+            fun across(p: Point) = (p.x - 84) * dz - (p.z - 95) * dx
+            val cut = rim.filter { face ->
+                face.all { (it.x - 84) * dx + (it.z - 95) * dz > .34 } &&
+                    face.minOf(::across) <= 0 && face.maxOf(::across) >= 0
+            }.flatten()
+            assertTrue("Continuous iron band at bearing $i", cut.isNotEmpty() &&
+                cut.maxOf { it.y } - cut.minOf { it.y } >= .035)
+            for (r in listOf(.0, .15, .295)) {
+                val x = 84 + r * dx
+                val z = 95 + r * dz
+                val top = checkNotNull(topAt(signal, x, z))
+                assertTrue("Keep the opening clear", top <= 3.451)
+                if ((topAt(fuel, x, z) ?: 0.0) in 3.04..3.451) timberInside = true
+            }
+        }
+        assertTrue("Timber inside the bowl", timberInside)
+        // Follow the height intervals of the bowl and supports, excluding the fuel itself.
+        val structure = basket.filter { face -> face.none { it.finish in 0.09..0.21 } }
+        var supported = 3.018
+        for (face in structure.sortedBy { it.minOf { p -> p.y } }) {
+            if (face.minOf { it.y } <= supported + .002) supported = maxOf(supported, face.maxOf { it.y })
+        }
+        assertTrue("No vertical gap between deck, bowl and rim", supported > 3.50)
     }
 
     @Test fun reinforcementEndsBelowTheRoofAndLeavesTheLandingAndSignalOpen() {

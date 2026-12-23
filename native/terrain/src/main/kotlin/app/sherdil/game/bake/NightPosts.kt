@@ -1058,12 +1058,43 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         box(mast.x, y + 1.73, mast.z, .083, 3.51, .083, IRON)
         for (i in 0..2) box(mast.x, y + 3.61 + i * .48, mast.z, 1.61 - .31 * i, .052, .052, 0x767774)
         box(mast.x, y + 5.24, mast.z, .14, .17, .14, 0xCE522C)
-        val fire = Vec3(84.0, y, 95.0)
-        rounded(fire, .85, .85, .35, 0x423A32, 12)
-        for (i in 0..7) {
-            val a = i * PI / 4
-            val spoke = Vec3(cos(a), 0.0, sin(a))
-            beam(fire + spoke * .31, fire + spoke * .45 + Vec3.UP * .56, .043, IRON)
+        signalBasket(Vec3(84.0, y, 95.0))
+    }
+
+    /** Cold brazier at the mission mark. The rolled rim and folded uprights
+     * frame the split fuel, leaving gaps through which the deck is visible. */
+    private fun signalBasket(centre: Vec3) {
+        val ash = centre + Vec3.UP * .178
+        for (i in 0..9) {
+            val angle = i * PI / 5
+            val arm = Vec3(cos(angle), 0.0, sin(angle))
+            val next = Vec3(cos(angle + PI / 5), 0.0, sin(angle + PI / 5))
+            val across = Vec3(-arm.z, 0.0, arm.x)
+            fun rim(rad: Double, h: Double) = centre + arm * rad + Vec3.UP * h
+            fun band(low: Double, r0: Double, high: Double, r1: Double, colour: Int) {
+                quad(rim(r0, low), rim(r0, low) + (next - arm) * r0,
+                    rim(r1, high) + (next - arm) * r1, rim(r1, high), colour, .8f)
+            }
+            band(-.003, .271, .184, .345, 0x342923)
+            val cap = vertex(ash, 0x191513, .8f)
+            vertex(ash + arm * .344, 0x2B221C, .8f)
+            vertex(ash + next * .344, 0x2B221C, .8f)
+            mesh.face(cap, cap + 2, cap + 1)
+            val base = rim(.338, .153)
+            val top = rim(.450, .514)
+            // Angle iron catches light from the side as well as head-on.
+            for (edge in listOf(across * .048, arm * -.034)) {
+                quad(base, base + edge, top + edge, top, IRON, .8f)
+            }
+            band(.484, .449, .554, .464, 0x674535)
+            band(.554, .464, .559, .425, 0x96836C)
+        }
+        for (sign in listOf(-1, 1)) {
+            val base = ash + Vec3.UP * .052 + south * (.107 * sign)
+            beam(base - Vec3.RIGHT * .251, base + Vec3.RIGHT * .264, .105, HEARTWOOD)
+            val top = ash + Vec3.UP * .153 + Vec3.RIGHT * (.093 * sign)
+            val split = south * .26 + Vec3.RIGHT * (.051 * sign)
+            beam(top - split, top + split, .101, CEDAR)
         }
     }
 
