@@ -22,10 +22,13 @@ internal class NightBurst(
     val ordinal: Int,
     val from: Vec3,
     to: Vec3 = from,
+    internal val flashSource: Event.Shot? = null,
 ) {
     var to = to
         internal set
     var age = 0
+        internal set
+    var displayOrigin: Vec3? = from
         internal set
 }
 
@@ -55,8 +58,24 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
         if (completed == 0L) return
         val tick = completed - 1
         for (i in active.lastIndex downTo 0) {
-            val age = tick - active[i].tick
-            if (age >= 6) active.removeAt(i) else active[i].age = age.toInt()
+            val burst = active[i]
+            val age = tick - burst.tick
+            if (age >= 6) {
+                active.removeAt(i)
+                continue
+            }
+            burst.age = age.toInt()
+            // Only the light on the muzzle follows the pose. The departing
+            // bullet and impact retain their original world coordinates.
+            val shot = burst.flashSource ?: continue
+            if (age != 1L) continue
+            val stillHeld = if (shot.who == world.soldier.id) {
+                world.soldier.hp > 0 && world.soldier.gun?.weapon == shot.weapon
+            } else {
+                val foe = world.foe(shot.who)
+                foe != null && foe.hp > 0 && shot.who in world.visible && foe.kind.weapon == shot.weapon
+            }
+            burst.displayOrigin = if (stillHeld) muzzle(shot.who) else null
         }
         world.events.forEachIndexed { ordinal, event ->
             when (event) {
@@ -64,7 +83,7 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
                     val source = visibleBody(world, event.who) ?: return@forEachIndexed
                     val target = visibleBody(world, event.target)
                     val start = muzzle(event.who) ?: estimateMuzzle(event, source, target != null)
-                    if (event.flash) active += NightBurst(BurstKind.FLASH, tick, ordinal, start)
+                    if (event.flash) active += NightBurst(BurstKind.FLASH, tick, ordinal, start, flashSource = event)
                     if (target != null) {
                         val tracer = NightBurst(BurstKind.TRACER, tick, ordinal, start, bodyPoint(event.to, target))
                         active += tracer

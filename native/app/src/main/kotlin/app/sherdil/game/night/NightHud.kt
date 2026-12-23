@@ -218,12 +218,12 @@ internal class NightHud(
         canvas.restore()
     }
 
-    /** Reproject the original shot on each camera turn. Age follows simulation ticks only. */
+    /** Reproject the live flash and the original trajectory on each camera turn. */
     private fun effects(c: Canvas) {
         for (burst in session.bursts.effects) {
             val age = burst.age
             if (age > 1 && burst.kind == BurstKind.FLASH || age > 2 && burst.kind == BurstKind.TRACER) continue
-            val origin = burst.from
+            val origin = burst.displayOrigin ?: continue
             val a = camera.project(origin.x, origin.y, origin.z)
             if (a.depth < .2) continue
             val x = a.x / scale

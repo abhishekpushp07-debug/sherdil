@@ -60,6 +60,29 @@ class NightBurstsTest {
         assertTrue(bursts.effects.isEmpty())
     }
 
+    @Test fun aFlashFollowsTheMovingSocketOnceWithoutBendingTheTracerOrTrackingAnUnseenGuard() {
+        world.visible += foe.id
+        val first = Vec3(80.2, 2.1, 137.1)
+        var socket = first
+        val sampled = mutableListOf<Long>()
+        val effects = NightBursts { sampled += it; socket }
+        tick(shot, incoming)
+        effects.observe(world)
+        val all = effects.effects
+        socket = Vec3(80.1, 2.2, 137.2)
+        tick()
+        world.visible.remove(foe.id)
+        repeat(3) { effects.observe(world) }
+        val ours = all.single { it.kind == BurstKind.FLASH && it.ordinal == 0 }
+        assertEquals(socket, ours.displayOrigin)
+        assertEquals(first, ours.from)
+        assertTrue(all.filter { it.kind == BurstKind.TRACER }.all { it.displayOrigin == first })
+        assertNull(all.single { it.kind == BurstKind.FLASH && it.ordinal == 1 }.displayOrigin)
+        tick()
+        effects.observe(world)
+        assertEquals(listOf(player.id, foe.id, player.id), sampled)
+    }
+
     @Test fun pairedRoundsUseTheirOwnMissAndHeadHitEvenWhenAnotherShooterInterleaves() {
         val muzzle = Vec3(80.2, 2.1, 137.1)
         val history = NightBursts { if (it == player.id) muzzle else null }

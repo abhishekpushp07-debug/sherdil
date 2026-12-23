@@ -49,6 +49,12 @@ class TankReturnTest {
             assertEquals(Status.PLAYING, world.status)
             val out = tape ?: return
             frame++
+            if (frame in 255..256) {
+                val flash = game.bursts.effects.single { it.kind == BurstKind.FLASH && it.age == frame - 255 }
+                val tip = requireNotNull(patrol.pose(man.id).muzzle(world))
+                assertEquals("Moving flash $frame", tip, flash.displayOrigin)
+                if (frame == 256) assertTrue("The rifle must move", tip != flash.from)
+            }
             val ring = game.noise
             sounds.putFloat(ring.centre?.x?.toFloat() ?: 0f).putFloat(ring.centre?.y?.toFloat() ?: 0f)
             sounds.putFloat(ring.radius.toFloat()).putFloat(ring.opacity)
