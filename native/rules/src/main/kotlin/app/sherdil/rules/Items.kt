@@ -145,12 +145,18 @@ internal fun takeItem(world: World) {
     val item = world.items.find { it.id == wanted } ?: return
     val row = itemRow(item.itemId) ?: return
     if (world.soldier.hp <= 0.0 || !world.soldier.near(item, REACH)) return
+    val there = item.count
     when {
-        row.kind == ItemKind.WEAPON -> {}
+        row.kind == ItemKind.WEAPON -> return
         row.wear != null -> wear(world, item, row)
         world.soldier.gunsFor(row).isNotEmpty() -> fit(world, item, row)
-        else -> takeIntoPack(world, item)
+        else -> {
+            takeIntoPack(world, item)
+            // It was too heavy, so he took nothing.
+            if (item.count == there) return
+        }
     }
+    stopHealing(world)
 }
 
 /** The guns he carries that take this part, with the one in his hand first. */

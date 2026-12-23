@@ -6,6 +6,7 @@ import app.sherdil.actors.rig.Quat
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.mix
+import app.sherdil.actors.rig.slerp
 import app.sherdil.actors.rig.turnX
 import app.sherdil.actors.rig.turnY
 import app.sherdil.actors.rig.turnZ
@@ -35,17 +36,35 @@ private val KNEEL_AT = Vec3(0.20, KNEE, 0.35)
 private fun kneeling(way: Vec3, turn: Quat, heelUp: Double, toeHeld: Double) =
     LowLeg(Vec3.ZERO, turn, heelUp, KNEEL_AT, toeHeld, 1.0).ankleAt(KNEEL_AT + way.unit() * SHIN)
 
+/** A foot of which the toes point along [ahead] and the inner edge lies on the ground, turned by [roll] degrees about them. */
+private fun onItsSide(ahead: Vec3, roll: Double): Quat {
+    val toes = ahead.unit()
+    val outer = (Vec3.UP - toes * toes.y).unit()
+    return Quat.about(toes, Math.toRadians(roll)) * Quat.ofAxes(outer, -toes cross outer, -toes)
+}
+
+/** The foot of the kneeling man points down. It falls over to the side, and in the end points back as well, as far out as hip and ankle turn. */
+private val DOWNWARD = turnZ(6.0) * turnY(7.0) * turnX(-65.0)
+private val SIDEWAYS = onItsSide(Vec3(0.9, -0.36, -0.15), 14.0)
+private val OUTWARD = onItsSide(Vec3(0.75, -0.22, 0.62), -22.6)
+
+private fun fallen(way: Vec3, foot: Quat, heelUp: Double) = kneeling(way, foot * turnX(heelUp), heelUp, 0.0)
+
 /** The knee is down and the toes are tucked under. */
-private val KNEELING = kneeling(Vec3(0.05, 0.108, 0.4), turnZ(6.0) * turnY(7.0), 65.0, 1.0)
+private val KNEELING = kneeling(Vec3(0.05, 0.108, 0.4), DOWNWARD * turnX(65.0), 65.0, 1.0)
+
+/** From there to the leg that lies on the ground. The shin swings in a little, for only so the hip can turn the foot out, and the boot always just touches the ground. */
+private val FALLING = listOf(
+    KNEELING,
+    fallen(Vec3(-0.004, 0.095, 0.4), slerp(DOWNWARD, SIDEWAYS, 0.5), 70.0),
+    fallen(Vec3(-0.025, 0.053, 0.4), SIDEWAYS, 83.0),
+    fallen(Vec3(-0.014, 0.035, 0.4), slerp(SIDEWAYS, OUTWARD, 0.5), 106.0),
+    fallen(Vec3(0.03, -0.02, 0.4), OUTWARD, LAID),
+)
+private val LYING = FALLING.last()
 
 /** The boot has stepped back onto its toes and the knee is still up. */
 private val STEPPED = KNEELING.copy(heelUp = 58.0, kneeHeld = 0.0)
-
-/** The leg lies on the ground with the toes out. */
-private val LYING = kneeling(Vec3(0.11, 0.052, 0.4), turnZ(20.0) * turnY(-12.0), LAID, 0.0)
-
-/** The boot lifts and turns out before it lies down. */
-private val TURNING = kneeling(Vec3(0.08, 0.12, 0.4), turnZ(30.0) * turnY(-2.0), 105.0, 0.0)
 
 /** First each palm comes down a little ahead of its shoulder. Then that arm goes on to where he lies on it, the palm first. */
 private val NEAR_PALM = LowArm(Vec3(0.20, WRIST, -0.36), turnY(10.0) * FLAT, Vec3(0.38, 0.27, -0.18), 1.0, 0.0)
@@ -56,7 +75,7 @@ private val ON_ELBOW = FAR_PALM.copy(elbow = FAR_PALM.wrist + Vec3(0.15, ELBOW -
 private fun reaching(wrist: Vec3, elbow: Vec3) = LowArm(wrist, turnY(10.0) * turnX(50.0), elbow, 0.0, 0.0)
 private val HANGING = reaching(Vec3(0.24, 0.50, 0.02), Vec3(0.32, 0.64, 0.22))
 private val REACHING = reaching(Vec3(0.21, 0.30, -0.26), Vec3(0.35, 0.46, -0.08))
-private val STEPPING = reaching(Vec3(0.24, 0.13, -0.58), Vec3(0.39, 0.21, -0.45))
+private val STEPPING = reaching(Vec3(0.24, 0.13, -0.61), Vec3(0.39, 0.21, -0.46))
 
 /** A boot in the air on its way back. */
 private fun swinging(ankle: Vec3, heelUp: Double, knee: Vec3) = LowLeg(Vec3.ZERO, turnY(3.0), heelUp, knee, 0.0, 0.0).ankleAt(ankle)
@@ -69,7 +88,7 @@ private val SECOND_SWING = swinging(Vec3(0.17, 0.25, 0.535), 60.0, Vec3(0.15, 0.
 internal const val KNEELS = 2.4
 
 /** Until then one boot stands where it stood. */
-internal const val STANDS = 3.5
+internal const val STANDS = 3.45
 
 /** The way down takes so many ticks. */
 internal const val DOWN = 18.0
@@ -105,21 +124,23 @@ internal fun descent(top: Low, first: Side): List<Pair<Double, Low>> {
         0.0 to top,
         1.2 to sinking,
         KNEELS to low(0.19, 0.52 + 0.06 * tall, 26.0 - 6 * tall, 44.0 - 20 * tall, STEPPED, standing, hanging(0.52 + 0.06 * tall)),
-        3.2 to low(0.26, 0.466, 24.0 - 6 * tall, 50.0 - 22 * tall, KNEELING, standing, HANGING, over = 0.03),
+        3.15 to low(0.26, 0.466, 24.0 - 6 * tall, 50.0 - 22 * tall, KNEELING, standing, HANGING, over = 0.03),
         STANDS to low(0.30, 0.476, 24.0, 54.0 - 16 * tall, KNEELING, standing, HANGING, over = 0.05),
-        4.3 to low(0.35, 0.480, 26.0, 52.0, KNEELING, LIFTED, between, over = 0.09),
-        5.3 to low(0.38, 0.479, 40.0, 38.0, KNEELING, SECOND_SWING, REACHING.copy(wrist = Vec3(0.21, 0.36, -0.14)), over = 0.09),
-        6.4 to low(0.38, 0.479, 54.0, 22.0, KNEELING, KNEELING, REACHING, over = 0.03),
+        4.4 to low(0.35, 0.480, 26.0, 52.0, KNEELING, LIFTED, between, over = 0.09),
+        5.5 to low(0.38, 0.479, 40.0, 38.0, KNEELING, SECOND_SWING, REACHING.copy(wrist = Vec3(0.21, 0.36, -0.14)), over = 0.09),
+        6.6 to low(0.38, 0.479, 54.0, 22.0, KNEELING, KNEELING, REACHING, over = 0.03),
         7.8 to low(0.33, 0.480, 87.0, -7.0, KNEELING, KNEELING, NEAR_PALM, REACHING.copy(wrist = Vec3(0.20, 0.14, -0.34))),
         8.5 to low(0.30, 0.477, 90.0, -12.0, KNEELING, KNEELING, NEAR_PALM),
-        9.0 to low(0.265, 0.470, 92.0, -15.0, KNEELING, KNEELING, NEAR_PALM),
-        10.1 to low(0.155, 0.432, 96.0, -18.0, KNEELING, KNEELING, STEPPING, NEAR_PALM),
-        11.1 to low(0.04, 0.340, 99.0, -18.0, KNEELING, KNEELING, FAR_PALM, NEAR_PALM),
-        12.05 to low(-0.01, 0.262, 100.0, -18.0, KNEELING, KNEELING, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.08, 0.02)), STEPPING),
-        13.1 to low(-0.045, 0.192, 99.5, -19.5, KNEELING, KNEELING, ON_ELBOW, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.06, 0.0))),
-        13.9 to low(-0.048, 0.172, 99.0, -20.0, KNEELING, KNEELING, ON_ELBOW),
-        15.0 to low(-0.049, 0.165, 99.0, -20.0, TURNING, TURNING, ON_ELBOW),
-        16.5 to low(-0.050, 0.158, 99.0, -20.0, LYING, LYING, ON_ELBOW),
+        8.8 to low(0.265, 0.470, 92.0, -15.0, KNEELING, KNEELING, NEAR_PALM),
+        10.0 to low(0.155, 0.432, 96.0, -18.0, KNEELING, KNEELING, STEPPING, NEAR_PALM),
+        11.03 to low(0.04, 0.340, 99.0, -18.0, KNEELING, KNEELING, FAR_PALM, NEAR_PALM),
+        12.1 to low(-0.01, 0.262, 100.0, -18.0, KNEELING, KNEELING, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.08, 0.02)), STEPPING),
+        13.3 to low(-0.045, 0.192, 99.5, -19.5, KNEELING, KNEELING, ON_ELBOW, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.06, 0.0))),
+        14.0 to low(-0.048, 0.172, 99.0, -20.0, KNEELING, KNEELING, ON_ELBOW),
+        14.85 to low(-0.048, 0.168, 99.0, -20.0, FALLING[1], KNEELING, ON_ELBOW),
+        15.6 to low(-0.049, 0.163, 99.0, -20.0, FALLING[2], FALLING[1], ON_ELBOW),
+        16.3 to low(-0.049, 0.158, 99.0, -20.0, FALLING[3], FALLING[2], ON_ELBOW),
+        17.1 to low(-0.050, 0.153, 99.0, -20.0, LYING, FALLING[3], ON_ELBOW),
         DOWN to low(-0.050, 0.148, 99.0, -20.0, LYING, LYING, ON_ELBOW),
     ).toMutableList().apply {
         // The boot that carries a running man stays until the other one has landed.

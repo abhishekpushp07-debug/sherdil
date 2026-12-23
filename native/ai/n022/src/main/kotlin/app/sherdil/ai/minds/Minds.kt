@@ -41,6 +41,9 @@ class Mind {
     var slowed = false
         internal set
 
+    /** Another phase moved him when this tick began, and N022 has cleared the mark since. */
+    internal var busy = false
+
     /** He runs for an exit and is done with all this. N022 leaves him alone, like a man who surrendered. */
     var out = false
 
@@ -55,6 +58,9 @@ class Mind {
     /** Which point of his route he walks to, or stands at. */
     var leg = 0
         internal set
+
+    /** On a beat he shares, the point of his own lane that he walks to first. */
+    internal var entry: Vec2? = null
 
     /** Where he looks when he stands at his place. He looks to both sides of it. */
     internal var facing = 0.0
@@ -74,6 +80,23 @@ class Mind {
     /** Where he stood when he set off for the last known place. It decides which side of the cover he has not seen. */
     internal var setOff: Vec2? = null
 
+    /** The man he searches with, by id, and whether he covers that man's back or leads. */
+    internal var partner: Long? = null
+    internal var covers = false
+
+    /** Ticks for which he still waits for another searcher, and whether the second man runs to catch up. */
+    internal var still = 0
+    internal var runs = false
+
+    /**
+     * How he last walked towards the place he searches now. A way round a wall can lead away from the place first, so
+     * only this tells who walks in front of whom.
+     */
+    internal var way: Vec2? = null
+
+    /** Where he looks while he walks backwards, and null when he looks where he walks. */
+    internal var guard: Double? = null
+
     /** The direction he looks in, and for how many ticks he has looked. */
     internal var look = 0.0
     internal var looked = 0
@@ -81,9 +104,15 @@ class Mind {
     /** Ticks left of the wait he is in, or null when it has not begun. It moves only while he is near. */
     internal var ticksLeft: Int? = null
 
+    /** Ticks for which a man who lost the soldier still presses him. It means something only in [State.Lost]. */
+    val pressTicks get() = ticksLeft ?: LOST_TICKS
+
     /** He is where his state sends him, or as close as he can get. */
     internal var there = false
-    internal var pending: Pending? = null
+
+    /** The act he has warned of. After a save is loaded this is the only trace of the warning. */
+    var pending: Pending? = null
+        internal set
 
     /** He has warned of an act that has not come yet. */
     val telling get() = pending != null
@@ -95,6 +124,9 @@ class Mind {
     /** The tick of the newest noise he dealt with. */
     internal var noiseTick = -1L
 
+    /** The tick of the last shot or blast he heard, or round he felt. The next quiet sound takes its place among his senses. */
+    internal var alarmTick: Long? = null
+
     /** Whatever he waited for in the state before does not count in this one. */
     internal fun enter(next: State) {
         state = next
@@ -103,6 +135,11 @@ class Mind {
         balked = false
         point = 0
         setOff = null
+        partner = null
+        covers = false
+        still = 0
+        runs = false
+        way = null
         looked = 0
     }
 
@@ -115,8 +152,17 @@ class Mind {
         ticksLeft = null
         point = 0
         setOff = null
+        // The new place may lie the other way.
+        way = null
         if (there || next is State.Alert) looked = 0
         there = false
+    }
+
+    /** His old duty is over. */
+    internal fun relieve() {
+        duty = null
+        route = emptyList()
+        entry = null
     }
 
     /** He is not at his place any more, so he has to walk there and begins that walk anew. */
@@ -128,6 +174,7 @@ class Mind {
     /** He sets off for another place of his search. */
     internal fun next(place: Int) {
         point = place
+        way = null
         looked = 0
         there = false
     }
@@ -152,15 +199,23 @@ class Mind {
         it.taken = taken
         it.pinned = pinned
         it.slowed = slowed
+        it.busy = busy
         it.out = out
         it.duty = duty
         it.route = route
         it.leg = leg
+        it.entry = entry
         it.facing = facing
         it.balked = balked
         it.rise = rise
         it.point = point
         it.setOff = setOff
+        it.partner = partner
+        it.covers = covers
+        it.still = still
+        it.runs = runs
+        it.way = way
+        it.guard = guard
         it.look = look
         it.looked = looked
         it.ticksLeft = ticksLeft
@@ -169,6 +224,7 @@ class Mind {
         it.progress = progress
         it.thoughtTick = thoughtTick
         it.noiseTick = noiseTick
+        it.alarmTick = alarmTick
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -177,15 +233,23 @@ class Mind {
         add(taken)
         add(pinned)
         add(slowed)
+        add(busy)
         add(out)
         addOptional(duty) { it.digest(this) }
         addAll(route) { add(it) }
         add(leg)
+        addOptional(entry) { add(it) }
         add(facing)
         add(balked)
         add(rise)
         add(point)
         addOptional(setOff) { add(it) }
+        addOptional(partner) { add(it) }
+        add(covers)
+        add(still)
+        add(runs)
+        addOptional(way) { add(it) }
+        addOptional(guard) { add(it) }
         add(look)
         add(looked)
         addOptional(ticksLeft) { add(it) }
@@ -194,6 +258,7 @@ class Mind {
         addOptional(progress) { it.digest(this) }
         add(thoughtTick)
         add(noiseTick)
+        addOptional(alarmTick) { add(it) }
     }
 }
 
@@ -238,8 +303,8 @@ internal fun minds(walker: Walker) = Rule { world ->
         val mind = minds[foe]
         // Nobody shoots at a man who is far away.
         mind.slowed = mind.pinned && !sense.far
+        mind.pinned = false
         if (!sense.far) {
-            mind.pinned = false
             // Whoever is moved by someone else, or runs, is not asleep.
             if (mind.taken || mind.out) getUp(mind, sense)
         }
@@ -256,7 +321,7 @@ internal fun minds(walker: Walker) = Rule { world ->
 
 /** One tick of one man who is near and free to act. */
 private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
-    settle(foe, mind)
+    settle(world, foe, mind)
     // A gap means that he was far away until now. A man without any earlier tick may just have arrived instead.
     val gap = world.tick - mind.thoughtTick > 1
     val back = gap && mind.thoughtTick >= 0
@@ -266,9 +331,11 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
     val sight = (sense.lastSeenTick ?: -1) > mind.thoughtTick
     // Whoever moves him may use walkTo too, and then the memory of that walk is still needed.
     if (back) mind.leave() else if (mind.taken) mind.there = false
+    mind.busy = mind.taken
     mind.taken = false
     mind.thoughtTick = world.tick
     mind.noiseTick = noise?.tick ?: mind.noiseTick
+    if (noise?.alarms == true) mind.alarmTick = noise.tick
 
     countDown(world, foe, mind)
     if (free) foe.velocity = AT_REST
@@ -308,7 +375,7 @@ private fun act(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker
         }
         is State.Lost -> {
             hold(foe, mind, Pose.AIM)
-            if (!mind.there) mind.there = walker(world, foe, state.lastKnown, SEARCH_SPEED) != Walk.WALKING
+            if (!mind.there) mind.there = walker.go(world, foe, state.lastKnown, SEARCH_SPEED) != Walk.WALKING
         }
     }
 }

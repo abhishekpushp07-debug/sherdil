@@ -1,5 +1,8 @@
 package app.sherdil.save
 
+import app.sherdil.rules.Deck
+import app.sherdil.rules.Up
+import app.sherdil.rules.fingerprint
 import app.sherdil.rules.Action
 import app.sherdil.rules.CLIMB_TICKS
 import app.sherdil.rules.CoverKind
@@ -129,5 +132,40 @@ class MovementTest {
         val loaded = inRoom.opened(inRoom.save(live)).world
         assertPlayOnAlike(live, loaded, ticks = CLIMB_TICKS, Input(holdFire = true))
         assertTrue(loaded.soldier.pos.y > 29.0, "He should be back where he came from")
+    }
+
+    /** A stair from the ground to a floor, 17 treads and the floor as the last step. */
+    private val house = Scenario(
+        id = "house", size = Size(60.0, 60.0), soldier = Vec2(30.65, 19.6),
+        decks = listOf(
+            Deck.Stair(Shape.Box(30.0, 20.0, 1.3, 5.1), Up.SOUTH, foot = 0.0, head = 3.0, treads = 17),
+            Deck.Floor(Shape.Box(30.0, 25.1, 1.3, 4.0), height = 3.0),
+        ),
+    )
+
+    @Test
+    fun `Movement · saved on any tread he walks on up and down as if nobody had saved`() {
+        val records = records(scenario = house)
+        val live = house.world(seed = 7)
+        val up = Input(my = 0.5, holdFire = true)
+        val heights = sortedSetOf<Double>()
+        while (live.soldier.raised < 3.0) {
+            Rules.BASE.step(live, up)
+            val loaded = records.opened(records.save(live)).world
+            assertEquals(live.fingerprint(), loaded.fingerprint())
+            heights += loaded.soldier.raised
+            val other = live.copy()
+            assertPlayOnAlike(other, loaded, ticks = 10, up)
+            assertPlayOnAlike(other, loaded, ticks = 30, Input(my = -0.5, holdFire = true))
+        }
+        assertTrue(heights.size > 60, "He was saved at ${heights.size} heights")
+
+        val saved = records.save(live)
+        val (stair, floor) = house.decks[0] as Deck.Stair to house.decks[1] as Deck.Floor
+        val others = listOf(
+            listOf(stair, floor.copy(height = 2.9)), listOf(stair, floor.copy(box = floor.box.copy(y = 25.0))),
+            listOf(stair.copy(treads = 18), floor), listOf(stair.copy(head = 2.9), floor), listOf(stair.copy(box = stair.box.copy(x = 29.9)), floor),
+        )
+        for (decks in others) assertIs<Reading.MapChanged>(records(scenario = house.copy(decks = decks)).read(saved), "$decks")
     }
 }
