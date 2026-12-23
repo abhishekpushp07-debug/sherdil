@@ -1,0 +1,35 @@
+#!/bin/bash
+# Merges the builder's commit and the newest joint work, runs the builds, and pushes only when nothing fails that the joint branch passes.
+# known.txt holds the failures seen on the joint branch alone. Refresh it from a run of that branch, never from ours.
+set -euo pipefail
+export LC_ALL=C.UTF-8
+S=${WORK:?a folder with a clean checkout called merge and a file known.txt}; cd $S/merge
+[ -z "$(git status --porcelain)" ] || { echo "merge checkout is not clean"; exit 1; }
+git fetch -q origin claude/sherdil-next claude/sherdil-n008
+refreeze=0
+for c in origin/claude/sherdil-n008 "$1" origin/claude/sherdil-next; do
+  git merge -q --no-edit -m "Merge ${c#origin/} into N008" "$c" && continue
+  # The frozen saves are generated. When nothing else conflicts, the merged code writes them again below.
+  others=$(git diff --name-only --diff-filter=U | grep -vE '^native/rules/save/src/test/resources/format[0-9]+\.save$' || true)
+  [ -z "$others" ] || { echo "CONFLICT in: $others"; exit 1; }
+  git checkout --ours -- $(git diff --name-only --diff-filter=U); git add native/rules/save/src/test/resources; git commit -q --no-edit; refreeze=1
+done
+if [ $refreeze = 1 ]; then
+  (cd native/rules/save && ../gradlew -p . freeze > $S/freeze.log 2>&1) || { echo "freeze failed"; grep '^e:' $S/freeze.log; exit 1; }
+  echo "frozen again:"; git status --short
+  [ -z "$(git status --porcelain)" ] || git commit -qam "Write the frozen saves again after the merge"
+fi
+rm -rf $S/merge-ai; cp -r . $S/merge-ai
+run() { (cd $1/native/$2 && $3 -p . test --continue > $S/$4.log 2>&1 && echo "exit 0" >> $S/$4.log || echo "exit 1" >> $S/$4.log); }
+(run . rules ./gradlew rules; run . actors ../rules/gradlew actors; run . rules/save ../gradlew save) & (run $S/merge-ai ai ../rules/gradlew ai; run $S/merge-ai firstnight ../rules/gradlew firstnight) & wait
+bad=0
+for f in rules save actors ai firstnight; do
+  failed=$(grep -E " FAILED" $S/$f.log | grep -vE "^> Task|^BUILD" | sort -u || true)
+  echo "== $f $(grep -c ' PASSED' $S/$f.log || true) run and passed, $(tail -1 $S/$f.log)"; [ -z "$failed" ] || echo "$failed"
+  [ "$(tail -1 $S/$f.log)" = "exit 0" ] && continue
+  # A build that failed without a failing test did not compile or did not finish.
+  [ -n "$failed" ] && ! grep -qE "^e: |compile.*Kotlin FAILED" $S/$f.log || { echo "$f broke without a test result"; bad=1; continue; }
+  new=$(echo "$failed" | comm -23 - $S/known.txt); [ -z "$new" ] || { echo "NEW: $new"; bad=1; }
+done
+[ $bad = 0 ] || { echo "NOT PUSHED"; exit 1; }
+git push origin HEAD:claude/sherdil-n008 2>&1 | tail -1

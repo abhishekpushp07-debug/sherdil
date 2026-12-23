@@ -1,0 +1,23 @@
+package app.sherdil.rules
+import kotlin.math.*
+import kotlin.test.*
+class SmallTest {
+    @AfterTest fun back() { OLDW = false }
+    private val o = Vec2(100.0, 200.0)
+    private fun w(g: Weapon, far: Double, near: Vec2): World { val s = Soldier(0, o, 100.0); val slot = if (g == Weapon.PISTOL) Slot.SIDE else Slot.LONG0; s[slot] = Gun(9, g, 100000); s.hand = slot; return World(1, Size(200.0, 210.0), s, 200, listOf(Foe(1, FoeKind.BANDOOKCHI, o - Vec2(0.0, far), 1e12, Routine.Stand), Foe(2, FoeKind.DHAAVA, near, 1e12, Routine.Stand)), civilians = listOf(Civilian(90, Vec2(190.0, 205.0))), options = Options(autoReload = false)) }
+    private fun step(w: World): List<Long> { Rules.BASE.step(w, Input()); return w.events.filterIsInstance<Event.Shot>().map { it.target } }
+    private val guns = Weapon.entries.filter { it.rpm > 0 }
+    /** The civilian steps before the far man at tick m, and at the same moment the near man is there. */
+    @Test fun near() { for (g in guns) { val far = min(100.0, min(g.sight.limit, g.maxRange) * .5); val out = StringBuilder()
+        for ((name, dist, speed, aims) in listOf(Four("stands at 3 m, does not aim", 3.0, 0.0, 0), Four("runs in from 8 m, does not aim", 8.0, 5.2, 0), Four("at 3 m, both aim", 3.0, 0.0, 3), Four("at 3 m, only he aims", 3.0, 0.0, 2), Four("at 8 m, only he aims", 8.0, 0.0, 2))) {
+            fun first(m: Int, old: Boolean): Int { OLDW = old; val x = w(g, far, Vec2(190.0, 190.0)); x.foes[1].pos = Vec2(5.0, 5.0); x.addCover(CoverKind.BRICK_WALL, Shape.Box(8.0, 8.0, 3.0, 3.0)); x.foes[0].aiming = aims == 3; for (t in 0 until 400) { if (t >= m) { x.civilians[0].pos = o - Vec2(0.0, far / 2); x.foes[1].pos = o + Vec2(max(1.2, dist - speed / 30 * (t - m)), 0.0); x.foes[1].aiming = aims >= 2 }; if (2L in step(x) && t >= m) { OLDW = false; return t - m } }; OLDW = false; return -1 }
+            val r = (1..150).map { Triple(it, first(it, false), first(it, true)) }.filter { it.second >= 0 && it.third >= 0 }; if (r.isEmpty()) continue; val q = r.maxBy { it.second - it.third }; out.append(" | $name: worst ${q.second} against ${q.third}, mean cost ${"%.1f".format(r.map { it.second - it.third }.average())}") }
+        println("SMALL near $g$out") } }
+    private data class Four(val a: String, val b: Double, val c: Double, val d: Int)
+    /** Somebody in the line for c ticks, then clear for k ticks, again and again. Man 2 is clear all the time. */
+    @Test fun patterns() { for (g in guns) { val far = min(100.0, min(g.sight.limit, g.maxRange) * .5); val d = far * .6; var worst = ""; var least = 9.0; var zero = 0; var all = 0
+        for (c in 1..20) for (k in 1..6) for (phase in listOf(0, 7)) for (two in listOf(false, true)) { fun play(old: Boolean): Pair<Int, Int> { OLDW = old; val x = w(g, far, o - Vec2(d * .8, d * .6)); if (two) x.civilians += Civilian(91, Vec2(190.0, 205.0)); x.foes[0].aiming = true; step(x); x.foes[0].aiming = false; var n = 0; var on2 = 0; val away = Vec2(190.0, 205.0); val mid = o - Vec2(0.0, far / 2)
+                for (t in 0 until 1800) { val on = (t + phase) % (c + k) >= k; val turn = (t + phase) / (c + k) % 2; x.civilians[0].pos = if (on && (!two || turn == 0)) mid else away; if (two) x.civilians[1].pos = if (on && turn == 1) mid else away; val e = step(x); n += e.size; if (x.soldier.aim.target == 2L) on2++ }; OLDW = false; return n to on2 }
+            val a = play(false); val b = play(true); all++; if (a.first == 0) zero++; val r = a.first.toDouble() / max(1, b.first); if (r < least) { least = r; worst = "covered $c clear $k phase $phase two $two: ${a.first} rounds in a minute against ${b.first} without the wait, ticks on the clear man ${a.second}/${b.second}" } }
+        println("SMALL patterns $g silent $zero of $all, worst $worst") } }
+}

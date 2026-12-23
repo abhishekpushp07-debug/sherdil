@@ -1,0 +1,47 @@
+package app.sherdil.rules
+import kotlin.math.*
+import kotlin.test.*
+class MissingTest {
+    private fun lane(metres: Double = 10.0, seed: Long = 7) = Scenario("m", Size(60.0, 60.0), Vec2(20.0, 50.0), foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 50.0 - metres)))).world(seed).also { it.foes[0].hp = 1e9 }
+    private fun World.wideAt() = events.filterIsInstance<Event.Impact>().single()
+    /** A low wall right before one of the men. The round flies between the eyes of both. */
+    @Test fun wideHeights() {
+        for (seed in 1L..20L) for ((shooter, target, y) in listOf(Triple(Stance.STAND, Stance.STAND, 45.0), Triple(Stance.PRONE, Stance.STAND, 48.5), Triple(Stance.STAND, Stance.PRONE, 43.5), Triple(Stance.PRONE, Stance.PRONE, 45.0))) {
+            val w = lane(seed = seed); w.soldier.stance = shooter; w.foes[0].stance = target
+            w.addCover(CoverKind.SANDBAG_WALL, Shape.Box(5.0, y, 30.0, .3))
+            shootAt(w, w.soldier, Weapon.INSAS, w.foes[0], 0.0)
+            assertEquals(if (shooter == Stance.STAND && target == Stance.STAND) null else CoverMaterial.SANDBAG, w.wideAt().material, "$shooter $target seed $seed")
+        }
+    }
+    @Test fun foeNoise() { val w = lane(); shootAt(w, w.foes[0], Weapon.AK, w.soldier, 0.0)
+        assertEquals(Event.Noise(5, w.foes[0].pos, Weapon.AK.noise), w.events.filterIsInstance<Event.Noise>().single()) }
+    private fun due(hp: Double, seed: Long): World { val w = lane(3.0, seed); repeat(20) { Rules.BASE.step(w, Input(holdFire = true)) }; w.foes[0].hp = hp; w.soldier.gun!!.also { it.mode = FireMode.AUTO; it.cooldown = -0.3 }; w.events.clear(); w.controls = Input(); fireWhen(w, 0.0, 99.0); return w }
+    @Test fun twoInATick() { val w = due(1e9, 7); val n = w.events.count { it is Event.Shot }; assertTrue(n > 1, "$n"); assertEquals(n, w.events.count { it is Event.Noise }) }
+    @Test fun killIsLast() { for (seed in 1L..20L) { val w = due(1.0, seed); val at = w.events.indexOfFirst { it is Event.Hit }; if (at >= 0) assertEquals(0, w.events.drop(at).count { it is Event.Shot }) } }
+    @Test fun blindPrisonerLine() {
+        var both = 0; var shots = 0
+        for (x in 0..60) {
+            val w = lane(12.0); w.addCover(CoverKind.BRICK_WALL, Shape.Box(17.0, 49.0, 3.4, .4)); val i = Input(aad = true, blind = true)
+            repeat(20) { Rules.BASE.step(w, Input(aad = true, holdFire = true, blind = true)) }
+            val risen = w.copy().let { c -> var f: Vec2? = null; repeat(30) { Rules.BASE.step(c, i); f = f ?: c.events.filterIsInstance<Event.Shot>().firstOrNull()?.from }; f ?: error("no blind shot ${w.soldier.guard}") }
+            val at = Vec2(17.0 + x * .1, 46.0); w.foes += Foe(6, FoeKind.BANDOOKCHI, at, 100.0, Routine.Stand).apply { surrendered = true }
+            val end = w.foes[0].pos + (w.foes[0].pos - risen) * (3.0 / distance(risen, w.foes[0].pos))
+            val near = distanceToLine(at, risen, end) <= 1.0; val old = distanceToLine(at, w.soldier.pos, w.foes[0].pos) <= 1.0
+            var n = 0; repeat(30) { Rules.BASE.step(w, i); n += w.events.count { it is Event.Shot } }
+            if (near != old) both++; if (n > 0) shots++
+            assertEquals(!near, n > 0, "prisoner $at risen $risen soldier ${w.soldier.pos}")
+        }
+        assertTrue(both > 0 && shots > 0, "$both $shots")
+    }
+    /** The foes keep the full spread, and a dead prisoner spoils no round. */
+    @Test fun othersKeepTheirSpread() {
+        for (seed in 1L..40L) for (deadMan in listOf(false, true)) {
+            fun end(p: Boolean): Vec2 { val w = lane(seed = seed); val (a, b) = if (deadMan) w.soldier to w.foes[0] else w.foes[0] to w.soldier
+                if (p) for (s in listOf(-1.2, 1.2)) if (deadMan) w.foes += Foe(9, FoeKind.BANDOOKCHI, b.pos + Vec2(s, 0.0), 0.0, Routine.Stand).apply { surrendered = true } else w.civilians += Civilian(9, b.pos + Vec2(s, 0.0))
+                shootAt(w, a, Weapon.AK, b, 0.0); return w.wideAt().at }
+            assertEquals(end(false), end(true))
+        }
+    }
+    @Test fun clearRoundsUntouched() { for (seed in 1L..200L) { fun end(p: Boolean): Vec2 { val w = lane(seed = seed); if (p) w.civilians += Civilian(9, Vec2(21.5, 40.0)); shootAt(w, w.soldier, Weapon.AK, w.foes[0], 0.0); return w.wideAt().at }
+        val free = end(false); val far = free + (free - Vec2(20.0, 50.0)) * (3.0 / distance(free, Vec2(20.0, 50.0))); if (distanceToLine(Vec2(21.5, 40.0), Vec2(20.0, 50.0), far) > 1.0 + 1e-8) assertEquals(free, end(true)) } }
+}

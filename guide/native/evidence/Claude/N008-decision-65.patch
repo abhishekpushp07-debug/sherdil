@@ -1,0 +1,363 @@
+diff --git a/docs/v2/ACCURACY.md b/docs/v2/ACCURACY.md
+index 7eb412aee..f88e708b2 100644
+--- a/docs/v2/ACCURACY.md
++++ b/docs/v2/ACCURACY.md
+@@ -4,9 +4,9 @@ hit chance = clamp(acc x range x stance x move x (1 - bloom) x target, 0.02, 0.9
+ 
+ ## Target rule
+ 
+-Automatic fire considers visible, living foes who have not surrendered. Each candidate must be within the gun's sight limit and have a positive hit chance. The sight limit never changes the hit chance, but he never picks a man beyond it by himself and never shoots at one. Iron sights and red dots reach 80 m, 2× sights reach 140 m, 4× sights reach 220 m and 8× sights reach 320 m. The DMR and rocket launcher carry 2× sights. The sniper rifle carries a 4× sight. Dark and weather shorten these limits as they shorten his eyes: dusk to 0.8, night to 0.5, fog to 0.6, a storm or blizzard to 0.4. The light where the man stands decides, so beside a lamp or under a flare the full limit holds at dusk and at night. When only the dark or the weather keeps him from firing at a man he sees, the game says so.
++Automatic fire considers visible, living foes who have not surrendered and do not run away. A man who runs for a way out is never aimed or fired at, by himself, by a tap, blind or with a drawn pistol. He is no civilian either: when he crosses the line to a man who fights, the soldier goes on firing. If he takes up arms again he is a new target and the gun settles in full. Each candidate must be within the gun's sight limit and have a positive hit chance. The sight limit never changes the hit chance, but he never picks a man beyond it by himself and never shoots at one. Iron sights and red dots reach 80 m, 2× sights reach 140 m, 4× sights reach 220 m and 8× sights reach 320 m. The DMR and rocket launcher carry 2× sights. The sniper rifle carries a 4× sight. Dark and weather shorten these limits as they shorten his eyes: dusk to 0.8, night to 0.5, fog to 0.6, a storm or blizzard to 0.4. The light where the man stands decides, so beside a lamp or under a flare the full limit holds at dusk and at night. When only the dark or the weather keeps him from firing at a man he sees, the game says so.
+ 
+-A foe the player taps while he is in view stays the target until he is dead, surrendered or hidden for 2 seconds, also through a reload or a sprint. While he is hidden the soldier faces the place where he last saw him. Beyond the sight limit he is watched and not shot.
++A foe the player taps while he is in view stays the target until he is dead, surrendered, running away or hidden for 2 seconds, also through a reload or a sprint. While he is hidden the soldier faces the place where he last saw him. Beyond the sight limit he is watched and not shot.
+ 
+ A man he would shoot comes before every man he would not. He would shoot a man when nobody he must spare is in the line and the chance from where he stands, with his feet still and the gun steady, reaches the fire_at number. Among those men, or among all when there is none, he keeps the current target while eligible. A magazine reload, healing or a sprint drops it, and the choice then starts again. Switch if another foe aims at the soldier while the current target is not aiming. While his gun still settles on a man he would shoot, a man who only comes first in this order does not take that man's place, unless he is less than 5 m away and may be shot. Once the gun has settled the order counts again. Somebody he must spare who has been in the line to his target for less than half a second does not make him leave that target. He holds his fire at once all the same. A tap, and a target who dies, surrenders, hides or can no longer be shot, change the target at once. When choosing a new target, prefer aiming foes, then the nearest 5 m distance band. Within a band, prefer the larger target factor, then the lower foe ID. A foe at exactly 20 m starts the 20–25 m band. While a magazine or belt goes in, or while he heals, he keeps facing the man who was his target when it began, or the place where he last saw him, until it ends or that man dies, surrenders or is gone. A man tapped during the reload is the one he watches from then on. A gun loaded round by round stays ready, so this does not apply to it. A tap on a foe he can shoot at breaks healing off. Blind fire from behind cover also takes a man he would shoot first, judged from where he holds the gun out. Among those men, or among all when there is none, it takes the last man he aimed at, then the nearest.
+ 
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt
+index 7013abc7f..c0ac31842 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt
+@@ -110,9 +110,12 @@ private fun chance(
+ private fun reach(shooter: Body, target: Body, weapon: Weapon, gait: Gait, high: Double, range: Double) =
+     moveFactor(weapon, gait) * rangeFactor(weapon, distance(shooter.pos, target.pos) / range, high)
+ 
+-/** Someone the soldier may shoot. */
++/** An enemy who is alive and has not given up. */
+ val Foe.hostile get() = hp > 0.0 && !surrendered
+ 
++/** An enemy the soldier may aim and fire at. A man who runs away is still an enemy to everybody else. */
++val Foe.fights get() = hostile && !leaving
++
+ /** Above 0 when a comes before b, below 0 when he comes after, and 0 when only a look at them can tell. */
+ private fun urgency(a: Foe, bandA: Double, b: Foe, bandB: Double, current: Long?): Int {
+     if (a.aiming != b.aiming) return if (a.aiming) 1 else -1
+@@ -144,7 +147,7 @@ fun bestTarget(world: World, gun: Gun? = world.soldier.gun, current: Long? = wor
+     var bestOpen = 0.0
+     var bestShot = false
+     for (id in world.visible) {
+-        val foe = world.foe(id)?.takeIf { it.hostile } ?: continue
++        val foe = world.foe(id)?.takeIf { it.fights } ?: continue
+         val metres = distance(soldier.pos, foe.pos)
+         if (metres > sightLimit(world, weapon, foe.pos)) continue
+         val band = floor(metres / BAND)
+@@ -176,19 +179,19 @@ private fun settlesOnAnother(world: World, best: Long): Boolean {
+     val gun = world.soldier.gun
+     if (aim.settle == 0 || gun == null || aim.target == best) return false
+     val current = aim.target?.let(world::foe) ?: return false
+-    if (!current.hostile || current.id !in world.visible || distance(world.soldier.pos, world.foe(best)!!.pos) < BAND) return false
++    if (!current.fights || current.id !in world.visible || distance(world.soldier.pos, world.foe(best)!!.pos) < BAND) return false
+     return distance(world.soldier.pos, current.pos) <= sightLimit(world, gun.weapon, current.pos) && wouldShoot(world, current, gun, current.id)
+ }
+ 
+ internal fun chooseTarget(world: World) {
+     val aim = world.soldier.aim
+     val tap = world.controls.tap
+-    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) {
++    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.fights == true) {
+         aim.tapped = tap
+         stopHealing(world)
+     }
+     val chosen = aim.tapped?.let(world::foe)
+-    if (chosen != null && chosen.hostile) {
++    if (chosen != null && chosen.fights) {
+         if (chosen.id in world.visible) aim.tappedHiddenTicks = 0 else aim.tappedHiddenTicks++
+         if (aim.tappedHiddenTicks < TAPPED_HIDDEN_TICKS) {
+             aim.target = chosen.id
+@@ -201,7 +204,7 @@ internal fun chooseTarget(world: World) {
+     aim.tappedHiddenTicks = 0
+     // A magazine or healing keeps him from aiming, so until it is over he only watches the man he aimed at last.
+     val watching = world.soldier.healing || world.soldier.action is Action.Reload && !world.soldier.actionAllowsAim
+-    val watched = (aim.target ?: aim.watched)?.takeIf { watching }?.let(world::foe)?.takeIf { it.hostile }
++    val watched = (aim.target ?: aim.watched)?.takeIf { watching }?.let(world::foe)?.takeIf { it.fights }
+     aim.watched = watched?.id
+     val before = aim.target
+     aim.coveredTicks = if (covered(world, before?.let(world::foe))) minOf(aim.coveredTicks + 1, COVERED_TICKS) else 0
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Fire.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Fire.kt
+index 58ed51880..b9a6d7abb 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Fire.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Fire.kt
+@@ -105,11 +105,11 @@ fun fireWhen(world: World, fireAt: Double, limit: Double) {
+     if (blindFire(world, gun)) return
+     val foe = if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.ready) null
+     else soldier.aim.target?.let(world::foe)?.takeIf {
+-        it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= limit * world.clearness(it.pos)
++        it.fights && it.id in world.visible && distance(soldier.pos, it.pos) <= limit * world.clearness(it.pos)
+     }
+     val aim = if (foe == null) 0.0 else aimChance(world, soldier, foe, gun.weapon, gun.bloom, range = gun.range)
+     if (foe == null || aim <= 0.0 || aim < fireAt) {
+-        soldier.holding = lostInTheDark(world, gun, fireAt, limit)
++        soldier.holding = whyHeWaits(world, gun, fireAt, limit)
+         trigger(gun, held = false)
+         return
+     }
+@@ -119,13 +119,13 @@ fun fireWhen(world: World, fireAt: Double, limit: Double) {
+ }
+ 
+ /**
+- * Why he does not shoot at a man whom he sees and would shoot by day, or null when there is none. With a target he would shoot in
+- * the light he needs no reason, and a tapped man is the only one he waits for. Blind fire looks for a man of its own, so neither
++ * Why he does not shoot at a man whom he sees and would shoot by day or if the man did not run away, or null when there is none.
++ * With a target he would shoot he needs no reason, and a tapped man is the only one he waits for. Blind fire looks for a man of its own, so neither
+  * counts there. Of several reasons the first in Holding counts.
+  */
+-private fun lostInTheDark(world: World, gun: Gun, fireAt: Double, limit: Double): Holding? {
++private fun whyHeWaits(world: World, gun: Gun, fireAt: Double, limit: Double): Holding? {
+     val soldier = world.soldier
+-    if (world.weather == Weather.CLEAR || world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
++    if (world.weather == Weather.CLEAR && world.foes.none { it.leaving } || world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
+     val shooter = if (soldier.goesDown) blindShooter(world) ?: return null else soldier
+     val target = soldier.aim.target?.takeIf { shooter === soldier }?.let(world::foe)
+     val chosen = target != null && soldier.aim.tapped != null
+@@ -133,9 +133,12 @@ private fun lostInTheDark(world: World, gun: Gun, fireAt: Double, limit: Double)
+     var why: Holding? = null
+     for (foe in if (chosen) listOf(target) else world.foes) {
+         val metres = distance(shooter.pos, foe.pos)
+-        if (!foe.hostile || metres > limit || metres <= limit * world.clearness(foe.pos)) continue
++        val dark = metres > limit * world.clearness(foe.pos)
++        // A man who runs counts only in the light, and a man who fights only in the dark.
++        if (!foe.hostile || metres > limit || dark == foe.leaving) continue
+         if (aimChance(world, shooter, foe, gun.weapon, gun.bloom, soldier.gait, gun.range) < fireAt || !canSee(world, shooter, foe)) continue
+-        val reason = protectedInLine(world, shooter.pos, foe.pos) ?: Holding.TOO_DARK
++        val inTheWay = protectedInLine(world, shooter.pos, foe.pos)
++        val reason = if (!foe.leaving) inTheWay ?: Holding.TOO_DARK else if (inTheWay == null) Holding.LEAVING else continue
+         why = why?.let { minOf(it, reason) } ?: reason
+     }
+     // His own target may stand in the light, and then only somebody in the line keeps him from firing at that man.
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Pilot.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Pilot.kt
+index f59dc6798..5d5567f1d 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Pilot.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Pilot.kt
+@@ -57,7 +57,7 @@ fun randomPilot(seed: Long): Pilot {
+ val fighter: Pilot = { world ->
+     val soldier = world.soldier
+     val gun = soldier.gun
+-    val foe = world.foes.filter { it.hostile }.minWithOrNull(compareBy({ !it.aiming }, { distance(soldier.pos, it.pos) }))
++    val foe = world.foes.filter { it.fights }.minWithOrNull(compareBy({ !it.aiming }, { distance(soldier.pos, it.pos) }))
+     if (gun == null || foe == null) Input()
+     else {
+         val way = foe.pos - soldier.pos
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/TakeCover.kt b/native/rules/src/main/kotlin/app/sherdil/rules/TakeCover.kt
+index 2147e7e98..e5c6a17f8 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/TakeCover.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/TakeCover.kt
+@@ -274,7 +274,7 @@ private fun bestSide(world: World, shelter: Shelter): Int {
+     if (piece.kind.height == CoverHeight.LOW) return 0
+ 
+     // His own cover hides most foes, and on level ground nobody looks over it, except from a roof. Asking it first saves most of the full checks.
+-    fun sees(man: Soldier, foe: Foe) = foe.hostile &&
++    fun sees(man: Soldier, foe: Foe) = foe.fights &&
+         !(world.terrain.level && man.raised == 0.0 && foe.raised == 0.0 && (crossing(man.pos, foe.pos, piece.shape) ?: 0.0) > 0.0) && canSee(world, man, foe)
+ 
+     val now = standing(world, shelter, shelter.side)
+@@ -324,7 +324,7 @@ internal fun blindAim(world: World, gun: Gun, bloom: Double = 0.0): Pair<Soldier
+     if (world.controls.holdFire || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
+     val risen = blindShooter(world) ?: return null
+     fun chance(foe: Foe) =
+-        if (!foe.hostile || distance(risen.pos, foe.pos) > sightLimit(world, gun.weapon, foe.pos) || !canSee(world, risen, foe)) 0.0
++        if (!foe.fights || distance(risen.pos, foe.pos) > sightLimit(world, gun.weapon, foe.pos) || !canSee(world, risen, foe)) 0.0
+         else hitChance(world, risen, foe, gun.weapon, bloom, soldier.gait, gun.range)
+ 
+     var target: Foe? = null
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Types.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Types.kt
+index 252be7c07..ec5edb17d 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Types.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Types.kt
+@@ -171,7 +171,7 @@ class Aim {
+ }
+ 
+ /** Why the soldier holds his fire although his target is good enough to shoot. The one that matters most to the player comes first. */
+-enum class Holding { CIVILIAN, PRISONER, TOO_DARK }
++enum class Holding { CIVILIAN, PRISONER, TOO_DARK, LEAVING }
+ 
+ /** The soldier the player controls. */
+ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
+diff --git a/native/rules/src/test/kotlin/app/sherdil/rules/RunnerTest.kt b/native/rules/src/test/kotlin/app/sherdil/rules/RunnerTest.kt
+new file mode 100644
+index 000000000..2b1311bdd
+--- /dev/null
++++ b/native/rules/src/test/kotlin/app/sherdil/rules/RunnerTest.kt
+@@ -0,0 +1,183 @@
++package app.sherdil.rules
++
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++/** What his guns do about a man who runs away. */
++class RunnerTest {
++    private val soldier = Vec2(30.0, 110.0)
++    private val sandbags = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 109.0, 4.0, 0.4))
++    private val blind = Input(aad = true, blind = true)
++
++    private fun north(metres: Double, aside: Double = 0.0) = soldier + Vec2(aside, -metres)
++
++    /** Man 1 runs away, and the others stand where they are put. */
++    private fun world(
++        vararg men: Vec2, weapon: Weapon = Weapon.INSAS, weather: Weather = Weather.CLEAR, cover: List<ScenarioCover> = emptyList(),
++        options: Options = Options(autoReload = false),
++    ) = Scenario(
++        "runner", Size(200.0, 120.0), soldier = soldier, cover = cover, weather = weather,
++        foes = men.mapIndexed { index, at -> ScenarioFoe(1L + index, FoeKind.BANDOOKCHI, at) },
++    ).world(seed = 7, options).also {
++        for (foe in it.foes) foe.hp = 1e9
++        it.soldier[Slot.LONG0] = it.newGun(weapon, rounds = 1000)
++        it.foes[0].leaving = true
++    }
++
++    /** Whom each of his rounds was meant for. */
++    private fun World.play(ticks: Int = 60, input: Input = Input()): List<Long?> = (1..ticks).flatMap {
++        Rules.BASE.step(this, input)
++        events.filterIsInstance<Event.Shot>().map { it.target }
++    }
++
++    @Test
++    fun `Runner · he aims past a man who runs away and never fires at him`() {
++        val both = world(north(10.0), north(30.0, aside = 6.0))
++        both.foes[0].aiming = true
++        assertEquals(setOf<Long?>(2), both.play().toSet())
++        assertEquals(2, both.soldier.aim.target)
++
++        val alone = world(north(10.0))
++        assertEquals(emptyList(), alone.play())
++        assertEquals(null, alone.soldier.aim.target)
++        assertTrue(alone.foes[0].hostile, "To everybody else he is still an enemy")
++    }
++
++    @Test
++    fun `Runner · a tap does not mark him and a tapped man who runs is dropped`() {
++        val world = world(north(10.0), north(30.0, aside = 6.0))
++        assertEquals(setOf<Long?>(2), world.play(input = Input(tap = 1)).toSet())
++        assertEquals(null, world.soldier.aim.tapped)
++        world.play(ticks = 1, input = Input(tap = 2))
++        world.play(ticks = 1, input = Input(tap = 1))
++        assertEquals(2, world.soldier.aim.tapped, "nor does it let go of the man he marked before")
++
++        world.foes[0].leaving = false
++        world.play(ticks = 1)
++        assertEquals(setOf<Long?>(1), world.play(input = Input(tap = 1)).toSet())
++        world.foes[0].leaving = true
++        assertEquals(emptyList(), world.play(ticks = 1, input = Input(tap = 1)))
++        assertEquals(null to 2L, world.soldier.aim.tapped to world.soldier.aim.target)
++    }
++
++    @Test
++    fun `Runner · whoever starts to run in the middle of a burst gets no further round`() {
++        val world = world(north(10.0)).also { it.foes[0].leaving = false }
++        while (world.play(ticks = 1).isEmpty()) assertTrue(world.tick < 60, "No round at all")
++        assertTrue(world.soldier.gun!!.burstShots > 0, "The burst goes on")
++        world.foes[0].leaving = true
++        assertEquals(emptyList(), world.play())
++        assertEquals(0, world.soldier.gun!!.burstShots)
++
++        // It counts too when he starts to run between the choice of a target and the shot.
++        val steady = world(north(10.0)).also { it.foes[0].leaving = false }
++        steady.play(ticks = 20, input = Input(holdFire = true))
++        assertEquals(listOf<Long?>(1), steady.copy().play(ticks = 1))
++        Rules.BASE.with(Stage.AIM) { it.foes[0].leaving = true }.step(steady, Input())
++        assertEquals(1L to 0, steady.soldier.aim.target to steady.events.count { it is Event.Shot })
++    }
++
++    @Test
++    fun `Runner · he does not hold his fire for a man who runs across the line`() {
++        val world = world(north(10.0), north(20.0))
++        assertEquals(setOf<Long?>(2), world.play().toSet())
++        assertEquals(null, world.soldier.holding)
++        world.foes[0].surrendered = true
++        assertEquals(emptyList(), world.play())
++        assertEquals(Holding.PRISONER, world.soldier.holding)
++    }
++
++    @Test
++    fun `Runner · who takes up arms again is aimed at like a new man`() {
++        val world = world(north(10.0)).also { it.foes[0].leaving = false }
++        assertTrue(world.play().isNotEmpty())
++        world.foes[0].leaving = true
++        world.play(ticks = 1)
++        world.foes[0].leaving = false
++        assertEquals(emptyList(), world.play(ticks = 10))
++        assertEquals(listOf<Long?>(1), world.play(ticks = 1))
++    }
++
++    @Test
++    fun `Runner · his gun leaves a man who starts to run although it has not settled`() {
++        val world = world(north(100.0), north(100.0, aside = 20.0), weapon = Weapon.SNIPER)
++        world.foes[0].leaving = false
++        world.foes[0].aiming = true
++        world.play(ticks = 1)
++        assertEquals(1, world.soldier.aim.target)
++        world.foes[0].leaving = true
++        world.play(ticks = 1)
++        assertEquals(2, world.soldier.aim.target)
++    }
++
++    @Test
++    fun `Runner · while he loads he does not watch a man who runs`() {
++        val world = world(north(10.0)).also { it.foes[0].leaving = false }
++        world.play()
++        world.soldier.gun!!.rounds = 0
++        world.play(ticks = 2, input = Input(reload = true))
++        assertEquals(1, world.soldier.aim.watched)
++        world.foes[0].leaving = true
++        world.play(ticks = 1)
++        assertEquals(null, world.soldier.aim.watched)
++    }
++
++    @Test
++    fun `Runner · blind fire passes him over and does not lean out for him`() {
++        val both = world(north(10.0), north(30.0, aside = 6.0), cover = listOf(sandbags))
++        assertEquals(setOf<Long?>(2), both.play(input = blind).toSet())
++        val alone = world(north(10.0), cover = listOf(sandbags))
++        assertEquals(emptyList(), alone.play(input = blind))
++        assertEquals(Holding.LEAVING, alone.soldier.holding)
++
++        // Behind a high wall each side shows him one man, and the runner is nearer.
++        val wall = ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(29.2, 109.0, 1.6, 0.4))
++        for (side in listOf(-1.0, 1.0)) {
++            val high = world(north(14.0, aside = side * 12), north(20.0, aside = side * -17), cover = listOf(wall))
++            assertEquals(setOf<Long?>(2), high.play(input = blind).toSet(), "The runner is on side $side")
++        }
++    }
++
++    @Test
++    fun `Runner · he does not draw the pistol for him`() {
++        fun drawn(leaves: Boolean, input: Input = Input(), cover: List<ScenarioCover> = emptyList()): Boolean {
++            val world = world(north(12.0), north(10.0), cover = cover, options = Options(autoReload = false, autoSidearm = true))
++            world.soldier[Slot.SIDE] = world.newGun(Weapon.PISTOL)
++            world.soldier.gun!!.rounds = 1
++            world.foes[0].leaving = leaves
++            // His last round kills the only other man.
++            world.foes[1].aiming = true
++            world.foes[1].hp = 1.0
++            while (world.play(ticks = 1, input).isEmpty()) assertTrue(world.tick < 200, "No round at all")
++            assertEquals(0.0, world.foes[1].hp)
++            world.play(input = input)
++            return world.soldier.hand == Slot.SIDE
++        }
++        assertEquals(listOf(true, false), listOf(false, true).map { drawn(leaves = it) })
++        assertEquals(listOf(true, false), listOf(false, true).map { drawn(leaves = it, input = blind, cover = listOf(sandbags)) }, "Down behind cover")
++    }
++
++    @Test
++    fun `Runner · he says so when only a man who runs is left whom he would shoot`() {
++        fun why(vararg others: Vec2, at: Double = 10.0, weather: Weather = Weather.CLEAR, input: Input = Input(), change: (World) -> Unit = {}): Holding? {
++            val world = world(north(at), *others, weather = weather).also(change)
++            val shots = world.play(input = input)
++            assertTrue(1L !in shots)
++            return world.soldier.holding
++        }
++        assertEquals(Holding.LEAVING, why())
++        assertEquals(Holding.LEAVING, why(north(90.0, aside = 20.0)), "The other is past his sight")
++        assertEquals(Holding.LEAVING, why(at = 30.0, weather = Weather.NIGHT), "He is still in the light his gun needs")
++        assertEquals(Holding.TOO_DARK, why(north(50.0, aside = 9.0), weather = Weather.NIGHT), "A fighting man in the dark matters more")
++        assertEquals(Holding.CIVILIAN, why(north(20.0, aside = 12.0)) { it.civilians += Civilian(90, north(10.0, aside = 6.0)) })
++        assertEquals(null, why(north(30.0, aside = 9.0)), "There is another to shoot at")
++        assertEquals(null, why(at = 50.0, weather = Weather.NIGHT), "In the dark he would not fire anyway")
++        assertEquals(null, why(at = 90.0), "nor past his sight")
++        assertEquals(null, why { it.civilians += Civilian(90, north(5.0)) }, "nor with somebody in the line")
++        assertEquals(null, why(input = Input(holdFire = true)), "The player told him to hold")
++        assertEquals(null, why { it.soldier.gun!!.rounds = 0 }, "The gun is empty")
++        assertEquals(null, why { it.foes[0].surrendered = true }, "He has given up")
++        assertEquals(null, why { it.foes[0].hp = 0.0 }, "He is dead")
++    }
++}
