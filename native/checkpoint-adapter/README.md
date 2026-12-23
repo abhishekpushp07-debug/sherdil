@@ -42,9 +42,12 @@ game around it, so these rules are the host's.
   `close()`.
 - Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, call
   it an older save, and never open it without asking him.
-- After opening a game for the player, call `world.forgetFingers()` before the first tick. Give every play session its own
-  number. Make a `SessionInput` only when a finger touches or leaves the screen, and take the controls of every tick from
-  `world.inputFrom(latest, session)`, with null before the first touch. Until then he stays behind cover if he hid there.
+- When the player goes on, after opening a game or after coming back from another app, call `world.forgetFingers()` once before
+  the first tick. Take the controls of every tick from its answer with `fingers.input(touch)`, until he leaves again. He
+  stays hidden if he hid, and holds his fire if he was told to.
+- Put into `touch` only fingers that came down on a game control after that. A finger that lifts from the button that goes on, or
+  that moves the camera, leaves `touch` as `Input()`.
+- The hold-fire button shows and sets `fingers.holdFire`. What `touch` says about hold fire is ignored.
 - Opening never changes a file. `Found` says what there is, and only the player decides about saves that cannot be opened.
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
   stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
