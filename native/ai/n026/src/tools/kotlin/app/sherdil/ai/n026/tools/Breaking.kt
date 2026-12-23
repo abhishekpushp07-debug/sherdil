@@ -24,8 +24,11 @@ import app.sherdil.rules.Weather
 import app.sherdil.rules.distance
 import kotlin.math.max
 
-/** The men the player means to shoot. The seventh stands near him and the eighth at the door. */
+/** The men the player means to shoot, the one near him and the one by the door. */
 val MARKED = 1L..6L
+const val NEAR = 7L
+const val AT_DOOR = 8L
+val DOOR = Vec2(50.0, 14.0)
 
 /**
  * A fight that one man can win by his place alone. He crouches in the dark behind sandbags. They stand under their lamps
@@ -36,7 +39,7 @@ fun breakingScene(): Scenario {
     val men = places.mapIndexed { index, (x, y) ->
         ScenarioFoe(index + 1L, if (index == 0) FoeKind.SARDAR else FoeKind.BANDOOKCHI, Vec2(x.toDouble(), y.toDouble()))
     }
-    val door = EntryPoint(1, Vec2(50.0, 14.0), EntryKind.DOOR)
+    val door = EntryPoint(1, DOOR, EntryKind.DOOR)
     return Scenario(
         "breaking", Size(100.0, 100.0), soldier = Vec2(50.0, 60.0),
         cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(46.0, 58.6, 8.0, 0.6))),

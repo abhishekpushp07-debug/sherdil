@@ -31,6 +31,7 @@ class BoundsTest {
             "cannot use cover" to { it.soldier.shelter = Shelter(1, 0.0, Guard.DUCKED, side = 2) },
             "higher than any floor" to { it.soldier.raised = 1e9 },
             "higher than any floor" to { it.foes[0].raised = 1e9 },
+            "higher than any floor" to { it.items[0].raised = 1e9 },
             "next id" to { it.soldier.action = Action.Reload(gun = it.nextId, ReloadStage.START, 3) },
             "next id" to { it.soldier.aim.settledGun = it.nextId },
             "next id" to { it.soldier[Slot.LONG1] = Gun(it.nextId, Weapon.AK) },

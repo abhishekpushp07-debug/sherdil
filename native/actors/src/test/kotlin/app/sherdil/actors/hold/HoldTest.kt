@@ -239,6 +239,7 @@ class HoldTest {
         for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) {
             val gloves = Gloves(pistol(stand(crouch), crouch, pitch, AHEAD))
             assertTrue(gloves.touching > 0.3 && gloves.fingersTouching > 0.1, "crouch $crouch, $pitch up: $gloves")
+            assertTrue(gloves.fingersInside < 0.15, "crouch $crouch, $pitch up: $gloves")
             assertTrue(gloves.palmDeep < GLOVES_GIVE && gloves.fingersDeep < GLOVES_GIVE, "crouch $crouch, $pitch up: $gloves")
         }
     }
