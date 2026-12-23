@@ -123,7 +123,7 @@ private val HEADWEAR = setOf(WOOL_CAP, SLACK_CAP, PLAIN_HELMET, HEAVY_HELMET)
 private val SCARVES = setOf(SCARF, SHORT_SCARF, WIDE_SCARF)
 private val WORK_JACKET_MESH by lazy { sculpted(listOf(WORK_JACKET_PIECE)) }
 private val WORK_TROUSERS_MESH by lazy { sculpted(listOf(WORK_TROUSERS_PIECE)) }
-private val COMMON = PARTS.filterKeys { it.startsWith("boot") || it.startsWith("glove") }.values
+private val COMMON = PARTS.filterKeys { it.startsWith("boot") || it.startsWith("glove") }.values.map { part -> part.without { WORK_TROUSERS.at(it) < -0.014 && it.y > 0.09 } }
 
 private fun dressed(kit: Kit): Mesh {
     val coated = COAT in kit.worn || TUNIC in kit.worn

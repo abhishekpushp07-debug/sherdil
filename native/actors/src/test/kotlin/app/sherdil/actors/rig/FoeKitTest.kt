@@ -9,9 +9,12 @@ import app.sherdil.actors.rig.tools.Garment
 import app.sherdil.actors.rig.tools.Item
 import app.sherdil.actors.rig.tools.JACKET
 import app.sherdil.actors.rig.tools.Mesh
+import app.sherdil.actors.rig.tools.PARTS
 import app.sherdil.actors.rig.tools.PLAIN_MAN
 import app.sherdil.actors.rig.tools.SHIELD
 import app.sherdil.actors.rig.tools.SHIELD_GRIP
+import app.sherdil.actors.rig.tools.TROUSERS
+import app.sherdil.actors.rig.tools.WORK_TROUSERS
 import app.sherdil.actors.rig.tools.foeClothes
 import app.sherdil.actors.rig.tools.foeItems
 import app.sherdil.actors.rig.tools.foeLoads
@@ -63,7 +66,7 @@ class FoeKitTest {
         }
         println("Foe outlines against a plain man: " + alike.entries.joinToString { "%s %.2f".format(it.key.id, it.value) })
         // Close above what was measured, so that a lost item shows. The runner and the man with the tablet are known by how they move and what flies over them.
-        val limits = listOf(0.77, 0.945, 0.96, 0.89, 0.83, 0.86, 0.53, 0.80, 0.71, 0.965, 0.83, 0.75)
+        val limits = listOf(0.77, 0.945, 0.96, 0.89, 0.83, 0.86, 0.53, 0.80, 0.71, 0.965, 0.845, 0.75)
         // A lantern, satchel, radio, tube, tablet, or his field glasses and map case.
         val loads = mapOf(FoeKind.PEHREDAR to 1, FoeKind.GOLABAAZ to 1, FoeKind.RADIOWALA to 1, FoeKind.TOPWALA to 1, FoeKind.DRONEWALA to 1, FoeKind.SARDAR to 2)
         assertEquals(loads, FoeKind.entries.associateWith { foeLoads(it).size }.filterValues { it > 0 })
@@ -101,6 +104,14 @@ class FoeKitTest {
             pieces.maxOf { it.reach() } < kotlin.math.hypot(p.x, p.z) + 0.004
         }
         assertTrue(out.isEmpty(), "${out.size} corners show, first ${out.firstOrNull()}")
+    }
+
+    @Test
+    fun `his trousers hang over the boots, the soldier's are gathered in above them`() {
+        fun shaft(field: app.sherdil.actors.rig.tools.Field) = listOf("boot right", "boot left").map(PARTS::getValue).flatMap { boots -> (0 until boots.vertices).map { Vec3(boots.places[it * 3].toDouble(), boots.places[it * 3 + 1].toDouble(), boots.places[it * 3 + 2].toDouble()) } }
+            .filter { it.y in 0.12..0.18 }.count { field.at(it) > 0 }
+        assertEquals(0, shaft(WORK_TROUSERS), "the shaft of his boot shows")
+        assertTrue(shaft(TROUSERS) > 50)
     }
 
     @Test
