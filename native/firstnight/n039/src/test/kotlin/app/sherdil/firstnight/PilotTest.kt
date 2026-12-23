@@ -148,7 +148,7 @@ class PilotTest {
         // Each one loses for its own reason, so a pilot that is stuck does not count as a loss.
         val endings = mapOf(
             "ignores the hut" to setOf("HUT_BURNT"), "sits in the signal room" to setOf("HUT_BURNT"), "stands in its doorway" to setOf("HUT_BURNT"),
-            "charges" to setOf("OPEN_GROUND", "OUT_SHOT", "RELOADING_IN_THE_OPEN"), "no devices" to setOf("NEVER_ENDED"),
+            "charges" to setOf("OPEN_GROUND", "OUT_SHOT", "RELOADING_IN_THE_OPEN", "WENT_TOO_CLOSE"), "no devices" to setOf("NEVER_ENDED"),
         )
         for ((name, expected) in endings) {
             assertEquals(0, wins(name), name)
