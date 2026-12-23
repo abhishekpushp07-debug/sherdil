@@ -23,7 +23,6 @@ class Fighter {
     var avoid: Avoid? = null
 
     internal var route = Route()
-        private set
 
     internal fun copy() = Fighter().also {
         it.spot = spot
@@ -46,8 +45,9 @@ class Fighter {
 
 /** Where a foe is walking and how he gets there. */
 internal class Route {
-    /** Where he last asked to go, or null when he should ask again. */
+    /** Where he last asked to go, or null when he should ask again, and whom he then avoided. */
     var goal: Vec2? = null
+    var avoid: Avoid? = null
     var path: Path? = null
 
     /** The point of the path that he walks towards. */
@@ -56,18 +56,25 @@ internal class Route {
     /** There is no way to his goal. */
     var stuck = false
 
+    /** Where the last step left him. */
+    var left: Vec2? = null
+
     fun copy() = Route().also {
         it.goal = goal
+        it.avoid = avoid
         it.path = path
         it.next = next
         it.stuck = stuck
+        it.left = left
     }
 
     fun digest(into: Digest) = with(into) {
         addOptional(goal) { add(it) }
+        addOptional(avoid) { it.digest(this) }
         addOptional(path) { path -> addAll(path.points) { add(it) } }
         add(next)
         add(stuck)
+        addOptional(left) { add(it) }
     }
 }
 
@@ -152,8 +159,9 @@ class Fighting private constructor() : Part {
     internal fun ask(foe: Foe, to: Vec2, threat: Vec2? = null) {
         val route = this[foe].route
         route.goal = to
+        route.avoid = this[foe].avoid
         route.stuck = false
-        val wish = Wish(to, threat, this[foe].avoid)
+        val wish = Wish(to, threat, route.avoid)
         val waiting = requests.find { it.foe == foe.id }
         when {
             threat == null && wish.avoid == null && checkNotNull(grid).clear(foe.pos, to) -> {
@@ -169,6 +177,12 @@ class Fighting private constructor() : Part {
     }
 
     internal fun waits(foe: Foe) = requests.any { it.foe == foe.id }
+
+    /** He is not on his way anywhere any more. */
+    internal fun forget(foe: Foe) {
+        this[foe].route = Route()
+        withdraw(foe.id)
+    }
 
     private fun withdraw(foe: Long) {
         if (requests.firstOrNull()?.foe == foe) seeking = false
