@@ -160,6 +160,7 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 74. **Each of his rounds pushes the camera** 0.15 to 0.2 degrees up and back in 3 to 4 ticks. It never moves the aim, never adds up in a burst and can be switched off. (Codex, N029; tried first in the film camera of M05)
 75. **After a reload from an empty magazine he pulls the bolt**, inside the time the reload has today. Pictures only. (M10)
 76. **Height follows a change of stance over its ticks** in the rules, for him and for the men, instead of jumping at one end. One change with one new golden. (M07 with M01 and M03)
+77. **Only a won night writes izzat, in both directions.** A lost or practice night writes nothing, because he plays the same night again; the loss screen still shows the counts and the grade. This settles "won or lost" on the card of N039.19. (M19)
 
 ## From stand-ins to one real enemy
 
