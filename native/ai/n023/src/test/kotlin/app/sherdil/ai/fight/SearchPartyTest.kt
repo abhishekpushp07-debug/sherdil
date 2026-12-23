@@ -1,5 +1,7 @@
 package app.sherdil.ai.fight
 
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Senses
@@ -126,6 +128,34 @@ class SearchPartyTest {
                 looks = looks || distance(man.pos, Vec2(45.0, 45.0)) < 4.3 && world.cover.none { crossing(man.pos, Vec2(45.0, 45.0), it.shape) != null }
             }
             assertTrue(looks, "From $start to $at: he never looked in")
+        }
+    }
+
+    /** What the two men hear at the same time. */
+    private enum class Step { CLEAR, ROUGH_FOR_ONE, REAL }
+
+    @Test
+    fun `Search party · a pair that hears a new step goes to it, however clearly each of them hears it`() {
+        val (first, step) = Vec2(30.0, 50.0) to Vec2(48.0, 28.0)
+        for (how in Step.entries) for (apart in listOf(3.0, 5.0, 9.0)) {
+            val world = alone(Vec2(30.0, 30.0))
+            world.addFoe(FoeKind.PEHREDAR, Vec2(30.0, 30.0 - apart))
+            fun play(ticks: Int) = repeat(ticks) { rules.step(world, Input(holdFire = true)) }
+            fun beliefs() = world.foes.map { (mindOf(world, it).state as State.Alert).lastKnown }
+            play(2)
+            for (man in world.foes) {
+                Senses.of(world)[man].heard = Heard(first, world.tick, 25.0, blur = 0.0)
+                raise(world, man, Notice.ALERT, first)
+            }
+            play(5)
+            assertTrue(beliefs().all { it == first })
+            if (how == Step.REAL) world.sound(step, 25.0)
+            else for ((index, man) in world.foes.withIndex()) {
+                val rough = how == Step.ROUGH_FOR_ONE && index == 1
+                Senses.of(world)[man].heard = if (rough) Heard(Vec2(45.0, 27.0), world.tick, 25.0, blur = 4.24) else Heard(step, world.tick, 25.0, blur = 0.0)
+            }
+            play(5)
+            assertTrue(beliefs().all { distance(it, step) <= 4.3 }, "$how, $apart m apart: ${beliefs()}")
         }
     }
 }
