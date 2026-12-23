@@ -2,6 +2,7 @@ package app.sherdil.firstnight
 
 import app.sherdil.firstnight.loss.LossCause
 import app.sherdil.firstnight.loss.LossReport
+import app.sherdil.firstnight.loss.Reason
 import app.sherdil.firstnight.loss.lossReport
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Foe
@@ -55,14 +56,14 @@ class LossesTest {
         attempt.step(quiet.copy(reload = true))
         now = { applyHit(it, Hit(it.soldier.id, 200.0, Cause.BLAST, north, by = 50)) }
         attempt.step(quiet)
-        assertEquals(Word.BLAST, world.lossReport(0.0)?.word, "A blast comes before reloading in the open")
+        assertEquals(Reason.BLAST, world.lossReport(0.0)?.reason, "A blast comes before reloading in the open")
     }
 
     @Test
     fun `Death · hit from the open side of his cover`() {
         duel(behindFence, Vec2(11.5, 75.0))
         play(100, quiet.copy(aad = true))
-        assertEquals(Word.EXPOSED_SIDE, shot(quiet.copy(aad = true)).word)
+        assertEquals(Reason.EXPOSED_SIDE, shot(quiet.copy(aad = true)).reason)
     }
 
     @Test
@@ -71,7 +72,7 @@ class LossesTest {
         world.soldier.gun!!.rounds = 1
         play(100)
         attempt.step(quiet.copy(reload = true))
-        assertEquals(Word.RELOADING, shot().word)
+        assertEquals(Reason.RELOADING_IN_THE_OPEN, shot().reason)
     }
 
     @Test
@@ -82,7 +83,7 @@ class LossesTest {
         attempt.retry()
         duel(open, north)
         play(100)
-        assertEquals(Word.OPEN_GROUND, shot().word)
+        assertEquals(Reason.OPEN_GROUND, shot().reason)
     }
 
     @Test
@@ -114,7 +115,7 @@ class LossesTest {
         assertNull(report.shooter)
         val post = (report.loss.causes.single() as LossCause.PostFell).post
         assertEquals(listOf(0.0, 100.0), listOf(post.hp, post.maxHp))
-        assertEquals("Signal jhopdi", post.name)
+        assertEquals("Signal kamra", post.name)
     }
 
     @Test

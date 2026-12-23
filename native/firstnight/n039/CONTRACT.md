@@ -58,7 +58,7 @@ izzat = night.settleDeeds(izzat)
 
 ## A loss
 
-On the tick the night is lost, call `world.lossReport(cameraHeading)` once and keep it. Its `word` is the line that says what went wrong. The loss screen shows that line first and N044's advice under it. The mission's rules include the loss record of N044, so an attempt and a replay both have it. `Attempt(..., hut = name)` puts the hut's name in the player's language on that screen, and the name is not part of the fingerprint.
+On the tick the night is lost, call `world.lossReport(cameraHeading)` once and keep it. The loss screen shows N044's text, which says what to do next. Only where that has no advice, `word` says that he was out-shot or that the hut burned down. The mission's rules include the loss record of N044, so an attempt and a replay both have it. `Attempt(..., hut = name)` puts the hut's name in the player's language on that screen, and the name is not part of the fingerprint.
 
 ## Counting
 
