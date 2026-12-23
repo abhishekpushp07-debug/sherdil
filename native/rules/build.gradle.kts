@@ -37,6 +37,7 @@ tasks.test {
     systemProperty("repo", rootDir.resolve("../..").canonicalPath)
     inputs.dir("../../design2").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file("../../docs/v2/ORDER.md").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file("../../src/core/data/strings.ts").withPathSensitivity(PathSensitivity.RELATIVE)
     testLogging.events("passed", "failed", "skipped")
 }
 
