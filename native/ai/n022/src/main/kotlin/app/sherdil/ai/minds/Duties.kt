@@ -167,15 +167,13 @@ private fun open(from: Vec2, to: Vec2, size: Size, cover: List<Shape>): Boolean 
 
 /**
  * The beat of a man who walks it with others. The whole beat moves by one step, to the right if there is room, so that
- * on every leg he keeps his distance from the men before him. A lane that runs into something between two stops, where
- * the beat itself does not, counts only when there is no better one. Null where no lane fits.
+ * on every leg he keeps his distance from the men before him. A lane that runs into something between two stops
+ * counts only when there is no better one. Null where no lane fits.
  */
 private fun lane(stops: List<Vec2>, before: List<List<Vec2>>, size: Size, cover: List<Shape>, taken: List<Vec2>): List<Vec2>? {
     if (before.isEmpty()) return stops
     val ways = stops.indices.map { stops[(it + 1) % stops.size] - stops[it] }.filter { it.length > 0.0 }.map { it * (1 / it.length) }
     val ahead = ways.firstOrNull()?.let { headingOf(it) } ?: 0.0
-    fun next(index: Int) = (index + 1) % stops.size
-    val clear = stops.indices.filter { open(stops[it], stops[next(it)], size, cover) }
     var blocked: List<Vec2>? = null
     var metres = LANE_METRES
     while (metres <= FARTHEST_LANE_METRES) {
@@ -187,7 +185,7 @@ private fun lane(stops: List<Vec2>, before: List<List<Vec2>>, size: Size, cover:
                 gap.length >= LANE_METRES - 1e-9 && ways.all { abs(it.x * gap.y - it.y * gap.x) >= LANE_METRES - 1e-9 }
             }
             if (!apart || !stops.indices.all { free(route[it], stops[it], size, cover, taken) }) continue
-            if (clear.all { open(route[it], route[next(it)], size, cover) }) return route
+            if (route.indices.all { open(route[it], route[(it + 1) % route.size], size, cover) }) return route
             blocked = blocked ?: route
         }
         metres += FARTHER_METRES
@@ -197,7 +195,8 @@ private fun lane(stops: List<Vec2>, before: List<List<Vec2>>, size: Size, cover:
 
 /** Puts him on a beat with the men before him. This answers false when there is no lane for him. */
 internal fun Mind.walkLane(foe: Foe, stops: List<Vec2>, before: List<List<Vec2>>, world: World, taken: List<Vec2>): Boolean {
-    route = lane(stops, before, world.size, world.cover.map { it.shape }, taken) ?: return false
+    // A mission may name no stops at all. Then he stays where he is.
+    route = lane(stops, before, world.size, world.cover.map { it.shape }, taken)?.ifEmpty { listOf(foe.pos) } ?: return false
     facing = foe.heading
     // Men on one beat are at different stops of it.
     leg = before.size % route.size
@@ -329,7 +328,10 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
         return spots
     }
 
-    /** With exact, a man who stands, sleeps or walks a beat gets the very spots the roster names, whoever is near them. */
+    /**
+     * With exact, a man who stands or sleeps gets the very spot the roster names, whoever is near it. A man on a beat gets
+     * its very line, unless another man walks that already. Then he gets a lane beside it, if there is one.
+     */
     internal fun give(world: World, minds: Minds, exact: Boolean = false) {
         val cover = world.cover.map { it.shape }
         // Whoever gets a new duty leaves his old place free for the others.
@@ -352,13 +354,17 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
             val taken = claimed + world.foes.filter { it !== foe && minds[it].duty !is Duty.Patrol }.flatMap { minds[it].route }
             val before = world.foes.filter { it !== foe && minds[it].duty == duty }.map { minds[it].route }
             val named = exact && (duty is Duty.Post || duty is Duty.Sleep)
-            val fits = if (duty is Duty.Patrol && !exact) {
-                mind.walkLane(foe, stops, before, world, taken)
+            val fits = if (duty is Duty.Patrol) {
+                val others = if (exact && stops !in before) emptyList() else before
+                mind.walkLane(foe, stops, others, world, taken) || exact && mind.walkLane(foe, stops, emptyList(), world, taken).also {
+                    // Behind the man on the same line, and not in him.
+                    mind.leg = before.size % mind.route.size
+                }
             } else {
                 val route = duty.route(id, foe.pos, stops, world.size, cover, if (named) emptyList() else taken)
                 // An order in the middle of a fight never fails. Without room he goes as close to the place as he can.
                 mind.route = route ?: stops
-                mind.leg = if (duty is Duty.Patrol) before.size % mind.route.size else 0
+                mind.leg = 0
                 exact || route != null
             }
             if (!fits) {
@@ -379,6 +385,7 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
 
 /**
  * Relieves men in a world that runs already, as a mission does when it gives them new orders. A post or a
- * bed is exactly where it says, whoever is there, so a mission gives each man a place of his own.
+ * bed is exactly where it says, whoever is there, so a mission gives each man a place of his own. Men on one beat may
+ * share it: the first has its very line and the others walk beside him.
  */
 fun World.assign(roster: Roster) = roster.give(this, Minds.own(this), exact = true)

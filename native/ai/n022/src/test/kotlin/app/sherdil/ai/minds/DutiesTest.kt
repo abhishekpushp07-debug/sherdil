@@ -290,9 +290,10 @@ class DutiesTest {
         for (ticks in listOf(50, 333)) {
             world.play(ticks)
             world.assign(roster)
-            // Only the start of a scenario makes lanes. An order names the line that he walks.
+            // The first man has the author's line, and the others keep out of his way.
             val line = (roster.duties.getValue(7) as Duty.Patrol).points.map { stop -> roster.places.first { it.id == stop }.pos }
-            assertEquals(List(3) { line }, lanes())
+            assertEquals(line, world.mind(world.foe(7)!!).route)
+            assertEquals(3, lanes().toSet().size)
         }
         // Even where nobody has room beside the fire, they get their orders.
         val closet = listOf(Shape.Box(3.0, 9.0, 1.6, 2.0), Shape.Box(5.4, 9.0, 1.6, 2.0), Shape.Box(4.6, 9.0, 0.8, 0.6), Shape.Box(4.6, 10.4, 0.8, 0.6))
