@@ -350,6 +350,21 @@ class LossTest {
     }
 
     @Test
+    fun `Loss · a shot past his cover, from the side or from behind, is told in words that are true for both`() {
+        for (degrees in listOf(75, 90, 135, 180, 270)) {
+            // The sandbags are north of him, so the angle is also the one from the middle of his cover.
+            val from = Vec2(30.0, 30.0) + forward(degrees * PI / 180) * 10.0
+            val world = rules { it.soldier.hp = LAST_POINT; it.foe(WEST)!!.pos = from; it.shootSoldier(WEST) }.play(yard().duckBehind())
+            val report = world.lossReport(0.0)!!
+            assertEquals(Reason.EXPOSED_SIDE, report.loss.let { (it.primary as LossCause.SoldierFell).reason }, "$degrees")
+            assertEquals("Shot past your cover: move.", report.copy(loss = report.loss.seen()).text(Language.ENGLISH).advice, "$degrees")
+        }
+    }
+
+    /** He may not have noticed a man behind him, and then the screen says nothing. Here the words matter. */
+    private fun Loss.seen() = copy(causes = causes.map { (it as LossCause.SoldierFell).copy(hit = it.hit!!.copy(seen = true)) })
+
+    @Test
     fun `Loss · no side was exposed when he stood, had no cover, or a second piece faced the shot`() {
         val shot = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
         assertNull(shot.play(yard().duckBehind(), duck = false).fall.reason)
