@@ -60,7 +60,7 @@ private val BALL_JOINT = Bone.TOE_R.rest
 /** How far heel, ball joint and toe tip are from the ankle along the sole. */
 internal val HEEL_BACK = Socket.HEEL_R.rest.at.z - ANKLE.z
 private val BALL_AHEAD = ANKLE.z - BALL_JOINT.z
-private val TIP_AHEAD = ANKLE.z - Socket.TOE_R.rest.at.z
+internal val TIP_AHEAD = ANKLE.z - Socket.TOE_R.rest.at.z
 internal val SOLE = HEEL_BACK + BALL_AHEAD
 
 /** From hip to ankle with the knee bent by about seven degrees. No leg goes further, so no knee locks. */

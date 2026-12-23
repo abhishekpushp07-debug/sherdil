@@ -172,11 +172,12 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
             // His hips follow the ground that he is about to reach, or they would trail behind every slope.
             val soon = course.root + course.moved * LEAD_TICKS
             val step = course.travel * STEP_AHEAD
+            fun under(at: Vec2) = world.terrain.ramp(at, if (still) forward(course.hips.at) else course.travel)
             // His hips go down for the lower foot: the next one downhill, the one behind him uphill, and the one on the low side.
-            val fall = if (still) 0.0 else world.terrain.height(soon - step) - world.terrain.height(soon + step)
+            val fall = if (still) 0.0 else under(soon - step) - under(soon + step)
             val out = right(course.hips.at) * (APART / 2)
-            val tilt = abs(world.terrain.height(soon - out) - world.terrain.height(soon + out))
-            ground.follow(world.terrain.height(soon))
+            val tilt = abs(under(soon - out) - under(soon + out))
+            ground.follow(under(soon))
             dip.follow(max(DIP * fall, -DIP_UPHILL * fall) + 0.5 * tilt)
             val beat = 2 * PI * (legs.left.cycle + 0.05)
             bob += (stride.bob * StrictMath.cos(beat) + stride.bobLate * StrictMath.sin(beat) - bob) * 0.7
