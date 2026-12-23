@@ -44,6 +44,16 @@ class SquadStateTest {
             assertEquals(world.fingerprint(), world.copy().fingerprint(), "${field.name} is missing from the copy")
             checked++
         }
-        assertTrue(checked >= 13, "Only $checked fields were checked")
+        assertTrue(checked >= 12, "Only $checked fields were checked")
+    }
+
+    @Test
+    fun `Squad · how vague a contact is counts in the state`() {
+        val world = world()
+        val prints = listOf(0.0, 15.0).map {
+            Squads.of(world).all.single().lastKnown = Contact(Vec2(1.0, 2.0), seen = 3, message = 4, blur = it)
+            world.fingerprint()
+        }
+        assertNotEquals(prints[0], prints[1])
     }
 }

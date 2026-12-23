@@ -81,16 +81,19 @@ private class Talk(private val world: World, private val squads: Squads) {
         val shouts = mutableListOf<() -> Unit>()
         for (squad in squads.all) {
             var mood = Mood.CALM
-            var routine = true
+            var over = true
             for (member in squad.members) {
                 val foe = present[member.id] ?: continue
                 val state = Minds.of(world)[foe].state
-                if (state != State.Routine) routine = false
+                val change = changes[foe.id]
+                // Each man forgets for himself when he gives up. One who was told and has not thought about it yet does not.
+                if (change?.to == State.Routine) member.contact = null
+                if (state != State.Routine || member.contact != null) over = false
                 // A far man starts nothing, but the squad does not forget the fight while he remembers it.
                 if (foe.id !in active) continue
                 mood = maxOf(mood, moodOf(state))
                 if (moodOf(state) == Mood.CALM) member.voice = Voice.QUIET
-                val change = changes[foe.id] ?: continue
+                if (change == null) continue
                 // A man who was only told turns alert too. He shouts when he sees the soldier himself.
                 val enough = if (member.voice == Voice.TOLD) Mood.ENGAGED else Mood.SEARCHING
                 if (member.voice == Voice.SHOUTED || moodOf(change.to) < enough) continue
@@ -99,7 +102,7 @@ private class Talk(private val world: World, private val squads: Squads) {
                 member.contact = contact
                 shouts += { shout(foe, squad, contact) }
             }
-            squad.settle(mood, routine)
+            squad.settle(mood, over)
         }
         return shouts
     }
@@ -178,7 +181,8 @@ private class Talk(private val world: World, private val squads: Squads) {
         squad.learn(contact)
         if (member.voice == Voice.QUIET) member.voice = Voice.TOLD
         // His mind goes to the newest place in his senses, so the news goes where a sound would, unless he heard a better one.
-        val sound = sense.heard
+        // At his routine he is done with whatever he heard.
+        val sound = sense.heard.takeIf { Minds.of(world)[foe].state != State.Routine }
         if (sound == null || contact.beats(sound.tick, sound.blur)) sense.heard = Heard(contact.place, contact.seen, SquadTable.SHOUT_METRES, contact.blur)
         raise(world, foe, Notice.ALERT, contact.place)
         world.events += Told(contact, sender, foe.id, squad.id, world.tick)
