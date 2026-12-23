@@ -61,7 +61,7 @@ val SOCKETS: Map<Weapon, Sockets> = mapOf(
     Weapon.SMG to Sockets(
         rake = 10.0,
         muzzle = at(0.33, 0.085),
-        butt = at(-0.35, 0.03),
+        butt = at(-0.35, 0.0),
         support = under(0.21, 0.07),
         sight = SightLine(rear = at(-0.05, 0.13), front = at(0.30, 0.13)),
         // The box goes in from the left.
@@ -71,7 +71,7 @@ val SOCKETS: Map<Weapon, Sockets> = mapOf(
     Weapon.SHOTGUN to Sockets(
         rake = 25.0,
         muzzle = at(0.68, 0.06),
-        butt = at(-0.32, -0.02),
+        butt = at(-0.32, -0.045),
         support = under(0.32, 0.03),
         sight = SightLine(rear = at(0.02, 0.085), front = at(0.66, 0.085)),
         feed = at(0.13, 0.02),
@@ -81,7 +81,7 @@ val SOCKETS: Map<Weapon, Sockets> = mapOf(
     Weapon.INSAS to Sockets(
         rake = 18.0,
         muzzle = at(0.67, 0.09),
-        butt = at(-0.28, 0.05),
+        butt = at(-0.28, 0.02),
         support = under(0.34, 0.07),
         sight = SightLine(rear = at(-0.03, 0.15), front = at(0.58, 0.15)),
         feed = at(0.12, 0.045),
@@ -90,7 +90,7 @@ val SOCKETS: Map<Weapon, Sockets> = mapOf(
     Weapon.AK to Sockets(
         rake = 20.0,
         muzzle = at(0.61, 0.09),
-        butt = at(-0.27, 0.04),
+        butt = at(-0.27, 0.015),
         support = under(0.31, 0.07),
         sight = SightLine(rear = at(0.20, 0.145), front = at(0.55, 0.145)),
         feed = at(0.12, 0.045),
@@ -99,7 +99,7 @@ val SOCKETS: Map<Weapon, Sockets> = mapOf(
     Weapon.CARBINE to Sockets(
         rake = 20.0,
         muzzle = at(0.53, 0.085),
-        butt = at(-0.27, 0.055),
+        butt = at(-0.27, 0.02),
         support = under(0.28, 0.065),
         sight = SightLine(rear = at(-0.02, 0.15), front = at(0.36, 0.15)),
         feed = at(0.10, 0.03),
@@ -108,7 +108,7 @@ val SOCKETS: Map<Weapon, Sockets> = mapOf(
     Weapon.LMG to Sockets(
         rake = 15.0,
         muzzle = at(0.92, 0.09),
-        butt = at(-0.32, 0.06),
+        butt = at(-0.32, 0.04),
         support = under(0.31, 0.05),
         sight = SightLine(rear = at(0.06, 0.17), front = at(0.84, 0.17)),
         feed = at(0.17, 0.12),
@@ -126,7 +126,7 @@ val SOCKETS: Map<Weapon, Sockets> = mapOf(
     Weapon.SNIPER to Sockets(
         rake = 22.0,
         muzzle = at(0.86, 0.08),
-        butt = at(-0.34, 0.05),
+        butt = at(-0.34, 0.02),
         support = under(0.285, 0.055),
         sight = SightLine(rear = at(-0.04, 0.15), front = at(0.32, 0.15)),
         // Rounds go in one by one through the open action.

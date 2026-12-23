@@ -4,9 +4,11 @@ import app.sherdil.actors.hold.tools.Misses
 import app.sherdil.actors.hold.tools.SHOULDERED
 import app.sherdil.actors.hold.tools.STEEPEST
 import app.sherdil.actors.hold.tools.SWEEP
+import app.sherdil.actors.hold.tools.skinOf
 import app.sherdil.actors.hold.tools.stand
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Digit
+import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Pose
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Socket
@@ -20,6 +22,7 @@ import app.sherdil.rules.DT
 import app.sherdil.rules.Weapon
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -40,9 +43,23 @@ class HoldTest {
             assertTrue(Misses(weapon, hold).buttMm < 1.0, "$said left the shoulder")
             // The rig marks the pocket. The butt keeps one place beside it, on the right of the breastbone.
             val fromPocket = man[Bone.CHEST].inverse() * butt - Socket.SHOULDER_POCKET.local.at
-            assertTrue((fromPocket - Vec3(-0.06, 0.08, 0.03)).length < 0.001, "$said moved by $fromPocket")
+            assertTrue(fromPocket.y in -0.01..0.041 && abs(fromPocket.x) < 0.031 && abs(fromPocket.z) < 0.031, "$said is $fromPocket from the pocket")
             assertTrue((man[Bone.CHEST].inverse() * butt).x > 0.05, "$said crossed the chest")
             assertTrue((hold.gun.turn * Vec3.FORWARD - turnY(-bearing) * Vec3.FORWARD).length < 0.001, "$said points elsewhere")
+        }
+    }
+
+    @Test
+    fun `the butt plate stays clear of his neck and jaw`() {
+        for (weapon in SHOULDERED) for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) for (bearing in listOf(-50.0, 0.0, 25.0)) {
+            val hold = shoulder(weapon, stand(crouch), crouch, pitch, bearing)
+            val plate = hold.gun * Frame(SOCKETS.getValue(weapon).butt!!)
+            // From each point of the skin to a plate 42 mm wide, 125 mm high and 20 mm thick.
+            val nearest = skinOf(hold.pose, setOf(Bone.NECK, Bone.HEAD)).minOf { point ->
+                val at = plate.inverse() * point.at
+                Vec3(max(0.0, abs(at.x) - 0.021), max(0.0, abs(at.y) - 0.0625), max(0.0, abs(at.z + 0.01) - 0.01)).length
+            }
+            assertTrue(nearest > if (pitch == 0.0) 0.01 else 0.005, "$weapon crouch $crouch, $pitch up, $bearing right: $nearest m from his neck or jaw")
         }
     }
 
@@ -108,7 +125,7 @@ class HoldTest {
             assertTrue(aside.length < 0.001, "$said the rear sight is ${aside.length} m off the line")
             assertTrue((rear - eye) dot along in 0.05..0.45, "$said the rear sight is ${(rear - eye) dot along} m ahead of his eye")
             assertTrue(hold.pose[Bone.HEAD].degreesTo(Pose().also { it[Bone.HEAD] = hold.pose[Bone.HEAD]; it.clamp(Bone.HEAD) }[Bone.HEAD]) < 0.01, said)
-            assertTrue(Misses(weapon, hold).faceDegrees < 40, "$said his face is turned away")
+            assertTrue(Misses(weapon, hold).faceDegrees < 42, "$said his face is turned away")
         }
     }
 

@@ -25,16 +25,19 @@ class Hold(val pose: Pose, val gun: Frame)
 val AIMING_EYE = Socket.EYES.local * Vec3(0.032, 0.0, 0.0)
 
 /**
- * Where the middle of a butt presses, on the chest bone. It is 6 cm inward and 8 cm up from the rig's shoulder pocket,
- * so the lower half of the butt lies in the pocket and the sights come within reach of his eye.
+ * Where the middle of a butt presses, on the chest bone. The rig's shoulder pocket rides the chest and does not rise
+ * with the lifted shoulder, so the butt rests 4 cm above it and 3 cm nearer the breastbone.
  */
-val BUTT_REST = Socket.SHOULDER_POCKET.local.at + Vec3(-0.06, 0.08, 0.03)
+val BUTT_REST = Socket.SHOULDER_POCKET.local.at + Vec3(-0.03, 0.04, 0.03)
 
 /** The chest stands this far to the right of the aim, in degrees. That brings the left hand to the fore-end. */
-private const val BLADE = 30.0
+private const val BLADE = 35.0
 
 /** The rifle leans toward his cheek, in degrees, and so meets the tilted head halfway. */
 private const val CANT = 8.0
+
+/** He leans into the gun this far, and more in a crouch, in degrees. It brings his head over the stock. */
+private const val LEAN = 14.0
 
 /** How far below the aim the barrel hangs before he raises it, and the lowest it goes for that. In degrees. */
 private const val LOWERED = 35.0
@@ -54,7 +57,7 @@ private val BACK = listOf(Bone.WAIST to 12 / 45.0, Bone.SPINE to 15 / 45.0, Bone
 fun shoulder(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double = 1.0): Hold {
     val sockets = SOCKETS.getValue(weapon)
     val facing = turnY(-bearing)
-    val pose = legs.turned(crouch, pitch, bearing, BLADE)
+    val pose = legs.turned(crouch, pitch, bearing, BLADE, LEAN)
     val barrel = (pitch - LOWERED * (1 - raised)).coerceAtLeast(minOf(pitch, LOWEST))
     val level = facing * turnX(barrel)
     val aim = level * turnZ(CANT)
@@ -82,7 +85,7 @@ fun pistol(legs: Pose, crouch: Double, pitch: Double, bearing: Double): Hold {
     val sockets = SOCKETS.getValue(Weapon.PISTOL)
     val facing = turnY(-bearing)
     val aim = facing * turnX(pitch)
-    val pose = legs.turned(crouch, pitch, bearing, blade = 8.0)
+    val pose = legs.turned(crouch, pitch, bearing, blade = 8.0, lean = 8.0)
     pose.face(aim)
     val eye = pose.frame(Bone.HEAD) * AIMING_EYE
     val gun = Frame(eye + aim * (Vec3.FORWARD * PISTOL_REACH - sockets.sight!!.rear), aim)
@@ -94,14 +97,14 @@ fun pistol(legs: Pose, crouch: Double, pitch: Double, bearing: Double): Hold {
 }
 
 /** The legs as they are, with the back turned and leaning toward the aim. The chest ends [blade] degrees to the right of it. */
-private fun Pose.turned(crouch: Double, pitch: Double, bearing: Double, blade: Double): Pose {
+private fun Pose.turned(crouch: Double, pitch: Double, bearing: Double, blade: Double, lean: Double): Pose {
     val pose = copy()
     val hips = -Math.toDegrees(this[Bone.PELVIS].twistAbout(Vec3.UP).toRotationVector().y)
-    val lean = 8 + 6 * crouch - pitch / 2
+    val bend = lean + 6 * crouch - pitch / 2
     for ((bone, share) in BACK) {
         // He leans the way he aims, whichever way his hips face.
         val toward = pose.frame(bone.parent!!).turn.inverse() * turnY(-bearing) * Vec3.FORWARD
-        pose.bend(bone, flex = -share * lean * toward.z, aside = share * lean * toward.x, twist = share * (bearing + blade - hips))
+        pose.bend(bone, flex = -share * bend * toward.z, aside = share * bend * toward.x, twist = share * (bearing + blade - hips))
         pose.clamp(bone)
     }
     return pose

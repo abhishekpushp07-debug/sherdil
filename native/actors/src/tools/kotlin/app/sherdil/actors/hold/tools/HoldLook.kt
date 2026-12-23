@@ -85,6 +85,14 @@ private fun sweep(name: String, weapon: Weapon, from: Double) {
 }
 
 private val LOOKS: Map<String, () -> Unit> = mapOf(
+    "stock" to {
+        sheet("hold-stock", 6, listOf(Weapon.INSAS, Weapon.SHOTGUN).flatMap { w ->
+            val hold = shoulder(w, stand(), 0.0, 0.0, 0.0)
+            val items = listOf(BODY.posed(hold.pose)) + blockGun(w, hold.gun)
+            val at = solve(hold.pose)[Socket.SHOULDER_POCKET].at + Vec3(0.0, 0.06, -0.05)
+            listOf(0.0, 40.0, 90.0, 140.0, 200.0, 290.0).map { Cell("$it", draw(items, Camera.around(at, it, 0.6), 260, 300)) }
+        })
+    },
     "table" to {
         for (weapon in SHOULDERED) for (pitch in listOf(-40.0, 0.0, 40.0)) {
             println("M %-8s %3.0f° %s".format(weapon, pitch, Misses(weapon, shoulder(weapon, stand(), 0.0, pitch, 0.0))))
