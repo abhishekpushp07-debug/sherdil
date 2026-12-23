@@ -203,4 +203,68 @@ class SleepTest {
             }
         }
     }
+
+    @Test
+    fun `Sleep · pushed a hand's breadth off his bed while far he does not walk with closed eyes`() {
+        for (metres in listOf(0.05, 0.2, 0.29, 0.5)) {
+            val world = hut(soldier = Vec2(55.0, 55.0))
+            world.live(60)
+            world.sense().far = true
+            world.live(5)
+            world.foes[0].pos = Vec2(bed.x + metres, bed.y)
+            world.sense().far = false
+            world.live(1)
+            world.live(120) { assertTrue(!world.sense().asleep || world.lies(), "$metres m: he is up with closed eyes at $it") }
+            assertTrue(world.lies() && world.foes[0].pos == bed)
+        }
+    }
+
+    @Test
+    fun `Sleep · a noise right at his bed gives him his whole look after he stands`() {
+        for (draws in 0..20) {
+            val world = hut(soldier = Vec2(55.0, 55.0))
+            repeat(draws) { world.rng.next() }
+            world.live(60)
+            world.noise(0.5)
+            world.live(1)
+            var up = 0
+            world.live(500) { if (world.mind().state is State.Suspicious && world.mind().pose != Pose.LIE) up++ }
+            assertTrue(up in 239..361, "After $draws draws he looked for $up ticks")
+        }
+        // A blindfold is no sleep, so his time runs as always.
+        val blind = field(bed)
+        blind.play()
+        blind.mind().enter(State.Suspicious(bed))
+        blind.sense().asleep = true
+        blind.play(365)
+        assertEquals(State.Routine, blind.mind().state)
+    }
+
+    @Test
+    fun `Sleep · a man who lies in bed cannot warn, and a blindfolded one can`() {
+        val world = hut(soldier = Vec2(55.0, 55.0))
+        world.live(60)
+        assertTrue(!startTell(world, world.foes[0], Act.SHOT, 0.5), "He warns in his sleep")
+        world.noise(2.0)
+        world.live(20)
+        assertTrue(world.lies() && !startTell(world, world.foes[0], Act.SHOT, 0.5), "He warns while he wakes")
+        assertEquals(emptyList(), world.live(20).filterIsInstance<Tell>())
+        world.live(10)
+        assertTrue(startTell(world, world.foes[0], Act.SHOT, 0.5), "He is up and still cannot warn")
+
+        val blind = field(bed)
+        blind.play()
+        blind.sense().asleep = true
+        assertTrue(startTell(blind, blind.foes[0], Act.THROW, 0.5))
+    }
+
+    @Test
+    fun `Sleep · nobody wakes a man who is far away`() {
+        val world = hut(soldier = Vec2(55.0, 55.0))
+        world.live(60)
+        world.sense().far = true
+        world.mind().taken = true
+        world.live(20)
+        assertTrue(world.sense().asleep)
+    }
 }

@@ -110,7 +110,7 @@ class ProfileChainTest {
                     "spoilt $name" to { emptySet() }
                 }
                 3, 4 -> if (retry != null) "nothing" to { emptySet() } else chance.nextLong(1, next + 1).let { attempt ->
-                    val best = Best(chance.nextLong(1, 99), 0)
+                    val best = Best(chance.nextLong(1, 99))
                     "win $attempt $best" to { win(attempt, mission(attempt), best.also { won = mission(attempt) to it }) { izzat -> izzat - 1 }.pay }
                 }
                 else -> if (retry != null || open.isEmpty()) "nothing" to { emptySet() } else Claim(open.random(chance), "abc".random(chance).toString()).let { "$it" to { claim(it) } }

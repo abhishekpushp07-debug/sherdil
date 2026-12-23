@@ -74,7 +74,7 @@ class Records(
             return refuse("Scenario ${world.scenarioId} could not be looked up: $problem")
         } ?: return refuse("Scenario ${world.scenarioId} is unknown")
         val scenario = place.scenario
-        if (world.size != scenario.size || world.zones != scenario.zones || world.lamps != scenario.lamps || world.weather != scenario.weather) {
+        if (world.size != scenario.size || world.zones != scenario.zones || world.lamps != scenario.lamps || world.weather != scenario.weather || world.decks != scenario.decks) {
             return refuse("The map differs from scenario ${scenario.id}")
         }
         if (!sameGround(world.terrain, place.terrain, world.size)) return refuse("The ground differs from scenario ${scenario.id}")

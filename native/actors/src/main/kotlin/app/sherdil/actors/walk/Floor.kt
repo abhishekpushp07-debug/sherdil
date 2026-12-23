@@ -16,7 +16,9 @@ import app.sherdil.rules.World
 internal class Handover(
     val left: Foot, val right: Foot, val hips: Vec3, val heading: Double, val lean: Vec2, val bow: Double = 0.0,
     /** The whole plan, from anyone who works with plans. Then arms, head and breath go on as they were too. */
-    private val whole: Plan? = null, drawn: (() -> Moment)? = null,
+    private val whole: Plan? = null,
+    /** His own way to set his feet at rest. */
+    val feet: Feet = Feet(), drawn: (() -> Moment)? = null,
 ) {
     /**
      * Exactly how he is drawn at that moment. From the walker it is the last picture of him, so start there.

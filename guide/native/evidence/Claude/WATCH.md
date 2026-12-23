@@ -50,6 +50,8 @@ Judged twice: at `c24de689`, and at `0972334e` with M02's raise (`ab622492`) and
 | M15 | hits/follow5, 14.17 s (tick 425), men 5 and 6 | The first running step throws a leg 0.42 m sideways | `Legs.kt`: the boot still points 78 degrees across his way when it lifts, and tips over its toes | M09 | New |
 | M16 | hits, men 1 to 4 | Men who lie in the rules are drawn squatting, so they look like larger targets | `Stride.kt` has no lying yet, `CROUCH, PRONE -> CROUCH_STILL` | M09 (N019.19 to .21) | Known, open |
 | M17 | shuffle, all | Ducked along a wall his feet touch the ground 10 times a second at 1.3 m/s, 13 cm each, and the right knee jumps 15 cm in a tick. **It flutters** | `Behind.kt`: a boot never passes the other, so only tiny steps are possible | M01 | New, the lead decides |
+| M18 | crouch-slope-east, ticks 336 to 339 and 391 to 397 | On a 25 % slope, turning from across to uphill, the left leg flies out behind him for 3 ticks, knee 62 cm in one tick; turning about, no boot carries him for 6 ticks | `Legs.kt`, turning on a slope | M09 | Open at `75b043b9` (`WATCH-crouch-turn90.jpg`). The hopping of the crouch itself is **repaired**: samples without a loaded boot 303 to 9 on flat ground, 1005 to 0 facing uphill |
+| M19 | crouch, ticks 403 to 415 | Turning about, gun and head arrive long before the legs: the gun is partly behind his trunk, the support arm stretched sideways | Hold and walk do not wait for each other | M10, M09 | Open (`WATCH-crouch-turn180.jpg`) |
 
 Pictures of M1, M5, M9 and M6, from top to bottom: [WATCH-faults-soldier.jpg](WATCH-faults-soldier.jpg). Pictures of M13, M5, M10 with M12, and M9 at `0972334e`: [WATCH-faults-soldier2.jpg](WATCH-faults-soldier2.jpg).
 

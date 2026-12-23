@@ -12,6 +12,7 @@ import app.sherdil.actors.rig.turnY
 import app.sherdil.actors.rig.tools.HELMET
 import app.sherdil.actors.walk.Walker
 import app.sherdil.rules.Action
+import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
 import app.sherdil.rules.Event
@@ -113,6 +114,29 @@ class RaiseTest {
         }
     }
 
+    /** Hits him every ten ticks. Behind sandbags the gun would come up into the bags. */
+    @Test
+    fun `a wound does not raise a gun that has nothing to aim at, and does not lower one that is up`() {
+        val world = duel().also { it.arm(Weapon.INSAS) }
+        world.foes.clear()
+        val recent = Recent(world.soldier.id)
+        var wounds = 0
+        repeat(60) { tick ->
+            Rules.BASE.step(world, Input())
+            if (tick % 10 == 5) world.events += Event.Hit(8, world.soldier.id, world.soldier.pos, 1.0, Cause.BULLET, Vec2(5.0, 2.0), null, null, false)
+            recent.observe(world)
+            if (upperPose(world.soldier, recent.sinceShot, recent.sinceHurt) == UpperPose.HURT) wounds++
+            assertEquals(0.0, recent.raised(), "tick $tick")
+        }
+        assertTrue(wounds > 10, "$wounds ticks hurt")
+
+        val up = Raise()
+        val soldier = world.soldier
+        up.advance(soldier, UpperPose.SHOOTING)
+        repeat(8) { up.advance(soldier, UpperPose.HURT) }
+        assertEquals(1.0, up.at(1.0))
+    }
+
     /** Legs that look to the left and a little down. */
     private fun glancing(crouch: Double): Pose = stand(crouch).also { it[Bone.NECK] = turnY(20.0) * turnX(-5.0); it[Bone.HEAD] = turnY(15.0) }
 
@@ -159,7 +183,7 @@ class RaiseTest {
         val legs = ducked()
         val before = top(legs)
         for (weapon in Weapon.entries) for (raised in listOf(0.0, 0.5, 1.0)) for (dip in listOf(0.0, 0.5, 1.0)) {
-            val hold = hold(weapon, legs, 1.0, 0.0, -legs.hips, raised, dip)
+            val hold = hold(weapon, legs, 1.0, 0.0, -legs.hips, raised, dip, front = Front(ducked = 1.0))
             val higher = top(hold.pose) - before
             assertTrue(higher < 0.01, "$weapon, raised $raised, dip $dip: the helmet is $higher m higher")
             val aside = abs(Math.toDegrees(atan2(nose(hold.pose).x, -nose(hold.pose).z)))
@@ -168,12 +192,33 @@ class RaiseTest {
         }
     }
 
+    @Test
+    fun `a man who crouches keeps both hands on a low gun when his hips face elsewhere`() {
+        val world = duel().also { it.foes.clear() }
+        val walker = Walker(world.soldier.id).also { it.observe(world) }
+        repeat(30) {
+            Rules.BASE.step(world, Input(stance = if (it == 0) Stance.CROUCH else null))
+            walker.observe(world)
+            // On the way down too.
+            val legs = walker.sample(1.0).pose
+            for (weapon in SHOULDERED) for (raised in listOf(0.0, 0.1, 0.4)) {
+                val range = AIM_RANGES.getValue(weapon)
+                for (bearing in listOf(range.least, -70.0, -60.0, -50.0, 0.0, range.most)) {
+                    val gap = shoulder(weapon, legs, 1.0, 0.0, bearing, raised).palmGap
+                    assertTrue(gap < 0.001, "$weapon on tick $it, raised $raised, $bearing from his hips: a palm is $gap m off")
+                }
+            }
+        }
+    }
+
     /** Every shot of a fight on the legs of the real walk. His bow and his lean round an edge now reach the aim. */
     @Test
     fun `on the legs of the walk he fires with both palms on the gun and his eye on the sights`() {
         val foe = Vec2(50.6, 36.0)
-        fun fight(name: String, cover: ScenarioCover?, input: (Int) -> Input) {
+        // M09 turns the hips toward the aim next, so [most] may only become less.
+        fun fight(name: String, cover: ScenarioCover?, most: Int = 0, input: (Int) -> Input) {
             var aimed = 0
+            var aside = 0
             for (weapon in SHOULDERED.filter { it.rpm > 0 }) {
                 val world = Scenario("fight", Size(100.0, 100.0), Vec2(50.0, 50.5), cover = listOfNotNull(cover), foes = listOf(ScenarioFoe(9, FoeKind.PEHREDAR, foe))).world(7).also { it.arm(weapon) }
                 world.soldier.hp = 1e9
@@ -190,11 +235,14 @@ class RaiseTest {
                     val (pose, placement) = walker.sample(1.0).let { it.pose to it.placement }
                     val aim = recent.aim()!!
                     val bearing = Math.IEEEremainder(aim.heading - Math.toDegrees(placement.heading) - pose.hips, 360.0)
-                    val hold = hold(weapon, pose, if (world.soldier.stance == Stance.STAND) 0.0 else 1.0, aim.pitch, bearing, recent.raised(), recent.dip(), recent.kick())
+                    val hold = hold(weapon, pose, if (world.soldier.stance == Stance.STAND) 0.0 else 1.0, aim.pitch, bearing, recent.raised(), recent.dip(), recent.kick(), recent.front(world, placement))
                     val missed = Misses(weapon, hold)
                     val at = "$name, $weapon on tick $tick, $bearing from his hips"
                     // Past this range the legs have to turn first.
-                    if (bearing !in AIM_RANGES.getValue(weapon)) continue
+                    if (bearing !in AIM_RANGES.getValue(weapon)) {
+                        aside++
+                        continue
+                    }
                     assertTrue(hold.palmGap < 0.001, "$at: a palm is ${hold.palmGap} m off")
                     assertTrue(missed.eyeMm < 1.0, "$at: his eye is ${missed.eyeMm} mm off the sights")
                     assertTrue(missed.faceAside < 33, "$at: his face is ${missed.faceAside} degrees aside")
@@ -202,9 +250,10 @@ class RaiseTest {
                 }
             }
             assertTrue(aimed > 50, "$name: only $aimed shots")
+            assertTrue(aside <= most, "$name: $aside shots with his hips too far aside, and $aimed good ones")
         }
         fight("standing", null) { Input() }
-        fight("crouched walk", null) { Input(stance = if (it == 1) Stance.CROUCH else null, mx = if (it % 60 < 30) 0.4 else -0.4) }
+        fight("crouched walk", null, most = 40) { Input(stance = if (it == 1) Stance.CROUCH else null, mx = if (it % 60 < 30) 0.4 else -0.4) }
         fight("over sandbags", ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(40.0, 49.4, 20.0, 0.6))) { Input(aad = it <= 12) }
         fight("round an edge", ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(46.0, 49.4, 4.3, 0.6))) { Input(aad = it <= 12) }
     }

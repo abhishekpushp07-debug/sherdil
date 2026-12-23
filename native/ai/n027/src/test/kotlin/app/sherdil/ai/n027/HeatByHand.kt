@@ -7,11 +7,11 @@ import app.sherdil.ai.squads.CallStage
 import app.sherdil.ai.squads.DueSquad
 import app.sherdil.ai.squads.HelpCall
 import app.sherdil.ai.squads.Squads
-import app.sherdil.ai.squads.answer
 import app.sherdil.ai.squads.fairEntry
 import app.sherdil.rules.Event
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.World
 import kotlin.math.abs
 import kotlin.test.assertTrue
@@ -19,7 +19,8 @@ import kotlin.test.assertTrue
 /**
  * Follows a real run beside the director. It works the heat out again from the hits on the soldier and the men who
  * fight him, with its own numbers, and checks in every tick that the director says the same. It also checks who may come
- * in. One watch serves one run.
+ * in, and that every call that goes out brings its squad. So a map needs help for every squad that can call. The watch
+ * only reads the world. One watch serves one run.
  */
 class HeatByHand(private val name: String) {
     private var heat = 0.0
@@ -28,6 +29,9 @@ class HeatByHand(private val name: String) {
     private val due = hashMapOf<Long, DueSquad>()
     private var newcomers = setOf<Long>()
     private var rising = false
+
+    /** For each call that went out, the tick in which its squad must have reached the map. */
+    private val promised = hashMapOf<Long, Long>()
 
     var ticks = 0
         private set
@@ -54,6 +58,16 @@ class HeatByHand(private val name: String) {
         }
         .with(Stage.DAMAGE, ::look)
 
+    /** Every call that went out has a promised second. From then on its squad is in or waits outside. */
+    private fun followCalls(world: World) {
+        for (call in world.events.filterIsInstance<HelpCall>()) if (call.stage == CallStage.SENT) {
+            val seconds = checkNotNull(call.eta) { "$name, tick ${world.tick}: a call went out and nobody answers it" }
+            promised[call.contact.message] = world.tick + seconds * TICKS_PER_SECOND
+        }
+        val here = Squads.of(world).due.map { it.call?.message } + world.events.filterIsInstance<Arrived>().map { it.call?.message }
+        for ((message, tick) in promised) if (tick == world.tick) assertTrue(message in here, "$name, tick $tick: nobody came for call $message")
+    }
+
     private fun look(world: World) {
         ticks++
         val fighters = world.foes.filter { it.hp > 0.0 && !it.surrendered && Minds.of(world)[it].let { mind -> !mind.out && mind.state is State.Combat } }
@@ -67,13 +81,13 @@ class HeatByHand(private val name: String) {
         val said = Director.of(world).intensity
         assertTrue(abs(heat - said) <= 1e-9, "$name, tick ${world.tick}: the director says $said, by hand it is $heat")
 
-        // Help may come in the tick in which it reaches the map, so it is known from the call. Asking again changes nothing.
-        for (event in world.events) if (event is HelpCall && event.stage == CallStage.SENT) answer(world, event)?.let { due[it.id] = it }
+        followCalls(world)
         for (event in world.events) if (event is Arrived) {
             newcomers = newcomers + world.foes.map { it.id }.filter { it !in ids }
-            val squad = checkNotNull(due[event.squad]) { "Squad ${event.squad} came unasked" }
-            if (!squad.optional) continue
-            val waited = world.tick - squad.since
+            // Help may come in the very tick in which it reaches the map. Then only its call was known before.
+            val since = checkNotNull(due[event.squad]?.since ?: promised[event.call?.message]) { "Squad ${event.squad} came unasked" }
+            if (due[event.squad]?.optional == false) continue
+            val waited = world.tick - since
             arrivals += heat to waited
             assertTrue(heat < 60.0 || waited >= 900, "$name, tick ${world.tick}: help came at heat $heat after $waited ticks")
         }
