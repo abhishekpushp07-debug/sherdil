@@ -60,7 +60,8 @@ class HandsAdverseTest {
     private fun World.allGuns() = Slot.entries.mapNotNull { soldier[it] } + items.mapNotNull { it.gun }
 
     private fun World.rounds() = Calibre.entries.map { calibre ->
-        soldier.ammo[calibre] + allGuns().filter { it.weapon.calibre == calibre }.sumOf { it.rounds }
+        // The random player also puts loose rounds on the ground.
+        soldier.ammo[calibre] + items.filter { itemRow(it.itemId)?.calibre == calibre }.sumOf { it.count } + allGuns().filter { it.weapon.calibre == calibre }.sumOf { it.rounds }
     }
 
     private fun World.illegalHands(): String? {

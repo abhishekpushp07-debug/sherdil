@@ -103,6 +103,7 @@ class SquadTest {
             ),
         )
         assertFailsWith<IllegalArgumentException> { scenario.world(1, SquadPlan(entries = listOf(edge(9, 30.0, 20.0)))) }
+        assertEquals(good.toList(), Squads.of(scenario.world(1, SquadPlan(entries = good.toList())).copy()).entries)
         assertNotEquals(scenario.world(1, SquadPlan()).fingerprint(), scenario.world(1, SquadPlan(entries = good.toList())).fingerprint())
     }
 }

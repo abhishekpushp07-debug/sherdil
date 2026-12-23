@@ -73,10 +73,12 @@ fun walkTo(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
         progress = Progress(to, gained = 0.0, ticks = 0, tick = world.tick, arrived = false)
     }
 
+    var tried = false
     if (before > 0.0) {
         val way = to - foe.pos
         face(foe, headingOf(way))
         if (abs(turn(foe.heading, headingOf(way))) <= SET_OFF_ANGLE) {
+            tried = true
             val from = foe.pos
             foe.pos = slide(world, from, way * (min(speed * DT, before) / before)).end
             foe.velocity = (foe.pos - from) * TICKS_PER_SECOND.toDouble()
@@ -89,7 +91,7 @@ fun walkTo(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
     val gained = progress.gained + gain
     val ticks = progress.ticks + 1
     // He walks right onto the place, and stops short of it only where something is in the way.
-    val arrived = left < HALTED_METRES || left <= ARRIVAL_METRES && gain < HALTED_METRES
+    val arrived = left < HALTED_METRES || tried && left <= ARRIVAL_METRES && gain < HALTED_METRES
     mind.progress = when {
         arrived -> Progress(to, 0.0, 0, world.tick, arrived = true)
         gained >= STUCK_METRES -> Progress(to, 0.0, 0, world.tick, arrived = false)
