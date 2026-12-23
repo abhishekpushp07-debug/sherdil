@@ -120,7 +120,7 @@ fun main(args: Array<String>) {
         val grass = nightGrass()
         val chips = trailFragments(world)
         require(posts.isNotEmpty() && 0L !in posts)
-        val dusk = KashmirRidges.build(dusk = true)
+        val dusk = duskShadows(KashmirRidges.build(dusk = true))
         val duskRidges = dusk.flatMap(::ridgeSectors)
         val duskSkyLine = listOf(treeline(dusk.first()), skyBox)
         writeScene(File(args[1]), night.ground, listOf(night.land) + duskRidges + night.forest +
