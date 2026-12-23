@@ -55,7 +55,7 @@ class SittingSaveTest {
         tally.deeds++
         tally.retries++
         val again = assertIs<Found.Game>(store(disk).open())
-        assertEquals(Saved.Done, store(disk).save(assertIs<Capture>(saves.afterRetry(again.world, again.header.step, tally))))
+        assertEquals(Saved.Done, store(disk).save(assertIs<Capture>(saves.afterRetry(again.header, again.world, tally))))
 
         val next = assertIs<Found.Game>(store(disk).open())
         assertEquals(Tally(retries = 1, deeds = 3), next.sitting)

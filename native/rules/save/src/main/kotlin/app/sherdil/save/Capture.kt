@@ -29,8 +29,13 @@ enum class Mode { CAMPAIGN, PRACTICE, ROYALE }
  * A host saves only through this, because Records.capture does not know the mode.
  */
 class StepSaves(private val records: Records, private val mode: Mode, private val attempt: Long, private var step: Int) {
+    /** The mission that is being played, and the last one that has a checkpoint. */
+    private var played: String? = null
+    private var saved: String? = null
+
     /** Call it from the clock's onTick, after every tick. Null means that this tick has nothing to save. */
     fun afterTick(world: World, step: Int, sitting: Part? = null): Captured? {
+        played = world.scenarioId
         return if (step == this.step) null else save(world, step, sitting)
     }
 
@@ -39,16 +44,21 @@ class StepSaves(private val records: Records, private val mode: Mode, private va
      * checkpoint that this run kept in memory, before forgetFingers(), and step is the checkpoint's. Null also when this run has
      * no checkpoint yet. Then the mission begins again.
      */
-    fun afterRetry(world: World, step: Int, sitting: Part): Captured? = save(world, step, sitting)
+    fun afterRetry(world: World, step: Int, sitting: Part): Captured? = if (saved == world.scenarioId && isPlayed(world)) save(world, step, sitting) else null
 
     /** The same with a checkpoint from the disk. Null also when it is of another run. Then the mission begins again. */
-    fun afterRetry(from: Header, world: World, sitting: Part): Captured? = save(world, from.step, sitting)
+    fun afterRetry(from: Header, world: World, sitting: Part): Captured? = if (from.attempt == attempt && isPlayed(world)) save(world, from.step, sitting) else null
+
+    private fun isPlayed(world: World) = played == null || played == world.scenarioId
 
     private fun save(world: World, step: Int, sitting: Part?): Captured? {
         if (mode != Mode.CAMPAIGN || world.options.difficulty == Difficulty.SHERDIL) return null
         val captured = records.capture(world, attempt, step, sitting)
         // A refused step has no save yet, so the next tick tries again.
-        if (captured is Capture) this.step = step
+        if (captured is Capture) {
+            this.step = step
+            saved = world.scenarioId
+        }
         return captured
     }
 }

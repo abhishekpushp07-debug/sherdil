@@ -15,8 +15,8 @@ game around it, so these rules are the host's.
 - The safest way is to work totals out from `profile.claimed` whenever they are needed, and to pay nothing one by one. Then a
   game that ends at a bad moment loses nothing. A host that pays one by one follows the rest of this list.
 - Make one `ProfileStore` for the folder and keep it. Two stores do not wait for each other.
-- `save`, `begin`, `claim`, `countIzzat` and `recordWin` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
-  same place, and store the payment at once. `save` may return a result too, when an earlier try had failed half way.
+- `chooseLanguage`, `chooseLevel`, `begin`, `claim`, `countIzzat` and `recordWin` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
+  same place, and store the payment at once. Even the choice of a language may return a result, when an earlier try had failed half way.
 - When a call throws, nothing is to be paid yet. Keep the result, and ask `claim` again for the same one until it answers.
   It may have reached no file at all, and then no other call can return it.
 - A result is never paid twice. In two rare cases it is never paid:
@@ -28,8 +28,8 @@ game around it, so these rules are the host's.
 - When a mission is completed, call `countIzzat(attempt)` with the rule that turns the old izzat into the new one. The first
   completed ending of an attempt counts. Do not call it after a death or when the player leaves, because the same attempt
   goes on from its checkpoint and must still count later. If it throws, call it again until it answers, and pay its `pay` too.
-- After a win also call `recordWin(scenario, win)`. It keeps the better win and may be told the same one again. `save` takes only
-  the language and the chosen level from the profile that you give it, so a settings screen may hold an old one.
+- After a win also call `recordWin(scenario, win)`. It keeps the better win. If it throws, call it again until it answers. The same
+  win twice changes nothing.
 
 ## Attempts
 
@@ -49,8 +49,12 @@ game around it, so these rules are the host's.
 - Give `afterTick` and `afterRetry` what the player did in this attempt that is not in the world, such as how often he tried again
   and what the result screen counts. Its owner writes a `PartCodec` for it, which `Records` gets as `sittings`. `Found.Game.sitting`
   gives it back.
-- When he tries again, open the checkpoint, call `afterRetry` before `forgetFingers()` and offer the capture. Then ending the game
-  does not undo a loss. What he did after the last save is still lost when the game ends before he tries again.
+- When he tries again, go on from the checkpoint that the running game keeps in memory, and call `afterRetry(world, step, sitting)`
+  before `forgetFingers()`. Only a new start of the app takes the checkpoint from the disk. Then call
+  `afterRetry(found.header, found.world, sitting)`. Offer the capture. Then ending the game does not undo a loss. When the answer is null,
+  this run has no checkpoint of its own, so begin the mission again. The save on the disk may be of another run. On levels and in
+  modes without checkpoints it is always null.
+  What he did after the last save is still lost when the game ends before he tries again.
 - After a failed save you may offer the same capture again to the same worker. There it never pushes out a newer one. Wait a few
   seconds first, because a full disk stays full. What `onSaved` throws comes out of
   `close()`.
@@ -85,6 +89,6 @@ game around it, so these rules are the host's.
 
 ## Messages
 
-- When a save fails, show `notice.text(language)` once, with the language of the profile, and let him play on. The newest
+- When a save fails, also with `BlockedByNewer`, show `notice.text(language)` once, with the language of the profile, and let him play on. The newest
   save from before is still whole. The reason beside the notice is for developers and is never shown.
 - When `ProfileStore` throws, show `noticeOf(problem)` in the same way.
