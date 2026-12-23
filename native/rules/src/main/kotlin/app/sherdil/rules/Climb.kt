@@ -15,6 +15,9 @@ private const val CROUCHED = 1.2
 /** His middle and the four sides of his body, where his head must not touch a ceiling. */
 private val BODY = listOf(Vec2(0.0, 0.0), Vec2(BODY_RADIUS, 0.0), Vec2(-BODY_RADIUS, 0.0), Vec2(0.0, BODY_RADIUS), Vec2(0.0, -BODY_RADIUS))
 
+/** At the end he steps aside this far for other people and no farther, or he would leap over a crowd. */
+private const val ASIDE = 4 * BODY_RADIUS
+
 /** The search for room behind the wall goes on in steps of this many metres. */
 private const val FARTHER = 0.01
 
@@ -97,11 +100,14 @@ private fun Way.ends(world: World) =
     world.holds(to) && !world.crowded(to) && world.grid.around(to, BODY_RADIUS).none { it.shape.gap(to) < BODY_RADIUS - HAIR }
 
 internal fun moveClimb(world: World) {
-    val climb = world.soldier.action as? Action.Climb ?: return
+    val soldier = world.soldier
+    val climb = soldier.action as? Action.Climb ?: return
+    // Takes away what standOnTop gave him, before the mission says which floor he is on.
+    if (soldier.raised == CoverHeight.LOW.metres) soldier.raised = 0.0
     climb.way?.let { follow(world, it, climb) }
     // Turning back or stopping has changed how long he still needs.
-    val left = world.soldier.action?.ticksLeft ?: return
-    if (left <= 1) comeClear(world, alone = true) || comeClear(world)
+    val left = soldier.action?.ticksLeft ?: return
+    if (left <= 1) comeClear(world, within = ASIDE, alone = true) || comeClear(world, within = WIDEST + 2 * BODY_RADIUS)
 }
 
 /**
@@ -127,18 +133,15 @@ private fun follow(world: World, planned: Way, begun: Action.Climb) {
 
 /**
  * On top of a piece his feet are as high as it is, so everyone sees him and can hit him. This comes after he and the mission
- * have moved him, because a mission may say every tick which floor he is on. That floor stays as it is.
+ * have moved him, because a mission may say every tick which floor he is on. That floor stays as it is. On the last tick he
+ * gets down, wherever he is.
  */
 internal fun standOnTop(world: World) {
     val soldier = world.soldier
-    if (soldier.action !is Action.Climb) return
+    val climb = soldier.action as? Action.Climb ?: return
+    if (climb.ticksLeft <= 1 || soldier.raised != 0.0) return
     val onTop = world.grid.along(soldier.pos, soldier.pos).any { it.kind.height == CoverHeight.LOW && soldier.pos in it.shape }
-    if (onTop && soldier.raised == 0.0) soldier.raised = CoverHeight.LOW.metres else if (!onTop) getDown(soldier)
-}
-
-/** He only climbs from the ground, so this height came from the piece and not from the mission. */
-private fun getDown(soldier: Soldier) {
-    if (soldier.raised == CoverHeight.LOW.metres) soldier.raised = 0.0
+    if (onTop) soldier.raised = CoverHeight.LOW.metres
 }
 
 internal fun advanceClimb(world: World) {
@@ -147,7 +150,6 @@ internal fun advanceClimb(world: World) {
     if (climb.ticksLeft > 1) soldier.action = climb.copy(ticksLeft = climb.ticksLeft - 1)
     else {
         soldier.action = null
-        getDown(soldier)
         val then = climb.way?.then ?: Stance.STAND
         if (then != soldier.stance) soldier.change = StanceChange(then, CROUCH_TICKS)
     }
