@@ -38,6 +38,7 @@ class FingerprintTest {
             lastPush = 6
             pushes[6] = Spot(1, here, here)
             hurt[8] = Hurt(here, quiet = 5)
+            shots[4] = Known(Avoid(here, 0.0), tick = 5)
         }
     }
 
@@ -77,6 +78,10 @@ class FingerprintTest {
         "he yelled" to { flanks[4] = Flank(Avoid(here, 0.0), here, yelled = true) },
         "he found no way" to { flanks[4] = Flank(Avoid(here, 0.0), null) },
         "who flanks" to { flanks[5] = checkNotNull(flanks.remove(4)) },
+        "where he heard a shot" to { shots[4] = Known(Avoid(there, 0.0), tick = 5) },
+        "from which side he heard it" to { shots[4] = Known(Avoid(here, 0.1), tick = 5) },
+        "when he heard it" to { shots[4] = Known(Avoid(here, 0.0), tick = 6) },
+        "who heard it" to { shots[5] = checkNotNull(shots.remove(4)) },
         "who used them" to { used[3] = checkNotNull(used.remove(2)) },
     )
 
@@ -133,10 +138,12 @@ class FingerprintTest {
     @Test
     fun `Fingerprint · an older save can still be read`() {
         val now = SaveWriter().also { PressureCodec.write(Pressure().also { it.lastPush = 6 }, it) }.done()
-        // The first version ended before the list of those who healed, which is empty here and takes four bytes.
-        val old = SaveReader(now.copyOf(now.size - 4))
-        assertEquals(6, PressureCodec.read(old, version = 1).lastPush)
-        old.finish("It")
+        // The second version ended before the shots they heard, and the first before those who healed. Each list is empty here and takes four bytes.
+        for ((version, missing) in listOf(2 to 4, 1 to 8)) {
+            val old = SaveReader(now.copyOf(now.size - missing))
+            assertEquals(6, PressureCodec.read(old, version).lastPush)
+            old.finish("It")
+        }
     }
 
     @Test
@@ -151,6 +158,7 @@ class FingerprintTest {
         it.lastTry = 5
         it.hurt += mapOf(8L to Hurt(here, quiet = 5), 9L to Hurt(null, quiet = 5))
         it.healed += setOf(4L, 9L)
+        it.shots += mapOf(3L to Known(Avoid(here, 0.5), tick = 7), 6L to Known(Avoid(there, 1.5), tick = 8))
         it.windUp = WindUp(by = 2, here)
         it.used += mapOf(2L to 1, 3L to 2)
         it.flanks += mapOf(4L to Flank(Avoid(here, 0.5), there, ticks = 8, yelled = true), 5L to Flank(Avoid(there, 1.5), null))

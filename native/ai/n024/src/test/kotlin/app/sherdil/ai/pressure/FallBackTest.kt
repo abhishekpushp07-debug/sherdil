@@ -4,6 +4,7 @@ import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.Calibre
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
@@ -197,8 +198,10 @@ class FallBackTest {
             world.piece(CoverKind.SANDBAG_WALL, 45.0, 48.8, 55.0, 49.4)
             for (x in listOf(40.0, 48.0, 56.0)) for (y in listOf(1.0, 9.0)) world.piece(CoverKind.ROCK, x, y, x + 2, y + 1)
             val man = world.man(50.0, 11.0).also { it.heading = PI }
+            // One magazine is not always enough for a man who hides so well.
+            world.soldier.ammo.add(Calibre.MM556, 60)
             var ducks = 0
-            while (man.hp > 0 && world.tick < 120 * 30) {
+            while (man.hp > 0 && world.tick < 150 * 30) {
                 rules.step(world, Input(aad = ducks-- > 0))
                 if (world.events.any { it is Event.Hit && it.target == man.id }) ducks = 300
             }
@@ -410,5 +413,26 @@ class FallBackTest {
         assertEquals(goal, world.hurt(man)?.goal)
         world.run(200)
         assertTrue(distance(man.pos, goal) < 0.1)
+    }
+
+    @Test
+    fun `Flank · a retreat that was broken off before he healed does not count as his one time`() {
+        val world = fight()
+        val man = world.foes[0]
+        world.run(90)
+        man.hp = 30.0
+        world.run(5)
+        assertEquals(setOf(man.id), Pressure.of(world).hurt.keys.toSet())
+        // The soldier is far away for a moment, so the man takes no part.
+        val here = world.soldier.pos
+        Senses.of(world)[man].far = true
+        world.soldier.pos = Vec2(50.0, 99.0)
+        world.run(1)
+        assertEquals(0, Pressure.of(world).hurt.size)
+        Senses.of(world)[man].far = false
+        world.soldier.pos = here
+        var again = false
+        world.run(300) { again = again || man.id in Pressure.of(this).hurt }
+        assertTrue(again, "He has not healed yet, so he falls back again")
     }
 }

@@ -74,7 +74,7 @@ internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, 
         header.seed, scenario.size, nextId = long(), soldier = soldier(fromOlderRules),
         foes = list { foe() }, civilians = list { civilian() }, items = list { item() }, cover = list { cover() },
         zones = scenario.zones, scenarioId = scenario.id, options = options,
-        weather = scenario.weather, lamps = scenario.lamps, terrain = place.terrain,
+        weather = scenario.weather, lamps = scenario.lamps, terrain = place.terrain, decks = scenario.decks,
     )
     world.resumeAt(moment)
     world.controls = moment.lastControls
@@ -387,6 +387,7 @@ private fun SaveWriter.foe(foe: Foe) {
     choice(foe.posture)
     flag(foe.aiming)
     flag(foe.surrendered)
+    flag(foe.leaving)
 }
 
 private fun SaveReader.foe() =
@@ -395,6 +396,7 @@ private fun SaveReader.foe() =
         it.posture = choice(Posture.entries)
         it.aiming = flag()
         it.surrendered = flag()
+        it.leaving = flag()
     }
 
 private fun SaveWriter.routine(routine: Routine) = when (routine) {
