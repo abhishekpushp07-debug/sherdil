@@ -476,35 +476,65 @@ class FireTest {
     }
 
     @Test
-    fun `Fire · no round of his passes close to a civilian`() {
+    fun `Fire · no round of his passes close to a civilian or a prisoner`() {
         val aimed = Input()
         val blind = Input(aad = true, blind = true)
         for ((input, metres) in listOf(aimed to 40.0, blind to 15.0)) {
             var wide = 0
             for (seed in 1L..200L) for (aside in listOf(1.01, 1.2, 1.5, 1.9)) for (behind in listOf(0.0, 1.5)) {
-                fun play(civilians: Boolean): World = lane(metres, seed).also { world ->
+                fun play(protected: Boolean): World = lane(metres, seed).also { world ->
                     world.soldier[Slot.LONG0] = world.newGun(Weapon.AK)
                     if (input == blind) world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(18.0, 299.0, 4.0, 0.4))
-                    if (civilians) for (side in listOf(-1, 1)) world.civilians += Civilian(90L + side, Vec2(20.0 + side * aside, 300.0 - metres - behind))
+                    if (protected) {
+                        world.civilians += Civilian(90, Vec2(20.0 - aside, 300.0 - metres - behind))
+                        world.foes += Foe(91, FoeKind.BANDOOKCHI, Vec2(20.0 + aside, 300.0 - metres - behind), 100.0, Routine.Stand).apply { surrendered = true }
+                    }
                 }
-                val world = play(civilians = true)
-                val open = play(civilians = false)
+                val world = play(protected = true)
+                val open = play(protected = false)
                 repeat(25) {
                     Rules.BASE.step(world, input)
                     Rules.BASE.step(open, input)
                     val (end, free) = listOf(world, open).map { each -> each.events.filterIsInstance<Event.Miss>().map { it.at } }
                     for ((at, usual) in end.zip(free)) {
                         wide++
-                        for (man in world.civilians) assertTrue(distanceToLine(man.pos, world.soldier.pos, at) >= 0.5, "Seed $seed, civilian at ${man.pos}, round to $at")
+                        for (man in world.civilians.map { it.pos } + world.foes[1].pos) assertTrue(distanceToLine(man, world.soldier.pos, at) >= 0.5, "Seed $seed, man at $man, round to $at")
                         val target = world.foes[0].pos
                         assertEquals(headingOf(usual - target), headingOf(at - target), 1e-9, "The same direction as without them")
                     }
-                    assertEquals(open.rng.state, world.rng.state, "Civilians take no draw")
+                    assertEquals(open.rng.state, world.rng.state, "They take no draw")
                     assertEquals(open.events.count { it is Event.Shot }, world.events.count { it is Event.Shot }, "and stop no shot from here")
                 }
             }
             assertTrue(wide > 1000, "Only $wide rounds went wide")
         }
+    }
+
+    @Test
+    fun `Fire · a prisoner in the line holds his fire`() {
+        val aimed = Input()
+        val blind = Input(aad = true, blind = true)
+        fun World.prisoner(aside: Double) = Foe(6, FoeKind.BANDOOKCHI, Vec2(20.0 + aside, 295.0), 100.0, Routine.Stand).also { it.surrendered = true; foes += it }
+        for (input in listOf(aimed, blind)) {
+            fun world() = lane().also { if (input == blind) it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(18.0, 299.0, 4.0, 0.4)) }
+            val held = world()
+            val man = held.prisoner(0.5)
+            assertEquals(emptyList(), held.shots(40) { input })
+            assertEquals(Holding.PRISONER, held.soldier.holding)
+            man.hp = 0.0
+            assertEquals(1, held.shots(1) { input }.size, "Nobody waits for a dead man")
+            assertEquals(null, held.soldier.holding)
+            assertTrue(world().also { it.prisoner(2.0) }.shots(40) { input }.isNotEmpty(), "Two metres aside is far enough")
+        }
+
+        // A man beside the line gives up between two rounds of a burst.
+        val burst = lane()
+        val beside = burst.prisoner(0.5).also { it.surrendered = false; it.stance = Stance.CROUCH }
+        val rounds = burst.shots(11) { Input(tap = 5) }
+        assertEquals(listOf(11), rounds)
+        beside.surrendered = true
+        assertEquals(emptyList(), burst.shots(30))
+        assertEquals(5, burst.soldier.aim.target)
     }
 
     @Test

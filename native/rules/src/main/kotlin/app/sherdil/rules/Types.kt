@@ -130,7 +130,7 @@ class Aim {
 }
 
 /** Why the soldier holds his fire although his target is good enough to shoot. */
-enum class Holding { CIVILIAN }
+enum class Holding { CIVILIAN, PRISONER }
 
 /** The soldier the player controls. */
 class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {

@@ -13,8 +13,8 @@ private const val CALM_INTERVALS = 1.5
 private const val MISS_NEAR = 0.5
 private const val MISS_FAR = 2.0
 
-/** The soldier holds his fire when a civilian is this close to the line, which runs on this far behind the target. */
-private const val CIVILIAN_ROOM = 1.0
+/** The soldier holds his fire when a civilian or a prisoner is this close to the line, which runs on this far behind the target. */
+private const val PROTECTED_ROOM = 1.0
 private const val LINE_BEYOND = 3.0
 
 /** One tick of steadying, for a gun whose trigger nobody touches. */
@@ -69,12 +69,20 @@ private fun chooseMode(world: World, gun: Gun) {
     cutBurst(gun)
 }
 
-internal fun civilianInLine(world: World, from: Vec2, to: Vec2): Boolean {
-    if (world.civilians.isEmpty()) return false
+/** The kind of man he must not shoot at who stands too near this line, or null when it is clear. */
+private fun protectedInLine(world: World, from: Vec2, to: Vec2): Holding? {
     val metres = distance(from, to)
     val end = if (metres == 0.0) to else to + (to - from) * (LINE_BEYOND / metres)
-    return world.civilians.any { distanceToLine(it.pos, from, end) <= CIVILIAN_ROOM + HAIR }
+    fun near(at: Vec2) = distanceToLine(at, from, end) <= PROTECTED_ROOM + HAIR
+    return when {
+        world.civilians.any { near(it.pos) } -> Holding.CIVILIAN
+        world.foes.any { it.surrendered && it.hp > 0.0 && near(it.pos) } -> Holding.PRISONER
+        else -> null
+    }
 }
+
+/** Blind fire still asks this before it calls [fireOn], which asks again. */
+internal fun civilianInLine(world: World, from: Vec2, to: Vec2) = protectedInLine(world, from, to) == Holding.CIVILIAN
 
 /** The soldier fires by himself: at the target he has, once he is steady, when the chance is good enough. */
 internal fun fire(world: World) {
@@ -109,12 +117,13 @@ fun fireWhen(world: World, fireAt: Double, limit: Double) {
 }
 
 /**
- * Fires as fast as the gun allows, unless a civilian is in the way. The shooter is the soldier, or a stand-in where he
+ * Fires as fast as the gun allows, unless a civilian or a prisoner is in the way. The shooter is the soldier, or a stand-in where he
  * holds his gun out of cover.
  */
 internal fun fireOn(world: World, gun: Gun, shooter: Soldier, foe: Foe, chance: Double) {
-    if (civilianInLine(world, shooter.pos, foe.pos)) {
-        world.soldier.holding = Holding.CIVILIAN
+    val inTheWay = protectedInLine(world, shooter.pos, foe.pos)
+    if (inTheWay != null) {
+        world.soldier.holding = inTheWay
         trigger(gun, held = false)
         return
     }
@@ -148,8 +157,8 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
     if (wide) {
         val aside = forward(world.rng.next() * 2 * PI)
         end = to + aside * world.rng.between(MISS_NEAR, MISS_FAR)
-        // Every civilian is farther from the line to his man than this, so a round that lands so near him misses them all.
-        if (shooter is Soldier && civilianInLine(world, from, end)) end = to + aside * MISS_NEAR
+        // Civilians and prisoners stand farther from the line to his man than this, so a round that lands so near him misses them.
+        if (shooter is Soldier && protectedInLine(world, from, end) != null) end = to + aside * MISS_NEAR
     }
     val path = bulletPath(world, from, shooter.eyes, end, target.eyes, weapon.penetration)
     // Cover takes the whole round, however far it flew. The path is already known, so even the round that breaks it is slowed.
