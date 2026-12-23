@@ -359,8 +359,6 @@ class AimTest {
     @Test
     fun `Aim · every gun follows the formula at every range, stance, gait and height`() {
         for (weapon in Weapon.entries) for (share in listOf(0.5, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0)) for (ground in listOf(0.0, 3.0)) {
-            // A blade does not reach past the edge of the raised ground.
-            if (weapon == Weapon.KHUKRI && ground > 0.0) continue
             val metres = weapon.bestRange * share
             val world = shot(metres, ground)
             val high = if (ground == 3.0) 1.15 else 1.0
@@ -382,7 +380,9 @@ class AimTest {
                     Gait.SPRINT -> 0.0
                 }
                 val raw = weapon.accuracy * high * range * steady * moving * (1 - bloom)
-                val expected = if (raw == 0.0) 0.0 else raw.coerceIn(0.02, 0.95)
+                // This close, the edge of the raised ground hides him from a man who lies down, or who stands less than a metre away.
+                val hidden = weapon == Weapon.KHUKRI && ground > 0.0 && (share == 0.5 || stance == Stance.PRONE)
+                val expected = if (raw == 0.0 || hidden) 0.0 else raw.coerceIn(0.02, 0.95)
                 assertEquals(expected, world.chance(weapon, bloom), 1e-12, "${weapon.id} at $metres m, $ground m up, $stance, $gait, bloom $bloom")
             }
         }
