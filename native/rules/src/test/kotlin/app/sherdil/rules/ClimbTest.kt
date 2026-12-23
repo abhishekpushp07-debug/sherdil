@@ -360,6 +360,12 @@ class ClimbTest {
     }
 
     @Test
+    fun `Climb · a wall on a ridge as high as a house is no low cover`() {
+        val ridge = listOf(Zone(Shape.Box(20.0, 28.4, 20.0, 0.6), Surface.GROUND, 3.0), Zone(Shape.Box(0.0, 0.0, 60.0, 60.0), Surface.GROUND, 0.0))
+        assertRefused(world(bags, zones = ridge), "Its top is 4 metres above his feet")
+    }
+
+    @Test
     fun `Roll · cover far ahead does not make him stop`() {
         val crate = CoverKind.CRATE to Shape.Box(32.4, 30.5, 1.0, 1.0)
         val world = world(crate, CoverKind.STONE_WALL_LOW to Shape.Box(36.2, 27.0, 0.4, 6.0)).play(Input(mx = 1.0, roll = true)).play(Input(mx = 1.0), ticks = 14)

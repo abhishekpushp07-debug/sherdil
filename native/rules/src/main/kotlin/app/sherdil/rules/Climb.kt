@@ -54,7 +54,7 @@ private fun wayOver(world: World): Way? {
     if (far - near > WIDEST + HAIR) return null
     val way = Way(piece.id, from, spot(), soldier.stanceAfter)
     // Ground as high as the piece itself is another floor, and he only climbs over things, not up or down.
-    val level = abs(world.terrain.height(way.to) - world.terrain.height(from)) < CoverHeight.LOW.metres - HAIR
+    val level = (1..CLIMB_TICKS).all { abs(world.terrain.height(way.at(it)) - world.terrain.height(from)) < CoverHeight.LOW.metres - HAIR }
     return way.takeIf { level && it.free(world, 1) && it.ends(world) }
 }
 
