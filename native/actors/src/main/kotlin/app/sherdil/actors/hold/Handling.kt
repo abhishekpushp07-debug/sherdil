@@ -101,7 +101,9 @@ internal class HandWork {
         val down = loading != null && held.weapon.feed != Feed.PER_ROUND
         dipNow = (dipNow + if (down) DIP_STEP else -1 / (settleTicks(held.weapon) - 1.0)).coerceIn(0.0, 1.0)
         if (!seated && !wasSeated && wasLoading != (loading != null)) {
-            from = now
+            // An old belt that he had just taken hold of stays in the tray.
+            if (held.weapon.feed == Feed.BELT && now!!.part == Part.IN_HAND) before = now!!.copy(part = atWork(held).part)
+            from = before
             idle = 0
         }
         val start = from!!
@@ -113,8 +115,9 @@ internal class HandWork {
         // A gun never fires with its action open or without his hand on the grip. Nobody knows of a shot before it leaves.
         now = if (shot) next.copy(right = Vec3.ZERO, bolt = atWork(held).bolt, lid = 0.0) else next
         if (seated || shot) {
-            // A round that is in the gun is no longer in his hand.
-            from = if (seated) now!!.copy(part = atWork(held).part) else now
+            // A round that is in the gun is no longer in his hand. After a shot he closes his hand round a loose one,
+            // because he needs that hand on the gun again within a tenth of a second.
+            from = if (seated || held.weapon.feed == Feed.PER_ROUND) now!!.copy(part = atWork(held).part) else now
             idle = 0
         }
         wasSeated = seated
@@ -269,31 +272,32 @@ private fun changeBox(gun: Gun, loading: Loading, from: Work): Work {
 
 /** The way home after a reload, whether it was finished or given up. */
 private fun returning(gun: Gun, from: Work, ticks: Int): Work {
+    if (gun.weapon.feed == Feed.BELT) return leaveBelt(gun, from, ticks)
     if (gun.weapon.feed != Feed.CLOSED_BOLT) return leaving(gun, from, ticks)
     val rest = atWork(gun)
-    if (from.part != Part.IN_HAND) return rest.copy(left = steps(ticks, from.left, rest.left to 4), grasp = from.grasp * (1 - ticks / 4.0).coerceAtLeast(0.0))
+    if (from.part != Part.IN_HAND) return rest.copy(left = steps(ticks.toDouble(), from.left, rest.left to 4), grasp = from.grasp * (1 - ticks / 4.0).coerceAtLeast(0.0))
 
     val grip = partGrip(gun.weapon)
     val seated = SOCKETS.getValue(gun.weapon).feed!! + grip
     val clear = Reach(seated + grip.unit() * boxDepth(gun.weapon))
     val inside = from.left.pouch == 0.0 && (from.left.at - seated).length <= boxDepth(gun.weapon) + 1e-9
-    val left = if (inside) steps(ticks, from.left, Reach(seated) to 2, rest.left to 3)
-    else steps(ticks, from.left, clear to 4, Reach(seated) to 2, rest.left to 3)
+    val left = if (inside) steps(ticks.toDouble(), from.left, Reach(seated) to 2, rest.left to 3)
+    else steps(ticks.toDouble(), from.left, clear to 4, Reach(seated) to 2, rest.left to 3)
     val seatedOn = if (inside) 2 else 6
     if (ticks < seatedOn) return from.copy(left = left, bolt = rest.bolt)
     return rest.copy(left = left, grasp = (1 - (ticks - seatedOn) / 3.0).coerceAtLeast(0.0))
 }
 
 /** Goes to one place after another, each in its own number of ticks, so that every corner falls on a tick. */
-private fun steps(ticks: Int, from: Reach, vararg legs: Pair<Reach, Int>): Reach {
-    var at = from
-    var left = ticks
+internal fun steps(at: Double, from: Reach, vararg legs: Pair<Reach, Int>): Reach {
+    var start = from
+    var left = at
     for ((to, takes) in legs) {
-        if (left < takes) return mix(at, to, left.toDouble() / takes)
+        if (left < takes) return mix(start, to, left / takes)
         left -= takes
-        at = to
+        start = to
     }
-    return at
+    return start
 }
 
 internal fun smooth(share: Double) = share * share * (3 - 2 * share)

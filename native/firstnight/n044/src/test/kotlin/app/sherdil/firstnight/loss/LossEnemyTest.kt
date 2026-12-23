@@ -17,20 +17,24 @@ import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverHeight
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Event
-import app.sherdil.rules.Guard
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Guard
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
-import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Options
+import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.guard
+import app.sherdil.rules.hostile
 import app.sherdil.rules.keyedEvents
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
@@ -70,30 +74,35 @@ class LossEnemyTest {
 
     @Test
     fun `Loss enemy · from each of the five steps two retries go on exactly as the night did before the loss`() {
-        assertEquals(2, (7L..40L).asSequence().filter(::retriesAgree).take(2).count(), "Too few nights with men left for every step")
+        for (seed in listOf(7L, 8L)) retriesAgree(seed)
     }
 
-    /** False when this seed has no night to check: the hut burned on the way, nobody was left for a step, or it took too long. */
-    private fun retriesAgree(seed: Long): Boolean {
-        // The attack ends with every man down, so one more stands far away for the last two steps.
+    private fun retriesAgree(seed: Long) {
+        // One more man stands far away through the whole night, so somebody is alive in every step.
         val mission = FirstNight.mission.let { night ->
-            night.copy(scenario = night.scenario.copy(foes = night.scenario.foes + ScenarioFoe(FAR_GUARD, FoeKind.PEHREDAR, Vec2(150.0, 210.0))))
+            night.copy(scenario = night.scenario.copy(foes = night.scenario.foes + ScenarioFoe(FAR_GUARD, FoeKind.PEHREDAR, FAR_AWAY)))
         }
-        val attempt = Attempt(mission, enemies, seed)
+        // A second after each boundary something bangs beside him, so he decides something whatever the luck of the night.
+        var boundaryTick = 0L
+        val rules = enemies.with(Stage.NOISE) {
+            if (it.tick == boundaryTick + TICKS_PER_SECOND) it.events += Event.Noise(it.soldier.id, FAR_AWAY + Vec2(0.0, 5.0), radius = 20.0)
+        }
+        val attempt = Attempt(mission, rules, seed)
         val player = Player()
         for (goal in listOf("reach", "plant", "defend", "collect", "mark")) {
             while (Night.of(attempt.world).step?.id != "chowki7_$goal") {
-                // He is no good fighter and would die at the hut, so on his way to the boundary he is healed and never runs out of rounds.
-                attempt.world.soldier.hp = 100.0
-                if (attempt.world.soldier.ammo[Calibre.MM556] == 0) attempt.world.soldier.ammo.add(Calibre.MM556, 20)
-                // He defends the hut by going for the men.
-                val attacked = goal == "collect" && attempt.world.foes.any { it.hp > 0 && !it.surrendered && it.id != FAR_GUARD }
-                attempt.step(if (attacked) player.hunt(attempt.world) else player.work(attempt.world))
-                if (attempt.world.status == Status.LOST || attempt.world.tick > 15_000) return false
+                // Between two boundaries this is no fair fight: he is healed, and the men of the attack fall as soon as they come.
+                val world = attempt.world
+                world.soldier.hp = 100.0
+                if (goal == "collect") {
+                    for (man in world.foes.filter { it.hostile && it.id != FAR_GUARD }) applyHit(world, Hit(man.id, 1000.0, Cause.BULLET, world.soldier.pos, by = null))
+                }
+                attempt.step(player.work(world))
+                assertTrue(attempt.world.status == Status.PLAYING && attempt.world.tick < 15_000, "Seed $seed never came to $goal")
             }
+            boundaryTick = attempt.world.tick
             val boundary = attempt.world.facts()
-            val men = attempt.world.foes.count { it.hp > 0 && !it.surrendered }
-            if (men == 0) return false
+            assertTrue(attempt.world.foes.single { it.id == FAR_GUARD }.hostile)
             // He goes for the nearest man until somebody decides something, and five seconds longer.
             val hunter = Player()
             val inputs = mutableListOf<Input>()
@@ -119,7 +128,6 @@ class LossEnemyTest {
             attempt.loseAndRetry()
         }
         assertEquals(15, attempt.run)
-        return true
     }
 
     private fun Attempt.loseAndRetry() {
@@ -308,6 +316,7 @@ private const val MOST_TICKS = 60 * TICKS_PER_SECOND
 private const val MORE_TICKS = 5 * TICKS_PER_SECOND
 
 private const val FAR_GUARD = 401L
+private val FAR_AWAY = Vec2(150.0, 210.0)
 
 /** A search ends here. Each seed is 45 nights. */
 private const val MOST_SEEDS = 60L

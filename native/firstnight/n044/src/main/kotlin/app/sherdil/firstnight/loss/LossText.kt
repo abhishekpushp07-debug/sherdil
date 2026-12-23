@@ -1,17 +1,23 @@
 package app.sherdil.firstnight.loss
 
+import app.sherdil.firstnight.Word
 import app.sherdil.rules.Cause
 import app.sherdil.rules.FoeKind
+import app.sherdil.save.Language
 import kotlin.math.roundToInt
-
-enum class Language { HINGLISH, HINDI, ENGLISH }
 
 /** The words of the loss screen. The advice is one line that names the cause and what to do, or null when only the facts are known. */
 data class LossText(val title: String, val facts: List<String>, val advice: String?)
 
-/** One phrase in the order of the languages above. */
+/** One phrase in the order of Language. */
 private class Words(private vararg val each: String) {
     operator fun get(language: Language) = each[language.ordinal]
+}
+
+private operator fun Word.get(language: Language) = when (language) {
+    Language.HINGLISH -> hinglish
+    Language.HINDI -> hindi
+    Language.ENGLISH -> english
 }
 
 fun LossReport.text(language: Language): LossText {
@@ -19,8 +25,9 @@ fun LossReport.text(language: Language): LossText {
         is LossCause.SoldierFell -> SOLDIER_FELL
         is LossCause.PostFell -> POST_FELL
     }
+    // The hut is the only post there is. Its name comes from here and not from the record, which knows no language.
     val posts = loss.causes.filterIsInstance<LossCause.PostFell>().map { (post) ->
-        "${post.name}: ${HEALTH[language]} ${post.hp.roundToInt()} / ${post.maxHp.roundToInt()}"
+        "${Word.HUT[language]}: ${HEALTH[language]} ${post.hp.roundToInt()} / ${post.maxHp.roundToInt()}"
     }
     return LossText(title[language], listOfNotNull(hitFact(language)) + posts, reason?.advice?.get(language))
 }

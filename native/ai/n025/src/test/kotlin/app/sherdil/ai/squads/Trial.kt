@@ -20,6 +20,7 @@ import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Size
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
@@ -65,6 +66,9 @@ class Trial(val world: World) {
     /** Events that other rules raise while the shots fall. */
     val others = mutableListOf<Pair<Long, Event>>()
     private val changes = mutableListOf<Changed>()
+
+    /** How all men stand when they shout, whatever the fight wants. */
+    var stance: Stance? = null
     val log = mutableListOf<Pair<Long, Event>>()
     val squads get() = Squads.of(world)
     private val rules = Rules.EMPTY
@@ -76,6 +80,7 @@ class Trial(val world: World) {
         .withSquads()
         .with(Stage.FIRE) { world ->
             for ((tick, foe) in shots) if (tick == world.tick) applyHit(world, Hit(foe, damage = 20.0, Cause.BULLET, world.soldier.pos, by = 0, Weapon.INSAS))
+            stance?.let { for (foe in world.foes) foe.stance = it }
             for ((tick, event) in others) if (tick == world.tick) world.events += event
         }
 

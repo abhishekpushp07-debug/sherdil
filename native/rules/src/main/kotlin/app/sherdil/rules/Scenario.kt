@@ -17,7 +17,10 @@ data class ScenarioFoe(
     val routine: Routine = Routine.Stand,
     /** He is there on every level and never copied, such as the man with the intel. */
     val always: Boolean = false,
-)
+) {
+    /** Radio men and leaders are there on every level too, marked or not. */
+    val onEveryLevel get() = always || kind == FoeKind.RADIOWALA || kind == FoeKind.SARDAR
+}
 
 /** Someone who takes no part in the fight. Nothing can hurt him. */
 data class ScenarioCivilian(val id: Long, val pos: Vec2)

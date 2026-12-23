@@ -80,6 +80,20 @@ object Measure {
         return Shape(p, n, shape.indices, shape.joints, shape.weights)
     }
 
+    /** The corners of each connected surface. */
+    fun shells(places: FloatArray, corners: IntArray): List<IntArray> {
+        val id = weld(places)
+        val root = IntArray(places.size / 3) { it }
+        fun find(x: Int): Int {
+            var r = x
+            while (root[r] != r) r = root[r]
+            root[x] = r
+            return r
+        }
+        for (i in corners.indices) root[find(id[corners[i]])] = find(id[corners[i - i % 3]])
+        return corners.indices.groupBy { find(id[corners[it]]) }.values.map { all -> all.map { corners[it] }.toIntArray() }
+    }
+
     /** [area] and [share] are the cloth that faces the wrong way, [worst] the lowest cosine between a face and its skinned normal. */
     data class Inverted(val count: Int, val area: Double, val share: Double, val worst: Double, val triangle: Int)
 

@@ -5,9 +5,9 @@ import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Tell
 import app.sherdil.firstnight.Attempt
+import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.SpotState
 import app.sherdil.firstnight.Step
-import app.sherdil.firstnight.chowki7
 import app.sherdil.rules.Action
 import app.sherdil.rules.Event
 import app.sherdil.rules.Input
@@ -21,8 +21,7 @@ import app.sherdil.rules.length
 import app.sherdil.rules.minus
 import kotlin.math.max
 
-private val SCENARIO = chowki7()
-private val SPOTS = SCENARIO.steps.firstNotNullOf { it as? Step.Plant }.spots
+private val SPOTS = FirstNight.mission.steps.firstNotNullOf { it as? Step.Plant }.spots
 private val TRENCH = Vec2(84.0, 114.3)
 
 /**
@@ -48,7 +47,7 @@ fun nightPlayer(attempt: Attempt, seed: Long, waits: Boolean): Sequence<Input> =
     holdTrench(me, Rng(seed * 77 + if (waits) 4 else 1), waits)
 }
 
-private fun placeOf(item: Long) = SCENARIO.scenario.items.first { it.id == item }.pos
+private fun placeOf(item: Long) = FirstNight.mission.scenario.items.first { it.id == item }.pos
 
 /** What he knows: the screen, his own body and the men he sees. */
 private class Hands(private val attempt: Attempt) {

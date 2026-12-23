@@ -25,6 +25,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.eyes
 import app.sherdil.rules.forward
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hitChance
@@ -188,7 +189,7 @@ class GunTest {
             world.play(1500) { events ->
                 val shots = events.filterIsInstance<Event.Shot>()
                 for (shot in shots) assertEquals(Event.Shot(foe.id, weapon, foe.pos, soldier, world.soldier.id), shot)
-                assertEquals(shots.map { Event.Noise(foe.id, foe.pos, weapon.noise) }, events.filterIsInstance<Event.Noise>().filter { it.radius == weapon.noise })
+                assertEquals(shots.map { Event.Noise(foe.id, foe.pos, weapon.noise, height = foe.eyes) }, events.filterIsInstance<Event.Noise>().filter { it.radius == weapon.noise })
                 val landed = events.filterIsInstance<Event.Hit>()
                 val missed = events.filterIsInstance<Event.Miss>()
                 assertEquals(shots.size, landed.size + missed.size)
