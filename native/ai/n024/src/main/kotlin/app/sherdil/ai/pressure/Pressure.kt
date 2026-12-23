@@ -22,9 +22,12 @@ class Pressure : Part {
 
     internal var spell: Spell? = null
 
-    /** The tick at which the last throw began. */
-    internal var lastThrow: Long? = null
+    /** The tick at which the last throw began, or at which two men found no place to go. */
+    internal var lastTry: Long? = null
     internal var windUp: WindUp? = null
+
+    /** The tick at which the last push began. */
+    internal var lastPush: Long? = null
 
     /** Grenades each foe has used. */
     internal val used = sortedMapOf<Long, Int>()
@@ -40,8 +43,9 @@ class Pressure : Part {
         it.strains += strains
         it.live += live
         it.spell = spell
-        it.lastThrow = lastThrow
+        it.lastTry = lastTry
         it.windUp = windUp
+        it.lastPush = lastPush
         it.used += used
         it.flanks += flanks
         it.pushes += pushes
@@ -56,11 +60,12 @@ class Pressure : Part {
         }
         addAll(live) { it.digest(this) }
         addOptional(spell) { it.digest(this) }
-        addOptional(lastThrow) { add(it) }
+        addOptional(lastTry) { add(it) }
         addOptional(windUp) {
             add(it.by)
             add(it.target)
         }
+        addOptional(lastPush) { add(it) }
         addAll(used.entries) { (who, count) ->
             add(who)
             add(count)

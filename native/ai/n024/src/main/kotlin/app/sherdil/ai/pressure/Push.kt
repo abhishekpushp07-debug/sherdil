@@ -7,6 +7,7 @@ import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.fight.followPath
 import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.minds.Walk
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Foe
 import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stance
@@ -34,27 +35,35 @@ private const val DIRECTIONS = 36
 /** Stands for the cover of an open place. No piece has this id, so the fight looks for real cover once he is there. */
 private const val NO_COVER = -1L
 
-/** The places from which two men close in on a remembered place, one from each man's own spots, best first. Null when both would come from one side. */
-internal fun pushSpots(known: Vec2, first: List<Spot>, second: List<Spot>): Pair<Spot, Spot>? {
-    fun close(spots: List<Spot>) = spots.filter { distance(it.at, known) <= PUSH_METRES }
-    fun bearing(spot: Spot) = headingOf(spot.at - known)
-    for (one in close(first)) for (other in close(second)) {
-        if (abs(turn(bearing(one), bearing(other))) >= APART) return one to other
+/** The places from which two men close in, each on the place he remembers and from his own spots, best first. Null when both would come from one side. */
+internal fun pushSpots(known: Vec2, first: List<Spot>, otherKnown: Vec2, second: List<Spot>): Pair<Spot, Spot>? {
+    fun close(spots: List<Spot>, to: Vec2) = spots.filter { distance(it.at, to) <= PUSH_METRES }
+    val others = close(second, otherKnown)
+    for (one in close(first, known)) for (other in others) {
+        if (abs(turn(headingOf(one.at - known), headingOf(other.at - otherKnown))) >= APART) return one to other
     }
     return null
 }
 
-/** The two nearest men of the line who know where he is set off, once for each time he ducks. Nobody runs towards a live grenade. */
-internal fun push(world: World, spell: Spell) {
+/**
+ * The two nearest men of the line who lost him behind cover set off, once until they see him again. The pause after a
+ * throw is longer than a fuse burns, so nobody runs towards a live grenade.
+ */
+internal fun push(world: World) {
     val pressure = Pressure.of(world)
-    if (spell.pushed || pressure.live.isNotEmpty()) return
-    val men = world.foes.filter { it.kind.squad == SquadRole.LINE && !fighterOf(world, it).holds && ducksAt(world, it, spell) != null }
-        .sortedWith(compareBy({ distance(it.pos, spell.at) }, { it.id }))
+    val men = world.foes.filter { it.kind.squad == SquadRole.LINE && !fighterOf(world, it).holds }
+        .mapNotNull { foe -> hideout(world, foe)?.let { foe to it } }
+        .filter { (foe, _) -> isTired(world, foe) && Senses.of(world)[foe].lastSeenTick!! > (pressure.lastPush ?: -1) }
+        .sortedWith(compareBy({ (foe, place) -> distance(foe.pos, place) }, { (foe, _) -> foe.id }))
     if (men.size < 2) return
-    pressure.spell = spell.copy(pushed = true)
-    val (one, other) = men
-    val known = checkNotNull(ducksAt(world, one, spell))
-    val spots = pushSpots(known, places(world, one, known), places(world, other, known)) ?: return
+    val (one, known) = men[0]
+    val (other, otherKnown) = men[1]
+    val spots = pushSpots(known, places(world, one, known), otherKnown, places(world, other, otherKnown))
+    if (spots == null) {
+        pressure.lastTry = world.tick
+        return
+    }
+    pressure.lastPush = world.tick
     pressure.pushes[one.id] = spots.first
     pressure.pushes[other.id] = spots.second
 }

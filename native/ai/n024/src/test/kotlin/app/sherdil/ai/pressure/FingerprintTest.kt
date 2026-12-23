@@ -29,10 +29,11 @@ class FingerprintTest {
             strains[0] = Strain(0.4, since = 5)
             live += Grenade(by = 2, here, here, thrownTick = 3)
             spell = Spell(here, since = 5, lastDown = 9)
-            lastThrow = 5
+            lastTry = 5
             windUp = WindUp(by = 2, here)
             used[2] = 1
             flanks[4] = Flank(Avoid(here, 0.0), here)
+            lastPush = 6
             pushes[6] = Spot(1, here, here)
         }
     }
@@ -51,12 +52,12 @@ class FingerprintTest {
         "ducked place" to { spell = spell?.copy(at = there) },
         "ducked since" to { spell = spell?.copy(since = 6) },
         "last ducked" to { spell = spell?.copy(lastDown = 8) },
-        "pushed" to { spell = spell?.copy(pushed = true) },
+        "last push" to { lastPush = 7 },
         "behind what he closes in" to { pushes[6] = Spot(2, here, here) },
         "where he closes in" to { pushes[6] = Spot(1, there, here) },
         "where he will peek" to { pushes[6] = Spot(1, here, there) },
         "who closes in" to { pushes[7] = checkNotNull(pushes.remove(6)) },
-        "last throw" to { lastThrow = 6 },
+        "last throw" to { lastTry = 6 },
         "who winds up" to { windUp = windUp?.copy(by = 3) },
         "what he throws at" to { windUp = windUp?.copy(target = there) },
         "grenades used" to { used[2] = 2 },
@@ -127,9 +128,10 @@ class FingerprintTest {
         it.strains += mapOf(0L to Strain(0.4, since = 5), 7L to Strain(0.6, since = 8))
         it.live += Grenade(by = 2, here, there, thrownTick = 3)
         it.live += Grenade(by = 3, there, here, thrownTick = 4)
-        it.spell = Spell(here, since = 5, lastDown = 9, pushed = true)
+        it.spell = Spell(here, since = 5, lastDown = 9)
+        it.lastPush = 6
         it.pushes += mapOf(6L to Spot(1, here, there), 7L to Spot(2, there, here))
-        it.lastThrow = 5
+        it.lastTry = 5
         it.windUp = WindUp(by = 2, here)
         it.used += mapOf(2L to 1, 3L to 2)
         it.flanks += mapOf(4L to Flank(Avoid(here, 0.5), there, ticks = 8, yelled = true), 5L to Flank(Avoid(there, 1.5), null))
