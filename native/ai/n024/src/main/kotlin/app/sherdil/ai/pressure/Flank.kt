@@ -21,7 +21,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 
 private const val FRONT_HALF_ANGLE = PI / 3
-private const val FLANK_METRES = 10.0
+internal const val FLANK_METRES = 10.0
 
 /** Cover this close to a man is his to use. */
 internal const val BESIDE = 1.5
@@ -45,13 +45,21 @@ fun flankGoal(world: World, from: Vec2, known: Vec2, facing: Double, others: Lis
         val goal = known + forward(facing + side * off * PI / 180) * FLANK_METRES
         if (others.any { distance(it, goal) < ELBOW_METRES }) continue
         if (!grid.clear(goal, goal) || !grid.isOpen(goal.x.toInt(), goal.y.toInt())) continue
-        // Any goal behind cover comes before every goal in the open.
-        val metres = distance(from, goal) + if (isHidden(world, goal, known)) 0.0 else OPEN_METRES
+        // A place from which he can shoot comes before all others, and then one behind cover before those in the open.
+        val metres = distance(from, goal) + (if (overlooks(world, goal, known)) 0.0 else 2 * OPEN_METRES) + if (isHidden(world, goal, known)) 0.0 else OPEN_METRES
         if (metres >= least) continue
         best = goal
         least = metres
     }
     return best
+}
+
+/** Whether a man there, or one step to either side, sees somebody who ducks at this place. */
+private fun overlooks(world: World, from: Vec2, place: Vec2): Boolean {
+    val aside = forward(headingOf(place - from) + PI / 2) * BESIDE
+    return listOf(from, from + aside, from - aside).any {
+        gridOf(world).clear(from, it) && lineOfSight(world, it, Stance.STAND.row.eyes, place, Stance.CROUCH.row.eyes)
+    }
 }
 
 /** The soldier's front as this foe remembers it. Null when he is not in the fight. */
@@ -60,7 +68,7 @@ internal fun remembered(world: World, foe: Foe): Avoid? = quarry(world, foe)?.le
 }
 
 /** Whether cover beside a place hides a man who ducks there from someone who stands over there. */
-private fun isHidden(world: World, at: Vec2, watcher: Vec2) =
+internal fun isHidden(world: World, at: Vec2, watcher: Vec2) =
     world.cover.any { it.shape.metresTo(at) <= BESIDE } && !lineOfSight(world, watcher, Stance.STAND.row.eyes, at, Stance.CROUCH.row.eyes)
 
 internal fun Shape.metresTo(at: Vec2) = when (this) {

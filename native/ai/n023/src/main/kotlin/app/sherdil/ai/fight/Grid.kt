@@ -27,7 +27,7 @@ internal val STEP_Y = intArrayOf(0, 1, 1, 1, 0, -1, -1, -1)
  * A doorway of 1.7 m always lets a man through. A narrower one may fall between the cells.
  */
 class Grid private constructor(
-    private val size: Size,
+    internal val size: Size,
     internal val pieces: List<Piece>,
     private val open: BooleanArray,
     /** One bit for each way out of a cell. */
@@ -52,7 +52,7 @@ class Grid private constructor(
 
     constructor(size: Size, cover: List<Cover>) : this(cover.map(::Piece), size)
 
-    /** A loaded save brings only the pieces. */
+    /** A save brings only the pieces and the size. */
     internal constructor(pieces: List<Piece>, size: Size) : this(size, pieces, ceil(size.w).toInt() * ceil(size.h).toInt())
 
     /** The grid after pieces came or went. Only the cells near them are worked out again, because a full build is too slow for one tick. */

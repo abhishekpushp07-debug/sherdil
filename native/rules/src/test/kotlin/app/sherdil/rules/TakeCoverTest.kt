@@ -502,7 +502,7 @@ class TakeCoverTest {
 
         // The line starts at the gun he holds out at 30.3, not at him.
         assertTrue(shots(blind) { it.civilians += Civilian(90, Vec2(28.9, 29.0)) } > 0, "Beside him, but clear of the gun")
-        assertEquals(0, shots(blind) { it.civilians += Civilian(90, Vec2(31.2, 29.0)) }, "Beside the gun")
+        assertEquals(0, shots(blind) { it.civilians += Civilian(90, Vec2(31.2, 28.9)) }, "Beside the gun, and just ahead of it")
 
         // While he stays down the reason goes as soon as he stops trying, and the gun steadies at its usual pace.
         shots(blind, before = beside)
@@ -598,9 +598,9 @@ class TakeCoverTest {
         assertEquals(null, far.soldier.holding)
 
         // Past high cover the round leaves from where he holds the gun out, so that line counts.
-        for ((x, holds) in listOf(31.2 to true, 31.4 to false)) {
+        for ((x, holds) in listOf(28.8 to false, 31.2 to true, 31.4 to false)) {
             val high = world(Vec2(29.7, 29.0), CoverKind.STONE_WALL_HIGH to Shape.Box(28.0, 28.0, 2.0, 0.4), foe = Vec2(29.7, 10.0)).play(Input(aad = true))
-            high.civilians += Civilian(20, Vec2(x, 28.0))
+            high.civilians += Civilian(20, Vec2(x, 27.0))
             assertEquals(holds, high.blindShots() == 0, "A civilian at $x")
         }
     }
@@ -781,7 +781,7 @@ class TakeCoverTest {
             val world = hidden().struck(hp - 1)
             assertEquals(Guard.DUCKED to 0.0, world.soldier.guard to world.chanceOnSoldier())
             world.struck(1.0)
-            assertEquals(Guard.OPEN, world.soldier.guard, "$stage")
+            assertEquals(Guard.OPEN to Stance.CROUCH, world.soldier.guard to world.soldier.stance, "$stage: he cannot jump to his feet")
             assertEquals(1, world.events.count { it == Event.LeftCover })
             assertTrue(world.chanceOnSoldier() > 0.2)
             val later = world.eventsOf(duck, ticks = 30)
@@ -868,6 +868,7 @@ class TakeCoverTest {
         for (word in CoverWord.entries) {
             val texts = listOf(word.hinglish, word.hindi, word.english)
             if (word.key.startsWith("ctl.")) assertTrue(texts.all { it.length <= 10 }, "$word does not fit on its button")
+            assertTrue(texts.all { it.isNotBlank() }, "$word has an empty text")
             assertTrue(word.hindi.all { it in '\u0900'..'\u097F' || it == ' ' }, "$word")
         }
     }

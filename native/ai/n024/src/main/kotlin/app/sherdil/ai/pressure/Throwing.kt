@@ -64,8 +64,10 @@ internal fun quarry(world: World, foe: Foe): Vec2? {
     return Senses.of(world)[foe].lastSeen?.takeIf { state !is State.Alert || distance(it, state.lastKnown) <= SAME_PLACE }
 }
 
-/** A man who is dead, gave up, runs for an exit or is far away has no part in the fight. */
-private fun takesPart(world: World, foe: Foe) = foe.hostile && !Senses.of(world)[foe].far && !Minds.of(world)[foe].out
+/** A man who is dead, gave up, runs for an exit, fell back or is far away has no part in the fight. */
+private fun takesPart(world: World, foe: Foe) = canFight(world, foe) && foe.id !in Pressure.of(world).hurt
+
+internal fun canFight(world: World, foe: Foe) = foe.hostile && !Senses.of(world)[foe].far && !Minds.of(world)[foe].out
 
 /** The place where he last saw the soldier, when cover lies beside it. He cannot know whether the soldier is still there. */
 internal fun hideout(world: World, foe: Foe): Vec2? =
@@ -103,9 +105,11 @@ internal fun keep(world: World, foe: Foe) {
 
 /** An alarmed man who could throw waits where he is, and all the others search. The mark means nothing to a man in the fight. */
 internal fun waitToThrow(world: World) {
-    if (Pressure.of(world).hold) return
+    val pressure = Pressure.of(world)
     for (foe in world.foes) {
-        if (grenadesLeft(world, foe) > 0 && throwTarget(world, foe) != null) mindOf(world, foe).taken = true
+        val waits = !pressure.hold && grenadesLeft(world, foe) > 0 && throwTarget(world, foe) != null
+        // Nor does he go there before his own grenade has burst.
+        if (waits || pressure.live.any { it.by == foe.id }) mindOf(world, foe).taken = true
     }
 }
 

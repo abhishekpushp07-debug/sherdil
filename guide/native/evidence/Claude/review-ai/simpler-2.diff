@@ -1,0 +1,295 @@
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+index 4b13d8ff..4b46b057 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+@@ -308,3 +308,6 @@ private fun act(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker
+         }
+     }
+ }
++
++/** Alive, not surrendered, near enough to act and not running for an exit. */
++fun takesPart(world: World, foe: Foe) = foe.hostile && !Senses.of(world)[foe].far && !Minds.of(world)[foe].out
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
+index d94792e7..220043c2 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
+@@ -1,6 +1,7 @@
+ package app.sherdil.ai.fight
+ 
+ import app.sherdil.ai.minds.Minds
++import app.sherdil.ai.minds.takesPart
+ import app.sherdil.ai.minds.withMinds
+ import app.sherdil.ai.senses.Senses
+ import app.sherdil.rules.Digest
+@@ -370,17 +371,7 @@ class Fighting internal constructor() : Part {
+         }
+         addAll(guns.entries) { (id, gun) ->
+             add(id)
+-            add(gun.serial)
+-            add(gun.weapon)
+-            add(gun.rounds)
+-            add(gun.mode)
+-            add(gun.bloom)
+-            add(gun.bloomIdleTicks)
+-            add(gun.cooldown)
+-            add(gun.burstShots)
+-            add(gun.warned)
+-            addOptional(gun.ammoType) { add(it) }
+-            addAll(gun.attachments) { add(it) }
++            gun.digest(this)
+         }
+         addAll(reloads.entries) { (id, left) ->
+             add(id)
+@@ -426,7 +417,7 @@ fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world
+     fighting.refresh(world)
+     val senses = Senses.of(world)
+     val minds = Minds.of(world)
+-    val active = world.foes.filter { it.hostile && !senses[it].far && !minds[it].out && fighting.isArmed(it) }.sortedBy { it.id }
++    val active = world.foes.filter { takesPart(world, it) && fighting.isArmed(it) }.sortedBy { it.id }
+     val walk = world.foes.filter { it.hostile && (minds[it].out || !fighting.isArmed(it)) }
+     fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id }, walk.mapTo(hashSetOf()) { it.id })
+     for (foe in active) fight(world, fighting, foe)
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt
+index 6459c882..dc20c863 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt
+@@ -7,6 +7,8 @@ import app.sherdil.rules.Weapon
+ import app.sherdil.save.PartCodec
+ import app.sherdil.save.SaveReader
+ import app.sherdil.save.SaveWriter
++import app.sherdil.save.gun
++import app.sherdil.save.shape
+ 
+ /** Saves every man's fight, his gun and his way. The grid is worked out again, and a search that had begun starts again on the same nodes. */
+ object FightingCodec : PartCodec<Fighting> {
+@@ -46,20 +48,10 @@ object FightingCodec : PartCodec<Fighting> {
+ 
+ private fun SaveWriter.piece(piece: Piece) {
+     long(piece.id)
+-    when (val shape = piece.shape) {
+-        is Shape.Box -> {
+-            flag(true)
+-            for (value in listOf(shape.x, shape.y, shape.w, shape.h)) double(value)
+-        }
+-        is Shape.Circle -> {
+-            flag(false)
+-            for (value in listOf(shape.x, shape.y, shape.r)) double(value)
+-        }
+-    }
++    shape(piece.shape)
+ }
+ 
+-private fun SaveReader.piece() =
+-    Piece(long(), if (flag()) Shape.Box(double(), double(), double(), double()) else Shape.Circle(double(), double(), double()))
++private fun SaveReader.piece() = Piece(long(), shape())
+ 
+ private fun SaveWriter.fighter(fighter: Fighter) {
+     optional(fighter.spot) { spot(it) }
+@@ -152,29 +144,3 @@ private fun SaveWriter.wish(wish: Wish) {
+ }
+ 
+ private fun SaveReader.wish() = Wish(point(), optional { point() }, optional { avoid() })
+-
+-/** The save module writes the soldier's guns in the same way, but keeps that to itself. */
+-private fun SaveWriter.gun(gun: Gun) {
+-    long(gun.serial)
+-    choice(gun.weapon)
+-    int(gun.rounds)
+-    choice(gun.mode)
+-    flag(gun.warned)
+-    double(gun.bloom)
+-    int(gun.bloomIdleTicks)
+-    double(gun.cooldown)
+-    int(gun.burstShots)
+-    optional(gun.ammoType) { text(it) }
+-    list(gun.attachments) { text(it) }
+-}
+-
+-private fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
+-    it.mode = choice(FireMode.entries)
+-    it.warned = flag()
+-    it.bloom = double()
+-    it.bloomIdleTicks = int()
+-    it.cooldown = double()
+-    it.burstShots = int()
+-    it.ammoType = optional { text() }
+-    it.attachments = list { text() }
+-}
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Grenade.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Grenade.kt
+index 905034d4..1c982181 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Grenade.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Grenade.kt
+@@ -39,8 +39,8 @@ internal const val SCATTER = 1.5
+ private const val SCATTER_TRIES = 20
+ 
+ /** Metres above the ground, so a low wall shelters a man who ducks. */
+-private const val BLAST_HEIGHT = 0.3
+-private const val BLAST_PENETRATION = 2
++const val BLAST_HEIGHT = 0.3
++const val BLAST_PENETRATION = 2
+ 
+ /** One live grenade, whoever threw it. The tick it left the hand decides everything that follows. */
+ data class Grenade(val by: Long, val from: Vec2, val landing: Vec2, val thrownTick: Long) {
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Throwing.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Throwing.kt
+index da2325ae..943dd742 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Throwing.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Throwing.kt
+@@ -8,6 +8,7 @@ import app.sherdil.ai.minds.State
+ import app.sherdil.ai.minds.cancelTell
+ import app.sherdil.ai.minds.mindOf
+ import app.sherdil.ai.minds.startTell
++import app.sherdil.ai.minds.takesPart
+ import app.sherdil.ai.senses.Senses
+ import app.sherdil.rules.Event
+ import app.sherdil.rules.Foe
+@@ -63,9 +64,6 @@ internal fun quarry(world: World, foe: Foe): Vec2? {
+     return Senses.of(world)[foe].lastSeen?.takeIf { state !is State.Alert || distance(it, state.lastKnown) <= SAME_PLACE }
+ }
+ 
+-/** A man who is dead, gave up, runs for an exit or is far away has no part in the fight. */
+-private fun takesPart(world: World, foe: Foe) = foe.hostile && !Senses.of(world)[foe].far && !Minds.of(world)[foe].out
+-
+ /**
+  * The place at which he can throw: where he remembers the soldier, when that is where he ducked. A man who saw him
+  * there long before cannot know that he is there now. He throws over everything but a building.
+@@ -94,7 +92,7 @@ internal fun flushOut(world: World) {
+ }
+ 
+ /** Neither his search nor his fight may use this man in the next tick. */
+-internal fun keep(world: World, foe: Foe) {
++fun keep(world: World, foe: Foe) {
+     mindOf(world, foe).taken = true
+     fighterOf(world, foe).busy = true
+ }
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Calls.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Calls.kt
+index 188b2271..2faf9ac3 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Calls.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Calls.kt
+@@ -5,6 +5,7 @@ import app.sherdil.ai.minds.Act
+ import app.sherdil.ai.minds.Pose
+ import app.sherdil.ai.minds.mindOf
+ import app.sherdil.ai.minds.startTell
++import app.sherdil.ai.pressure.keep
+ import app.sherdil.rules.DT
+ import app.sherdil.rules.Digest
+ import app.sherdil.rules.Event
+@@ -58,8 +59,7 @@ private fun Squads.begin(world: World, squad: Squad, active: Map<Long, Foe>) {
+         if (!startTell(world, foe, Act.CALL, SquadTable.KNEEL_TICKS * DT)) continue
+         val contact = news.copy(message = nextMessage++)
+         // From now on neither his search nor his fight moves him.
+-        mindOf(world, foe).taken = true
+-        fighterOf(world, foe).busy = true
++        keep(world, foe)
+         squad.call = Call(foe.id, foe.pos, contact, due = world.tick + SquadTable.KNEEL_TICKS)
+         world.events += HelpCall(CallStage.START, squad.id, foe.id, foe.pos, contact)
+         return
+@@ -74,8 +74,7 @@ internal fun Squads.kneel(world: World) {
+         val foe = active[call.caller] ?: continue
+         val mind = mindOf(world, foe)
+         mind.pose = Pose.KNEEL
+-        mind.taken = true
+-        fighterOf(world, foe).busy = true
++        keep(world, foe)
+         foe.stance = Stance.CROUCH
+         foe.velocity = Vec2(0.0, 0.0)
+     }
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt
+index 204841c5..9632fcda 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt
+@@ -1,6 +1,7 @@
+ package app.sherdil.ai.squads
+ 
+ import app.sherdil.ai.minds.Minds
++import app.sherdil.ai.minds.takesPart
+ import app.sherdil.ai.pressure.withPressure
+ import app.sherdil.ai.senses.Senses
+ import app.sherdil.rules.Digest
+@@ -219,10 +220,7 @@ internal fun presentFoes(world: World): Map<Long, Foe> {
+ }
+ 
+ /** Those of them who are near enough to act. */
+-internal fun activeFoes(world: World): Map<Long, Foe> {
+-    val senses = Senses.of(world)
+-    return presentFoes(world).filterValues { !senses[it].far }
+-}
++internal fun activeFoes(world: World) = world.foes.filter { takesPart(world, it) }.associateBy { it.id }
+ 
+ /** Squads that talk and act together, on top of pressure. */
+ fun Rules.withSquads(): Rules = withPressure()
+diff --git a/native/ai/n026/src/main/kotlin/app/sherdil/ai/n026/Harm.kt b/native/ai/n026/src/main/kotlin/app/sherdil/ai/n026/Harm.kt
+index 37d6cb6f..3a93bfd1 100644
+--- a/native/ai/n026/src/main/kotlin/app/sherdil/ai/n026/Harm.kt
++++ b/native/ai/n026/src/main/kotlin/app/sherdil/ai/n026/Harm.kt
+@@ -1,5 +1,7 @@
+ package app.sherdil.ai.n026
+ 
++import app.sherdil.ai.pressure.BLAST_HEIGHT
++import app.sherdil.ai.pressure.BLAST_PENETRATION
+ import app.sherdil.ai.pressure.Exploded
+ import app.sherdil.rules.Cause
+ import app.sherdil.rules.Event
+@@ -11,10 +13,6 @@ import app.sherdil.rules.distance
+ import app.sherdil.rules.eyes
+ import app.sherdil.rules.row
+ 
+-/** Fragments fly from just above the ground and go through what a rifle round goes through, as they do in the fight. */
+-private const val BLAST_HEIGHT = 0.3
+-private const val BLAST_PENETRATION = 2
+-
+ private fun reaches(world: World, blast: Exploded, at: Vec2, height: Double) = distance(blast.at, at) <= blast.radius &&
+     !bulletPath(world, blast.at, BLAST_HEIGHT, at, height, BLAST_PENETRATION).blocked
+ 
+diff --git a/native/rules/save/src/main/kotlin/app/sherdil/save/State.kt b/native/rules/save/src/main/kotlin/app/sherdil/save/State.kt
+index 3bec4c65..79a41f1c 100644
+--- a/native/rules/save/src/main/kotlin/app/sherdil/save/State.kt
++++ b/native/rules/save/src/main/kotlin/app/sherdil/save/State.kt
+@@ -306,7 +306,7 @@ private fun SaveReader.shelter() = Shelter(
+     waits = flag(),
+ )
+ 
+-private fun SaveWriter.gun(gun: Gun) {
++fun SaveWriter.gun(gun: Gun) {
+     long(gun.serial)
+     choice(gun.weapon)
+     int(gun.rounds)
+@@ -320,7 +320,7 @@ private fun SaveWriter.gun(gun: Gun) {
+     list(gun.attachments) { text(it) }
+ }
+ 
+-private fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
++fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
+     it.mode = choice(FireMode.entries)
+     it.warned = flag()
+     it.bloom = double()
+@@ -429,7 +429,7 @@ private fun SaveWriter.cover(piece: Cover) {
+ 
+ private fun SaveReader.cover() = Cover(id = long(), kind = choice(CoverKind.entries), shape = shape(), hp = double())
+ 
+-internal fun SaveWriter.shape(shape: Shape) = when (shape) {
++fun SaveWriter.shape(shape: Shape) = when (shape) {
+     is Shape.Circle -> {
+         text("circle")
+         double(shape.x)
+@@ -445,7 +445,7 @@ internal fun SaveWriter.shape(shape: Shape) = when (shape) {
+     }
+ }
+ 
+-private fun SaveReader.shape(): Shape = when (val kind = text()) {
++fun SaveReader.shape(): Shape = when (val kind = text()) {
+     "circle" -> Shape.Circle(x = double(), y = double(), r = double())
+     "box" -> Shape.Box(x = double(), y = double(), w = double(), h = double())
+     else -> throw IllegalArgumentException("No shape is called $kind")
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Weapons.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Weapons.kt
+index 6ba3373f..bdfb185b 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Weapons.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Weapons.kt
+@@ -160,7 +160,7 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
+         it.attachments = attachments
+     }
+ 
+-    internal fun digest(into: Digest) = with(into) {
++    fun digest(into: Digest) = with(into) {
+         add(serial)
+         add(weapon)
+         add(rounds)

@@ -20,14 +20,14 @@ val GUIDES = listOf(
     Guide("bare head", "head", Vec3(0.0, 1.640, 0.005), 0.150, 0.193, 0.007),
     Guide("neck", "gaiter", Vec3(0.0, 1.490, 0.005), 0.157, 0.0, 0.018),
     Guide("shoulders", "jacket", Vec3(0.0, 1.360, 0.015), 0.535, 0.0, 0.037),
-    Guide("chest", "jacket", Vec3(0.0, 1.250, 0.0), 0.340, 0.278, 0.028),
+    Guide("chest", "jacket", Vec3(0.0, 1.250, 0.0), 0.340, 0.278, 0.0136),
     Guide("waist", "jacket", Vec3(0.0, 1.050, 0.0), 0.345, 0.260, 0.035),
     Guide("hips", "jacket", Vec3(0.0, 0.930, 0.010), 0.375, 0.270, 0.028),
     Guide("upper arm", "jacket", Vec3(0.177, 1.250, 0.015), 0.135, 0.145, 0.018),
     Guide("forearm", "jacket", Vec3(0.177, 1.030, 0.015), 0.123, 0.120, 0.017),
-    Guide("thigh", "trousers", Vec3(0.090, 0.790, 0.0), 0.205, 0.215, 0.022),
+    Guide("thigh", "trousers", Vec3(0.090, 0.790, 0.0), 0.205, 0.215, 0.0082),
     Guide("knee", "trousers", Vec3(0.090, 0.515, 0.0), 0.147, 0.160, 0.018),
-    Guide("calf", "trousers", Vec3(0.090, 0.380, 0.020), 0.152, 0.158, 0.018),
+    Guide("calf", "trousers", Vec3(0.090, 0.380, 0.020), 0.152, 0.158, 0.0061),
 )
 
 /** Landmarks up the body, from the ground. */
@@ -35,7 +35,7 @@ val HEIGHTS = listOf("crown" to 1.780, "eye" to 1.612, "chin" to 1.507, "shoulde
 
 /** Front and profile without perspective, with the wanted height of every landmark and the wanted size of every part drawn over them. */
 fun proportions(): File {
-    val cells = plans(Pose(), Vec3(0.0, 0.90, 0.0), 1.95) { pen, from ->
+    val cells = plans(SOLDIER, AT_EASE, Vec3(0.0, 0.90, 0.0), 1.95) { pen, from ->
         for ((what, y) in HEIGHTS) {
             val far = pen.right * 0.62
             pen.colour(Color(255, 255, 255, 90))
@@ -45,19 +45,34 @@ fun proportions(): File {
         }
         pen.colour(Color(255, 210, 60))
         for (guide in GUIDES) if (guide.part != "head") {
+            // Guides are given for a man at rest and go with his limbs.
+            val bone = when (guide.name) { "upper arm" -> Bone.UPPER_ARM_R; "forearm" -> Bone.FOREARM_R; "thigh" -> Bone.THIGH_R; "knee", "calf" -> Bone.SHIN_R; else -> Bone.PELVIS }
+            val at = solve(AT_EASE)[bone] * (solve(Pose())[bone].inverse() * guide.at)
             val half = pen.right * ((if (from == 0.0) guide.width else guide.depth) / 2)
             if (half.length == 0.0) continue
-            pen.line(guide.at - half, guide.at + half)
-            for (end in listOf(-half, half)) pen.line(guide.at + end - Vec3.UP * 0.012, guide.at + end + Vec3.UP * 0.012)
+            pen.line(at - half, at + half)
+            for (end in listOf(-half, half)) pen.line(at + end - Vec3.UP * 0.012, at + end + Vec3.UP * 0.012)
         }
     }
-    return sheet("proportions", 2, cells)
+    val bare = GUIDES.first { it.name == "bare head" }
+    val head = plans(listOf(PARTS.getValue("head")), AT_EASE, Vec3(0.0, 1.60, 0.0), 0.40) { pen, from ->
+        pen.colour(Color(255, 210, 60))
+        val half = pen.right * ((if (from == 0.0) bare.width else bare.depth) / 2)
+        pen.line(bare.at - half, bare.at + half)
+        for (end in listOf(-half, half)) pen.line(bare.at + end - Vec3.UP * 0.01, bare.at + end + Vec3.UP * 0.01)
+        for ((what, y) in listOf("skull 1730" to 1.730, "eye 1612" to 1.612, "chin 1507" to 1.507)) {
+            pen.colour(Color(255, 255, 255, 120))
+            pen.line(Vec3(0.0, y, 0.0) - pen.right * 0.13, Vec3(0.0, y, 0.0) + pen.right * 0.13)
+            pen.write(what, Vec3(0.0, y + 0.002, 0.0) - pen.right * 0.13)
+        }
+    }
+    return sheet("proportions", 4, cells + head)
 }
 
 /** Hips, knees and ankles of a man at ease drawn over him, with a plumb line through each hip. */
 fun pivots(): File {
     val man = solve(AT_EASE)
-    val cells = plans(AT_EASE, Vec3(0.0, 0.60, 0.0), 1.30) { pen, from ->
+    val cells = plans(SOLDIER, AT_EASE, Vec3(0.0, 0.60, 0.0), 1.30) { pen, from ->
         for (side in if (from == 0.0) Side.entries else listOf(Side.RIGHT)) {
             val chain = listOf(thigh(side), shin(side), foot(side), toe(side)).map { man[it].at }
             pen.colour(Color(255, 255, 255, 150))
@@ -83,10 +98,10 @@ private class Overlay(private val pen: Graphics2D, private val camera: Camera, p
     fun dot(text: String, at: Vec3) = spot(at).let { (x, y) -> pen.fillOval(x - 5, y - 5, 11, 11); pen.drawString(text, x + 10, y - 6) }
 }
 
-/** The soldier from the front and from his right without perspective, each with something drawn over him. */
-private fun plans(pose: Pose, target: Vec3, height: Double, over: (Overlay, Double) -> Unit) = listOf("Front" to 0.0, "Profile" to 90.0).map { (name, from) ->
+/** He or a part of him from the front and from his right without perspective, each with something drawn over him. */
+private fun plans(meshes: List<Mesh>, pose: Pose, target: Vec3, height: Double, over: (Overlay, Double) -> Unit) = listOf("Front" to 0.0, "Profile" to 90.0).map { (name, from) ->
     val camera = Camera.around(target, from, height, 0.0, flat = true)
-    val image = draw(SOLDIER.posed(pose), camera, 760, 1150)
+    val image = draw(meshes.posed(pose), camera, 640, 1000)
     val pen = image.createGraphics()
     pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
     pen.font = Font(Font.SANS_SERIF, Font.PLAIN, 14)

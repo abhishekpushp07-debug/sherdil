@@ -85,6 +85,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
         it.aim.settledOn = 5
         it.aim.settledGun = 21
         it.aim.tapped = 7
+        it.aim.watched = 5
         it.aim.tappedAt = Vec2(31.5, 64.25)
         it.aim.tappedHiddenTicks = 8
     }
@@ -128,6 +129,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
     )
     world.resumeAt(Moment(tick = 120, random = -123_456_789, input))
     world.controls = world.lastControls
+    world.tied += listOf(Vec2(19.0, 20.0), Vec2(21.0, 22.5))
     world.lights += listOf(Light(Vec2(15.0, 16.0), radius = 12.5, until = 500), Light(Vec2(17.0, 18.0), radius = 13.5, until = 400))
     world.visible += listOf(6, 5)
     return world

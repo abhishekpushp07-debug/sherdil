@@ -38,6 +38,9 @@ class Pressure : Part {
     /** Where each man who closes in is going, by id. */
     internal val pushes = sortedMapOf<Long, Spot>()
 
+    /** Every man who fell back, by id. */
+    internal val hurt = sortedMapOf<Long, Hurt>()
+
     override fun copy() = Pressure().also {
         it.hold = hold
         it.strains += strains
@@ -49,6 +52,7 @@ class Pressure : Part {
         it.used += used
         it.flanks += flanks
         it.pushes += pushes
+        it.hurt += hurt
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -80,6 +84,11 @@ class Pressure : Part {
             add(spot.at)
             add(spot.peek)
         }
+        addAll(hurt.entries) { (who, one) ->
+            add(who)
+            addOptional(one.goal) { add(it) }
+            add(one.quiet)
+        }
     }
 
     companion object {
@@ -92,6 +101,7 @@ fun Rules.withPressure(): Rules = withFighting()
     // The first tick makes the part, so a screen that only reads it never changes the run.
     .with(Stage.INPUT) { Pressure.of(it) }
     .with(Stage.AI, ::countDucked)
+    .with(Stage.AI, ::fallBack)
     .with(Stage.AI, ::letGo)
     .with(Stage.AI, ::waitToThrow)
     .with(Stage.AI, ::flushOut)
@@ -102,3 +112,4 @@ fun Rules.withPressure(): Rules = withFighting()
     .with(Stage.FIRE, ::burnFuses)
     .with(Stage.DAMAGE, ::fumble)
     .with(Stage.DAMAGE, ::suppress)
+    .with(Stage.DAMAGE, ::startle)

@@ -14,6 +14,7 @@ import app.sherdil.rules.fingerprint
 import app.sherdil.save.Place
 import app.sherdil.save.Records
 import app.sherdil.save.assertPartIsSaved
+import app.sherdil.save.forgetFingers
 import app.sherdil.save.saveAndOpen
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,7 +31,7 @@ class SaveTest {
                 morale = 40.0 + squad
                 remember()
                 morale = 20.0 + squad
-                harmed(tick = 6 + squad)
+                shock(tick = 6 + squad)
                 crossfire(tick = 3, from = Vec2(40.0, 10.0), centre = Vec2(40.0, 30.0))
                 crossfire(tick = 4 + squad, from = Vec2(60.0, 30.0), centre = Vec2(40.0, 30.0))
             }
@@ -86,5 +87,24 @@ class SaveTest {
         hurt(opened, second)
         assertEquals(50, izzatAfter(Izzat.START, Morale.of(opened).deeds))
         assertEquals(75, izzatAfter(Izzat.START, Morale.of(world).deeds), "The first run is a run of its own")
+    }
+
+    @Test
+    fun `Morale · a new press ties from the beginning, also after loading`() {
+        val rules = Rules.BASE.withMorale()
+        val world = field().also { it.soldier.hp = Player.HP }
+        val man = world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 49.0))
+        world.foe(man)!!.surrendered = true
+        fun World.hold(ticks: Int) = repeat(ticks) { rules.step(this, Input(tie = true)) }
+        world.hold(59)
+
+        val pressed = checkpoint(world).also { it.forgetFingers() }
+        pressed.hold(59)
+        assertEquals(1, pressed.foes.size, "The old press does not count")
+        pressed.hold(1)
+        assertEquals(0, pressed.foes.size)
+
+        val held = checkpoint(world).also { it.hold(1) }
+        assertEquals(0, held.foes.size, "A finger that never left the button goes on")
     }
 }

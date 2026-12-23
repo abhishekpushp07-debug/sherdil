@@ -21,9 +21,10 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Way
 import app.sherdil.rules.World
+import app.sherdil.rules.ZoneTerrain
 import app.sherdil.rules.scenarios.range
-import org.junit.jupiter.api.assertTimeoutPreemptively
 import java.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -31,8 +32,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import org.junit.jupiter.api.assertTimeoutPreemptively
 
 class PlayableTest {
+    private val climb = Action.Climb(5, Way(piece = 1, from = Vec2(30.0, 110.0), to = Vec2(30.0, 108.0), then = Stance.STAND))
+
     private val records = records()
 
     /** Each breaks one fact, and the reason must name it. */
@@ -53,6 +57,9 @@ class PlayableTest {
         "ticks" to { it.soldier.aim.tappedHiddenTicks = Int.MAX_VALUE },
         "ticks" to { it.soldier.gun!!.bloomIdleTicks = Int.MAX_VALUE },
         "full push" to { it.soldier.fullPushTick = it.tick + 1 },
+        "climb" to { it.soldier.action = climb.copy(way = climb.way!!.copy(to = Vec2(Double.NaN, 100.0))) },
+        "climb" to { it.soldier.action = climb.copy(way = climb.way!!.copy(from = Vec2(30.0, -1.0))) },
+        "next id" to { it.soldier.action = climb.copy(way = climb.way!!.copy(piece = it.nextId)) },
         "roll" to { it.soldier.action = Action.Roll(Double.NaN, 5) },
         "speed" to { it.soldier.velocity = Vec2(Double.POSITIVE_INFINITY, 0.0) },
         "speed" to { it.foes[0].velocity = Vec2(0.0, Double.NaN) },
@@ -108,7 +115,7 @@ class PlayableTest {
     }
 
     @Test
-    fun `Playable · a world on flat ground is not saved for a place with snow nine metres up`() {
+    fun `Playable · a world in the open is not saved for a place with snow, nine metres up or under a ceiling`() {
         val flat = played(ticks = 3)
         val high = object : Terrain {
             override fun height(at: Vec2) = 9.0
@@ -118,10 +125,25 @@ class PlayableTest {
             override fun height(at: Vec2) = 0.0
             override fun surface(at: Vec2) = if (at.y > 60.0) Surface.SNOW else Surface.GROUND
         }
-        for (terrain in listOf(high, snowy)) {
+        val low = object : Terrain by ZoneTerrain(range().zones) {
+            override fun ceiling(at: Vec2) = 2.0
+        }
+        for (terrain in listOf(high, snowy, low)) {
             val refused = Records(RULES, { Place(range(), terrain) }).capture(flat, attempt = 1, step = 1)
             assertContains(assertIs<Captured.Refused>(refused).reason, "ground")
         }
+    }
+
+    /** Near misses shake his aim, and the gun then counts the ticks since its last shot for as long as they go on. */
+    @Test
+    fun `Playable · a man who is under fire for minutes and does not shoot can still be saved`() {
+        val world = range().copy(foes = emptyList()).world(seed = 7)
+        repeat(2_500) {
+            world.soldier.gun!!.bloom = 0.5
+            Rules.BASE.step(world, Input(holdFire = true))
+        }
+        assertEquals(2_500, world.soldier.gun!!.bloomIdleTicks)
+        assertSameWorld(world, records().let { it.opened(it.save(world)).world })
     }
 
     @Test

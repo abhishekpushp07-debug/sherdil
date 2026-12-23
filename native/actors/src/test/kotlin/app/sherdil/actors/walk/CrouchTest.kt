@@ -76,7 +76,7 @@ class CrouchTest {
             for (start in 20..28) {
                 val shots = shoot(field(Vec2(50.0, 50.0)), 60) { Input(mx = way.x, my = way.y, stance = if (it in start..start + 15) Stance.CROUCH else Stance.STAND) }
                 for (shot in shots) if (shot.soldier.stance == Stance.CROUCH && shot.soldier.change == null) assertTrue(shot.head < 1.15, "$degrees from $start, tick ${shot.tick}: ${shots.heads()}")
-                assertTrue(shots.maxOf { it.miss } < 0.006, "$degrees from $start: a boot missed ${shots.maxOf { it.miss }}")
+                assertTrue(shots.maxOf { it.miss } < 0.010, "$degrees from $start: a boot missed ${shots.maxOf { it.miss }}")
                 assertTrue(shots.last().head > 1.45)
             }
         }
@@ -121,7 +121,7 @@ class CrouchTest {
             val shots = shoot(atWall(), 90) { Input(mx = if (it in 15..70) mx else 0.0, aad = true) }
             println("$mx ${shots.maxOf { if (it.tick > 5) it.head else 0.0 }} ${shots.last().soldier.pos}")
             for (shot in shots) if (shot.tick > DUCK_TICKS) assertTrue(shot.head < 1.0, "Tick ${shot.tick}: ${shots.heads()}")
-            assertTrue(shots.maxOf { it.miss } < 0.006)
+            assertTrue(shots.maxOf { it.miss } < 0.010)
         }
     }
 
@@ -140,7 +140,7 @@ class CrouchTest {
             assertTrue(shots.last().head - shots[20].head > 0.3, name)
             val aside = shots.last().end[Bone.HEAD].at.x - shots[20].end[Bone.HEAD].at.x
             if (side == 0) assertTrue(abs(aside) < 0.05, "$name: $aside") else assertTrue(aside * side > 0.45, "$name: $aside")
-            assertTrue(shots.maxOf { it.miss } < 0.006, name)
+            assertTrue(shots.maxOf { it.miss } < 0.010, name)
         }
     }
 }

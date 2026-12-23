@@ -1,0 +1,123 @@
+package app.sherdil.actors.walk
+
+import app.sherdil.actors.rig.Side
+import app.sherdil.actors.rig.solve
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Guard
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.forward
+import app.sherdil.rules.guard
+import app.sherdil.rules.minus
+import app.sherdil.rules.times
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** His feet behind cover. */
+class BehindTest {
+    private fun wall(kind: CoverKind, from: Double, to: Double, foe: Vec2? = null) = Scenario(
+        "wall", Size(100.0, 100.0), Vec2(50.0, 50.5), cover = listOf(ScenarioCover(kind, Shape.Box(from, 49.4, to - from, 0.6))),
+        foes = listOfNotNull(foe?.let { ScenarioFoe(9, FoeKind.PEHREDAR, it) }),
+    ).world(7)
+
+    private val all = mutableListOf<String>()
+
+    @kotlin.test.AfterTest fun `nothing was wrong`() = assertTrue(all.isEmpty(), "${all.size} faults:\n" + (all.groupBy { it.substringAfter(": ").replace(Regex("-?[0-9.E-]+ m"), "") }.map { (kind, list) -> "${list.size} x $kind, as ${list.first()}, ${list.last()}" }).joinToString("\n"))
+
+    private fun check(name: String, world: World, ticks: Int = 90, input: (Int) -> Input) {
+        val walker = Walker(world.soldier.id).also { it.observe(world) }
+        var old: Map<Joint, P3>? = null
+        var worst = 0.0
+        var ducked = 0
+        val low = world.cover.single().kind == CoverKind.SANDBAG_WALL
+        val faults = mutableListOf<String>()
+        for (tick in 1..ticks) {
+            Rules.BASE.step(world, input(tick))
+            // Who ducks is protected at once, and his head follows within the five ticks of a duck.
+            ducked = if (world.soldier.guard == Guard.DUCKED && world.soldier.shelter?.ticks == 0) ducked + 1 else 0
+            walker.observe(world)
+            if (world.soldier.shelter == null) { old = null; continue }
+            for (part in 1..4) {
+                val moment = walker.sample(part / 4.0)
+                val at = "$name, tick $tick.$part"
+                worst = maxOf(worst, moment.miss)
+                if (moment.miss > 0.010) faults += "$at: a loaded boot misses its place by ${moment.miss} m"
+                if (Side.entries.all { moment.loaded(it).isEmpty() }) faults += "$at: no boot carries him"
+                val skeleton = solve(moment.pose, moment.placement)
+                fun place(side: Side) = skeleton[if (side == Side.LEFT) app.sherdil.actors.rig.Bone.FOOT_L else app.sherdil.actors.rig.Bone.FOOT_R].at
+                val apart = place(Side.RIGHT) - place(Side.LEFT)
+                val across = Vec2(apart.x, apart.z) dot right(moment.placement.heading)
+                if (across < 0.03) faults += "$at: his feet cross, $across m apart"
+                val crown = skeleton[app.sherdil.actors.rig.Bone.HEAD].at.y + CROWN
+                if (low && ducked > 5 && crown > 1.005) faults += "$at: his helmet is at $crown m"
+            }
+            val joints = figure(walker.sample(1.0)).joints
+            old?.let { before -> for ((joint, place) in joints) (place - before.getValue(joint)).length.let { if (it > if (joint in TRUNK) 0.26 else 0.42) faults += "$name, tick $tick: his $joint moves $it m in one tick" } }
+            old = joints
+        }
+        println("    $name: boots miss by ${"%.1f".format(worst * 1000)} mm")
+        all += faults
+    }
+
+    @Test fun `Cover · along the wall one boot always carries him and his feet never cross`() {
+        for (way in listOf(-1.0, -0.5, 0.5, 1.0)) for (first in 7..12)
+            check("Along $way from $first", wall(CoverKind.SANDBAG_WALL, 40.0, 60.0)) { Input(aad = true, mx = if (it in first until first + 25) way else 0.0) }
+        check("To and fro", wall(CoverKind.SANDBAG_WALL, 40.0, 60.0)) { Input(aad = true, mx = if (it < 8) 0.0 else if (it / 6 % 2 == 0) 0.8 else -0.8) }
+    }
+
+    @Test fun `Peek · round either edge he steps out and back on a boot that carries him`() {
+        for ((name, from, to, foe) in listOf(Edge("Right", 46.0, 50.3, 50.6), Edge("Left", 49.7, 54.0, 49.4))) for (up in 8..12) for (long in listOf(3, 7, 20))
+            check("$name after $up for $long", wall(CoverKind.STONE_WALL_HIGH, from, to, Vec2(foe, 30.0))) { Input(aad = it <= up || it > up + long, holdFire = true) }
+    }
+
+    @Test fun `Peek · over a low wall he rises and drops on boots that stay`() {
+        for (long in listOf(2, 5, 12)) check("Over for $long", wall(CoverKind.SANDBAG_WALL, 40.0, 60.0)) { Input(aad = it <= 10 || it > 10 + long) }
+    }
+
+    @Test fun `Cover · he leaves it on boots that carry him and never spins in the air`() {
+        for (degrees in 0 until 360 step 45) for (push in listOf(0.5, 0.9)) for (leave in 14..19) {
+            val name = "Leaves at $leave to $degrees with $push"
+            val world = wall(CoverKind.SANDBAG_WALL, 40.0, 60.0)
+            val walker = Walker(world.soldier.id).also { it.observe(world) }
+            val way = app.sherdil.rules.forward(Math.toRadians(degrees.toDouble())) * push
+            var old: Double? = null
+            var aloft = 0
+            for (tick in 1..leave + 25) {
+                Rules.BASE.step(world, if (tick < leave) Input(aad = true) else Input(mx = way.x, my = way.y))
+                walker.observe(world)
+                for (part in 1..4) {
+                    val moment = walker.sample(part / 4.0)
+                    val at = "$name, tick $tick.$part"
+                    aloft = if (Side.entries.all { moment.loaded(it).isEmpty() }) aloft + 1 else 0
+                    // A runner may fly once he is up and away.
+                    if (tick >= leave && aloft > 1 && (push < 0.7 || tick < leave + 11)) all += "$at: no boot carries him"
+                    if (moment.miss > 0.012) all += "$at: a loaded boot misses its place by ${moment.miss} m"
+                    val hips = moment.placement.heading
+                    old?.let { if (abs(app.sherdil.rules.turn(it, hips)) > Math.toRadians(9.0)) all += "$at: his hips spin by ${Math.toDegrees(abs(app.sherdil.rules.turn(it, hips)))} m a quarter tick" }
+                    old = hips
+                    val low = figure(moment).joints.filterKeys { "TOE" in it.name || "HEEL" in it.name || "BALL" in it.name }.minOf { it.value.y }
+                    if (low < -0.012) all += "$at: a boot is under the ground at $low m"
+                }
+            }
+        }
+    }
+
+    private data class Edge(val name: String, val from: Double, val to: Double, val foe: Double)
+
+    private companion object {
+        /** From the head joint to the top of the helmet. */
+        const val CROWN = 0.195
+
+        /** The rules give him five ticks to duck, so his head has to come down this fast. */
+        val TRUNK = listOf(Joint.PELVIS, Joint.CHEST, Joint.HEAD, Joint.CROWN, Joint.FACE)
+    }
+}

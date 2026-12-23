@@ -22,7 +22,6 @@ import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.headingOf
-import app.sherdil.save.assertSameWorld
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -30,7 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 
-/** The senses, the minds and the squads are the real ones. Only their codecs stand in, until their owners write them. */
+/** The senses, the minds and the squads are the real ones, saved by their owners' codecs. */
 class EnemyMemoryTest {
     /** A guard to the north of him, a long wall to hide behind, and a second man who only hears what the first one shouts. */
     private val yard = Scenario(
@@ -62,7 +61,7 @@ class EnemyMemoryTest {
     fun `Memory · after loading, he moves unseen and they still go to where they saw him last`() {
         val stays = hunted()
         val moves = savedAndOpened(yard, stays)
-        assertSameWorld(stays, moves)
+        assertSamePlay(stays, moves)
 
         val sighting = Senses.of(stays)[5].lastSeen
         repeat(100) {
@@ -85,7 +84,7 @@ class EnemyMemoryTest {
             assertEquals(live.events, loaded.events)
             changes += loaded.events.filterIsInstance<Changed>()
         }
-        assertSameWorld(live, loaded)
+        assertSamePlay(live, loaded)
         // The guard stopped looking for him where he saw him last. Whether he then gives up or finds him is up to the enemies.
         assertContains(changes.map { it.who to it.from::class }, 5L to State.Lost::class)
     }

@@ -58,7 +58,7 @@ internal fun Morale.walkFreed(world: World) {
 
 /** He keeps the way he finds until something stops him. Each time there is none he waits twice as long. */
 private fun search(world: World, person: Civilian, errand: Errand): Errand {
-    val way = findPath(gridOf(world), person.pos, footing(world, errand.shelter))?.points?.drop(1).orEmpty()
+    val way = findPath(gridOf(world), person.pos, footing(world, errand.shelter, from = person.pos))?.points?.drop(1).orEmpty()
     return errand.copy(
         corners = way, nextTry = world.tick + errand.wait,
         wait = if (way.isEmpty()) min(2 * errand.wait, LONGEST_WAIT) else TICKS_PER_SECOND.toLong(),

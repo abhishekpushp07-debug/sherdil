@@ -11,7 +11,7 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.between
 import app.sherdil.rules.bulletPath
-import app.sherdil.rules.distance
+import app.sherdil.rules.distanceToLine
 import app.sherdil.rules.eyes
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
@@ -93,7 +93,7 @@ fun nearRounds(world: World): List<NearRound> {
         val done = shot ?: return
         shot = null
         fun check(man: Body) {
-            if (man.id != done.who && man.hp > 0.0 && metresToLine(man.pos, done.from, at) <= NEAR) near += NearRound(man.id, done)
+            if (man.id != done.who && man.hp > 0.0 && distanceToLine(man.pos, done.from, at) <= NEAR) near += NearRound(man.id, done)
         }
         check(world.soldier)
         world.foes.forEach(::check)
@@ -124,21 +124,13 @@ private fun strayEnd(world: World, shot: Event.Shot, landing: Vec2): Vec2 {
     return between(shot.from, landing, stop)
 }
 
-private fun metresToLine(point: Vec2, from: Vec2, to: Vec2): Double {
-    val line = to - from
-    val way = point - from
-    val square = line.x * line.x + line.y * line.y
-    if (square == 0.0) return distance(point, from)
-    return distance(point, between(from, to, ((way.x * line.x + way.y * line.y) / square).coerceIn(0.0, 1.0)))
-}
-
 /** How dark each edge of the screen is, from 0 to 1. */
 data class EdgeShade(val top: Double, val right: Double, val bottom: Double, val left: Double)
 
 /** The edge towards the shooter darkens most. Strength and bearing are those of Suppressed, and age is the seconds since then. */
 fun edgeShade(strength: Double, bearing: Double, age: Double): EdgeShade {
     val dark = strength.coerceIn(0.0, 1.0) * fade(age)
-    val side = Math.floorMod(StrictMath.round(bearing / (PI / 2)), 4)
+    val side = StrictMath.round(bearing / (PI / 2)).mod(4)
     fun shade(edge: Int) = dark * if (edge == side) 0.6 else 0.2
     return EdgeShade(top = shade(0), right = shade(1), bottom = shade(2), left = shade(3))
 }

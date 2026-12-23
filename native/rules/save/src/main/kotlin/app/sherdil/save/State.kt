@@ -60,6 +60,7 @@ internal fun SaveWriter.world(world: World, codecs: Map<String, PartCodec<*>>) {
         double(it.radius)
         long(it.until)
     }
+    list(world.tied) { point(it) }
     list(world.visible) { long(it) }
     list(world.parts.entries) { (name, part) -> part(codecs.getValue(name), part) }
 }
@@ -78,9 +79,9 @@ internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, 
     world.resumeAt(moment)
     world.controls = moment.lastControls
     world.lights += list { Light(at = point(), radius = double(), until = long()) }
+    world.tied += list { point() }
     world.visible += list { long() }
     world.parts += list { part(codecs) }
-    finish("The payload")
     if (fromOlderRules) world.fitToday()
     return world
 }
@@ -89,7 +90,7 @@ internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, 
 internal class Stopped(val reading: Reading) : RuntimeException()
 
 @Suppress("UNCHECKED_CAST") // The host puts each part in the world under the name of its own codec.
-private fun <P : Part> SaveWriter.part(codec: PartCodec<P>, part: Part) {
+internal fun <P : Part> SaveWriter.part(codec: PartCodec<P>, part: Part) {
     text(codec.name)
     int(codec.version)
     try {
@@ -99,7 +100,7 @@ private fun <P : Part> SaveWriter.part(codec: PartCodec<P>, part: Part) {
     }
 }
 
-private fun SaveReader.part(codecs: Map<String, PartCodec<*>>): Pair<String, Part> {
+internal fun SaveReader.part(codecs: Map<String, PartCodec<*>>): Pair<String, Part> {
     val name = text()
     val version = int()
     val from = SaveReader(bytes())
@@ -306,7 +307,8 @@ private fun SaveReader.shelter() = Shelter(
     waits = flag(),
 )
 
-private fun SaveWriter.gun(gun: Gun) {
+/** Also for the codecs of other modules. When a field of the gun changes, their bytes change too, so each of them needs a new version. */
+fun SaveWriter.gun(gun: Gun) {
     long(gun.serial)
     choice(gun.weapon)
     int(gun.rounds)
@@ -320,7 +322,7 @@ private fun SaveWriter.gun(gun: Gun) {
     list(gun.attachments) { text(it) }
 }
 
-private fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
+fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
     it.mode = choice(FireMode.entries)
     it.warned = flag()
     it.bloom = double()
@@ -351,6 +353,7 @@ private fun SaveWriter.aim(aim: Aim) {
     optional(aim.settledGun) { long(it) }
     optional(aim.tapped) { long(it) }
     int(aim.tappedHiddenTicks)
+    optional(aim.watched) { long(it) }
     optional(aim.tappedAt) { point(it) }
 }
 
@@ -361,6 +364,7 @@ private fun SaveReader.aim(aim: Aim) {
     aim.settledGun = optional { long() }
     aim.tapped = optional { long() }
     aim.tappedHiddenTicks = int()
+    aim.watched = optional { long() }
     aim.tappedAt = optional { point() }
 }
 

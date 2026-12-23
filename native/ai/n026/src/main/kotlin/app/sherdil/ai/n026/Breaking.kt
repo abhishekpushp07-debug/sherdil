@@ -6,6 +6,7 @@ import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.fight.takeGun
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.Walk
+import app.sherdil.ai.minds.face
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.squads.Squads
@@ -128,18 +129,32 @@ private fun standDown(world: World, foe: Foe, pose: Pose) {
 }
 
 /** He lays down his own gun as he left it. Null when he had none. */
-private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it, raised = foe.raised) }
+private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { own ->
+    // Some guns never fall into other hands. Then he leaves the one of his kind, with the rounds he had, as far as they fit.
+    val kind = foe.kind.drops
+    val gun = if (own.weapon == kind) own else world.newGun(kind, rounds = minOf(own.rounds, kind.magazine))
+    world.addItem(gun.weapon.id, foe.pos, gun = gun, raised = foe.raised)
+}
 
 /** One tick towards a way out. False when he cannot get there. */
-private fun run(world: World, foe: Foe, to: Vec2) = followPath(world, foe, footing(world, to), foe.kind.speed) != Walk.STUCK
+private fun run(world: World, foe: Foe, to: Vec2) = followPath(world, foe, footing(world, to, from = foe.pos), foe.kind.speed) != Walk.STUCK
 
-/** Where to stand to be there. A door lies in its wall or on the edge, too near for a body, so it takes the first free place around it. */
-internal fun footing(world: World, goal: Vec2): Vec2 {
+/**
+ * Where a man who comes from here can stand to be there. A body may not fit at the very place, on the edge or in a narrow opening, so
+ * he takes the free place around it that is nearest to him. The place must lie in an opening or in front of a wall: nobody ever
+ * reaches one inside a wall or exactly on its face.
+ */
+internal fun footing(world: World, goal: Vec2, from: Vec2): Vec2 {
     val grid = gridOf(world)
     val near = inside(world, goal)
-    val around = (1..4).asSequence().flatMap { ring -> (0 until 8).map { near + forward(it * PI / 4) * (ring / 4.0) } }
-    return (sequenceOf(near) + around).find { grid.clear(it, it) && isThere(world, it, goal) } ?: near
+    fun fits(at: Vec2) = grid.clear(at, at) && isThere(world, at, goal)
+    if (fits(near)) return near
+    val around = AROUND.flatMap { metres -> (0 until 8).map { near + forward(it * PI / 4) * metres } }
+    return around.sortedBy { distance(from, it) }.find(::fits) ?: near
 }
+
+/** Rings around a place, all of them near enough to be there. */
+private val AROUND = listOf(0.25, 0.5, 0.75, 0.95)
 
 private fun inside(world: World, at: Vec2) = Vec2(at.x.coerceIn(EDGE, world.size.w - EDGE), at.y.coerceIn(EDGE, world.size.h - EDGE))
 
@@ -189,7 +204,10 @@ internal fun Morale.runAway(world: World) {
             giveUp(world, foe)
             continue
         }
-        if (flight.waits(world.tick)) continue
+        if (flight.waits(world.tick)) {
+            turnToDanger(world, foe)
+            continue
+        }
         if (run(world, foe, flight.to)) {
             foe.posture = Posture.OPEN
             // Only a man who could walk there is out, not one who stands on the wrong side of a wall.
@@ -200,6 +218,12 @@ internal fun Morale.runAway(world: World) {
             flight.turnBack(world.tick)
         }
     }
+}
+
+/** With no way out he looks where he believes the soldier is, so he can see him and give up. */
+private fun turnToDanger(world: World, foe: Foe) {
+    val danger = Senses.of(world)[foe].clue ?: return
+    if (danger != foe.pos) face(world, foe, headingOf(danger - foe.pos))
 }
 
 private fun Morale.escape(world: World, foe: Foe) {

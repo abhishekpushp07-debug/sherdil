@@ -84,7 +84,7 @@ class EntryRun {
     }
 
     /** Walls and huts stand anywhere except in the lane and between it and the bait. */
-    private fun map(seed: Long): Scenario {
+    fun map(seed: Long): Scenario {
         val rng = Rng(seed)
         fun fence(x: Double, y: Double, w: Double, h: Double) = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(x, y, w, h))
         val fences = with(lane) { listOf(fence(x, y, w, 0.5), fence(x, y + h, w, 0.5), fence(x, y, 0.5, h), fence(x + w, y, 0.5, h)) }

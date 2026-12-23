@@ -47,7 +47,7 @@ private val COVER_CUT: Cut = { _, _ -> { p ->
     d.x * out to d.z * out
 } }
 
-val HELMET_PIECE = Piece("helmet", Surface.CAMOUFLAGE, 0.005, 1000, Vec3(-0.15, 1.55, -0.16), Vec3(0.15, 1.80, 0.18), Follows.HEAD, ::coverColour, COVER_CUT, COVERED)
+val HELMET_PIECE = Piece("helmet", Surface.CAMOUFLAGE, 0.005, 800, Vec3(-0.15, 1.55, -0.16), Vec3(0.15, 1.80, 0.18), Follows.HEAD, ::coverColour, COVER_CUT, COVERED)
 
 /** Points round the shell at a height that may vary with depth, counted from the brow over his right side and back. */
 private fun round(steps: Int, height: (Double) -> Double) = (0..steps).map { i ->
@@ -68,9 +68,9 @@ fun MeshBuilder.helmetTrim() {
     val web = Trim(Surface.WEBBING, Follows.HEAD, colour(0x4b4837))
     val metal = Trim(Surface.METAL, Follows.HEAD, colour(0x2b2b2a))
 
-    val (edge, away) = SHELL.drape(round(64) { rim(it) + 0.002 }, 0.0)
-    cord(rubber, edge, away, 0.0042, 8)
-    val (band, out) = SHELL.drape(round(64) { rim(it) + 0.040 }, 0.0012)
+    val (edge, away) = SHELL.drape(round(40) { rim(it) + 0.002 }, 0.0)
+    cord(rubber, edge, away, 0.0042, 5)
+    val (band, out) = SHELL.drape(round(40) { rim(it) + 0.040 }, 0.0012)
     strap(web, band, out, 0.021, 0.0022)
 
     // Where night glasses would hang.
@@ -92,14 +92,14 @@ fun MeshBuilder.helmetTrim() {
 private fun MeshBuilder.chinStrap(web: Trim) {
     val half = listOf(Vec3(0.0, 1.5115, -0.100), Vec3(0.024, 1.520, -0.090), Vec3(0.050, 1.545, -0.060), Vec3(0.070, 1.580, -0.036))
     val anchor = Vec3(0.104, 1.632, -0.026)
-    val cheek = through(half, 6)
+    val cheek = through(half, 4)
     val (laid, away) = GAITER_FIELD.drape(cheek, 0.0008)
     fun side(mirror: Boolean) = (laid + anchor).zip(away + Vec3.RIGHT).map { (a, b) -> if (mirror) a.mirrored() to b.mirrored() else a to b }
     val whole = side(true).reversed() + side(false).drop(1)
     strap(web, whole.map { it.first }, whole.map { it.second }, 0.018, 0.0024)
 
     for (mirror in listOf(false, true)) {
-        val (path, out) = GAITER_FIELD.drape(through(listOf(Vec3(0.060, 1.562, -0.048), Vec3(0.074, 1.566, -0.012), Vec3(0.076, 1.578, 0.022)), 5), 0.0016)
+        val (path, out) = GAITER_FIELD.drape(through(listOf(Vec3(0.060, 1.562, -0.048), Vec3(0.074, 1.566, -0.012), Vec3(0.076, 1.578, 0.022)), 3), 0.0016)
         val line = (path + Vec3(0.100, 1.622, 0.050)).zip(out + Vec3.RIGHT).map { (a, b) -> if (mirror) a.mirrored() to b.mirrored() else a to b }
         strap(web, line.map { it.first }, line.map { it.second }, 0.015, 0.0022)
     }
