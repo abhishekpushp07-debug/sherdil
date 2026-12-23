@@ -10,6 +10,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/** The same eye and forward vector used to render the terrain behind each flash. */
+internal interface ShotLens {
+    val eyeX: Double
+    val eyeY: Double
+    val eyeZ: Double
+    val forwardX: Double
+    val forwardY: Double
+    val forwardZ: Double
+}
+
 /** Metres, packed tint and UV. All endpoints enter the same depth test as the terrain and patrol. */
 internal class ShotMesh {
     companion object {
@@ -19,14 +29,14 @@ internal class ShotMesh {
     }
 
     private lateinit var out: ByteBuffer
-    private lateinit var lens: ChaseCamera
+    private lateinit var lens: ShotLens
     private var rightX = 0.0
     private var rightZ = 0.0
     private var upX = 0.0
     private var upY = 0.0
     private var upZ = 0.0
 
-    fun write(effects: List<NightBurst>, camera: ChaseCamera, buffer: ByteBuffer, view: NightView? = null,
+    fun write(effects: List<NightBurst>, camera: ShotLens, buffer: ByteBuffer, view: NightView? = null,
               cases: SpentCases? = null): Int {
         out = buffer
         out.clear()

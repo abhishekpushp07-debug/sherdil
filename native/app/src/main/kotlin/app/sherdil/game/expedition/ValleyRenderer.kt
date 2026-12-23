@@ -85,9 +85,11 @@ internal class ValleyRenderer(data: ValleyData) {
                 patrol = Patrol(data.mission, scene)
                 if (data.operation == 0) {
                     patrol!!.update(data.mission.start.session.world)
-                    shots = ShotLayer(engine, scene, data.mission.shots, ::entity, releases::addFirst)
                 } else {
                     route = RouteLayer(engine, scene, instance, ::entity, releases::addFirst)
+                }
+                if (data.operation == 0 || data.operation == 4) {
+                    shots = ShotLayer(engine, scene, data.mission.shots, ::entity, releases::addFirst)
                 }
             } else {
                 // The survey never samples the moving night shadow.
@@ -245,6 +247,7 @@ internal class ValleyRenderer(data: ValleyData) {
         private val weapons = data.weapons.mapValues { Uniform(it.value) }
         private val equipped = ArrayList<Weapon>()
         private val start = data.start
+        val bursts get() = start.session.bursts
         private val draws = ArrayList<Int>()
         private val seated = FloatArray(16)
         private lateinit var playerCloth: MaterialInstance
@@ -496,9 +499,11 @@ internal class ValleyRenderer(data: ValleyData) {
         landscape.setParameter("boots", hero.x.toFloat(), hero.y.toFloat())
         landscape.setParameter("flare", run.ticks / 30f, 0f, 0f, 0f)
         checkNotNull(route).update(run)
-        checkNotNull(patrol).update(world)
+        val bodies = checkNotNull(patrol)
+        bodies.update(world)
         if (!renderer.beginFrame(chain, frameTime)) return false
         try {
+            shots?.update(bodies.bursts, lens)
             renderer.render(view)
         } finally {
             renderer.endFrame()

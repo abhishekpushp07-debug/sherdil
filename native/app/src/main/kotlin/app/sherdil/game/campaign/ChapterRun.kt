@@ -1,5 +1,6 @@
 package app.sherdil.game.campaign
 
+import app.sherdil.game.night.ShotLens
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tan
@@ -57,7 +58,7 @@ internal class ChapterRun(val operation: Int, private val onWin: (ChapterRun) ->
 
 /** One perspective projection for the Filament lens and its inverse touch rays.
  * The walkable strip is level. The two flanks rise outside the playable corridor. */
-internal class RouteLens {
+internal class RouteLens : ShotLens {
     private var cx = 0.0
     private var cy = 0.0
     private var focal = 1.0
@@ -69,8 +70,12 @@ internal class RouteLens {
     private val c = cos(pitch)
     private val s = sin(pitch)
     val fov = 60.0
-    val eyeX get() = 80.0 + east
-    val eyeZ get() = 430.0 - north + behind
+    override val forwardX get() = .0
+    override val forwardY get() = -s
+    override val forwardZ get() = -c
+    override val eyeY get() = eyeHeight
+    override val eyeX get() = 80.0 + east
+    override val eyeZ get() = 430.0 - north + behind
     val focusZ get() = eyeZ - eyeHeight / tan(pitch)
 
     fun follow(x: Double, y: Double) {

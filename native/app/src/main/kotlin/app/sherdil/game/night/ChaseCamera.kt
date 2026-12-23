@@ -16,17 +16,17 @@ internal data class ScreenPoint(val x: Float, val y: Float, val depth: Double)
 /** One camera basis for the 3D lens, projected objectives and the touch surface.
  * East is +x and south is +z. North is zero degrees, turning clockwise.
  */
-internal class ChaseCamera {
+internal class ChaseCamera : ShotLens {
     var revision = 0L
         private set
     var yawDegrees = 328.0
         private set
     private var pitchDegrees = -180.0 / 19.0
-    var eyeX = 0.0
+    override var eyeX = 0.0
         private set
-    var eyeY = 0.0
+    override var eyeY = 0.0
         private set
-    var eyeZ = 0.0
+    override var eyeZ = 0.0
         private set
     private var foot = Vec2(0.0, 0.0)
     private var altitude = 0.0
@@ -48,9 +48,9 @@ internal class ChaseCamera {
     val assistance = AssistedYaw()
     var fov = 46.0
         private set
-    val forwardX get() = sinYaw * cosPitch
-    val forwardY get() = sinPitch
-    val forwardZ get() = -cosYaw * cosPitch
+    override val forwardX get() = sinYaw * cosPitch
+    override val forwardY get() = sinPitch
+    override val forwardZ get() = -cosYaw * cosPitch
 
     fun resize(width: Int, height: Int) {
         require(width > 0 && height > 0)

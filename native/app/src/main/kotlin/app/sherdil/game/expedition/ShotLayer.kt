@@ -2,7 +2,10 @@ package app.sherdil.game.expedition
 
 import android.os.Handler
 import android.os.Looper
+import app.sherdil.firstnight.NightView
 import app.sherdil.game.night.ChaseCamera
+import app.sherdil.game.night.NightBursts
+import app.sherdil.game.night.ShotLens
 import app.sherdil.game.night.NightSession
 import app.sherdil.game.night.ShotMesh
 import app.sherdil.rules.Status
@@ -76,12 +79,16 @@ internal class ShotLayer(
     }
 
     fun update(session: NightSession, camera: ChaseCamera) {
-        val effects = session.bursts.effects
-        val cases = session.bursts.cases
-        if (session.world.status != Status.PLAYING ||
-            (effects.isEmpty() && cases.size == 0 && session.view.flareTicks == 0)) return show(false)
+        if (session.world.status != Status.PLAYING) return show(false)
+        update(session.bursts, camera, session.view)
+    }
+
+    fun update(bursts: NightBursts, camera: ShotLens, view: NightView? = null) {
+        val effects = bursts.effects
+        val cases = bursts.cases
+        if (effects.isEmpty() && cases.size == 0 && (view == null || view.flareTicks == 0)) return show(false)
         val upload = uploads.firstOrNull { !it.busy } ?: return show(false)
-        val quads = mesh.write(effects, camera, upload.bytes, session.view, cases)
+        val quads = mesh.write(effects, camera, upload.bytes, view, cases)
         if (quads == 0) return show(false)
         upload.busy = true
         vertices.setBufferAt(engine, 0, upload.bytes, 0, upload.bytes.remaining(), handler, upload)
