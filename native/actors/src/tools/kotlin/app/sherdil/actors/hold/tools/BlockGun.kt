@@ -1,0 +1,48 @@
+package app.sherdil.actors.hold.tools
+
+import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.rig.Frame
+import app.sherdil.actors.rig.Quat
+import app.sherdil.actors.rig.Surface
+import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.tools.Item
+import app.sherdil.actors.rig.tools.at
+import app.sherdil.actors.rig.tools.block
+import app.sherdil.actors.rig.tools.colour
+import app.sherdil.rules.Weapon
+
+private val STEEL = colour(0x3A3D40)
+private val WOOD = colour(0x6B4A2E)
+private val MARK = colour(0xE0B020)
+
+/** TEMPORARY. Blocks laid between the sockets, only to judge a hold until the real weapon meshes exist. */
+fun blockGun(weapon: Weapon, gun: Frame): List<Item> {
+    val sockets = SOCKETS.getValue(weapon)
+    val bore = sockets.muzzle.y
+    val support = sockets.support!!.at
+    val pistol = weapon == Weapon.PISTOL
+    fun on(ahead: Double, up: Double) = Vec3(0.0, up, -ahead)
+    fun bar(from: Vec3, to: Vec3, w: Double, h: Double, colour: Vec3 = STEEL): Item {
+        val turn = Quat.aligning(Vec3.FORWARD, Vec3.UP, to - from, Vec3.UP)
+        val surface = if (colour == WOOD) Surface.WOOD else Surface.METAL
+        return block(Vec3.ZERO, Vec3(w, h, (to - from).length), colour, surface).at(gun * Frame((from + to) * 0.5, turn))
+    }
+    return buildList {
+        add(block(Vec3.ZERO, Vec3(0.028, 0.10, 0.04), WOOD, Surface.WOOD).at(gun * sockets.grip))
+        if (pistol) add(bar(on(-0.05, bore), sockets.muzzle, 0.028, 0.032))
+        else {
+            add(bar(on(-0.05, bore - 0.01), on(0.18, bore - 0.01), 0.04, 0.06))
+            add(bar(on(0.18, support.y), on(-support.z + 0.09, support.y), 0.042, 0.045, WOOD))
+            add(bar(on(0.18, bore), sockets.muzzle, 0.018, 0.018))
+            sockets.feed?.takeIf { weapon != Weapon.SHOTGUN && weapon != Weapon.ROCKET }?.let { add(bar(it, it + Vec3(0.0, -0.16, -0.03), 0.026, 0.06)) }
+        }
+        sockets.butt?.let {
+            add(bar(on(-0.05, bore - 0.015), it + Vec3(0.0, 0.0, -0.02), 0.035, 0.05, WOOD))
+            add(block(it + Vec3(0.0, 0.0, -0.01), Vec3(0.042, 0.125, 0.02), STEEL).at(gun))
+        }
+        for (end in sockets.sight!!.run { listOf(rear, front) }) {
+            add(block(Vec3(end.x, (bore + end.y) / 2, end.z), Vec3(0.006, end.y - bore, 0.006), STEEL).at(gun))
+            add(block(end, Vec3(0.010, 0.010, 0.010), MARK).at(gun))
+        }
+    }
+}

@@ -45,7 +45,12 @@ class Digest {
  * Two worlds with the same fingerprint play on in the same way. A new field in the world belongs here too. Controls and
  * events are left out, because the next step replaces them. Terrain is known by the scenario's id.
  */
-fun World.fingerprint(): String {
+fun World.fingerprint(): String = print(parts.entries)
+
+/** The authored world alone. A phase may already have made its own empty part before the first tick, and that changes nothing. */
+internal fun World.startFingerprint(): String = print(emptyList())
+
+private fun World.print(parts: Collection<Map.Entry<String, Part>>): String {
     val digest = Digest()
     with(digest) {
         add(scenarioId.orEmpty())
@@ -70,7 +75,7 @@ fun World.fingerprint(): String {
         addAll(civilians) { it.digest(this) }
         addAll(items) { it.digest(this) }
         addAll(cover) { it.digest(this) }
-        addAll(parts.entries) { (name, part) ->
+        addAll(parts) { (name, part) ->
             add(name)
             part.digest(this)
         }
