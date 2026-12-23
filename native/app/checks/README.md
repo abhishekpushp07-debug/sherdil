@@ -139,3 +139,91 @@ For each opening frame the table gives mean 8-bit luma in a 16 × 16 window. The
 These are static host samples. They do not measure handset contrast, actual Fold UI clearance, temporal stability or the viewer's judgement.
 
 The later `2d4ecf873` trimmed debug APK passed the offline package audit and signature check. The terrain asset audit found 102 batches and 275,772 triangles in the full first-night scene, plus 13 separate body and equipment meshes. The first emulator launch timed out before the process attached while Android System UI was unresponsive. A retry on API 26 x86_64 reached the title and entered Pehli Raat at 960 × 540. The same process submitted three frames. The frame shows the patrol's boots above the trail, broken snow deposits at the verge and readable calibre text. Startup still dropped frames on the software renderer. This is launch and appearance evidence only.
+
+### Dusk light, outpost and approach at 6c9dd632d
+
+The trimmed debug APK was 20,156,372 bytes and its SHA-256 was
+`285cfa00b55722c3a4893fffb0537f8a2d1205f3e73251c3fefcd346ab0f175e`.
+Signature, offline package and packed asset checks passed. The mission held 102 landscape
+batches with 274,238 triangles before culling, plus 13 patrol meshes. The static posts
+accounted for 28,106 triangles against the local 30,000 limit. The survey scene binary
+retained its previous SHA-256 beginning with `0018f53948b36c96`.
+
+Run from `native/` with the host setup described above. Generate fresh traces when
+switching from older builds. Each frame now includes a 128 × 112 single-channel
+silhouette before the joint records. The mask follows the pose and the rifle. The
+terrain samples the same light plane at each snow elevation. Raised positions disable
+this ground projection. It covers the player only.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*NightVistaTest' --tests '*NightApproachTest' --tests '*PatrolShadowTest' --tests '*SurfaceTextureTest' --tests '*ChaseCameraTest' --tests '*BootGroundTest'
+./gradlew --offline :terrain:test --tests '*RidgeSectorsTest' --tests '*KashmirRidgesTest' --tests '*NightLandscapeTest' --tests '*NightGrassTest' --tests '*NightPostsTest' --tests '*NightRoofTest' --tests '*NightFacadeTest' --tests '*NightContactsTest'
+for width in 1280 864; do
+  python3 -B app/checks/night_replay.py "$apk" "app/build/reports/vista-$width.bin" /tmp/dusk-views --vista "$width"
+done
+python3 -B app/checks/night_contrast.py /tmp/dusk-views
+python3 -B app/checks/night_lanterns.py "$apk" /tmp/dusk-lights
+python3 -B app/checks/night_post.py "$apk" /tmp/dusk-post
+python3 -B app/checks/chowki_orbit.py "$apk" /tmp/dusk-orbit --mission --size 640x360
+```
+
+The landscape opening now faces 335°. At 1280 × 720 the summit projects 87.5 pixels
+below the top, left of the health display. Narrower screens retain 328°. The extra
+vertical clearance eases out before the first cover. In the following host crops, the
+sky, lit crest, shaded slope and track all retained separate values. Each mean covers
+16 × 16 pixels at the coordinates in `night_contrast.py`. Luma weights are 0.2126,
+0.7152 and 0.0722 on 8-bit colour channels.
+
+| View | Sky | Sunlit snow | Shaded rock | Wheel mark | Snow beside track |
+|---|---:|---:|---:|---:|---:|
+| 1280 × 720 | 89.1 | 191.1 | 76.2 | 110.8 | 154.9 |
+| 864 × 720 | 89.4 | 195.6 | 78.1 | 112.1 | 158.9 |
+
+The west-facing ridges now use the same dusk direction as the tree and building
+shadows. A local height term softens the far valley floor. Sunlit rock shelves keep
+an amber edge above the cool face. There is still a single light time and a static
+sky. Moonlight, changing exposure and a representative device check remain open.
+
+The post views measure the pixels that change when the specified structure is drawn
+into the same depth buffer. The luma range is the 10th to 90th percentile of those
+pixels alone. These host frames have no HUD, actors or simulated interaction.
+
+| Camera | Visible pixels | Smallest margin in px | Luma range |
+|---|---:|---:|---:|
+| Signal hut above approach, foreground wall | 47,655 | 90 | 37.8–137.6 |
+| Close trench wall | 129,269 | 97 | 34.9–115.4 |
+| Signal hut | 108,791 | 71 | 60.0–131.9 |
+| Armoury | 233,607 | 81 | 51.0–150.0 |
+
+The armoury has a steep corrugated roof with four patches of wind-packed snow.
+The signal hut retains its walkable deck, mast and stair landing. Ground-level views
+show diagonal timber braces over pale infill on the armoury and stained horizontal
+timbers above the signal hut plinth. Snow rests on the last sandbag course and post
+ends. The entrances remain clear with the armoury door removed.
+
+In the lantern probe the armoury and signal window panes had median red values of
+255 and 255. The corresponding sash values were 28 and 25. Both shutter gaps stayed
+dark at 22 and 26. The light pool ahead of each sill gained 105.8 and 106.4 red levels
+relative to the unlit flank after subtracting ambient colour. Direct views of the
+glass still saturate the red channel. Further work includes indirect window light,
+less uniform soil beyond the post and readable detail during motion.
+
+The survey and mission orbit checks each matched the full draw at eight headings
+and closed at 360°. The mission uses 12 samplers. The foliage masks share RGB, grain
+and relief share RG, and the shadow has a single level. The estimated texture payload
+is 16,179,864 bytes before driver alignment, character palettes or render targets.
+The following are submissions from the host replay of the mission geometry.
+
+| Bearing | Draws | Triangles |
+|---|---:|---:|
+| 335° | 58 | 157,076 |
+| 20° | 42 | 155,794 |
+| 65° | 28 | 138,272 |
+| 110° | 24 | 137,658 |
+| 155° | 23 | 136,820 |
+| 200° | 24 | 137,436 |
+| 245° | 21 | 135,722 |
+| 290° | 38 | 147,378 |
+
+The measurements above are software checks. Physical frame pacing, temperature,
+input, owner judgement and quality ratings remain pending.

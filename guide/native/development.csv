@@ -39,24 +39,32 @@ N015.14,partial,96a177cb0,Seeded scree placement tests and tread exclusion pass,
 N015.15,checked,6787a0bdc,TrailTravelTest crosses a rendered chip and checks the boulder stops movement and low sight and bullet rays until removed,Confirm other blocking rock variants at integration
 N015.16,partial,96a177cb0,Embedded rocks and directionally projected contact shadows pass host checks,Inspect low views behind blocking rocks
 N015.17,partial,993c1f742,Retention responds to elevation light and local slope,Check sheltered ledges against movement zones
-N015.18,partial,698d4f3c3,The trail mixes two scans of boot marks and snow with interrupted wheel grooves and contact shade on the angled approach,Inspect the crust from both light directions on the candidate
+N015.18,partial,6c9dd632d,Approach mixes exposed damp grit and snow spills with two interrupted wheel marks. Measured tread and bank luma in night_contrast.py,Review repeated tracks on the full route in motion on hardware
 N015.19,partial,3985af125,CrustTest verifies nine broken deposits have buried open edges and leave the tread clear with a single static batch,Inspect the lip in a desaturated Android capture at play distance
 N015.23,partial,da7e7c0f5,Filament generates mip chains on launch with near-field bias on oblique gravel and grass,Compare precomputed mip costs and check distant shimmer on device
 N015.24,partial,6ec4e9621,Eight sectors per range preserve all faces and cull at least one third of ridge vertices at eight tested headings,Measure live GPU cost before deciding on lower detail
 N015.25,partial,6ec4e9621,Rendered ridge geometry is isolated from the sampled walking surface,Verify future sight and collision queries
-N015.26,partial,8459220bd,NightVistaTest and host frames at 1280 and 864 by 720 show separate summit and shadow and trail samples in app/checks/README.md,Recheck peak headroom and readability under the Android HUD on the final handset
-N015.27,partial,da7e7c0f5,Host draws triangles and texture payload for eight headings in native/app/checks/README.md with 181 degrees busiest,Collect native driver trace and resident bytes during final profiling
+N015.26,partial,6c9dd632d,Both 720-high opening cameras pass night_contrast.py and ChaseCameraTest places the wide crest below the status bar,Recheck peak and trail under the live HUD on a physical phone
+N015.27,partial,6c9dd632d,Mission orbit compared full and culled draws at eight bearings. Peak was 157076 triangles and 58 draws with a 16179864 byte estimated landscape texture payload,Collect actual GPU residency and frame times on hardware
 N015.29,partial,da7e7c0f5,Wide and square host orbits of the upper trail passed pixel parity with culling off and on,Post model and second mission route still required
 N016.01,partial,96a177cb0,Repeatable authored grove leaves the post yard and west view open,Overlay both final movement paths
 N016.02,checked,96a177cb0,Test checks every trunk across a steep plane for burial and outward faces,Inspect actual phone presentation
 N016.03,partial,96a177cb0,Bent branch fans layered along trunks with tapered crowns,Inspect side silhouettes at final screen size
 N016.04,partial,96a177cb0,Three cedar growth profiles with independent site seeds,Produce a scale matched silhouette overlay
 N016.05,partial,96a177cb0,Bough atlas regenerated and UV coverage tests passed for all cards,Confirm alpha cutoff on mobile graphics drivers
+N016.06,partial,6c9dd632d,Shared clamp texture packs the three foliage masks in RGB. SurfaceTextureTest verifies all channels and the APK audit checks the merged sampler,Confirm the final bark and foliage material set for each variant
 N016.08,partial,96a177cb0,Central and west sight exclusions are tested,Replay the two mission movement tapes after integration
 N016.10,partial,96a177cb0,All root sides intersect the steep test fixture,Both directions still need near-ground review
-N016.13,partial,02c9cbd99,Tread clearance verified across the 4608 meadow cards and upper trail tufts,Review the route at crouch height
+N016.13,partial,6c9dd632d,NightGrassTest checks the slope and both track edges. The winter sedge masks use continuous blades and buried roots,Check all paths from the moving crouch camera
 N016.23,partial,96a177cb0,Meadow tests bound card count and verify atlas ranges,Profile densest grass together with water spray
-N016.24,partial,96a177cb0,Distant firs are batched on the foothills at reduced geometry cost,Verify apparent size changes along the return
+N016.24,partial,6c9dd632d,NightLandscapeTest places the lower forest islands on the actual apron grid and clears the drainage cut. Eight forest batches remain,Verify apparent size and alpha edges along the return
+N017.01,partial,6c9dd632d,RidgeSectorsTest and PatrolShadowTest verify the shared solar vector against the packed ridges and animated pose. Buildings and trees project in the same direction,Compare all caster bearings in an integrated physical capture
+N017.04,partial,6c9dd632d,night_contrast.py measured 191.1 versus 76.2 luma on the wide lit and shaded faces and 195.6 versus 78.1 on the narrow view with visible variation,Review highlight retention on the target display
+N017.05,partial,6c9dd632d,The sill uses grain across the entrance and upright door boards use lengthwise grain. NightPostsTest verifies closed joints and worn edges in both buildings,Inspect all wood junctions from inside and outside in motion
+N017.06,partial,6c9dd632d,Host close views show darkened stone footings and differently shaded metal bands on timber posts and lantern guards,Review glint stability and abrasion at both exposure extremes
+N017.10,partial,6c9dd632d,Valley height modulates distance haze below the ridge. Host approach frames separate the nearer roof from the far tree bands,Check all bearings and the transition into night on hardware
+N017.12,partial,6c9dd632d,night_lanterns.py measured 105.8 and 106.4 levels of local red lift around the two entrances. NightPostsTest verifies both hood profiles,Check opposite wall exposure on device
+N017.13,partial,6c9dd632d,NightPostsTest verifies recessed glass behind the shutters. Host pane and sash red samples were 255 and 28 at armoury and 255 and 25 at signal hut,Review saturated glass and spill on adjacent timber during exposure changes
 N028.01,partial,27fe466e4,BootGroundTest places four heel and toe sockets within 35 mm on 146 idle poses and checks moving clearance,Inspect planted feet throughout turns on the final device
 N028.05,partial,f1c4c435c,PackWeaponsTest verifies independent grip-space exports and rigid joint weights for all 11 firearms,The blade and weapon-specific silhouette and length review remain
 N028.08,partial,bffd29e0e,NightPostsTest covers loaded sandbag seams and rock and berm material IDs and each authored blocker and north entrance,Review all 15 kinds beyond the current mission
@@ -82,3 +90,5 @@ N032.04,checked,8b8f71f96,FieldReadoutTest confirms steady at six of twenty and 
 N032.05,partial,e876f55ba,NightSessionTest confirms ducking then timed peeking and the overlay reads the resolved guard,Provide all stance icons and prone and roll transitions
 N032.10,partial,39d9ecf64,The first Android mission shows the armoury objective and 49 m opening distance,Review all five target changes including collection and roof placement
 N033.03,partial,d86eb65dd,AmmoPanelTest clears the stick and cover and soldier in ten widths from 720 to 1728,Test every action centre empty gap and gesture cancel in the actual view
+N040.02,partial,6c9dd632d,night_post.py captured the signal mast and roof above the first defence while preserving the landing and roof clearance in NightRoofTest,Confirm the unmarked uphill route from play distance on device
+N040.05,partial,6c9dd632d,Three sandbag sections have broken frost on the top row and timber buttresses inside their existing footprints. Walking-height host camera shows the gap,Verify entrance recognition and the final trench drop during play
