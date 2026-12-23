@@ -184,6 +184,41 @@ class RollTest {
     }
 
     @Test
+    fun `Roll · nothing else happens to his body meanwhile`() {
+        for (heading in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            val world = world()
+            assertFalse(startRoll(world, heading), "$heading")
+            assertEquals(emptyList(), world.events)
+            assertEquals(Player.STAMINA to null, world.soldier.stamina to world.soldier.action)
+        }
+        for (stamina in listOf(100.0, 10.0)) {
+            val climbing = world().also { it.soldier.action = Action.Climb(10); it.soldier.stamina = stamina }
+            assertFalse(startRoll(climbing, 0.0))
+            assertEquals(Action.Climb(10), climbing.soldier.action)
+            assertEquals(emptyList(), climbing.events, "A climb is no moment to call him tired")
+        }
+
+        val changing = world().play(Input(stance = Stance.PRONE), ticks = 10)
+        val seen = (0 until 15).flatMap { tick ->
+            changing.play(Input(mx = 1.0, roll = tick == 0, stance = Stance.PRONE))
+            if (tick < 14) assertNull(changing.soldier.change, "Tick $tick")
+            changing.events.toList()
+        }
+        assertTrue(seen.none { it is Event.StanceChanged }, "$seen")
+    }
+
+    @Test
+    fun `Roll · he gets up as he stood before`() {
+        fun after(world: World) = world.play(Input(roll = true)).play(Input(), ticks = 40).soldier.stance
+        for ((stance, then) in listOf(Stance.STAND to Stance.STAND, Stance.CROUCH to Stance.CROUCH, Stance.PRONE to Stance.STAND)) {
+            assertEquals(then, after(world().also { it.soldier.stance = stance }), "$stance")
+            assertEquals(then, after(world().play(Input(stance = stance), ticks = 2)), "On his way to $stance")
+            val wall = CoverKind.SANDBAG_WALL to Shape.Box(28.0, 29.0, 4.0, 0.4)
+            assertEquals(then, after(world(wall).also { it.soldier.stance = stance }.play(Input(aad = true))), "$stance, then in cover")
+        }
+    }
+
+    @Test
     fun `Roll · costs 35 stamina and recovers`() {
         val roll = Input(mx = 1.0, roll = true)
         val world = world(foe = Vec2(40.0, 25.0))

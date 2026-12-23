@@ -278,7 +278,7 @@ class ReplayTest {
         val actions = listOf(
             Action.Swap(Slot.SIDE, 5), Action.Swap(Slot.KHUKRI, 5), Action.Swap(Slot.SIDE, 6),
             Action.Reload(8, ReloadStage.START, 5), Action.Reload(9, ReloadStage.START, 5), Action.Reload(8, ReloadStage.END, 5), Action.Reload(8, ReloadStage.START, 6),
-            Action.Roll(1.0, 5), Action.Roll(2.0, 5), Action.Roll(1.0, 6), Action.Climb(5), Action.Climb(6),
+            Action.Roll(1.0, 5), Action.Roll(2.0, 5), Action.Roll(1.0, 6), Action.Roll(1.0, 5, Stance.CROUCH), Action.Climb(5), Action.Climb(6),
             Action.Recover(5), Action.Recover(6),
         )
         // One plain example of each kind, and one more for each of its fields.

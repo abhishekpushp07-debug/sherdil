@@ -7,19 +7,23 @@ val ROLL_TICKS = ceil(Player.ROLL_SECONDS * TICKS_PER_SECOND).toInt()
 /** After a roll he can neither fire nor roll again for this long. */
 val RECOVER_TICKS = ceil(0.3 * TICKS_PER_SECOND).toInt()
 
-/** Starts a roll that way, or refuses, spends nothing and answers false. It drops a swap or a reload, but not a belt past its middle. */
+/**
+ * Starts a roll that way, or refuses, spends nothing and answers false. It drops a swap or a reload, but not a belt past its middle.
+ * Call it between ticks or before he moves. From then until the end of the tick it costs him one of his steps.
+ */
 fun startRoll(world: World, heading: Double): Boolean {
     val soldier = world.soldier
     val action = soldier.action
-    if (soldier.hp <= 0.0 || action is Action.Roll || action is Action.Recover || action is Action.Climb) return false
+    if (!heading.isFinite() || soldier.hp <= 0.0 || action is Action.Roll || action is Action.Recover || action is Action.Climb) return false
     if (!soldier.canRoll) {
         world.events += Event.Tired
         return false
     }
     if (action !is Action.Swap && !freeHands(world)) return false
     payForRoll(world)
+    val stood = soldier.shelter?.before ?: soldier.change?.to ?: soldier.stance
     soldier.shelter?.let { leaveCover(world, it) }
-    soldier.action = Action.Roll(heading, ROLL_TICKS)
+    soldier.action = Action.Roll(heading, ROLL_TICKS, then = if (stood == Stance.CROUCH) Stance.CROUCH else Stance.STAND)
     breakLocks(world)
     return true
 }
@@ -63,6 +67,6 @@ internal fun advanceRoll(world: World) {
     if (action.ticksLeft > 1) soldier.action = action.copy(ticksLeft = action.ticksLeft - 1)
     else {
         soldier.action = Action.Recover(RECOVER_TICKS)
-        soldier.change = StanceChange(Stance.STAND, CROUCH_TICKS)
+        if (action.then != soldier.stance) soldier.change = StanceChange(action.then, CROUCH_TICKS)
     }
 }

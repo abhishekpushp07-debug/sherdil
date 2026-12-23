@@ -78,7 +78,8 @@ sealed interface Action {
     /** The serial names the gun he is loading, so a reload never carries over to another one. */
     data class Reload(val gun: Long, val stage: ReloadStage, override val ticksLeft: Int) : Action
 
-    data class Roll(val heading: Double, override val ticksLeft: Int) : Action
+    /** He gets up into the last stance. */
+    data class Roll(val heading: Double, override val ticksLeft: Int, val then: Stance = Stance.STAND) : Action
 
     /** Getting up after a roll. He can walk, and nothing else. */
     data class Recover(override val ticksLeft: Int) : Action
@@ -215,7 +216,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
             when (it) {
                 is Action.Swap -> { add(0); add(it.to) }
                 is Action.Reload -> { add(1); add(it.gun); add(it.stage) }
-                is Action.Roll -> { add(2); add(it.heading) }
+                is Action.Roll -> { add(2); add(it.heading); add(it.then) }
                 is Action.Climb -> add(3)
                 is Action.Recover -> add(4)
             }
