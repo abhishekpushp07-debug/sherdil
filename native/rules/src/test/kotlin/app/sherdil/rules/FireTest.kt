@@ -147,6 +147,15 @@ class FireTest {
     }
 
     @Test
+    fun `Fire · goli roko stops all fire`() {
+        val world = lane()
+        assertEquals(emptyList(), world.shots(120) { Input(holdFire = true) })
+        assertTrue(world.soldier.ready, "He settles while he waits")
+        assertEquals(listOf(1), world.shots(1), "He fires on the tick of the release")
+        assertEquals(emptyList(), world.shots(120) { Input(holdFire = true) }, "Held in the middle of a burst")
+    }
+
+    @Test
     fun `Fire · bloom grows while firing and recovers after`() {
         val ak = gun(Weapon.AK, FireMode.AUTO)
         for (shot in 1..10) {
