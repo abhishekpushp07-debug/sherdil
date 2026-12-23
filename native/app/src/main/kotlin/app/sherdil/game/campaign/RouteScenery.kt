@@ -72,7 +72,10 @@ private fun sceneryShoulder(operation: Int, east: Double, north: Double): Boolea
     val trail = when (operation) {
         2 -> 1.6 * sin(north * .21)
         3 -> 2.8 * sin(north / 15.0)
-        else -> 4.2 * sin(north * .14)
+        else -> {
+            val t = ((abs(north - ROPE_NORTH) - 2.8) / 11.2).coerceIn(.0, 1.0)
+            4.2 * sin(north * .14) * t * t * (3 - 2 * t)
+        }
     }
     if (abs(east - trail) < if (operation == 4) 2.85 else 4.15) return false
     if (operation == 3 && abs(north - streamAt(east)) < 3.35) return false

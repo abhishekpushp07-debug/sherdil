@@ -49,7 +49,10 @@ class RouteSceneryTest {
                 val trail = when (operation) {
                     2 -> 1.6 * sin(north * .21)
                     3 -> 2.8 * sin(north / 15.0)
-                    else -> 4.2 * sin(north * .14)
+                    else -> {
+                        val t = ((abs(north - 60.5) - 2.8) / (14.0 - 2.8)).coerceIn(.0, 1.0)
+                        4.2 * sin(north * .14) * (3*t*t - 2*t*t*t)
+                    }
                 }
                 if (y < 2.2f) assertTrue("Scenery enters the road at $x, $north", abs(x - trail) > 1.45)
                 if (tag == 120) {

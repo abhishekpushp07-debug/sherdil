@@ -86,6 +86,11 @@ internal class Baaz : Chapter {
     val ropeHit get() = bridgeTick == ROPE_TICK
     val bridgeDown get() = bridgeTick >= ROPE_TICK
     val crossingInView get() = bridgeTick in 0..79
+    val footing: Double get() {
+        if (bridgeDown || abs(x) > BRIDGE_HALF_WIDTH) return .0
+        val approach = minOf(y - BRIDGE_SOUTH_BANK, BRIDGE_NORTH_BANK - y)
+        return .27 * (1.0 + approach / .78).coerceIn(.0, 1.0)
+    }
     private val onDeck get() = abs(x) <= BRIDGE_HALF_WIDTH && y in BRIDGE_SOUTH_BANK..BRIDGE_NORTH_BANK
     private val underSmoke get() = smokeAt?.distance(x, y)?.let { it < 10.0 } == true
     private val sheltered get() = underSmoke || stones.any { it.distance(x, y) < 3.8 } ||

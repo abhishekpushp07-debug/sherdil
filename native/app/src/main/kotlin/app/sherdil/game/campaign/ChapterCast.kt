@@ -77,6 +77,7 @@ internal class ChapterCast(val patrol: PatrolStart) {
         val travel = if (started) at - hero.pos else zero
         val steady = travel.length <= MAX_STRIDE
         hero.pos = at
+        hero.raised = (chapter as? Baaz)?.footing ?: .0
         hero.velocity = if (steady) travel * (1.0 / DT) else zero
         hero.stance = if (orders.low) Stance.CROUCH else Stance.STAND
         val onGun = chapter is Rasad && chapter.mounted && orders.act

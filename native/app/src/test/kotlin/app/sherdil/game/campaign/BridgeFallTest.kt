@@ -1,5 +1,7 @@
 package app.sherdil.game.campaign
 
+import java.nio.ByteOrder
+import kotlin.math.abs
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -55,6 +57,23 @@ class BridgeFallTest {
             val deck = bridgePiece(kind)
             assertEquals(BRIDGE_HALF_WIDTH.toFloat(), deck.bounds[3], .04f)
         }
+    }
+
+    @Test fun theScreeFollowsBothBanksWithoutCrowdingTheCrossing() {
+        val mesh = bridgePiece(BridgePiece.SCREE)
+        val vertices = mesh.vertices.duplicate().order(ByteOrder.nativeOrder())
+        val points = List(mesh.count) { index ->
+            val at = index * 20
+            Triple(vertices.getFloat(at), vertices.getFloat(at + 4), vertices.getFloat(at + 8))
+        }
+        assertTrue(points.all { (x, height, _) -> abs(x) in 1.8f..5.45f && height <= .34f })
+        assertTrue(points.any { it.second > .16f })
+        assertTrue(mesh.indexCount < 2000)
+        for (end in listOf(-1, 1)) for (bank in listOf(-1, 1)) {
+            assertTrue("Sparse scree at end $end bank $bank",
+                points.count { (x, _, z) -> x * end > 3.8f && z * bank > 1.6f } > 60)
+        }
+        assertArrayEquals(part(-1, BridgePiece.SCREE), part(145, BridgePiece.SCREE), 0f)
     }
 
     @Test fun theRendererReceivesRigidCachedMeshesAndFragmentsStayNearTheLamp() {

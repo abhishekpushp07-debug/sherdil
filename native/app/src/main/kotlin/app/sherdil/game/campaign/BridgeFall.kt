@@ -4,8 +4,9 @@ import app.sherdil.game.expedition.Batch
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
+import kotlin.random.Random
 
-internal enum class BridgePiece { BANKS, SOUTH_HALF, NORTH_HALF, CABLE, SOUTH_TAIL, NORTH_TAIL, LAMP, GLOW, GLASS }
+internal enum class BridgePiece { BANKS, SOUTH_HALF, NORTH_HALF, CABLE, SOUTH_TAIL, NORTH_TAIL, LAMP, GLOW, GLASS, SCREE }
 
 private const val HINGE_HEIGHT = .22
 private const val HALF_SPAN = (BRIDGE_NORTH_BANK - BRIDGE_SOUTH_BANK) / 2.0
@@ -19,6 +20,8 @@ private val band = Ink(0x373032)
 private val rope = Ink(0xb48b5f)
 private val brightGlass = Ink(0xffcd78)
 private val shardGlass = Ink(0xffdda5)
+private val lampKey = Ink(0xff9e42)
+private val wickLight = Ink(0xffefb8)
 
 private val bridgeMeshes by lazy {
     Array(BridgePiece.entries.size) { index ->
@@ -33,6 +36,7 @@ private val bridgeMeshes by lazy {
                 BridgePiece.LAMP -> lantern()
                 BridgePiece.GLOW -> glow()
                 BridgePiece.GLASS -> shard()
+                BridgePiece.SCREE -> scree()
             }
         }.batch()
     }
@@ -44,6 +48,7 @@ internal fun bridgePiece(kind: BridgePiece): Batch = bridgeMeshes[kind.ordinal]
 internal inline fun forEachBridgePart(age: Int, matrix: FloatArray, draw: (BridgePiece) -> Unit) {
     bridgeMatrix(matrix, .0, SPAN_CENTRE, .0)
     draw(BridgePiece.BANKS)
+    draw(BridgePiece.SCREE)
 
     bridgeMatrix(matrix, .0, BRIDGE_SOUTH_BANK, HINGE_HEIGHT, -fallAngle(age, 19, 79.0))
     draw(BridgePiece.SOUTH_HALF)
@@ -135,6 +140,51 @@ private fun PropMesh.banks() {
     }
 }
 
+private fun PropMesh.scree() {
+    val texture = Random(691)
+    val slate = Ink(0x666e70, 80)
+    val riverStone = Ink(0x827568, 80)
+    for (bank in listOf(-1.0, 1.0)) for (end in listOf(-1.0, 1.0)) {
+        // Leave the deck approach clear. Gather smaller stones among the
+        // chipped shoulders and continue them down the short ends of the cut.
+        for (i in 0..5) {
+            val x = end * (2.15 + .48 * i + texture.nextDouble(-.09, .09))
+            val z = bank * (HALF_SPAN + texture.nextDouble(.02, .28))
+            val width = (.17 + .038 * i) * texture.nextDouble(.8, 1.1)
+            val colour = (if (i % 2 == 0) slate else riverStone).shade(texture.nextDouble(.80, 1.14))
+            rockChip(x, -.13, z, width, texture.nextDouble(.18, .41), colour)
+        }
+        for (i in 0..3) {
+            val x = end * (5.02 + texture.nextDouble(-.07, .06))
+            val z = bank * (.32 + .45 * i + texture.nextDouble(-.12, .12))
+            val radius = texture.nextDouble(.16, .30)
+            val colour = (if (i % 3 == 0) stone else slate).shade(texture.nextDouble(.86, 1.22))
+            rockChip(x, texture.nextDouble(-.26, -.12), z, radius, texture.nextDouble(.24, .39), colour)
+        }
+    }
+}
+
+private fun PropMesh.rockChip(x: Double, base: Double, z: Double, radius: Double, height: Double, colour: Ink) {
+    val skirt = arrayOf(
+        Point(x - radius, base, z - .34 * radius),
+        Point(x + .42 * radius, base, z - .88 * radius),
+        Point(x + .92 * radius, base, z + .19 * radius),
+        Point(x - .33 * radius, base, z + .71 * radius),
+    )
+    val brow = arrayOf(
+        Point(x - .62 * radius, base + height * .52, z - .20 * radius),
+        Point(x + .26 * radius, base + height * .65, z - .54 * radius),
+        Point(x + .57 * radius, base + height * .71, z + .18 * radius),
+        Point(x - .19 * radius, base + height * .44, z + .55 * radius),
+    )
+    val crown = Point(x + .18 * radius, base + height, z - .14 * radius)
+    for (i in skirt.indices) {
+        val next = (i + 1) % skirt.size
+        quad(skirt[i], brow[i], brow[next], skirt[next], colour.shade(.76 + .054 * i))
+        triangle(brow[i], crown, brow[next], colour.shade(.92 + .052 * i))
+    }
+}
+
 private fun PropMesh.deck(direction: Double) {
     for (east in listOf(-.99, .99)) {
         box(east, -.16, direction * HALF_SPAN / 2.0, .172, .15, HALF_SPAN - .06, oldWood)
@@ -190,8 +240,9 @@ private fun PropMesh.lantern() {
 }
 
 private fun PropMesh.glow() {
-    box(.0, LAMP_HEIGHT - .135, .0, .255, .28, .218, brightGlass)
-    box(.0, LAMP_HEIGHT - .088, .0, .269, .13, .230, shardGlass)
+    box(.0, LAMP_HEIGHT - .155, .0, .255, .302, .229, lampKey)
+    box(.0, LAMP_HEIGHT - .108, .0, .268, .208, .246, brightGlass)
+    box(.0, LAMP_HEIGHT - .046, .0, .152, .145, .254, wickLight)
 }
 
 private fun PropMesh.shard() {

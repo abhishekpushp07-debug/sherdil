@@ -60,6 +60,7 @@ fragment {
             vec3 grass = texture(materialParams_meadow,surface * .14).rgb;
             vec3 gravel = texture(materialParams_gravel,surface.yx * vec2(.134,.168)).rgb;
             float lane = river ? 2.8*sin(p.y/15.) : (ridge ? 4.2*sin(p.y*.14) : 1.6*sin(p.y*.21));
+            if (ridge) lane *= smoothstep(2.8,14.,abs(p.y-60.5));
             float width = abs(p.x - lane + warp.x*.7);
             float trail = 1. - smoothstep(ridge ? .43 : 1.62, ridge ? 1.6 : 3.18, width);
             if (village) {

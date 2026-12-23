@@ -72,6 +72,18 @@ class CrossingTest {
         }
     }
 
+    @Test fun crossingTheIntactDeckLiftsTheSoldierAbovePlankLevelAndBackToTheBank() {
+        val game = Baaz()
+        game.walk(.0, 38.0)
+        game.walk(.0, 60.5)
+        val cast = ChapterCast(PatrolStart())
+        cast.sync(game, Orders())
+        assertEquals(.27, cast.world.soldier.raised, .01)
+        game.walk(.0, 64.0)
+        cast.sync(game, Orders())
+        assertEquals(.0, cast.world.soldier.raised, 1e-5)
+    }
+
     @Test fun aPlayerTryingTheBrokenDeckStopsAtTheBankAndCanWalkAround() {
         val game = duel()
         repeat(42) { game.tick(Orders(low = true)) }
