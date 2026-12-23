@@ -437,8 +437,26 @@ enum class Weather(val sight: Double) {
     CLEAR(1.0), DUSK(0.8), NIGHT(0.5), FOG(0.6), BLIZZARD(0.4), STORM(0.4)
 }
 
-/** How hard the enemy is. Damage scales whatever a foe does to the soldier. From design2/difficulty.json. */
-enum class Difficulty(val damage: Double) { RANGROOT(0.35), JAWAN(0.5), COMMANDO(0.7), SHERDIL(0.9) }
+/**
+ * How hard the enemy is. Damage scales whatever a foe does to the soldier, reaction the seconds before a foe's first shot,
+ * and skill how well he shoots. From design2/difficulty.json.
+ */
+enum class Difficulty(val damage: Double, val reaction: Double, val skill: Double) {
+    RANGROOT(0.35, 1.4, 0.8),
+    JAWAN(0.5, 1.0, 1.0),
+    COMMANDO(0.7, 0.8, 1.15),
+    SHERDIL(0.9, 0.65, 1.25),
+}
+
+/** Seconds before a foe's first shot, and his skill. */
+data class Tuned(val react: Double, val skill: Double)
+
+private val TUNED = FoeKind.entries.map { kind ->
+    Difficulty.entries.map { level -> Tuned(kind.react * level.reaction, kind.skill * level.skill) }
+}
+
+/** The only place where the level changes how a foe fights. */
+fun tuned(kind: FoeKind, difficulty: Difficulty): Tuned = TUNED[kind.ordinal][difficulty.ordinal]
 
 /** What the player chose before the run. The two easier levels reload an empty gun by themselves. */
 data class Options(
