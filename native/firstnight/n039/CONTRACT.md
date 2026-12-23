@@ -48,7 +48,7 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 
 ## What a caller must know
 
-- **A retry turns `World.tick` back.** Key an event by run, tick and its place in the tick. A retry begins a new run log. From a checkpoint it is `RunLogs.goOn(bytes, world)` with the bytes of its save, and then `recorder.forgetFingers(world)`. From the very start it is `begin(world, attempt)`.
+- **A retry turns `World.tick` back.** Key an event by run, tick and its place in the tick. A retry begins a new run log. From a checkpoint, first capture the save, then call `RunLogs.goOn(bytes, world)` with its bytes, and only then `recorder.forgetFingers(world)`. In any other order the log is refused, because it seems to begin in another start. From the very start it is `begin(world, attempt)`.
 - **The retry point** is a copy taken after the tick on which the step changed. It lives in `Attempt`, never in the world. Every retry gets a fresh copy.
 - **After 60 seconds the step is `defend`**, and the open spots stay usable. A late placement is not a step, so the retry point stays the start of `defend`. A filled spot stays filled after its device has fired.
 - **Ticks.** If he arrives on tick T, the minute ends on tick T + 1800. A last placement on that tick gives one attack with both spots filled. The hold ends on tick P + 6300, where P is the tick the attack began.
@@ -68,8 +68,8 @@ M20's `FirstNight` beside N044 is what the campaign offers. `Attempt(..., slot =
 
 - `button` is what `Uthao` sends as `Input.take` for as long as the finger stays down. Null hides it. The nearer thing wins, equal distances go to the lower id, and a running hold keeps its id. A spot is offered only while he carries a device.
 - `target` is the marker, the nearest open spot (or the nearest device on the ground while he carries none), the trench, the radio, the foot of the stair and then the fire.
-- **The trench.** When the attack has begun and he has nothing to place, the marker leads to `Step.Defend.trench`. It goes when he has been within 1 m of it, or when the first enemy sees him. After that there is no marker, or the one for a device that is still missing, because where he stands is his own choice. This is advice, and nothing waits for him there. A retry of the defence gives it again.
-- `word` is what the screen tells him to do now. It is the text of the step, and `Word.TRENCH` for as long as the marker leads to the trench.
+- **The trench.** When the attack has begun and he has nothing to place, the marker leads to the middle of `Step.Defend.trench`. It goes when he has been anywhere in it, or when an enemy notices him after the marker began. A guard who was fighting him already does not end it, because the trench is the best advice in a fight too. After that there is no marker, or the one for a device that is still missing, because where he stands is his own choice. This is advice, and nothing waits for him there. A retry of the defence gives it again.
+- `word` is the one line that tells him what to do now, and it is chosen together with `target`, so they never tell him two things. It is the text of the step. During the defence it is `TRENCH` while the marker leads there, `OPEN_SPOT` or `NO_DEVICE` while a mark is still open, and `CLOCK_WAITS` when the clock stands at zero for that mark. N041's `lines()` puts the text on the screen. Nothing warns him yet when men burn the hut, only `hutHealth` falls.
 - `goals` has the lowest health of the night, whether he has pressed the button on the thing in the hidden crate, even with a full bag, and his kills with a bullet while the rules hold him in cover. A retry takes all three back with the world.
 
 ## A loss

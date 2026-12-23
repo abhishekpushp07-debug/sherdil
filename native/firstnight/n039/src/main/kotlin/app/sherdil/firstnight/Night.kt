@@ -30,7 +30,6 @@ import java.util.TreeMap
 
 /** How close to the marker he must come. */
 private const val ARRIVAL_METRES = 3.0
-private const val IN_TRENCH_METRES = 1.0
 private const val PLACE_TICKS = 60
 private const val LIGHT_TICKS = 90
 
@@ -237,7 +236,7 @@ private fun playMission(world: World) {
 /** The trench, from the moment the attack has begun and he has nothing left to place until he chooses his own place. */
 internal fun Night.sentTo(world: World) = defend.trench.takeIf { step === defend && !choosesPlace && (ready || world.soldier.devices == 0) }
 
-private fun Night.isSettled(world: World) = distance(world.soldier.pos, checkNotNull(defend.trench)) <= IN_TRENCH_METRES ||
+private fun Night.isSettled(world: World) = world.soldier.pos in checkNotNull(defend.trench) ||
     world.events.any { it is Noticed && it.level == Notice.SEEN }
 
 private fun Night.noteGoals(world: World) {

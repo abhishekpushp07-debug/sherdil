@@ -93,6 +93,9 @@ private val COVER = WALLS + listOf(
     ScenarioCover(CoverKind.ROCK, Shape.Box(33.0, 102.0, 2.5, 1.4), 222),
 )
 
+/** From the first sandbag to the last, and as deep as a man behind them stands. */
+private val TRENCH = Shape.Box(70.0, 113.0, 28.0, 2.0)
+
 private fun loot(id: Long, itemId: String, x: Double, y: Double, count: Int = 1) = ScenarioItem(id, itemId, Vec2(x, y), count)
 
 /** It lies in the hidden crate under the water tank. */
@@ -207,7 +210,7 @@ fun chowki7() = Mission(
             ),
             seconds = 60,
         ),
-        Step.Defend("chowki7_defend", SIGNAL_HUT, listOf(SOUTH, SOUTH_EAST, WEST), 210, FLARE, ChowkiId.WEST_FENCE, trench = Vec2(84.0, 114.3)),
+        Step.Defend("chowki7_defend", SIGNAL_HUT, listOf(SOUTH, SOUTH_EAST, WEST), 210, FLARE, ChowkiId.WEST_FENCE, trench = TRENCH),
         Step.Collect("chowki7_collect", ChowkiId.RADIO, ChowkiId.SCOUT),
         Step.Mark("chowki7_mark", ChowkiId.FIRE, Vec2(84.0, 95.0)),
     ),
