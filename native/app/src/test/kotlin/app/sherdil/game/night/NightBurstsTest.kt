@@ -97,16 +97,17 @@ class NightBurstsTest {
         )
         history.observe(world)
         val traces = history.effects.filter { it.kind == BurstKind.TRACER }
-        assertEquals(listOf(0, 1, 2), traces.map { it.ordinal })
-        assertEquals(listOf(1, 2), history.effects.filter { it.kind == BurstKind.FLASH }.map { it.ordinal })
+        assertEquals(listOf(1, 2), traces.map { it.ordinal })
+        val lights = history.effects.filter { it.kind == BurstKind.FLASH }
+        assertEquals(listOf(0, 1, 2), lights.map { it.ordinal })
         assertEquals(8, history.effects.size)
-        assertEquals(muzzle, traces[0].from)
-        assertEquals(muzzle, traces[2].from)
-        assertEquals(history.effects.single { it.ordinal == 4 }.to, traces[0].to)
-        assertTrue(traces[0].to.y > snowHeight(wall.y) + 0.1)
-        assertEquals(history.effects.single { it.ordinal == 3 }.to, traces[1].to)
-        assertEquals(Vec3(foe.pos.x, snowHeight(foe.pos.y) + foe.eyes, foe.pos.y), traces[2].to)
-        assertEquals(traces[2].to, history.effects.single { it.kind == BurstKind.HIT }.to)
+        assertEquals(muzzle, lights[0].from)
+        assertEquals(muzzle, traces[1].from)
+        assertEquals(history.effects.single { it.ordinal == 4 }.to, lights[0].to)
+        assertTrue(lights[0].to.y > snowHeight(wall.y) + 0.1)
+        assertEquals(history.effects.single { it.ordinal == 3 }.to, traces[0].to)
+        assertEquals(Vec3(foe.pos.x, snowHeight(foe.pos.y) + foe.eyes, foe.pos.y), traces[1].to)
+        assertEquals(traces[1].to, history.effects.single { it.kind == BurstKind.HIT }.to)
     }
 
     @Test fun hiddenAttackersCanOnlyLeaveLocalImpactsAndHiddenTargetsHaveNoMarkers() {
@@ -153,7 +154,8 @@ class NightBurstsTest {
         retry.visible += foe.id
         retry.events += shot.copy(flash = false)
         bursts.observe(retry)
-        assertEquals(BurstKind.TRACER, bursts.effects.single().kind)
+        assertEquals(BurstKind.FLASH, bursts.effects.single().kind)
+        assertEquals(false, bursts.effects.single().source?.flash)
         bursts.clear()
         assertTrue(bursts.effects.isEmpty())
     }

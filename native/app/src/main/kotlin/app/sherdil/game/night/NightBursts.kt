@@ -24,7 +24,7 @@ internal class NightBurst(
     val ordinal: Int,
     val from: Vec3,
     to: Vec3 = from,
-    internal val flashSource: Event.Shot? = null,
+    internal val source: Event.Shot? = null,
     val incoming: Vec3? = null,
     val material: CoverMaterial? = null,
     val surface: Surface? = null,
@@ -83,7 +83,8 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
             burst.age = age.toInt()
             // Only the light on the muzzle follows the pose. The departing
             // bullet and impact retain their original world coordinates.
-            val shot = burst.flashSource ?: continue
+            if (burst.kind != BurstKind.FLASH) continue
+            val shot = burst.source ?: continue
             if (age != 1L) continue
             val stillHeld = if (shot.who == world.soldier.id) {
                 world.soldier.hp > 0 && world.soldier.gun?.weapon == shot.weapon
@@ -100,11 +101,14 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
                     val target = visibleBody(world, event.target)
                     val start = muzzle(event.who) ?: estimateMuzzle(event, source, target != null)
                     val aim = target?.let { bodyPoint(event.to, it) }
-                    if (event.flash) active += NightBurst(BurstKind.FLASH, tick, ordinal, start, aim ?: start, event)
+                    val light = NightBurst(BurstKind.FLASH, tick, ordinal, start, aim ?: start, event)
+                    active += light
                     if (aim != null) {
-                        val tracer = NightBurst(BurstKind.TRACER, tick, ordinal, start, aim)
-                        active += tracer
-                        pending += Round(event, tracer)
+                        // The rules record a fitted suppressor on the shot itself. Keep the
+                        // ray for impact placement even when there is no luminous trace.
+                        val ray = if (!event.flash) light else
+                            NightBurst(BurstKind.TRACER, tick, ordinal, start, aim, event).also { active += it }
+                        pending += Round(event, ray)
                     }
                 }
                 is Event.Hit -> {

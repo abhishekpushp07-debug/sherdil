@@ -130,7 +130,9 @@ internal class ShotMesh {
 
     private fun flash(e: NightBurst, p: Vec3, seed: Double) {
         val fade = if (e.age == 0) 1.0 else .49
-        val size = (.83 + .34 * seed) * fade
+        val profile = GunLight.of(e.source?.weapon)
+        val muzzle = if (e.source?.flash == false) .2 else 1.0
+        val size = (.83 + .34 * seed) * fade * (profile?.scale ?: 1.0) * muzzle
         disc(p.x, p.y, p.z, .235 * size, .19 * size, 0xff842e, (114 * fade).toInt())
         val dx = e.to.x - e.from.x
         val dy = e.to.y - e.from.y
@@ -156,9 +158,11 @@ internal class ShotMesh {
         if (distance < .001) return
         val steps = when { distance < 21 -> 1; distance < 42 -> 2; else -> 3 }
         if (e.age >= steps) return
-        // Advance along the actual ray before projection. Adjacent ticks overlap slightly.
-        val tail = maxOf(0.0, e.age - .08) / steps
+        // A short luminous segment follows the moving tip. Do not draw a
+        // continuous beam from barrel to target or extend past an intercept.
         val tip = (e.age + 1.0) / steps
+        val trail = GunLight.of(e.source?.weapon)?.trail ?: distance
+        val tail = maxOf(.0, (e.age - .08) / steps, tip - trail / distance)
         val x = p.x + dx * tail
         val y = p.y + dy * tail
         val z = p.z + dz * tail
