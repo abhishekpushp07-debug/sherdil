@@ -147,6 +147,7 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 61. **A gun that settles keeps its man.** Nobody who only comes first in the order takes the target while the gun is still settling on a man he may shoot. A tap, a death, hands up, hiding, or a man very near change it at once. (N008)
 62. **When the post is safe, attackers who are not fighting break off and leave.** Those in a fight go on. (N039)
 63. **The first duck protects at once**, though his body needs four ticks: doubt goes to the player. Coming back from a peek he waits the five ticks, and from the tick he goes down he starts no new shot. (N012)
+64. **He can heal himself.** The first night gives him two bandages, but no pocket built the rule. Input `heal`, a press: the smallest item that still helps, with the numbers of `design2/gear.json`. It is spent at the start and health rises evenly. He fires, reloads and swaps nothing meanwhile and walks at most; behind cover it goes on. Sprint, roll, climb, swap, reload, take or tie break it off. A hit does not; a lethal hit in the same tick wins. (native/rules, built by N034's machine)
 
 ## From stand-ins to one real enemy
 
