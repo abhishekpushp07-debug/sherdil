@@ -146,7 +146,7 @@ class InterruptedSaveTest {
             ready = false
             assertIs<Found.CouldNotRead>(store.open())
             assertIs<Saved.Failed>(store.save(next))
-            assertIs<Saved.Failed>(store.startFresh())
+            assertIs<Saved.Failed>(store.clearTheWay())
             assertEquals(setOf(LATEST, PREVIOUS), disk.content.keys)
             ready = true
             assertEquals(12, store.open().rounds)
@@ -173,7 +173,7 @@ class InterruptedSaveTest {
         repeat(2) { assertEquals(Found.Unusable, store.open()) }
         assertEquals(spoilt.keys, disk.content.keys)
 
-        assertEquals(Saved.Done, store.startFresh())
+        assertEquals(Saved.Done, store.clearTheWay())
         assertEquals(Found.Nothing, store.open())
         assertEquals(setOf("$LATEST.kept1", "$PREVIOUS.kept1"), disk.content.keys)
         assertKept(spoilt, disk, "Fresh")
@@ -187,7 +187,7 @@ class InterruptedSaveTest {
         val disk = MemoryFiles(sortedMapOf(LATEST to "spoilt".toByteArray(), PREVIOUS to "spoilt too".toByteArray(), EARLIER to earlier))
         val store = CheckpointStore(disk, RECORDS)
         assertEquals(10 to Generation.ANOTHER_RUN, store.open().run { rounds to assertIs<Found.Game>(this).from })
-        assertEquals(Saved.Done, store.startFresh())
+        assertEquals(Saved.Done, store.clearTheWay())
         assertEquals(10 to Generation.ANOTHER_RUN, store.open().run { rounds to assertIs<Found.Game>(this).from })
         assertEquals(setOf("$LATEST.kept1", "$PREVIOUS.kept1", EARLIER), disk.content.keys)
     }
@@ -196,17 +196,63 @@ class InterruptedSaveTest {
     fun `Fresh · wherever starting fresh stops, no file is lost, and trying again finishes it`() {
         for ((index, start) in starts(left = listOf(null), before = states(earlier)).withIndex()) {
             val whole = start.filterValues { bytes -> listOf(latest, previous, earlier).any { it.contentEquals(bytes) } }
-            val steps = FaultyFiles(MemoryFiles(start.toSortedMap()), at = Int.MAX_VALUE, Fault.DIES).also { CheckpointStore(it, RECORDS).startFresh() }.steps
+            val steps = FaultyFiles(MemoryFiles(start.toSortedMap()), at = Int.MAX_VALUE, Fault.DIES).also { CheckpointStore(it, RECORDS).clearTheWay() }.steps
             for (fault in Fault.entries) for (at in 0 until steps) {
                 val disk = MemoryFiles(start.toSortedMap())
                 val case = "Start $index, $fault at $at of $steps"
-                assertIs<Saved.Failed>(CheckpointStore(FaultyFiles(disk, at, fault), RECORDS).startFresh(), case)
-                assertEquals(Saved.Done, CheckpointStore(disk, RECORDS).startFresh(), case)
+                val first = CheckpointStore(FaultyFiles(disk, at, fault), RECORDS).clearTheWay()
+                // A single failed look is no reason to move a whole save.
+                if (fault == Fault.DIES) assertIs<Saved.Failed>(first, case)
+                assertEquals(Saved.Done, CheckpointStore(disk, RECORDS).clearTheWay(), case)
                 for ((name, bytes) in start) assertTrue(disk.content.values.any { it.contentEquals(bytes) }, "$case: $name is lost")
                 assertEquals(whole.keys, disk.content.keys.filter { ".kept" !in it }.toSet(), case)
                 assertEquals(Saved.Done, CheckpointStore(disk, RECORDS).save(next), case)
             }
         }
+    }
+
+    /** The disk never gives these files again, although the names are there. */
+    private class Stuck(private val real: MemoryFiles, private vararg val names: String) : Files by real {
+        override fun read(name: String) = if (name in names) throw IOException("$name gives a read error") else real.read(name)
+    }
+
+    @Test
+    fun `Fresh · a save that never answers holds nobody up, and the one before it is offered once the player has chosen`() {
+        for ((stuck, rounds) in listOf(LATEST to 11, PREVIOUS to 12, EARLIER to 12)) {
+            val start = mapOf(LATEST to latest, PREVIOUS to previous, EARLIER to earlier)
+            val disk = MemoryFiles(start.toSortedMap())
+            val store = CheckpointStore(Stuck(disk, stuck), RECORDS)
+            repeat(2) { assertIs<Saved.Failed>(store.save(next), stuck) }
+            if (stuck == LATEST) assertIs<Found.CouldNotRead>(store.open())
+            assertEquals(start.keys, disk.content.keys)
+
+            assertEquals(Saved.Done, store.clearTheWay(), stuck)
+            assertEquals(start.keys - stuck + "$stuck.kept1", disk.content.keys)
+            assertTrue(start.getValue(stuck).contentEquals(disk.content["$stuck.kept1"]), "$stuck changed")
+            assertEquals(rounds, store.open().rounds)
+            assertEquals(Saved.Done, store.save(next), stuck)
+            assertEquals(13, disk.found())
+        }
+    }
+
+    @Test
+    fun `Fresh · a save of a newer game blocks saving in each of the three places until the player has chosen`() {
+        for (place in listOf(LATEST, PREVIOUS, EARLIER)) {
+            val disk = MemoryFiles((mapOf(LATEST to latest, PREVIOUS to previous) + (place to newer)).toSortedMap())
+            val store = CheckpointStore(disk, RECORDS)
+            assertEquals(Saved.BlockedByNewer, store.save(next), place)
+            assertEquals(Saved.Done, store.clearTheWay(), place)
+            assertEquals(Saved.Done, store.save(next), place)
+            assertEquals(13, disk.found())
+            assertTrue(newer.contentEquals(disk.content["$place.kept1"]), "The save of the newer game is lost from $place")
+        }
+    }
+
+    @Test
+    fun `Fresh · when the host cannot find a map just now, the player's choice moves nothing`() {
+        val disk = MemoryFiles(sortedMapOf(LATEST to latest))
+        assertIs<Saved.Failed>(CheckpointStore(disk, Records(rules = 1, { error("The maps are not loaded yet") })).clearTheWay())
+        assertEquals(setOf(LATEST), disk.content.keys)
     }
 
     /** A whole save may go once a newer one is there. Everything else is still there, perhaps under another name. */

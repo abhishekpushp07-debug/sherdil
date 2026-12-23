@@ -8,9 +8,12 @@ import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.Zone
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
@@ -25,7 +28,7 @@ class FlankerTest {
     private val rules = Rules.BASE.withPressure()
 
     /** The soldier faces north with a blade in his hand, so he turns to nobody. The men north of him look at him. */
-    private fun hunt(vararg at: Vec2, kind: FoeKind = FoeKind.DHAAVA) = field().also {
+    private fun hunt(vararg at: Vec2, kind: FoeKind = FoeKind.DHAAVA, zones: List<Zone> = emptyList()) = field(zones = zones).also {
         it.soldier.hand = Slot.KHUKRI
         it.soldier.hp = 1e9
         for (each in at) it.man(each.x, each.y, kind).heading = PI
@@ -88,6 +91,47 @@ class FlankerTest {
     }
 
     @Test
+    fun `Flank · running steps and one yell`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        val man = world.foes[0]
+        val steps = mutableListOf<Pair<Long, Vec2>>()
+        val yells = mutableListOf<Pair<Long, Vec2>>()
+        var set: Long? = null
+        var arrived: Long? = null
+        var sawHim: Long? = null
+        // His eyes come before his feet in each tick.
+        var stood = man.pos
+        world.run(500) {
+            val flank = Pressure.of(this).flanks[man.id]
+            if (set == null && flank != null) set = tick
+            if (arrived == null && flank?.runs == false) arrived = tick
+            if (sawHim == null && flank != null && Senses.of(this)[man].seesNow && !inFrontArc(place, 0.0, stood)) sawHim = tick
+            stood = man.pos
+            events.filterIsInstance<Event.Step>().filter { it.who != soldier.id }.forEach {
+                assertEquals(Event.Step(man.id, man.pos, Surface.GROUND, 14.0), it)
+                steps += tick to man.pos
+            }
+            events.filterIsInstance<Yell>().forEach {
+                assertEquals(man.id, it.who)
+                yells += tick to it.at
+            }
+        }
+        assertEquals(sawHim, yells.single().first, "One yell, when he first sees the soldier from the side")
+        val ran = checkNotNull(arrived) - checkNotNull(set)
+        assertTrue(steps.size in (ran * 2 / 21).let { it - 1..it + 1 }, "${steps.size} steps in $ran ticks")
+        assertTrue(steps.last().first <= arrived!!, "At his place he is quiet")
+        val gaps = steps.zipWithNext { (one), (next) -> next - one }
+        assertTrue(gaps.all { it in 10L..11L }, "One step each 0.35 s: $gaps")
+
+        val (one, two) = hunt(Vec2(50.0, 25.0)).let { hold -> Pressure.of(hold).hold = true; hold.run(400).flatten() }.partition { it is Yell }
+        assertEquals(emptyList(), one, "Whoever does not go round does not yell")
+        assertTrue(two.none { it is Event.Step })
+
+        val snow = hunt(Vec2(50.0, 25.0), zones = listOf(Zone(Shape.Box(0.0, 0.0, 100.0, 100.0), Surface.SNOW, ground = 0.0)))
+        assertEquals(setOf(14.0 * 1.2), snow.run(200).flatten().filterIsInstance<Event.Step>().map { it.radius }.toSet())
+    }
+
+    @Test
     fun `Flank · he chooses again only when the soldier moved or turned`() {
         val world = hunt(Vec2(50.0, 25.0))
         val man = world.foes[0]
@@ -137,6 +181,24 @@ class FlankerTest {
             world.walk(200)
             assertEquals(world.soldier.pos, Pressure.of(world).flanks[man.id]?.front?.at)
         }
+    }
+
+    @Test
+    fun `Flank · a new plan may lead to the same good place`() {
+        val world = hunt(Vec2(50.0, 25.0)).also { it.piece(CoverKind.ROCK, 57.6, 51.0, 58.9, 53.2) }
+        val man = world.foes[0]
+        world.run(100)
+        val old = checkNotNull(world.goalOf(man))
+        world.soldier.heading = -16 * PI / 180
+        world.runUntil { Pressure.of(this).flanks[man.id]?.front?.heading == soldier.heading }
+        assertTrue(distance(old, checkNotNull(world.goalOf(man))) < 1.5, "The rock still covers him: $old, ${world.goalOf(man)}")
+    }
+
+    @Test
+    fun `Flank · a new plan does not make him yell again`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        val yells = world.run(600) { if (tick % 30 == 0L) soldier.heading += 20 * PI / 180 }.flatten().count { it is Yell }
+        assertEquals(1, yells)
     }
 
     @Test
