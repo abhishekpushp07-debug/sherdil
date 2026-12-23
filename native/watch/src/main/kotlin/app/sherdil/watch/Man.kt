@@ -80,7 +80,7 @@ class Man(val id: Long) {
             raised = raised(body), dip = if (body is Soldier) recent.dip() else 0.0,
         )
         val hands = if (body is Soldier) recent.hands(held.pouch) else null
-        val man = if (hands == null) held else held.with(hands)
+        val man = if (hands == null) held else held.with(weapon, hands)
         val gun = placement.frame * man.gun
         val muzzle = SOCKETS.getValue(weapon).muzzle
         val flash = if (recent.flashes.isEmpty()) emptyList() else listOf(FLAME.at(gun.copy(at = gun * muzzle)))
