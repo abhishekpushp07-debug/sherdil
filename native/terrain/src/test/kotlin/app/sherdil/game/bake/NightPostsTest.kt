@@ -13,6 +13,76 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NightPostsTest {
+    private data class Corner(val x: Double, val y: Double, val z: Double, val r: Int, val g: Int, val b: Int)
+
+    private fun Geometry.triangles(): List<List<Corner>> {
+        val data = ByteBuffer.wrap(encode()).order(ByteOrder.LITTLE_ENDIAN)
+        val count = data.int
+        val indices = data.int
+        val points = List(count) {
+            val x = data.float.toDouble()
+            val y = data.float.toDouble()
+            val z = data.float.toDouble()
+            val rgb = data.int
+            data.int
+            Corner(x, y - nightLevel(z), z, rgb and 255, rgb shr 8 and 255, rgb shr 16 and 255)
+        }
+        return List(indices / 3) { List(3) { points[data.short.toInt() and 65535] } }
+    }
+
+    @Test fun southWindowsHaveRecessedGlassAndAnUnlitStripBehindTheShutter() {
+        val posts = nightPosts(chowki7().withArmouryDoor().start(7L))
+        for ((id, north, spacing) in listOf(Triple(232L, 99.0, 3.0), Triple(237L, 100.0, 4.5))) {
+            val faces = posts.getValue(id).triangles()
+            val middle = if (id == 232L) 84.0 else 54.0
+            for (direction in listOf(-1.0, 1.0)) {
+                // Probe the foremost triangle. A timber brace poking through the glass must fail.
+                fun visible(offset: Double, y: Double): Pair<Double, Double> {
+                    val x = middle + direction * (offset - spacing * .5)
+                    fun area(a: Corner, b: Corner) = (a.x - x) * (b.y - y) - (a.y - y) * (b.x - x)
+                    return faces.mapNotNull { (a, b, c) ->
+                        val total = area(a, b) + area(b, c) + area(c, a)
+                        if (kotlin.math.abs(total) < 1e-9) return@mapNotNull null
+                        val u = area(b, c) / total
+                        val v = area(c, a) / total
+                        val w = 1.0 - u - v
+                        if (minOf(u, v, w) < 0.0) return@mapNotNull null
+                        (u * a.z + v * b.z + w * c.z - north) to (u * a.r + v * b.r + w * c.r)
+                    }.maxBy { it.first }
+                }
+                val glow = visible(.065, 1.645)
+                val strip = visible(-.31, 1.41)
+                val shutter = visible(-.40, 1.41)
+                val jamb = visible(.52, 1.66)
+                assertTrue("Window is set back from its casing", jamb.first - glow.first in 0.046..0.065)
+                assertTrue("Warm pane falls off at its upper corner", glow.second > 225 &&
+                    visible(.44, 2.16).second < glow.second - 70)
+                assertTrue("Window crossbar masks the glow", visible(.065, 1.70).second < 40)
+                assertTrue("Dark rebate behind the shutter", strip.second < 40 &&
+                    shutter.first - strip.first > .022 && shutter.second > strip.second + 25)
+            }
+        }
+    }
+
+    @Test fun bothLintelsCarryAShieldedLampOverALowWornSill() {
+        val posts = nightPosts(chowki7().withArmouryDoor().start(7L))
+        val floor = posts.getValue(-1L).triangles().flatten()
+        for ((id, x, z) in listOf(Triple(-2L, 81.95, 93.0), Triple(-3L, 54.3, 92.0))) {
+            val light = posts.getValue(id).triangles().flatten().filter {
+                kotlin.math.abs(it.x - x) < .25 && it.z < z && it.y in 2.48..2.83
+            }
+            val amber = light.filter { it.r >= 245 && it.r > it.g && it.g > it.b }
+            val hood = light.filter { it.r < 100 && it.y > 2.68 }
+            assertTrue("Glass lit beneath the metal hood", amber.isNotEmpty() && hood.isNotEmpty())
+            assertTrue("Shade extends beyond the glass", hood.minOf { it.z } < amber.minOf { it.z } - .06)
+            val sill = floor.filter { kotlin.math.abs(it.x - x) < .82 && it.z in (z - .23)..z }
+            assertTrue("Worn edge at boot level", sill.isNotEmpty() && sill.maxOf { it.y } in 0.025..0.05)
+            val centre = sill.filter { kotlin.math.abs(it.x - x) < .10 }.maxOf { it.r }
+            val shade = sill.filter { kotlin.math.abs(it.x - x) > .60 }.maxOf { it.r }
+            assertTrue("Light falls away towards both jambs", centre > 220 && centre - shade > 65)
+        }
+    }
+
     @Test fun eachSandbagCoursePressesIntoItsSupportAcrossBothFacesOfTheTrench() {
         val world = chowki7().withArmouryDoor().start(1L)
         val posts = nightPosts(world)

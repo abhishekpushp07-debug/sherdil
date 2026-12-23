@@ -245,6 +245,52 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         }
     }
 
+    /** Interpolate baked light from the four corners without adding a material or a lamp draw. */
+    private fun wash(a: Vec3, b: Vec3, c: Vec3, d: Vec3, ca: Int, cb: Int, cc: Int, cd: Int) {
+        val i = vertex(a, ca)
+        vertex(b, cb)
+        vertex(c, cc)
+        vertex(d, cd)
+        mesh.face(i, i + 1, i + 2)
+        mesh.face(i, i + 2, i + 3)
+    }
+
+    private fun window(armoury: Boolean, at: (Double, Double, Double) -> Vec3) {
+        // The boarding stays solid behind the glass. Three rings of faces make a projecting
+        // casing and a 5 cm reveal. Light dies on the jamb behind the partly closed shutter.
+        fun ring(r: Double, bottom: Double, top: Double, depth: Double) = arrayOf(
+            at(-r, bottom, depth), at(r, bottom, depth), at(r, top, depth), at(-r, top, depth),
+        )
+        val root = ring(.58, 1.11, 2.32, .006)
+        val lip = ring(.56, 1.12, 2.30, .116)
+        val rim = ring(.46, 1.22, 2.19, .108)
+        val back = ring(.46, 1.22, 2.19, .054)
+        val spill = if (armoury) 0xBE8046 else 0xDA8B42
+        val inner = intArrayOf(0x563226, spill, 0x91532C, 0x40291F)
+        for (i in 0..3) {
+            val j = (i + 1) % 4
+            val edge = if (i == 2) 0x836348 else 0x402A22
+            wash(root[i], root[j], lip[j], lip[i], 0x231D1D, 0x231D1D, edge, edge)
+            wash(lip[i], lip[j], rim[j], rim[i], edge, edge, inner[j], inner[i])
+            wash(rim[i], rim[j], back[j], back[i], inner[i], inner[j], 0x312321, 0x1E1B1B)
+        }
+        val shade = 0x15171B
+        wash(back[0], back[1], back[2], back[3], shade, shade, shade, shade)
+        fun pane(left: Double, low: Double, right: Double, top: Double, depth: Double,
+                 a: Int, b: Int, c: Int, d: Int) {
+            wash(at(left, low, depth), at(right, low, depth), at(right, top, depth), at(left, top, depth),
+                a, b, c, d)
+        }
+        val glow = if (armoury) 0xF79A47 else 0xFFBA62
+        // Leave the dark wood visible between the panes and in the gap behind the shutter.
+        pane(-.28, 1.23, -.036, 1.67, .058, 0x382A27, 0x99502B, 0xEC9043, 0x60402F)
+        pane(.036, 1.23, .45, 1.67, .058, 0xCC7539, 0x784328, glow, 0xFFD282)
+        pane(-.28, 1.73, -.036, 2.18, .058, 0x66452F, 0xF09646, 0x814925, 0x352B27)
+        pane(.036, 1.73, .45, 2.18, .058, 0xFFCE77, glow, 0x81492A, 0xAB5E2C)
+        pane(-.026, 1.22, .026, 2.19, .079, 0x40271E, 0x754124, 0x422A1D, 0x251B19)
+        pane(-.46, 1.22, -.339, 2.19, .087, 0x3F291E, 0x784125, 0x562F1D, 0x292022)
+    }
+
     private fun wall(s: Shape.Box, h: Double, hut: Boolean) {
         val east = s.w > s.h
         val length = maxOf(s.w, s.h)
@@ -291,24 +337,20 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                     val step = lengthHere / bays
                     for (i in 0 until bays) {
                         val u = i * step
-                        val low = at(u + .09, 1.06, .044)
-                        val high = at(u + step - .09, 2.78, .044)
+                        // Bed the brace halfway into the plaster, clear of the window backing.
+                        val low = at(u + .09, 1.06, .004)
+                        val high = at(u + step - .09, 2.78, .004)
                         if (i % 2 == 0) beam(low, high, .094, CEDAR)
-                        else beam(at(u + .09, 2.78, .044), at(u + step - .09, 1.06, .044), .094, CEDAR)
+                        else beam(at(u + .09, 2.78, .004), at(u + step - .09, 1.06, .004), .094, CEDAR)
                     }
                 } else {
                     for (i in 0..11) panel(.006, stone + i * .2, lengthHere - .012, .189, .012, tone(0x936641, 1 + .16 * noise()))
                 }
-                // Recessed, shuttered panes retain the solid collision silhouette.
                 val count = if (lengthHere < 5.0) 1 else 2
                 for (k in 0 until count) {
                     val u = (k + .5) * lengthHere / count
-                    if (side < 0) block(u, 1.15, 1.08, 1.13, thickness + .188, 0x332822)
-                    for (pane in 0..3) {
-                        val tint = if (armoury) 0x485258 else if (pane < 2) 0xE59950 else 0xB7814B
-                        panel(u - .46 + (pane % 2) * .49, 1.23 + (pane / 2) * .49, .432, .438, .102, tint)
-                    }
-                    panel(u - .6, 1.10, 1.2, .08, .108, 0x957458)
+                    val direction = if (k == 0) 1.0 else -1.0
+                    window(armoury) { offset, v, depth -> at(u + direction * offset, v, depth) }
                 }
             }
             if (hut) {
@@ -478,6 +520,43 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         rounded(base + Vec3.UP * (h - .10), 1.12, 1.12, .10, 0x67675D, 14)
     }
 
+    // The sill remains when the roof is cut away. Keep the warm pool inside the door jambs.
+    private fun threshold(x: Double, north: Double, half: Double) {
+        for (side in listOf(-1.0, 1.0)) {
+            fun step(z: Double, height: Double) = Vec3(x, height, north + z)
+            val end = Vec3.RIGHT * (half * side)
+            val foot = step(-.22, -.01)
+            val edge = step(-.19, .028)
+            val worn = step(-.15, .039)
+            val back = step(.34, .020)
+            wash(foot, foot + end, edge + end, edge, 0x432D28, 0x33251E, 0x5B3525, 0x935732)
+            wash(edge, edge + end, worn + end, worn, 0xE19B54, 0x845131, 0x975D39, 0xFFB964)
+            wash(worn, worn + end, back + end, back, 0xDA853D, 0x76422A, 0x443226, 0x7F4E33)
+        }
+    }
+
+    private fun lantern(x: Double, north: Double) {
+        val z = north - .20
+        // Bracket ties into the lintel. The hood overhangs the glass and darkens its upper edge.
+        box(x, 2.742, north - .075, .084, .063, .31, IRON)
+        fun level(r: Double, h: Double) = arrayOf(
+            Vec3(x - r, h, z - r), Vec3(x + r, h, z - r),
+            Vec3(x + r, h, z + r), Vec3(x - r, h, z + r),
+        )
+        val base = level(.084, 2.494)
+        val glass = level(.113, 2.69)
+        val brim = level(.192, 2.69)
+        val cap = level(.058, 2.822)
+        for (i in 0..3) {
+            val j = (i + 1) % 4
+            wash(base[i], base[j], glass[j], glass[i], 0xFFDF9C, 0xFFCB69, 0xC6772B, 0xF69B47)
+            quad(glass[i], glass[j], brim[j], brim[i], 0xAE622B)
+            quad(brim[i], brim[j], cap[j], cap[i], IRON)
+        }
+        quad(base[0], base[1], base[2], base[3], 0x7E4827)
+        quad(cap[3], cap[2], cap[1], cap[0], IRON)
+    }
+
     fun floorsAndStair(lamps: List<Vec2>) {
         fun floorboards(x: Double, z: Double, w: Double, d: Double, n: Int) {
             val y = .015
@@ -489,6 +568,8 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         }
         floorboards(81.29, 93.29, 5.42, 5.42, 21)
         floorboards(49.79, 92.29, 8.42, 7.42, 29)
+        threshold(81.95, 93.0, .64)
+        threshold(54.3, 92.0, .79)
         val y = 0.0
         // The east entrance changes floors at x=87. The roof edge meets the top tread here.
         for (i in 1..12) {
@@ -516,6 +597,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         box(80.91, y - .24, 96.0, .19, .23, 6.0, CEDAR)
         box(87.09, y - .24, 95.2, .19, .23, 4.4, CEDAR)
         box(81.95, y - .53, 93.15, 1.44, .39, .36, HEARTWOOD)
+        lantern(81.95, 93.0)
 
         // Tripod feet converge on a radio mast. Keep the fire marker clear for the player.
         val mast = Vec3(86.05, y, 94.15)
@@ -539,6 +621,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
     fun armouryRoof() {
         val y = 3.0
         box(54.3, y - .48, 92.15, 1.62, .47, .35, HEARTWOOD)
+        lantern(54.3, 92.0)
         // Shallow sheet-metal gable: folded sheets and raised ribs catch alternate bands of light.
         val ridge = y + 1.33
         val pitch = 4.42
