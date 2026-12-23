@@ -137,7 +137,7 @@ internal fun Low.solve(): Moment {
 }
 
 /** Moves the pelvis until each held knee is a thigh away from its hip and each held boot is within reach. */
-private fun Pose.restOnLegs(low: Low, model: Frame) = repeat(12) {
+private fun Pose.restOnLegs(low: Low, model: Frame) = repeat(40) {
     for ((side, leg) in low.legs) {
         val hip = frame(thigh(side)).at
         val toKnee = model * leg.knee - hip
@@ -163,7 +163,7 @@ private fun Pose.restOnArms(low: Low, model: Frame) {
         for ((side, arm) in low.arms) {
             place(side, arm, model)
             val off = frame(upperArm(side)).at - model * arm.elbow
-            rise += smooth(0.6, 1.0, arm.elbowHeld) * (UPPER_ARM - off.length) * off.length / off.y / 2
+            rise += smooth(0.5, 1.0, arm.elbowHeld) * (UPPER_ARM - off.length) * off.length / off.y / 2
         }
         // The shoulder gives a little when the arm reaches, so the first round is never the last.
         if (round > 2 && abs(rise) < 1e-5) return

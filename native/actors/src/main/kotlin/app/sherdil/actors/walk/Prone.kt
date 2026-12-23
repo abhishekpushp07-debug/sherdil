@@ -30,11 +30,11 @@ private const val FASTEST_TURN = 0.12
 private const val MOST_TURN = 0.2
 
 /** An arm or a leg. */
-private data class Limb(val side: Side, val arm: Boolean)
+private data class ArmOrLeg(val side: Side, val arm: Boolean)
 
-private val LIMBS = Side.entries.flatMap { listOf(Limb(it, true), Limb(it, false)) }
+private val LIMBS = Side.entries.flatMap { listOf(ArmOrLeg(it, true), ArmOrLeg(it, false)) }
 
-private fun Low.holds(limb: Limb) = held(
+private fun Low.holds(limb: ArmOrLeg) = held(
     if (limb.arm) arms.getValue(limb.side).let { max(it.palmHeld, it.elbowHeld) } else legs.getValue(limb.side).let { max(it.toeHeld, it.kneeHeld) },
 )
 
@@ -46,7 +46,7 @@ internal class Prone : Floor() {
      */
     private class Tick(
         val root: Vec3, val step: Vec3, val axis: Double, val down: Double, val way: Way,
-        val high: Frame, val low: Frame, val body: Frame = high, val anchors: Map<Limb, Frame> = LIMBS.associateWith { body },
+        val high: Frame, val low: Frame, val body: Frame = high, val anchors: Map<ArmOrLeg, Frame> = LIMBS.associateWith { body },
     )
 
     private var last: Tick? = null
@@ -139,7 +139,7 @@ internal class Prone : Floor() {
     /** Both boots stand where the last limb of the way put them. Before that nobody asks. */
     override val handover: Handover get() = now!!.let { end ->
         standing(Placement(end.body.at, end.axis), stance) { side ->
-            val leg = end.way.top.legs.getValue(side).from(end.anchors.getValue(Limb(side, arm = false)))
+            val leg = end.way.top.legs.getValue(side).from(end.anchors.getValue(ArmOrLeg(side, arm = false)))
             val ahead = leg.turn * Vec3.FORWARD
             print(terrain, Vec2(leg.print.x, leg.print.z), headingOf(Vec2(ahead.x, ahead.z)))
         }
@@ -153,7 +153,7 @@ internal class Prone : Floor() {
         fun along(of: (Vec3) -> Double) = bend(of(from.root), of(to.root), of(from.step), of(to.step), fraction)
         val way = if (from.way === to.way || fraction >= 1) to.way else from.way.toward(to.way.top, fraction)
         val shape = way.at(mix(from.down, to.down, fraction))
-        fun anchor(side: Side, arm: Boolean) = Limb(side, arm).let { from.anchors.getValue(it).toward(to.anchors.getValue(it), fraction) }
+        fun anchor(side: Side, arm: Boolean) = ArmOrLeg(side, arm).let { from.anchors.getValue(it).toward(to.anchors.getValue(it), fraction) }
         val root = Vec3(along { it.x }, along { it.y }, along { it.z })
         val axis = mix(from.axis, to.axis, fraction)
         return Low(
@@ -168,8 +168,8 @@ internal class Prone : Floor() {
 private class Way(val top: Low, private val first: Side) {
     private val keys = descent(top, first)
 
-    /** 0 for a man who starts from a crouch, 1 for one who stands. The hips of a standing man fall further, so everything else waits for them. */
-    private val tall = ((top.hips.at.y - 0.6) / 0.35).coerceIn(0.0, 1.0)
+    /** The hips of a standing man fall further, so everything else waits for them. */
+    private val tall = tallness(top)
 
     /** One boot stands where it stood. */
     fun stands(down: Double) = time(down) <= STANDS
@@ -183,9 +183,11 @@ private class Way(val top: Low, private val first: Side) {
      */
     fun near(here: Frame, wish: Frame): Frame {
         val way = here.inverse() * wish.at
-        val boot = top.legs.getValue(first.other).print.z
+        val boot = top.legs.getValue(first.other)
+        // A boot in the air can still land anywhere before him.
+        val ahead = if (held(boot.toeHeld)) boot.print.z - 0.05..boot.print.z else -0.35..0.0
         val angle = (here.turn.inverse() * wish.turn).toRotationVector().length
-        return Frame(here * Vec3(0.0, way.y, way.z.coerceIn(boot - 0.05, boot)), slerp(here.turn, wish.turn, MOST_TURN / max(MOST_TURN, angle)))
+        return Frame(here * Vec3(0.0, way.y, way.z.coerceIn(ahead)), slerp(here.turn, wish.turn, MOST_TURN / max(MOST_TURN, angle)))
     }
 
     /** Which part of its way to the other place the trunk goes between two moments. It begins with a push and comes to rest. */
@@ -195,7 +197,7 @@ private class Way(val top: Low, private val first: Side) {
         return if (before <= 0) 1.0 else if (before > 1) 0.0 else 1 - (max(0.0, left(to)) / before).let { it * it }
     }
 
-    private fun time(down: Double) = (down / DOWN).let { DOWN * (it - 0.8 * tall * it * (1 - it)) }
+    private fun time(down: Double) = (down / DOWN).let { DOWN * (it - 0.55 * tall * it * (1 - it)) }
 
     /** The way that begins nearer to another [goal] by that share. A boot that stands at [down] stays where it is. */
     fun toward(goal: Low, share: Double, down: Double? = null): Way {
@@ -227,7 +229,7 @@ private class Way(val top: Low, private val first: Side) {
      * Which share of its way a free limb goes in the tick between two moments. It arrives at the end of the last tick before the one
      * in which it takes hold, so it comes straight down on its place.
      */
-    fun freeShare(limb: Limb, from: Double, to: Double): Double {
+    fun freeShare(limb: ArmOrLeg, from: Double, to: Double): Double {
         val down = to > from
         val here = time(from)
         val hold = (if (down) keys else keys.asReversed()).firstOrNull { (at, low) -> (if (down) at > here else at < here) && low.holds(limb) }
