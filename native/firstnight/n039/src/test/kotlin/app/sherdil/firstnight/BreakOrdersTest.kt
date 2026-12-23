@@ -188,7 +188,8 @@ class BreakOrdersTest {
             if (turns.isEmpty() || distance(turns.last().second, now) > 0.01) turns += raid.world.tick - 1 - raid.night.pressure!! to now
         }
         assertEquals(listOf(0L, 600L, 4200L), turns.map { it.first })
-        for ((turn, place) in turns.zip(listOf(west.wait, west.hide, west.goal))) assertTrue(distance(turn.second, place) < 1e-6)
+        // Two of the four burn the hut and two guard them, 3 m farther west.
+        for ((turn, place) in turns.zip(listOf(west.wait, west.hide, west.goal + Vec2(-1.5, 0.0)))) assertTrue(distance(turn.second, place) < 1e-6)
     }
 
     @Test

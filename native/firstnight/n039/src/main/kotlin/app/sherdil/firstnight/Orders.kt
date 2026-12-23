@@ -63,8 +63,8 @@ private fun followOrders(world: World) {
     }
 }
 
-/** At the hut he keeps his back to it. Anywhere else he looks towards it. */
+/** At the hut and around it he keeps his back to it. Anywhere else he looks towards it. */
 private fun Night.lookout(order: Vec2): Double {
     val hut = defend.hut.walls.nearest(order)
-    return headingOf(if (isAtHut(order)) order - hut else hut - order)
+    return headingOf(if (isAround(order)) order - hut else hut - order)
 }
