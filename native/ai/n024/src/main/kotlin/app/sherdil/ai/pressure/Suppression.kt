@@ -11,7 +11,7 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.between
 import app.sherdil.rules.bulletPath
-import app.sherdil.rules.distance
+import app.sherdil.rules.distanceToLine
 import app.sherdil.rules.eyes
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
@@ -93,7 +93,7 @@ fun nearRounds(world: World): List<NearRound> {
         val done = shot ?: return
         shot = null
         fun check(man: Body) {
-            if (man.id != done.who && man.hp > 0.0 && metresToLine(man.pos, done.from, at) <= NEAR) near += NearRound(man.id, done)
+            if (man.id != done.who && man.hp > 0.0 && distanceToLine(man.pos, done.from, at) <= NEAR) near += NearRound(man.id, done)
         }
         check(world.soldier)
         world.foes.forEach(::check)
@@ -122,14 +122,6 @@ private fun strayEnd(world: World, shot: Event.Shot, landing: Vec2): Vec2 {
     val target = world.body(shot.target) ?: return landing
     val stop = bulletPath(world, shot.from, shooter.eyes, landing, target.eyes, shot.weapon.penetration).stoppedAt ?: return landing
     return between(shot.from, landing, stop)
-}
-
-private fun metresToLine(point: Vec2, from: Vec2, to: Vec2): Double {
-    val line = to - from
-    val way = point - from
-    val square = line.x * line.x + line.y * line.y
-    if (square == 0.0) return distance(point, from)
-    return distance(point, between(from, to, ((way.x * line.x + way.y * line.y) / square).coerceIn(0.0, 1.0)))
 }
 
 /** How dark each edge of the screen is, from 0 to 1. */
