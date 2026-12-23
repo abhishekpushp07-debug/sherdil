@@ -19,7 +19,7 @@ private const val EDGE = 0.05
 private val ROOM = listOf(0.03 to 0.12, 0.03 to 0.03, 0.015 to 0.02, 0.005 to 0.005)
 
 /** Going up, the wall before his toes counts more, because his leg pulls the boot against it as it leaves. */
-private val ROOM_UP = listOf(0.03 to 0.12, 0.03 to 0.03, 0.001 to 0.025, 0.005 to 0.005)
+private val ROOM_UP = listOf(0.03 to 0.12, 0.03 to 0.03, 0.001 to 0.025, 0.001 to 0.012, 0.005 to 0.005)
 
 /** Where the ground changes level by an edge, his hips go up or down over this distance to either side. */
 private const val RAMP = 0.40
@@ -107,5 +107,5 @@ internal fun Terrain.over(from: Foot, goal: Foot, gone: Double, time: Double): D
     val way = if (steepest > 0) start + steepest * gone else start + (end - start) * time
     if (gone <= 0.02) return max(way, start)
     // Down over an edge he must not cut its corner within this tick.
-    return max(way, (1..8).filter { gone * it / 8 >= 0.02 }.maxOf { needs(gone * it / 8).let { need -> if (need < start) start + (need - start) * 8 / it else need } })
+    return max(way, (1..8).filter { gone * it / 8 >= 0.02 }.maxOf { needs(gone * it / 8).let { need -> if (need < start) start + (need + 0.01 - start) * 8 / it else need } })
 }

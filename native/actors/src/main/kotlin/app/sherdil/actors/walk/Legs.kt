@@ -63,8 +63,12 @@ private const val PASS = 0.12
 /** A swinging boot stays this far above the ground until its last tick. */
 private const val CLEAR = 0.045
 
-/** On stairs a walker goes up or down by this many metres in one step at most, which is just under two treads of a common stair. So a slower man needs no other rule. */
-private const val HIGHEST_STEP = 0.30
+/** On stairs a standing walker goes up or down by this many metres in one step at most, about two treads. A longer step down would let go of the upper tread too early. */
+private const val HIGHEST_UP = 0.40
+private const val HIGHEST_DOWN = 0.30
+
+/** How far to either side the ground has to go on rising, so that it is a stair and not a single edge. */
+private const val STAIR_AHEAD = 0.8
 
 /** How hard a leg can drive a boot, in metres and in radians for each tick and tick. */
 private const val DRIVE = 0.52
@@ -129,12 +133,11 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
 
     fun move(terrain: Terrain, setsOff: Boolean) {
         landed.clear()
-        val step = course.travel * STEP_AHEAD
         // Standing still he may face along an edge.
         ledge = terrain.ledge(course.root, course.travel) || course.gait == Gait.STILL && terrain.ledge(course.root, Vec2(-course.travel.y, course.travel.x))
-        val steep = (terrain.ramp(course.root + step, course.travel) - terrain.ramp(course.root - step, course.travel)) / (2 * STEP_AHEAD)
-        rise = steep.coerceIn(-0.5, 0.5)
-        if (ledge && course.goal.stand > 1 && steep != 0.0) course.shorten(HIGHEST_STEP / abs(steep))
+        fun steep(by: Double) = (terrain.ramp(course.root + course.travel * by, course.travel) - terrain.ramp(course.root - course.travel * by, course.travel)) / (2 * by)
+        rise = steep(STEP_AHEAD).coerceIn(-0.5, 0.5)
+        if (ledge && course.goal.stand > 1) steep(STAIR_AHEAD).let { if (it != 0.0 && course.low.at == 0.0) course.shorten((if (it > 0) HIGHEST_UP else HIGHEST_DOWN) / abs(it)) }
         ahead = course.stride.ahead * (1 + rise * if (rise > 0) LONGER_UPHILL else SHORTER_DOWNHILL)
         if (course.gait == Gait.STILL) {
             for (leg in both) settle(terrain, leg)
