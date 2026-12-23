@@ -25,7 +25,7 @@ class RadioMessageTest {
     /** What a host hears: the tick after the pickup on which each phrase starts. */
     private fun Played.listen(message: RadioMessage, ticks: Int): List<Pair<Int, Phrase>> = (1..ticks).mapNotNull { tick ->
         step()
-        message.step(attempt)?.let { tick to it }
+        message.step()?.let { tick to it }
     }
 
     /** The caption on the screen, broken where a line is full. */
@@ -42,11 +42,11 @@ class RadioMessageTest {
 
         night.step(Input(take = ChowkiId.RADIO))
         assertFalse(night.night.radioHeld)
-        assertNull(message.step(night.attempt))
+        assertNull(message.step())
         night.step()
         assertTrue(night.night.radioHeld)
-        assertEquals(Phrase.POST, message.step(night.attempt))
-        assertNull(message.step(night.attempt), "The host asked twice for the same tick")
+        assertEquals(Phrase.POST, message.step())
+        assertNull(message.step(), "The host asked twice for the same tick")
         assertEquals(Phrase.POST, message.phrase)
 
         val starts = Phrase.entries.drop(1).map { phrase -> Phrase.entries.takeWhile { it != phrase }.sumOf { it.ticks } to phrase }
@@ -68,7 +68,7 @@ class RadioMessageTest {
         val night = collecting()
         val message = RadioMessage(night.attempt)
         night.take(ChowkiId.RADIO)
-        message.step(night.attempt)
+        message.step()
         assertEquals(listOf(Phrase.MEN), night.listen(message, Phrase.POST.ticks + 5).map { it.second })
 
         night.man.hp = 0.0
@@ -85,7 +85,7 @@ class RadioMessageTest {
         val night = collecting()
         val message = RadioMessage(night.attempt)
         night.take(ChowkiId.RADIO)
-        message.step(night.attempt)
+        message.step()
         night.man.hp = 0.0
         night.listen(message, 1)
         assertEquals(Status.LOST, night.world.status)
@@ -94,15 +94,40 @@ class RadioMessageTest {
     }
 
     @Test
+    fun `Radio message · a host that misses ticks does not slow it down`() {
+        for (every in listOf(2, 3, 7)) {
+            val night = collecting()
+            val message = RadioMessage(night.attempt)
+            night.take(ChowkiId.RADIO)
+            message.step()
+            val starts = (1..whole + 30).mapNotNull { tick ->
+                night.step()
+                if (tick % every == 0) message.step()?.let { tick to it } else null
+            }
+            assertEquals(Phrase.entries.drop(1), starts.map { it.second })
+            for ((index, start) in starts.withIndex()) {
+                val due = Phrase.entries.take(index + 1).sumOf { it.ticks }
+                assertTrue(start.first - due in 0..(index + 1) * every, "$start is due at $due")
+            }
+            assertNull(message.phrase)
+        }
+    }
+
+    @Test
+    fun `Radio message · the speaker is Sargana`() {
+        assertEquals(Line("Sargana", "सरगना", "Sargana"), SARGANA)
+    }
+
+    @Test
     fun `Radio message · it stops on the tick the fire is lit and does not talk over the ending`() {
         val night = collecting()
         val message = RadioMessage(night.attempt)
         night.take(ChowkiId.RADIO)
         night.toTheFire()
-        message.step(night.attempt)
+        message.step()
         for (tick in 1..90) {
             night.hold(ChowkiId.FIRE, 1)
-            message.step(night.attempt)
+            message.step()
             assertEquals(night.world.status == Status.PLAYING, message.phrase != null)
         }
         assertEquals(Status.WON, night.world.status)
@@ -123,7 +148,7 @@ class RadioMessageTest {
     @Test
     fun `Radio message · every caption names the speaker and fits two lines of 32 letters`() {
         for (phrase in Phrase.entries) for (language in languages) {
-            val caption = lines("${language(LEADER)}: ${language(phrase.line)}")
+            val caption = lines("${language(SARGANA)}: ${language(phrase.line)}")
             assertTrue(caption.size <= 2 && caption.all { it.length <= 32 }, "$caption")
         }
     }
@@ -148,14 +173,14 @@ class RadioMessageTest {
     }
 
     @Test
-    fun `Radio message · all three languages are filled, and no name is on the list but Bhola and a call sign`() {
-        for (line in Phrase.entries.map { it.line } + LEADER) {
+    fun `Radio message · all three languages are filled, and only Bhola and the call sign of the player are on the list`() {
+        for (line in Phrase.entries.map { it.line } + SARGANA) {
             assertTrue(line.hinglish.isNotBlank() && line.hinglish.all { it.code < 128 }, "$line")
             assertTrue(line.english.isNotBlank() && line.english.all { it.code < 128 }, "$line")
             assertTrue(line.hindi.any { it in '\u0900'..'\u097F' } && line.hindi.none { it in 'a'..'z' || it in 'A'..'Z' }, "$line")
         }
         val names = Phrase.entries.flatMap { Regex(": (\\w+)").findAll(it.line.english) }.map { it.groupValues[1] }
-        assertEquals(listOf("Bhola", "Toofan"), names)
+        assertEquals(listOf("Bhola", "Sherdil"), names)
     }
 
     /** The defence is over before it begins: every man but the scout falls as soon as he comes. */
@@ -178,7 +203,7 @@ class RadioMessageTest {
         val said = mutableListOf<Phrase>()
         fun both(input: Input = Input()) {
             for (night in listOf(heard, silent)) night.step(input)
-            message.step(heard.attempt)?.let { said += it }
+            message.step()?.let { said += it }
             assertEquals(silent.world.fingerprint(), heard.world.fingerprint(), "Tick ${heard.world.tick}")
             assertEquals(silent.world.events, heard.world.events)
             events += heard.world.events

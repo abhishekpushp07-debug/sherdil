@@ -11,7 +11,7 @@ class RadioInterruptedTest {
 
     private fun Played.listen(message: RadioMessage, ticks: Int) = (1..ticks).mapNotNull {
         step()
-        message.step(attempt)
+        message.step()
     }
 
     /** The radio is his and the first phrase has just begun. */
@@ -19,7 +19,7 @@ class RadioInterruptedTest {
         val night = collecting()
         val message = RadioMessage(night.attempt)
         night.take(ChowkiId.RADIO)
-        assertEquals(Phrase.POST, message.step(night.attempt))
+        assertEquals(Phrase.POST, message.step())
         return night to message
     }
 
