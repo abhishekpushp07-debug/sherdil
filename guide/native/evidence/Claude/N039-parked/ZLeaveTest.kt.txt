@@ -1,0 +1,119 @@
+package app.sherdil.firstnight
+import app.sherdil.ai.fight.*
+import app.sherdil.ai.minds.*
+import app.sherdil.ai.n026.*
+import app.sherdil.ai.n027.DirectorCodec
+import app.sherdil.ai.pressure.PressureCodec
+import app.sherdil.ai.senses.SensesCodec
+import app.sherdil.ai.squads.SquadsCodec
+import app.sherdil.firstnight.loss.LossCodec
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import kotlin.test.*
+
+class ZLeaveTest {
+    private val mission = chowki7()
+    private val records = Records(rules = 1, { mission.place() },
+        listOf(SensesCodec, MindsCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec, DirectorCodec, LossCodec, NightCodec(mission)), SittingCodec)
+    private fun open(a: Attempt): Attempt {
+        val bytes = records.write(records.capture(a.world, attempt = 1, step = 1, a.sitting).let { assertIs<Capture>(it, "$it") })
+        val o = assertIs<Reading.Opened>(records.read(bytes))
+        return Attempt(mission, NIGHT_RULES, o.world, assertIs<Sitting>(o.sitting), slot = SaveSlot.CAMPAIGN)
+    }
+    private fun kind(w: World): String {
+        val s = w.foe(ChowkiId.SCOUT) ?: return "gone"
+        val m = Minds.of(w)[s]
+        return when { s.hp <= 0 -> "dead"; s.surrendered -> "prisoner"; m.out -> "runs"; else -> m.state::class.simpleName!! }
+    }
+
+    @Test fun pilots() {
+        val scouts = java.util.TreeMap<String, Int>(); val bad = mutableListOf<String>(); var twice = 0; var marks = 0; var nights = 0; var safeNights = 0; var stay = 0; var longest = 0L
+        val jobs = java.util.concurrent.Executors.newFixedThreadPool(3)
+        val plans = listOf("shelf" to shelf, "tank" to tank, "open" to inTheOpen, "marks" to beginnerByTheMarks, "forgets" to beginnerWhoForgets, "nodev" to noDevices, "never" to beginnerWhoNeverComesBack, "map" to knowsTheMap)
+        val all = Difficulty.entries.filter { it != Difficulty.SHERDIL }.flatMap { d -> plans.flatMap { p -> (11L..16L).map { s -> Triple(d, p, s) } } }.map { (d, p, seed) -> jobs.submit {
+            val a = Attempt(mission, NIGHT_RULES, seed, Options(d)); val me = Player(a); val plan: Plan = p.second; val name = "${p.first} $d $seed"
+            val c = iterator { repeat(me.hesitates) { yield(Input(holdFire = true)) }; plan(me) }
+            var safe: Vec2? = null; var state = ""; var at: Vec2? = null; var safeTick = 0L; val calls = mutableMapOf<Long, Int>(); var open = 0
+            while (me.playing && a.world.tick < 27000) {
+                val before = kind(a.world); val n0 = Night.of(a.world)
+                a.step(if (c.hasNext()) c.next() else Input()); val w = a.world; val n = Night.of(w)
+                open += w.events.count { it == NightEvent.MarkOpen }
+                w.events.filterIsInstance<NightEvent.BrokeOff>().forEach { e -> e.men.forEach { calls.merge(it, 1, Int::plus) } }
+                if (n.postHeld && safe == null) { safe = w.foe(ChowkiId.SCOUT)?.pos ?: n.radioAt; state = before; safeTick = w.tick }
+                else if (safe != null) {
+                    val r = n.radioAt
+                    synchronized(bad) {
+                        if (r == null) bad += "$name no radio at ${w.tick}"
+                        else { if (at != null && at != r) bad += "$name radio moved $at $r"
+                            if (at == null && (state !in setOf("runs", "gone") && distance(r, safe!!) > 0.3)) bad += "$name $state radio $r scout $safe"
+                            if (at == null) { if (findPath(gridOf(w), w.soldier.pos, r) == null) bad += "$name $state no path to $r from ${w.soldier.pos}"
+                                if (r !in w.size) bad += "$name radio out of map" } }
+                        at = r
+                    }
+                }
+            }
+            synchronized(bad) { nights++; if (safe != null) { safeNights++; scouts.merge(state, 1, Int::plus) }; if (calls.values.any { it > 1 }) { twice++; bad += "$name calls twice $calls" }
+                if (open > 1) bad += "$name MarkOpen $open"; marks += open
+                if (safe != null && a.world.status == Status.WON) { val still = a.world.foes.filter { it.hp > 0 && it.hostile && it.id > 102 }; if (still.isNotEmpty()) stay++ ; longest = maxOf(longest, a.world.tick - safeTick) }
+                if (safe != null && a.world.status != Status.WON) bad += "$name after safe ${a.world.status} ${a.world.lossReportOrNull()} ${(a.world.tick - safeTick) / 30}s" }
+        } }
+        all.forEach { it.get() }; jobs.shutdown()
+        println("  ZZ nights $nights safe $safeNights scout $scouts markopen $marks twice $twice menLeftAtWin $stay longestAfterSafe ${longest / 30}")
+        bad.forEach { println("  ZZ bad $it") }
+    }
+    private fun World.lossReportOrNull() = events.filterIsInstance<Event.Hit>().lastOrNull()?.cause
+
+    private fun raid(seconds: Int, at: Vec2, armed: Boolean = true) = Attempt(mission, NIGHT_RULES, seed = 5).apply {
+        world.foes.clear(); world.soldier.pos = at; world.soldier.hp = 1e9
+        with(Night.of(world)) { arrived = 0; pressure = world.tick - ticks(defend.seconds - seconds); wasInTrench = true
+            if (armed) spotStates.fill(SpotState.SPENT) else spotStates[0] = SpotState.ARMED }
+    }
+    private val quiet = Input(holdFire = true)
+
+    @Test fun saves() {
+        for (armed in listOf(true, false)) for (at in listOf(Vec2(20.0, 20.0), Vec2(84.0, 114.3))) {
+            val a = raid(25, at, armed); var opened = 0; var marks = 0; var again = 0
+            val copies = mutableListOf<Attempt>()
+            repeat(ticks(25) + 200) {
+                Night.of(a.world).hutLoss = 0; copies.forEach { Night.of(it.world).hutLoss = 0 }
+                a.step(quiet); marks += a.world.events.count { it == NightEvent.MarkOpen }
+                copies.forEachIndexed { i, c -> c.step(quiet); again += c.world.events.count { it == NightEvent.MarkOpen }; assertEquals(a.world.fingerprint(), c.world.fingerprint(), "copy $i tick ${a.world.tick}") }
+                if (it in ticks(25) - 3..ticks(25) + 12 step 1 || it == ticks(25) + 60) { copies += open(a); opened++ }
+            }
+            println("  ZZ saves armed=$armed at=$at opened $opened markOpen $marks after opening $again step ${a.view().step?.id}")
+        }
+    }
+
+    /** The scout in each state on the very tick. */
+    @Test fun scoutStates() {
+        for (what in listOf("walks", "prisoner", "tied", "runs", "dead", "never came", "falls as he runs home", "gives up as he runs home")) for (armed in listOf(true)) {
+            val a = raid(20, Vec2(20.0, 20.0), armed)
+            repeat(ticks(19) + 20) { Night.of(a.world).hutLoss = 0; a.step(quiet) }
+            val s = a.world.foe(ChowkiId.SCOUT)!!; val pos = s.pos
+            when (what) {
+                "prisoner" -> { s.surrendered = true; mindOf(a.world, s).out = true }
+                "tied", "never came" -> a.world.foes -= s
+                "runs" -> breakOff(a.world, s, Vec2(1.0, 1.0))
+                "dead" -> s.hp = 0.0
+            }
+            if (what == "never came") Night.of(a.world).scoutAt = null
+            var turn: Vec2? = null; val calls = mutableListOf<Long>(); val radios = linkedSetOf<Vec2?>()
+            repeat(ticks(70)) { Night.of(a.world).hutLoss = 0; a.step(quiet); val n = Night.of(a.world)
+                a.world.events.filterIsInstance<NightEvent.BrokeOff>().forEach { calls += it.men }
+                if (n.postHeld && turn == null) turn = a.world.foe(ChowkiId.SCOUT)?.pos ?: Vec2(-1.0, -1.0)
+                if (n.postHeld) radios += n.radioAt
+                if (n.postHeld && radios.size == 2 && it % 60 == 0) a.world.foe(ChowkiId.SCOUT)?.let { m -> if (what.startsWith("falls")) m.hp = 0.0; if (what.startsWith("gives")) m.surrendered = true }
+            }
+            println("  ZZ scout $what: was $pos turned $turn radio $radios called ${calls.count { it == ChowkiId.SCOUT }} still ${a.world.foe(ChowkiId.SCOUT)?.pos} foes left ${a.world.foes.map { it.id }}")
+        }
+    }
+
+    @Test fun retry() {
+        val a = raid(20, Vec2(20.0, 20.0)); while (!Night.of(a.world).postHeld) { Night.of(a.world).hutLoss = 0; a.step(quiet) }
+        val men = a.world.foes.map { it.id }; repeat(90) { a.step(quiet) }; val f = a.world.fingerprint(); val r = Night.of(a.world).radioAt
+        repeat(60) { a.step(quiet) }; a.world.status = Status.LOST; a.retry()
+        println("  ZZ retry step ${a.view().step?.id} leaving ${a.world.foes.count { it.leaving }} of ${men.size}")
+        var calls = 0; repeat(90) { a.step(quiet); calls += a.world.events.count { it is NightEvent.BrokeOff } }
+        println("  ZZ retry same ${f == a.world.fingerprint()} radio ${r == Night.of(a.world).radioAt} calls $calls")
+    }
+}

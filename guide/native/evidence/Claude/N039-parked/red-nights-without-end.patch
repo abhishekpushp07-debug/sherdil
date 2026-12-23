@@ -1,0 +1,91 @@
+From 0f472c41142ad6ba78f059946346b8659152c16c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:56:58 +0000
+Subject: [PATCH] N039: RED, nights without an end (4 failing tests)
+
+With one mark open the clock waits. It also waits when one attacker is left
+who neither reaches the hut nor runs away, and when nobody attacks any more.
+Red on purpose until decision 83 and a limit for the last attacker are built.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FchHRj7Tj9qB1JaGbZ5D97
+---
+ .../app/sherdil/firstnight/BreakEndTest.kt    | 66 +++++++++++++++++++
+ 1 file changed, 66 insertions(+)
+ create mode 100644 native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BreakEndTest.kt
+
+diff --git a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BreakEndTest.kt b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BreakEndTest.kt
+new file mode 100644
+index 000000000..65582de63
+--- /dev/null
++++ b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BreakEndTest.kt
+@@ -0,0 +1,66 @@
++package app.sherdil.firstnight
++
++import app.sherdil.ai.minds.mindOf
++import app.sherdil.rules.Difficulty
++import app.sherdil.rules.Input
++import app.sherdil.rules.Options
++import app.sherdil.rules.Status
++import app.sherdil.rules.Vec2
++import app.sherdil.rules.World
++import kotlin.test.Test
++import kotlin.test.assertEquals
++
++/** Nights that do not end. The minute is over, one device is placed, the second mark is open and he does nothing about it. */
++class BreakEndTest {
++    private val long = ticks(15 * 60)
++
++    /** Only these men are left, and he stays where he is with this input. */
++    private fun night(level: Difficulty, seed: Long, at: Vec2, left: Set<Long>, input: Input, each: World.() -> Unit = {}): Attempt {
++        val attempt = Attempt(chowki7(), NIGHT_RULES, seed, Options(level))
++        with(Night.of(attempt.world)) {
++            arrived = -1L * ticks(60)
++            spotStates[1] = SpotState.SPENT
++        }
++        attempt.world.soldier.pos = at
++        while (attempt.world.status == Status.PLAYING && !Night.of(attempt.world).postHeld && attempt.world.tick < long) {
++            attempt.step(input)
++            attempt.world.foes.removeAll { it.id !in left }
++            attempt.world.each()
++        }
++        return attempt
++    }
++
++    private fun Attempt.isStuck() = world.status == Status.PLAYING && !Night.of(world).postHeld
++
++    private fun stuck(man: Long, seed: Long, at: Vec2, input: Input) = Difficulty.entries.mapNotNull { level ->
++        val attempt = night(level, seed, at, setOf(man), input)
++        val foe = attempt.world.foe(man)
++        if (attempt.isStuck()) "$level: he is ${mindOf(attempt.world, foe!!).state} at ${foe.pos}, the soldier has ${attempt.world.soldier.hp}" else null
++    }
++
++    @Test
++    fun `End · the last attacker does not search the slope for ever while the soldier ducks in the trench`() {
++        assertEquals(emptyList(), stuck(104, seed = 6, Vec2(91.0, 114.6), Input(aad = true)))
++    }
++
++    @Test
++    fun `End · the last attacker does not stand beside a ducked soldier for ever`() {
++        assertEquals(emptyList(), stuck(103, seed = 6, Vec2(87.9, 115.4), Input(aad = true)))
++    }
++
++    @Test
++    fun `End · the last attacker does not aim for ever at a soldier in the room of the hut`() {
++        assertEquals(emptyList(), stuck(107, seed = 6, Vec2(84.0, 96.0), Input(holdFire = true)))
++    }
++
++    @Test
++    fun `End · a guard or a prisoner who is left does not keep the clock waiting, and neither does an empty hill`() {
++        val hill = Vec2(20.0, 20.0)
++        val endless = listOf<Triple<String, Set<Long>, World.() -> Unit>>(
++            Triple("nobody", emptySet()) {},
++            Triple("a guard", setOf(101L)) {},
++            Triple("a prisoner", setOf(104L)) { foe(104)?.let { it.surrendered = true; mindOf(this, it).out = true } },
++        ).filter { (_, left, each) -> night(Difficulty.JAWAN, 5, hill, left, Input(holdFire = true), each).isStuck() }.map { it.first }
++        assertEquals(emptyList(), endless)
++    }
++}
+-- 
+2.43.0
+

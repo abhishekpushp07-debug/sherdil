@@ -42,6 +42,12 @@ private const val GUARD_METRES = 3.0
 /** More than the elbow room of a post in N022, or the second man would be sent to the ground beside his place. */
 private const val ROW_METRES = 0.9
 
+/** So long after the last man was near or did harm the warning is over. It must not flicker when they duck for a moment. */
+private val WARNING_STAYS = ticks(5)
+
+/** Metres to his place at the hut. At a run he needs about ten seconds for them. */
+private const val WARNING_METRES = 45.0
+
 /** A blocked group looks for another way in after this long. */
 private val PATIENCE = ticks(10)
 
@@ -58,7 +64,9 @@ internal fun Night.attack(world: World) {
     for (probe in defend.probes) if (since >= probe.enters) send(world, probe, since)
     // Whoever gave up or runs away has given up the attack too.
     val minds = Minds.of(world)
-    hutLoss += world.foes.count { it.hostile && !minds[it].out && isAtHut(it.pos) }
+    val burning = world.foes.filter { it.hostile && !minds[it].out && isAtHut(it.pos) }
+    hutLoss += burning.size
+    warn(world, burning)
     if (hutHealth <= 0.0) {
         world.status = Status.LOST
         world.events += NightEvent.HutBurnt
@@ -67,14 +75,33 @@ internal fun Night.attack(world: World) {
         if (ready || defend.probes.none { probe -> probe.men.any { stillAttacks(world, it.id) } }) {
             postHeld = true
             givenOrders.clear()
+            endWarning(world)
         } else if (since == ticks(defend.seconds)) world.events += NightEvent.MarkOpen
     }
+}
+
+/** The player hears and reads that men come to burn the hut, and that it burns. */
+private fun Night.warn(world: World, burning: List<Foe>) {
+    val coming = world.foes.filter { foe -> orders[foe.id].let { it != null && isAtHut(it) && distance(foe.pos, it) <= WARNING_METRES && isOnHisWay(world, foe, it) } }
+    if (burning.isNotEmpty() && burningAt == null) {
+        burningAt = burning.first().pos
+        world.events += NightEvent.HutBurning(burning.map { it.id })
+    } else if (coming.isNotEmpty() && warnedAt == null) world.events += NightEvent.HutThreatened(coming.map { it.id })
+    if (burning.isNotEmpty() || coming.isNotEmpty()) warnedAt = world.tick
+    else if (warnedAt.let { it != null && world.tick - it >= WARNING_STAYS }) endWarning(world)
+}
+
+private fun Night.endWarning(world: World) {
+    if (warnedAt == null) return
+    warnedAt = null
+    burningAt = null
+    world.events += NightEvent.HutSafe
 }
 
 /** He has come, and has not fallen, given up or run away. */
 private fun stillAttacks(world: World, id: Long): Boolean {
     val foe = world.foe(id) ?: return false
-    return foe.hp > 0.0 && foe.hostile && !Minds.of(world)[foe].out
+    return foe.hostile && !Minds.of(world)[foe].out
 }
 
 /**
@@ -145,6 +172,7 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
         formSquad(world, probe.men.map { it.id })
     }
     val first = if (goal == probe.goal) burners(world, probe) else probe.men.map { it.id }
+    if (goal == probe.goal && first.any { id -> orders[id]?.let(::isAtHut) != true }) world.events += NightEvent.BurnersSent(first)
     probe.men.forEachIndexed { index, man ->
         if (world.foes.none { it.id == man.id }) return@forEachIndexed
         givenOrders[man.id] = postOf(probe, index, isBurner = man.id in first, goal)
@@ -163,6 +191,8 @@ private fun Night.burners(world: World, probe: Probe): List<Long> {
     val able = probe.men.map { it.id }.filter { stillAttacks(world, it) }
     return able.sortedByDescending { id -> orders[id]?.let(::isAtHut) ?: false }.take(BURNERS)
 }
+
+internal fun Night.sentToBurn(world: World) = orders.filter { (id, order) -> isAtHut(order) && stillAttacks(world, id) }.keys.toList()
 
 /** Each man of a group has his own place in a row along the wall of the hut, and the guards stand behind that row. */
 private fun Night.beside(goal: Vec2, places: Double, back: Double): Vec2 {

@@ -67,7 +67,7 @@ private fun followOrders(world: World) {
 }
 
 /** He is calm and not yet at the place he is sent to. */
-private fun isOnHisWay(world: World, foe: Foe, order: Vec2): Boolean {
+internal fun isOnHisWay(world: World, foe: Foe, order: Vec2): Boolean {
     val mind = mindOf(world, foe)
     return foe.hostile && !mind.out && mind.state == State.Routine && distance(foe.pos, order) > NEAR_METRES
 }

@@ -1,0 +1,36 @@
+From a0bccbac7088c79c3cfef20b0691a929ea965285 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:22:41 +0000
+Subject: [PATCH] N023: Show that far shots hold a man in cover for as long as
+ they go on
+
+This case fails. Shots every 5 s, none of them near him, keep both men who are
+sent to the hut in cover for the whole defence.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FchHRj7Tj9qB1JaGbZ5D97
+---
+ .../test/kotlin/app/sherdil/firstnight/BurnersTest.kt    | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BurnersTest.kt b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BurnersTest.kt
+index 8692a43d6..f1ddb5d88 100644
+--- a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BurnersTest.kt
++++ b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BurnersTest.kt
+@@ -127,4 +127,13 @@ class BurnersTest {
+         play(ticks(30))
+         assertTrue(man.hostile && !night.isAtHut(man.pos), "He is at ${man.pos}")
+     }
++
++    /** Needs a rule in N023: every far shot he hears holds a man in cover for 6 s more, though none is meant for him. */
++    @Test
++    fun `Burners · far shots every 5 s that do not come near them do not hold the two in cover for ever`() {
++        act = { if (tick % ticks(5) == 0L) shotAt(Vec2(126.0, 114.0)) }
++        val atHut = mutableSetOf<Long>()
++        play(ticks(209)) { for (foe in world.foes) if (night.isAtHut(foe.pos)) atHut += foe.id }
++        assertTrue(night.defend.probes.all { probe -> probe.men.count { it.id in atHut } >= 2 }, "At the hut were $atHut")
++    }
+ }
+-- 
+2.43.0
+

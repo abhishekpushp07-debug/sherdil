@@ -1,0 +1,73 @@
+package app.sherdil.firstnight
+
+import app.sherdil.ai.minds.mindOf
+import app.sherdil.rules.*
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.random.Random
+import kotlin.test.Test
+
+class TmpHangTest {
+    private val out = File("/tmp/claude-0/s/737510802678/scratchpad/out/hang.txt")
+    private fun places(): List<Vec2> {
+        val m = chowki7()
+        val w = m.start(5)
+        val c = w.cover.flatMap { p ->
+            when (val s = p.shape) {
+                is Shape.Box -> listOf(Vec2(s.x + s.w / 2, s.y - .4), Vec2(s.x + s.w / 2, s.y + s.h + .4), Vec2(s.x - .4, s.y + s.h / 2), Vec2(s.x + s.w + .4, s.y + s.h / 2))
+                is Shape.Circle -> (0..3).map { Vec2(s.x, s.y) + forward(it * Math.PI / 2) * (s.r + .4) }
+            }
+        }
+        val r = Random(3)
+        val open = List(40) { Vec2(r.nextDouble(1.0, 159.0), r.nextDouble(1.0, 219.0)) }
+        val more = listOf(Vec2(84.0, 96.0), Vec2(81.7, 98.3), Vec2(86.2, 93.7), Vec2(50.3, 99.0), Vec2(57.8, 93.0), Vec2(.4, .4), Vec2(159.6, 219.6), Vec2(.4, 219.6), Vec2(159.6, .4), Vec2(2.0, 100.0), Vec2(84.0, 114.0))
+        return (c + open + more).filter { at -> w.cover.all { it.shape.gap(at) >= .35 } && at.x in .35..159.65 && at.y in .35..219.65 }
+    }
+
+    private fun World.men() = foes.filter { it.hp > 0 }.joinToString { "${it.id}${it.kind.name.take(3)}@${"%.1f,%.1f".format(it.pos.x, it.pos.y)}:${mindOf(this, it).state::class.simpleName}${if (mindOf(this, it).out) " OUT" else ""}${if (!it.hostile) " PRIS" else ""}" }
+
+    private val ends = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    private fun one(name: String, level: Difficulty, seed: Long, at: Vec2, only: Set<Long>?, pilot: (World) -> Input) {
+        val chance = Random(seed * 31 + at.hashCode())
+        val dies = hashMapOf<Long, Long>()
+        val a = Attempt(chowki7(), NIGHT_RULES.with(Stage.FIRE) { w ->
+            if (only != null) for (f in w.foes.toList()) if (f.id !in only && f.hp > 0 && w.tick >= dies.getOrPut(f.id) { w.tick + ticks(chance.nextInt(5, 50)) }) applyHit(w, Hit(f.id, 999.0, Cause.BULLET, w.soldier.pos, by = w.soldier.id))
+        }, seed = seed, Options(level))
+        with(Night.of(a.world)) { arrived = -1L * ticks(60); spotStates[1] = SpotState.SPENT }
+        a.world.soldier.pos = at
+        val w = a.world
+        while (w.status == Status.PLAYING && w.tick < ticks(1800)) {
+            a.step(pilot(w))
+            
+        }
+        val attackers = w.foes.filter { it.hp > 0 && it.hostile && !mindOf(w, it).out && it.id > 102 }
+        val end = if (w.status == Status.PLAYING) (if (attackers.isEmpty()) "ENDLESS-nobody" else "HANG") else if (w.soldier.hp <= 0) "dead" else "burnt"
+        val gone = w.foes.filter { it.hp > 0 && mindOf(w, it).out && it.hostile }
+        ends.merge("$level ${name.substringBefore('[')} $end${if (gone.isNotEmpty()) " +runner still here" else ""}", 1, Int::plus)
+        if (end == "HANG" || w.tick > ticks(330) && end != "ENDLESS-nobody" || w.status == Status.PLAYING && gone.isNotEmpty()) synchronized(out) {
+            out.appendText("$level $name seed $seed $end t=${w.tick / 30} me=${w.soldier.pos} hp=${w.soldier.hp} hut=${Night.of(w).hutHealth} at=$at orders=${only?.map { Night.of(w).orders[it] }} ${w.men()}\n")
+        }
+    }
+
+    @Test
+    fun sweep() {
+        out.delete()
+        val pool = Executors.newFixedThreadPool(2)
+        val spots = places()
+        val home = (spots.filter { it.x in 45.0..125.0 && it.y in 85.0..118.0 } + listOf(Vec2(72.0, 114.6), Vec2(80.4, 114.6), Vec2(87.4, 114.6), Vec2(91.0, 114.6), Vec2(97.0, 114.6)))
+        for (level in Difficulty.entries) for (n in home.indices) for (k in 1L..12L) for (mode in listOf("aad", "dry")) pool.execute {
+            val r = Random(n * 100 + k)
+            val ids = chowki7().start(5L + n % 3, Options(level)).let { w -> Night.of(w).mission.roster.map { it.id }.filter { it > 102 } }
+            val keep = ids.shuffled(r).take(1 + (k % 3).toInt()).toSet()
+            one("left${keep.size} $mode $keep", level, 5L + n % 3, home[n], keep) {
+                if (mode == "dry") { it.soldier.ammo.take(Calibre.MM556, 999); it.soldier.ammo.take(Calibre.MM9, 999); it.soldier[Slot.LONG0]?.rounds = 0; it.soldier[Slot.SIDE]?.rounds = 0 }
+                Input(aad = mode == "aad")
+            }
+        }
+        pool.shutdown()
+        pool.awaitTermination(28, TimeUnit.MINUTES)
+        out.appendText(ends.toSortedMap().entries.joinToString("\n"))
+    }
+}

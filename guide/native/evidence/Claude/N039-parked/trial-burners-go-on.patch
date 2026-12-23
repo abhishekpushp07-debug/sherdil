@@ -1,0 +1,323 @@
+From f23f7a043fe51160aa4d124ec9db5285e2515df6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:22:31 +0000
+Subject: [PATCH] N039.12: Trial: the two who burn the hut go on after a short
+ look
+
+They look for 8 s when they hear something, and more noise does not stop them
+again. Not for the branch before 68 and 69 are measured without it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FchHRj7Tj9qB1JaGbZ5D97
+---
+ .../kotlin/app/sherdil/firstnight/Night.kt    |   7 +
+ .../app/sherdil/firstnight/NightCodec.kt      |   5 +
+ .../kotlin/app/sherdil/firstnight/Orders.kt   |  40 +++++-
+ .../app/sherdil/firstnight/BurnersTest.kt     | 130 ++++++++++++++++++
+ .../app/sherdil/firstnight/RetryTest.kt       |   2 +-
+ 5 files changed, 178 insertions(+), 6 deletions(-)
+ create mode 100644 native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BurnersTest.kt
+
+diff --git a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Night.kt b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Night.kt
+index 8a1684122..3e129efaf 100644
+--- a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Night.kt
++++ b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Night.kt
+@@ -95,6 +95,8 @@ class Night(val mission: Mission, internal val seed: Long = 0) : Part {
+ 
+     /** He has been in the trench since the game sent him there, or a man has seen him since. From then on his place is his own choice. */
+     internal var choosesPlace = false
++    /** For each man with an order, the last tick on which he was not searching for something. */
++    internal val calmAt = TreeMap<Long, Long>()
+     var postHeld = false
+         internal set
+     var radioAt: Vec2? = null
+@@ -144,6 +146,7 @@ class Night(val mission: Mission, internal val seed: Long = 0) : Part {
+         it.hutLoss = hutLoss
+         it.givenOrders.putAll(orders)
+         it.choosesPlace = choosesPlace
++        it.calmAt.putAll(calmAt)
+         it.postHeld = postHeld
+         it.radioAt = radioAt
+         it.scoutAt = scoutAt
+@@ -168,6 +171,10 @@ class Night(val mission: Mission, internal val seed: Long = 0) : Part {
+             add(goal)
+         }
+         add(choosesPlace)
++        addAll(calmAt.entries) { (foe, tick) ->
++            add(foe)
++            add(tick)
++        }
+         add(postHeld)
+         addOptional(radioAt) { add(it) }
+         addOptional(scoutAt) { add(it) }
+diff --git a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/NightCodec.kt b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/NightCodec.kt
+index 8c48bae46..09a003a0d 100644
+--- a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/NightCodec.kt
++++ b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/NightCodec.kt
+@@ -29,6 +29,10 @@ class NightCodec(private val mission: Mission) : PartCodec<Night> {
+             point(goal)
+         }
+         flag(part.choosesPlace)
++        list(part.calmAt.entries) { (foe, tick) ->
++            long(foe)
++            long(tick)
++        }
+         flag(part.postHeld)
+         optional(part.radioAt) { point(it) }
+         optional(part.scoutAt) { point(it) }
+@@ -57,6 +61,7 @@ class NightCodec(private val mission: Mission) : PartCodec<Night> {
+         hutLoss = int()
+         givenOrders += list { long() to point() }
+         choosesPlace = flag()
++        calmAt += list { long() to long() }
+         postHeld = flag()
+         radioAt = optional { point() }
+         scoutAt = optional { point() }
+diff --git a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Orders.kt b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Orders.kt
+index 1ea4b4c4c..ce90fcbd4 100644
+--- a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Orders.kt
++++ b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Orders.kt
+@@ -7,6 +7,7 @@ import app.sherdil.ai.minds.Pose
+ import app.sherdil.ai.minds.Roster
+ import app.sherdil.ai.minds.State
+ import app.sherdil.ai.minds.assign
++import app.sherdil.ai.minds.face
+ import app.sherdil.ai.minds.mindOf
+ import app.sherdil.ai.n027.withDirector
+ import app.sherdil.ai.senses.Senses
+@@ -21,6 +22,9 @@ import app.sherdil.rules.headingOf
+ import app.sherdil.rules.hostile
+ import app.sherdil.rules.minus
+ 
++/** So long a man who is sent to burn the hut looks for whatever he heard. Then he goes on, and more noise does not stop him again. */
++private val SHORT_LOOK = ticks(8)
++
+ /** The whole enemy, and men who go where the mission sends them. A host gives this to [Attempt] and to a replay. */
+ val NIGHT_RULES = Rules.BASE.withDirector().withOrders()
+ 
+@@ -32,23 +36,25 @@ private const val ORDER = "order"
+ /**
+  * Sends calm men to their orders at a run. An order is also the post a man keeps, so when he has given up on the soldier
+  * he goes back to it and not to where he came from. Anyone who suspects something, fights or runs away follows his own mind.
++ * The two who burn the hut look round only for a short time when they hear something. A look of null has no end but their own.
+  * Add it after the rules of the enemy.
+  */
+-fun Rules.withOrders(): Rules = this
++fun Rules.withOrders(look: Int? = SHORT_LOOK): Rules = this
+     // The director walks far men along their beat, several ticks at once. Whoever has an order is never far.
+     .with(Stage.NOISE) { world ->
+         val orders = Night.of(world).orders
+         val senses = Senses.of(world)
++        if (look != null) Night.of(world).noteCalm(world)
+         for (foe in world.foes) {
+             val order = orders[foe.id] ?: continue
+             senses[foe].far = false
+             // His routine must not walk him too in the tick in which he sets off for a new order.
+-            if (isOnHisWay(world, foe, order)) mindOf(world, foe).taken = true
++            if (isOnHisWay(world, foe, order) || look != null && pressesOn(world, foe, order, look)) mindOf(world, foe).taken = true
+         }
+     }
+-    .with(Stage.AI, ::followOrders)
++    .with(Stage.AI) { followOrders(it, look) }
+ 
+-private fun followOrders(world: World) {
++private fun followOrders(world: World, look: Int?) {
+     val night = Night.of(world)
+     for (foe in world.foes) {
+         val mind = mindOf(world, foe)
+@@ -62,11 +68,18 @@ private fun followOrders(world: World) {
+         }
+         // A bed or a talk may lie at that very place, so the place alone does not say that he keeps the post.
+         if (!isPosted || mind.route.singleOrNull() != order) world.assign(Roster(listOf(Place(ORDER, order)), mapOf(foe.id to Duty.Post(ORDER, night.lookout(order)))))
+-        if (!isOnHisWay(world, foe, order)) continue
++        // Whoever takes cover, throws or calls was moved in this tick already.
++        val presses = look != null && !mind.taken && pressesOn(world, foe, order, look)
++        if (!presses && !isOnHisWay(world, foe, order)) continue
+         // N022 asks for this from everyone who moves a man himself, so his own mind leaves him alone in the next tick.
+         mind.taken = true
+         mind.pose = Pose.WALK
+         foe.stance = Stance.STAND
++        if (presses && distance(foe.pos, order) <= NEAR_METRES) {
++            foe.velocity = Vec2(0.0, 0.0)
++            face(world, foe, night.lookout(order))
++            continue
++        }
+         followPath(world, foe, order, foe.kind.speed)
+     }
+ }
+@@ -77,6 +90,23 @@ private fun isOnHisWay(world: World, foe: Foe, order: Vec2): Boolean {
+     return foe.hostile && !mind.out && mind.state == State.Routine && distance(foe.pos, order) > NEAR_METRES
+ }
+ 
++/** A search counts from the last tick on which a man was calm, fought or was no burner. */
++private fun Night.noteCalm(world: World) {
++    for ((id, order) in orders) {
++        val foe = world.foe(id)
++        if (foe == null || !isAtHut(order) || !searches(world, foe)) calmAt[id] = world.tick
++    }
++}
++
++private fun searches(world: World, foe: Foe) = mindOf(world, foe).state.let { it is State.Suspicious || it is State.Alert }
++
++/** He burns the hut, and he has looked long enough for someone he does not see. */
++private fun pressesOn(world: World, foe: Foe, order: Vec2, look: Int): Boolean {
++    val night = Night.of(world)
++    return night.isAtHut(order) && foe.hostile && !mindOf(world, foe).out && searches(world, foe) &&
++        !Senses.of(world)[foe].seesNow && world.tick - (night.calmAt[foe.id] ?: world.tick) >= look
++}
++
+ /** At the hut and around it he keeps his back to it. Anywhere else he looks towards it. */
+ private fun Night.lookout(order: Vec2): Double {
+     val hut = defend.hut.walls.nearest(order)
+diff --git a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BurnersTest.kt b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BurnersTest.kt
+new file mode 100644
+index 000000000..8692a43d6
+--- /dev/null
++++ b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BurnersTest.kt
+@@ -0,0 +1,130 @@
++package app.sherdil.firstnight
++
++import app.sherdil.ai.minds.State
++import app.sherdil.ai.minds.mindOf
++import app.sherdil.ai.pressure.Exploded
++import app.sherdil.rules.DT
++import app.sherdil.rules.Event
++import app.sherdil.rules.Foe
++import app.sherdil.rules.Input
++import app.sherdil.rules.Stage
++import app.sherdil.rules.Status
++import app.sherdil.rules.Vec2
++import app.sherdil.rules.World
++import app.sherdil.rules.distance
++import app.sherdil.rules.hostile
++import app.sherdil.rules.plus
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++/** Shots elsewhere do not keep the two men who burn the hut away from it. */
++class BurnersTest {
++    private var act: World.() -> Unit = {}
++    private val attempt = Attempt(chowki7(), NIGHT_RULES.with(Stage.FIRE) { it.act() }, seed = 5).apply {
++        world.foes.clear()
++        world.soldier.pos = Vec2(20.0, 20.0)
++        world.soldier.hp = 1e9
++        with(Night.of(world)) {
++            arrived = 0
++            spotStates.fill(SpotState.SPENT)
++        }
++    }
++    private val world get() = attempt.world
++    private val night get() = Night.of(world)
++
++    /** The hut never burns down here, so nothing ends the night too early. */
++    private fun play(ticks: Int, each: () -> Unit = {}) = repeat(ticks) {
++        attempt.step(Input(holdFire = true))
++        assertEquals(Status.PLAYING, world.status)
++        night.hutLoss = 0
++        each()
++    }
++
++    private fun World.shotAt(at: Vec2) { events += Event.Noise(soldier.id, at, soldier.gun!!.weapon.noise) }
++    private fun state(foe: Foe) = mindOf(world, foe).state
++    private fun toOrder(foe: Foe) = distance(foe.pos, night.orders.getValue(foe.id))
++
++    /** The two men of the first group who are sent to the hut itself, on their way. */
++    private fun burners(): List<Foe> {
++        play(ticks(20))
++        return night.defend.probes[0].men.map { world.foe(it.id)!! }.filter { night.isAtHut(night.orders.getValue(it.id)) }.also { assertEquals(2, it.size) }
++    }
++
++    @Test
++    fun `Burners · with shots in the east every 15 s each group still brings its two men to the hut, and the guards search`() {
++        act = { if (tick % ticks(15) == 0L) shotAt(Vec2(126.0, 114.0)) }
++        val atHut = night.defend.probes.map { mutableSetOf<Long>() }
++        val searching = mutableSetOf<Long>()
++        val before = mutableMapOf<Long, Vec2>()
++        play(ticks(209)) {
++            for (foe in world.foes) before.put(foe.id, foe.pos)?.let { assertTrue(distance(it, foe.pos) <= foe.kind.speed * DT + 1e-9, "Man ${foe.id} moved twice at ${world.tick}") }
++            night.defend.probes.forEachIndexed { group, probe ->
++                for (man in probe.men) world.foe(man.id)?.let {
++                    if (night.isAtHut(it.pos)) atHut[group] += it.id
++                    if (!night.isAtHut(night.orders.getValue(it.id)) && state(it) is State.Alert && toOrder(it) > 5.0) searching += it.id
++                }
++            }
++        }
++        assertTrue(atHut.all { it.size >= 2 }, "At the hut were $atHut")
++        assertTrue(searching.isNotEmpty(), "No guard looked for him")
++    }
++
++    @Test
++    fun `Burners · he stops and looks for a moment before he goes on, and nothing he hears then stops him again`() {
++        val man = burners().first()
++        act = { if (tick % ticks(3) == 0L) events += Event.Noise(soldier.id, man.pos + Vec2(0.0, 12.0), 30.0) }
++        play(ticks(3) + 2)
++        val before = toOrder(man)
++        play(ticks(4))
++        assertTrue(toOrder(man) >= before - 1.0, "He did not stop to look")
++        val guards = night.defend.probes[0].men.map { world.foe(it.id)!! }.filter { !night.isAtHut(night.orders.getValue(it.id)) }
++        val end = world.tick + ticks(25)
++        while (!night.isAtHut(man.pos) && world.tick < end) play(1)
++        assertTrue(night.isAtHut(man.pos), "He is at ${man.pos} and ${state(man)}")
++        assertTrue(guards.all { toOrder(it) > 5.0 }, "The guards go on searching: ${guards.map { it.pos }}")
++    }
++
++    @Test
++    fun `Burners · one who sees the soldier fights him and forgets the hut meanwhile`() {
++        val man = burners().first()
++        act = { shotAt(man.pos + Vec2(0.0, 10.0)) }
++        play(1)
++        act = {}
++        play(ticks(9))
++        val states = mutableSetOf<String?>()
++        var before = toOrder(man)
++        play(ticks(12)) {
++            world.soldier.pos = man.pos + Vec2(0.0, -7.0)
++            states += state(man)::class.simpleName
++            if (state(man) !is State.Combat) before = toOrder(man)
++            assertTrue(toOrder(man) > before - 6.0, "He ran on to the hut")
++        }
++        assertTrue("Combat" in states, "$states")
++    }
++
++    @Test
++    fun `Burners · one who runs away is not sent on after a noise`() {
++        val man = burners().first()
++        act = { shotAt(man.pos + Vec2(0.0, 10.0)) }
++        play(1)
++        act = { repeat(9) { events += Exploded(soldier.id, man.pos, 5.0, tick) } }
++        play(1)
++        act = {}
++        assertTrue(mindOf(world, man).out)
++        play(ticks(30)) { world.foe(man.id)?.let { assertTrue(!night.isAtHut(it.pos)) } }
++    }
++
++    @Test
++    fun `Burners · once the post is safe nobody goes on to the hut after a noise`() {
++        val man = burners().first()
++        act = { shotAt(man.pos + Vec2(0.0, 10.0)) }
++        play(1)
++        act = {}
++        play(ticks(10))
++        night.postHeld = true
++        night.givenOrders.clear()
++        play(ticks(30))
++        assertTrue(man.hostile && !night.isAtHut(man.pos), "He is at ${man.pos}")
++    }
++}
+diff --git a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/RetryTest.kt b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/RetryTest.kt
+index c60e57dfb..6a55b3c48 100644
+--- a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/RetryTest.kt
++++ b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/RetryTest.kt
+@@ -158,7 +158,7 @@ class RetryTest {
+         for (field in facts) check(field.name) { world -> Night.of(world).let { field.set(it, changed(field.get(it), field.type)) } }
+         assertTrue(facts.size >= 12, "Only ${facts.size} facts were checked")
+ 
+-        val collections = mapOf<String, (Night) -> Unit>("spotStates" to { it.spotStates[1] = SpotState.SPENT }, "givenOrders" to { it.givenOrders[11] = Vec2(1.0, 1.0) })
++        val collections = mapOf<String, (Night) -> Unit>("spotStates" to { it.spotStates[1] = SpotState.SPENT }, "givenOrders" to { it.givenOrders[11] = Vec2(1.0, 1.0) }, "calmAt" to { it.calmAt[11] = 1 })
+         for ((name, change) in collections) check(name) { change(Night.of(it)) }
+         val authored = setOf("mission", "seed", "cache", "reach", "plant", "defend", "collect", "mark")
+         assertEquals(authored + collections.keys, fixed.map { it.name }.toSet(), "Check the new collection here too")
+-- 
+2.43.0
+
