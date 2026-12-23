@@ -190,6 +190,7 @@ private fun SaveReader.route() = Route().also {
 private fun SaveWriter.plan(plan: Plan) {
     choice(plan.step)
     optional(plan.spot) { spot(it) }
+    flag(plan.own)
     int(plan.ticks)
     int(plan.fired)
     flag(plan.blind)
@@ -201,7 +202,7 @@ private fun SaveWriter.plan(plan: Plan) {
 }
 
 private fun SaveReader.plan() = Plan(
-    step = choice(Step.entries), spot = optional { spot() }, ticks = int(), fired = int(), blind = flag(),
+    step = choice(Step.entries), spot = optional { spot() }, own = flag(), ticks = int(), fired = int(), blind = flag(),
     sprayed = int(), unseen = int(), seen = int(), kept = flag(), ready = long(),
 )
 

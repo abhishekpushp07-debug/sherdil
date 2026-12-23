@@ -18,6 +18,7 @@ import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.gap
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
 import app.sherdil.rules.minus
@@ -40,8 +41,8 @@ private const val RIFLEMAN_CHANCE = 0.25
 /** Spreads the ids of one run far apart, so neighbours do not draw alike. */
 private const val SPREAD = 0x9e3779b1L
 
-/** A foe whose arm goes back, and the place he throws at. */
-internal data class WindUp(val by: Long, val target: Vec2)
+/** A foe whose arm goes back, and the place he throws at, on a floor how high. */
+internal data class WindUp(val by: Long, val target: Vec2, val raised: Double = 0.0)
 
 /** Grenades this foe still carries. What he came with follows from the seed and his id, so nothing in a fight can change it. */
 fun grenadesLeft(world: World, foe: Foe): Int {
@@ -53,33 +54,39 @@ fun grenadesLeft(world: World, foe: Foe): Int {
     return brought - (Pressure.of(world).used[foe.id] ?: 0)
 }
 
-/**
- * Where a man in the fight last saw the soldier, also while he searches for him. Null for everyone who only suspects
- * something, gave up or is far away.
- */
-internal fun quarry(world: World, foe: Foe): Vec2? {
-    val state = Minds.of(world)[foe].state
-    if (!takesPart(world, foe) || state is State.Routine || state is State.Suspicious) return null
-    // A noise somewhere else can alarm a man who only glimpsed the soldier.
-    return Senses.of(world)[foe].lastSeen?.takeIf { state !is State.Alert || distance(it, state.lastKnown) <= SAME_PLACE }
+/** The newest place that a man in the fight knows, also while he searches. Null for everyone who has no part in it. */
+internal fun quarry(world: World, foe: Foe): Known? = newest(world, foe)?.takeIf { known ->
+    // No step or shout after a shot makes him forget where it came from.
+    if (known == Pressure.of(world).shots[foe.id]) hunts(world, foe) else huntsWhereHeSaw(world, foe, known.at)
 }
+
+/** Whether he is after a soldier he saw at this place. A noise somewhere else can alarm a man who only glimpsed him. */
+internal fun huntsWhereHeSaw(world: World, foe: Foe, place: Vec2): Boolean {
+    val state = Minds.of(world)[foe].state
+    return hunts(world, foe) && (state !is State.Alert || distance(place, state.lastKnown) <= SAME_PLACE)
+}
+
+/** He is after nobody when he only suspects something, gave up or is far away. */
+private fun hunts(world: World, foe: Foe) = takesPart(world, foe) && isAlarmed(world, foe)
+
+internal fun isAlarmed(world: World, foe: Foe) = Minds.of(world)[foe].state.let { it !is State.Routine && it !is State.Suspicious }
 
 /** A man who is dead, gave up, runs for an exit, fell back or is far away has no part in the fight. */
 private fun takesPart(world: World, foe: Foe) = canFight(world, foe) && foe.id !in Pressure.of(world).hurt
 
 internal fun canFight(world: World, foe: Foe) = foe.hostile && !Senses.of(world)[foe].far && !Minds.of(world)[foe].out
 
-/** The place where he last saw the soldier, when cover lies beside it. He cannot know whether the soldier is still there. */
-internal fun hideout(world: World, foe: Foe): Vec2? =
-    quarry(world, foe)?.takeIf { place -> world.cover.any { it.shape.metresTo(place) <= BESIDE } }
+/** The newest place he knows, when cover lies beside it. He cannot know whether the soldier is still there. */
+internal fun hideout(world: World, foe: Foe): Known? =
+    quarry(world, foe)?.takeIf { known -> world.cover.any { it.shape.gap(known.at) <= BESIDE } }
 
-/** Whether he has seen nothing of the soldier for so long that he does something about it. */
-internal fun isTired(world: World, foe: Foe) = world.tick - checkNotNull(Senses.of(world)[foe].lastSeenTick) > PATIENCE_TICKS
+/** Whether he has neither seen the soldier nor heard him fire for so long that he does something about it. */
+internal fun isTired(world: World, known: Known) = world.tick - known.tick > PATIENCE_TICKS
 
-/** The place at which he can throw. He throws over everything but a building. */
-private fun throwTarget(world: World, foe: Foe): Vec2? = hideout(world, foe)?.takeIf { target ->
-    val metres = distance(foe.pos, target)
-    metres > LEAST_METRES && metres <= THROW_METRES && !buildingBetween(world, foe.pos, target)
+/** The place at which he can throw. */
+private fun throwTarget(world: World, foe: Foe): Known? = hideout(world, foe)?.takeIf { target ->
+    val metres = distance(foe.pos, target.at)
+    metres > LEAST_METRES && metres <= THROW_METRES && canFly(world, foe.pos, world.lies(foe.pos, foe.raised), target.at, target.raised)
 }
 
 /** When a man has lost sight of the soldier for too long, the nearest who can throws at that cover. If nobody can, two men go there. */
@@ -88,11 +95,11 @@ internal fun flushOut(world: World) {
     if (pressure.hold || pressure.pushes.isNotEmpty() || pressure.lastTry?.let { world.tick - it < PAUSE_TICKS } == true) return
     val able = world.foes.filter { grenadesLeft(world, it) > 0 }.mapNotNull { foe -> throwTarget(world, foe)?.let { foe to it } }
     if (able.isEmpty()) return push(world)
-    val ready = able.filter { (foe, _) -> isTired(world, foe) }
-    for ((foe, target) in ready.sortedWith(compareBy({ (foe, target) -> distance(foe.pos, target) }, { (foe, _) -> foe.id }))) {
+    val ready = able.filter { (_, target) -> isTired(world, target) }
+    for ((foe, target) in ready.sortedWith(compareBy({ (foe, target) -> distance(foe.pos, target.at) }, { (foe, _) -> foe.id }))) {
         if (!startTell(world, foe, Act.THROW, WIND_UP_SECONDS)) continue
         pressure.lastTry = world.tick
-        pressure.windUp = WindUp(foe.id, target)
+        pressure.windUp = WindUp(foe.id, target.at, target.raised)
         return
     }
 }
@@ -130,7 +137,7 @@ internal fun letGo(world: World) {
         pressure.windUp = null
         foe?.let { cancelTell(world, it) }
     } else if (Acted(foe.id, Act.THROW) in world.events) {
-        throwGrenade(world, foe.id, foe.pos, windUp.target)
+        throwGrenade(world, foe.id, foe.pos, windUp.target, world.lies(foe.pos, foe.raised), windUp.raised)
         spend(pressure, foe.id)
     }
 }
@@ -141,7 +148,7 @@ internal fun fumble(world: World) {
     val foe = pressure.windUp?.let { world.foe(it.by) } ?: return
     if (world.events.none { it is Event.Hit && it.target == foe.id }) return
     cancelTell(world, foe)
-    dropGrenade(world, foe.id, foe.pos)
+    dropGrenade(world, foe.id, foe.pos, foe.raised)
     spend(pressure, foe.id)
 }
 

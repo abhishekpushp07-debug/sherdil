@@ -99,7 +99,12 @@ takecover takecover 3 7780195f7b90ebe3
 takecover takecover 4 53749189f6b0990c
 takecover takecover 5 a4fe40e8987a3533
 range fighter 1 159adb49a25917c9
+night fighter 1 d5289e1dcc11d40f
 range fighter 2 ecee70c62f1db008
+night fighter 2 31751984fbaa12ee
 range fighter 3 6ca1e3ade9dc6031
+night fighter 3 b813cf922956c4b7
 range fighter 4 9b8b6034ff67a1af
+night fighter 4 ac8813a8acb2e2ed
 range fighter 5 c411822b4ac143dc
+night fighter 5 b1cdd363535e1136

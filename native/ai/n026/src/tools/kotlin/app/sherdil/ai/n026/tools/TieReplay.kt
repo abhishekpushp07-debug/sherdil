@@ -11,6 +11,7 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Status
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
@@ -41,16 +42,16 @@ private class TieWatch {
 
     private fun watch(world: World) {
         val me = world.soldier
-        if (Surrendered(NEAR) in world.events) {
+        if (Surrendered(LAST_MAN) in world.events) {
             gaveUpAt = world.tick
-            walkedFrom = distance(world.foe(NEAR)!!.pos, me.pos)
+            walkedFrom = distance(world.foe(LAST_MAN)!!.pos, me.pos)
         }
         if (gaveUpAt != null && world.events.any { it is Event.Shot && it.who == me.id }) shotAfterwards += world.tick
         val safe = world.foes.none { it.hostile && it.id in world.visible }
         // He is gone in the tick in which he is tied.
-        val beside = world.foe(NEAR)?.let { distance(it.pos, me.pos) <= AT_HAND } ?: true
+        val beside = world.foe(LAST_MAN)?.let { distance(it.pos, me.pos) <= AT_HAND } ?: true
         held = if (world.controls.tie && safe && beside) held + 1 else 0
-        if (Tied(NEAR) in world.events) tiedAt = world.tick
+        if (Tied(LAST_MAN) in world.events) tiedAt = world.tick
     }
 
     fun judge(world: World): String {
@@ -59,19 +60,20 @@ private class TieWatch {
         check(walkedFrom > AT_HAND) { "He stood beside him already" }
         check(held >= TYING) { "He held the button beside him for $held ticks, with no enemy in sight" }
         check(shotAfterwards.isEmpty()) { "He fired at the ticks $shotAfterwards, after the man had given up" }
-        check(world.foe(NEAR) == null && Morale.of(world).deeds == listOf(Deed(NEAR, DeedKind.TIE))) { "The deeds are ${Morale.of(world).deeds}" }
-        return "man $NEAR gave up at tick $from, ${"%.1f".format(walkedFrom)} m away, and was tied at tick $to"
+        check(world.foe(LAST_MAN) == null && Morale.of(world).deeds == listOf(Deed(LAST_MAN, DeedKind.TIE))) { "The deeds are ${Morale.of(world).deeds}" }
+        return "man $LAST_MAN gave up at tick $from, ${"%.1f".format(walkedFrom)} m away, and was tied at tick $to"
     }
 }
 
 /** The test player fights, walks to the man who gave up and ties him. Every input goes into a file. */
 internal fun recordTie(): String {
     val watch = TieWatch()
-    val scene = breakingScene()
+    val scene = stagedScene()
     val world = scene.world(SEED)
     val log = InputLog(scene.id, SEED)
-    val pilot = tyingPilot(steadyPlayer())
-    while (world.tick < LONGEST && Tied(NEAR) !in world.events) {
+    val pilot = tyingPilot(stagedPlayer())
+    // Time stands still once he has fallen, so the tick alone would never end this.
+    while (world.status == Status.PLAYING && world.tick < LONGEST && Tied(LAST_MAN) !in world.events) {
         val input = pilot(world)
         log.record(world, input)
         watch.rules.step(world, input)
@@ -101,11 +103,13 @@ internal fun replayTie(): String {
     val scenario = from.text()
     val seed = from.long()
     val end = from.long()
+    // A damaged number could play on for minutes.
+    check(end <= LONGEST) { "The file asks for $end ticks, and no recording has more than $LONGEST" }
     val start = from.text()
     val log = InputLog(scenario, seed, from.list { long() to input() }, end, start = start)
     val expected = from.text()
     from.finish("The log")
-    val world = log.play(breakingScene(), watch.rules)
+    val world = log.play(stagedScene(), watch.rules)
     check(world.tick == end) { "It stopped at tick ${world.tick} of $end" }
     check(world.fingerprint() == expected) { "The end is ${world.fingerprint()}, not $expected" }
     return "${watch.judge(world)}; $end ticks from the file, the same end $expected"

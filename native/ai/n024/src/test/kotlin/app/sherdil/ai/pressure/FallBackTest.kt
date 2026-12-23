@@ -4,11 +4,13 @@ import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.Calibre
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
@@ -17,6 +19,7 @@ import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
 import app.sherdil.rules.minus
@@ -179,6 +182,26 @@ class FallBackTest {
     }
 
     @Test
+    fun `Flank · a hit of all the health he has kills him, also in the tick in which he heals`() {
+        val began = down().also { it.runUntilHeals() }
+        // His vest does not help in a fall. One point comes in every six ticks, so one of these is such a tick.
+        repeat(6) {
+            val twin = began.copy()
+            val man = twin.foes[0]
+            val health = man.hp
+            twin.run(1, Rules.BASE.with(Stage.FIRE) { applyHit(it, Hit(man.id, health, Cause.FALL, man.pos, by = null)) }.withPressure())
+            assertEquals(0.0, man.hp, "Tick ${twin.tick}")
+            began.run(1)
+        }
+        assertTrue(began.foes[0].hp > 30.0, "He does heal")
+    }
+
+    private fun World.runUntilHeals() {
+        repeat(600) { if (events.none { it is PatchesUp }) run(1) }
+        assertTrue(events.any { it is PatchesUp })
+    }
+
+    @Test
     fun `Flank · a man falls back to heal only once`() {
         val world = down()
         val man = world.foes[0]
@@ -197,8 +220,10 @@ class FallBackTest {
             world.piece(CoverKind.SANDBAG_WALL, 45.0, 48.8, 55.0, 49.4)
             for (x in listOf(40.0, 48.0, 56.0)) for (y in listOf(1.0, 9.0)) world.piece(CoverKind.ROCK, x, y, x + 2, y + 1)
             val man = world.man(50.0, 11.0).also { it.heading = PI }
+            // One magazine is not always enough for a man who hides so well.
+            world.soldier.ammo.add(Calibre.MM556, 60)
             var ducks = 0
-            while (man.hp > 0 && world.tick < 120 * 30) {
+            while (man.hp > 0 && world.tick < 150 * 30) {
                 rules.step(world, Input(aad = ducks-- > 0))
                 if (world.events.any { it is Event.Hit && it.target == man.id }) ducks = 300
             }
@@ -227,6 +252,8 @@ class FallBackTest {
                 disturbed.step(world, Input(holdFire = true))
             }
             world.foes[0].hp = 30.0
+            // Without the hit or the round he would get his first point now.
+            Pressure.of(world).hurt[world.foes[0].id] = Hurt(goal = null, quiet = 239)
             repeat(240) { disturbed.step(world, Input(holdFire = true)) }
             assertEquals(30.0, world.foes[0].hp, name)
             disturbed.step(world, Input(holdFire = true))
@@ -281,6 +308,11 @@ class FallBackTest {
         }
         assertEquals(1, began, "One event")
         assertTrue(man.hp in 38.0..41.0, "About 58 ticks of healing: ${man.hp}")
+        // His count stands still at the very tick that brings a point.
+        Pressure.of(world).hurt[man.id] = Hurt(goal = null, quiet = 246)
+        man.pos = Vec2(60.0, behind.y)
+        val before = man.hp
+        world.run(5) { assertEquals(before, man.hp) }
     }
 
     @Test
@@ -410,5 +442,26 @@ class FallBackTest {
         assertEquals(goal, world.hurt(man)?.goal)
         world.run(200)
         assertTrue(distance(man.pos, goal) < 0.1)
+    }
+
+    @Test
+    fun `Flank · a retreat that was broken off before he healed does not count as his one time`() {
+        val world = fight()
+        val man = world.foes[0]
+        world.run(90)
+        man.hp = 30.0
+        world.run(5)
+        assertEquals(setOf(man.id), Pressure.of(world).hurt.keys.toSet())
+        // The soldier is far away for a moment, so the man takes no part.
+        val here = world.soldier.pos
+        Senses.of(world)[man].far = true
+        world.soldier.pos = Vec2(50.0, 99.0)
+        world.run(1)
+        assertEquals(0, Pressure.of(world).hurt.size)
+        Senses.of(world)[man].far = false
+        world.soldier.pos = here
+        var again = false
+        world.run(300) { again = again || man.id in Pressure.of(this).hurt }
+        assertTrue(again, "He has not healed yet, so he falls back again")
     }
 }

@@ -65,22 +65,46 @@ private val PLAYER_SPREAD = tan(Math.toRadians(23.0))
 /** The height of the drawn man in his boots, in metres. */
 private const val TALL = 1.70
 
+private fun Camera.shows(at: Vec3) = (at - eye dot ahead) > 0 && pixel(at, WIDTH, HEIGHT).let { (x, y) -> x in 0.0..WIDTH.toDouble() && y in 0.0..HEIGHT.toDouble() }
+
 /** How far the camera of N029.01 stands behind the soldier, in metres along the ground. */
 const val PLAYER_BEHIND = 10.1
+
+/** How far a shot lifts the view, in degrees, and how many ticks later it is back. */
+private const val VIEW_KICK = 0.18
+private const val VIEW_KICK_TICKS = 4
+
+/**
+ * The player's view goes up a little on every shot of his own and comes back at once. Only the picture moves: nobody asks this
+ * for an aim. A new shot starts it again and adds nothing to the old one, so a long burst does not climb.
+ */
+class ViewKick {
+    private var shot: Long? = null
+
+    /** Degrees up. Call it once after every tick. */
+    fun after(world: World): Double {
+        if (world.events.any { it is Event.Shot && it.who == world.soldier.id }) shot = world.tick
+        val since = shot?.let { world.tick - it } ?: return 0.0
+        return VIEW_KICK * maxOf(0.0, 1 - since.toDouble() / VIEW_KICK_TICKS)
+    }
+}
 
 /**
  * What the player sees: the offset of N029.01 and the angle of view of N029.02. Another [behind] brings the camera nearer along
  * the same line, so that the soldier stays in the same place on the picture.
  */
-class Player(private val behind: Double = PLAYER_BEHIND) : View(if (behind == PLAYER_BEHIND) "player" else "player$behind", 1) {
+class Player(private val behind: Double = PLAYER_BEHIND, private val kicks: Boolean = true) :
+    View("player" + (if (behind == PLAYER_BEHIND) "" else "$behind") + if (kicks) "" else "-still", 1) {
     private val swing = Swing(0.15)
+    private val kick = ViewKick()
 
     override fun follow(world: World, men: Map<Long, Man>): Camera {
         val soldier = world.soldier
         val turn = Math.toRadians(swing.toward(men.getValue(soldier.id).heading(soldier)))
         val level = Vec3(sin(turn), 0.0, -cos(turn))
         val eye = world.place(soldier.pos) - level * behind + Vec3.UP * (4.65 * behind / PLAYER_BEHIND)
-        val ahead = level * cos(PI / 19) - Vec3.UP * sin(PI / 19)
+        val down = PI / 19 - if (kicks) Math.toRadians(kick.after(world)) else 0.0
+        val ahead = level * cos(down) - Vec3.UP * sin(down)
         return Camera(eye, eye + ahead * 10.0, height = 2 * 10.0 * PLAYER_SPREAD)
     }
 
@@ -88,7 +112,7 @@ class Player(private val behind: Double = PLAYER_BEHIND) : View(if (behind == PL
     override fun mark(world: World, notes: List<Note>, camera: Camera, on: Graphics2D) {
         val feet = world.place(world.soldier.pos)
         val side = ((feet - camera.eye) dot camera.ahead) * PLAYER_SPREAD * WIDTH / HEIGHT
-        val foe = notes.map { it.foe }.filter { it.hp > 0 && it.stance == Stance.STAND }.minByOrNull { distance(it.pos, world.soldier.pos) }
+        val foe = notes.map { it.foe }.filter { it.hp > 0 && it.stance == Stance.STAND && camera.shows(world.place(it.pos)) }.minByOrNull { distance(it.pos, world.soldier.pos) }
         val size = foe?.let {
             val (low, top) = listOf(0.0, TALL).map { up -> camera.pixel(world.place(foe.pos) + Vec3.UP * up, WIDTH, HEIGHT).second }
             "   man ${foe.id}, %.1f m from the soldier, is %.0f pixels high".format(distance(foe.pos, world.soldier.pos), low - top)
@@ -100,11 +124,15 @@ class Player(private val behind: Double = PLAYER_BEHIND) : View(if (behind == PL
 
 /**
  * Beside one man wherever he goes, so that feet, hands and gun can all be judged. [round] is how many degrees the camera stands
- * clockwise from the way he faces, and [lens] is its angle of view: a narrow one stands far off, as the player does.
+ * clockwise from the way he faces, and [lens] is its angle of view: a narrow one stands far off, as the player does. It shows
+ * [height] metres round a place [up] metres above his feet.
  */
-class Follow(private val id: Long, name: String = "follow", private val round: Double = 45.0, private val lens: Double = 30.0) : View("$name$id", 1) {
+class Follow(
+    private val id: Long, name: String = "follow", private val round: Double = 45.0, private val lens: Double = 30.0,
+    private val height: Double = 2.6, private val up: Double = 0.95,
+) : View("$name$id", 1) {
     override val man = id
-    override val nearest = 3.0
+    override val nearest = height
     private val swing = Swing(0.05)
     private val footfalls = mutableListOf<Long>()
 
@@ -113,7 +141,7 @@ class Follow(private val id: Long, name: String = "follow", private val round: D
         repeat(men.getValue(id).landed.size) { footfalls += world.tick }
         // The soldier has his cover in front of him, so he is seen half from behind.
         val from = swing.toward(Math.toDegrees(body.heading) + if (body is Foe) round else 180 - round)
-        return Camera.around(world.place(body.pos) + Vec3.UP * 0.95, from, height = 2.6, above = 10.0, lens = lens)
+        return Camera.around(world.place(body.pos) + Vec3.UP * up, from, height, above = 10.0, lens = lens)
     }
 
     override fun mark(world: World, notes: List<Note>, camera: Camera, on: Graphics2D) {
@@ -153,6 +181,8 @@ class High(private val camera: Camera, ids: Set<Long>) : View("high" + ids.joinT
     private val shots = mutableListOf<Event.Shot>()
 
     override fun follow(world: World, men: Map<Long, Man>): Camera {
+        // Only what was fired since the last picture.
+        if (world.tick % every == 1L) shots.clear()
         shots += world.events.filterIsInstance<Event.Shot>()
         return camera
     }
@@ -176,7 +206,6 @@ class High(private val camera: Camera, ids: Set<Long>) : View("high" + ids.joinT
         on.stroke = BasicStroke(2f)
         on.color = Color(255, 240, 170)
         for (shot in shots) line(pixel(shot.from, 1.3), pixel(shot.to, 1.0))
-        shots.clear()
         val taken = mutableListOf<Rectangle>()
         // From near to far, so that a label that has no room moves up and away from the men before it.
         for (note in notes.sortedByDescending { pixel(it.foe.pos).second }) {
@@ -233,14 +262,22 @@ fun high(take: Take, ids: Set<Long>, from: Double, until: Double): High {
     return High(looking(middle, height), ids)
 }
 
-/** A camera that stands still at one side of the place where a man falls. It plays the take once to find it. */
-class Still(override val man: Long, private val camera: Camera) : View("fall$man", 1) {
-    override fun follow(world: World, men: Map<Long, Man>) = camera
+/** A camera that stands still. Its film ends when the man has left the world. */
+class Still(name: String, override val man: Long, private val camera: Camera) : View("$name$man", 1) {
+    override fun follow(world: World, men: Map<Long, Man>) = camera.takeIf { world.foe(man) != null }
 }
 
+/** At one side of the place where a man falls. It plays the take once to find it. */
 fun fall(take: Take, id: Long, until: Double): Still {
     fun foe() = take.world.foe(id)
     while (take.world.tick < until * TICKS_PER_SECOND && foe().let { it == null || it.hp > 0 }) take.step()
     val foe = requireNotNull(foe()) { "Man $id does not come before $until s" }
-    return Still(id, Camera.around(take.world.place(foe.pos) + Vec3.UP * 0.7, Math.toDegrees(foe.heading) + 90, height = 3.2, above = 12.0, lens = 30.0))
+    return Still("fall", id, Camera.around(take.world.place(foe.pos) + Vec3.UP * 0.7, Math.toDegrees(foe.heading) + 90, height = 3.2, above = 12.0, lens = 30.0))
+}
+
+/** Before the place where a man is when the film begins, a little to one side. */
+fun stand(take: Take, id: Long, from: Double): Still {
+    while (take.world.tick < from * TICKS_PER_SECOND) take.step()
+    val foe = requireNotNull(take.world.foe(id)) { "Man $id is not there at $from s" }
+    return Still("stand", id, Camera.around(take.world.place(foe.pos) + Vec3.UP * 0.95, Math.toDegrees(foe.heading) + 45, height = 2.8, above = 10.0, lens = 30.0))
 }

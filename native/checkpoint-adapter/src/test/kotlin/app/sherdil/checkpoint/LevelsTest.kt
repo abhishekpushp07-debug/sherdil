@@ -32,7 +32,7 @@ class LevelsTest {
         profiles.begin(5)
         profiles.claim(Claim(5, "plant"))
         profiles.win(5, "camp", slow) { it - 1 }
-        assertEquals(Profile(Language.HINDI, setOf(Claim(5, "plant"), Claim(5, "camp_won")), setOf(5), 99, setOf(5), kept), profiles.open())
+        assertEquals(Profile(Language.HINDI, setOf(Claim(5, "plant"), Claim(5, "camp_won")), setOf(5), 99, setOf(900, 5), kept), profiles.open())
         repeat(2) { profiles.recordWin("camp", slow) }
         assertEquals(kept, profiles.open().levels)
     }

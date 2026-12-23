@@ -123,8 +123,7 @@ private fun pulled(laid: List<Vec3>, out: List<Vec3>, anchor: Vec3): List<Pair<V
     val along = (anchor - laid.last()).unit()
     // Broad side outward, square to the way it is pulled.
     val end = (Vec3.RIGHT - along * along.x).unit()
-    fun List<Vec3>.eased() = (1..6).fold(this) { line, _ -> line.mapIndexed { i, p -> if (i == 0 || i == line.lastIndex) p else p * 0.5 + (line[i - 1] + line[i + 1]) * 0.25 } }
-    val faces = (out + (1..free).map { mix(out.last(), end, it / free.toDouble()).unit() }).eased()
+    val faces = (out + (1..free).map { mix(out.last(), end, it / free.toDouble()).unit() }).eased(6)
     // Easing cuts corners, so the cloth pushes the strap out again.
-    return path.eased().zip(faces).map { (p, face) -> p + face.unit() * max(0.0, 0.0012 - GAITER_FIELD.at(p)) to face.unit() }
+    return path.eased(6).zip(faces).map { (p, face) -> p + face.unit() * max(0.0, 0.0012 - GAITER_FIELD.at(p)) to face.unit() }
 }

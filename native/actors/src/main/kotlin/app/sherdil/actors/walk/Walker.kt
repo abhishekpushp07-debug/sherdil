@@ -113,9 +113,12 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
     private fun Contact.raised() = copy(at = at + Vec3.UP * raised)
 
     /** The body a share of the way from the tick before to the last one. */
-    fun sample(fraction: Double): Moment {
+    fun sample(fraction: Double) = sample(fraction, arms = true)
+
+    /** Without the [arms] they hang as at rest. That is enough under a hold, which sets both of them. */
+    internal fun sample(fraction: Double, arms: Boolean): Moment {
         val known = checkNotNull(man) { "Observe a tick first" }
-        return (if (floor.owns) floor.sample(fraction) else solve(known.plan(fraction))).raised(raised)
+        return (if (floor.owns) floor.sample(fraction) else solve(known.plan(fraction), arms)).raised(raised)
     }
 
     /** Everything that carries on from tick to tick. */

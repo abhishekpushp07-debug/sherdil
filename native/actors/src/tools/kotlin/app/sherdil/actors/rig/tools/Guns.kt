@@ -14,9 +14,9 @@ import app.sherdil.rules.Weapon
 class GunModel(val body: Mesh, val box: Mesh?, val loose: Mesh?, val action: Mesh?, val travel: Double, val lid: Mesh?, val whole: Mesh)
 
 /** The parts of a weapon as they are made, for the near mesh with every detail and for the far one without. */
-private class Recipe(val well: Vec3 = Vec3.ZERO, val travel: Int = 0, val box: (Smith.() -> Unit)? = null, val loose: (Smith.() -> Unit)? = null, val action: (Smith.() -> Unit)? = null, val lid: (Smith.() -> Unit)? = null, val body: Smith.() -> Unit)
+private class Recipe(val well: Vec3 = Vec3.ZERO, val box: (Smith.() -> Unit)? = null, val loose: (Smith.() -> Unit)? = null, val action: (Smith.() -> Unit)? = null, val lid: (Smith.() -> Unit)? = null, val body: Smith.() -> Unit)
 
-private fun Recipe.build(near: Boolean): GunModel {
+private fun Recipe.build(weapon: Weapon, near: Boolean): GunModel {
     // A part that is too fine to be seen from afar is left out there.
     fun made(work: Smith.() -> Unit) = Smith(near).apply(work).build().takeIf { it.triangles > 0 }
     return GunModel(
@@ -24,7 +24,7 @@ private fun Recipe.build(near: Boolean): GunModel {
         box = box?.let { made { on(Frame(-well, Quat.IDENTITY), it) } },
         loose = loose?.let { made(it) },
         action = action?.let { made(it) },
-        travel = travel / 1000.0,
+        travel = weapon.actionTravel,
         lid = lid?.let { made { on(Frame(-LID, Quat.IDENTITY), it) } },
         whole = made { body(); box?.invoke(this); action?.invoke(this); lid?.invoke(this) }!!,
     )
@@ -82,7 +82,7 @@ private val RECIPES: Map<Weapon, Recipe> = mapOf(
         fine { for (a in listOf(-18, 2, 22)) plate(BRASS, mm(a, -15, a + 3, -15, a + 3, 15, a, 15), 12.4, 1.0) }
     },
     Weapon.PISTOL to Recipe(
-        well = at(-10, -60, 0), travel = 38,
+        well = at(-10, -60, 0),
         box = {
             on(Frame(at(-13, -60, 0), turnX(-12.0))) {
                 plate(STEEL, mm(-14, -2, 14, -2, 14, 92, -14, 98), 9.0)
@@ -108,7 +108,7 @@ private val RECIPES: Map<Weapon, Recipe> = mapOf(
         fine { plate(STEEL, mm(-47, 62, -41, 62, -41, 77, -49, 75), 3.0, 0.8) }
     },
     Weapon.SMG to Recipe(
-        well = at(120, 85, -35), travel = 80,
+        well = at(120, 85, -35),
         box = {
             on(Frame(at(120, 85, -30), turnZ(-90.0))) {
                 plate(STEEL, curved(Vec3.ZERO, 34, 185, 22.0), 11.0, 2.0)
@@ -116,7 +116,7 @@ private val RECIPES: Map<Weapon, Recipe> = mapOf(
             }
         },
         action = {
-            fine { rod(BRIGHT, at(10, 90, 12), at(10, 91, 44), 5.0, 8) }
+            fine { rod(BRIGHT, at(20, 90, 12), at(20, 91, 44), 5.0, 8) }
         },
     ) {
         turned(STEEL, up(85), -72 r 15, -66 r 20, 128 r 20)
@@ -142,7 +142,6 @@ private val RECIPES: Map<Weapon, Recipe> = mapOf(
         plate(STEEL, mm(288, 98, 312, 98, 304, 134, 296, 134), 5.0, 1.0)
     },
     Weapon.SHOTGUN to Recipe(
-        travel = 60,
         loose = {
             turned(BRASS, at(-35, 0, 0), 0 r 11, 3 r 11, 3 r 10.2, 16 r 10.2)
             turned(HULL, at(-19, 0, 0), 0 r 10, 51 r 10, 54 r 8.5, 52 r 7)
@@ -173,7 +172,7 @@ private val RECIPES: Map<Weapon, Recipe> = mapOf(
         plate(STEEL, mm(24, 74, 38, 74, 34, 87, 28, 87), 6.0, 1.0)
     },
     Weapon.INSAS to Recipe(
-        well = at(120, 45, 0), travel = 80,
+        well = at(120, 45, 0),
         box = { plate(POLYMER, curved(at(120, 66, 0), 60, 132, 14.0), 12.5, 3.0); fine { row(3, 104, 13, -30, 36, 4, 12.3) } },
         action = { fine { rod(STEEL, at(210, 101, -14), at(210, 100, -44), 5.0, 8) } },
     ) {
@@ -197,7 +196,7 @@ private val RECIPES: Map<Weapon, Recipe> = mapOf(
         strip(POLYMER, mm(196, 116, 204, 138, 292, 138, 300, 104), 14.0, 9.0)
     },
     Weapon.AK to Recipe(
-        well = at(120, 45, 0), travel = 90,
+        well = at(120, 45, 0),
         box = {
             plate(STEEL, curved(at(118, 62, 0), 58, 232, 48.0, 2.0), 13.0, 3.0)
             fine { for (shift in listOf(-0.012, 0.004)) mark(DARK, curved(at(118, 40, 0) + Vec3(0.0, 0.0, shift), 3, 190, 46.0, 4.0), 12.9) }
@@ -224,9 +223,13 @@ private val RECIPES: Map<Weapon, Recipe> = mapOf(
         plate(STEEL, mm(532, 72, 562, 72, 562, 104, 556, 147, 546, 147, 538, 104), 7.0, 1.5)
     },
     Weapon.CARBINE to Recipe(
-        well = at(100, 30, 0), travel = 60,
+        well = at(100, 30, 0),
         box = { plate(STEEL, curved(at(101, 62, 0), 60, 176, 22.0, 2.0), 11.5, 2.5); fine { row(2, 98, 14, -40, 20, 3, 11.4) } },
-        action = { plate(STEEL, mm(-74, 100, -50, 100, -50, 111, -72, 111), 19.0, 2.0) },
+        action = {
+            plate(STEEL, mm(-74, 103, -50, 103, -50, 111, -72, 111), 19.0, 2.0)
+            // The flat stem by which it draws the bolt.
+            fine { plate(STEEL, mm(-56, 104, 20, 104, 20, 110, -56, 110), 6.0, 1.0) }
+        },
     ) {
         plate(STEEL, mm(-58, 66, -58, 106, -50, 113, 172, 113, 172, 66), 16.0, 4.0)
         plate(STEEL, mm(-52, 50, -52, 68, 172, 68, 172, 58, 134, 52, 132, 24, 68, 22, 66, 46), 14.0, 2.0)
@@ -249,14 +252,12 @@ private val RECIPES: Map<Weapon, Recipe> = mapOf(
         plate(STEEL, mm(-34, 118, -8, 118, -14, 153, -26, 153), 9.0, 1.0)
     },
     Weapon.LMG to Recipe(
-        travel = 110,
         loose = {
             // The end of a fresh belt lies across his palm and hangs down from it.
             for (k in 0..17) {
                 val down = (k * 12 - 80).coerceAtLeast(0) / 141.0
                 val round = if (down > 0) mix(at(0, 0, -60), at(0, -140, -80), down) else at(0, 0, 20 - k * 12)
-                turned(BRASS, round + Vec3(0.0, 0.0, 0.035), 0 r 5.6, 48 r 5.6, 52 r 3.8, 70 r 0.8, sides = 6)
-                fine { turned(STEEL, round + Vec3(0.0, 0.0, 0.020), 0 r 6.4, 12 r 6.4, sides = 6) }
+                turned(BRASS, round + Vec3(0.0, 0.0, 0.035), 0 r 5.8, 48 r 5.8, 70 r 0, sides = 4)
             }
         },
         lid = {
@@ -302,7 +303,7 @@ private val RECIPES: Map<Weapon, Recipe> = mapOf(
         plate(STEEL, mm(34, 126, 58, 126, 58, 150, 66, 150, 64, 174, 54, 174, 48, 150), 11.0, 1.5)
     },
     Weapon.DMR to Recipe(
-        well = at(120, 45, 0), travel = 90,
+        well = at(120, 45, 0),
         box = { plate(STEEL, curved(at(120, 62, 0), 72, 104, 8.0), 13.0, 3.0); fine { row(3, 100, 15, -24, 34, 4, 12.9) } },
         action = { fine { rod(BRIGHT, at(90, 95, 13), at(90, 95, 42), 5.0, 8) } },
     ) {
@@ -328,7 +329,6 @@ private val RECIPES: Map<Weapon, Recipe> = mapOf(
         plate(STEEL, mm(50, 114, 170, 114, 150, 158, 70, 158), 7.0, 2.0)
     },
     Weapon.SNIPER to Recipe(
-        travel = 100,
         loose = {
             turned(BRASS, at(-45, 0, 0), 0 r 7.4, 2 r 7.4, 3 r 6.4, 5 r 7.4, 60 r 6.9, 67 r 4.7, 73 r 4.7)
             turned(COPPER, at(28, 0, 0), 0 r 4.3, 6 r 4.2, 13 r 2.6, 18 r 0.6)
@@ -361,7 +361,6 @@ private val RECIPES: Map<Weapon, Recipe> = mapOf(
         }
     },
     Weapon.UBGL to Recipe(
-        travel = 70,
         loose = {
             turned(STEEL, at(-50, 0, 0), 0 r 21.5, 3 r 21.5, 4 r 20, 46 r 20, sides = 16)
             turned(BRASS, at(-4, 0, 0), 0 r 19.3, 20 r 19.3, 34 r 16, 45 r 10, 50 r 4, sides = 16)
@@ -412,10 +411,10 @@ private fun Smith.scope(axis: Vec3, from: Int, to: Int, tube: Double, eye: Doubl
 }
 
 /** Every weapon of the game as a mesh. */
-val GUNS: Map<Weapon, GunModel> by lazy { RECIPES.mapValues { it.value.build(near = true) } }
+val GUNS: Map<Weapon, GunModel> by lazy { RECIPES.mapValues { it.value.build(it.key, near = true) } }
 
 /** The same with a fifth of the triangles, for men beyond [FAR] metres. */
-val FAR_GUNS: Map<Weapon, GunModel> by lazy { RECIPES.mapValues { it.value.build(near = false) } }
+val FAR_GUNS: Map<Weapon, GunModel> by lazy { RECIPES.mapValues { it.value.build(it.key, near = false) } }
 
 /** From here on a man is less than 60 pixels tall in the film, and a pixel is wider than anything the far mesh leaves out. */
 const val FAR = 15.0

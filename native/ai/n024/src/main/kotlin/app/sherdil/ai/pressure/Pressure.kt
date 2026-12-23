@@ -44,6 +44,12 @@ class Pressure : Part {
     /** Who has healed once. The next time he fights on. */
     internal val healed = sortedSetOf<Long>()
 
+    /** The last shot of the soldier that each foe heard exactly, by id. */
+    internal val shots = sortedMapOf<Long, Known>()
+
+    /** The height of the floor on which each foe last saw the soldier, by id, unless it was the ground. */
+    internal val floors = sortedMapOf<Long, Double>()
+
     override fun copy() = Pressure().also {
         it.hold = hold
         it.strains += strains
@@ -57,6 +63,8 @@ class Pressure : Part {
         it.pushes += pushes
         it.hurt += hurt
         it.healed += healed
+        it.shots += shots
+        it.floors += floors
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -72,6 +80,7 @@ class Pressure : Part {
         addOptional(windUp) {
             add(it.by)
             add(it.target)
+            addRaised(it.raised)
         }
         addOptional(lastPush) { add(it) }
         addAll(used.entries) { (who, count) ->
@@ -94,11 +103,27 @@ class Pressure : Part {
             add(one.quiet)
         }
         addAll(healed) { add(it) }
+        addAll(shots.entries) { (who, shot) ->
+            add(who)
+            add(shot.at)
+            add(shot.front.heading)
+            add(shot.tick)
+            addRaised(shot.raised)
+        }
+        for ((who, raised) in floors) {
+            add(who)
+            add(raised)
+        }
     }
 
     companion object {
         fun of(world: World) = world.parts.getOrPut("n024") { Pressure() } as Pressure
     }
+}
+
+/** On the ground nothing is added, so a map without floors keeps the print it had before there were any. */
+internal fun Digest.addRaised(raised: Double) {
+    if (raised != 0.0) add(raised)
 }
 
 /** Suppression, flanking and grenades, with the senses, the minds and the fight they stand on. */
@@ -118,3 +143,8 @@ fun Rules.withPressure(): Rules = withFighting()
     .with(Stage.DAMAGE, ::fumble)
     .with(Stage.DAMAGE, ::suppress)
     .with(Stage.DAMAGE, ::startle)
+    .with(Stage.DAMAGE, ::patchUp)
+    .with(Stage.DAMAGE, ::stopRunners)
+    // After they have looked and listened.
+    .with(Stage.END, ::rememberFloors)
+    .with(Stage.END, ::rememberShots)

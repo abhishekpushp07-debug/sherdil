@@ -328,16 +328,11 @@ class LossHostTest {
 
     @Test
     fun `Loss host · a button that was down when the step began does not swallow the first press after the retry`() {
-        fun retried() = inTheArmoury(arriving = quiet.copy(take = SECOND_DEVICE)).apply {
-            fall()
-            retry()
-        }
-        val press = quiet.copy(take = FIRST_DEVICE)
-        val careless = retried().apply { step(press) }
-        assertFalse(careless.world.lacks(FIRST_DEVICE), "The checkpoint still holds the old finger, so the host must make it forget")
-        val attempt = retried()
-        attempt.world.forgetFingers()
-        attempt.step(press)
+        val attempt = inTheArmoury(arriving = quiet.copy(take = SECOND_DEVICE))
+        attempt.fall()
+        attempt.retry()
+        assertEquals(SECOND_DEVICE, attempt.world.lastControls.take, "The checkpoint holds no old finger")
+        attempt.step(quiet.copy(take = FIRST_DEVICE))
         assertTrue(attempt.world.lacks(FIRST_DEVICE))
     }
 }

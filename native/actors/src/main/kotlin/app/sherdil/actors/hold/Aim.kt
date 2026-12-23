@@ -18,7 +18,7 @@ import app.sherdil.rules.turn as shortWay
 data class Aimed(val heading: Double, val pitch: Double)
 
 /** The gun follows a new target by at most this many degrees in a tick, unless he has to fire sooner. */
-private const val QUICKEST = 6.0
+internal const val QUICKEST = 6.0
 
 /** The gun is on the target this many ticks before the first shot, so he is seen to aim before he fires. */
 private const val EARLY = 3

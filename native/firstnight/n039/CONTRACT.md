@@ -8,7 +8,7 @@ Pure Kotlin, package `app.sherdil.firstnight`. `n039` holds the mission, the map
 val night = FirstNight.attempt(seed, options, slot)  // M20's, beside N044. Start kit and mission state included
 night.step(input)        // one tick
 night.world              // draw it, and read its events
-night.view()             // step, target, metres, seconds left, hut health, spots, the Uthao button, goals
+night.view()             // step, its text, target, metres, seconds left, hut health, spots, the Uthao button, goals
 night.retry()            // Rangroot, Jawan and Commando: the last step. Sherdil: the whole operation. Only after a loss.
 night.run                // 0, then 1 more for each retry
 night.sitting            // what a save keeps beside the world
@@ -23,9 +23,9 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 
 **Levels.** Hosts always pass the mission as it was written, never a scaled one. `start`, `replay` and an opened save give it the men of their level themselves, through `mission.atLevel(seed, difficulty)`. `content` is one number for all levels, so a host needs one `Place`. `Night.of(world).mission` has the men of this night. Guards, south, south-east and west are 2, 3, 4, 3 men on Rangroot, 2, 4, 5, 4 on Jawan, 2, 5, 6, 4 on Commando and 3, 5, 6, 5 on Sherdil. The scout with the radio always comes. A save goes on with the men of its own seed and level.
 
-**Saving.** `NightCodec(mission)` saves the night's facts, and `SittingCodec` what he did in this attempt: retries, the counts of the result, and `night.sitting.notes`, where other modules may remember something through a retry. `Records` gets the first among its codecs, the second as `sittings`, and `mission.place()` as the place. `Attempt(mission, rules, opened.world, opened.sitting as Sitting)` goes on with a save, and its retry point is the opened world. Always give `night.sitting` to `StepSaves` as well: a save without it opens with a sitting of null. An old save still opens after walls, guards or loot of the map were changed, and goes on with the old ones. Everything works without saving too.
+**Saving.** `NightCodec(mission)` saves the night's facts, and `SittingCodec` what he did in this attempt: retries, the counts of the result, and `night.sitting.notes`, where other modules may remember something through a retry. `Records` gets the first among its codecs, the second as `sittings`, and `mission.place()` as the place. `Attempt(mission, rules, opened.world, opened.sitting as Sitting, slot = slot)` goes on with a save, and its retry point is the opened world. The save does not know its slot, so the host must say it, or a practice night would pay izzat. Always give `night.sitting` to `StepSaves` as well: a save without it opens with a sitting of null. An old save still opens after walls, guards or loot of the map were changed, and goes on with the old ones. Everything works without saving too.
 
-**Fingers.** A finger that was down before a retry or an opened save does not count: a hold begins again at one, and a press needs a new finger. `Attempt` sees to that at the first tick, and until then its world is exactly the checkpoint, so a host captures it for the save before that tick. A host without a run log calls nothing. A host with one calls `recorder.forgetFingers(world)` after `goOn`, because the recorder cannot see what `Attempt` does. The answer of `forgetFingers` also keeps a man hidden who hid when he was saved, so a host that wants this takes the controls from it.
+**Fingers.** A finger that was down before a retry or an opened save does not count: a hold begins again at one, and a press needs a new finger. `Attempt` sees to that at the first tick, and until then its world is exactly the checkpoint, so a host captures it for the save before that tick. The host still calls `forgetFingers` once after a start, an opened save and a retry, and takes the controls of every tick from its answer, because hold fire and hiding without a finger are kept there. While a run log is recorded it is `recorder.forgetFingers(world)`, because the recorder cannot see what `Attempt` does, and otherwise `world.forgetFingers()`. A second call changes nothing. The host also leaves out every finger that was already down, until it lifts (README of checkpoint-adapter): `Attempt` cannot tell a held button from a new press, so it would take the radio or a thing from the ground.
 
 `mission.replay(log, rules)` plays a log from the right start. `InputLog.play` starts from the bare map with the wrong kit.
 
@@ -48,7 +48,7 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 
 ## What a caller must know
 
-- **A retry turns `World.tick` back.** Key an event by run, tick and its place in the tick. A retry begins a new run log. From a checkpoint it is `RunLogs.goOn(bytes, world)` with the bytes of its save, and then `recorder.forgetFingers(world)`. From the very start it is `begin(world, attempt)`.
+- **A retry turns `World.tick` back.** Key an event by run, tick and its place in the tick. A retry begins a new run log. From a checkpoint, first capture the save, then call `RunLogs.goOn(bytes, world)` with its bytes, and only then `recorder.forgetFingers(world)`. In any other order the log is refused, because it seems to begin in another start. From the very start it is `begin(world, attempt)`.
 - **The retry point** is a copy taken after the tick on which the step changed. It lives in `Attempt`, never in the world. Every retry gets a fresh copy.
 - **After 60 seconds the step is `defend`**, and the open spots stay usable. A late placement is not a step, so the retry point stays the start of `defend`. A filled spot stays filled after its device has fired.
 - **Ticks.** If he arrives on tick T, the minute ends on tick T + 1800. A last placement on that tick gives one attack with both spots filled. The hold ends on tick P + 6300, where P is the tick the attack began.
@@ -60,6 +60,8 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 - **The roof** can be left only by the stair. On it `soldier.raised` is 3 m and he can be seen and hit. In the room and outside it is 0. The rules know no floors, so a man in the room would see and hit him through the roof. No order leads there and nobody has followed him in, but a path through the door exists.
 - **Ids.** Everything authored has its id reserved from the first tick, so nothing made later can take one.
 
+**The heal hint** (N041) is a small part of its own, `HealHint`, with `HealHintCodec`. `nightWithDoor()` adds its rule, so `chowki7()` with `NIGHT_RULES` has none. The host reads `world.healHint`. It comes when he is below 60 health, has a bandage, is behind cover and was not hit for 60 ticks, at most twice, and never again once he has begun to heal. A retry takes it back with the world.
+
 ## Home
 
 M20's `FirstNight` beside N044 is what the campaign offers. `Attempt(..., slot = SaveSlot.PRACTICE)` plays the same night for nothing: it has no deeds, so izzat stays as it is, and its saves belong in `SaveSlot.folder`, apart from the campaign's.
@@ -67,7 +69,9 @@ M20's `FirstNight` beside N044 is what the campaign offers. `Attempt(..., slot =
 ## The view
 
 - `button` is what `Uthao` sends as `Input.take` for as long as the finger stays down. Null hides it. The nearer thing wins, equal distances go to the lower id, and a running hold keeps its id. A spot is offered only while he carries a device.
-- `target` is the marker, the nearest open spot (or the nearest device on the ground while he carries none), the radio, the foot of the stair and then the fire. It is null in the defence once both spots are filled.
+- `target` is the marker, the nearest open spot (or the nearest device on the ground while he carries none), the trench, the radio, the foot of the stair and then the fire.
+- **The trench.** When the attack has begun and he has nothing to place, the marker leads to the middle of `Step.Defend.trench`. It goes when he has been anywhere in it, or when an enemy notices him after the marker began. A guard who was fighting him already does not end it, because the trench is the best advice in a fight too. After that there is no marker, or the one for a device that is still missing, because where he stands is his own choice. This is advice, and nothing waits for him there. A retry of the defence gives it again.
+- `word` is the one line that tells him what to do now, and it is chosen together with `target`, so they never tell him two things. It is the text of the step. During the defence it is `TRENCH` while the marker leads there, `OPEN_SPOT` or `NO_DEVICE` while a mark is still open, and `CLOCK_WAITS` when the clock stands at zero for that mark. N041's `lines()` puts the text on the screen. Nothing warns him yet when men burn the hut, only `hutHealth` falls.
 - `goals` has the lowest health of the night, whether he has pressed the button on the thing in the hidden crate, even with a full bag, and his kills with a bullet while the rules hold him in cover. A retry takes all three back with the world.
 
 ## A loss

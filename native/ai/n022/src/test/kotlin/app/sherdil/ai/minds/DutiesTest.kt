@@ -1,10 +1,12 @@
 package app.sherdil.ai.minds
 
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Options
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
@@ -269,8 +271,10 @@ class DutiesTest {
         assertEquals(emptyList(), alone.problems(narrow))
         // The author did not place the copy, so a harder level with him loads all the same.
         val two = narrow.copy(setups = listOf(alone.withMen(emptySet(), mapOf(2L to 1L))))
-        assertEquals(emptyList(), two.problems())
-        val world = two.world(1)
+        assertEquals(listOf("Foe 2 has no lane of his own beside \"gate\" and \"well\""), two.problems(), "The author's own second man")
+        val hard = two.copy(level = Difficulty.SHERDIL)
+        assertEquals(emptyList(), hard.problems())
+        val world = hard.world(1, Options(difficulty = Difficulty.SHERDIL))
         world.play(900)
         assertEquals(hearth.foes[1].pos, world.foes[1].pos)
     }
@@ -286,9 +290,10 @@ class DutiesTest {
         for (ticks in listOf(50, 333)) {
             world.play(ticks)
             world.assign(roster)
-            // Only the start of a scenario makes lanes. An order names the line that he walks.
+            // The first man has the author's line, and the others keep out of his way.
             val line = (roster.duties.getValue(7) as Duty.Patrol).points.map { stop -> roster.places.first { it.id == stop }.pos }
-            assertEquals(List(3) { line }, lanes())
+            assertEquals(line, world.mind(world.foe(7)!!).route)
+            assertEquals(3, lanes().toSet().size)
         }
         // Even where nobody has room beside the fire, they get their orders.
         val closet = listOf(Shape.Box(3.0, 9.0, 1.6, 2.0), Shape.Box(5.4, 9.0, 1.6, 2.0), Shape.Box(4.6, 9.0, 0.8, 0.6), Shape.Box(4.6, 10.4, 0.8, 0.6))

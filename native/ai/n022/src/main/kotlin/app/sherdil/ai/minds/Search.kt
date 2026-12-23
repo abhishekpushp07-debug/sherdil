@@ -9,6 +9,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.between
 import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
+import app.sherdil.rules.forward
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
@@ -33,6 +34,11 @@ private const val BEHIND_STEPS = 50
 
 /** Cover this near is what he came to look behind. */
 private const val BESIDE_METRES = 1.5
+
+/** How finely and how far he looks for free ground round a place that lies in a piece of cover. */
+private const val GROUND_RING_METRES = 0.5
+private const val GROUND_RINGS = 12
+private const val GROUND_SPOTS = 16
 
 /** He stands still for a moment before he goes to look, so the player has time to hide. */
 private const val STARTLED_TICKS = 6 * TICKS_PER_SECOND / 10
@@ -61,6 +67,20 @@ fun searchPoints(world: World, lastKnown: Vec2, searcher: Vec2): List<Vec2> {
         if (points.all { distance(it, point) >= APART_METRES } && fits(point, world.size, shapes.asSequence())) points += point
     }
     return points
+}
+
+/**
+ * Where he goes when he wants to be at this place. A rough place can lie inside a crate or a wall, and then it is the
+ * nearest spot with room for a body, on his side when there are several. Without any it is the place itself.
+ */
+internal fun ground(world: World, foe: Foe, at: Vec2): Vec2 {
+    val reach = GROUND_RINGS * GROUND_RING_METRES + 2 * BODY_RADIUS
+    val near = world.cover.map { it.shape }.filter { metres(at, it) < reach }
+    fun free(spot: Vec2) = fits(spot, world.size, near.asSequence())
+    if (free(at)) return at
+    return (1..GROUND_RINGS).firstNotNullOfOrNull { ring ->
+        (0 until GROUND_SPOTS).map { at + forward(it * 2 * PI / GROUND_SPOTS) * (ring * GROUND_RING_METRES) }.filter(::free).minByOrNull { distance(foe.pos, it) }
+    } ?: at
 }
 
 /** The heading from him to a place. When he stands on it he keeps his own. */

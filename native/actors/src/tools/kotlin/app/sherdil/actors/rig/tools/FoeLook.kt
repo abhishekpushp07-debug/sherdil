@@ -24,6 +24,11 @@ fun foesClose() = sheet("foes-close", 4, FoeKind.entries.map { kind ->
     Cell(kind.id, draw(foeItems(kind, AT_EASE), Camera.around(Vec3(0.0, 1.42, 0.0), 30.0, 0.80, 3.0), 460, 460))
 })
 
+/** Head and shoulders while he aims, from ahead and from behind. */
+fun foesAiming() = sheet("foes-aiming", 6, FoeKind.entries.flatMap { kind ->
+    listOf(-35.0, 165.0, 235.0).map { from -> Cell("${kind.id} %.0f°".format(from), draw(foeWithGun(kind), Camera.around(Vec3(0.0, 1.42, -0.05), from, 0.95, 2.8), 300, 300)) }
+})
+
 /** What a crouch and a stride do to the long and the hard things they wear. */
 fun foesMoving() = sheet("foes-moving", 6, FoeKind.entries.flatMap { kind ->
     val stride = AT_EASE.copy().apply {
@@ -35,6 +40,11 @@ fun foesMoving() = sheet("foes-moving", 6, FoeKind.entries.flatMap { kind ->
         Cell("${kind.id} stride", draw(foeItems(kind, stride), Camera.around(Vec3(0.0, 0.95, -0.05), 110.0, 2.1), 300, 340)),
     )
 })
+
+/** The shield in his left hand from all round, standing and crouched. */
+fun shieldHeld() = sheet("shield", 4, listOf(0.0, 1.0).flatMap { crouch -> listOf(0.0, 150.0, 215.0, 260.0).map { from ->
+    Cell("crouch %.0f, %.0f°".format(crouch, from), draw(foeWithGun(FoeKind.DHAALWALA, crouch), Camera.around(Vec3(0.0, 0.92, -0.25), from, 2.0), 440, 440))
+} })
 
 /** 45 pixels tall as in the film at 20 metres, each picture enlarged four times without smoothing. */
 fun foesFar() = sheet("foes-far", 12, listOf(20.0, 90.0, 200.0).flatMap { from ->
