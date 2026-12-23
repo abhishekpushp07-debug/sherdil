@@ -135,7 +135,9 @@ class RollTest {
         fun belt(seconds: Int) = armed(Weapon.LMG, rounds = 0).play(Input(reload = true, holdFire = true), ticks = seconds * 30)
         val late = belt(4)
         val before = late.soldier.stamina
-        late.play(Input(roll = true, holdFire = true))
+        late.foes[0].aiming = true
+        assertFalse(Event.LockBroken in late.play(Input(roll = true, holdFire = true)).events)
+        assertTrue(late.foes[0].aiming, "A roll he does not make shakes nobody off")
         assertTrue(late.soldier.action is Action.Reload)
         assertEquals(before, late.soldier.stamina)
         late.play(Input(roll = true, holdFire = true), ticks = 60)
@@ -169,7 +171,8 @@ class RollTest {
         val held = rolled(0.5, roll.copy(aad = true)).play(rest.copy(aad = true), ticks = 9).play(rest, ticks = 6)
         assertEquals(Guard.PEEKING, held.soldier.guard, "Held through the roll, the button works as always")
 
-        world.play(rest.copy(my = 0.5), ticks = 5)
+        // Longer than he takes to rise.
+        world.play(rest.copy(my = 0.5), ticks = 2 * PEEK_TICKS + 2)
         assertEquals(Guard.DUCKED, world.soldier.guard, "He creeps along it")
         while (world.soldier.guard != Guard.OPEN) world.play(rest.copy(mx = -0.5)).also { assertTrue(it.soldier.pos.x > 32.0) }
         assertEquals(Stance.STAND, world.play(rest, ticks = 20).soldier.stance)

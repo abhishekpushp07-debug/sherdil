@@ -291,6 +291,20 @@ class ClimbTest {
     }
 
     @Test
+    fun `Climb · even the very next step is looked at`() {
+        for (tick in 2..20) for (side in listOf(-1, 1)) {
+            val world = world().play(climb).play(rest, ticks = tick - 1)
+            // A post beside him, nearest at his next step. Before and after that he has as much room as now.
+            val post = Shape.Circle(30.0 + side * 0.35, 29.5 - 1.45 * (tick + 1) / 24, 0.05)
+            world.addCover(CoverKind.HUT_WALL, post)
+            val room = post.gap(world.soldier.pos)
+            world.play(rest)
+            assertTrue(checkNotNull((world.soldier.action as Action.Climb).way).back, "At tick $tick")
+            assertTrue(post.gap(world.soldier.pos) >= room - 1e-9)
+        }
+    }
+
+    @Test
     fun `Climb · whatever high thing lands when, he stays on his side of it and ends clear`() {
         var stopped = 0
         for (kind in CoverKind.entries.filter { it.height == CoverHeight.LOW }) for (tick in 1..23) for (tenth in 0..36) for (thick in listOf(0.1, 0.4)) {

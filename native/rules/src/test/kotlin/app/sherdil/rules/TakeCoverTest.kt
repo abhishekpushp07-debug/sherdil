@@ -419,13 +419,15 @@ class TakeCoverTest {
         fun World.shots(input: Input) = play(input).events.count { it is Event.Shot && it.who == soldier.id }
         fun up(kind: CoverKind, weapon: Weapon): World {
             val world = world(Vec2(29.7, 29.0), kind to Shape.Box(28.0, 28.0, 2.0, 0.4), foe = Vec2(29.7, 10.0))
-            world.soldier[Slot.LONG0] = world.newGun(weapon, rounds = 1000)
+            val slot = if (weapon == Weapon.PISTOL) Slot.SIDE else Slot.LONG0
+            world.soldier[slot] = world.newGun(weapon, rounds = 1000)
+            world.soldier.hand = slot
             world.foes[0].hp = 1e9
             world.play(duck)
             while (world.shots(Input()) == 0) assertTrue(world.tick < 60, "He never fires")
             return world
         }
-        for (kind in listOf(CoverKind.SANDBAG_WALL, CoverKind.STONE_WALL_HIGH)) for (weapon in listOf(Weapon.AK, Weapon.INSAS, Weapon.LMG)) {
+        for (kind in listOf(CoverKind.SANDBAG_WALL, CoverKind.STONE_WALL_HIGH)) for (weapon in listOf(Weapon.AK, Weapon.INSAS, Weapon.LMG, Weapon.PISTOL)) {
             repeat(20) { burst ->
                 val about = "$kind, ${weapon.id}, $burst ticks into a burst"
                 val world = up(kind, weapon).play(Input(), ticks = burst)
@@ -484,6 +486,15 @@ class TakeCoverTest {
             val open = world.openChance()
             assertTrue(open > 0.2, "$kind")
             assertEquals(open / 2, world.chanceOnSoldier(), 1e-12, "$kind")
+            val down = world.copy()
+            for (tick in 1 until DUCK_TICKS) {
+                down.play(Input(aad = true, holdFire = true))
+                assertEquals(Guard.PEEKING, down.soldier.guard)
+                // Behind high cover he steps back as well, and once the wall is between them nobody can hit him.
+                val seen = lineOfSight(down, down.foes[0], down.soldier)
+                assertTrue(seen || kind == CoverKind.STONE_WALL_HIGH && tick > 1, "$kind, tick $tick")
+                assertEquals(if (seen) open / 2 else 0.0, down.chanceOnSoldier(), 1e-12, "$kind: on tick $tick of going down he can be hit as before")
+            }
             world.soldier.velocity = Vec2(2.0, 0.0)
             assertEquals(open / 2, world.chanceOnSoldier(), 1e-12, "Moving across does not count as well")
         }
