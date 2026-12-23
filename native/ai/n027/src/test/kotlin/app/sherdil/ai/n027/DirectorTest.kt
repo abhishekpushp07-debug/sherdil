@@ -13,6 +13,7 @@ import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Options
@@ -34,7 +35,9 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weather
 import app.sherdil.rules.World
 import app.sherdil.rules.Zone
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.contains
+import app.sherdil.rules.damageAt
 import app.sherdil.rules.damageCover
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
@@ -71,6 +74,14 @@ class DirectorTest {
             val authored = Tuned(man.number("react") * level.number("reaction"), man.number("skill") * level.number("skill"))
             assertEquals(authored, tuned(kind, difficulty), "$kind on $difficulty")
         }
+
+        // An AK near enough to do its full damage, against a soldier without armour.
+        val costs = Difficulty.entries.map { level ->
+            val world = field(level = level)
+            applyHit(world, Hit(world.soldier.id, damageAt(Weapon.AK, 20.0), Cause.BULLET, from = north(20.0), by = 1, Weapon.AK))
+            100.0 - world.soldier.hp
+        }
+        listOf(11.9, 17.0, 23.8, 30.6).zip(costs) { cost, lost -> assertEquals(cost, lost, 1e-9) }
     }
 
     /** Men on a grid with a wall beside each and a beat to walk, then an intel man, a radio man and a leader. */
