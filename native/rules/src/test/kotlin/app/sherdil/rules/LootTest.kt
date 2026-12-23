@@ -793,4 +793,55 @@ class LootTest {
             assertEquals(if (goesOn) 0 else 1, world.events.count { it == Event.ReloadCancelled(weapon) })
         }
     }
+
+    @Test
+    fun `Loot · a thing that vanishes under his finger never turns the press to its neighbour`() {
+        val things = arrayOf(
+            lying(3, "bandage", 0.5), lying(4, "medkit", 0.6), lying(5, "ak", 0.7), lying(6, "vest1", 0.8), lying(7, "pack1", 0.9), lying(8, "ammo_7.62_ball", 1.0, 20),
+        )
+        for (gone in things.map { it.id }) for (tick in 0..2) {
+            val world = world(*things)
+            val left = things.map { it.id } - gone
+            val twin = world.copy()
+            repeat(6) {
+                // Somebody else takes it just before the press, on the next tick or on the one after.
+                if (it == tick) world.items.removeAll { item -> item.id == gone }
+                rules.step(world, Input(take = gone.takeIf { _ -> it >= tick }))
+                rules.step(twin, Input())
+                assertEquals(emptyList(), world.trades(), "Item $gone, tick $it")
+            }
+            assertEquals(left, world.items.map { it.id })
+            assertEquals(twin.stacks() to twin.soldier.pack, world.stacks() to world.soldier.pack)
+        }
+    }
+
+    @Test
+    fun `Loot · a button that follows the offer takes one thing until he lets go`() {
+        val ids = listOf("bandage", "ak", "vest1", "pack1", "ammo_.338_ball", "intel")
+        for (first in ids) {
+            val rest = ids - first
+            val world = world(lying(3, first, 0.3), *rest.mapIndexed { index, id -> lying(4L + index, id, 0.5 + index * 0.1) }.toTypedArray())
+            val trades = mutableListOf<Event>()
+            fun hold(ticks: Int) = repeat(ticks) {
+                rules.step(world, Input(take = offeredItem(world)?.id))
+                trades += world.trades()
+            }
+            hold(10)
+            assertEquals(listOf<Event>(Event.Picked(first, 1)), trades, "Holding on after $first")
+            rules.step(world, Input())
+            hold(10)
+            assertEquals(2, trades.size, "A new press takes one more after $first")
+        }
+    }
+
+    @Test
+    fun `Loot · what he drops never gets the number of a thing that is gone`() {
+        val world = world(lying(3, "bandage", 0.5))
+        rules.step(world, Input(take = 3))
+        rules.step(world, Input(take = 3, dropPack = DropPack("bandage", 1)))
+        assertEquals(listOf("bandage" to 1), world.items.map { it.itemId to it.count })
+        assertTrue(world.items.single().id > 3)
+        repeat(5) { rules.step(world, Input(take = 3)) }
+        assertEquals(1, world.items.size)
+    }
 }
