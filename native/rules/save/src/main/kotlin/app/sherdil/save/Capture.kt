@@ -1,0 +1,37 @@
+package app.sherdil.save
+
+import app.sherdil.rules.Difficulty
+import app.sherdil.rules.World
+import java.util.concurrent.atomic.AtomicLong
+
+sealed interface Captured {
+    /** This world could not be played on, so it must not replace a save. The reason is for developers. */
+    data class Refused(val reason: String) : Captured
+}
+
+/** A world frozen after a completed tick. The live world plays on without touching it, so any thread may write it. */
+class Capture internal constructor(internal val world: World, internal val map: Long, val attempt: Long, val step: Int) : Captured {
+    /** Later captures have a higher number. It counts within this start of the game only, so it is never saved. */
+    val order = MADE.incrementAndGet()
+
+    private companion object {
+        val MADE = AtomicLong()
+    }
+}
+
+enum class Mode { CAMPAIGN, PRACTICE, ROYALE }
+
+/**
+ * Decides when one attempt saves: once at every change of step, and only in the campaign below Sherdil.
+ * A host saves only through this, because Records.capture does not know the mode.
+ */
+class StepSaves(private val records: Records, private val mode: Mode, private val attempt: Long, private var step: Int) {
+    /** Call it from the clock's onTick, after every tick. Null means that this tick has nothing to save. */
+    fun afterTick(world: World, step: Int): Captured? {
+        if (mode != Mode.CAMPAIGN || world.options.difficulty == Difficulty.SHERDIL || step == this.step) return null
+        val captured = records.capture(world, attempt, step)
+        // A refused step has no save yet, so the next tick tries again.
+        if (captured is Capture) this.step = step
+        return captured
+    }
+}

@@ -1,0 +1,112 @@
+package app.sherdil.firstnight
+
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.squads.fairPoint
+import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Status
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.contains
+import app.sherdil.rules.distance
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.hostile
+import app.sherdil.rules.length
+import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
+import kotlin.math.max
+
+const val HUT_HEALTH = 100
+private const val HUT_LOSS = 4
+private const val HUT_METRES = 4.0
+
+internal val FLARE_TICKS = ticks(20)
+private const val ROOM_TO_STAND = 1.0
+
+/** More than the elbow room of a post in N022, or the second man would be sent to the ground beside his place. */
+private const val ROW_METRES = 0.9
+
+/** A blocked group looks for another way in after this long. */
+private val PATIENCE = ticks(10)
+
+/** One tick of the attack: men arrive and advance, the hut suffers, and the clock runs out. */
+internal fun Night.attack(world: World) {
+    val since = (world.tick - checkNotNull(pressure)).toInt()
+    if (since == 0) {
+        // It goes up after everyone has looked, so the first tick they see by it is the next one.
+        world.addLight(Vec2(defend.flare.x, defend.flare.y), defend.flare.r, FLARE_TICKS + 1)
+        world.events += NightEvent.FlareUp
+    }
+    if (since == FLARE_TICKS) burnOut(world)
+    for (probe in defend.probes) if (since >= probe.enters) send(world, probe, since)
+    // Whoever gave up or runs away has given up the attack too.
+    val minds = Minds.of(world)
+    hutLoss += world.foes.count { it.hostile && !minds[it].out && isAtHut(it.pos) }
+    if (hutHealth <= 0.0) {
+        world.status = Status.LOST
+        world.events += NightEvent.HutBurnt
+    } else if (since >= ticks(defend.seconds) && ready) {
+        postHeld = true
+        givenOrders.clear()
+    }
+}
+
+/** The light goes and the fence falls on the same tick. Someone may have broken the fence before. */
+private fun Night.burnOut(world: World) {
+    if (world.cover.none { it.id == defend.fence }) return
+    world.removeCover(defend.fence)
+    world.events += Event.CoverBroken(defend.fence)
+}
+
+/** What is left of the light, which everyone sees by. */
+internal fun Night.flareTicks(world: World) = if (pressure == null) 0 else world.ticksLeft(pressure, FLARE_TICKS)
+
+/** The armed men of the west group in the flare. The map shows them even where he cannot see them himself. */
+fun shownByFlare(world: World): List<Long> = with(Night.of(world)) {
+    if (flareTicks(world) == 0) return emptyList()
+    val west = defend.probes.first { probe -> probe.men.any { it.id == collect.scout } }.men.map { it.id }
+    world.foes.filter { it.id in west && it.hostile && it.pos in defend.flare }.map { it.id }
+}
+
+private fun Night.send(world: World, probe: Probe, since: Int) {
+    val goal = when {
+        since >= probe.advances -> probe.goal
+        since >= FLARE_TICKS -> probe.hide
+        else -> probe.wait
+    }
+    val mayReroute = since >= max(probe.enters + PATIENCE, probe.advances)
+    probe.men.forEachIndexed { index, man ->
+        if (man.id !in orders) {
+            val at = when {
+                mayEnter(world, man.pos) -> man.pos
+                mayReroute -> defend.probes.map { it.men[index % it.men.size].pos }.find { mayEnter(world, it) }
+                else -> null
+            } ?: return@forEachIndexed
+            world.foes += Foe(man.id, man.kind, at, man.kind.hp, man.routine).also { it.heading = headingOf(goal - at) }
+            world.events += NightEvent.Entered(man.id)
+        }
+        givenOrders[man.id] = beside(goal, index - (probe.men.size - 1) / 2.0)
+    }
+}
+
+/** Men of one group stand in a row along the wall of the hut, so that all of them have room. */
+private fun Night.beside(goal: Vec2, places: Double): Vec2 {
+    val way = goal - defend.hut.walls.nearest(goal)
+    return goal + Vec2(-way.y, way.x) * (places * ROW_METRES / way.length)
+}
+
+/** The director's rule for a fair entry, and a place that nobody stands on. */
+private fun mayEnter(world: World, at: Vec2) =
+    fairPoint(world, at) && world.foes.none { it.hp > 0.0 && distance(it.pos, at) < ROOM_TO_STAND }
+
+/** Near enough to do the hut harm. */
+internal fun Night.isAtHut(at: Vec2) = metresFrom(defend.hut.walls, at) <= HUT_METRES
+
+private fun metresFrom(box: Shape.Box, at: Vec2) = distance(at, box.nearest(at))
+
+internal fun Shape.Box.nearest(to: Vec2) = Vec2(to.x.coerceIn(x, x + w), to.y.coerceIn(y, y + h))
+
+/** The hut loses health for each tick that each man stands beside it. Whole numbers keep the last tick exact. */
+val Night.hutHealth get() = max(0.0, HUT_HEALTH - hutLoss * HUT_LOSS / ticks(1).toDouble())
