@@ -1,0 +1,1320 @@
+diff --git a/native/ai/n021/src/test/kotlin/app/sherdil/ai/senses/HonestyTest.kt b/native/ai/n021/src/test/kotlin/app/sherdil/ai/senses/HonestyTest.kt
+index f04dfab9d..d623e2ec5 100644
+--- a/native/ai/n021/src/test/kotlin/app/sherdil/ai/senses/HonestyTest.kt
++++ b/native/ai/n021/src/test/kotlin/app/sherdil/ai/senses/HonestyTest.kt
+@@ -166,6 +166,7 @@ private class Scene(seed: Long) {
+     private fun World.put(hide: Hide) = also {
+         soldier.pos = hide.at
+         soldier.stance = hide.stance
++        soldier.course = null
+     }
+ 
+     fun compareHidingPlaces(tally: Tally) {
+diff --git a/native/ai/n021/src/testFixtures/kotlin/app/sherdil/ai/senses/Twins.kt b/native/ai/n021/src/testFixtures/kotlin/app/sherdil/ai/senses/Twins.kt
+index 2b5b3775c..c2c0a9d00 100644
+--- a/native/ai/n021/src/testFixtures/kotlin/app/sherdil/ai/senses/Twins.kt
++++ b/native/ai/n021/src/testFixtures/kotlin/app/sherdil/ai/senses/Twins.kt
+@@ -209,6 +209,7 @@ private class Twins(private val rules: Rules, private val seed: Long, private va
+             .find { (notAt == null || distance(it.at, notAt) > 8.0) && isHidden(world, it) } ?: return false
+         world.soldier.pos = spot.at
+         world.soldier.stance = spot.stance
++        world.soldier.course = null
+         return true
+     }
+ 
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+index 6bbaaa092..d7223cf92 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+@@ -288,7 +288,7 @@ internal const val SEARCH_SPEED = 1.8
+ /** Shows a pose, and brings his body to the height that goes with it, so sight and shots find him where he is drawn. */
+ internal fun hold(foe: Foe, mind: Mind, pose: Pose) {
+     mind.pose = pose
+-    foe.stance = when (pose) {
++    foe.wish = when (pose) {
+         Pose.LIE -> Stance.PRONE
+         Pose.SIT, Pose.WARM, Pose.KNEEL -> Stance.CROUCH
+         Pose.STAND, Pose.WALK, Pose.TALK, Pose.WORK, Pose.AIM, Pose.POINT -> Stance.STAND
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/SleepTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/SleepTest.kt
+index 0bbb53514..8912d1b51 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/SleepTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/SleepTest.kt
+@@ -6,6 +6,7 @@ import app.sherdil.ai.senses.raise
+ import app.sherdil.rules.Event
+ import app.sherdil.rules.FoeKind
+ import app.sherdil.rules.Input
++import app.sherdil.rules.PRONE_TICKS
+ import app.sherdil.rules.Player
+ import app.sherdil.rules.Rules
+ import app.sherdil.rules.Size
+@@ -74,11 +75,12 @@ class SleepTest {
+                 assertTrue(!world.sense().seesNow)
+             }
+             world.live(1)
+-            assertEquals(Stance.STAND to bed, foe.stance to foe.pos)
++            assertEquals(Stance.STAND to bed, foe.wish to foe.pos)
+             assertTrue(!world.sense().asleep)
+             var walked = false
+             world.live(90) { walked = walked || foe.pos != bed }
+             assertTrue(walked)
++            assertEquals(Stance.STAND, foe.stance)
+         }
+     }
+ 
+@@ -109,7 +111,7 @@ class SleepTest {
+         val place = Vec2(30.0, 30.0)
+         world.sense().heard = Heard(place, world.tick, radius = 0.0, blur = 0.0)
+         raise(world, world.foes[0], Notice.ALERT, place)
+-        world.live(50)
++        world.live(50 + PRONE_TICKS)
+         assertEquals(Stance.STAND to Pose.AIM, world.foes[0].stance to world.mind().pose)
+     }
+ 
+@@ -125,7 +127,7 @@ class SleepTest {
+         world.live(100)
+         world.sense().far = false
+         world.live(46) { assertTrue(world.lies(), "Back for $it ticks") }
+-        world.live(2)
++        world.live(2 + PRONE_TICKS)
+         assertEquals(Stance.STAND, world.foes[0].stance)
+     }
+ 
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/StatesTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/StatesTest.kt
+index 4aaf1d53f..f53bfc4f0 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/StatesTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/StatesTest.kt
+@@ -3,6 +3,7 @@ package app.sherdil.ai.minds
+ import app.sherdil.ai.senses.Heard
+ import app.sherdil.ai.senses.Notice
+ import app.sherdil.ai.senses.raise
++import app.sherdil.rules.CROUCH_TICKS
+ import app.sherdil.rules.Digest
+ import app.sherdil.rules.Event
+ import app.sherdil.rules.Foe
+@@ -227,7 +228,7 @@ class StatesTest {
+         val kneeling = RULES.with(Stage.AI) {
+             world.mind().taken = true
+             world.mind().pose = Pose.KNEEL
+-            foe.stance = Stance.CROUCH
++            foe.wish = Stance.CROUCH
+         }
+         world.play(1, kneeling)
+         repeat(30) {
+@@ -235,7 +236,7 @@ class StatesTest {
+                 world.mind().taken = true
+             })
+         }
+-        world.play(2)
++        world.play(2 + CROUCH_TICKS)
+         assertEquals(Pose.STAND to Stance.STAND, world.mind().pose to foe.stance)
+     }
+ 
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+index 4785edebe..b71e1e660 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+@@ -140,7 +140,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
+     // Far shots drive him right down where he found no cover.
+     val flat = ducks && now?.step == Step.DOWN && now.spot == null
+     mind.pose = if (flat) Pose.LIE else if (low) Pose.KNEEL else Pose.AIM
+-    foe.stance = if (flat) Stance.PRONE else if (low) Stance.CROUCH else Stance.STAND
++    foe.wish = if (flat) Stance.PRONE else if (low) Stance.CROUCH else Stance.STAND
+     // He can be hit beside his cover until he is behind it again.
+     foe.posture = if (now?.spot != null && now.step != Step.RUN && !hidden) Posture.PEEK else Posture.OPEN
+ }
+@@ -173,7 +173,7 @@ private fun pause(world: World, fighting: Fighting, foe: Foe, threat: Vec2) {
+     }
+     fighter.plan = fighter.plan?.let { if (it.step in UP) it.copy(step = Step.DOWN, ticks = seconds(LEAST_DOWN), fired = 0, blind = false) else it }
+     trigger(fighting.gunOf(world, foe), held = false)
+-    foe.stance = Stance.STAND
++    foe.wish = Stance.STAND
+     foe.posture = Posture.OPEN
+     foe.aiming = false
+ }
+@@ -239,7 +239,8 @@ private fun hide(world: World, fighting: Fighting, foe: Foe, plan: Plan, gun: Gu
+ private fun look(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun, threat: Vec2): Plan {
+     val spot = plan.spot
+     if (spot != null && !step(world, foe, spot.peek)) return plan
+-    foe.stance = Stance.STAND
++    // Half a man would warn nobody, so his warning begins when he is up.
++    if (foe.stance != Stance.STAND) return plan
+     // A slow man may never catch up with someone who walks round him, so he goes on turning in cover.
+     if (!faces(foe, threat)) return if (plan.ticks > 1) plan.copy(ticks = plan.ticks - 1) else duck(world, foe, fighter, plan)
+     if (Senses.of(world)[foe].seesNow && world.tick + seconds(TELL_SECONDS) < plan.ready) return plan
+diff --git a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/BusyTest.kt b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/BusyTest.kt
+index 78d7b961e..65b9b21b4 100644
+--- a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/BusyTest.kt
++++ b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/BusyTest.kt
+@@ -59,7 +59,7 @@ class BusyTest {
+                 each.play(1) { events ->
+                     assertTrue(events.none { it is Event.Shot || it is Tell }, "$step")
+                     assertEquals(at, man.pos, "$step")
+-                    assertEquals(Triple(Stance.STAND, Posture.OPEN, false), Triple(man.stance, man.posture, man.aiming), "$step")
++                    assertEquals(Triple(Stance.STAND, Posture.OPEN, false), Triple(man.wish, man.posture, man.aiming), "$step")
+                     assertEquals(Vec2(0.0, 0.0), man.velocity)
+                 }
+             }
+diff --git a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/FarShotTest.kt b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/FarShotTest.kt
+index 3941bc36f..b10bd3c5a 100644
+--- a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/FarShotTest.kt
++++ b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/FarShotTest.kt
+@@ -7,6 +7,7 @@ import app.sherdil.rules.CoverKind
+ import app.sherdil.rules.Event
+ import app.sherdil.rules.FoeKind
+ import app.sherdil.rules.Input
++import app.sherdil.rules.PRONE_TICKS
+ import app.sherdil.rules.Rng
+ import app.sherdil.rules.Rules
+ import app.sherdil.rules.Scenario
+@@ -74,10 +75,10 @@ class FarShotTest {
+         val still = Input(holdFire = true)
+         repeat(3) { for (one in listOf(world, copy)) rules.step(one, still) }
+         copy.soldier.pos = Vec2(90.0, 5.0)
+-        repeat(100) {
++        repeat(100) { tick ->
+             for (one in listOf(world, copy)) rules.step(one, still)
+             for (foe in world.foes) if (foe.hp > 0) {
+-                assertEquals(Stance.PRONE, foe.stance)
++                assertEquals(Stance.PRONE, if (tick < PRONE_TICKS) foe.wish else foe.stance)
+                 assertEquals(foe.pos to foe.heading, copy.foe(foe.id)!!.let { it.pos to it.heading })
+             }
+         }
+diff --git a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/GunTest.kt b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/GunTest.kt
+index b8bf562cf..03a073bfa 100644
+--- a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/GunTest.kt
++++ b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/GunTest.kt
+@@ -88,8 +88,8 @@ class GunTest {
+                 world.playUntil {
+                     noises += world.events.count { it is Event.Noise && it.radius == 5.0 && it.who == foe.id }
+                     if (gun.rounds > 0) return@playUntil true
+-                    if (foe.stance == Stance.CROUCH) ticks++
+-                    assertTrue(foe.stance == Stance.CROUCH || ticks == 0, "$cover: he rises in the middle of it")
++                    if (foe.wish == Stance.CROUCH) ticks++
++                    assertTrue(foe.wish == Stance.CROUCH || ticks == 0, "$cover: he rises in the middle of it")
+                     assertTrue(world.events.none { it is Event.Shot } || ticks == 0)
+                     val spot = fighterOf(world, foe).spot
+                     if (spot != null && ticks > 0) assertTrue(distance(foe.pos, spot.at) < 0.002, "$cover: he is not behind it")
+@@ -121,7 +121,7 @@ class GunTest {
+             var down = 0
+             fun play() {
+                 world.play(1)
+-                if (foe.stance == Stance.CROUCH && gun.rounds == 0) down++
++                if (foe.wish == Stance.CROUCH && gun.rounds == 0) down++
+             }
+             // In one case right after his last round, and otherwise in the middle of the reload.
+             if (name != "his hands are busy at once") repeat(40) { play() }
+@@ -215,7 +215,7 @@ class GunTest {
+             val world = duel(cover, kind, seed)
+             val foe = world.foes[0]
+             val gun = world.gun(foe)
+-            world.playUntil { foe.stance == Stance.CROUCH }
++            world.playUntil { foe.wish == Stance.CROUCH }
+             var down = 0
+             var burst = 0
+             var dry = false
+@@ -225,8 +225,8 @@ class GunTest {
+                 val shots = events.count { it is Event.Shot }
+                 burst += shots
+                 val behind = distance(foe.pos, spot.at) < 0.002
+-                assertEquals(if (foe.stance == Stance.CROUCH) Posture.OPEN else Posture.PEEK, foe.posture, name)
+-                if (foe.stance == Stance.CROUCH) {
++                assertEquals(if (foe.wish == Stance.CROUCH) Posture.OPEN else Posture.PEEK, foe.posture, name)
++                if (foe.wish == Stance.CROUCH) {
+                     assertTrue(behind, "$name: he ducks beside his cover")
+                     if (burst > 0) {
+                         // The end of the magazine can cut a burst short.
+@@ -264,7 +264,7 @@ class GunTest {
+                 }
+                 val waiting = world.tick - tell in 0 until 15
+                 if (waiting) {
+-                    assertTrue(foe.aiming && foe.stance == Stance.STAND, "$cover")
++                    assertTrue(foe.aiming && foe.stance == Stance.STAND, "$cover: he is not up")
+                     assertTrue(events.none { it is Event.Shot }, "$cover: he fires ${world.tick - tell} ticks after his warning")
+                     assertTrue(hitChance(world, world.soldier, foe, Weapon.INSAS) > 0.0, "$cover: he cannot be hit")
+                     shootAt(world, world.soldier, Weapon.INSAS, foe, hitChance(world, world.soldier, foe, Weapon.INSAS))
+@@ -275,6 +275,35 @@ class GunTest {
+         }
+     }
+ 
++    @Test
++    fun `Combat · his warning begins when he is up, and lasts its full time from there`() {
++        for (stance in listOf(Stance.CROUCH, Stance.PRONE)) for (cover in listOf(CoverKind.SANDBAG_WALL, CoverKind.STONE_WALL_HIGH, null)) {
++            val world = duel(cover)
++            val foe = world.foes[0]
++            var tell: Tell? = null
++            var warned = 0L
++            var bursts = 0
++            var flat = false
++            world.play(900) { events ->
++                // Something drove him right down behind his cover.
++                if (stance == Stance.PRONE && foe.wish == Stance.CROUCH) foe.wish = Stance.PRONE
++                flat = flat || foe.stance == stance
++                events.filterIsInstance<Tell>().forEach {
++                    assertEquals(Stance.STAND to null, foe.stance to foe.change, "$cover from $stance: tick ${world.tick}")
++                    tell = it
++                    warned = world.tick
++                }
++                val last = tell
++                if (last != null && events.any { it is Event.Shot }) {
++                    assertEquals(seconds(last.seconds).toLong(), world.tick - warned, "$cover from $stance")
++                    tell = null
++                    bursts++
++                }
++            }
++            assertTrue(bursts > 3 && flat, "$cover from $stance: $bursts bursts")
++        }
++    }
++
+     @Test
+     fun `Combat · a man whose way back is blocked does not reload upright beside his cover`() {
+         val world = duel(CoverKind.STONE_WALL_HIGH)
+@@ -289,7 +318,7 @@ class GunTest {
+         while (gun.rounds == 0) {
+             check(world.tick < 3000)
+             world.play(1)
+-            if (gun.rounds == 0 && foe.stance == Stance.CROUCH) down++
++            if (gun.rounds == 0 && foe.wish == Stance.CROUCH) down++
+         }
+         assertTrue(down in 76..80, "$down ticks down")
+     }
+@@ -398,7 +427,7 @@ class GunTest {
+             while (gun.rounds == 0) {
+                 check(world.tick < 2000) { "$x $y: he never reloads" }
+                 world.play(1)
+-                if (foe.stance != Stance.CROUCH && fighterOf(world, foe).plan?.step == Step.DOWN) upright++
++                if (foe.wish != Stance.CROUCH && fighterOf(world, foe).plan?.step == Step.DOWN) upright++
+             }
+             assertTrue(upright < 12, "$x $y: he stood for $upright ticks")
+         }
+diff --git a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/LeaveTest.kt b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/LeaveTest.kt
+index 465b3840a..b70e5a06b 100644
+--- a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/LeaveTest.kt
++++ b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/LeaveTest.kt
+@@ -230,7 +230,7 @@ class LeaveTest {
+             check(world.tick < 3000)
+             world.play(1)
+         }
+-        val low = { foe.stance == Stance.CROUCH }
++        val low = { foe.wish == Stance.CROUCH }
+         var down = 0
+         repeat(40) {
+             world.play(1)
+diff --git a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/RealTest.kt b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/RealTest.kt
+index fdebc4666..49226d94e 100644
+--- a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/RealTest.kt
++++ b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/RealTest.kt
+@@ -86,7 +86,7 @@ class RealTest {
+                 }
+                 if (hidden >= 0 && hurt < 0) {
+                     assertTrue(distance(foe.pos, assertNotNull(spot).at) < 0.01, "seed $seed: he leaves his cover at ${world.tick}")
+-                    if (foe.stance == Stance.CROUCH) assertTrue(!lineOfSight(world, world.soldier.pos, world.soldier.eyes, foe.pos, foe.eyes), "seed $seed")
++                    if (foe.stance == Stance.CROUCH && foe.change == null) assertTrue(!lineOfSight(world, world.soldier.pos, world.soldier.eyes, foe.pos, foe.eyes), "seed $seed")
+                 }
+                 hurt >= 0
+             }
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/FallBack.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/FallBack.kt
+index 0aad8198f..13dc09c2b 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/FallBack.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/FallBack.kt
+@@ -98,6 +98,6 @@ private fun coverBehind(world: World, foe: Foe, known: Vec2): Vec2? {
+ /** He looks towards the soldier, but does not rise. */
+ private fun stayDown(world: World, foe: Foe, known: Vec2) {
+     keep(world, foe)
+-    foe.stance = Stance.CROUCH
++    foe.wish = Stance.CROUCH
+     face(world, foe, headingOf(known - foe.pos))
+ }
+diff --git a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FingerprintTest.kt b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FingerprintTest.kt
+index ce5e3c956..2e2f72170 100644
+--- a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FingerprintTest.kt
++++ b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FingerprintTest.kt
+@@ -114,7 +114,7 @@ class FingerprintTest {
+             250 to { it.windUp != null },
+             285 to { it.grenades.size == 1 },
+             // A second throw is due in the stretch that follows.
+-            385 to { it.windUp == null && it.grenades.isEmpty() && it.used.values.sum() == 1 },
++            389 to { it.windUp == null && it.grenades.isEmpty() && it.used.values.sum() == 1 },
+             // The thrower has a single grenade left.
+             600 to { 2 in it.used.values },
+         )
+diff --git a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FlankTest.kt b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FlankTest.kt
+index c64b5ecdd..794e78870 100644
+--- a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FlankTest.kt
++++ b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FlankTest.kt
+@@ -352,16 +352,16 @@ class FlankTest {
+         val near = Vec2(55.0, 30.0)
+         val world = grenadiers(far, near)
+         val (first, second) = world.foes.map { it.id }
+-        assertEquals(listOf(second to 180L), throwsAt(world, 419), "The nearest, more than six seconds after the tick in which he last saw the soldier")
++        assertEquals(listOf(second to THROWN), throwsAt(world, 419), "The nearest, more than six seconds after the tick in which he last saw the soldier")
+         val twin = world.copy()
+         Rules.BASE.withPressure().step(twin, Input(aad = true, holdFire = true))
+         assertTrue(twin.events.none { it is Tell }, "A copy remembers the pause")
+-        assertEquals(listOf(180L, 420L), throwsAt(grenadiers(far, near), 660).map { it.second }, "All of them share a pause of eight seconds")
++        assertEquals(listOf(THROWN, THROWN + 240), throwsAt(grenadiers(far, near), 660).map { it.second }, "All of them share a pause of eight seconds")
+ 
+         val twins = grenadiers(Vec2(45.0, 30.0), Vec2(55.0, 30.0)).also { it.foes.reverse() }
+         assertEquals(first, throwsAt(twins, 200).single().first, "The lower id wins a tie, whatever the order of the list")
+         assertEquals(1, throwsAt(grenadiers(Vec2(50.0, 20.0)), 200).size, "Thirty metres is in range")
+-        assertEquals(1, throwsAt(grenadiers(Vec2(50.0, 20.0)), 200, creep = 0..39).size, "He measures to the place he remembers")
++        assertEquals(1, throwsAt(grenadiers(Vec2(50.0, 20.0)), 200, creep = 4..39).size, "He measures to the place he remembers")
+         val fenced = grenadiers(Vec2(50.0, 19.9)).also { it.pen(it.foes[0].pos) }
+         assertEquals(emptyList(), throwsAt(fenced, 200), "Farther is not, and he cannot come nearer")
+         val close = grenadiers(Vec2(50.0, 42.5), far).also { it.pen(it.foes[0].pos) }
+@@ -385,7 +385,7 @@ class FlankTest {
+         none("Far from the action", ducked = { Senses.of(this)[foes[0]].far = true })
+         none("Told to hold", ducked = { Pressure.of(this).hold = true })
+         none("Never saw him", sandbags().also { it.man(50.0, 75.0, FoeKind.GOLABAAZ) })
+-        assertEquals(180L, throwsAt(grenadiers(near), 400, creep = 0..70).first().second, "He does not know that the soldier is three metres away by now")
++        assertEquals(THROWN, throwsAt(grenadiers(near), 400, creep = 0..70).first().second, "He does not know that the soldier is three metres away by now")
+         none("Lost him where nothing hides a man", field().also { it.man(near.x, near.y, FoeKind.GOLABAAZ) }, ducked = { Senses.of(this)[foes[0]].asleep = true })
+         none("Carries none", sandbags().also { it.man(near.x, near.y, FoeKind.DHAAVA) })
+         assertEquals(200L, throwsAt(grenadiers(near), 300) { Pressure.of(this).hold = it < 200 }.single().second, "The hold is over")
+@@ -420,17 +420,17 @@ class FlankTest {
+         fun World.graze(damage: Double = 1.0) = applyHit(this, Hit(foes[0].id, damage, Cause.BULLET, soldier.pos, by = 0, Weapon.INSAS))
+ 
+         val thrown = grenadesOf {}.single()
+-        assertEquals(180L + 36 + 60, thrown.thrownTick, "It leaves his hand after 1.2 seconds")
++        assertEquals(THROWN + 36 + 60, thrown.thrownTick, "It leaves his hand after 1.2 seconds")
+         assertTrue(distance(thrown.at, Vec2(50.0, 50.0)) <= 1.5)
+-        assertEquals(thrown, grenadesOf { if (it == 180L + 36) graze() }.single(), "A hit as it leaves his hand comes too late")
+-        val aside = grenadesOf { if (it == 199L) applyHit(this, Hit(soldier.id, 1.0, Cause.BULLET, foes[0].pos, by = foes[0].id, Weapon.AK)) }
++        assertEquals(thrown, grenadesOf { if (it == THROWN + 36) graze() }.single(), "A hit as it leaves his hand comes too late")
++        val aside = grenadesOf { if (it == THROWN + 19) applyHit(this, Hit(soldier.id, 1.0, Cause.BULLET, foes[0].pos, by = foes[0].id, Weapon.AK)) }
+         assertEquals(thrown, aside.single(), "Only a hit on the man himself stops him")
+ 
+         for (late in listOf(0L, 18L, 35L)) for (damage in listOf(1.0, 1000.0)) {
+-            val dropped = grenadesOf { if (it == 180 + late) repeat(2) { graze(damage) } }.single()
+-            assertEquals(listOf(place, 240 + late), listOf(dropped.at, dropped.thrownTick), "Hit for $damage after $late ticks")
++            val dropped = grenadesOf { if (it == THROWN + late) repeat(2) { graze(damage) } }.single()
++            assertEquals(listOf(place, THROWN + 60 + late), listOf(dropped.at, dropped.thrownTick), "Hit for $damage after $late ticks")
+         }
+-        assertEquals(1, grenadesOf { if (it == 179L) graze() }.size, "A hit before he starts changes nothing")
++        assertEquals(1, grenadesOf { if (it == THROWN - 1) graze() }.size, "A hit before he starts changes nothing")
+         assertEquals(emptyList(), grenadesOf { if (it == 200L) foes[0].surrendered = true }, "A man who gives up does not throw")
+         assertEquals(emptyList(), grenadesOf {
+             if (it == 200L) mindOf(this, foes[0]).out = true
+@@ -440,7 +440,7 @@ class FlankTest {
+         assertEquals(1, grenadesOf { if (it == 200L) Pressure.of(this).hold = true }.size, "A throw that has begun is finished")
+ 
+         val crept = grenadiers(place)
+-        val left = siege(crept, 217, creep = 181..300).map { it.second }.filterIsInstance<Danger>().single()
++        val left = siege(crept, 221, creep = 185..300).map { it.second }.filterIsInstance<Danger>().single()
+         assertEquals(place, crept.foes[0].pos, "With his arm back he stands still, wherever the soldier goes")
+         assertTrue(distance(left.at, Vec2(50.0, 50.0)) <= 1.5, "He throws where he saw the soldier, not where the soldier crept to")
+     }
+@@ -449,17 +449,18 @@ class FlankTest {
+     fun `Flank · a man who can throw does not walk into his own blast`() {
+         val place = Vec2(50.0, 33.0)
+         val world = grenadiers(place, Vec2(60.0, 33.0))
+-        assertEquals(listOf(180L, 420L), throwsAt(world, 500).map { it.second })
++        assertEquals(listOf(THROWN, THROWN + 240), throwsAt(world, 500).map { it.second })
+         assertEquals(place, world.foes[0].pos)
+ 
+         // Rocks lie within the reach of a grenade, and the shorter he saw the soldier the later he sets off for one.
+-        for (seen in 20..60 step 10) {
++        // While he ducks he is seen for four ticks more.
++        for (seen in 16..56 step 10) {
+             val rocks = sandbags()
+             for (x in listOf(44.0, 49.0, 54.0)) rocks.piece(CoverKind.ROCK, x, 44.0, x + 2, 45.0)
+             val thrower = rocks.man(50.0, 33.0, FoeKind.GOLABAAZ)
+             var nearest = 99.0
+             val events = siege(rocks, 400, seen = seen) { nearest = minOf(nearest, distance(thrower.pos, soldier.pos)) }.map { it.second }
+-            if (seen == 20) assertTrue(events.any { it is Exploded }) else assertTrue(nearest < 7.0, "He goes to a rock: $nearest m")
++            if (seen == 16) assertTrue(events.any { it is Exploded }) else assertTrue(nearest < 7.0, "He goes to a rock: $nearest m")
+             assertTrue(events.none { it is Event.Hit && it.target == thrower.id }, "Seen for $seen: a grenade of his hits him")
+         }
+ 
+@@ -514,7 +515,7 @@ class FlankTest {
+     fun `Flank · three grenades are all he has`() {
+         val world = grenadiers(Vec2(55.0, 30.0))
+         val events = siege(world, 1500)
+-        assertEquals(listOf(216L, 456L, 696L), events.ticks<Danger>())
++        assertEquals(List(3) { THROWN + 36 + it * 240 }, events.ticks<Danger>())
+         assertEquals(0, grenadesLeft(world, world.foes[0]))
+     }
+ 
+@@ -585,4 +586,9 @@ class FlankTest {
+         assertEquals(before, remembered(world, world.foes[0]), "He plans with what he remembers")
+         assertEquals(front, before)
+     }
++
++    private companion object {
++        /** Six seconds after the soldier's eyes were last seen, four ticks after he began to duck. */
++        const val THROWN = 184L
++    }
+ }
+diff --git a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/PushTest.kt b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/PushTest.kt
+index 47655f457..b24334b9d 100644
+--- a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/PushTest.kt
++++ b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/PushTest.kt
+@@ -57,7 +57,7 @@ class PushTest {
+     fun `Flank · empty hands push`() {
+         val world = crew(40.0, 47.0, 53.0)
+         val (_, second, third) = world.foes.map { it.id }
+-        world.duck(180)
++        world.duck(184)
+         assertEquals(emptyList(), world.pushers(), "Not before six seconds are over")
+         val fastest = mutableMapOf<Long, Double>()
+         val arrived = mutableMapOf<Long, Double>()
+diff --git a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/SiegeTest.kt b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/SiegeTest.kt
+index 21bfb4f79..3b41f80df 100644
+--- a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/SiegeTest.kt
++++ b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/SiegeTest.kt
+@@ -101,7 +101,7 @@ class SiegeTest {
+         world.up(60)
+         world.duck(178)
+         assertTrue(startTell(world, world.foes[1], Act.CALL, 3.0))
+-        assertEquals(listOf(2 to world.foes[0].id), world.duck(30))
++        assertEquals(listOf(6 to world.foes[0].id), world.duck(30))
+     }
+ 
+     @Test
+@@ -138,7 +138,7 @@ class SiegeTest {
+         val hit = Rules.BASE.with(Stage.FIRE) { applyHit(it, Hit(Pressure.of(it).windUp!!.by, 1.0, Cause.BULLET, place, by = 0)) }.withPressure()
+         hit.step(world, Input(aad = true, holdFire = true))
+         assertEquals(1, Pressure.of(world).grenades.size)
+-        assertEquals(listOf(234), world.duck(300).map { it.first })
++        assertEquals(listOf(238), world.duck(300).map { it.first })
+     }
+ 
+     @Test
+@@ -161,7 +161,7 @@ class SiegeTest {
+             if (leaves) world.soldier.pos = Vec2(80.0, 50.0)
+             return world.duck(170) to Pressure.of(world).windUp?.target
+         }
+-        assertEquals(listOf(160 to 2L) to place, throws(leaves = false))
++        assertEquals(listOf(164 to 2L) to place, throws(leaves = false))
+         assertEquals(throws(leaves = false), throws(leaves = true), "Nobody saw him go")
+     }
+ 
+@@ -314,7 +314,7 @@ class SiegeTest {
+         world.up(12)
+         val sense = Senses.of(world)[world.foes[0]]
+         assertNotNull(sense.lastSeen)
+-        world.duck(1)
++        world.duck(5)
+         sense.heard = Heard(Vec2(80.0, 25.0), world.tick, 150.0, 0.0)
+         raise(world, world.foes[0], Notice.ALERT, Vec2(80.0, 25.0))
+         assertEquals(emptyList(), world.duck(300))
+@@ -327,7 +327,7 @@ class SiegeTest {
+         fun walks(kind: FoeKind = FoeKind.GOLABAAZ, used: Int = 0, hold: Boolean = false): Double {
+             val world = fight(Vec2(50.0, 25.0), kind = kind)
+             val man = world.foes[0]
+-            world.up(30)
++            world.up(26)
+             raise(world, man, Notice.ALERT, world.soldier.pos)
+             Pressure.of(world).used[man.id] = used
+             Pressure.of(world).hold = hold
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Calls.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Calls.kt
+index 3665bdbdc..16508cfdb 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Calls.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Calls.kt
+@@ -115,7 +115,7 @@ internal fun Squads.kneel(world: World) {
+         mind.pose = Pose.KNEEL
+         mind.taken = true
+         fighterOf(world, foe).busy = true
+-        foe.stance = Stance.CROUCH
++        foe.wish = Stance.CROUCH
+         foe.velocity = Vec2(0.0, 0.0)
+     }
+ }
+diff --git a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/CallTest.kt b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/CallTest.kt
+index cbe49a180..c450c4504 100644
+--- a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/CallTest.kt
++++ b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/CallTest.kt
+@@ -9,6 +9,7 @@ import app.sherdil.ai.minds.Tell
+ import app.sherdil.ai.minds.mindOf
+ import app.sherdil.ai.minds.startTell
+ import app.sherdil.ai.senses.Senses
++import app.sherdil.rules.CROUCH_TICKS
+ import app.sherdil.rules.Event
+ import app.sherdil.rules.Foe
+ import app.sherdil.rules.FoeKind
+@@ -77,8 +78,9 @@ class CallTest {
+         repeat(90) {
+             if (it == 1 || it == 89) ways.mapTo(cut) { stop -> world.copy().also(stop) }
+             log += play(world, 1)
+-            // In the last tick he is on his feet again, so he cannot fire from his knees.
+-            assertEquals(if (it < 89) Stance.CROUCH else Stance.STAND, world.foe(1)!!.stance, "Tick ${world.tick}")
++            // In the last tick he begins to rise.
++            assertEquals(if (it < 89) Stance.CROUCH else Stance.STAND, world.foe(1)!!.wish, "Tick ${world.tick}")
++            assertEquals(if (it < CROUCH_TICKS) Stance.STAND else Stance.CROUCH, world.foe(1)!!.stance, "Tick ${world.tick}")
+             assertEquals(Pose.KNEEL, mindOf(world, world.foe(1)!!).pose)
+             assertEquals(at, world.foe(1)!!.pos)
+         }
+@@ -147,7 +149,7 @@ class CallTest {
+         assertNotEquals(before, call.at, "He was on his way")
+         repeat(89) {
+             play(world, 1)
+-            assertEquals(listOf(call.at, Stance.CROUCH, Vec2(0.0, 0.0)), world.foe(2)!!.run { listOf(pos, stance, velocity) }, "Tick ${world.tick}")
++            assertEquals(listOf(call.at, Stance.CROUCH, Vec2(0.0, 0.0)), world.foe(2)!!.run { listOf(pos, wish, velocity) }, "Tick ${world.tick}")
+         }
+         assertEquals(CallStage.SENT, until<HelpCall>(world).stage)
+         // His next fight begins without a pause.
+diff --git a/native/ai/n026/src/main/kotlin/app/sherdil/ai/n026/Breaking.kt b/native/ai/n026/src/main/kotlin/app/sherdil/ai/n026/Breaking.kt
+index 0211c785b..6778e8bf8 100644
+--- a/native/ai/n026/src/main/kotlin/app/sherdil/ai/n026/Breaking.kt
++++ b/native/ai/n026/src/main/kotlin/app/sherdil/ai/n026/Breaking.kt
+@@ -128,7 +128,7 @@ private fun standDown(world: World, foe: Foe, pose: Pose) {
+     val mind = mindOf(world, foe)
+     mind.out = true
+     mind.pose = pose
+-    foe.stance = Stance.STAND
++    foe.wish = Stance.STAND
+     foe.aiming = false
+ }
+ 
+diff --git a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Orders.kt b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Orders.kt
+index 1ea4b4c4c..b8083b7c0 100644
+--- a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Orders.kt
++++ b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Orders.kt
+@@ -66,7 +66,7 @@ private fun followOrders(world: World) {
+         // N022 asks for this from everyone who moves a man himself, so his own mind leaves him alone in the next tick.
+         mind.taken = true
+         mind.pose = Pose.WALK
+-        foe.stance = Stance.STAND
++        foe.wish = Stance.STAND
+         followPath(world, foe, order, foe.kind.speed)
+     }
+ }
+diff --git a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BreakOrdersTest.kt b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BreakOrdersTest.kt
+index f4287e414..925951f7b 100644
+--- a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BreakOrdersTest.kt
++++ b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/BreakOrdersTest.kt
+@@ -257,8 +257,9 @@ class BreakOrdersTest {
+         raid.play(ticks(5))
+         raid.man(104).stance = Stance.CROUCH
+         raid.play(ticks(5)) {
+-            assertEquals(Pose.WALK to Stance.STAND, mindOf(raid.world, raid.man(104)).pose to raid.man(104).stance)
++            assertEquals(Pose.WALK to Stance.STAND, mindOf(raid.world, raid.man(104)).pose to raid.man(104).wish)
+         }
++        assertEquals(Stance.STAND, raid.man(104).stance)
+     }
+ 
+     /** The men here whose order lies at the hut. */
+diff --git a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/OrdersTest.kt b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/OrdersTest.kt
+index 49a6f54e0..6730fe3e9 100644
+--- a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/OrdersTest.kt
++++ b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/OrdersTest.kt
+@@ -349,7 +349,7 @@ class OrdersTest {
+             attempt.wait(30)
+             val man = attempt.man(103)
+             attempt.change(man)
+-            man.stance = Stance.CROUCH
++            man.wish = Stance.CROUCH
+             val at = man.pos
+             attempt.wait(ticks(60))
+             assertEquals(at to Stance.CROUCH, man.pos to man.stance, name)
+diff --git a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossTest.kt b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossTest.kt
+index 69de0b6b4..c7e6a8356 100644
+--- a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossTest.kt
++++ b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossTest.kt
+@@ -329,7 +329,7 @@ class LossTest {
+         val side = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(yard().duckBehind())
+         assertEquals(Reason.EXPOSED_SIDE, side.fall.reason)
+ 
+-        val front = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(NORTH) }.play(yard().duckBehind())
++        val front = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(NORTH) }.play(yard().duckBehind().also { it.soldier.stance = Stance.CROUCH })
+         assertEquals(LAST_POINT, front.soldier.hp)
+         assertNull(front.loss)
+     }
+diff --git a/native/rules/save/src/main/kotlin/app/sherdil/save/Playable.kt b/native/rules/save/src/main/kotlin/app/sherdil/save/Playable.kt
+index 936235dd0..c6e33f91a 100644
+--- a/native/rules/save/src/main/kotlin/app/sherdil/save/Playable.kt
++++ b/native/rules/save/src/main/kotlin/app/sherdil/save/Playable.kt
+@@ -1,6 +1,7 @@
+ package app.sherdil.save
+ 
+ import app.sherdil.rules.Action
++import app.sherdil.rules.Body
+ import app.sherdil.rules.Calibre
+ import app.sherdil.rules.Difficulty
+ import app.sherdil.rules.Gun
+@@ -25,6 +26,9 @@ private val WITHIN_A_MINUTE = 0..60 * TICKS_PER_SECOND
+ /** Longer than any step he takes, in metres. */
+ private const val LONGEST_STRIDE = 10.0
+ 
++/** No eyes are higher above his feet than this, in metres. */
++private const val TALLEST = 3.0
++
+ /** Higher than any roof in any map, in metres. */
+ private const val HIGHEST_FLOOR = 1_000.0
+ 
+@@ -47,6 +51,7 @@ internal fun World.requirePlayable() {
+     require(healthiest <= MOST_POINTS) { "Somebody has a health of $healthiest" }
+     require(((foes + soldier).map { it.raised } + items.map { it.raised }).max() <= HIGHEST_FLOOR) { "Something is higher than any floor" }
+     soldier.requirePlayable(tick)
++    for (body in foes + soldier) body.requireStance()
+     require(soldier.way.let { it == null || it.from in size && it.to in size }) { "He climbs outside the map" }
+     for (gun in guns) gun.requirePlayable(tick)
+     for (foe in foes) {
+@@ -93,7 +98,15 @@ private fun Soldier.requirePlayable(now: Long) {
+     val action = action
+     require(action !is Action.Roll || action.heading.isFinite()) { "The roll has no heading" }
+     require(action !is Action.Heal || action.limit in 0.0..MOST_POINTS && action.left in 0.0..MOST_POINTS) { "He cannot heal like this: $action" }
+-    for (ticks in listOfNotNull(lockTicks, change?.ticksLeft, action?.ticksLeft, aim.settle, aim.tappedHiddenTicks)) requireTicks(ticks)
++    for (ticks in listOfNotNull(lockTicks, action?.ticksLeft, aim.settle, aim.tappedHiddenTicks)) requireTicks(ticks)
++}
++
++private fun Body.requireStance() {
++    change?.let { requireTicks(it.ticksLeft) }
++    course?.let {
++        requireTicks(it.ticks)
++        require(it.done in 0..it.ticks && it.from in 0.0..TALLEST) { "The eyes of $id cannot go like this: $it" }
++    }
+ }
+ 
+ /** Guns and rounds have their own places. */
+diff --git a/native/rules/save/src/main/kotlin/app/sherdil/save/State.kt b/native/rules/save/src/main/kotlin/app/sherdil/save/State.kt
+index 4e545320c..cdbe36e35 100644
+--- a/native/rules/save/src/main/kotlin/app/sherdil/save/State.kt
++++ b/native/rules/save/src/main/kotlin/app/sherdil/save/State.kt
+@@ -10,6 +10,7 @@ import app.sherdil.rules.Civilian
+ import app.sherdil.rules.Cover
+ import app.sherdil.rules.CoverKind
+ import app.sherdil.rules.DropPack
++import app.sherdil.rules.EyeCourse
+ import app.sherdil.rules.FireMode
+ import app.sherdil.rules.Foe
+ import app.sherdil.rules.FoeKind
+@@ -163,6 +164,16 @@ fun SaveReader.input() = Input(
+ private fun SaveWriter.body(body: Body) {
+     double(body.heading)
+     choice(body.stance)
++    optional(body.change) {
++        choice(it.to)
++        int(it.ticksLeft)
++    }
++    optional(body.course) {
++        choice(it.to)
++        double(it.from)
++        int(it.ticks)
++        int(it.done)
++    }
+     double(body.raised)
+     point(body.velocity)
+     optional(body.vest) { armour(it) }
+@@ -172,6 +183,8 @@ private fun SaveWriter.body(body: Body) {
+ private fun SaveReader.body(body: Body) {
+     body.heading = double()
+     body.stance = choice(Stance.entries)
++    body.change = optional { StanceChange(to = choice(Stance.entries), ticksLeft = int()) }
++    body.course = optional { EyeCourse(to = choice(Stance.entries), from = double(), ticks = int(), done = int()) }
+     body.raised = double()
+     body.velocity = point()
+     body.vest = optional { armour() }
+@@ -195,10 +208,6 @@ private fun SaveWriter.soldier(soldier: Soldier) {
+     double(soldier.lowestHp)
+     body(soldier)
+     choice(soldier.gait)
+-    optional(soldier.change) {
+-        choice(it.to)
+-        int(it.ticksLeft)
+-    }
+     double(soldier.stamina)
+     int(soldier.lockTicks)
+     optional(soldier.fullPushTick) { long(it) }
+@@ -223,7 +232,6 @@ private fun SaveReader.soldier(fromOlderRules: Boolean) = Soldier(id = long(), p
+     it.lowestHp = double()
+     body(it)
+     it.gait = choice(Gait.entries)
+-    it.change = optional { StanceChange(to = choice(Stance.entries), ticksLeft = int()) }
+     it.stamina = double()
+     it.lockTicks = int()
+     it.fullPushTick = optional { long() }
+@@ -385,6 +393,7 @@ private fun SaveWriter.foe(foe: Foe) {
+     routine(foe.routine)
+     body(foe)
+     choice(foe.posture)
++    optional(foe.wish) { choice(it) }
+     flag(foe.aiming)
+     flag(foe.surrendered)
+ }
+@@ -393,6 +402,7 @@ private fun SaveReader.foe() =
+     Foe(id = long(), kind = choice(FoeKind.entries), pos = point(), hp = double(), routine = routine()).also {
+         body(it)
+         it.posture = choice(Posture.entries)
++        it.wish = optional { choice(Stance.entries) }
+         it.aiming = flag()
+         it.surrendered = flag()
+     }
+diff --git a/native/rules/save/src/test/kotlin/app/sherdil/save/AdverseTest.kt b/native/rules/save/src/test/kotlin/app/sherdil/save/AdverseTest.kt
+index 6d5ec081c..e106a08fb 100644
+--- a/native/rules/save/src/test/kotlin/app/sherdil/save/AdverseTest.kt
++++ b/native/rules/save/src/test/kotlin/app/sherdil/save/AdverseTest.kt
+@@ -100,7 +100,7 @@ class AdverseTest {
+             press { it.copy(tie = false) }, press { it.copy(aad = true) }, press { it.copy(blind = false) }, press { it.copy(roll = true) }, press { it.copy(climb = false) }, press { it.copy(heal = false) },
+             { it.soldier.sprintArmed = true }, { it.soldier.bumped = false }, { it.soldier.gun!!.warned = false }, { it.items[2].held = false },
+         ).map { change -> payload(change).let { after -> before.indices.single { before[it] != after[it] } } }
+-        assertEquals(listOf(22, 34, 62, 63, 73, 74, 75, 76, 77, 94, 260, 269, 517, 1445), places)
++        assertEquals(listOf(22, 34, 62, 63, 73, 74, 75, 76, 77, 94, 286, 295, 543, 1527), places)
+     }
+ 
+     private val plain = records().save(fullWorld())
+diff --git a/native/rules/save/src/test/kotlin/app/sherdil/save/BoundsTest.kt b/native/rules/save/src/test/kotlin/app/sherdil/save/BoundsTest.kt
+index 4e6630167..32a18eff7 100644
+--- a/native/rules/save/src/test/kotlin/app/sherdil/save/BoundsTest.kt
++++ b/native/rules/save/src/test/kotlin/app/sherdil/save/BoundsTest.kt
+@@ -2,6 +2,7 @@ package app.sherdil.save
+ 
+ import app.sherdil.rules.Action
+ import app.sherdil.rules.Calibre
++import app.sherdil.rules.EyeCourse
+ import app.sherdil.rules.Guard
+ import app.sherdil.rules.Gun
+ import app.sherdil.rules.ITEM_ROWS
+@@ -11,6 +12,8 @@ import app.sherdil.rules.Rules
+ import app.sherdil.rules.Shelter
+ import app.sherdil.rules.Slot
+ import app.sherdil.rules.Stack
++import app.sherdil.rules.Stance
++import app.sherdil.rules.StanceChange
+ import app.sherdil.rules.Terrain
+ import app.sherdil.rules.Vec2
+ import app.sherdil.rules.Weapon
+@@ -32,6 +35,9 @@ class BoundsTest {
+             "higher than any floor" to { it.soldier.raised = 1e9 },
+             "higher than any floor" to { it.foes[0].raised = 1e9 },
+             "higher than any floor" to { it.items[0].raised = 1e9 },
++            "ticks is not a possible time" to { it.foes[0].change = StanceChange(Stance.PRONE, -1) },
++            "eyes of" to { it.soldier.course = EyeCourse(Stance.PRONE, from = 1.0, ticks = 18, done = 19) },
++            "eyes of" to { it.foes[0].course = EyeCourse(Stance.PRONE, from = 1e9, ticks = 18, done = 1) },
+             "next id" to { it.soldier.action = Action.Reload(gun = it.nextId, ReloadStage.START, 3) },
+             "next id" to { it.soldier.aim.settledGun = it.nextId },
+             "next id" to { it.soldier[Slot.LONG1] = Gun(it.nextId, Weapon.AK) },
+diff --git a/native/rules/save/src/test/kotlin/app/sherdil/save/MovementTest.kt b/native/rules/save/src/test/kotlin/app/sherdil/save/MovementTest.kt
+index d806e8bd6..151ed58af 100644
+--- a/native/rules/save/src/test/kotlin/app/sherdil/save/MovementTest.kt
++++ b/native/rules/save/src/test/kotlin/app/sherdil/save/MovementTest.kt
+@@ -2,6 +2,7 @@ package app.sherdil.save
+ 
+ import app.sherdil.rules.Deck
+ import app.sherdil.rules.Up
++import app.sherdil.rules.eyes
+ import app.sherdil.rules.fingerprint
+ import app.sherdil.rules.Action
+ import app.sherdil.rules.CLIMB_TICKS
+@@ -72,6 +73,22 @@ class MovementTest {
+         assertTrue(loaded.terrain.height(loaded.soldier.pos) > 15 * 0.17)
+     }
+ 
++    @Test
++    fun `Movement · a foe who was half way down lies down as he would have`() {
++        val live = range().copy(foes = listOf(ScenarioFoe(100, FoeKind.PEHREDAR, Vec2(30.0, 50.0)))).world(seed = 7)
++        val foe = live.foes.single()
++        for ((wish, ticks) in listOf(Stance.STAND to 5, Stance.PRONE to 7)) {
++            foe.wish = wish
++            repeat(ticks) { Rules.BASE.step(live, Input(holdFire = true)) }
++        }
++        val records = Records(RULES, { Place(range()) })
++        val loaded = records.opened(records.save(live)).world
++        assertEquals(StanceChange(Stance.PRONE, 11), loaded.foes.single().change)
++        assertEquals(foe.eyes, loaded.foes.single().eyes)
++        assertPlayOnAlike(live, loaded, ticks = 15, Input(holdFire = true))
++        assertEquals(Stance.PRONE, foe.stance)
++    }
++
+     @Test
+     fun `Movement · a roll and the moment of getting up after it end where they would have`() {
+         val live = stairs()
+diff --git a/native/rules/save/src/test/resources/format1.save b/native/rules/save/src/test/resources/format1.save
+index 3b2981628c84842e3414c923482b534d9136379e..1c3cf4ca3c9993ce87045771d565520ea50cf61d 100644
+GIT binary patch
+delta 151
+zcmcc1x1L`h*dxe=fq{V$i0v2{*kdOO+|vMYSObFm{air|1ke5rkPiVuK#F(bJBQ6S
+zjIWurKuXx0gZx9CJ%B70B(D7ph<YF?2*kXT)mdEFp-LyGvm|o>mHP*{`Y~)i&(g)j
+Jawz{B69A(o8{Pl_
+
+delta 72
+zcmZ3_f0s`n*dxe=fq{V$i0v2{*tsVP+?y=M=)eaOU=0ZJ_j3g?Hit33W}2MM;xc&`
+WOFS!!e}JpsW<}O6CKjIjusr}9nh;<B
+
+diff --git a/native/rules/save/src/test/resources/format2.save b/native/rules/save/src/test/resources/format2.save
+index 9fe669e13dc0dc9f1d7ebf154664dd236fc6b6e1..8e434bea087289f7fcde0bd3ece367bb96007e0e 100644
+GIT binary patch
+delta 151
+zcmcb|w}D?E*dxe=fq{Vui0v2{*yAP&+}B_Pa##a`{QX=(3<S^q4Ui83LO_al;(Le9
+zwv4Ztv_MMOoP+#Bojrgo79_6y4TyRmDG0>8lQmde*r7@%XRsu50G0a(xcV_{zQEGO
+K#M12GQvd*@SsOk8
+
+delta 72
+zcmdnMe~(Wf*dxe=fq{Vui0v2{*m))j+@CDY=)lJa6krVq^7nHEF*b)YzGj-7!{Rb|
+XH%mM#i+_Nt-)1G&E+&?vN-gOCA4?Fg
+
+diff --git a/native/rules/save/src/testFixtures/kotlin/app/sherdil/save/SampleWorld.kt b/native/rules/save/src/testFixtures/kotlin/app/sherdil/save/SampleWorld.kt
+index 200c2cc73..36a4f97ed 100644
+--- a/native/rules/save/src/testFixtures/kotlin/app/sherdil/save/SampleWorld.kt
++++ b/native/rules/save/src/testFixtures/kotlin/app/sherdil/save/SampleWorld.kt
+@@ -9,6 +9,7 @@ import app.sherdil.rules.Cover
+ import app.sherdil.rules.CoverKind
+ import app.sherdil.rules.Difficulty
+ import app.sherdil.rules.DropPack
++import app.sherdil.rules.EyeCourse
+ import app.sherdil.rules.FireMode
+ import app.sherdil.rules.Foe
+ import app.sherdil.rules.FoeKind
+@@ -61,6 +62,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
+         it.velocity = Vec2(0.5, -0.25)
+         it.gait = Gait.WALK
+         it.change = StanceChange(Stance.PRONE, 5)
++        it.course = EyeCourse(Stance.PRONE, from = 0.875, ticks = 18, done = 13)
+         it.lowestHp = 17.5
+         it.stamina = 44.0
+         it.lockTicks = 7
+@@ -94,7 +96,10 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
+         it.stance = Stance.PRONE
+         it.raised = 1.75
+         it.velocity = Vec2(-1.5, 1.25)
++        it.change = StanceChange(Stance.CROUCH, 4)
++        it.course = EyeCourse(Stance.CROUCH, from = 0.375, ticks = 17, done = 13)
+         it.posture = Posture.PEEK
++        it.wish = Stance.CROUCH
+         it.aiming = true
+         it.vest = Armour(ArmourLevel.ONE, left = 50.5)
+         it.helmet = Armour(ArmourLevel.TWO, left = 60.25)
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Eyes.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Eyes.kt
+new file mode 100644
+index 000000000..3bb7342b6
+--- /dev/null
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Eyes.kt
+@@ -0,0 +1,76 @@
++package app.sherdil.rules
++
++import kotlin.math.abs
++import kotlin.math.ceil
++import kotlin.math.max
++import kotlin.math.min
++
++/** His eyes go from this height above his feet to that of a stance. When all the ticks are done they are there. */
++data class EyeCourse(val to: Stance, val from: Double, val ticks: Int, val done: Int) {
++    internal val height get() = to.row.eyes + (from - to.row.eyes) * wayLeft
++
++    private val wayLeft get() = when {
++        done >= ticks -> 0.0
++        ticks != PRONE_TICKS -> 1 - smooth(done.toDouble() / ticks)
++        to == Stance.CROUCH -> TO_HIS_KNEES[done]
++        // Getting up is lying down backwards.
++        to == Stance.STAND -> 1 - TO_THE_GROUND[ticks - done]
++        from > Stance.CROUCH.row.eyes + HAIR -> TO_THE_GROUND[done]
++        else -> FROM_HIS_KNEES[done]
++    }
++
++    internal fun digest(into: Digest) = with(into) {
++        add(to)
++        add(from)
++        add(ticks)
++        add(done)
++    }
++}
++
++/** Whoever takes a change back has to stop first, so he needs this many ticks more than he has come. */
++private const val STOP_TICKS = 3
++
++/** Ducking behind cover is the quickest move there is, and a longer way takes longer even if the rules already count him as there. */
++private fun leastTicks(metres: Double) = ceil(DUCK_TICKS * metres / (Stance.STAND.row.eyes - Stance.CROUCH.row.eyes) - HAIR).toInt()
++
++private fun smooth(share: Double) = share * share * (3 - 2 * share)
++
++/** The share of the way that is left after each tick, from the heights of the eyes as he is drawn. */
++private fun left(vararg metres: Double) = metres.map { ((it - metres.last()) / (metres.first() - metres.last())).coerceIn(0.0, 1.0) }
++
++private val TO_THE_GROUND = left(1.60, 1.52, 1.36, 1.20, 1.04, 0.96, 0.87, 0.83, 0.80, 0.70, 0.63, 0.61, 0.53, 0.40, 0.32, 0.34, 0.35, 0.35, 0.36)
++private val FROM_HIS_KNEES = left(1.13, 1.01, 0.94, 0.89, 0.87, 0.85, 0.81, 0.73, 0.63, 0.62, 0.57, 0.45, 0.37, 0.32, 0.34, 0.34, 0.35, 0.35, 0.36)
++private val TO_HIS_KNEES = left(0.36, 0.35, 0.35, 0.34, 0.32, 0.37, 0.46, 0.58, 0.62, 0.63, 0.70, 0.79, 0.82, 0.85, 0.88, 0.94, 0.98, 1.04, 1.13)
++
++/** Metres from the ground of the map to his eyes, with the floor he stands on. */
++val Body.eyes get() = raised + (course?.height ?: stance.row.eyes)
++
++/** For somebody who has had no tick yet: he has always been as he is. */
++internal fun Body.settle() {
++    if (course == null) course = EyeCourse(stance, stance.row.eyes, ticks = 0, done = 0)
++}
++
++/**
++ * Once a tick, when everybody's stance is known. It only looks where he is going, so whatever begins, replaces or breaks
++ * off a change, his eyes go on from the height they have.
++ */
++internal fun moveEyes(world: World) {
++    val soldier = world.soldier
++    val ducking = soldier.shelter?.takeIf { it.guard == Guard.PEEKING && it.ticks > 0 }
++    if (ducking != null) soldier.look(Stance.CROUCH, DUCK_TICKS - ducking.ticks, DUCK_TICKS)
++    else soldier.look(sudden = if (soldier.shelter != null) DUCK_TICKS else null)
++    for (foe in world.foes) if (foe.hp > 0.0) foe.look()
++}
++
++/** One tick towards that stance, which he reaches in so many ticks, or at once by the rules, and then he takes a few all the same. */
++private fun Body.look(to: Stance = change?.to ?: stance, ticksLeft: Int? = change?.ticksLeft, sudden: Int? = null) {
++    val old = course ?: return
++    val ticks = when {
++        ticksLeft != null -> ticksLeft + 1
++        sudden != null -> sudden
++        old.done < old.ticks -> min(old.done + STOP_TICKS, old.ticks)
++        else -> CROUCH_TICKS
++    }
++    if (to != old.to) course = EyeCourse(to, old.height, max(ticks, leastTicks(abs(to.row.eyes - old.height))), done = 1)
++    else if (old.done < old.ticks) course = old.copy(done = old.done + 1)
++}
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Move.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Move.kt
+index 10fb79199..5d609cc57 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Move.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Move.kt
+@@ -48,20 +48,27 @@ internal fun readControls(world: World) {
+ /** Asking again for the old stance takes the change back. A new wish starts again from the old stance. */
+ internal fun changeStance(world: World) {
+     val soldier = world.soldier
+-    val wish = world.controls.stance
+-    if (wish == soldier.stance) soldier.change = null
+-    else if (wish != null && wish != soldier.change?.to) {
+-        val low = wish == Stance.PRONE || soldier.stance == Stance.PRONE
+-        soldier.change = StanceChange(wish, if (low) PRONE_TICKS else CROUCH_TICKS)
++    soldier.settle()
++    val before = soldier.stance
++    if (soldier.change(world.controls.stance)) world.events += Event.StanceChanged(before, soldier.stance)
++    for (foe in world.foes) if (foe.hp > 0.0) {
++        val wish = foe.wish ?: continue
++        foe.settle()
++        foe.change(wish)
+     }
+-    val change = soldier.change ?: return
+-    if (change.ticksLeft > 1) {
+-        soldier.change = change.copy(ticksLeft = change.ticksLeft - 1)
+-        return
++}
++
++/** One tick of changing his stance. True when he has it now. The stance he still has takes a change back at once. */
++private fun Body.change(wish: Stance?): Boolean {
++    if (wish == stance) change = null
++    else if (wish != null && wish != change?.to) {
++        val low = wish == Stance.PRONE || stance == Stance.PRONE
++        change = StanceChange(wish, if (low) PRONE_TICKS else CROUCH_TICKS)
+     }
+-    world.events += Event.StanceChanged(soldier.stance, change.to)
+-    soldier.stance = change.to
+-    soldier.change = null
++    val change = change ?: return false
++    this.change = change.copy(ticksLeft = change.ticksLeft - 1).takeIf { change.ticksLeft > 1 }
++    if (change.ticksLeft <= 1) stance = change.to
++    return change.ticksLeft <= 1
+ }
+ 
+ /** He cannot shoot while he changes stance or sprints. */
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Rules.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Rules.kt
+index eb0a2a4d4..8871a6993 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Rules.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Rules.kt
+@@ -32,6 +32,7 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
+             .with(Stage.STANCE, ::climbWhenAsked)
+             .with(Stage.STANCE, ::stayLow)
+             .with(Stage.STANCE, ::takeCover)
++            .with(Stage.STANCE, ::moveEyes)
+             .with(Stage.MOVE, ::walk)
+             .with(Stage.MOVE, ::followCover)
+             .with(Stage.MOVE, ::moveRoll)
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Sight.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Sight.kt
+index 78b41e2be..f97d12e45 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Sight.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Sight.kt
+@@ -159,9 +159,6 @@ private fun path(
+     return BulletPath(crossed, ground, null, if (ground == null) scale else 0.0)
+ }
+ 
+-/** Metres from the ground of the map to his eyes, with the floor he stands on. */
+-val Body.eyes get() = raised + stance.row.eyes
+-
+ fun heightFactor(world: World, from: Body, to: Body) = if (highGround(world, from, to)) HIGH_GROUND_FACTOR else 1.0
+ 
+ /** Whether a lamp or a light that still burns shines on this place. */
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Types.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Types.kt
+index 0c9afed61..5cc714100 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Types.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Types.kt
+@@ -26,6 +26,10 @@ enum class Gait { STILL, WALK, RUN, SPRINT }
+ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
+     var heading = 0.0
+     var stance = Stance.STAND
++    var change: StanceChange? = null
++
++    /** Where his eyes are on their way to the height of his stance. Null until his first tick. */
++    var course: EyeCourse? = null
+ 
+     /** Metres of roof or floor under his feet, above the ground of the map. 0 on the ground. */
+     var raised = 0.0
+@@ -50,6 +54,8 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
+     protected fun copyBody(from: Body) {
+         heading = from.heading
+         stance = from.stance
++        change = from.change
++        course = from.course
+         raised = from.raised
+         velocity = from.velocity
+         vest = from.vest
+@@ -62,6 +68,11 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
+         add(hp)
+         add(heading)
+         add(stance)
++        addOptional(change) {
++            add(it.to)
++            add(it.ticksLeft)
++        }
++        addOptional(course) { it.digest(this) }
+         add(raised)
+         add(velocity)
+         addOptional(vest) { it.digest(this) }
+@@ -171,7 +182,6 @@ enum class Holding { CIVILIAN, PRISONER, TOO_DARK }
+ /** The soldier the player controls. */
+ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
+     var gait = Gait.STILL
+-    var change: StanceChange? = null
+     var stamina = Player.STAMINA
+ 
+     /** Ticks before an exhausted soldier may sprint or roll again. */
+@@ -224,7 +234,6 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
+     fun copy() = Soldier(id, pos, hp).also {
+         it.copyBody(this)
+         it.gait = gait
+-        it.change = change
+         it.stamina = stamina
+         it.lockTicks = lockTicks
+         it.fullPushTick = fullPushTick
+@@ -246,10 +255,6 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
+     internal fun digest(into: Digest) = with(into) {
+         digestBody(this)
+         add(gait)
+-        addOptional(change) {
+-            add(it.to)
+-            add(it.ticksLeft)
+-        }
+         add(stamina)
+         add(lockTicks)
+         addOptional(fullPushTick) { add(it) }
+@@ -290,6 +295,17 @@ sealed interface Routine {
+ 
+ class Foe(id: Long, val kind: FoeKind, pos: Vec2, hp: Double, val routine: Routine) : Body(id, pos, hp) {
+     var posture = Posture.OPEN
++
++    /**
++     * The stance that whoever moves him wants, and the last wish of a tick counts. The rules then take him there. Null when
++     * nobody has wished anything yet. Nobody has seen him before his first tick, so until then he simply is as they wish.
++     */
++    var wish: Stance? = null
++        set(value) {
++            if (course == null && value != null) stance = value
++            field = value
++        }
++
+     var aiming = false
+     var surrendered = false
+ 
+@@ -301,6 +317,7 @@ class Foe(id: Long, val kind: FoeKind, pos: Vec2, hp: Double, val routine: Routi
+     fun copy() = Foe(id, kind, pos, hp, routine).also {
+         it.copyBody(this)
+         it.posture = posture
++        it.wish = wish
+         it.aiming = aiming
+         it.surrendered = surrendered
+     }
+@@ -309,6 +326,7 @@ class Foe(id: Long, val kind: FoeKind, pos: Vec2, hp: Double, val routine: Routi
+         digestBody(this)
+         add(kind)
+         add(posture)
++        addOptional(wish) { add(it) }
+         add(aiming)
+         add(surrendered)
+         when (routine) {
+diff --git a/native/rules/src/test/kotlin/app/sherdil/rules/EyesTest.kt b/native/rules/src/test/kotlin/app/sherdil/rules/EyesTest.kt
+new file mode 100644
+index 000000000..1e80eceb2
+--- /dev/null
++++ b/native/rules/src/test/kotlin/app/sherdil/rules/EyesTest.kt
+@@ -0,0 +1,155 @@
++package app.sherdil.rules
++
++import kotlin.math.abs
++import kotlin.math.max
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import kotlin.test.assertNull
++import kotlin.test.assertTrue
++
++/** The height of the eyes follows every change of stance and never jumps. */
++class EyesTest {
++    private fun world(vararg cover: ScenarioCover) = Scenario("eyes", Size(60.0, 60.0), Vec2(30.0, 30.0), cover.toList()).world(1)
++
++    /** Heights above his feet after each tick, with the one before the first in front. */
++    private fun World.heights(body: Body, ticks: Int, input: Input = HOLD) = listOf(body.eyes) + List(ticks) {
++        Rules.BASE.step(this, input)
++        body.eyes - body.raised
++    }
++
++    /** Puts a man there who has already lived in this stance. */
++    private fun World.man(at: Vec2, stance: Stance = Stance.STAND) = foe(addFoe(FoeKind.PEHREDAR, at))!!.also {
++        it.wish = stance
++        Rules.BASE.step(this, HOLD)
++    }
++
++    @Test
++    fun `Eyes · who lies down behind low cover is seen and hit until his eyes pass its edge`() {
++        val world = world(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 20.0, 4.0, 0.5)))
++        val foe = world.man(Vec2(30.0, 19.5))
++        val rifle = world.soldier.gun!!.weapon
++        foe.wish = Stance.PRONE
++        val seen = List(PRONE_TICKS) {
++            Rules.BASE.step(world, Input(holdFire = true))
++            val open = lineOfSight(world, world.soldier, foe)
++            assertEquals(foe.eyes > CoverHeight.LOW.metres, open, "Tick ${it + 1}, eyes at ${foe.eyes}")
++            assertEquals(open, canSee(world, world.soldier, foe) && hitChance(world, world.soldier, foe, rifle, 0.0) > 0.0, "Tick ${it + 1}")
++            open to foe.stance
++        }
++        assertEquals(4, seen.count { it.first }, "$seen")
++        assertEquals(List(PRONE_TICKS - 1) { Stance.STAND } + Stance.PRONE, seen.map { it.second })
++        assertEquals(Stance.PRONE.row.eyes, foe.eyes)
++    }
++
++    /** As drawn, in metres. The pictures end at 1.13 m kneeling and 0.36 m lying, so only the share of the way can agree. */
++    private val drawn = mapOf(
++        (Stance.STAND to Stance.CROUCH) to listOf(1.60, 1.58, 1.54, 1.47, 1.38, 1.29, 1.21, 1.15, 1.13),
++        (Stance.CROUCH to Stance.STAND) to listOf(1.13, 1.16, 1.22, 1.30, 1.39, 1.47, 1.54, 1.58, 1.60),
++        (Stance.STAND to Stance.PRONE) to listOf(1.60, 1.52, 1.36, 1.20, 1.04, 0.96, 0.87, 0.83, 0.80, 0.70, 0.63, 0.61, 0.53, 0.40, 0.32, 0.34, 0.35, 0.35, 0.36),
++        (Stance.PRONE to Stance.STAND) to listOf(0.36, 0.35, 0.35, 0.34, 0.32, 0.40, 0.53, 0.61, 0.63, 0.70, 0.80, 0.83, 0.87, 0.96, 1.04, 1.20, 1.36, 1.52, 1.60),
++        (Stance.CROUCH to Stance.PRONE) to listOf(1.13, 1.01, 0.94, 0.89, 0.87, 0.85, 0.81, 0.73, 0.63, 0.62, 0.57, 0.45, 0.37, 0.32, 0.34, 0.34, 0.35, 0.35, 0.36),
++        (Stance.PRONE to Stance.CROUCH) to listOf(0.36, 0.35, 0.35, 0.34, 0.32, 0.37, 0.46, 0.58, 0.62, 0.63, 0.70, 0.79, 0.82, 0.85, 0.88, 0.94, 0.98, 1.04, 1.13),
++    )
++
++    @Test
++    fun `Eyes · they go as he is drawn, him and a foe alike, and the stance changes at the end`() {
++        for ((change, metres) in drawn) {
++            val (from, to) = change
++            val ticks = metres.size - 1
++            val mine = world().also {
++                it.soldier.stance = from
++                Rules.BASE.step(it, Input())
++            }
++            val his = world()
++            val foe = his.man(Vec2(30.0, 20.0), from)
++            Rules.BASE.step(his, HOLD)
++            foe.wish = to
++            val heights = mine.heights(mine.soldier, ticks - 1, Input(stance = to, holdFire = true))
++            assertEquals(heights, his.heights(foe, ticks - 1), "$change")
++            for ((tick, height) in heights.withIndex()) {
++                val share = (height - to.row.eyes) / (from.row.eyes - to.row.eyes)
++                val shown = metres.last() + (metres.first() - metres.last()) * share
++                assertEquals(metres[tick], shown, 0.05, "$change, tick $tick")
++            }
++            assertEquals(from to from, mine.soldier.stance to foe.stance)
++            for (world in listOf(mine, his)) Rules.BASE.step(world, Input(stance = to, holdFire = true))
++            assertEquals(to to to, mine.soldier.stance to foe.stance)
++            assertEquals(to.row.eyes to to.row.eyes, mine.soldier.eyes to foe.eyes)
++        }
++    }
++
++    @Test
++    fun `Eyes · a change taken back leaves his hands free at once, and only the height follows`() {
++        for ((change, metres) in drawn) for (come in 1 until metres.size - 1) {
++            val (from, to) = change
++            val world = world()
++            val soldier = world.soldier
++            soldier.stance = from
++            Rules.BASE.step(world, Input())
++            val low = world.heights(soldier, come, Input(stance = to, holdFire = true)).last()
++            val back = world.heights(soldier, metres.size, Input(stance = from))
++            assertNull(soldier.change)
++            assertEquals(from, soldier.stance)
++            assertEquals(low, back[0])
++            assertTrue(abs(back[1] - low) <= STEEPEST && back[1] != from.row.eyes || abs(low - from.row.eyes) < 0.05, "$change after $come: $back")
++            assertEquals(from.row.eyes, back.last())
++        }
++        val world = world()
++        repeat(3) { Rules.BASE.step(world, Input(stance = Stance.CROUCH)) }
++        assertTrue(world.soldier.handsBusy)
++        Rules.BASE.step(world, Input(stance = Stance.STAND))
++        assertFalse(world.soldier.handsBusy)
++    }
++
++    @Test
++    fun `Eyes · whatever he and a foe do, no tick moves them farther than the steepest step`() {
++        val walls = arrayOf(
++            ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 28.5, 4.0, 0.5)), ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(33.0, 28.0, 0.3, 4.0)),
++        )
++        var most = 0.0
++        for (seed in 1L..40L) {
++            val world = world(*walls)
++            val rng = Rng(seed)
++            val foe = world.man(Vec2(30.0, 10.0))
++            var input = Input()
++            repeat(1500) {
++                if (rng.between(0.0, 1.0) < 0.15) input = Input(
++                    mx = rng.between(-1.0, 1.0), my = rng.between(-1.0, 1.0), stance = rng.pick(listOf(null) + Stance.entries),
++                    aad = rng.between(0.0, 1.0) < 0.4, roll = rng.between(0.0, 1.0) < 0.2, climb = rng.between(0.0, 1.0) < 0.2, holdFire = true,
++                )
++                if (rng.between(0.0, 1.0) < 0.1) foe.wish = rng.pick(Stance.entries)
++                val before = listOf(world.soldier, foe).map { it.eyes - it.raised }
++                Rules.BASE.step(world, input)
++                val now = listOf(world.soldier, foe).map { it.eyes - it.raised }
++                for ((old, new) in before zip now) most = max(most, abs(old - new))
++                assertTrue(most <= STEEPEST, "Seed $seed, tick ${world.tick}: from $before to $now")
++                assertTrue(now.all { it in Stance.PRONE.row.eyes - HAIR..Stance.STAND.row.eyes + HAIR }, "$now")
++                if (world.tick % 100 == 50L) assertEquals(world.fingerprint(), world.copy().fingerprint())
++            }
++        }
++        assertTrue(most > 0.15, "Only $most")
++    }
++
++    @Test
++    fun `Eyes · who is made in a stance has its height at once, and so has the man who fires blind`() {
++        val world = world(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 28.9, 4.0, 0.5)))
++        val lying = world.foe(world.addFoe(FoeKind.PEHREDAR, Vec2(30.0, 10.0)))!!
++        lying.wish = Stance.PRONE
++        repeat(20) { Rules.BASE.step(world, Input(aad = true, holdFire = true)) }
++        assertEquals(Stance.PRONE.row.eyes, lying.eyes)
++        val made = world.foe(world.addFoe(FoeKind.PEHREDAR, Vec2(35.0, 10.0)))!!
++        made.wish = Stance.PRONE
++        Rules.BASE.step(world, Input(aad = true, blind = true, holdFire = true))
++        assertEquals(Stance.PRONE to Stance.PRONE.row.eyes, made.stance to made.eyes)
++        assertEquals(Stance.STAND.row.eyes, blindShooter(world)!!.eyes)
++        assertEquals(Stance.CROUCH.row.eyes, world.soldier.eyes)
++    }
++
++    private companion object {
++        val HOLD = Input(holdFire = true)
++
++        /** The third of the five ticks in which he ducks behind cover. */
++        const val STEEPEST = 0.18
++    }
++}
+diff --git a/native/rules/src/test/kotlin/app/sherdil/rules/ReferenceTest.kt b/native/rules/src/test/kotlin/app/sherdil/rules/ReferenceTest.kt
+index 807a0bd21..eecb2ff93 100644
+--- a/native/rules/src/test/kotlin/app/sherdil/rules/ReferenceTest.kt
++++ b/native/rules/src/test/kotlin/app/sherdil/rules/ReferenceTest.kt
+@@ -11,6 +11,7 @@ import kotlin.test.assertTrue
+  * The archive has no head hits, no armour and no loss of damage with distance, so its fights part from ours on purpose:
+  * - How the soldier moves, stands and tires never depends on a fight. It must match to the end.
+  * - What he sees, aims at and does with his guns must match until a foe dies in either game.
++ *   In the archive his eyes jumped at the end of a change of stance. So in the middle of one, sight and target may differ.
+  * - The health of the foes must match until the first round hits. From then on the head roll moves the later draws.
+  *
+  * The three counts at the end are exact on purpose. Some broken rules only make a foe fall or be hit earlier here, which
+@@ -78,7 +79,8 @@ class ReferenceTest {
+                         gun?.rounds ?: -1, soldier.ammo[Calibre.MM556], soldier.ammo[Calibre.MM9], now.visible.joinToString(",").ifEmpty { "-" }, soldier.aim.target ?: "-", soldier.action?.ticksLeft ?: 0,
+                     )
+                     val wanted = listOf(words[7], words[9], words[10], words[12], words[13], words[14])
+-                    assertEquals(wanted.joinToString(" "), facts.joinToString(" "), "Rounds, reserve, sight, target or action in $at")
++                    val compared = if (soldier.eyes == soldier.stance.row.eyes) facts.indices.toList() else listOf(0, 1, 2, 5)
++                    assertEquals(compared.joinToString(" ") { wanted[it] }, compared.joinToString(" ") { "${facts[it]}" }, "Rounds, reserve, sight, target or action in $at")
+                     handled++
+ 
+                     if (hurt) continue
+diff --git a/native/rules/src/test/kotlin/app/sherdil/rules/StateGuardTest.kt b/native/rules/src/test/kotlin/app/sherdil/rules/StateGuardTest.kt
+index d318426ef..4d90d9dee 100644
+--- a/native/rules/src/test/kotlin/app/sherdil/rules/StateGuardTest.kt
++++ b/native/rules/src/test/kotlin/app/sherdil/rules/StateGuardTest.kt
+@@ -15,6 +15,8 @@ class StateGuardTest {
+         Vec2::class.java to Vec2(3.0, 4.0),
+         java.lang.Long::class.java to 77L,
+         StanceChange::class.java to StanceChange(Stance.PRONE, 3),
++        EyeCourse::class.java to EyeCourse(Stance.PRONE, from = 1.2, ticks = 8, done = 3),
++        Stance::class.java to Stance.PRONE,
+         Action::class.java to Action.Reload(gun = 8, ReloadStage.MID, 9),
+         Shelter::class.java to Shelter(cover = 1, heading = 2.0, Guard.DUCKED),
+         Reserve::class.java to Reserve(Calibre.MM762 to 5),

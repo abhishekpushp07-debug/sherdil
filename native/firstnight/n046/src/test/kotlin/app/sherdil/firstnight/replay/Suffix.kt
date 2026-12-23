@@ -1,5 +1,6 @@
 package app.sherdil.firstnight.replay
 
+import app.sherdil.firstnight.SaveSlot
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Plan
@@ -24,7 +25,7 @@ import kotlin.test.assertIs
 internal fun Attempt.save(): ByteArray = with(FirstNight) { records.write(assertIs<Capture>(records.capture(world, attempt = 3, stepOf(world), sitting))) }
 
 /** The night after the game was closed and this file was opened. */
-internal fun opened(save: ByteArray): Attempt = assertIs<Reading.Opened>(FirstNight.records.read(save)).let { FirstNight.resume(it.world, it.sitting) }
+internal fun opened(save: ByteArray): Attempt = assertIs<Reading.Opened>(FirstNight.records.read(save)).let { FirstNight.resume(it.world, it.sitting, SaveSlot.CAMPAIGN) }
 
 /** The log as another machine gets it. */
 internal fun RunLog.sent(): RunLog = assertIs<LogReading.Opened>(logs.read(logs.write(this))).log

@@ -1,0 +1,257 @@
+Missing: never compiled or run with the change in n046 main; the new tests of a, b and c were only seen to fail before it.
+Missing: breaks E2 to E4 and E15 are not rerun, and .18 to .20, N046.md and status/N046.csv are not written. Applies on 36bb6c0fe with git apply.
+
+diff --git a/native/firstnight/n046/src/main/kotlin/app/sherdil/firstnight/replay/Nights.kt b/native/firstnight/n046/src/main/kotlin/app/sherdil/firstnight/replay/Nights.kt
+index 45841983b..d41e29c24 100644
+--- a/native/firstnight/n046/src/main/kotlin/app/sherdil/firstnight/replay/Nights.kt
++++ b/native/firstnight/n046/src/main/kotlin/app/sherdil/firstnight/replay/Nights.kt
+@@ -7,6 +7,8 @@ import app.sherdil.firstnight.place
+ import app.sherdil.firstnight.withNight
+ import app.sherdil.rules.Rules
+ import app.sherdil.rules.World
++import app.sherdil.rules.startFingerprint
++import app.sherdil.save.Difference
+ import app.sherdil.save.Played
+ import app.sherdil.save.Records
+ import app.sherdil.save.RunIdentity
+@@ -26,5 +28,9 @@ fun Mission.play(
+ ): Played {
+     val differences = wanted.copy(build = log.identity.build).differences(log.identity)
+     if (differences.isNotEmpty()) return Played.Refused("This is another run", differences)
+-    return logs.play(log, rules.withNight(), { _, seed, options -> start(seed, options) }, afterTick)
++    var begun = log.start.fingerprint
++    val played = logs.play(log, rules.withNight(), { _, seed, options -> start(seed, options).also { begun = it.startFingerprint() } }, afterTick)
++    // The run log says that the start is another one, but not what the two are.
++    return if (begun == log.start.fingerprint || played !is Played.Refused) played
++    else played.copy(differences = played.differences + Difference("start", begun, log.start.fingerprint))
+ }
+diff --git a/native/firstnight/n046/src/main/kotlin/app/sherdil/firstnight/replay/Report.kt b/native/firstnight/n046/src/main/kotlin/app/sherdil/firstnight/replay/Report.kt
+index ff9a4d095..9c7ba8d50 100644
+--- a/native/firstnight/n046/src/main/kotlin/app/sherdil/firstnight/replay/Report.kt
++++ b/native/firstnight/n046/src/main/kotlin/app/sherdil/firstnight/replay/Report.kt
+@@ -9,14 +9,17 @@ import app.sherdil.save.RunLogs
+ 
+ /**
+  * Plays a tape on this machine and says in a few lines what came of it, so that a phone and a computer can be compared by
+- * comparing two texts. The first line names the number of the rules, because other rules play another night.
++ * comparing two texts. The first two lines name the rules and both builds, because another build may play another night.
+  */
+ fun Mission.report(logs: RunLogs, bytes: ByteArray): String {
+     val log = when (val reading = logs.read(bytes)) {
+         is LogReading.Opened -> reading.log
+         else -> return "The tape does not open: $reading\n"
+     }
+-    val lines = mutableListOf("rules ${FirstNight.REVISION}, seed ${log.identity.seed}")
++    val lines = mutableListOf(
++        "rules ${FirstNight.REVISION}, seed ${log.identity.seed}",
++        "tape of build ${log.identity.build}, played by build ${logs.today(log)?.build}",
++    )
+     var events = 0
+     var shots = 0
+     var hits = 0
+diff --git a/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/CompareTest.kt b/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/CompareTest.kt
+index 0c573ccef..dedf6a804 100644
+--- a/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/CompareTest.kt
++++ b/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/CompareTest.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.firstnight.replay
+ 
++import app.sherdil.firstnight.Attempt
+ import app.sherdil.firstnight.FirstNight
+ import app.sherdil.rules.Event
+ import app.sherdil.rules.Input
+@@ -10,6 +11,7 @@ import app.sherdil.save.Played
+ import app.sherdil.save.RunLog
+ import kotlin.test.Test
+ import kotlin.test.assertEquals
++import kotlin.test.assertFailsWith
+ import kotlin.test.assertIs
+ import kotlin.test.assertNotEquals
+ import kotlin.test.assertNotNull
+@@ -86,6 +88,27 @@ class CompareTest {
+         assertEquals(0, night.divergence(logs, other, won.log.first(5))?.tick)
+     }
+ 
++    @Test
++    fun `Compare · two logs from the same checkpoint count their ticks from the beginning of the night`() {
++        val from = won.ends[1].tick
++        val rest = won.log.touches.drop(from.toInt()).take(60)
++        fun taped(checkpoint: Attempt, touches: List<Input>) = logs.goOn(checkpoint.save(), checkpoint.world).let { recorder ->
++            val fingers = recorder.forgetFingers(checkpoint.world)
++            for (touch in touches) {
++                val input = fingers.input(touch)
++                recorder.record(checkpoint.world, input)
++                checkpoint.step(input)
++            }
++            recorder.log().sent()
++        }
++        val here = taped(inTheDefence(), rest)
++        val there = taped(inTheDefence(), rest.mapIndexed { at, input -> if (at == 20) input.copy(mx = -0.5, my = 0.5) else input })
++        assertNull(night.divergence(logs, here, here))
++        val found = assertNotNull(night.divergence(logs, here, there))
++        assertEquals(listOf(from + 21, from + 21), listOf(found.tick, found.moved?.tick))
++        assertFailsWith<IllegalArgumentException>("They begin at different ticks") { night.divergence(logs, won.log, here) }
++    }
++
+     @Test
+     fun `Compare · a man who is in one run only is the first that differs, and nobody stands on the other side`() {
+         // The other run stops one tick before the first group comes, while everyone who is there stands still.
+diff --git a/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/MachineTest.kt b/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/MachineTest.kt
+index 5d55d5f86..cc5755449 100644
+--- a/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/MachineTest.kt
++++ b/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/MachineTest.kt
+@@ -1,6 +1,8 @@
+ package app.sherdil.firstnight.replay
+ 
+ import app.sherdil.firstnight.FirstNight
++import app.sherdil.rules.Event
++import app.sherdil.rules.fingerprint
+ import java.io.File
+ import java.util.concurrent.TimeUnit
+ import kotlin.test.Test
+@@ -55,6 +57,32 @@ class MachineTest {
+         assertEquals(here, answer.readText(), trouble.readText().takeLast(2000))
+     }
+ 
++    /** Another build may play another night without anybody noticing, so the two that are compared must be named. */
++    @Test
++    fun `Machine · the report names both builds, and its numbers are those of the night`() {
++        var events = 0
++        var shots = 0
++        var hits = 0
++        val attempt = FirstNight.attempt(won.log.identity.seed)
++        for (touch in won.log.touches) {
++            attempt.step(touch)
++            for (event in attempt.world.events) {
++                events++
++                if (event is Event.Shot) shots++
++                if (event is Event.Hit) hits++
++            }
++        }
++        assertEquals(won.world.fingerprint(), attempt.world.fingerprint())
++        assertTrue(hits in 1..<shots && shots < events, "$events events, $shots shots, $hits hits")
++        val bytes = logs.write(won.log)
++        for (build in listOf(BUILD, "0.2.0 (30)")) assertEquals(
++            listOf("rules ${FirstNight.REVISION}, seed ${won.log.identity.seed}", "tape of build $BUILD, played by build $build") +
++                won.ends.map { "${it.step} ends at tick ${it.tick}: ${it.fingerprint}" } +
++                listOf("WON at tick ${won.world.tick}, wrong mark null", "$events events, $shots shots, $hits hits"),
++            FirstNight.mission.report(FirstNight.mission.runLogs(build), bytes).trimEnd().lines(),
++        )
++    }
++
+     @Test
+     fun `Machine · a spoilt tape is reported and not played`() {
+         val bytes = logs.write(won.log)
+diff --git a/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/PresentationTest.kt b/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/PresentationTest.kt
+index 599362e43..23fd4caab 100644
+--- a/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/PresentationTest.kt
++++ b/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/PresentationTest.kt
+@@ -2,6 +2,7 @@ package app.sherdil.firstnight.replay
+ 
+ import app.sherdil.actors.cues.Cues
+ import app.sherdil.actors.foe.FoeBody
++import app.sherdil.actors.hold.Recent
+ import app.sherdil.actors.rig.Bone
+ import app.sherdil.actors.walk.Walker
+ import app.sherdil.firstnight.FirstNight
+@@ -23,6 +24,9 @@ class PresentationTest {
+     private class Stage(private val seed: Long) : Mixer {
+         private val cues = Cues()
+         private val soldier = Walker(0, seed)
++        private val gun = Recent(0)
++        var flashes = 0
++            private set
+         private val sound = BattleSound(this)
+         var heard = 0
+             private set
+@@ -35,10 +39,12 @@ class PresentationTest {
+             sound.after(world)
+             world.nightView()
+             cues.observe(world)
+-            soldier.observe(world)
++            gun.observe(world)
++            soldier.observe(world, gun)
++            if (gun.sinceShot == 0L) flashes += gun.flashes.size
+             for (foe in world.foes) foes.getOrPut(foe.id) { FoeBody(foe.id, seed) }.observe(world, cues[foe.id])
+             // A picture is made without the world, so one a second is enough.
+-            if (world.tick % 30 == 0L) pictures += foes.values.joinToString { body -> body.sample(0.5)!!.pose.let { pose -> "${Bone.entries.map { bone -> pose[bone] }}" } }
++            if (world.tick % 30 == 0L) pictures += foes.values.joinToString { body -> body.sample(0.5)!!.pose.let { pose -> "${Bone.entries.map { bone -> pose[bone] }}" } } + gun.aim(0.5) + gun.raised(0.5) + gun.kick(0.5)
+         }
+ 
+         override fun play(events: List<Event>) { heard += events.size }
+@@ -63,6 +69,7 @@ class PresentationTest {
+         for (stage in stages) assertEquals(without, night(stage::show).first)
+         assertNotEquals(stages[0].pictures, stages[1].pictures, "The seed of the bodies does nothing, so this proves nothing")
+         for (stage in stages) assertTrue(stage.heard > 100, "Hardly any sound was asked for")
++        for (stage in stages) assertTrue(stage.flashes > 10, "His gun was hardly drawn")
+         // The fingerprint holds the random numbers, health, things and the memory of the enemies. The night was a real one.
+         assertEquals(won.world.fingerprint(), world.fingerprint())
+     }
+diff --git a/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/TapeTest.kt b/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/TapeTest.kt
+index 6a6bb2bfa..da710ec9c 100644
+--- a/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/TapeTest.kt
++++ b/native/firstnight/n046/src/test/kotlin/app/sherdil/firstnight/replay/TapeTest.kt
+@@ -19,6 +19,7 @@ import app.sherdil.rules.World
+ import app.sherdil.rules.distance
+ import app.sherdil.rules.fingerprint
+ import app.sherdil.rules.plus
++import app.sherdil.rules.startFingerprint
+ import app.sherdil.save.Difference
+ import app.sherdil.save.LogReading
+ import app.sherdil.save.Played
+@@ -43,14 +44,14 @@ class TapeTest {
+ 
+     /** Plays a night and records it, as the host does. */
+     private fun record(
+-        ticks: Int, mission: Mission = map, rules: Rules = Rules.BASE, seen: (World) -> Unit = {}, touch: (World) -> Input,
++        ticks: Int, mission: Mission = map, rules: Rules = FirstNight.rules, seen: (World) -> Unit = {}, touch: (World) -> Input,
+     ): Pair<World, RunLog> {
+         val attempt = Attempt(mission, rules, seed = 7)
+         return attempt.world to attempt.record(mission, seen = seen, touches = iterator { repeat(ticks) { yield(touch(attempt.world)) } })
+     }
+ 
+     /** The log goes through its bytes, like one from a file. */
+-    private fun again(log: RunLog, mission: Mission = map, rules: Rules = Rules.BASE, seen: (World) -> Unit = {}): World {
++    private fun again(log: RunLog, mission: Mission = map, rules: Rules = FirstNight.rules, seen: (World) -> Unit = {}): World {
+         val logs = mission.runLogs(BUILD)
+         val read = assertIs<LogReading.Opened>(logs.read(logs.write(log))).log
+         val played = mission.play(logs, read, rules = rules, afterTick = seen)
+@@ -63,8 +64,8 @@ class TapeTest {
+ 
+     @Test
+     fun `Replay · a tape from another night is refused before its first tick, and the difference is named`() {
+-        val (world, log) = record(60, rules = FirstNight.rules) { quiet.copy(my = -1.0) }
+-        assertEquals(world.fingerprint(), again(log, rules = FirstNight.rules).fingerprint())
++        val (world, log) = record(60) { quiet.copy(my = -1.0) }
++        assertEquals(world.fingerprint(), again(log).fingerprint())
+ 
+         fun refusal(mission: Mission = map, logs: RunLogs = mission.runLogs(BUILD), wanted: RunIdentity = log.identity) =
+             assertIs<Played.Refused>(mission.play(logs, log, wanted) { error("No tick may be played") })
+@@ -82,11 +83,16 @@ class TapeTest {
+         // A thing that lies elsewhere makes another start, which is known once the world is made.
+         val moved = map.scenario.items.first().let { it.copy(pos = it.pos + Vec2(0.5, 0.0)) }
+         val changed = map.copy(scenario = map.scenario.copy(items = listOf(moved) + map.scenario.items.drop(1)))
+-        assertContains(refusal(changed).reason, "another start")
++        fun assertAnotherStart(mission: Mission) {
++            val refused = refusal(mission)
++            assertContains(refused.reason, "another start")
++            assertEquals(Difference("start", mission.start(7, Options()).startFingerprint(), log.start.fingerprint), part(refused))
++        }
++        assertAnotherStart(changed)
+         val scene = map.scenario
+         for (edited in listOf(
+             scene.copy(cover = scene.cover.dropLast(1)), scene.copy(foes = scene.foes.map { it.copy(pos = it.pos + Vec2(0.0, 0.5)) }), scene.copy(soldier = scene.soldier + Vec2(0.5, 0.0)),
+-        )) assertContains(refusal(map.copy(scenario = edited)).reason, "another start")
++        )) assertAnotherStart(map.copy(scenario = edited))
+         assertEquals("map", part(refusal(map.copy(scenario = scene.copy(size = scene.size.copy(w = scene.size.w + 1))))).part)
+         // Everything else that the mission adds to its map is known before.
+         val goal = map.copy(steps = map.steps.map { if (it is Step.Reach) it.copy(at = map.scenario.soldier) else it })
+@@ -102,7 +108,7 @@ class TapeTest {
+         val tomorrow = map.runLogs("0.2.0 (30)")
+         val today = checkNotNull(tomorrow.today(log))
+         assertEquals(listOf(Difference("build", "0.2.0 (30)", BUILD)), today.differences(log.identity))
+-        val played = assertIs<Played.Done>(map.play(tomorrow, log, wanted = today, rules = Rules.BASE))
++        val played = assertIs<Played.Done>(map.play(tomorrow, log, wanted = today))
+         assertEquals(world.fingerprint(), played.world.fingerprint())
+     }
+ 
