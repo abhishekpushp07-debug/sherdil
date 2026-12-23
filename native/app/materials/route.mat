@@ -1,0 +1,125 @@
+material {
+    name : Route,
+    shadingModel : unlit,
+    doubleSided : true,
+    blending : masked,
+    maskThreshold : 0.40,
+    requires : [ color, uv0 ],
+    flipUV : false,
+    parameters : [
+        { type : float, name : evening },
+        { type : float4, name : flare, precision : high },
+        { type : float4, name : soundRing, precision : high },
+        { type : float4, name : deathMark0, precision : high },
+        { type : float4, name : deathMark1, precision : high },
+        { type : float4, name : guardBoots, precision : high },
+        { type : float2, name : boots },
+        { type : float2, name : deckBoots },
+        { type : sampler2d, name : grain },
+        { type : sampler2d, name : patrolShade },
+        { type : sampler2d, name : bough },
+        { type : sampler2d, name : canopy },
+        { type : sampler2d, name : trailLight },
+        { type : sampler2d, name : timber },
+        { type : sampler2d, name : masonry },
+        { type : sampler2d, name : meadow },
+        { type : sampler2d, name : snowpack },
+        { type : sampler2d, name : gravel },
+        { type : sampler2d, name : cliff },
+        { type : sampler2d, name : scree }
+    ]
+}
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        highp vec3 pos = getUserWorldPosition();
+        highp vec3 ray = getWorldPosition() - getWorldCameraPosition();
+        highp vec3 n = normalize(cross(dFdx(ray), dFdy(ray)));
+        highp vec2 p = vec2(pos.x - 80.0, 430.0 - pos.z);
+        float op = materialParams.evening;
+        bool village = op < 2.5;
+        bool ridge = op > 3.5;
+        bool river = !village && !ridge;
+        float tag = getColor().a * 255.0;
+        vec3 color = getColor().rgb;
+        float alpha = 1.0;
+        vec3 keyDir = normalize(vec3(-.62,ridge ? .42 : .87,-.38));
+        float light = clamp(dot(keyDir,n),0.,1.);
+        if (tag > 220.) {
+            highp vec3 dir = normalize(ray);
+            vec2 flow = dir.xy * vec2(1.8,4.5);
+            float cloud = texture(materialParams_grain,flow*.40).g +
+                texture(materialParams_grain,flow).r * .33;
+            vec3 sky = ridge ? vec3(.98,.753,.51) : vec3(.471,.68,.84);
+            color = mix(sky,vec3(.96,.926,.85),smoothstep(.49,1.,cloud));
+        } else if (tag > 140.) {
+            highp vec2 warp = texture(materialParams_grain,p * .036).rg - .5;
+            highp vec2 surface = p + warp * .52;
+            vec3 grass = texture(materialParams_meadow,surface * .14).rgb;
+            vec3 gravel = texture(materialParams_gravel,surface.yx * vec2(.134,.168)).rgb;
+            float lane = river ? 2.8*sin(p.y/15.) : (ridge ? 4.2*sin(p.y*.14) : 1.6*sin(p.y*.21));
+            float width = abs(p.x - lane + warp.x*.7);
+            float trail = 1. - smoothstep(ridge ? .43 : 1.62, ridge ? 1.6 : 3.18, width);
+            if (village) {
+                float path = min(abs(p.y - 18. + p.x*.27), abs(p.y - 27. - p.x*.23));
+                path = min(path,abs(p.y - 34. + p.x*.16));
+                trail = max(trail,(1. - smoothstep(.3,1.5,path + warp.y*.56)) *
+                    (1.-smoothstep(7.,12.,abs(p.x))));
+            }
+            float rut = smoothstep(.04,.26,abs(width-.86));
+            vec3 road = gravel * vec3(1.24,1.18,1.08) * (.83 + .17*rut);
+            vec3 meadow = grass * vec3(.85,1.12,.82) + vec3(.08,.096,.056);
+            if (ridge) meadow = mix(meadow, texture(materialParams_snowpack,surface*.11).rgb,
+                smoothstep(-.32,.61,warp.y+.42*grass.r)*.76);
+            color = mix(meadow, road, trail);
+            if (river) {
+                highp float bank = abs(p.y - 65. - 1.7*sin(p.x*.17) + warp.x*.34);
+                highp float time = materialParams.flare.x;
+                highp vec2 flow = vec2(p.x*.17 - time*.29,p.y*.62);
+                float rip = texture(materialParams_grain,flow).g;
+                float froth = smoothstep(.48,.88,rip + warp.y*.3);
+                vec3 water = mix(vec3(.096,.265,.29),vec3(.43,.62,.68),rip);
+                water += vec3(.33) * froth * smoothstep(1.,2.5,bank);
+                color = mix(water, color, smoothstep(2.0,2.65,bank));
+            }
+            float flank = smoothstep(.08,3.4,pos.y);
+            if (flank > .0) {
+                highp vec2 rockUV = vec2(p.x-.73*p.y,pos.y+p.x*.13+.34*p.y);
+                vec3 crag = texture(materialParams_cliff,rockUV*.091+warp*.063).rgb;
+                vec3 snow = texture(materialParams_snowpack,surface*.055).rgb;
+                float cap = smoothstep(29.,56.,pos.y+warp.y*9.+12.*n.y);
+                color = mix(color,mix(crag*(.62+.65*light),snow*(.74+.34*light),cap),flank);
+            }
+            // Feet and body throw separate contact and long shadows onto the road.
+            highp vec2 toFoot = pos.xz - materialParams.boots;
+            float contact = smoothstep(.09,.53,length(toFoot));
+            highp vec2 axis = vec2(.853,.522);
+            highp vec2 foot = toFoot - axis * clamp(dot(axis,toFoot),0.,ridge ? 2.1 : 1.);
+            float shade = smoothstep(.09,.53,length(foot));
+            color *= (.64 + .36*contact) * (.75 + .25*shade) * (.92 + .18*warp.x);
+        } else if (tag > 110.) {
+            float blade = texture(materialParams_bough, getUV0(), -.75).g;
+            alpha = smoothstep(.295,.527,blade);
+            color *= .64 + .49*blade + .28 * (1.0-getUV0().y);
+        } else if (tag > 90.) {
+            float spray = texture(materialParams_bough, getUV0(), -.45).b;
+            alpha = spray;
+            color *= .64 + .58 * spray;
+        } else if (tag > 25.) {
+            highp vec2 uv = abs(n.y) > .7 ? pos.xz : vec2(abs(n.x)>abs(n.z) ? pos.z : pos.x, -pos.y);
+            vec3 detail;
+            if (tag < 50.) detail = texture(materialParams_timber,uv*vec2(.61,.4)).rgb;
+            else if (tag < 70.) detail = texture(materialParams_masonry,uv*vec2(.22,.31)).rgb;
+            else detail = texture(materialParams_cliff,uv*.56).rgb;
+            color = (color * .58 + detail * .45) * (.68 + .51*light + .13*abs(n.y));
+        }
+        float dist = length(ray);
+        vec3 air = village ? vec3(.72,.794,.793) : (ridge ? vec3(.89,.705,.565) : vec3(.68,.801,.875));
+        float haze = village ? .015 : (ridge ? .0038 : .0031);
+        float mist = 1. - exp(-haze*max(0.,dist - 7.));
+        if (tag > 220.) mist = village ? .71 : .19;
+        vec3 balance = village ? vec3(.94,1.,1.04) : (ridge ? vec3(1.18,.966,.807) : vec3(1.06,1.036,.985));
+        color = mix(color * balance,air,mist);
+        material.baseColor = vec4(clamp(color,0.,1.),alpha);
+    }
+}

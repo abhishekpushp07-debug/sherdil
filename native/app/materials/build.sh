@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 compiler=${MATC:-matc}
 test "$("$compiler" --version)" = 70
 "$compiler" -p mobile -a opengl -S -o src/main/assets/materials/valley.filamat materials/valley.mat
+"$compiler" -p mobile -a opengl -S -o src/main/assets/materials/route.filamat materials/route.mat
 "$compiler" -p mobile -a opengl -S -o src/main/assets/materials/patrol.filamat materials/patrol.mat
 "$compiler" -p mobile -a opengl -S -o src/main/assets/materials/shot.filamat materials/shot.mat
 python3 -B materials/grain.py

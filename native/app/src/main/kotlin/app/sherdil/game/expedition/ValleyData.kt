@@ -3,6 +3,11 @@ package app.sherdil.game.expedition
 import android.content.res.AssetManager
 import android.graphics.BitmapFactory
 import app.sherdil.actors.rig.JOINTS
+import app.sherdil.game.campaign.Feature
+import app.sherdil.game.campaign.ChapterSound
+import app.sherdil.game.campaign.routeProp
+import app.sherdil.game.campaign.routeScenery
+import app.sherdil.game.campaign.routeTerrain
 import app.sherdil.rules.Weapon
 import app.sherdil.game.night.PatrolStart
 import java.io.DataInputStream
@@ -109,6 +114,8 @@ internal class ValleyData(
     val material: ByteBuffer,
     val maps: List<SurfaceTexture>,
     val mission: PatrolAssets? = null,
+    val operation: Int = 0,
+    val soundtrack: ChapterSound? = null,
 ) {
     companion object {
         private fun ByteArray.direct() =
@@ -116,10 +123,11 @@ internal class ValleyData(
 
         private fun DataInputStream.packedInt() = Integer.reverseBytes(readInt())
 
-        fun load(assets: AssetManager, mission: Boolean = false): ValleyData {
+        fun load(assets: AssetManager, mission: Boolean = false, operation: Int = 0): ValleyData {
+            require(operation == 0 || (mission && operation in 2..4))
             fun bytes(path: String) = assets.open("materials/$path").use { it.readBytes() }
             fun read(path: String) = bytes(path).direct()
-            val material = read("valley.filamat")
+            val material = read(if (operation == 0) "valley.filamat" else "route.filamat")
 
             // Decode off the UI thread. Keep the footpath sharp and downsample the broad surfaces.
             fun color(name: String, source: String, reduction: Int = 2): SurfaceTexture {
@@ -154,6 +162,18 @@ internal class ValleyData(
                 val hero = withFieldPack(person("soldier"), (1..3).map { person("ruck$it") })
                 PatrolAssets(PatrolStart(), hero, person("sentry"), weapons, read("patrol.filamat"), read("shot.filamat"))
             } else null
+            if (operation != 0) {
+                // Build offline on the asset worker. Skip the outpost and its two lighting atlases.
+                val terrain = routeTerrain(operation)
+                for (kind in Feature.entries) routeProp(kind)
+                val maps = listOf(grainRelief(bytes("grain.r8"), bytes("relief.r8")),
+                    foliageMasks { assets.open("materials/$it") }, color("meadow", "grass_ground"),
+                    color("gravel", "rocky_trail", 1), color("cliff", "cliff_side"),
+                    color("snowpack", "snow_01"), color("timber", "rough_wood"),
+                    color("masonry", "old_stone_wall"))
+                return ValleyData(WalkSurface(FloatArray(81 * 111)), listOf(terrain, routeScenery(operation, terrain)), material, maps,
+                    patrol, operation, ChapterSound(operation))
+            }
             val file = if (mission) "pehli" else "chowki7"
             return DataInputStream(assets.open("landscape/$file.bin").buffered()).use { input ->
                 require(input.readInt() == if (mission) 0x53444e31 else 0x53445633)

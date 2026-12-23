@@ -9,6 +9,7 @@ import java.nio.FloatBuffer
 import android.view.Surface
 import app.sherdil.actors.rig.JOINTS
 import app.sherdil.firstnight.ARMOURY_DOOR
+import app.sherdil.game.campaign.ChapterRun
 import app.sherdil.game.night.ChaseCamera
 import app.sherdil.game.night.NightSession
 import app.sherdil.game.night.GuardShadows
@@ -39,6 +40,7 @@ internal class ValleyRenderer(data: ValleyData) {
     private val camera: Camera
     private val floor = data.floor
     private val landscape: MaterialInstance
+    private var route: RouteLayer? = null
     private val flare: FlarePool
     private var lastSoundTick = -1L
     private var lastSounds: World? = null
@@ -72,7 +74,8 @@ internal class ValleyRenderer(data: ValleyData) {
             flare = FlarePool { x, z, inverseRadius, strength ->
                 instance.setParameter("flare", x, z, inverseRadius, strength)
             }
-            instance.setParameter("evening", if (data.mission != null) 1f else 0f)
+            instance.setParameter("evening", if (data.operation != 0) data.operation.toFloat()
+                else if (data.mission != null) 1f else 0f)
             instance.setParameter("soundRing", 0f, 0f, 0f, 0f)
             instance.setParameter("boots", -500f, -500f)
             instance.setParameter("deckBoots", -500f, -500f)
@@ -80,8 +83,12 @@ internal class ValleyRenderer(data: ValleyData) {
             data.meshes.forEach { addMesh(it, scene, instance) }
             if (data.mission != null) {
                 patrol = Patrol(data.mission, scene)
-                patrol!!.update(data.mission.start.session.world)
-                shots = ShotLayer(engine, scene, data.mission.shots, ::entity, releases::addFirst)
+                if (data.operation == 0) {
+                    patrol!!.update(data.mission.start.session.world)
+                    shots = ShotLayer(engine, scene, data.mission.shots, ::entity, releases::addFirst)
+                } else {
+                    route = RouteLayer(engine, scene, instance, ::entity, releases::addFirst)
+                }
             } else {
                 // The survey never samples the moving night shadow.
                 instance.setParameter("patrolShade", textures.first(), TextureSampler())
@@ -385,7 +392,7 @@ internal class ValleyRenderer(data: ValleyData) {
                 upload(next, pose)
                 next++
             }
-            cast()
+            if (route == null) cast()
             submit(world.soldier.id, world.soldier.gun?.weapon)
             val pack = world.soldier.pack
             if (worn != pack) {
@@ -475,6 +482,25 @@ internal class ValleyRenderer(data: ValleyData) {
         aspect = lens.aspect
         projection = chase?.fov ?: lens.degrees
         camera.setProjection(projection, aspect, 0.15, 1450.0, Camera.Fov.VERTICAL)
+    }
+
+    fun draw(run: ChapterRun, world: World, frameTime: Long): Boolean {
+        val chain = output ?: return false
+        if (!renderer.beginFrame(chain, frameTime)) return false
+        val lens = run.lens
+        if (projection != lens.fov) {
+            projection = lens.fov
+            camera.setProjection(projection, aspect, .15, 1450.0, Camera.Fov.VERTICAL)
+        }
+        camera.lookAt(lens.eyeX, lens.eyeHeight, lens.eyeZ, lens.eyeX, .0, lens.focusZ, .0, 1.0, .0)
+        val hero = world.soldier.pos
+        landscape.setParameter("boots", hero.x.toFloat(), hero.y.toFloat())
+        landscape.setParameter("flare", run.ticks / 30f, 0f, 0f, 0f)
+        checkNotNull(route).update(run)
+        checkNotNull(patrol).update(world)
+        renderer.render(view)
+        renderer.endFrame()
+        return true
     }
 
     fun draw(walk: Walk, frameTime: Long): Boolean {
