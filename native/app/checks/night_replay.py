@@ -173,9 +173,16 @@ def yard_visibility(target, poses, joints, equipment, tick):
 
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
            bank=False, rail=False, sights=False, tank_return=False, low_trail=False, yard_pass=False,
-           distant=False, engagement=False):
+           distant=False, engagement=False, roll=False):
     ascent = ascent or tank_return
-    route = bunker or ascent or armoury or bank or rail or sights or low_trail or yard_pass or distant or engagement
+    route = (bunker or ascent or armoury or bank or rail or sights or low_trail or yard_pass or
+             distant or engagement or roll)
+    if roll:
+        if trace.name != "roll-approach.bin":
+            raise ValueError("Expected RollApproachTest's hillside run")
+        limit = 150
+        tumble = []
+        obscured = []
     if engagement:
         if trace.name != "engagement.bin":
             raise ValueError("Expected EngagementTest's two-way exchange")
@@ -247,6 +254,10 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             raise ValueError("Use the matching width from NightVistaTest")
         limit = 4
         output.mkdir(parents=True, exist_ok=True)
+    guards = None
+    if distant or engagement:
+        from night_guards import guard_tiles, bind_guard_atlas
+        guards = guard_tiles(trace, limit)
     ctx = gl.create_standalone_context(backend="egl")
     target = ctx.simple_framebuffer((width, height))
     target.use()
@@ -268,6 +279,8 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             raise RuntimeError("Unexpected scene")
         stream.read(8991 * 4)
         textures = upload(ctx, ground, package, stream, mission=True)
+        if guards is not None:
+            bind_guard_atlas(ctx, ground, textures)
         ground["evening"].value = 1.0
         for _ in range(read(stream, ">I")[0]):
             key, *bounds = read(stream, ">q6f")
@@ -339,7 +352,14 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                         raise ValueError("The recording must begin at the opened cache")
                     if 10310 in shown or (frame <= 40 and not {208, 209} <= shown):
                         raise ValueError(f"Changed tank, broken board or looted cache at {frame}")
-            textures["patrolShade"].write(tape.read(128 * 112))
+            shadow = tape.read(128 * 112)
+            if guards is not None:
+                feet, tiles = guards[frame - 1]
+                if int(feet[0] > 0) + int(feet[2] > 0) != people - 1:
+                    raise ValueError(f"Guard shadow count differs at frame {frame}")
+                ground["guardBoots"].value = feet
+                shadow += tiles
+            textures["patrolShade"].write(shadow)
             eye = (ex, ey, ez)
             matrix = camera(eye, yaw, pitch, width / height)
             if distant:
@@ -380,23 +400,25 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                     raise ValueError(f"Left the bank at {frame}")
             if bank or yard_pass or distant:
                 poses = []
-            if tank_return or low_trail:
+            if tank_return or low_trail or roll:
                 # Save solid scene depth before adding the soldier, his rifle and any other actors.
                 scene = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
             for i in range(people):
                 weapon = tape.read(read(tape, ">H")[0]).decode()
                 palette = np.frombuffer(tape.read(69 * 64), dtype=">f4")
                 pose = palette.astype("f4").tobytes()
-                if (tank_return or low_trail) and i == 0:
+                if (tank_return or low_trail or roll) and i == 0:
                     player = pose
-                if low_trail and i == 0:
+                if (low_trail or roll) and i == 0:
                     # The same HEAD joint and rest point used by LowSilhouetteTest.
                     head = palette.reshape(69, 4, 4)[5].T @ [0., 1.555, .005, 1.]
                     height_agl = head[1] - np.clip((142.5 - head[2]) / 6., 0., 4.)
-                    if 55 <= frame <= 124:
+                    if roll:
+                        tumble.append(height_agl)
+                    elif 55 <= frame <= 124:
                         if not .25 <= height_agl <= .50 or not 4.3 < np.hypot(x - ex, z - ez) < 5.1:
                             raise ValueError(f"Lost prone pose or close camera at {frame}")
-                    if 150 <= frame <= 170 and not .8 <= height_agl <= 1.20:
+                    if low_trail and 150 <= frame <= 170 and not .8 <= height_agl <= 1.20:
                         raise ValueError(f"Lost crouch at {frame}")
                     if 188 <= frame <= 205 and not 1.3 <= height_agl <= 1.8:
                         raise ValueError(f"Failed to stand at {frame}")
@@ -435,7 +457,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                     raise ValueError(f"{name}: clipped or low contrast landmark")
                 continue
             pixels = target.read(components=3, alignment=1)
-            if tank_return or low_trail:
+            if tank_return or low_trail or roll:
                 # The encoded picture is already captured. Compare the isolated moving body
                 # against the scenery at this exact tick, including the return past the feet.
                 target.clear(depth=1)
@@ -496,6 +518,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                     still.save(output.with_name(f"{output.stem}-{subject}.png"))
                 continue
             if (frame in {1, 90, 150, limit} or (route and frame % (30 if bunker or bank else 15) == 0)
+                    or (roll and frame in (46, 49, 51, 52, 53, 55, 58, 64, 69))
                     or (engagement and frame in (19, 79, 81, 83, 122, 123, 124, 125, 126, 169, 203))
                     or (distant and frame in (65, 69, 74))):
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
@@ -514,6 +537,12 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             raise RuntimeError("Movie encoding failed")
         if engagement:
             fire.verify()
+        if roll:
+            low = min(tumble[45:60])
+            print(f"Head over snow at entry, lowest point and recovery "
+                  f"{tumble[44]:.3f}, {low:.3f}, {tumble[74]:.3f} m. Peak terrain overlap {max(obscured):.2%}")
+            if not (.08 <= low < .65 and min(tumble[44], tumble[74]) > 1.20 and max(obscured) <= .05):
+                raise ValueError("The shoulder roll did not clear the slope or return to standing")
         if low_trail:
             print(f"Crawling soldier visible over {min(crawl_pixels)} pixels or more, "
                   f"peak terrain overlap {max(obscured):.2%} at {1+np.argmax(obscured)}")
@@ -561,6 +590,8 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--frames", type=int, default=210)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--roll-approach", action="store_true",
+                      help="Run across the slope, roll and turn uphill in RollApproachTest")
     mode.add_argument("--engagement", action="store_true",
                       help="Replay 210 live frames including the depth-tested shot stream from EngagementTest")
     mode.add_argument("--distant", action="store_true",
@@ -588,4 +619,4 @@ if __name__ == "__main__":
     opts = parser.parse_args()
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
            opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights, opts.tank_return,
-           opts.low_trail, opts.yard_pass, opts.distant, opts.engagement)
+           opts.low_trail, opts.yard_pass, opts.distant, opts.engagement, opts.roll_approach)

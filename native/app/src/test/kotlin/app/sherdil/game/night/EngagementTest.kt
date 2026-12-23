@@ -3,7 +3,6 @@ package app.sherdil.game.night
 import app.sherdil.rules.Event
 import app.sherdil.rules.Status
 import app.sherdil.rules.fingerprint
-import java.io.DataOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -15,7 +14,7 @@ class EngagementTest {
         val game = NightSession()
         val world = game.world
         val man = world.soldier
-        val recorder = NightRouteRecorder(PatrolStart(game))
+        val recorder = GuardRecorder(PatrolStart(game))
         val lens = ChaseCamera().apply { resize(960, 540) }
         val effects = ShotMesh()
         val bytes = ByteBuffer.allocate(ShotMesh.QUADS * 4 * ShotMesh.STRIDE).order(ByteOrder.LITTLE_ENDIAN)
@@ -28,7 +27,7 @@ class EngagementTest {
         var damage = .0
         val first = 1331
         game.frame(0L)
-        DataOutputStream(file.outputStream().buffered()).use { tape ->
+        recorder.record(file) { tape, snapshot ->
             for (tick in 1..1540) {
                 val time = tick * 33_333_334L
                 // Follow the low trail and draw the first patrol with a single shot.
@@ -54,7 +53,7 @@ class EngagementTest {
                 if (frame < 1) continue
                 assertEquals(46.0, lens.fov, .0)
                 val before = world.fingerprint()
-                recorder.write(tape, lens, frame)
+                snapshot(lens, frame)
                 val quads = effects.write(game.bursts.effects, lens, bytes)
                 tape.writeInt(quads)
                 tape.write(bytes.array(), 0, bytes.remaining())

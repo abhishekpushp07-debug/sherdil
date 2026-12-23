@@ -5,7 +5,6 @@ import app.sherdil.firstnight.NIGHT_RULES
 import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.withArmouryDoor
 import app.sherdil.rules.*
-import java.io.DataOutputStream
 import java.io.File
 import kotlin.math.abs
 import org.junit.Assert.*
@@ -26,7 +25,7 @@ class DistantLookTest {
         man[Slot.LONG0] = Gun(409L, Weapon.DMR)
         man.hand = Slot.LONG0
         val patrol = PatrolStart(game)
-        val recorder = NightRouteRecorder(patrol)
+        val recorder = GuardRecorder(patrol)
         val camera = ChaseCamera().apply {
             resize(1280, 720)
             turn(270.0 - yawDegrees, .0)
@@ -36,7 +35,7 @@ class DistantLookTest {
         if (game.autoFire) game.toggleAutoFire()
         val file = File("build/reports/distant-look.bin")
         requireNotNull(file.parentFile).mkdirs()
-        DataOutputStream(file.outputStream().buffered()).use { out ->
+        recorder.record(file) { out, snapshot ->
             for (tick in 1..105) {
                 if (tick == 22) {
                     assertTrue(foe.id in world.visible)
@@ -61,7 +60,7 @@ class DistantLookTest {
                 }
                 assertEquals(0, game.playerShots)
                 out.writeFloat(camera.fov.toFloat())
-                recorder.write(out, camera, tick)
+                snapshot(camera, tick)
             }
         }
         assertEquals(1L, camera.assistance.completedTurns)
