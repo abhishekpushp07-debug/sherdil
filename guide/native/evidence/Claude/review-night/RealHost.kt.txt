@@ -7,8 +7,10 @@ import app.sherdil.rules.*
 import app.sherdil.save.*
 import java.io.IOException
 
-enum class Act { LOSE, RETRY, SAVE, QUIT, LOAD, LEVEL, NEW, TICKS, WIN, RESTART, LOSE_ON_SAVE, WIN_AND_LEAVE }
+enum class Act { LOSE, RETRY, SAVE, QUIT, LOAD, LEVEL, NEW, TICKS, WIN, RESTART, LOSE_ON_SAVE, WIN_AND_LEAVE, LOSE_PROFILE }
 
+private val PROFILE = listOf("profile.save", "profile.copy")
+private val SAVES = listOf("checkpoint.save", "checkpoint.previous", "checkpoint.earlier")
 private const val COMPLETION = "chowki7_won"
 
 fun Night.force(name: String, value: Any?) = Night::class.java.getDeclaredField(name).let {
@@ -38,10 +40,15 @@ class Host(private val seed: Long, private val scenario: String = FirstNight.mis
     private var orElse: List<Pair<Long, Mark>>? = null
     private val won = HashSet<Long>()
     private var maybeWon: Long? = null
+
+    /** The attempts that began while this profile kept count, and the one that was paid. */
+    private val known = HashSet<Long>()
+    private var paid: Long? = null
     private var last = 0L
     private var maybeLast: Long? = null
     var deaths = 0
     var offers = 0
+    var losses = 0
 
     private class Died : Exception()
     private var fault: FaultyFiles? = null
@@ -111,9 +118,9 @@ class Host(private val seed: Long, private val scenario: String = FirstNight.mis
     private fun win(run: Run) {
         if (run.night.world.status != Status.WON) return
         maybeWon = run.id
-        val first = won.isEmpty()
+        if (paid == null && run.id in known) paid = run.id
         val answer = insist { profile.win(run.id, scenario, run.night.best()!!) { it - 1 } }
-        check(answer.counted == first, "the wrong night counted") { answer }
+        check(answer.counted == (paid == run.id) && answer.later == (paid != null && paid != run.id), "the wrong night counted") { "$answer ${run.id} paid $paid" }
         won += run.id
         maybeWon = null
     }
@@ -137,13 +144,13 @@ class Host(private val seed: Long, private val scenario: String = FirstNight.mis
     /** What the profile must say now, on a disk that works. */
     private fun settle() {
         val now = ProfileStore(disk).open()
-        maybeWon?.let { if (it in now.counted) won += it }
+        maybeWon?.let { if (it in now.counted) won += it else if (paid == it) paid = null }
         maybeWon = null
-        maybeLast?.let { if (now.attempts.lastOrNull() == it) last = it }
+        maybeLast?.let { if (now.attempts.lastOrNull() == it) { last = it; known += it } }
         maybeLast = null
         check(now.counted.toSet() == won, "the profile knows other won nights") { "${now.counted} $won" }
-        check(now.claimed.count { it.result == COMPLETION } == minOf(1, won.size), "a won night is unpaid, or paid twice") { now.claimed }
-        check(Profile().izzat - now.izzat == minOf(1, won.size), "izzat counted twice or not at all") { now.izzat }
+        check(now.claimed.count { it.result == COMPLETION } == (if (paid == null) 0 else 1), "a won night is unpaid, or paid twice") { now.claimed }
+        check(Profile().izzat - now.izzat == (if (paid == null) 0 else 1), "izzat counted twice or not at all") { now.izzat }
         check((now.attempts.lastOrNull() ?: 0L) == last, "another run began last") { "${now.attempts} $last" }
     }
 
@@ -172,11 +179,34 @@ class Host(private val seed: Long, private val scenario: String = FirstNight.mis
                 this.run = null
                 val next = insist { profile.open() }.levels.chosen.let { Difficulty.entries[(it.ordinal + 1) % Difficulty.entries.size] }
                 insist { profile.chooseLevel(next) }
-                check(profile.open().levels.chosen == next, "the level was not kept")
+                check(insist { profile.open() }.levels.chosen == next, "the level was not kept")
             }
             Act.NEW -> { this.run = null; begin(insist { profile.open() }.levels.chosen) }
             Act.LOAD -> { this.run = null; load() }
+            Act.LOSE_PROFILE -> { this.run = null; loseProfile(amount) }
         }
+    }
+
+    /** While the game is closed one file of the profile is lost, or both. */
+    private fun loseProfile(amount: Int) {
+        val both = PROFILE.map { disk.content[it] }
+        if (both.any { it == null }) return
+        losses++
+        // One file is enough, as long as it holds what the other one held.
+        if (amount % 2 == 1 && both[0].contentEquals(both[1])) { disk.content -= PROFILE[amount / 2 % 2]; return }
+        disk.content -= PROFILE
+        val unfinished = kept.filter { it.first !in won }
+        won.clear()
+        known.clear()
+        paid = null
+        last = 0
+        // Nobody knows now which nights were won, so every whole save counts again, in the order of the places.
+        val there = SAVES.mapNotNull { name -> disk.content[name]?.let { FirstNight.records.read(it) as? Reading.Opened } }
+            .distinctBy { it.header.attempt }
+            .map { it.header.attempt to Mark(it.world.fingerprint(), (it.sitting as Sitting).print(), it.world.options.difficulty) }
+        if (orElse == null) for (run in unfinished) check(run in there, "a save is not what it was") { "$run $there" }
+        kept = there
+        orElse = null
     }
 
     private fun retry(run: Run) {
@@ -209,6 +239,7 @@ class Host(private val seed: Long, private val scenario: String = FirstNight.mis
         maybeLast = id
         insist { profile.begin(id) }
         last = id
+        known += id
         val night = again ?: Attempt(FirstNight.mission, rules, seed, Options(level))
         check(night.world.options.difficulty == level && night.world.tick == 0L && night.run == 0, "a new night is not new")
         run = Run(id, night, StepSaves(FirstNight.records, Mode.CAMPAIGN, id, FirstNight.stepOf(night.world)))
@@ -240,9 +271,10 @@ class Host(private val seed: Long, private val scenario: String = FirstNight.mis
                 check(id != last || it.from != Generation.ANOTHER_RUN, "small: he is asked about the run he played last") { "$id, last $last, ${it.from}" }
                 check(it.header.difficulty == mark.level, "another level in the header")
                 check(it.world.status == Status.PLAYING && it.world.soldier.hp > 0, "opened a lost run")
-                maybeLast = id
+                // An attempt that a lost profile knew stays unknown.
+                if (id in known) maybeLast = id
                 insist { profile.resume(id) }
-                last = id
+                if (id in known) last = id
                 val night = Attempt(FirstNight.mission, rules, it.world, sitting)
                 run = Run(id, night, StepSaves(FirstNight.records, Mode.CAMPAIGN, it.header)).also { run -> run.checkpoint = mark }
             }

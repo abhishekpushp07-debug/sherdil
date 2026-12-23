@@ -13,7 +13,8 @@ import kotlin.test.assertTrue
 
 /**
  * The same fight on every level against the test player: five riflemen in the camp, scaled by the level, and three more who
- * come in after half a minute. The levels lie apart as they should by how many men are there at once and when the others come.
+ * come in after half a minute, as many on every level. Commando and Sherdil have the same six men at the start and lie apart
+ * by damage, reaction and skill alone. This run says that the levels lie in order. LevelRun looks at each of those numbers.
  */
 class LadderRun {
     /** The hunter, but he does not stand in the open while he reloads. */

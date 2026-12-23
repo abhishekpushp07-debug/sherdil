@@ -114,8 +114,9 @@ private fun chooseGait(world: World, push: Double): Double {
     else if (last == world.tick - 1) soldier.sprintArmed = false
     val twice = full && soldier.sprintArmed
     val sprint = canSprint && (world.controls.sprint || twice)
-    // Only a new wish to sprint breaks healing off. Until then he walks at most.
-    val wished = world.controls.sprint && !world.lastControls.sprint || twice && last != world.tick - 1
+    // Only a new wish to sprint breaks healing off: the button comes down, or the stick goes out while it is down. Until then he walks at most.
+    val before = world.lastControls
+    val wished = world.controls.sprint && (!before.sprint || Vec2(before.mx, before.my).length < Stick.RUN) || twice && last != world.tick - 1
     if (sprint && wished && push >= Stick.RUN) stopHealing(world)
     soldier.gait = when {
         push < Stick.WALK -> Gait.STILL

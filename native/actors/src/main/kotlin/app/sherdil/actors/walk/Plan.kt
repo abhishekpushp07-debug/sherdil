@@ -94,13 +94,23 @@ internal fun bend(from: Double, to: Double, leaving: Double, arriving: Double, t
 internal fun blend(before: Plan, from: Plan, to: Plan, t: Double): Plan {
     if (t <= 0.0) return from
     if (t >= 1.0) return to
-    fun mix(of: (Plan) -> Double) = curve(of(before), of(from), of(to), t)
-    fun spot(of: (Plan) -> Vec2) = Vec2(mix { of(it).x }, mix { of(it).y })
+    // Inline, because each call would make three objects for its numbers otherwise.
+    val way = Ticks(before, from, to, t)
     return Plan(
-        spot { it.root }, mix { it.ground }, spot { it.drift }, mix { it.sway }, mix { it.height }, mix { it.hips }, mix { it.chest }, mix { it.head },
-        spot { it.lean }, mix { it.bow }, mix { it.breath }, mix { it.arms }, mix { it.elbow },
-        blend(from.left, to.left, t), blend(from.right, to.right, t), mix { it.stoop },
+        way.spot { it.root }, way.mix { it.ground }, way.spot { it.drift }, way.mix { it.sway }, way.mix { it.height }, way.mix { it.hips }, way.mix { it.chest }, way.mix { it.head },
+        way.spot { it.lean }, way.mix { it.bow }, way.mix { it.breath }, way.mix { it.arms }, way.mix { it.elbow },
+        blend(from.left, to.left, t), blend(from.right, to.right, t), way.mix { it.stoop },
     )
+}
+
+private class Ticks(val before: Plan, val from: Plan, val to: Plan, val t: Double) {
+    inline fun mix(of: (Plan) -> Double) = curve(of(before), of(from), of(to), t)
+    inline fun spot(of: (Plan) -> Vec2): Vec2 {
+        val a = of(before)
+        val b = of(from)
+        val c = of(to)
+        return Vec2(curve(a.x, b.x, c.x, t), curve(a.y, b.y, c.y, t))
+    }
 }
 
 private fun blend(from: Foot, to: Foot, t: Double): Foot {

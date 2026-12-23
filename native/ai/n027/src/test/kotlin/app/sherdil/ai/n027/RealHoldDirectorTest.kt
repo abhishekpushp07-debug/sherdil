@@ -8,10 +8,13 @@ import app.sherdil.ai.pressure.Exploded
 import app.sherdil.ai.pressure.Pressure
 import app.sherdil.ai.pressure.flankGoal
 import app.sherdil.ai.pressure.inFrontArc
+import app.sherdil.ai.pressure.throwGrenade
 import app.sherdil.ai.squads.Arrived
 import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.SquadPlan
+import app.sherdil.rules.Cause
 import app.sherdil.rules.Difficulty
+import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
@@ -132,6 +135,46 @@ class RealHoldDirectorTest {
         assertEquals(emptyList(), held.plans.filter { it.first in window }, "The hold lets nobody start")
         val runner = held.plans[0].second
         assertTrue(held.beside.any { (id, tick) -> id == runner && tick in window }, "He who already ran came round him")
+    }
+
+    @Test
+    fun `Director · in a real fight a grenade that hurts the soldier heats it`() {
+        val world = fight(Vec2(100.0, 125.0), Difficulty.JAWAN, grenadier to Vec2(94.0, 88.0))
+        val man = world.foes[0]
+        // N024's own throw, fuse and blast. Only the moment is staged.
+        val rules = HeatByHand("The grenade").beside(hurtAt(null)).with(Stage.AI) { if (it.tick == 30L) throwGrenade(it, man.id, man.pos, it.soldier.pos) }
+        var before = 0.0
+        var blast = 0.0
+        while (blast == 0.0 && world.tick < 300) {
+            before = Director.of(world).intensity
+            rules.step(world, Input(holdFire = true))
+            blast = world.events.filterIsInstance<Event.Hit>().filter { it.target == world.soldier.id && it.cause == Cause.BLAST }.sumOf { it.damage }
+        }
+        println("the blast took $blast, and the heat went from $before to ${Director.of(world).intensity}")
+        assertTrue(blast > 0.0, "The grenade never hurt him")
+        assertTrue(Director.of(world).intensity >= minOf(Heat.MOST, before + blast) - 1e-9)
+    }
+
+    @Test
+    fun `Director · in a real fight help waits until the heat has drained`() {
+        val world = camp(men = 2).world(1)
+        val heat = HeatByHand("The short fight")
+        val rules = heat.beside(Rules.BASE.withDirector().with(Stage.INPUT) { it.soldier.hp = 1_000.0 })
+        // First he only stands there, until it cannot get hotter. Then he fights until nobody is left.
+        var ticks = 0
+        while (Director.of(world).intensity < Heat.MOST && ticks++ < 6_000) rules.step(world, Input(holdFire = true))
+        assertEquals(Heat.MOST, Director.of(world).intensity)
+        while (world.foes.any { threatOf(world, it) != Threat.OUT } && ticks++ < 12_000) rules.step(world, hunter(world))
+        assertTrue(world.foes.all { threatOf(world, it) == Threat.OUT }, "Somebody is left")
+        val hot = Director.of(world).intensity
+        assertTrue(hot >= 70.0, "The heat was only $hot when the last man fell")
+        val help = world.expect(world.soldier.pos, CAMP_ENTRIES, men = 4)
+        while (heat.arrivals.isEmpty() && world.tick < help.since + 900) rules.step(world, Input(holdFire = true))
+        println("heat $hot at ${help.since}, held back ${heat.held} ticks, arrivals ${heat.arrivals}")
+        val (then, waited) = heat.arrivals.single()
+        assertTrue(then in 59.0..<60.0, "Help came at heat $then")
+        assertEquals(waited, heat.held.getValue(help.id).toLong(), "It had a fair way in all that time")
+        assertTrue(waited in 150L..<900L, "The heat let it in after $waited ticks, and not the longest wait")
     }
 
     @Test

@@ -1,0 +1,21 @@
+diff --git a/native/watch/src/main/kotlin/app/sherdil/watch/Man.kt b/native/watch/src/main/kotlin/app/sherdil/watch/Man.kt
+index 222dc3a3b..ded628844 100644
+--- a/native/watch/src/main/kotlin/app/sherdil/watch/Man.kt
++++ b/native/watch/src/main/kotlin/app/sherdil/watch/Man.kt
+@@ -45,6 +45,8 @@ class Man(val id: Long) {
+     /** The feet of the soldier that met the ground in the last tick. */
+     val landed get() = walker.contacts
+ 
++    var drawn: Triple<app.sherdil.actors.rig.Pose, app.sherdil.actors.rig.Placement, Frame>? = null
++    fun moment(share: Double = 1.0) = walker.sample(share)
+     fun observe(world: World, cues: Cues) {
+         recent.observe(world)
+         world.foe(id)?.let { kind = it.kind }
+@@ -78,6 +80,7 @@ class Man(val id: Long) {
+         )
+         val hands = recent.hands(held.pouch)
+         val man = if (hands == null) held else held.with(weapon, hands)
++        drawn = Triple(man.pose, placement, placement.frame * man.gun)
+         return SOLDIER.posed(man.pose, placement) + armed(weapon, placement.frame * man.gun, hands)
+     }
+ 

@@ -1,5 +1,6 @@
 package app.sherdil.actors.walk
 
+import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Socket
 import app.sherdil.actors.rig.Vec3
@@ -20,7 +21,12 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.forward
 import app.sherdil.rules.guard
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.times
+import app.sherdil.rules.turn
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,6 +35,17 @@ import kotlin.test.assertTrue
 class ProneTest {
     /** A field where he already is in that stance. */
     private fun from(stance: Stance) = field().also { it.soldier.stance = stance }
+
+    /** Where he comes from when he lies: found so, or down by the button from his feet or from a crouch. */
+    private val waysDown = listOf(null, Stance.STAND, Stance.CROUCH)
+
+    /** A man who lies in [world], and who is drawn from the start. */
+    private fun lies(world: World, from: Stance?): Walker {
+        world.soldier.stance = from ?: Stance.PRONE
+        val walker = Walker(world.soldier.id, seed = 7).also { it.observe(world) }
+        if (from != null) repeat(25) { Rules.BASE.step(world, Input(stance = Stance.PRONE)); walker.observe(world) }
+        return walker
+    }
 
     private fun lying(way: Vec2 = Vec2(0.0, 0.0)): (Int) -> Input = { Input(mx = way.x, my = way.y, stance = Stance.PRONE) }
 
@@ -125,25 +142,46 @@ class ProneTest {
 
     @Test fun `Rise · behind his cover he comes up no higher than he sits there`() {
         val wall = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(40.0, 49.4, 20.0, 0.6))
-        val world = Scenario("wall", Size(100.0, 100.0), Vec2(50.0, 50.5), cover = listOf(wall)).world(seed = 7)
-        world.soldier.stance = Stance.PRONE
-        val walker = Walker(world.soldier.id, seed = 7).also { it.observe(world) }
-        val moments = mutableListOf(walker.sample(1.0))
-        repeat(40) {
-            Rules.BASE.step(world, Input(aad = true))
-            walker.observe(world)
-            assertEquals(Guard.DUCKED, world.soldier.guard, "The rules protect him from the first tick")
-            for (i in 1..8) moments += walker.sample(i / 8.0)
+        for (from in waysDown) {
+            val world = Scenario("wall", Size(100.0, 100.0), Vec2(50.0, 50.5), cover = listOf(wall)).world(seed = 7)
+            val walker = lies(world, from)
+            val moments = mutableListOf(walker.sample(1.0))
+            repeat(40) {
+                Rules.BASE.step(world, Input(aad = true))
+                walker.observe(world)
+                assertEquals(Guard.DUCKED, world.soldier.guard, "The rules protect him from the first tick")
+                for (i in 1..8) moments += walker.sample(i / 8.0)
+            }
+            val take = Take(moments.map(::figure), emptyList(), emptyList(), perTick = 8)
+            val helmet = StillMeasure(moments, DT / 8, List(moments.size) { (it + 7L) / 8 }).helmetHeights()
+            for (f in helmet.indices) {
+                assertTrue(helmet[f] < 1.0, "Down from $from: his helmet is at ${helmet[f]} m in tick ${f / 8.0}")
+                assertTrue(helmet.take(f + 1).max() - helmet[f] < 0.02, "Down from $from: his helmet sinks again to ${helmet[f]} m in tick ${f / 8.0}")
+            }
+            check("down from $from, behind the wall", take)
+            val end = take.atTick(19)
+            for (boot in listOf(LEFT_TOE, RIGHT_TOE)) for (tick in 20..40) assertTrue((take.atTick(tick)[boot] - end[boot]).length < 0.004, "Down from $from: he steps again: $boot at tick $tick")
         }
-        val take = Take(moments.map(::figure), emptyList(), emptyList(), perTick = 8)
-        val helmet = StillMeasure(moments, DT / 8, List(moments.size) { (it + 7L) / 8 }).helmetHeights()
-        for (f in helmet.indices) {
-            assertTrue(helmet[f] < 1.0, "His helmet is at ${helmet[f]} m in tick ${f / 8.0}")
-            assertTrue(helmet.take(f + 1).max() - helmet[f] < 0.02, "His helmet sinks again to ${helmet[f]} m in tick ${f / 8.0}")
+    }
+
+    @Test fun `Prone · before a wall he lies further back and no part of him enters it`() {
+        val edge = 50.0
+        val wall = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(40.0, edge - 0.6, 20.0, 0.6))
+        for (away in listOf(0.35, 0.5, 0.8, 1.1)) for ((name, up) in listOf("stand" to Input(stance = Stance.STAND), "crouch" to Input(stance = Stance.CROUCH), "duck" to Input(aad = true))) {
+            val world = Scenario("wall", Size(100.0, 100.0), Vec2(50.0, edge + away), cover = listOf(wall)).world(seed = 7)
+            val walker = Walker(world.soldier.id, seed = 7).also { it.observe(world) }
+            val moments = mutableListOf(walker.sample(1.0))
+            for (tick in 1..55) {
+                Rules.BASE.step(world, if (tick <= 25) Input(stance = Stance.PRONE) else up)
+                walker.observe(world)
+                for (i in 1..8) moments += walker.sample(i / 8.0)
+            }
+            fun into(man: List<Moment>) = StillMeasure(man, DT / 8, List(man.size) { (it + 7L) / 8 }).into { at -> if (at.y > 1.0) -1.0 else edge - at.z }
+            // How he sits behind his cover in the end is not the matter here.
+            val sits = into(moments.takeLast(8)).value
+            into(moments).let { assertTrue(it.value < sits + 5, "$name, $away m away, into the wall: $it, and $sits when he is up") }
+            check("$name, $away m away", Take(moments.map(::figure), emptyList(), emptyList(), perTick = 8), hop = 0.09)
         }
-        check("behind the wall", take)
-        val end = take.atTick(19)
-        for (boot in listOf(LEFT_TOE, RIGHT_TOE)) for (tick in 20..40) assertTrue((take.atTick(tick)[boot] - end[boot]).length < 0.004, "He steps again: $boot at tick $tick")
     }
 
     @Test fun `Prone · his helmet only sinks, his arms give, and he lies low with his head up`() {
@@ -193,11 +231,12 @@ class ProneTest {
     }
 
     @Test fun `Prone · a man who moves on his belly stays down and goes with his body`() {
-        for (way in listOf(Vec2(0.0, -1.0), Vec2(1.0, 0.0), Vec2(0.0, 1.0))) {
-            val world = from(Stance.PRONE)
-            val take = film(world, 120, input = lying(way))
-            check("to $way", take)
-            assertTrue(take.figures.all { it[HEAD].y < 0.5 }, "to $way: he stays down")
+        for (from in waysDown) for (way in listOf(Vec2(0.0, -1.0), Vec2(1.0, 0.0), Vec2(0.0, 1.0))) {
+            val world = from(from ?: Stance.PRONE)
+            val start = if (from == null) 0 else 25
+            val take = film(world, start + 120) { lying(if (it <= start) Vec2(0.0, 0.0) else way)(it) }.ticks(start + 1, start + 120)
+            check("down from $from, to $way", take)
+            assertTrue(take.figures.all { it[HEAD].y < 0.5 }, "down from $from, to $way: he stays down")
             val hips = take.figures.last()[PELVIS]
             assertTrue(Math.hypot(hips.x - world.soldier.pos.x, hips.z - world.soldier.pos.y) < 0.12, "to $way: his hips are at $hips and his body is at ${world.soldier.pos}")
         }
@@ -214,10 +253,30 @@ class ProneTest {
         }
     }
 
+    @Test fun `Rise · however he turns while he gets up, he is never seen to turn at once`() {
+        val sides = (0..7).map { forward(it * Math.PI / 4) }
+        for (stance in listOf(Stance.STAND, Stance.CROUCH)) for ((i, side) in sides.withIndex()) for (from in waysDown) for (every in listOf(100, 9, 4)) {
+            val world = field()
+            val walker = lies(world, from)
+            fun heading() = walker.sample(1.0).let { m -> (solve(m.pose, m.placement)[Bone.PELVIS].turn * Vec3.RIGHT).let { headingOf(Vec2(it.x, it.z)) } }
+            var before = heading()
+            for (tick in 1..25) {
+                val way = if (tick / every % 2 == 0) side else side * -1.0
+                Rules.BASE.step(world, Input(mx = way.x, my = way.y, stance = stance))
+                walker.observe(world)
+                val now = heading()
+                val turned = abs(Math.toDegrees(turn(before, now)))
+                // On his feet again he turns as fast as any man who stands.
+                assertTrue(turned < if (tick <= PRONE_TICKS) 8 else 32, "$stance, down from $from, side $i, back every $every: he turns $turned degrees in tick $tick")
+                before = now
+            }
+        }
+    }
+
     @Test fun `Rise · both palms leave the ground before his helmet is at full height on the last tick`() {
-        for (stance in listOf(Stance.STAND, Stance.CROUCH)) {
-            val world = from(Stance.PRONE)
-            val walker = Walker(world.soldier.id, seed = 7).also { it.observe(world) }
+        for (from in waysDown) for (stance in listOf(Stance.STAND, Stance.CROUCH)) {
+            val world = field()
+            val walker = lies(world, from)
             val frames = mutableListOf(walker.sample(1.0))
             var last = 0
             while (last < 60 && (last == 0 || world.soldier.change != null)) {
