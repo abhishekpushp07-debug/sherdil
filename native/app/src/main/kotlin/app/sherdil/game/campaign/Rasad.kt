@@ -29,6 +29,10 @@ internal class Rasad : Chapter {
     private var blast = 0
     private var fordTicks = 0
     private var suppression = 0
+    override var roundsFired = 0
+        private set
+    private var nextRoundAt = 0
+    private val belt get() = BELT - roundsFired
 
     override val stars: Int
         get() = if (result != Result.WON) 0 else
@@ -52,7 +56,7 @@ internal class Rasad : Chapter {
     override val status: String
         get() = when {
             step == 1 && fuse > 0 -> "$living mules · fuse ${seconds(fuse)}s"
-            step == 2 && fordTicks > 0 -> "$living mules · ${seconds(FORD_TIME - fordTicks)}s"
+            step == 2 && fordTicks > 0 -> "$living mules · ${seconds(FORD_TIME - fordTicks)}s · $belt rds"
             step == 4 -> "$arrived/$living mules at depot"
             else -> "$living/$COLUMN_SIZE mules · ${Integer.bitCount(caches)}/2 caches"
         }
@@ -63,7 +67,9 @@ internal class Rasad : Chapter {
             result == Result.LOST && living < MIN_MULES -> "Fewer than six mules. Use the mounted gun."
             result == Result.LOST -> "You fell. Leave the blast ring and use the banks."
             fuse > 0 -> "Fuse lit. Leave the blast ring."
+            step == 2 && belt == 0 -> "Belt empty. Stay behind the bank."
             step == 2 && rushing -> "Rush across the water. Fire now."
+            step == 2 && fordTicks in 1..WAVE_WARN -> "One belt. Save your fire for each rush."
             step == 1 && phaseTicks < 90 -> "Rockslide ahead. Ambush above the road."
             (step == 1 || step == 3) && volleyWarning -> "Incoming from the ledge. Get low."
             step == 3 && work > 0 -> "Keep pressure on the ledge."
@@ -75,7 +81,7 @@ internal class Rasad : Chapter {
             activeCache != 0 -> "DISABLE"
             step == 1 && !charge -> "TAKE C4"
             step == 1 && fuse == 0 -> "PLANT"
-            step == 2 -> "FIRE"
+            step == 2 && belt > 0 -> "FIRE"
             step == 3 -> "SUPPRESS"
             else -> ""
         }
@@ -178,9 +184,14 @@ internal class Rasad : Chapter {
         advanceColumn(54.0)
         val atGun = near(-4.0, 59.0, 2.5)
         if (atGun || fordTicks > 0) fordTicks++
-        if (rushing && act && atGun) suppression++
+        // Fixed cadence across taps. Quiet fire consumes the same belt as a defended rush.
+        if (act && atGun && belt > 0 && fordTicks >= nextRoundAt) {
+            nextRoundAt = fordTicks + 3
+            roundsFired++
+            if (rushing) suppression++
+        }
         if (fordTicks % WAVE_PERIOD == WAVE_HIT) {
-            if (suppression < 40) {
+            if (suppression < 14) {
                 living -= 2
                 if (atGun) hp -= 10
             }
@@ -224,8 +235,10 @@ internal class Rasad : Chapter {
         for (metres in 0..126 step 6) {
             val north = metres.toDouble()
             out.put(Feature.TRACK, roadX(north), north, 2.2)
-            out.put(Feature.ROCK, -15.0, north + 1.0, 1.7)
-            if (metres % 12 == 0) out.put(Feature.TREE, 15.0, north + 2.0, 1.3)
+            if (metres % 18 != 0) {
+                out.put(Feature.ROCK, -13.5 + 2.4 * sin(north), north + 2.0 * sin(1.3 * north),
+                    1.22 + .71 * sin(.57 * north))
+            }
         }
         for (index in 0 until living) {
             val north = muleY(index)
@@ -263,6 +276,7 @@ internal class Rasad : Chapter {
 
     private companion object {
         const val HZ = 30
+        const val BELT = 204
         const val COLUMN_SIZE = 12
         const val MIN_MULES = 6
         const val DEPOT = 114.0

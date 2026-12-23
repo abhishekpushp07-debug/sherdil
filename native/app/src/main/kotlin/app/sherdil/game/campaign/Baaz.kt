@@ -45,6 +45,7 @@ internal class Baaz : Chapter {
     private var boltTicks = 0
     private var cooldown = 0
     private var ammo = 12
+    override val roundsFired get() = 12 - ammo
     private var smokes = 2
     private var smokeAt: Point? = null
     private var smokeTicks = 0

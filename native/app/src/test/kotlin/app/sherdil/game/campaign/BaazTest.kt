@@ -5,8 +5,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BaazTest {
-    private fun Baaz.walk(east: Double, north: Double) {
+    private fun Baaz.walk(east: Double, north: Double, finish: Boolean = false) {
         repeat(800) {
+            if (finish && result == Result.WON) return
             val dx = east - x
             val dy = north - y
             val distance = hypot(dx, dy)
@@ -20,10 +21,8 @@ class BaazTest {
     private fun Baaz.walkToGoal() = walk(goalX, goalY)
 
     private fun Baaz.waitForShot(line: String) {
-        repeat(210) {
-            if (cue != line) return@repeat
-            tick(Orders(low = true))
-        }
+        var left = 210
+        while (cue == line && left-- > 0) tick(Orders(low = true))
         repeat(210) {
             tick(Orders(low = true))
             if (cue == line) return
@@ -49,11 +48,10 @@ class BaazTest {
         game.waitForShot(passed)
         game.walk(13.0, 44.0)
         assertEquals(1, game.stars)
-        game.waitForShot(passed)
-        game.walkToGoal()
-        repeat(18) { game.tick(Orders(act = true)) }
-        repeat(2) {
+        repeat(3) {
+            game.waitForShot(passed)
             game.walkToGoal()
+            game.waitForShot(passed)
             repeat(18) { game.tick(Orders(act = true)) }
         }
         assertEquals(3, game.step)
@@ -61,11 +59,15 @@ class BaazTest {
         game.walkToGoal()
         game.tick(Orders(act = true))
         assertTrue(game.status.contains("Baaz 260"))
-        repeat(2) {
-            game.waitForShot(bolt)
-            game.tick(Orders(act = true))
-        }
         val firstPost = game.goalX
+        game.waitForShot(bolt)
+        game.tick(Orders(act = true))
+        repeat(35) { game.tick(Orders(low = true)) }
+        assertEquals("Baaz moved after only one shot", firstPost, game.goalX, .0)
+
+        game.waitForShot(bolt)
+        game.tick(Orders(act = true))
+        assertEquals("The second shot still leaves a bolt window", firstPost, game.goalX, .0)
         repeat(35) { game.tick(Orders(low = true)) }
         assertNotEquals(firstPost, game.goalX, .01)
         val glints = mutableListOf<Double>()
@@ -86,7 +88,7 @@ class BaazTest {
         assertEquals("Extraction without the logbook", Result.LIVE, game.result)
         game.walkToGoal()
         game.tick(Orders(act = true))
-        game.walkToGoal()
+        game.walk(game.goalX, game.goalY, finish = true)
         assertEquals(Result.WON, game.result)
         assertEquals(3, game.stars)
         assertTrue(game.cue.contains("another hand"))

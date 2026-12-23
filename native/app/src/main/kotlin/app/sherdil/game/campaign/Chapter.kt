@@ -17,6 +17,7 @@ internal interface Chapter {
     val goalY: Double
     val result: Result
     val stars: Int // earned optional goals, 0..3
+    val roundsFired: Int get() = 0 // cumulative reports from the player's weapon this attempt
     fun tick(input: Orders) // one 30 Hz tick. Chapter owns movement, bounds, damage.
     fun scene(out: SceneSink) // no hero or goal (rendered automatically)
 }

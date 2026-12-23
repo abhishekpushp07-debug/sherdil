@@ -60,6 +60,17 @@ class RasadTest {
         assertTrue(game.cue.contains("route card", ignoreCase = true))
     }
 
+    @Test fun holdingTheTriggerThroughQuietWaterSpendsTheBeltBeforeTheLastRush() {
+        val game = Rasad()
+        game.escortAndClearSlide()
+        game.walkTo(-4.0, 59.0)
+        repeat(60 * 30) { game.tick(Orders(act = true)) }
+        assertEquals(Result.LOST, game.result)
+        assertEquals(2, game.step)
+        assertEquals(204, game.roundsFired)
+        assertTrue(game.cue.contains("mules"))
+    }
+
     @Test fun warningsPrecedeLosingTheColumnWhenTheFordIsLeftUndefended() {
         val game = Rasad()
         game.escortAndClearSlide()
