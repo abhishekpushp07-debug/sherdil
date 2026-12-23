@@ -3,6 +3,7 @@ package app.sherdil.ai.n027
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.minds.walkRoutine
 import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.pressure.Pressure
 import app.sherdil.ai.senses.Heard
@@ -510,6 +511,9 @@ class DirectorTest {
         assertNotEquals(eased.fingerprint(), rested.fingerprint(), "A copy remembers the ease")
     }
 
+    /** Men who fight but never shoot, so that only the test decides what hurts the soldier. */
+    private fun Rules.withPeacefulMinds() = withMinds().direct(::walkRoutine)
+
     @Test
     fun `Director · the step feeds the director`() {
         val world = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
@@ -521,7 +525,7 @@ class DirectorTest {
                 it.soldier.hp -= harm
                 it.events += hit(it.soldier.id, harm)
             }
-        }.withDirector()
+        }.withPeacefulMinds()
         fun play(seconds: Int) = repeat(seconds * 30) { rules.step(world, Input(holdFire = true)) }
 
         play(3)
@@ -911,7 +915,7 @@ class DirectorTest {
         val world = field()
         world.threaten(Threat.FIGHTING, 3)
         world.threaten(Threat.OUT, 2)
-        val rules = Rules.BASE.withDirector()
+        val rules = Rules.BASE.withPeacefulMinds()
         val samples = (0 until 90).mapNotNull {
             rules.step(world, Input(holdFire = true))
             if (it == 60) world.soldier.hp = 40.0
