@@ -2,6 +2,7 @@ package app.sherdil.checkpoint
 
 import app.sherdil.rules.World
 import app.sherdil.save.Capture
+import app.sherdil.save.Claim
 import app.sherdil.save.Header
 import app.sherdil.save.Language
 import app.sherdil.save.Profile
@@ -70,21 +71,63 @@ class CheckpointStore(private val files: Files, private val records: Records) {
     }
 }
 
-/** The player's profile, in its own file. Both functions throw IOException when the disk does not answer. */
+/**
+ * The player's profile, in two files with the same content, so that losing one loses nothing.
+ * Every function throws IOException when the disk does not answer or did not keep what was written.
+ */
 class ProfileStore(private val files: Files) {
     /** A new profile when there is none that this game can read. */
-    fun open(): Profile = read() ?: Profile()
+    fun open(): Profile = together(NAMES.map(::read))
 
-    /** A profile that this game cannot read is kept aside, because a newer game may still want it. */
-    fun save(profile: Profile) {
-        if (files.size(NAME) != null && read() == null) files.setAside(NAME)
-        files.replace(NAME, profile.write())
+    /** Saves the player's preferences. Attempts and results are counted only by the two functions below. */
+    fun save(profile: Profile): Set<Claim> = update { it.copy(language = profile.language) }
+
+    /** The host calls this before the first tick of a new attempt. Without it the attempt is never paid. */
+    fun begin(attempt: Long): Set<Claim> = update { it.copy(attempts = it.attempts + attempt) }
+
+    /** Records a result. Nobody can tell what an attempt that this profile does not know was paid, so it gets nothing. */
+    fun claim(claim: Claim): Set<Claim> {
+        // With two sound files, a failure between them shows later that the result was not paid.
+        if (NAMES.any { read(it) == null }) update { it }
+        return update { if (claim.attempt in it.attempts) it.copy(claimed = it.claimed + claim) else it }
     }
 
-    private fun read(): Profile? = if (files.size(NAME) == null) null else Profile.read(files.read(NAME))
+    /**
+     * Answers with the results to pay now, because only now both files have them.
+     * One that a broken save left in a single file is among them, whichever function completes it.
+     */
+    private fun update(change: (Profile) -> Profile): Set<Claim> {
+        val found = NAMES.map(::read)
+        val before = together(found)
+        val after = change(before)
+        for (name in NAMES) write(name, after)
+        // If a file was lost, it may have held a result that was paid. Not paying is safer than paying twice.
+        val waiting = if (null in found) emptySet() else before.claimed.filterTo(HashSet()) { claim -> found.any { claim !in it!!.claimed } }
+        return waiting + (after.claimed - before.claimed)
+    }
+
+    /** The first file is written first, so it is the newer one whenever they differ. */
+    private fun together(found: List<Profile?>): Profile = found.filterNotNull().let { sound ->
+        Profile(
+            sound.firstOrNull()?.language ?: Profile().language,
+            sound.flatMapTo(LinkedHashSet()) { it.claimed }, sound.flatMapTo(LinkedHashSet()) { it.attempts },
+        )
+    }
+
+    /** A profile that this game cannot read is kept aside, because a newer game may still want it. */
+    private fun write(name: String, profile: Profile) {
+        if (files.size(name) != null && read(name) == null) files.setAside(name)
+        files.replace(name, profile.write())
+        if (read(name) != profile) throw IOException("$name did not keep what was written")
+    }
+
+    private fun read(name: String): Profile? {
+        val size = files.size(name)
+        return if (size == null || size > Records.MAX_BYTES) null else Profile.read(files.read(name))
+    }
 
     private companion object {
-        const val NAME = "profile.save"
+        val NAMES = listOf("profile.save", "profile.copy")
     }
 }
 
