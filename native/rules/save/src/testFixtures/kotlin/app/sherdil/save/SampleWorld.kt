@@ -86,7 +86,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
         it.aim.settledGun = 21
         it.aim.tapped = 7
         it.aim.watched = 5
-        it.aim.tappedAt = Vec2(31.5, 64.25)
+        it.aim.seenAt = Vec2(31.5, 64.25)
         it.aim.tappedHiddenTicks = 8
     }
     val watcher = Foe(6, FoeKind.NISHANCHI, Vec2(12.0, 31.0), hp = 70.5, Routine.Patrol(listOf(Vec2(12.0, 31.0), Vec2(14.0, 32.0)))).also {

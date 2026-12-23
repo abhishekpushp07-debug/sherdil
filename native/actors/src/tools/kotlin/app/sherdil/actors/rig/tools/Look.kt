@@ -38,6 +38,11 @@ private val LOOKS: Map<String, () -> File> = mapOf(
     },
     "guns" to { guns() },
     "armed" to { armed() },
+    "foes" to { foes() },
+    "foes-close" to { foesClose() },
+    "foes-moving" to { foesMoving() },
+    "loose-rounds" to { looseRounds() },
+    "foes-far" to { foesFar() },
     "gun-outlines" to { gunOutlines() },
     "toes" to { toes() },
     "gloves" to { gloves() },
@@ -48,6 +53,12 @@ private val LOOKS: Map<String, () -> File> = mapOf(
         turning("overhead-back", SOLDIER, Vec3(0.0, 1.50, 0.0), 1.10, listOf(0, 60, 120, 180), 460, 560, overhead(1.0))
     },
     "thigh" to { turning("thigh", SOLDIER, Vec3(0.0, 0.92, -0.10), 0.70, listOf(-40, 20, 60, 150), 460, 560, Pose().apply { bend(thigh(Side.RIGHT), flex = 90.0); bend(shin(Side.RIGHT), flex = 90.0); bend(upperArm(Side.RIGHT), aside = 40.0) }) },
+    "crouch" to {
+        // Both thighs up, from where the hem and the seat show.
+        sheet("crouch", 4, listOf(75.0, 90.0).flatMap { up -> listOf(180, 140, 90, 30).map { from ->
+            Cell("%.0f, $from°".format(up), draw(SOLDIER.posed(seated(up)), Camera.around(Vec3(0.0, 0.92, -0.08), from.toDouble(), 0.80, 6.0), 460, 460))
+        } })
+    },
     "elbow" to {
         watch("elbow", 2.0, 12, 6, 300, 340, camera = { Camera.around(Vec3(0.24, 1.14, -0.10), 75.0, 0.62) }) { time -> SOLDIER.posed(folded(time / 2)) }
     },
@@ -116,6 +127,15 @@ fun folded(share: Double) = Pose().apply {
     bend(Bone.FOREARM_R, flex = 145 * share)
     bend(Bone.THIGH_R, flex = 75 * share, aside = 4.0)
     bend(Bone.SHIN_R, flex = 140 * share)
+}
+
+/** Both thighs raised by [up] degrees, the shins hanging, the arms clear of the hips. */
+fun seated(up: Double) = Pose().apply {
+    for (side in Side.entries) {
+        bend(thigh(side), flex = up, aside = 6.0)
+        bend(shin(side), flex = up)
+        bend(upperArm(side), flex = 30.0, aside = 30.0)
+    }
 }
 
 /** Both hands from the thighs to a high shelf. */

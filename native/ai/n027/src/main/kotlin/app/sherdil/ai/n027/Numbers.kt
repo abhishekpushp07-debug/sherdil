@@ -7,7 +7,6 @@ import app.sherdil.ai.squads.fits
 import app.sherdil.ai.squads.insideBorder
 import app.sherdil.ai.squads.openGround
 import app.sherdil.rules.Difficulty
-import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
@@ -15,8 +14,6 @@ import app.sherdil.rules.distance
 
 /** Keeps the choice of men apart from the run, which starts from the same seed. */
 private const val MEN_SEED = 0x5ca1ab1eL
-
-private val NAMED_KINDS = setOf(FoeKind.RADIOWALA, FoeKind.SARDAR)
 
 /** A half rounds up. Whole hundredths keep an exact half exact. */
 internal fun scaledCount(men: Int, difficulty: Difficulty) =
@@ -30,7 +27,7 @@ internal fun scaledCount(men: Int, difficulty: Difficulty) =
 fun Scenario.atLevel(seed: Long, difficulty: Difficulty): Scenario {
     require(level == null) { "Scenario $id is already scaled for $level" }
     val rng = Rng(seed xor MEN_SEED)
-    val extras = foes.filter { it.kind !in NAMED_KINDS && !it.always }.toMutableList()
+    val extras = foes.filter { !it.onEveryLevel }.toMutableList()
     for (last in extras.indices.reversed()) extras += extras.removeAt(rng.below(last + 1))
     val wanted = scaledCount(extras.size, difficulty)
     val copies = copyMen(extras, wanted - extras.size, rng)

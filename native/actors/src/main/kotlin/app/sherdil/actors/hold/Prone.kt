@@ -6,6 +6,7 @@ import app.sherdil.actors.rig.Pose
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.bend
 import app.sherdil.actors.rig.clamp
+import app.sherdil.actors.rig.turnX
 import app.sherdil.rules.Weapon
 import kotlin.math.abs
 import kotlin.math.asin
@@ -47,7 +48,7 @@ fun prone(weapon: Weapon, legs: Pose, pitch: Double, raised: Double = 1.0, dip: 
         pose.clamp(bone)
     }
     val lowest = (pitch - PRONE_LOWERED).coerceAtLeast(slope + OVER_GROUND).coerceAtMost(pitch)
-    return pose.mount(weapon, legs.facing(0.0), pitch, lowest, PRONE_REST, proneSupport(weapon), raised, dip, kick)
+    return pose.mount(weapon, legs.facing(0.0), gaze = legs.facing(0.0) * turnX(pitch), sights = 1.0, pitch, lowest, PRONE_REST, proneSupport(weapon), raised, dip, kick)
 }
 
 /** Where the left palm goes on the fore-end when he lies down. */

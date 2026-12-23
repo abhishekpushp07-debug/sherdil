@@ -1,0 +1,149 @@
+diff --git a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Attempt.kt b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Attempt.kt
+index ade7e2eef..9bbe945f6 100644
+--- a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Attempt.kt
++++ b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Attempt.kt
+@@ -3,26 +3,33 @@ package app.sherdil.firstnight
+ import app.sherdil.rules.Difficulty
+ import app.sherdil.rules.Input
+ import app.sherdil.rules.Options
++import app.sherdil.rules.Part
+ import app.sherdil.rules.Rules
+ import app.sherdil.rules.Status
+ import app.sherdil.rules.World
+ 
+ /** One sitting with a mission: the world he plays, and the place a loss sends him back to. */
+-class Attempt(
++class Attempt private constructor(
+     private val mission: Mission, private val given: Rules, private val seed: Long, private val options: Options = Options(),
+     private val hut: String = Word.HUT.hinglish, val slot: SaveSlot = SaveSlot.CAMPAIGN,
++    start: World, private val tally: Tally,
+ ) {
++    constructor(
++        mission: Mission, given: Rules, seed: Long, options: Options = Options(), hut: String = Word.HUT.hinglish, slot: SaveSlot = SaveSlot.CAMPAIGN,
++    ) : this(mission, given, seed, options, hut, slot, mission.start(seed, options), Tally())
++
+     private val rules = given.withNight(hut)
+-    var world = mission.start(seed, options)
++    var world = start
+         private set
+ 
+     /** Counts the retries. A retry turns the tick back, so an event is known by run, tick and place in the tick. */
+-    var run = 0
+-        private set
++    val run get() = tally.retries
++
++    /** What the save keeps besides the world. */
++    val sitting: Part get() = tally
+ 
+     /** Kept outside the world, so a copy of the world never carries another world. */
+     private var checkpoint = world.copy()
+-    private val tally = Tally()
+ 
+     /** Nothing happens after the end, until a retry. */
+     fun step(input: Input) {
+@@ -37,7 +44,7 @@ class Attempt(
+     fun view() = world.nightView()
+ 
+     /** What the night came to, won or lost. Null while he plays. */
+-    fun result() = if (world.status == Status.PLAYING) null else tally.result(world, retries = run)
++    fun result() = if (world.status == Status.PLAYING) null else tally.result(world)
+ 
+     /** What izzatAfter needs once he has won. A lost night and practice change nothing, so there it is empty. */
+     val deeds get() = if (world.status == Status.WON && slot != SaveSlot.PRACTICE) tally.deeds.toList() else emptyList()
+@@ -47,9 +54,15 @@ class Attempt(
+         if (world.status != Status.LOST) return
+         // The host has shown what happened before the checkpoint already.
+         world = checkpoint.copy().also { it.events.clear() }
+-        run++
++        tally.retries++
+     }
+ 
+     /** The night from its beginning: same mission, rules, seed, options and slot. */
+     fun startOver() = Attempt(mission, given, seed, options, hut, slot)
++
++    companion object {
++        /** Goes on from a checkpoint and what was saved with it. A loss leads back to this world. */
++        fun resume(mission: Mission, rules: Rules, world: World, sitting: Part, hut: String = Word.HUT.hinglish) =
++            Attempt(mission, rules, world.seed, world.options, hut, SaveSlot.CAMPAIGN, world, sitting.copy() as Tally)
++    }
+ }
+diff --git a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Result.kt b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Result.kt
+index d6a2e96cc..f3392f2bb 100644
+--- a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Result.kt
++++ b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Result.kt
+@@ -7,7 +7,9 @@ import app.sherdil.ai.n026.Harmed
+ import app.sherdil.ai.n026.Tied
+ import app.sherdil.ai.n026.gradeAfter
+ import app.sherdil.rules.Cause
++import app.sherdil.rules.Digest
+ import app.sherdil.rules.Event
++import app.sherdil.rules.Part
+ import app.sherdil.rules.Status
+ import app.sherdil.rules.Weapon
+ import app.sherdil.rules.World
+@@ -35,7 +37,8 @@ data class NightResult(
+ }
+ 
+ /** Counts from the events of each tick. It lives outside the world, so a retry takes nothing back. */
+-internal class Tally {
++internal class Tally : Part {
++    var retries = 0
+     private var ticks = 0
+     private val kills = linkedMapOf<Weapon?, Int>()
+     private var shots = 0
+@@ -62,7 +65,30 @@ internal class Tally {
+         }
+     }
+ 
+-    fun result(world: World, retries: Int) = NightResult(
++    fun save(to: app.sherdil.save.SaveWriter) = with(to) {
++        int(retries); int(ticks); int(shots); int(hits); int(silentKills); double(damageTaken)
++        list(kills.entries) { (weapon, count) -> optional(weapon) { choice(it) }; int(count) }
++        list(deeds) { long(it.who); choice(it.kind) }
++    }
++
++    fun load(from: app.sherdil.save.SaveReader) = with(from) {
++        retries = int(); ticks = int(); shots = int(); hits = int(); silentKills = int(); damageTaken = double()
++        kills += list { optional { choice(Weapon.entries) } to int() }
++        deeds += list { Deed(long(), choice(DeedKind.entries)) }
++    }
++
++    override fun copy() = Tally().also {
++        it.retries = retries; it.ticks = ticks; it.kills += kills; it.shots = shots; it.hits = hits
++        it.silentKills = silentKills; it.damageTaken = damageTaken; it.deeds += deeds
++    }
++
++    override fun digest(into: Digest) = with(into) {
++        add(retries); add(ticks); add(shots); add(hits); add(silentKills); add(damageTaken)
++        addAll(kills.entries) { (weapon, count) -> addOptional(weapon) { add(it) }; add(count) }
++        addAll(deeds) { add(it.who); add(it.kind) }
++    }
++
++    fun result(world: World) = NightResult(
+         world.status, gradeAfter(Grade.S, deeds.toList()), ticks, kills.toMap(), shots, hits, silentKills, damageTaken, world.soldier.hp,
+         retries, deeds.toList(), world.nightView().goals,
+     )
+@@ -72,3 +98,10 @@ internal class Tally {
+ private fun isSilent(world: World, kill: Event.Kill) = world.events.none { noise ->
+     noise is Event.Noise && noise.at == kill.from && world.foes.any { it.hostile && distance(it.pos, noise.at) <= noise.radius }
+ }
++
++object TallyCodec : app.sherdil.save.PartCodec<Part> {
++    override val name = "tally"
++    override val version = 1
++    override fun write(part: Part, to: app.sherdil.save.SaveWriter) = (part as Tally).save(to)
++    override fun read(from: app.sherdil.save.SaveReader, version: Int): Part = Tally().also { it.load(from) }
++}
+diff --git a/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/FirstNight.kt b/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/FirstNight.kt
+index 8ad643308..74af2876e 100644
+--- a/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/FirstNight.kt
++++ b/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/FirstNight.kt
+@@ -30,7 +30,7 @@ object FirstNight {
+ 
+     /** For every part of the night that can be saved today. */
+     val codecs: List<PartCodec<*>> =
+-        listOf(SensesCodec, MindsCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec, DirectorCodec, LossCodec)
++        listOf(SensesCodec, MindsCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec, DirectorCodec, LossCodec, NightCodec(mission))
+ 
+     fun attempt(seed: Long, options: Options = Options(), slot: SaveSlot = SaveSlot.CAMPAIGN) =
+         Attempt(mission, rules, seed, options, slot = slot)
