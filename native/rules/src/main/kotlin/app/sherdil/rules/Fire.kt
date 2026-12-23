@@ -73,7 +73,7 @@ private fun chooseMode(world: World, gun: Gun) {
  * The kind of man he must not shoot at who stands too near this line, or null when it is clear. A man behind the gun does not
  * count. Behind begins past a right angle to the line.
  */
-private fun protectedInLine(world: World, from: Vec2, to: Vec2): Holding? {
+internal fun protectedInLine(world: World, from: Vec2, to: Vec2): Holding? {
     val metres = distance(from, to)
     val end = if (metres == 0.0) to else to + (to - from) * (LINE_BEYOND / metres)
     val ahead = to - from
