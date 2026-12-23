@@ -1,5 +1,7 @@
 package app.sherdil.actors.walk
 
+import app.sherdil.actors.hold.AIM_RANGES
+import app.sherdil.actors.hold.Recent
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Body
@@ -71,8 +73,8 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
     /** The floor he is on above the ground of the map. He walks on it as he would on the ground, so a change of floor changes nothing else. */
     private var raised = 0.0
 
-    /** Call once after every finished tick. The same tick again changes nothing. After a tick that was left out he simply stands there. */
-    fun observe(world: World) {
+    /** Call once after every finished tick. With [recent], which has to observe the tick first, his hips stay where his arms reach the gun. The same tick again changes nothing. After a tick that was left out he simply stands there. */
+    fun observe(world: World, recent: Recent? = null) {
         val body = (if (world.soldier.id == id) world.soldier else world.foe(id)) ?: return
         val known = man
         if (known != null && world.tick == tick && body.pos == place) return
@@ -80,7 +82,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         val follows = known != null && world.tick == tick + 1 && distance(place, body.pos) <= LONGEST_MOVE
         tick = world.tick
         contacts = emptyList()
-        if (follows) follow(world, body, known!!)
+        if (follows) follow(world, body, known!!, recent)
         else {
             // After a jump or a restored game he simply is at the new place.
             floor = newFloor()
@@ -89,7 +91,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         place = body.pos
     }
 
-    private fun follow(world: World, body: Body, known: Man) {
+    private fun follow(world: World, body: Body, known: Man, recent: Recent?) {
         val from = if (floor.owns) floor.handover else null
         floor.observe(world, body, from ?: known.handover)
         if (floor.owns) {
@@ -98,8 +100,14 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         }
         // He gets back on his feet where the floor left him.
         val walks = if (from == null) known else Man(world, body, place, floor.handover).also { man = it }
-        phase += walks.move(world, body)
+        phase += walks.move(world, body, recent?.let { reach(body, it) })
         contacts = walks.landed.map { (foot, at) -> Contact(foot, at, world.ground(body).surface(Vec2(at.x, at.z)), tick).raised() }
+    }
+
+    /** What the gun asks of his hips while he has somebody to aim at. */
+    private fun reach(body: Body, recent: Recent): Reach? {
+        if (body !is Soldier || body.gait == Gait.SPRINT || body.aim.target == null && body.aim.watched == null) return null
+        return Reach(Math.toRadians((recent.aim() ?: return null).heading), AIM_RANGES.getValue((body.gun ?: return null).weapon))
     }
 
     private fun Contact.raised() = copy(at = at + Vec3.UP * raised)
@@ -152,9 +160,9 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         fun plan(fraction: Double) = blend(before, last, now, fraction)
 
         /** Follows the body through one tick and answers with the steps it covered. */
-        fun move(world: World, body: Body): Double {
+        fun move(world: World, body: Body, gun: Reach?): Double {
             val speed = course.moved
-            val setsOff = course.follow(body)
+            val setsOff = course.follow(body, gun)
             // The hips keep some of their old speed for a moment. That is his weight.
             val change = (course.moved - speed) * (0.8 / DT)
             val push = Vec2(driftX.speed, driftY.speed) - change

@@ -1,0 +1,126 @@
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+index 67179b5ea..ad6fd50f1 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+@@ -44,6 +44,9 @@ class Mind {
+     /** Another phase moved him when this tick began, and N022 has cleared the mark since. */
+     internal var busy = false
+ 
++    /** Where he looked when this tick began. Several rules can turn him in one tick, and together they turn him no farther than one. */
++    internal var began = 0.0
++
+     /** He runs for an exit and is done with all this. N022 leaves him alone, like a man who surrendered. */
+     var out = false
+ 
+@@ -224,6 +227,7 @@ class Mind {
+         it.progress = progress
+         it.thoughtTick = thoughtTick
+         it.noiseTick = noiseTick
++        it.began = began
+         it.alarmTick = alarmTick
+     }
+ 
+@@ -258,6 +262,7 @@ class Mind {
+         addOptional(progress) { it.digest(this) }
+         add(thoughtTick)
+         add(noiseTick)
++        add(began)
+         addOptional(alarmTick) { add(it) }
+     }
+ }
+@@ -334,6 +339,7 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
+     mind.busy = mind.taken
+     mind.taken = false
+     mind.thoughtTick = world.tick
++    mind.began = foe.heading
+     mind.noiseTick = noise?.tick ?: mind.noiseTick
+     if (noise?.alarms == true) mind.alarmTick = noise.tick
+ 
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt
+index 3cfa0b20e..c2863479d 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/MindsCodec.kt
+@@ -62,6 +62,7 @@ private fun SaveWriter.mind(mind: Mind) {
+     }
+     long(mind.thoughtTick)
+     long(mind.noiseTick)
++    double(mind.began)
+     optional(mind.alarmTick) { long(it) }
+ }
+ 
+@@ -96,6 +97,7 @@ private fun SaveReader.mind() = Mind().also {
+     it.progress = optional { Progress(point(), point(), double(), int(), optional { point() }, flag()) }
+     it.thoughtTick = long()
+     it.noiseTick = long()
++    it.began = double()
+     it.alarmTick = optional { long() }
+ }
+ 
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
+index 2ca1258a1..45b52982e 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Routines.kt
+@@ -185,6 +185,7 @@ fun walkRoutine(world: World, foe: Foe, ticks: Int, walker: Walker = ::walkTo) {
+     // He has lived these ticks, so he misses none when he is near again.
+     own.thoughtTick += ticks
+     repeat(ticks) {
++        own.began = foe.heading
+         foe.velocity = AT_REST
+         if (!wakes(foe, own, sense)) work(world, foe, own, sense, walker)
+     }
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Walk.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Walk.kt
+index f57ad1439..73d6cf316 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Walk.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Walk.kt
+@@ -84,12 +84,13 @@ internal val AT_REST = Vec2(0.0, 0.0)
+ /** How far his kind turns in one tick. */
+ internal val Foe.turnPerTick get() = (if (kind == FoeKind.MACHINEGUN) MACHINEGUN_TURN else TURN) * DT
+ 
+-/** Turns him towards a heading for one tick, at half his speed while rounds keep him down. */
++/** Turns him towards a heading for one tick, at half his speed while rounds keep him down. Of several calls in one tick the last one counts. */
+ fun face(world: World, foe: Foe, heading: Double) {
+-    val rest = turn(foe.heading, heading)
+     val mind = Minds.of(world)[foe]
++    val from = if (mind.thoughtTick == world.tick) mind.began else foe.heading
++    val rest = turn(from, heading)
+     val most = foe.turnPerTick * if (mind.pinned || mind.slowed) 0.5 else 1.0
+-    foe.heading = if (abs(rest) <= most) heading else foe.heading + sign(rest) * most
++    foe.heading = if (abs(rest) <= most) heading else from + sign(rest) * most
+ }
+ 
+ /**
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt
+index 53d6aa0a8..171e9b672 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/MindsCodecTest.kt
+@@ -61,6 +61,7 @@ class MindsCodecTest {
+         it.progress = Progress(spots[0], spots[1], gained = 0.125, ticks = 4, around = spots[3], arrived = true)
+         it.thoughtTick = 40
+         it.noiseTick = 39
++        it.began = 0.625
+         it.alarmTick = 38
+     }
+ 
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/TurnTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/TurnTest.kt
+index 9e72f962a..189d9636b 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/TurnTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/TurnTest.kt
+@@ -78,6 +78,18 @@ class TurnTest {
+         assertEquals(listOf(8, 8), world.turns(2, runs))
+     }
+ 
++    @Test
++    fun `Turns · who is turned by two rules in one tick turns once, the way the last one wants`() {
++        fun aims(first: Double, last: Double) = RULES.with(Stage.AI) {
++            it.mind().taken = true
++            face(it, it.foes[0], first)
++        }.with(Stage.AI) { face(it, it.foes[0], last) }
++        assertEquals(List(5) { 8 }, turning(FoeKind.BANDOOKCHI).turns(5, aims(3.0, 3.0)))
++
++        fun after(rules: Rules) = turning(FoeKind.BANDOOKCHI).also { it.play(1, rules) }.foes[0].heading
++        assertEquals(after(aims(-1.5, -1.5)), after(aims(1.5, -1.5)))
++    }
++
+     @Test
+     fun `Turns · turning round slowly is not being stuck`() {
+         val world = world(FoeKind.MACHINEGUN)

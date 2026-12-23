@@ -70,7 +70,8 @@ class RealChainTest {
         .with(Stage.FIRE) { world ->
             val noise = when (world.tick) {
                 90L -> Vec2(200.0, 105.0) to 30.0
-                900L -> Vec2(110.0, 180.0) to 60.0
+                // A blast. After a shot he places exactly, a near rusher goes round at once and a far one only when he comes near.
+                900L -> Vec2(110.0, 180.0) to 150.0
                 else -> return@with
             }
             world.events += Event.Noise(world.soldier.id, noise.first, noise.second)

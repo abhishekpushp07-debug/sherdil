@@ -8,7 +8,6 @@ import app.sherdil.ai.fight.followPath
 import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.minds.Walk
 import app.sherdil.ai.minds.mindOf
-import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Foe
 import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stance
@@ -47,19 +46,19 @@ internal fun pushSpots(known: Vec2, first: List<Spot>, otherKnown: Vec2, second:
 }
 
 /**
- * The two nearest men of the line who lost him behind cover set off, once until they see him again. The pause after a
+ * The two nearest men of the line who lost him behind cover set off, once until they see or hear him again. The pause after a
  * throw is longer than a fuse burns, so nobody runs towards a live grenade.
  */
 internal fun push(world: World) {
     val pressure = Pressure.of(world)
     val men = world.foes.filter { role(world, it) == SquadRole.LINE && !mindOf(world, it).telling && !fighterOf(world, it).holds }
         .mapNotNull { foe -> hideout(world, foe)?.let { foe to it } }
-        .filter { (foe, _) -> isTired(world, foe) && Senses.of(world)[foe].lastSeenTick!! > (pressure.lastPush ?: -1) }
-        .sortedWith(compareBy({ (foe, place) -> distance(foe.pos, place) }, { (foe, _) -> foe.id }))
+        .filter { (_, known) -> isTired(world, known) && known.tick > (pressure.lastPush ?: -1) }
+        .sortedWith(compareBy({ (foe, known) -> distance(foe.pos, known.at) }, { (foe, _) -> foe.id }))
     // Nobody goes alone.
     val (other, otherKnown) = men.getOrNull(1) ?: return
     val (one, known) = men[0]
-    val spots = pushSpots(known, places(world, one, known), otherKnown, places(world, other, otherKnown))
+    val spots = pushSpots(known.at, places(world, one, known.at), otherKnown.at, places(world, other, otherKnown.at))
     if (spots == null) {
         pressure.lastTry = world.tick
         return
@@ -94,7 +93,7 @@ private fun closeSpots(world: World, foe: Foe, known: Vec2): List<Spot> {
 internal fun closeIn(world: World) {
     val pushes = Pressure.of(world).pushes
     for ((who, spot) in pushes.toList()) {
-        val foe = world.foe(who)?.takeIf { foe -> role(world, foe) == SquadRole.LINE && quarry(world, foe)?.let { distance(it, spot.at) <= PUSH_METRES + SAME_PLACE } == true }
+        val foe = world.foe(who)?.takeIf { foe -> role(world, foe) == SquadRole.LINE && quarry(world, foe)?.let { distance(it.at, spot.at) <= PUSH_METRES + SAME_PLACE } == true }
         if (foe == null) {
             pushes -= who
             continue

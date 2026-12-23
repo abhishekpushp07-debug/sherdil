@@ -48,8 +48,8 @@ class StepSaves private constructor(
 
     /**
      * Saves the checkpoint once more with what the sitting is now, so ending the game does not undo a loss. The world is the
-     * checkpoint that the running game kept in memory, before forgetFingers(), and step is the checkpoint's. Null also when this
-     * attempt has no checkpoint in this mission yet. Then the mission begins again.
+     * checkpoint that the running game kept in memory, before forgetFingers(), and step is the checkpoint's. Null means only
+     * that nothing was saved, also when this attempt has no checkpoint in this mission yet. The mission decides where he goes on.
      */
     fun afterRetry(world: World, step: Int, sitting: Part): Captured? = if (saved == world.scenarioId) save(world, step, sitting) else null
 
