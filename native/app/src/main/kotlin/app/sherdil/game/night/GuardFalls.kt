@@ -7,6 +7,9 @@ import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.bend
 import app.sherdil.actors.rig.foot
 import app.sherdil.actors.rig.forearm
+import app.sherdil.actors.rig.hand
+import app.sherdil.actors.rig.palm
+import app.sherdil.actors.rig.slerp
 import app.sherdil.actors.rig.heel
 import app.sherdil.actors.rig.shin
 import app.sherdil.actors.rig.smooth
@@ -56,13 +59,12 @@ internal class FallenGuard(
         .map { FallWall(it.second) }
         .toList()
 
-    private val path = when {
-        walls.isEmpty() || clears(BodyFall.NORMAL) -> BodyFall.NORMAL
-        clears(BodyFall.REVERSE) -> BodyFall.REVERSE
-        else -> BodyFall.KNEEL
-    }
+    private val drop = source.gun?.let { GuardWeaponDrop(it, foe.kind.weapon, source.place, side, walls) }
+    private val plan = if (walls.isEmpty()) FallPlan(BodyFall.NORMAL)
+        else plan(BodyFall.NORMAL) ?: plan(BodyFall.REVERSE) ?: plan(BodyFall.KNEEL)
+            ?: FallPlan(BodyFall.KNEEL, LEFT_ARM or RIGHT_ARM)
     private val landing = sample(duration)
-    private val wound = if (path == BodyFall.KNEEL) source.place.feet else impact.onBody(landing)
+    private val wound = if (plan.path == BodyFall.KNEEL) source.place.feet else impact.onBody(landing)
     val contact = Vec3(wound.x, snowHeight(wound.z) + foe.raised, wound.z)
     private var touched = -1
     // The terrain material reserves 0 for an empty slot and 1..16 for dry ground.
@@ -75,7 +77,7 @@ internal class FallenGuard(
     val drying: Boolean get() = touched >= 0 && age - touched < 11
 
     private fun nearLanding(placed: GuardSample): Boolean {
-        if (path == BodyFall.KNEEL) {
+        if (plan.path == BodyFall.KNEEL) {
             for (limb in Side.entries) {
                 val knee = placed.place.frame * placed.pose.frame(shin(limb)).at
                 if (knee.y - snowHeight(knee.z) - foe.raised <= .115) return true
@@ -139,28 +141,82 @@ internal class FallenGuard(
         return GuardSample(pose, source.place, source.gun)
     }
 
-    /** No collision solve each frame. Test the two trajectories once, at most nine samples each. */
-    private fun clears(path: BodyFall): Boolean {
+    private fun plan(path: BodyFall): FallPlan? {
+        val clean = FallPlan(path)
+        val blocked = obstruction(clean)
+        if (blocked == TORSO) return null
+        if (blocked == 0) return clean
+        val tucked = FallPlan(path, blocked)
+        return tucked.takeIf { obstruction(it) == 0 }
+    }
+
+    /** Preflight the two forearms along with the torso. No wall queries on animation ticks. */
+    private fun obstruction(plan: FallPlan): Int {
+        var arms = 0
         var prior = footprint(source)
         for (step in 1..8) {
-            val next = footprint(body((duration * step + 7) / 8, path))
-            for (i in next.indices) {
-                if (walls.any { it.crosses(prior[i], next[i], FOOTPRINT[i].second) }) return false
+            val next = footprint(bodyAlong((duration * step + 7) / 8, plan))
+            for (i in TORSO_PROBES.indices) {
+                if (walls.any { it.crosses(prior[i], next[i], TORSO_PROBES[i].second) }) return TORSO
+            }
+            for (index in 0..1) {
+                val flag = if (index == 0) LEFT_ARM else RIGHT_ARM
+                if (arms and flag != 0) continue
+                val elbow = TORSO_PROBES.size + 3 * index
+                val wrist = elbow + 1
+                val hand = wrist + 1
+                val hit = walls.any { wall ->
+                    wall.crosses(next[elbow], next[wrist], .060) ||
+                        wall.crosses(next[wrist], next[hand], .050) ||
+                        wall.crosses(prior[elbow], next[elbow], .060) ||
+                        wall.crosses(prior[wrist], next[wrist], .054) ||
+                        wall.crosses(prior[hand], next[hand], .050)
+                }
+                if (hit) arms = arms or flag
             }
             prior = next
         }
-        return true
+        return arms
     }
 
-    private fun footprint(sample: GuardSample) = FOOTPRINT.map { (bone, _) ->
-        val p = sample.place.frame * sample.pose.frame(bone).at
-        p.copy(y = p.y - snowHeight(p.z))
+    private fun footprint(sample: GuardSample): List<Vec3> {
+        val rig = solve(sample.pose, sample.place)
+        fun grade(p: Vec3) = p.copy(y = p.y - snowHeight(p.z))
+        val points = ArrayList<Vec3>(9)
+        for ((bone, _) in TORSO_PROBES) points.add(grade(rig[bone].at))
+        for (side in listOf(Side.LEFT, Side.RIGHT)) {
+            points.add(grade(rig[forearm(side)].at))
+            points.add(grade(rig[hand(side)].at))
+            points.add(grade(rig[palm(side)].at))
+        }
+        return points
+    }
+
+    private fun bodyAlong(frame: Int, plan: FallPlan): GuardSample {
+        val placed = body(frame, plan.path)
+        if (frame == 0 || plan.arms == 0) return placed
+        val pose = placed.pose
+        val weight = smooth(.0, .20, frame.toDouble() / duration)
+        for (side in Side.entries) {
+            val flag = if (side == Side.LEFT) LEFT_ARM else RIGHT_ARM
+            if (plan.arms and flag == 0) continue
+            val upper = upperArm(side)
+            val lower = forearm(side)
+            val armTurn = pose[upper]
+            val elbowTurn = pose[lower]
+            // Fold the forearm toward the chest with the elbow close to the ribs.
+            pose.bend(upper, flex = 7.0, aside = 6.0)
+            pose.bend(lower, flex = 97.0)
+            pose[upper] = slerp(armTurn, pose[upper], weight)
+            pose[lower] = slerp(elbowTurn, pose[lower], weight)
+        }
+        return placed
     }
 
     internal fun sample(frame: Int): GuardSample {
-        val placed = body(frame, path)
+        val placed = bodyAlong(frame, plan)
         if (frame == 0) return placed
-        val gun = source.gun?.let { droppedWeapon(it, foe.kind.weapon, source.place, frame, side) }
+        val gun = drop?.sample(frame)
         return placed.copy(gun = gun)
     }
 
@@ -177,10 +233,15 @@ internal class FallenGuard(
 
 private enum class BodyFall { NORMAL, REVERSE, KNEEL }
 
-private val FOOTPRINT = listOf(Bone.PELVIS to .15, Bone.CHEST to .16, Bone.HEAD to .13)
+private data class FallPlan(val path: BodyFall, val arms: Int = 0)
+
+private const val LEFT_ARM = 1
+private const val RIGHT_ARM = 2
+private const val TORSO = 4
+private val TORSO_PROBES = listOf(Bone.PELVIS to .15, Bone.CHEST to .16, Bone.HEAD to .13)
 
 /** Shape bounds expanded by the body probe. Heights are relative to the terrain. */
-private class FallWall(wall: Cover) {
+internal class FallWall(wall: Cover) {
     private val x: ClosedFloatingPointRange<Double>
     private val z: ClosedFloatingPointRange<Double>
     private val height = wall.kind.height.metres

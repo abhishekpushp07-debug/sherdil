@@ -9,16 +9,20 @@ import kotlin.math.sqrt
 
 /** Advance the existing rigid palette column from the last held world pose.
  * No pickup or extra renderable. The same tick always gives the same pose. */
-internal fun droppedWeapon(start: Frame, weapon: Weapon, place: Placement, ticks: Int, side: Double): Frame {
+internal fun droppedWeapon(start: Frame, weapon: Weapon, place: Placement, ticks: Int, side: Double): Frame =
+    droppedWeapon(start, weapon, place, ticks, side, null)
+
+internal fun droppedWeapon(start: Frame, weapon: Weapon, place: Placement, ticks: Int, side: Double,
+                           target: DropTarget?): Frame {
     if (ticks <= 0) return start
     val rig = SOCKETS.getValue(weapon)
     val sign = if (side < .0) -1.0 else 1.0
     val edge = sign * (.54 + .14 * abs(side))
-    val land = place.frame * Vec3(edge, .0, -.27)
+    val land = place.frame * (target?.offset ?: Vec3(edge, .0, -.27))
     // Keep the protruding side of the SMG up. Tip the entire prop to the
     // grade under its length, retaining any platform height at the feet.
     val roll = if (weapon == Weapon.SMG) -90.0 else 90.0
-    val flat = place.frame.turn * turnY(-sign * 23.0) * turnZ(roll)
+    val flat = place.frame.turn * turnY(target?.yaw ?: (-sign * 23.0)) * turnZ(roll)
     val front = (flat * rig.muzzle).z
     val rear = (flat * (rig.butt ?: Vec3.ZERO)).z
     val lo = minOf(front, rear, .0) - .14
