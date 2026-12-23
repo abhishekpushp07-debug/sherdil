@@ -22,6 +22,8 @@ import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.hitChance
 import app.sherdil.rules.shootAt
+import app.sherdil.rules.Soldier
+import app.sherdil.rules.bulletPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -315,5 +317,26 @@ class BlindTest {
             }
             assertTrue(aimed > 50, "$kind $seed: $aimed ticks")
         }
+    }
+
+    @Test
+    fun `Combat · a blind round that goes wide ends on the wall it meets`() {
+        val old = Vec2(30.0, 10.0)
+        var wide = 0
+        val through = (1L..400L).count { seed ->
+            // The wall stands just beside the line.
+            val world = Scenario(
+                "wide", Size(60.0, 60.0), old, listOf(ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(30.6, 10.7, 4.0, 0.6))),
+                foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, Vec2(30.0, 37.0))),
+            ).world(seed)
+            val foe = world.foes[0]
+            blindRound(world, foe, world.newGun(foe.kind.weapon), old)
+            val at = world.events.filterIsInstance<Event.Impact>().singleOrNull()?.at ?: return@count false
+            wide++
+            val stop = bulletPath(world, foe, Soldier(0, old, 100.0), foe.kind.weapon.penetration, at).stoppedAt
+            stop != null && stop < 1 - 1e-6
+        }
+        assertEquals(0, through, "of $wide")
+        assertTrue(wide > 200)
     }
 }
