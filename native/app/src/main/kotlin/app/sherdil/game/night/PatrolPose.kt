@@ -84,11 +84,17 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         val pose = signalClimbPose(moment.pose, place, body)
         val weapon = body.gun?.weapon ?: return pack(pose, place, null)
         val history = recent!!
-        val aim = history.aim()
+        val sinceShot = history.sinceShot
+        val upper = upperPose(body, sinceShot, history.sinceHurt)
+        // A kill can clear the target on the shot tick. Follow through on the
+        // last bearing while the flash is visible, then lower over seven ticks.
+        val release = if (upper == UpperPose.IDLE && body.action == null && sinceShot != null)
+            (1 - (sinceShot + 1 - FLASH_TICKS) / 7.0).coerceIn(0.0, 1.0) else 0.0
+        val aim = history.aim(1.0 - release)
         val heading = aim?.heading ?: Math.toDegrees(body.heading)
-        val upper = upperPose(body, history.sinceShot, history.sinceHurt)
         val raised = when (upper) {
-            UpperPose.IDLE, UpperPose.ROLLING, UpperPose.CLIMBING, UpperPose.DOWN -> 0.0
+            UpperPose.IDLE -> release
+            UpperPose.ROLLING, UpperPose.CLIMBING, UpperPose.DOWN -> 0.0
             UpperPose.SETTLING -> (1 - body.aim.settle / ceil(weapon.settle / DT).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
             else -> 1.0
         }
@@ -98,7 +104,7 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
             raised = raised, dip = history.dip())
         val hands = history.hands(hold.pouch)
         val man = if (hands == null) hold else hold.with(weapon, hands)
-        val gun = if (upper == UpperPose.SHOOTING && (history.sinceShot ?: Long.MAX_VALUE) >= FLASH_TICKS &&
+        val gun = if (upper == UpperPose.SHOOTING && (sinceShot ?: Long.MAX_VALUE) >= FLASH_TICKS &&
             body.action == null && body.raised == 0.0 && body.stance == Stance.STAND &&
             SOCKETS.getValue(weapon).butt != null
         ) stairCarry(body.pos, place, man.pose, man.gun, weapon) else man.gun
