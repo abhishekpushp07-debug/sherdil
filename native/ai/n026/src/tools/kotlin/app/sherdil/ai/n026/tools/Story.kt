@@ -60,10 +60,12 @@ class Story(val seed: Long, rules: Rules = Rules.BASE.withMorale()) {
         val player = steadyPlayer()
         while (world.status == Status.PLAYING && world.tick < (brokenAt?.plus(AFTERMATH) ?: MOST_TICKS)) {
             val before = world.foes.associate { it.id to it.pos }
+            val prisoners = world.foes.filter { it.surrendered }.map { it.id }
             val morale = Morale.of(world)[1]?.morale
             rules.step(world, player(world))
             log += world.events
             judge(before)
+            fault("The soldier hit a prisoner", world.events.any { it is Event.Hit && it.who == me && it.target in prisoners })
             if (!breaks && Squads.of(world).all.single().state == Mood.ENGAGED) {
                 engagedTicks++
                 fault("They found their nerve in the middle of the fight", morale != null && Morale.of(world)[1]!!.morale > morale)
@@ -82,11 +84,15 @@ class Story(val seed: Long, rules: Rules = Rules.BASE.withMorale()) {
 
     private fun judge(before: Map<Long, Vec2>) {
         if (NerveLost(1, NerveLevel.BROKEN) in world.events) brokenAt = world.tick
+        for ((who) in world.events.filterIsInstance<Surrendered>()) {
+            val metres = world.foe(who)?.let { distance(it.pos, world.soldier.pos) }
+            fault("Man $who gave up without a break", !breaks)
+            fault("Man $who gave up $metres m from the soldier", metres == null || metres > 20.0)
+            fault("Man $who gave up behind cover", world.foe(who)?.posture != Posture.OPEN)
+        }
         val man = world.foe(NEAR)
         if (Surrendered(NEAR) in world.events) {
             gaveUpAfter = brokenAt?.let { world.tick - it }
-            fault("He gave up without a break", !breaks)
-            fault("He is too far away to give up", man == null || distance(man.pos, world.soldier.pos) > 20.0)
             fault("He did not lay down his one rifle", world.items.filter { man != null && distance(it.pos, man.pos) < 0.01 }.map { it.itemId } != listOf("ak"))
         }
         val still = breaks && man != null && man.hostile && isCornered(man)

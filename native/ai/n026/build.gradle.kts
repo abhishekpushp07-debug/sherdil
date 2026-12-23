@@ -18,7 +18,7 @@ tasks.test {
 
 tasks.register<JavaExec>("arena") {
     group = "sherdil"
-    description = "Stages one measured scene: --args=\"izzat\""
+    description = "Stages one measured scene: --args=\"izzat\" or \"morale\""
     classpath = tools.runtimeClasspath
     mainClass = "app.sherdil.ai.n026.tools.ArenaKt"
     systemProperty("java.awt.headless", true)
