@@ -171,7 +171,9 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 85. **From prone, Aad protects at once and the body still takes its time.** He cannot peek or shoot over the cover before the 18 ticks of getting up are over. Before, one tap had him standing after 7. (M07, M01)
 86. **The warning mark is shown only for a man whom the soldier sees,** in the picture or at its edge. A man behind a wall, or one who fires blind, gets only his sound. (Codex draws it; test players heed the same.)
 87. **Whoever comes up somewhere else is a surprise again.** If the soldier rises more than about 3 m from the place a man knows, that man needs his reaction time again before he may warn. (M13, measured by M14)
-88. **M16 has finished N026 and takes over N046** (Combat replay integrity) from M07, on branch `claude/sherdil-n046`.
+88. **M16 has finished N026 and takes over N046** (Combat replay integrity) from M07, and goes on pushing to `claude/sherdil-n026`.
+89. **For a man whom a civilian hides, the soldier waits half a second,** or the time his gun needs to settle when that is longer (DMR 0.75, .338 1.6, LMG 0.6 s). A man he no longer sees he leaves at once. Not built yet. (M03)
+90. **A tap does not bind blind fire.** Ducked, he takes the marked man first and another when the marked one is out of reach or covered by a civilian. Not joined yet. (M03)
 
 ## From stand-ins to one real enemy
 
