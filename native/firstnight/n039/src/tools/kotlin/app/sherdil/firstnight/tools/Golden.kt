@@ -4,6 +4,7 @@ import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.NIGHT_RULES
 import app.sherdil.firstnight.chowki7
 import app.sherdil.rules.Status
+import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
 import java.io.File
 import kotlin.system.exitProcess
@@ -12,15 +13,17 @@ const val GOLDEN_SEED = 1999L
 const val GOLDEN_TICKS = 1800L
 
 /** One minute of Chowki 7: he fetches both devices and places them, and the attack begins. */
-fun goldenNight(legs: List<Leg> = WALK): String {
+fun walkedNight(legs: List<Leg>): World {
     val attempt = Attempt(chowki7(), NIGHT_RULES, GOLDEN_SEED)
     val walker = Walker(legs)
-    while (attempt.world.tick < GOLDEN_TICKS) {
-        attempt.step(walker.next(attempt.world))
-        // A night that is over stands still, and this loop would never end.
-        check(attempt.world.status == Status.PLAYING) { "The golden walk loses this night at tick ${attempt.world.tick}" }
-    }
-    return attempt.world.fingerprint()
+    while (attempt.world.tick < GOLDEN_TICKS && attempt.world.status == Status.PLAYING) attempt.step(walker.next(attempt.world))
+    return attempt.world
+}
+
+fun goldenNight(): String {
+    val world = walkedNight(WALK)
+    check(world.status == Status.PLAYING) { "The golden walk loses this night at tick ${world.tick}" }
+    return world.fingerprint()
 }
 
 /** With one file it records the result. With a second file it checks it and marks the pass there. */

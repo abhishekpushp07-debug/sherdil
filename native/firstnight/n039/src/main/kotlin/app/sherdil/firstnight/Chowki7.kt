@@ -147,10 +147,10 @@ private fun men(first: Long, kinds: List<FoeKind>, at: (Int) -> Vec2) =
 
 private fun guard(id: Long, vararg beat: Vec2) = ScenarioFoe(id, FoeKind.PEHREDAR, beat[0], Routine.Patrol(beat.toList()))
 
-/** One walks past the armoury door, the other between the snowbank and the hut. */
+/** One walks past the armoury door, the other from the yard to the lamp before the hut. */
 private val GUARDS = listOf(
     guard(101, Vec2(61.0, 89.0), Vec2(61.0, 98.0)),
-    guard(102, Vec2(74.0, 98.0), Vec2(67.0, 90.0)),
+    guard(102, Vec2(70.0, 97.0), Vec2(84.0, 90.5)),
 )
 
 private val SOUTH = Probe(
