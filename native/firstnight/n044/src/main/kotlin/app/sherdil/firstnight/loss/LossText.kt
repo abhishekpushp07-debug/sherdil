@@ -3,14 +3,13 @@ package app.sherdil.firstnight.loss
 import app.sherdil.firstnight.Word
 import app.sherdil.rules.Cause
 import app.sherdil.rules.FoeKind
+import app.sherdil.save.Language
 import kotlin.math.roundToInt
-
-enum class Language { HINGLISH, HINDI, ENGLISH }
 
 /** The words of the loss screen. The advice is one line that names the cause and what to do, or null when only the facts are known. */
 data class LossText(val title: String, val facts: List<String>, val advice: String?)
 
-/** One phrase in the order of the languages above. */
+/** One phrase in the order of Language. */
 private class Words(private vararg val each: String) {
     operator fun get(language: Language) = each[language.ordinal]
 }
