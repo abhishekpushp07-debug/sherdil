@@ -112,7 +112,10 @@ fun Pose.plantFoot(side: Side, sole: Frame, heelUp: Double = 0.0, pole: Vec3? = 
 private fun Pose.arm(chest: Frame, side: Side, target: Vec3, pole: Vec3?, settle: Boolean = true): Frame {
     val clavicle = clavicle(side)
     val limits = upperArm(side).limits as Shoulder
-    if (settle) this[clavicle] = girdle(side, (chest.turn.inverse() * (target - chest.at) - (upperArm(side).rest - Bone.CHEST.rest)).let { if (it.length < 1e-6) -Vec3.UP else it.unit() })
+    val way = chest.turn.inverse() * (target - chest.at) - (upperArm(side).rest - Bone.CHEST.rest)
+    // A hand near its own shoulder does not shrug, or the shoulder would rise into the hand and turn the arm over.
+    fun follow(arm: Vec3) = slerp(Quat.IDENTITY, girdle(side, arm), smooth(0.12, 0.26, way.length))
+    if (settle) this[clavicle] = follow(if (way.length < 1e-6) -Vec3.UP else way.unit())
     var again = settle
     while (true) {
         val shoulder = Frame(chest * clavicle.offset, chest.turn * this[clavicle])
@@ -122,7 +125,7 @@ private fun Pose.arm(chest: Frame, side: Side, target: Vec3, pole: Vec3?, settle
         val wrist = fold(shoulder, hand(side), target, elbow, bend = 1.0)
         if (!again) return wrist
         // Once more with the shoulder blade that goes with this elbow.
-        this[clavicle] = girdle(side, this[clavicle] * (this[upperArm(side)] * -Vec3.UP))
+        this[clavicle] = follow(this[clavicle] * (this[upperArm(side)] * -Vec3.UP))
         again = false
     }
 }

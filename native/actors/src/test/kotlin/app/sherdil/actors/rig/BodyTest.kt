@@ -192,7 +192,7 @@ class BodyTest {
         }.max()
     }
 
-    /** Cloth round a joint that faces the wrong way, leaving out the hollow of the bend, where it folds on itself unseen. The fold runs to 15 mm past the hinge. */
+    /** Cloth round a joint that faces the wrong way, leaving out the hollow of the bend, where it folds on itself unseen. The fold runs to 5 mm past the hinge. */
     private fun insideOut(shape: Shape, joint: Vec3, hollow: Vec3): Double {
         fun corner(of: FloatArray, i: Int) = Vec3(of[i * 3].toDouble(), of[i * 3 + 1].toDouble(), of[i * 3 + 2].toDouble())
         return (shape.indices.indices step 3).sumOf { t ->
@@ -200,7 +200,7 @@ class BodyTest {
             val lit = (0..2).map { corner(shape.normals, shape.indices[t + it]) }.reduce(Vec3::plus)
             val face = (b - a) cross (c - a)
             val off = (a + b + c) * (1.0 / 3) - joint
-            if ((face dot lit) < 0 && off.length < 0.16 && (hollow.length < 0.2 || (off dot hollow.unit()) < -0.015)) face.length / 2 else 0.0
+            if ((face dot lit) < 0 && off.length < 0.16 && (hollow.length < 0.2 || (off dot hollow.unit()) < -0.005)) face.length / 2 else 0.0
         }
     }
 
@@ -247,7 +247,7 @@ class BodyTest {
         // Middles of the triangles too: vertices alone can hide while the cloth between them cuts through.
         val tucked = (trousers.indices.indices step 3).map { t -> IntArray(3) { trousers.indices[t + it] } }.filter { t -> t.all { trousers.positions[it * 3 + 1] > hem + 0.008 } }
         assertTrue(tucked.size > 40, "only ${tucked.size} triangles reach under the hem")
-        for (bent in listOf(0.0, 60.0, 90.0, 110.0)) for (both in listOf(false, true)) {
+        for (bent in listOf(0.0, 60.0, 75.0, 90.0, 100.0, 110.0)) for (both in listOf(false, true)) {
             val pose = Pose().apply { for (side in if (both) Side.entries else listOf(Side.RIGHT)) { bend(thigh(side), flex = bent); bend(shin(side), flex = bent) } }
             val over = Measure.skin(jacket, palette(pose))
             val under = Measure.skin(trousers, palette(pose))

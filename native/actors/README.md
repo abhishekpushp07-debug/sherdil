@@ -42,6 +42,8 @@ A limb never stretches. The last millimetre before it is straight turns the knee
 
 Waist, spine and chest together turn 45 degrees each way over the pelvis, so he can face his man while his legs follow his path.
 
+Start and blend from `AT_EASE`, never from a bare `Pose()`. That one is the skeleton at zero, with the arms straight down and the hands sunk into the thighs.
+
 ### Hold a gun
 
 Do it in this order. **Any change to the trunk after a reach breaks the hold.** Turn the trunk before the left hand goes to the fore-end.

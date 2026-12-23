@@ -132,7 +132,7 @@ fun fingertip(side: Side, digit: Digit): Vec3 = BOUND[knuckle(side, digit, 3)] *
 
 private fun leg(p: Vec3, side: Side, share: Double, skin: Weights) {
     val knee = local(p, shin(side))
-    val (above, half, below) = hinge(smooth(-0.065, 0.065, -knee.y), smooth(-0.020, 0.090, -knee.z))
+    val (above, half, below) = hinge(smooth(-0.075, 0.075, -knee.y), smooth(-0.050, 0.100, -knee.z))
     skin.add(thigh(side).joint, share * above)
     skin.add(Helper.KNEE_R, side, share * half)
     val ankle = local(p, foot(side))
