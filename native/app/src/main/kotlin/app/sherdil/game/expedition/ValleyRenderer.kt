@@ -48,6 +48,8 @@ internal class ValleyRenderer(data: ValleyData) {
     private val doorMatrix = FloatArray(16)
     private var patrol: Patrol? = null
     private var output: SwapChain? = null
+    private var aspect = 1.0
+    private var projection = .0
 
     init {
         try {
@@ -320,6 +322,10 @@ internal class ValleyRenderer(data: ValleyData) {
             lastSounds = world
         }
         chase.follow(world)
+        if (projection != chase.fov) {
+            projection = chase.fov
+            camera.setProjection(projection, aspect, 0.15, 1450.0, Camera.Fov.VERTICAL)
+        }
         camera.lookAt(chase.eyeX, chase.eyeY, chase.eyeZ, chase.eyeX + chase.forwardX,
             chase.eyeY + chase.forwardY, chase.eyeZ + chase.forwardZ, 0.0, 1.0, 0.0)
         val feet = world.soldier.pos
@@ -358,7 +364,9 @@ internal class ValleyRenderer(data: ValleyData) {
         view.viewport = Viewport(0, 0, width, height)
         val lens = framing(width, height)
         chase?.resize(width, height)
-        camera.setProjection(chase?.fov ?: lens.degrees, lens.aspect, 0.15, 1450.0, Camera.Fov.VERTICAL)
+        aspect = lens.aspect
+        projection = chase?.fov ?: lens.degrees
+        camera.setProjection(projection, aspect, 0.15, 1450.0, Camera.Fov.VERTICAL)
     }
 
     fun draw(walk: Walk, frameTime: Long): Boolean {

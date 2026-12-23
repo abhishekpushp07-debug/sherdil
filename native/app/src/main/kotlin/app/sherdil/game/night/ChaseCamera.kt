@@ -37,6 +37,9 @@ internal class ChaseCamera {
     private var cx = 0.0
     private var cy = 0.0
     private var focal = 1.0
+    private var normalFocal = 1.0
+    private var normalFov = 46.0
+    private val optic = FieldOptic()
     private var landscape = false
     private val posture = LowStancePose()
     val assistance = AssistedYaw()
@@ -54,13 +57,20 @@ internal class ChaseCamera {
         if (cx == 0.0 && revision == 0L && landscape) yawDegrees = 335.0
         cx = width * 0.5
         cy = height * 0.5
-        fov = framing(width, height).degrees
-        focal = cy / tan(Math.toRadians(fov / 2))
+        normalFov = framing(width, height).degrees
+        normalFocal = cy / tan(Math.toRadians(normalFov / 2))
+        setLens()
+    }
+
+    private fun setLens() {
+        focal = normalFocal * optic.gain
+        fov = if (optic.gain == 1.0) normalFov else Math.toDegrees(2 * atan(cy / focal))
     }
 
     fun turn(rightDegrees: Double, upDegrees: Double) {
         if (!rightDegrees.isFinite() || !upDegrees.isFinite()) return
         if (rightDegrees == 0.0 && upDegrees == 0.0) return
+        optic.interrupt()
         assistance.cancel()
         revision++
         yawDegrees = (yawDegrees + rightDegrees).mod(360.0)
@@ -69,6 +79,7 @@ internal class ChaseCamera {
 
     fun face(x: Double, z: Double) {
         if (!x.isFinite() || !z.isFinite() || (x == foot.x && z == foot.y)) return
+        optic.select()
         assistance.cancel()
         revision++
         yawDegrees = Math.toDegrees(atan2(x - foot.x, foot.y - z)).mod(360.0)
@@ -76,6 +87,7 @@ internal class ChaseCamera {
     }
 
     fun select(world: World, foe: Foe) {
+        optic.select()
         assistance.cancel()
         val point = projectFigure(foe)
         // Compare projected pixels at their own precision so that both
@@ -128,17 +140,27 @@ internal class ChaseCamera {
         val boom = 1.0 - .30 * low * (1.0 - room)
         val reach = boom * (yardReach + room * (4.25 * cos(inside) - yardReach))
         val lift = boom * (yardLift + room * (4.25 * sin(inside) - yardLift))
-        eyeX = foot.x - sinYaw * reach
-        eyeZ = foot.y + cosYaw * reach
+        val shoulder = altitude + 1.98 - 1.26 * low
+        if (cy > 0) {
+            val scale = min(cx, cy) / 360.0
+            optic.observe(world, sinYaw, cosYaw, reach, shoulder, normalFocal / scale,
+                2 * cx / scale, assistance.turning)
+            setLens()
+        }
+        val blend = optic.blend
+        val shift = optic.shoulderSide(reach) * blend
+        eyeX = foot.x - sinYaw * reach + cosYaw * shift
+        eyeZ = foot.y + cosYaw * reach + sinYaw * shift
         eye = Vec2(eyeX, eyeZ)
-        val desired = altitude + pivot + lift
+        val raised = altitude + pivot + lift
+        val desired = raised + (shoulder - raised) * blend
         val outside = hypot(eyeX - eyeX.coerceIn(0.0,world.size.w), eyeZ - eyeZ.coerceIn(0.0,world.size.h))
         // The first 7 m outside the perimeter stay level. Keep the longer yard boom clear
         // of the apron as the orbit passes beyond that band.
         val rim = max(0.0, outside - 6.0)
         eyeY = max(desired, snowHeight(eyeZ) + 0.75 + .55 * rim * rim)
-        val corrected = atan2(lift, reach) - atan2(eyeY - altitude - pivot, reach)
-        val pitch = Math.toRadians(look) + corrected
+        val corrected = Math.toRadians(look) + (atan2(lift, reach) - atan2(eyeY - altitude - pivot, reach))
+        val pitch = corrected + (optic.tilt - corrected) * blend
         sinPitch = sin(pitch)
         cosPitch = cos(pitch)
     }
