@@ -135,6 +135,7 @@ data class Scenario(
             lamps = lamps,
         )
         for (setup in setups) world.parts[setup.name] = setup.make(world)
+        world.authored = setups.mapTo(hashSetOf()) { it.name }
         return world
     }
 

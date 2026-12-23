@@ -35,7 +35,7 @@ class InputLog(
     fun play(scenario: Scenario, rules: Rules): World {
         require(scenario.id == this.scenario) { "This log is for ${this.scenario}, not ${scenario.id}" }
         val world = scenario.world(seed, options)
-        require(start == null || start == world.startFingerprint()) { "This log began in another start of ${scenario.id}, with other people, items or cover" }
+        require(start == null || start == world.startFingerprint()) { "This log began in another start of ${scenario.id}, with other people, items, cover or setups" }
         val pilot = script(*changes.toTypedArray())
         while (world.tick < end && world.status == Status.PLAYING) rules.step(world, pilot(world))
         return world
