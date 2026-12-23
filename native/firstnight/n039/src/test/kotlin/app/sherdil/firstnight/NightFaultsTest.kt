@@ -11,8 +11,8 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.forward
-import app.sherdil.rules.times
 import app.sherdil.rules.plus
+import app.sherdil.rules.times
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -41,6 +41,9 @@ class NightFaultsTest {
         }
         assertEquals("chowki7_defend", attempt.view().step?.id)
         assertEquals(0, attempt.view().secondsLeft)
+        // First it sends him to the trench once.
+        attempt.world.soldier.pos = checkNotNull(attempt.view().target)
+        attempt.wait(1)
         leadsToDevice()
         attempt.step(Input(take = attempt.world.items.first { it.itemId == DEVICE }.id, holdFire = true))
     }

@@ -2,7 +2,11 @@ package app.sherdil.actors.hold
 
 import app.sherdil.actors.rig.mix
 import app.sherdil.rules.Calibre
+import app.sherdil.rules.FireMode
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.World
+import app.sherdil.rules.aimChance
+import app.sherdil.rules.ready
 import kotlin.math.pow
 
 /** How far a shot has pushed the gun back, in metres, and thrown its muzzle up, in degrees. */
@@ -44,6 +48,21 @@ private const val UP_STAYS = 0.6
 /** So much of the climb shows while a burst goes on. The whole of it would shake, because every round brings the muzzle back on the line. */
 private const val HELD_DOWN = 0.5
 
+/** Below this many degrees nobody sees whether the climb is held down, so nobody has to ask. */
+private const val UNSEEN = 0.01
+
+/**
+ * Whether the soldier's gun has another round of the same burst to send. The rules count the rounds of a burst only in BURST.
+ * In AUTO it goes on for as long as he would fire, which is what [app.sherdil.rules.fireWhen] asks.
+ */
+internal fun World.burstGoesOn(): Boolean {
+    val gun = soldier.gun ?: return false
+    if (gun.mode != FireMode.AUTO) return gun.burstShots > 0
+    if (gun.rounds == 0 || controls.holdFire || soldier.holding != null || !soldier.ready) return false
+    val target = soldier.aim.target?.let(::foe) ?: return false
+    return target.id in visible && aimChance(this, soldier, target, gun.weapon, gun.bloom, range = gun.range) >= gun.weapon.fireAt
+}
+
 /**
  * Follows the kick of one actor's shots from tick to tick, and adds up the shots of a burst.
  *
@@ -54,16 +73,24 @@ internal class Recoil {
     private var back = 0.0
     private var up = 0.0
     private var fired = emptyList<Weapon>()
+    private var gun: Long? = null
     private var before = Kick.NONE
     private var now = Kick.NONE
 
-    /** [more] says that the burst goes on. */
-    fun advance(shots: List<Weapon>, more: Boolean) {
+    /** [held] is the serial of the gun in his hand, and another one starts at rest. [more] says whether the burst goes on. */
+    fun advance(shots: List<Weapon>, held: Long?, more: () -> Boolean) {
+        if (held != gun) {
+            back = 0.0
+            up = 0.0
+            fired = emptyList()
+            now = Kick.NONE
+        }
+        gun = held
         back = back * BACK_STAYS + shots.sumOf { kick(it).back }
         up = up * UP_STAYS + fired.sumOf { kick(it).up }
         fired = shots
         before = now
-        now = Kick(back, if (shots.isNotEmpty()) 0.0 else if (more) up * HELD_DOWN else up)
+        now = Kick(back, if (shots.isNotEmpty()) 0.0 else if (up > UNSEEN && more()) up * HELD_DOWN else up)
     }
 
     fun at(fraction: Double) = Kick(mix(before.back, now.back, fraction), mix(before.up, now.up, fraction))

@@ -11,6 +11,7 @@ import app.sherdil.ai.squads.Mood
 import app.sherdil.ai.squads.Squads
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
+import app.sherdil.rules.Pilot
 import app.sherdil.rules.Posture
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Status
@@ -29,8 +30,8 @@ private const val LAST_STEP = 1.0 + 4.0 / 30 + 1e-6
 /** The man by the door took 243 ticks at most, search and turn included. At half his speed he needs 376 or more. */
 private const val LONGEST_RUN = 300L
 
-/** The breaking scene played to its end on one seed, and what happened in it. */
-class Story(val seed: Long, rules: Rules = Rules.BASE.withMorale()) {
+/** The breaking scene played to its end on one seed, and what happened in it. The player reacts like a person unless told otherwise. */
+class Story(val seed: Long, rules: Rules = Rules.BASE.withMorale(), player: Pilot = steadyPlayer(reaction = humanReaction(seed))) {
     private val world = breakingScene().world(seed)
     private val me = world.soldier.id
     private val log = mutableListOf<Event>()
@@ -57,7 +58,6 @@ class Story(val seed: Long, rules: Rules = Rules.BASE.withMorale()) {
     private var cornered = false
 
     init {
-        val player = steadyPlayer()
         while (world.status == Status.PLAYING && world.tick < (brokenAt?.plus(AFTERMATH) ?: MOST_TICKS)) {
             val before = world.foes.associate { it.id to it.pos }
             val prisoners = world.foes.filter { it.surrendered }.map { it.id }

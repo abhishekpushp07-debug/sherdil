@@ -74,6 +74,7 @@ class SavingTest {
             hutLoss = 3
             givenOrders[103] = Vec2(1.0, 2.0)
             givenOrders[104] = Vec2(3.0, 4.0)
+            choosesPlace = true
             postHeld = true
             radioAt = Vec2(5.0, 6.0)
             scoutAt = Vec2(7.0, 8.0)

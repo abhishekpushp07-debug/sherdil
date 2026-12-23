@@ -10,6 +10,7 @@ import app.sherdil.actors.rig.slerp
 import app.sherdil.rules.Body
 import app.sherdil.rules.DT
 import app.sherdil.rules.Gait
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
 import app.sherdil.rules.StanceChange
@@ -17,6 +18,7 @@ import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.forward
+import app.sherdil.rules.guard
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
@@ -66,7 +68,9 @@ internal class Prone : Floor() {
     private var change: StanceChange? = null
     private var start: Moment? = null
     private var isNew = true
-    private var stance = Stance.STAND
+
+    /** How low he is when he is up again: 0 stands, 1 crouches and 2 tucks in behind his cover. */
+    private var top = 0.0
     private lateinit var terrain: Terrain
 
     /** How he sets his feet when he is up again. */
@@ -84,7 +88,7 @@ internal class Prone : Floor() {
         owns = known != null || goal > 0
         start = null
         if (owns) {
-            stance = wanted
+            top = if ((body as? Soldier)?.guard == Guard.DUCKED) 2.0 else if (wanted == Stance.CROUCH) 1.0 else 0.0
             if (known == null) feet = from.feet
             now = follow(body, root, known ?: if (isNew && body.stance == Stance.PRONE) found(body, root) else entry(body, root, from), goal)
         }
@@ -97,7 +101,7 @@ internal class Prone : Floor() {
         val axis = before.axis + turn(before.axis, body.heading).coerceIn(-FASTEST_TURN, FASTEST_TURN)
         if (goal == DOWN && before.down == DOWN) return glide(body, root, before, axis)
         val down = goal + (before.down - goal) * left / (left + 1)
-        val way = if (goal == 0.0) before.way.toward(top(stance), 1.0 / (left + 1), down) else before.way
+        val way = if (goal == 0.0) before.way.toward(up(top), 1.0 / (left + 1), down) else before.way
         val end = Placement(root + step(body) * left.toDouble(), axis).frame
         // Once a boot or a knee stands in the new place, he goes there and nowhere else.
         val low = if (goal > 0 && !way.kneels(down)) way.near(before.high, end, landed = before.anchors.getValue(way.standing).takeIf { way.at(before.down).holds(way.standing) }) else before.low
@@ -139,7 +143,7 @@ internal class Prone : Floor() {
     /** After a jump he may be lying already. */
     private fun found(body: Body, root: Vec3): Tick {
         val frame = Placement(root, body.heading).frame
-        return Tick(root, Vec3.ZERO, body.heading, DOWN, Way(top(Stance.CROUCH), Side.RIGHT), frame, frame)
+        return Tick(root, Vec3.ZERO, body.heading, DOWN, Way(up(1.0), Side.RIGHT), frame, frame)
     }
 
     /** How many ticks he still needs. The rules count for the soldier. A foe and a man who changes his mind take as long as the way is. */
@@ -151,29 +155,27 @@ internal class Prone : Floor() {
     }
 
     /** How he stands when he is up again, seen from his root. */
-    private fun top(stance: Stance) = standing(Placement(), stance) { side ->
-        Foot(right(0.0) * (side.sign * (strideAt(stance.low, Gait.STILL).width + feet.wider)) + forward(0.0) * feet.on(side), side.sign * feet.out(side), 0.0, 0.0)
+    private fun up(low: Double) = standing(Placement(), low) { side ->
+        if (low > 1) tucked(side) else Foot(right(0.0) * (side.sign * (strideAt(low, Gait.STILL).width + feet.wider)) + forward(0.0) * feet.on(side), side.sign * feet.out(side), 0.0, 0.0)
     }.moment.low(Frame(Vec3.ZERO))
 
-    private fun standing(place: Placement, stance: Stance, boot: (Side) -> Foot): Handover {
-        val still = strideAt(stance.low, Gait.STILL)
+    private fun standing(place: Placement, low: Double, boot: (Side) -> Foot): Handover {
+        val still = strideAt(low, Gait.STILL)
         val ahead = forward(place.heading)
         val root = Vec2(place.feet.x, place.feet.z)
-        val back = ahead * -(backAt(stance.low) + SITS * stance.low)
-        val bow = bowAt(stance.low)
+        val back = ahead * -(backAt(low) + if (low == 1.0) SITS else 0.0)
+        val bow = bowAt(low)
         val man = Handover(boot(Side.LEFT), boot(Side.RIGHT), (root + back).at(place.feet.y + still.hips), place.heading, ahead * (still.lean + bow), bow)
         // His arms are where the walker will hold them, and his hips are behind his place and not his place itself.
-        return Handover(man.left, man.right, man.hips, man.heading, man.lean, bow, man.plan().copy(root = root, drift = back, arms = still.arms, elbow = still.elbow))
+        return Handover(man.left, man.right, man.hips, man.heading, man.lean, bow, man.plan().copy(root = root, drift = back, arms = still.arms, elbow = still.elbow + if (low > 1) HANDS_IN * low else 0.0, stoop = if (low > 1) GIVES else 0.0))
     }
-
-    private val Stance.low get() = if (this == Stance.CROUCH) 1.0 else 0.0
 
     /** Both boots stand where the last limb of the way put them. Before that nobody asks. */
     override val handover: Handover get() = now!!.let { end ->
-        standing(Placement(end.body.at, end.axis), stance) { side ->
+        standing(Placement(end.body.at, end.axis), top) { side ->
             val leg = end.way.top.legs.getValue(side).from(end.anchors.getValue(ArmOrLeg(side, arm = false)))
             val ahead = leg.turn * Vec3.FORWARD
-            print(terrain, Vec2(leg.print.x, leg.print.z), headingOf(Vec2(ahead.x, ahead.z)))
+            print(terrain, Vec2(leg.print.x, leg.print.z), headingOf(Vec2(ahead.x, ahead.z))).copy(pitch = if (top > 1) tucked(side).pitch else 0.0)
         }
     }
 

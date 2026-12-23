@@ -61,6 +61,7 @@ data class SquadPlan(
             // Men come in at the nearest place where they are wholly on the map.
             val place = insideBorder(scenario.size, entry.pos)
             if (scenario.cover.any { entry.pos in it.shape || place in it.shape }) add("Entry ${entry.id} is inside cover")
+            if (scenario.decks.any { it.solid && it.box.gap(place) <= 0.0 }) add("Entry ${entry.id} is inside a stair or a platform")
         }
         if (reinforcements != null) {
             val (men, cap) = reinforcements
