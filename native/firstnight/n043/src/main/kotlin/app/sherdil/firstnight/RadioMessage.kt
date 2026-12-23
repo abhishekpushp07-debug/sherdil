@@ -22,16 +22,18 @@ enum class Phrase(val key: String, val line: Line, val ticks: Int, val static: D
 
 /**
  * Plays the message on the radio he carries. It only reads the night, so the enemy never hears it.
- * Call [step] after every tick of the attempt.
+ * Call [step] after every tick of the attempt. Save [heard] with the game and give it back as saved.
  */
-class RadioMessage(attempt: Attempt) {
-    /** How many phrases he has heard to the end. When he carries the radio already, the message is an old story. */
-    private var heard = if (Night.of(attempt.world).radioHeld) Phrase.entries.size else 0
+class RadioMessage(attempt: Attempt, saved: Int? = null) {
+    /** How many phrases he has heard to the end. Without a saved number, a radio he carries already has said it all. */
+    var heard = saved ?: if (Night.of(attempt.world).radioHeld) Phrase.entries.size else 0
+        private set
 
     /** What the voice says and the screen shows now. */
     var phrase: Phrase? = null
         private set
     private var played = 0
+    private var interrupted = false
     private var last: Pair<Int, Long>? = null
 
     /** The phrase that starts on this tick. A second call for the same tick does nothing. */
@@ -47,12 +49,23 @@ class RadioMessage(attempt: Attempt) {
             phrase = null
         }
         // A phrase that is cut here has not been heard.
-        if (!Night.of(world).radioHeld || world.status != Status.PLAYING) phrase = null
+        if (interrupted || !Night.of(world).radioHeld || world.status != Status.PLAYING) phrase = null
         else if (phrase == null) {
             played = 0
             phrase = Phrase.entries.getOrNull(heard)
             return phrase
         }
         return null
+    }
+
+    /** A call comes in, the headset is pulled out or the game goes to the background. */
+    fun interrupt() {
+        interrupted = true
+        phrase = null
+    }
+
+    /** The next step starts the phrase that was cut. */
+    fun resume() {
+        interrupted = false
     }
 }
