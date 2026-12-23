@@ -1,5 +1,6 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.ai.n026.Deed
 import app.sherdil.ai.n026.Morale
 import app.sherdil.ai.n026.izzatAfter
 import app.sherdil.ai.n026.withMorale
@@ -12,6 +13,7 @@ import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Size
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
+import app.sherdil.save.Best
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
@@ -37,13 +39,16 @@ class IzzatPlayTest {
         }
 
     @Test
-    fun `Izzat · harm to a prisoner costs it and a tied one gives some back, each attempt once, also after a new start`() {
+    fun `Izzat · harm to a prisoner costs it and a tied one gives some back, the first won night of each mission only, also after a new start`() {
         val harm = deeds(grenade = true)
         val tied = deeds(grenade = false)
         assertEquals(100, profiles().open().izzat)
-        repeat(2) { assertEquals(75, profiles().countIzzat(attempt = 1) { izzatAfter(it, harm) }.izzat) }
-        repeat(2) { assertEquals(77, profiles().countIzzat(attempt = 2) { izzatAfter(it, tied) }.izzat) }
-        assertEquals(77, profiles().countIzzat(attempt = 1) { izzatAfter(it, harm) }.izzat)
+        fun win(attempt: Long, mission: String, deeds: List<Deed>) = profiles().win(attempt, mission, Best(ticks = 80)) { izzatAfter(it, deeds) }
+        for (attempt in 1L..3L) profiles().begin(attempt)
+        repeat(2) { assertEquals(75 to true, win(1, "yard", harm).run { izzat to counted }) }
+        assertEquals(75 to false, win(2, "yard", tied).run { izzat to counted }, "A second won night of the same mission")
+        repeat(2) { assertEquals(77 to true, win(3, "camp", tied).run { izzat to counted }) }
+        assertEquals(77 to true, win(1, "yard", harm).run { izzat to counted })
         assertEquals(77, profiles().open().izzat)
     }
 }

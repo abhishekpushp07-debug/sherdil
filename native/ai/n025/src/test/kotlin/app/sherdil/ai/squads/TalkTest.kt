@@ -163,7 +163,7 @@ class TalkTest {
 
         assertEquals(true, hears())
         assertEquals(true, hears(cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(105.0, 80.0, 1.0, 40.0)))))
-        // A ridge one metre wide, next to one of them. Then a bank lower than their eyes, and a hill beside the line.
+        // A ridge one metre wide, next to one of them. Then a bank lower than their eyes when they kneel, and a hill beside the line.
         assertEquals(false, hears(rise(101.0, 80.0, 1.0, 40.0, 5.0)))
         assertEquals(true, hears(rise(101.0, 80.0, 1.0, 40.0, 1.5)))
         // A man who kneels or lies down is heard just as far.
@@ -377,5 +377,13 @@ class TalkTest {
         trial.step(5)
         assertEquals(150.0, trial.member(2).contact?.place?.x)
         assertEquals(150.0, trial.squads.all.single().lastKnown?.place?.x, "His squad does not forget before he does")
+    }
+
+    @Test
+    fun `Squad · a squad that nobody told knows nothing`() {
+        val trial = Trial(field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 200.0, 100.0, FoeKind.RADIOWALA), man(3, 210.0, 200.0)), listOf(1), listOf(2), listOf(3))
+        trial.notices(1, 150.0, 90.0)
+        trial.step(61)
+        assertEquals(listOf(true, true, false), trial.squads.all.map { it.lastKnown != null })
     }
 }

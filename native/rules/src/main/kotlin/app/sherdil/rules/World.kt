@@ -25,6 +25,7 @@ class World(
     val weather: Weather = Weather.CLEAR,
     lamps: List<Vec2> = emptyList(),
     val terrain: Terrain = ZoneTerrain(zones),
+    decks: List<Deck> = emptyList(),
 ) {
     /** Completed ticks. */
     var tick = 0L
@@ -37,6 +38,10 @@ class World(
     val items = items.toMutableList()
     val zones = zones.toList()
     val lamps = lamps.toList()
+    val decks = decks.toList()
+
+    /** Nobody changes his height by more than this in one tick. Without a stair people only walk on the level. */
+    internal val highestStep = decks.maxOfOrNull { (it as? Deck.Stair)?.step ?: 0.0 } ?: 0.0
     private val pieces = cover.toMutableList()
 
     /** Change it only through removeCover and addCover, so sight never uses a piece that is gone. */
@@ -115,7 +120,7 @@ class World(
     fun copy() = World(
         seed, size, soldier.copy(), nextId,
         foes.map { it.copy() }, civilians.map { it.copy() }, items.map { it.copy() }, cover.map { it.copy() }, zones,
-        scenarioId, options, weather, lamps, terrain,
+        scenarioId, options, weather, lamps, terrain, decks,
     ).also {
         it.tick = tick
         it.status = status

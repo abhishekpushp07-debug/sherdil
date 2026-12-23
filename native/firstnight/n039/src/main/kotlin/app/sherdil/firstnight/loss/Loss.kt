@@ -176,7 +176,7 @@ private const val SHELTER_METRES = 1.5
 /** An exact edge counts as in reach, as it does in the rules of cover. */
 private const val ROUNDING = 1e-9
 
-private fun Shape.metresFrom(at: Vec2) = when (this) {
+fun Shape.metresFrom(at: Vec2) = when (this) {
     is Shape.Circle -> distance(at, Vec2(x, y)) - r
     is Shape.Box -> distance(at, Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h)))
 }

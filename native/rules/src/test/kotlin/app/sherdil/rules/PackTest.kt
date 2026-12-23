@@ -499,6 +499,26 @@ class PackTest {
         assertEquals(room, roomFor(soldier, SUPPRESSOR), "The pistol has one")
     }
 
+    /** The example of the pack screen in FOR-CODEX.md. */
+    @Test
+    fun `Pack · a refusal for the weight is enough for the screen to offer an exchange, and one press makes it`() {
+        val world = bare()
+        val soldier = world.soldier
+        for (calibre in Calibre.entries) soldier.ammo.take(calibre, calibre.carry)
+        for (id in listOf("medkit", "painkiller")) addToBag(soldier, id, soldier.room(itemRow(id)!!))
+        val radio = world.addItem("radio", soldier.pos)
+        Rules.BASE.step(world, Input(take = radio))
+        val refused = world.events.filterIsInstance<Event.PackRefused>().single()
+        assertEquals(Event.PackRefused("radio", Refusal.HEAVY), refused)
+        val drops = assertNotNull(roomFor(soldier, refused.itemId))
+        assertEquals(1, drops.size)
+        // He reads the offer and lets go of the first press meanwhile.
+        Rules.BASE.step(world, Input())
+        Rules.BASE.step(world, Input(dropPack = drops.single(), take = radio))
+        assertEquals(setOf<Event>(Event.Dropped(drops.single().itemId, drops.single().count), Event.Picked("radio", 1)), world.events.toSet())
+        assertEquals(1, soldier.bag.single { it.itemId == "radio" }.count)
+    }
+
     @Test
     fun `Pack · room is asked for the wanted thing only`() {
         val soldier = bare().soldier

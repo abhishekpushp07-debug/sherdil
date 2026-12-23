@@ -1,6 +1,8 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.n027.atLevel
 import app.sherdil.rules.Calibre
+import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Digest
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Options
@@ -210,16 +212,45 @@ data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Lon
         }.distinct()
     }
 
-    /** The world on the first tick. Everything that comes later keeps its id. */
+    /**
+     * This night with as many men as the level asks for. Every group and the guards are counted for themselves, so none is left
+     * out, and a copy joins the group and the squad of his original. Seed and level always give the same men.
+     */
+    fun atLevel(seed: Long, difficulty: Difficulty): Mission {
+        // Everyone else counts as always there while one group is scaled. The ids of the copies go on from group to group.
+        var all = whole
+        fun scaled(group: List<ScenarioFoe>): List<ScenarioFoe> {
+            val others = all.foes - group.toSet()
+            val scaled = all.copy(foes = group + others.map { it.copy(always = true) }).atLevel(seed, difficulty)
+            val men = scaled.foes.filter { man -> others.none { it.id == man.id } }
+            all = all.copy(foes = others + men, setups = scaled.setups)
+            return men
+        }
+        val guards = scaled(scenario.foes)
+        val steps = steps.map { step -> if (step is Step.Defend) step.copy(probes = step.probes.map { it.copy(men = scaled(it.men)) }) else step }
+        return copy(scenario = scenario.copy(foes = guards, setups = all.setups, level = difficulty), steps = steps)
+    }
+
+    /** The world on the first tick, with the men of its level. Everything that comes later keeps its id. */
     fun start(seed: Long, options: Options = Options()): World {
+        // Before the men are copied, because that needs a map that can be played.
+        requirePlayable()
+        return atLevel(seed, options.difficulty).open(seed, options)
+    }
+
+    private fun requirePlayable() {
         val problems = problems()
         require(problems.isEmpty()) { "Invalid mission ${scenario.id}: ${problems.joinToString()}" }
+    }
+
+    private fun open(seed: Long, options: Options): World {
+        requirePlayable()
         val world = whole.world(seed, options)
         world.foes.removeAll { man -> scenario.foes.none { it.id == man.id } }
         world.items.removeAll { thing -> scenario.items.none { it.id == thing.id } }
         // The setups have seen everyone. They begin again without the men who come later.
         for (setup in scenario.setups) world.parts[setup.name] = setup.make(world)
-        world.parts[Night.NAME] = Night(this)
+        world.parts[Night.NAME] = Night(this, seed)
         dress(world.soldier)
         return world
     }
