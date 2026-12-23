@@ -76,6 +76,23 @@ class NightPostsTest {
         }
     }
 
+    @Test fun bothYardLightsHaveASeatedFootGuardedGlassAndShadingHood() {
+        val world = chowki7().withArmouryDoor().start(7L)
+        val parts = nightPosts(world).getValue(-1L).triangles().flatten()
+        assertEquals(2, world.lamps.size)
+        for (lamp in world.lamps) {
+            fun radius(it: Corner) = kotlin.math.hypot(it.x - lamp.x, it.z - lamp.y)
+            val lampPoints = parts.filter { radius(it) < .35 }
+            val glass = lampPoints.filter { it.y in 2.47..2.86 && it.r > 200 && it.g > it.b }
+            val guard = lampPoints.filter { it.y in 2.47..2.86 && it.r < 90 }
+            val hood = lampPoints.filter { it.y > 2.86 && it.r < 115 }
+            assertTrue("Socket contacts the ground", lampPoints.any { it.y < 0 && radius(it) > .14 })
+            assertTrue("Faceted lantern", glass.map { it.x to it.z }.distinct().size >= 8)
+            assertTrue("Guard outside the glass", guard.maxOf(::radius) > glass.maxOf(::radius))
+            assertTrue("Hood shelters the cage", hood.maxOf(::radius) > guard.maxOf(::radius) + .035)
+        }
+    }
+
     @Test fun bothLintelsCarryAShieldedLampOverALowWornSill() {
         val posts = nightPosts(chowki7().withArmouryDoor().start(7L))
         val floor = posts.getValue(-1L).triangles().flatten()

@@ -722,11 +722,39 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
             beam(Vec3(88.21, y + .79, z), Vec3(87.0, y + 3.79, z), .057, IRON)
             for (end in listOf(0, 1)) box(88.2 - end * 1.2, y + end * 3, z, .054, .80, .054, IRON)
         }
-        for (at in lamps) {
-            box(at.x, -.1, at.y, .088, 2.61, .088, IRON)
-            box(at.x, 2.51, at.y, .24, .32, .24, 0xFFCA73)
-            box(at.x, 2.83, at.y, .43, .07, .43, 0x554636)
+        for (lamp in lamps) yardLight(lamp)
+    }
+
+    private fun yardLight(lamp: Vec2) {
+        // Each fixture belongs to the existing ground assembly. The feet overlap the
+        // grade, and each iron upright follows the taper of the glass under its cap.
+        fun at(k: Int, y: Double, radius: Double): Vec3 {
+            val a = PI * (k + .5) / 4
+            return Vec3(lamp.x + radius * cos(a), y, lamp.y + radius * sin(a))
         }
+        fun rim(y0: Double, r0: Double, y1: Double, r1: Double, tint: Int) {
+            for (k in 0..7) quad(at(k, y0, r0), at(k, y1, r1), at(k+1, y1, r1),
+                at(k+1, y0, r0), tint, .8f)
+        }
+        rim(-.08, .18, .09, .17, 0x515557)
+        rim(.09, .17, .135, .103, 0x5D5850)
+        rim(.135, .103, .34, .072, IRON)
+        rim(.34, .072, .38, .048, IRON)
+        rim(.38, .048, 2.38, .037, 0x4C524C)
+        rim(2.38, .037, 2.43, .068, IRON)
+        rim(2.43, .068, 2.49, .148, 0x69614F)
+        rim(2.49, .148, 2.53, .148, IRON)
+        for (k in 0..7) {
+            val glow = if (k % 2 == 0) 0xFFE6AA else 0xFFCB78
+            wash(at(k, 2.53, .133), at(k+1, 2.53, .133),
+                at(k+1, 2.85, .185), at(k, 2.85, .185), glow, glow, 0xBC712C, 0xE4923F)
+            beam(at(k, 2.505, .145), at(k, 2.86, .194), .021, IRON)
+        }
+        rim(2.846, .182, 2.875, .277, 0x342B24)
+        rim(2.875, .277, 2.91, .277, 0x5C4B39)
+        rim(2.91, .277, 3.048, .055, 0x3E4948)
+        rim(3.048, .055, 3.12, .032, IRON)
+        box(lamp.x, 3.115, lamp.y, .071, .012, .071, IRON)
     }
 
     fun signalRoof() {

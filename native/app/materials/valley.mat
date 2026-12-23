@@ -311,8 +311,8 @@ fragment {
                     float dirt = variation(wall * .71);
                     float height = pos.y - clamp((142.5 - pos.z)/6.0, 0.0,4.0);
                     float dry = smoothstep(.0,.69,height + .36*dirt);
-                    col = (col * .34 + rock * vec3(.71,.78,.86) + (rock.g-.47)*.52)
-                        * (.58 + .38*dry + .13*key);
+                    col = (col * .39 + rock * vec3(.62,.66,.72) + (rock.g-.47)*.40)
+                        * (.44 + .46*dry + .13*key);
                 } else if (finish < .45) {
                     float lime = texture(materialParams_cliff,wall * .87,-.34).g - .35;
                     float stain = variation(wall * .32);
@@ -373,7 +373,10 @@ fragment {
                 highp vec2 d1 = pos.xz - vec2(60.0,93.0);
                 highp vec2 d2 = pos.xz - vec2(84.0,91.5);
                 float lamp = 1.0 / (1.0 + 0.28 * min(dot(d1,d1), dot(d2,d2)));
-                col += lamp * vec3(0.50,0.26,0.06);
+                float pole = min(dot(d1,d1), dot(d2,d2));
+                // Do not add the bulb's colour back onto the iron cage or the plinth.
+                float casting = layer > .76 && layer < .83 && getUV0().x > .75 ? .19 : 1.0;
+                col += lamp * casting * vec3(0.50,0.26,0.06);
                 if (pos.z > 88.0 && pos.z < 101.0 && pos.x > 48.0 && pos.x < 89.0) {
                     // The hood of each lintel light limits its throw to the jamb and snow below.
                     highp vec2 delta = pos.xz - (pos.x < 68.0 ? vec2(54.3,91.8) : vec2(81.95,92.8));
@@ -385,6 +388,18 @@ fragment {
                     if (building && pos.y > 5.20 && getUV0().x < .05) {
                         float glass = smoothstep(.31,.52,paint.r - paint.b) * smoothstep(.73,.98,paint.r);
                         col = mix(col, paint * vec3(1.12,1.04,.89), glass);
+                    }
+                    if (layer < .65) {
+                        // A strip of damp grit builds up at the foot of each foundation.
+                        // Distance is to the masonry envelope, fading at the two thresholds.
+                        highp vec2 base = pos.x < 68.0 ?
+                            abs(pos.xz - vec2(54.0,96.0)) - vec2(4.5,4.0) :
+                            abs(pos.xz - vec2(84.0,96.0)) - vec2(3.0);
+                        float rubble = variation(pos.xz*.86);
+                        float edge = length(max(base,vec2(.0)));
+                        float damp = (1.0 - smoothstep(.04,.58,edge + .23*rubble)) * (1.0 - .69 * pool);
+                        col *= mix(vec3(1.0),vec3(.46,.43,.42) + .40*rubble,damp);
+                        col *= .46 + .54 * smoothstep(.02,.17,pole);
                     }
                     if (building && dist < 25.0 && paint.r > paint.b + .085) {
                         // Long fibres follow the sill and decking, upright fibres follow
