@@ -32,7 +32,7 @@ class UpperPoseTest {
     private fun World.play(ticks: Int, input: Input = Input(), rules: Rules = Rules.BASE, recent: Recent = Recent(soldier.id)) =
         List(ticks) {
             rules.step(this, input)
-            recent.observe(this, POUCH)
+            recent.observe(this)
             upperPose(soldier, recent.sinceShot, recent.sinceHurt)
         }
 
@@ -167,14 +167,14 @@ class UpperPoseTest {
         assertNull(recent.sinceShot)
         world.stepUntil(rules = hitOnTick(4)) { tick == 5L }
         repeat(3) {
-            recent.observe(world, POUCH)
-            foe.observe(world, POUCH)
+            recent.observe(world)
+            foe.observe(world)
         }
         assertFalse(world.shotNow())
         assertEquals(null to 0L, recent.sinceShot to recent.sinceHurt)
         assertEquals(0L to null, foe.sinceShot to foe.sinceHurt)
         Rules.BASE.step(world, HOLD)
-        recent.observe(world, POUCH)
+        recent.observe(world)
         assertEquals(1, recent.sinceHurt)
     }
 
@@ -184,6 +184,6 @@ class UpperPoseTest {
         val start = world.copy()
         val recent = Recent(world.soldier.id)
         world.play(5, rules = hitOnTick(4), recent = recent)
-        assertFailsWith<IllegalStateException> { recent.observe(start, POUCH) }
+        assertFailsWith<IllegalStateException> { recent.observe(start) }
     }
 }

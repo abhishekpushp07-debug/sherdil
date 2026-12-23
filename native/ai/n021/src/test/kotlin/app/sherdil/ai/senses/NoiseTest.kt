@@ -359,6 +359,14 @@ class NoiseTest {
         assertEquals(blur, behind(CoverKind.STONE_WALL_LOW, 229.0, noise(far, 14.0)).sense.heard?.blur)
         assertEquals(0.0, behind(CoverKind.STONE_WALL_LOW, 221.0, noise(far, 14.0)).sense.heard?.blur)
 
+        // From a roof he listens over the low wall that muffles the same steps for a man on the ground.
+        for ((raised, expected) in listOf(0.0 to blur, 3.0 to 0.0)) {
+            val world = duel(30.0, cover = listOf(Cover(50, CoverKind.STONE_WALL_LOW, Shape.Box(40.0, 226.0, 20.0, 0.4), 0.0)))
+            world.foes[0].raised = raised
+            world.hears(noise(far, 14.0))
+            assertEquals(expected, world.sense.heard?.blur, "$raised m up")
+        }
+
         // The last square of a map can reach past its edge, but no foe is sent there.
         val wall = Cover(50, CoverKind.HUT_WALL, Shape.Box(78.0, 290.0, 20.0, 0.4), CoverKind.HUT_WALL.hp)
         val edge = duel(30.0, cover = listOf(wall), size = Size(98.0, 296.0))
