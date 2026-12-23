@@ -365,7 +365,8 @@ class FlankerTest {
             if (wall) world.piece(CoverKind.BRICK_WALL, 53.0, 40.0, 53.5, 60.0)
             world.run(3)
             Pressure.of(world).hold = false
-            world.run(1)
+            // He first fires the shot he may have warned of.
+            repeat(90) { if (Pressure.of(world).flanks.isEmpty()) world.run(1) }
             return world.plan().runs
         }
         assertFalse(runs(Vec2(58.0, 52.0), wall = false))

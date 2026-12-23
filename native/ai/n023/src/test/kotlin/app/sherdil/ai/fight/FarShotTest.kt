@@ -1,0 +1,116 @@
+package app.sherdil.ai.fight
+
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rng
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.between
+import app.sherdil.rules.distance
+import app.sherdil.rules.lineOfSight
+import app.sherdil.rules.row
+import kotlin.math.PI
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Shots from farther away than a man can see. The soldier has 80 m of range and a rifleman sees 45 m. */
+class FarShotTest {
+    private val rules = Rules.BASE.withFighting()
+    private val soldier = Vec2(50.0, 5.0)
+
+    /** Eight riflemen 70 to 78 m from the soldier with their backs to him, and a piece of cover within some steps of each. */
+    private fun camp(seed: Long, cover: Boolean = true): World {
+        val rng = Rng(seed)
+        return Scenario(
+            "camp", Size(100.0, 100.0), soldier,
+            cover = if (cover) List(8) { ScenarioCover(if (it % 2 == 0) CoverKind.SANDBAG_WALL else CoverKind.STONE_WALL_HIGH, Shape.Box(33.0 + 4.5 * it, 75.0, 2.0, 1.0)) } else emptyList(),
+            foes = List(8) { ScenarioFoe(100L + it, FoeKind.BANDOOKCHI, Vec2(35.5 + 4.2 * it, rng.between(76.6, 83.0))) },
+        ).world(seed).also { world -> world.foes.forEach { it.heading = PI } }
+    }
+
+    private fun World.hides(at: Vec2) = !lineOfSight(this, soldier.pos, Stance.STAND.row.eyes, at, Stance.CROUCH.row.eyes)
+
+    @Test
+    fun `Combat · men shot at from beyond their sight take cover`() {
+        var alive = 0
+        var hidden = 0
+        var metres = 0.0
+        for (seed in 1L..20L) {
+            val world = camp(seed)
+            repeat(22 * 30) {
+                val before = world.foes.associate { it.id to it.pos }
+                rules.step(world, Input())
+                assertTrue(world.events.none { it is Event.Shot && world.foe(it.who).let { foe -> foe != null && distance(foe.pos, soldier) > FoeKind.BANDOOKCHI.sight } }, "$seed: nobody fires at what he cannot see")
+                for (foe in world.foes) if (foe.hp > 0 && !world.hides(foe.pos)) metres += distance(foe.pos, before.getValue(foe.id))
+            }
+            alive += world.foes.count { it.hp > 0 }
+            hidden += world.foes.count { it.hp > 0 && world.hides(it.pos) }
+        }
+        assertTrue(alive >= 130, "$alive of 160 are alive and $hidden of them behind cover")
+        assertTrue(hidden >= alive * 9 / 10, "$hidden of $alive are behind cover")
+        assertTrue(metres / 160 < 6, "${metres / 160} m in the open each")
+    }
+
+    @Test
+    fun `Combat · without cover he drops low, and nobody knows more than he heard`() {
+        val world = camp(3, cover = false)
+        rules.step(world, Input())
+        while (world.events.none { it is Event.Shot }) rules.step(world, Input())
+        // The soldier goes elsewhere without a sound. Nobody may notice.
+        val copy = world.copy()
+        val still = Input(holdFire = true)
+        repeat(3) { for (one in listOf(world, copy)) rules.step(one, still) }
+        copy.soldier.pos = Vec2(90.0, 5.0)
+        repeat(100) {
+            for (one in listOf(world, copy)) rules.step(one, still)
+            for (foe in world.foes) if (foe.hp > 0) {
+                assertEquals(Stance.PRONE, foe.stance)
+                assertEquals(foe.pos to foe.heading, copy.foe(foe.id)!!.let { it.pos to it.heading })
+            }
+        }
+        // After a while without a shot he goes to look, as before.
+        repeat(300) { rules.step(world, still) }
+        val foe = world.foes.first { it.hp > 0 }
+        assertTrue(mindOf(world, foe).state is State.Alert)
+        assertEquals(Stance.STAND, foe.stance)
+        assertTrue(foe.pos.y < 74)
+    }
+
+    @Test
+    fun `Combat · a man in cover from far shots waits his reaction time once he sees the soldier`() {
+        val world = camp(5)
+        val foe = world.foes[0]
+        while (fighterOf(world, foe).plan?.step != Step.DOWN) {
+            check(world.tick < 600)
+            world.foes.forEach { it.hp = 100.0 }
+            rules.step(world, Input())
+        }
+        world.soldier.hp = 1e6
+        world.soldier.pos = Vec2(foe.pos.x + 4, foe.pos.y - 25)
+        val still = Input(holdFire = true)
+        while (mindOf(world, foe).state !is State.Combat) {
+            check(world.tick < 900)
+            world.foes.drop(1).forEach { Senses.of(world)[it].asleep = true }
+            rules.step(world, still)
+        }
+        val start = world.tick
+        while (world.events.none { it is Event.Shot && it.who == foe.id }) {
+            check(world.tick < start + 300)
+            rules.step(world, still)
+        }
+        assertTrue(world.tick - start >= 26, "He fires ${world.tick - start} ticks after he sees him")
+    }
+}

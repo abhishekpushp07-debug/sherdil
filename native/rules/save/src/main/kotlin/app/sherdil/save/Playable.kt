@@ -48,7 +48,7 @@ internal fun World.requirePlayable() {
     require(((foes + soldier).map { it.raised } + items.map { it.raised }).max() <= HIGHEST_FLOOR) { "Something is higher than any floor" }
     soldier.requirePlayable(tick)
     require(soldier.way.let { it == null || it.from in size && it.to in size }) { "He climbs outside the map" }
-    for (gun in guns) gun.requirePlayable()
+    for (gun in guns) gun.requirePlayable(tick)
     for (foe in foes) {
         require(foe.velocity.isFinite()) { "Foe ${foe.id} has an impossible speed" }
         val routine = foe.routine
@@ -98,13 +98,14 @@ private fun Soldier.requirePlayable(now: Long) {
 /** Guns and rounds have their own places. */
 internal fun fitsInBag(stack: Stack): Boolean = itemRow(stack.itemId).let { it != null && it.kind != ItemKind.WEAPON && it.calibre == null }
 
-private fun Gun.requirePlayable() {
+private fun Gun.requirePlayable(now: Long) {
     require(rounds in 0..MOST_ROUNDS) { "A ${weapon.id} holds $rounds rounds" }
     require(mode in weapon.modes) { "A ${weapon.id} has no mode $mode" }
     require(bloom in 0.0..1.0) { "The bloom is $bloom" }
     require(cooldown in 0.0..60.0) { "The cooldown is $cooldown" }
     require(burstShots in 0..MOST_ROUNDS) { "The burst is at $burstShots" }
-    requireTicks(bloomIdleTicks)
+    // This one has no end, because near misses can shake his aim for as long as the fight lasts.
+    require(bloomIdleTicks in 0..now) { "$bloomIdleTicks ticks since the last shot is not a possible time" }
 }
 
 private fun requireTicks(ticks: Int) = require(ticks in WITHIN_A_MINUTE) { "$ticks ticks is not a possible time" }

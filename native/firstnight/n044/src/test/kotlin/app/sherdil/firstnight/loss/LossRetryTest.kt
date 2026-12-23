@@ -4,11 +4,13 @@ import app.sherdil.firstnight.ARMOURY
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.ChowkiId
 import app.sherdil.firstnight.DEVICE
+import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Goals
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.NightEvent
 import app.sherdil.firstnight.SaveSlot
 import app.sherdil.firstnight.SpotState
+import app.sherdil.firstnight.Word
 import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.devices
 import app.sherdil.firstnight.hutHealth
@@ -457,5 +459,70 @@ class LossRetryTest {
         val paid = practised.afterNight(night().apply { win() }, number = 2)
         assertEquals(setOf(Claim(2, "chowki7_won")), paid.claimed)
         assertEquals(paid, paid.afterNight(practice, number = 3))
+    }
+
+    @Test
+    fun `Loss retry · he can always start over, and on the hardest level that is the only choice`() {
+        for (difficulty in Difficulty.entries) {
+            val attempt = night(difficulty)
+            // The first loss offers the same as the fourth.
+            repeat(4) {
+                attempt.fall()
+                val offered = if (difficulty == Difficulty.SHERDIL) listOf(Word.RESTART) else listOf(Word.RETRY, Word.RESTART)
+                assertEquals(offered, attempt.world.lossChoices(), "$difficulty")
+                attempt.retry()
+            }
+        }
+    }
+
+    @Test
+    fun `Loss retry · starting over gives his full health back where a retry keeps the little he had`() {
+        val attempt = night()
+        attempt.world.soldier.hp = 7.0
+        attempt.playTo("plant")
+        attempt.fall()
+        attempt.retry()
+        assertEquals(7.0, attempt.world.soldier.hp)
+        attempt.fall()
+
+        val over = night()
+        assertEquals(0L to 0, over.world.tick to over.run)
+        assertEquals(chowki7().start(7).soldier.hp, over.world.soldier.hp)
+        assertEquals("reach", over.stepId)
+    }
+
+    @Test
+    fun `Loss retry · after a lost and retried night the same mission starts over like a night nobody has played`() {
+        val lost = FirstNight.attempt(seed = 7)
+        val player = Player()
+        fun lose() {
+            repeat(300) { lost.step(player.work(lost.world)) }
+            lost.spoil()
+            if (lost.world.status == Status.PLAYING) lost.fall()
+        }
+        lose()
+        lost.retry()
+        lose()
+
+        val nights = listOf(FirstNight.attempt(seed = 7), Attempt(chowki7(), enemies, seed = 7))
+        val players = nights.map { Player() }
+        var shots = 0
+        while (nights[1].world.status == Status.PLAYING && nights[1].world.tick < 120 * TICKS_PER_SECOND) {
+            for ((night, one) in nights.zip(players)) night.step(one.work(night.world))
+            shots += nights[1].world.events.count { it is Event.Shot && it.target == 0L }
+            assertEquals(nights[1].world.fingerprint(), nights[0].world.fingerprint(), "Tick ${nights[1].world.tick}")
+        }
+        assertTrue(shots > 0, "Nobody shot at him")
+    }
+
+    @Test
+    fun `Loss retry · a mission that was paid pays nothing more after starting over`() {
+        val lost = night().apply { playTo("defend"); fall() }
+        val won = night().apply { win() }
+        val paid = Profile().afterNight(lost, number = 1).afterNight(won, number = 2)
+        assertEquals(1, paid.claimed.size)
+        val again = night().apply { fall() }
+        val over = night().apply { win() }
+        assertEquals(paid, paid.afterNight(again, number = 3).afterNight(over, number = 4))
     }
 }

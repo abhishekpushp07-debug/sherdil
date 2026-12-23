@@ -373,7 +373,33 @@ class GunTest {
                 up = if (looking) up + 1 else 0
                 most = maxOf(most, up)
             }
-            assertTrue(looks > 10 && most <= 31, "$cover: $looks ticks up and $most of them together")
+            // With cover he is mostly on the way round it.
+            assertTrue((looks > 10 || cover != null) && most <= 31, "$cover: $looks ticks up and $most of them together")
+        }
+    }
+
+    @Test
+    fun `Combat · a man whose hiding place is taken while he is up does not reload in full view`() {
+        // The crate stands on his place or beside it, so it may stop him dead or let him slide along it.
+        for (x in listOf(-0.4, -0.2, 0.0, 0.2, 0.4)) for (y in listOf(-0.2, 0.0, 0.2, 0.4)) {
+            val world = Scenario(
+                "taken", Size(60.0, 60.0), soldier, listOf(ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(28.5, 30.0, 3.0, 0.8))),
+                foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, Vec2(33.5, 34.0))),
+            ).world(1).also { it.soldier.hp = 1e6 }
+            val foe = world.foes[0]
+            val gun = world.gun(foe)
+            world.playUntil { fighterOf(world, foe).plan?.step == Step.FIRE }
+            gun.rounds = 1
+            val at = checkNotNull(fighterOf(world, foe).spot).at
+            world.addCover(CoverKind.CRATE, Shape.Box(at.x + x - 0.25, at.y + y - 0.25, 0.5, 0.5))
+            world.playUntil { gun.rounds == 0 }
+            var upright = 0
+            while (gun.rounds == 0) {
+                check(world.tick < 2000) { "$x $y: he never reloads" }
+                world.play(1)
+                if (foe.stance != Stance.CROUCH && fighterOf(world, foe).plan?.step == Step.DOWN) upright++
+            }
+            assertTrue(upright < 12, "$x $y: he stood for $upright ticks")
         }
     }
 
