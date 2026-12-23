@@ -10,8 +10,8 @@ class StanceIconTest {
         val man = world.soldier
         fun expect(icon: StanceIcon) {
             val before = world.fingerprint()
-            assertEquals(icon, man.stanceIcon)
-            assertEquals(icon.title, man.fieldPosture)
+            assertEquals(icon, world.stanceIcon)
+            assertEquals(icon.title, world.stanceIcon.title)
             assertEquals(before, world.fingerprint())
         }
         expect(StanceIcon.STANDING)

@@ -119,7 +119,7 @@ internal class NightSession(private val attempt: Attempt) {
         get() {
             val man = world.soldier
             if (world.status != Status.PLAYING || man.action is Action.Climb || man.action is Action.Roll) return false
-            return man.shelter != null || coverInReach(world, man.pos, man.raised) != null
+            return world.liveShelter != null || coverInReach(world, man.pos, man.raised) != null
         }
 
     /** The rules decide when the soldier finishes ducking or peeking. Keep the stick live. */
@@ -172,6 +172,8 @@ internal class NightSession(private val attempt: Attempt) {
 
     private fun controls(): Input {
         if (useEdges.isNotEmpty()) taking = useEdges.removeFirst()
+        // A slide at a broken fence must not carry its shot to the next piece of cover.
+        if (blindRequested && world.soldier.shelter != null && world.liveShelter == null) blindRequested = false
         // During the return from a peek the soldier is still exposed for several ticks.
         // Suppress ordinary fire immediately, even when a shot is about to settle.
         val blind = blindRequested && world.soldier.guard == Guard.DUCKED

@@ -280,8 +280,9 @@ internal class NightHud(
         drawLine(cross - arm, 39f, cross + arm, 39f, ink(hpInk, 6f))
         drawLine(cross, 39f - arm, cross, 39f + arm, ink(hpInk, 6f))
         label("${hp.roundToInt()}", x + StatusHeader.numberX, 50f, 30f, cream, Paint.Align.LEFT)
-        stance(man.stanceIcon, x)
-        label(man.fieldPosture, x + StatusHeader.captionRight, 48f, StatusHeader.captionSize, cream, Paint.Align.RIGHT)
+        val icon = world.stanceIcon
+        stance(icon, x)
+        label(icon.title, x + StatusHeader.captionRight, 48f, StatusHeader.captionSize, cream, Paint.Align.RIGHT)
         drawRoundRect(x, 62f, x + 210f, 76f, 5f, 5f, ink(panel))
         drawRoundRect(x, 62f, x + 2.1f * hp, 76f, 5f, 5f, ink(hpInk))
         drawLine(x + 157.5f, 62f, x + 157.5f, 76f, ink(panel, 3f))

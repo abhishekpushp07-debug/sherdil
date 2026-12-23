@@ -2,27 +2,24 @@ package app.sherdil.game.night
 
 import app.sherdil.rules.Action
 import app.sherdil.rules.Guard
-import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
-import app.sherdil.rules.guard
+import app.sherdil.rules.World
 
 internal enum class StanceIcon(val title: String) {
     STANDING("Standing"), CROUCHED("Crouched"), PRONE("Prone"),
     ROLLING("Rolling"), DUCKED("In cover"), PEEKING("Peeking"),
 }
 
-internal val Soldier.stanceIcon: StanceIcon
-    get() = when (guard) {
+internal val World.stanceIcon: StanceIcon
+    get() = when (liveShelter?.guard ?: Guard.OPEN) {
         Guard.DUCKED -> StanceIcon.DUCKED
         Guard.PEEKING -> StanceIcon.PEEKING
-        Guard.OPEN -> if (action is Action.Roll) StanceIcon.ROLLING else when (stance) {
+        Guard.OPEN -> if (soldier.action is Action.Roll) StanceIcon.ROLLING else when (soldier.stance) {
             Stance.STAND -> StanceIcon.STANDING
             Stance.CROUCH -> StanceIcon.CROUCHED
             Stance.PRONE -> StanceIcon.PRONE
         }
     }
-
-internal val Soldier.fieldPosture: String get() = stanceIcon.title
 
 /** Offsets relative to the start of the health bar, in logical HUD units. */
 internal object StatusHeader {

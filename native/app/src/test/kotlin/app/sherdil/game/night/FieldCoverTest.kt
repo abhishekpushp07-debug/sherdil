@@ -30,13 +30,13 @@ class FieldCoverTest {
         game.frame(tick)
         assertEquals(201L, man.shelter?.cover)
         assertEquals(CoverCue.HOLDING, game.coverCue(true))
-        assertEquals("In cover", man.fieldPosture)
+        assertEquals("In cover", world.stanceIcon.title)
         world.removeCover(201L)
         game.frame(2 * tick)
         assertTrue(Event.LeftCover in world.events)
         assertTrue(world.controls.aad)
         assertFalse(game.canCover)
-        assertNotEquals("In cover", man.fieldPosture)
+        assertNotEquals("In cover", world.stanceIcon.title)
         assertNull(game.coverCue(true))
     }
 
@@ -68,7 +68,7 @@ class FieldCoverTest {
         game.move(0.0, 0.0, 0.0)
         game.cover(false)
         for (i in 1..PEEK_TICKS) game.frame((16 + i) * tick)
-        assertEquals("Peeking", man.fieldPosture)
+        assertEquals("Peeking", game.world.stanceIcon.title)
         game.cover(true)
         game.frame((17 + PEEK_TICKS) * tick)
         assertEquals(Guard.PEEKING, man.guard)
@@ -76,14 +76,15 @@ class FieldCoverTest {
     }
 
     @Test fun anOpenSoldierCanBeProneOrRollingAsWellAsStandingAndCrouched() {
-        val man = NightSession().world.soldier
-        assertEquals("Standing", man.fieldPosture)
+        val world = NightSession().world
+        val man = world.soldier
+        assertEquals("Standing", world.stanceIcon.title)
         man.stance = Stance.CROUCH
-        assertEquals("Crouched", man.fieldPosture)
+        assertEquals("Crouched", world.stanceIcon.title)
         man.stance = Stance.PRONE
-        assertEquals("Prone", man.fieldPosture)
+        assertEquals("Prone", world.stanceIcon.title)
         man.action = Action.Roll(0.0, 4)
-        assertEquals("Rolling", man.fieldPosture)
+        assertEquals("Rolling", world.stanceIcon.title)
     }
 
     @Test fun anUpwardSlideFiresFromCoverWhileTheOtherThumbWalksAndReturningStopsIt() {
