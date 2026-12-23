@@ -1,8 +1,10 @@
 package app.sherdil.firstnight
 
 import app.sherdil.rules.Calibre
+import app.sherdil.rules.Digest
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Options
+import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
@@ -83,6 +85,53 @@ sealed interface Step {
     }
 }
 
+private fun Step.digest(into: Digest) = with(into) {
+    add(id)
+    add(kind)
+    when (val step = this@digest) {
+        is Step.Reach -> add(step.at)
+        is Step.Plant -> {
+            addAll(step.spots) {
+                add(it.id)
+                add(it.at)
+                add(it.heading)
+            }
+            add(step.seconds)
+        }
+        is Step.Defend -> {
+            for (box in listOf(step.hut.walls, step.hut.floor, step.hut.stair, step.flare)) box.digest(this)
+            add(step.hut.foot)
+            addAll(step.probes) { it.digest(this) }
+            add(step.seconds)
+            add(step.fence)
+        }
+        is Step.Collect -> {
+            add(step.radio)
+            add(step.scout)
+        }
+        is Step.Mark -> {
+            add(step.fire)
+            add(step.at)
+        }
+        is Step.Planned -> {}
+    }
+}
+
+private fun Probe.digest(into: Digest) = with(into) {
+    addAll(men) { man ->
+        add(man.id)
+        add(man.kind)
+        add(man.pos)
+        addOptional(man.routine as? Routine.Patrol) { beat -> addAll(beat.points) { add(it) } }
+        add(man.always)
+    }
+    add(enters)
+    add(wait)
+    add(advances)
+    add(goal)
+    add(hide)
+}
+
 internal fun ticks(seconds: Int) = seconds * TICKS_PER_SECOND
 
 private val LENGTHS = 3..6
@@ -102,6 +151,15 @@ private fun dress(man: Soldier) {
 data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Long? = null) {
     /** Everyone he can meet, from the first tick to the last. */
     val roster = scenario.foes + steps.filterIsInstance<Step.Defend>().flatMap { it.probes }.flatMap { it.men }
+
+    /**
+     * One number for all that the mission adds to its map. A save or a log with another number belongs to another edition of
+     * the night. The words for the player do not count.
+     */
+    val content = Digest().apply {
+        addAll(steps) { it.digest(this) }
+        addOptional(cache) { add(it) }
+    }.value
 
     /** The scenario with everyone and everything that comes later, so their ids are reserved from the start. */
     private val whole = scenario.copy(

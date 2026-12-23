@@ -119,7 +119,7 @@ class InterruptedSaveTest {
             override fun size(name: String) = if (disk.content[name].contentEquals(latest)) 1L shl 40 else disk.size(name)
             override fun read(name: String) = if (disk.content[name].contentEquals(latest)) error("There is no memory for this") else disk.read(name)
         }
-        assertEquals(Found.Unusable, CheckpointStore(huge, RECORDS).open())
+        assertEquals(Found.Unusable(), CheckpointStore(huge, RECORDS).open())
         assertEquals(Saved.Done, CheckpointStore(huge, RECORDS).save(next))
         assertEquals(13, disk.found())
         assertTrue(disk.content.values.any { it.contentEquals(latest) })
@@ -127,11 +127,11 @@ class InterruptedSaveTest {
 
     @Test
     fun `Interrupted · whenever a profile stops being saved, the next start finds the old one or the new one`() {
-        val start = MemoryFiles().also { ProfileStore(it).save(Profile(Language.HINDI)) }.content
-        val steps = FaultyFiles(MemoryFiles(start.toSortedMap()), at = Int.MAX_VALUE, Fault.DIES).also { ProfileStore(it).save(Profile(Language.ENGLISH)) }.steps
+        val start = MemoryFiles().also { ProfileStore(it).chooseLanguage(Language.HINDI) }.content
+        val steps = FaultyFiles(MemoryFiles(start.toSortedMap()), at = Int.MAX_VALUE, Fault.DIES).also { ProfileStore(it).chooseLanguage(Language.ENGLISH) }.steps
         for (fault in Fault.entries) for (at in 0 until steps) {
             val disk = MemoryFiles(start.toSortedMap())
-            assertFailsWith<IOException> { ProfileStore(FaultyFiles(disk, at, fault)).save(Profile(Language.ENGLISH)) }
+            assertFailsWith<IOException> { ProfileStore(FaultyFiles(disk, at, fault)).chooseLanguage(Language.ENGLISH) }
             assertContains(listOf(Language.HINDI, Language.ENGLISH), ProfileStore(disk).open().language, "$fault at $at of $steps")
             assertEquals(start.keys, disk.content.keys - setOf("profile.save.tmp", "profile.copy.tmp"))
         }
@@ -177,7 +177,7 @@ class InterruptedSaveTest {
         val spoilt = listOf(LATEST, PREVIOUS).associateWith { "spoilt $it".toByteArray() }
         val disk = MemoryFiles(spoilt.toSortedMap())
         val store = CheckpointStore(disk, RECORDS)
-        repeat(2) { assertEquals(Found.Unusable, store.open()) }
+        repeat(2) { assertEquals(Found.Unusable(), store.open()) }
         assertEquals(spoilt.keys, disk.content.keys)
 
         assertEquals(Saved.Done, store.clearTheWay())
@@ -282,6 +282,18 @@ class InterruptedSaveTest {
         }
         assertEquals(Saved.Done, CheckpointStore(files, RECORDS).clearTheWay(setOf(LATEST)))
         assertEquals(12, disk.found())
+    }
+
+    /** The other file makes the second look necessary, and only then the good save fails for a moment. */
+    @Test
+    fun `Fresh · a save that answered the first look and not the second stays where it is, although he was asked about it`() {
+        val disk = MemoryFiles(sortedMapOf(LATEST to latest, PREVIOUS to previous))
+        var looks = 0
+        val files = object : Files by disk {
+            override fun read(name: String) = if (name == PREVIOUS || looks++ == 1) throw IOException("Not now") else disk.read(name)
+        }
+        assertEquals(setOf(LATEST, PREVIOUS), assertIs<Saved.Failed>(CheckpointStore(files, RECORDS).clearTheWay(setOf(LATEST, PREVIOUS))).silent)
+        assertEquals(setOf(LATEST, PREVIOUS), disk.content.keys)
     }
 
     @Test

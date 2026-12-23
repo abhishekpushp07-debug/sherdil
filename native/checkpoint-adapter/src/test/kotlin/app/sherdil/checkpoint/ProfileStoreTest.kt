@@ -27,9 +27,9 @@ class ProfileStoreTest {
     @Test
     fun `Profile · a language chosen after a checkpoint stays when the checkpoint is loaded`() {
         assertEquals(Profile(), profiles.open())
-        profiles.save(Profile(Language.HINDI))
+        profiles.chooseLanguage(Language.HINDI)
         assertIs<Saved.Done>(checkpoints.save(capture(rounds = 13)))
-        profiles.save(Profile(Language.ENGLISH))
+        profiles.chooseLanguage(Language.ENGLISH)
 
         assertEquals(13, checkpoints.open().rounds)
         assertEquals(Language.ENGLISH, profiles.open().language)
@@ -37,7 +37,7 @@ class ProfileStoreTest {
 
     @Test
     fun `Profile · damage to the profile leaves the checkpoint alone, and the other way round`() {
-        profiles.save(Profile(Language.HINDI))
+        profiles.chooseLanguage(Language.HINDI)
         checkpoints.save(capture(rounds = 13))
         val (profile, checkpoint) = listOf("profile.save", "checkpoint.save").map { File(folder, it) }
 
@@ -55,7 +55,7 @@ class ProfileStoreTest {
         val strange = "from a newer game".toByteArray()
         repeat(2) {
             File(folder, "profile.save").writeBytes(strange)
-            profiles.save(Profile(Language.ENGLISH))
+            profiles.chooseLanguage(Language.ENGLISH)
         }
 
         assertEquals(Language.ENGLISH, profiles.open().language)
@@ -64,7 +64,7 @@ class ProfileStoreTest {
 
     @Test
     fun `Profile · saving again and again leaves two files, and opening a strange one moves nothing`() {
-        repeat(3) { profiles.save(Profile(Language.HINDI)) }
+        repeat(3) { profiles.chooseLanguage(Language.HINDI) }
         assertEquals(listOf("profile.copy", "profile.save"), folder.list()!!.sorted())
 
         val strange = "from a newer game".toByteArray()
@@ -96,7 +96,7 @@ class ProfileStoreTest {
     @Test
     fun `Files · a new profile is on the disk before it takes the old one's place`() {
         val spy = Spy(disk(folder))
-        ProfileStore(spy).save(Profile())
+        ProfileStore(spy).chooseLanguage(Language.HINGLISH)
         assertEquals(
             listOf("profile.save", "profile.copy").flatMap { listOf("create $it.tmp", "write", "sync", "close", "rename $it.tmp $it") }, spy.asked,
         )
@@ -104,7 +104,7 @@ class ProfileStoreTest {
 
     private val claim = Claim(attempt = 5, "plant")
     private fun begun() {
-        profiles.save(Profile(Language.HINDI))
+        profiles.chooseLanguage(Language.HINDI)
         profiles.begin(attempt = 5)
     }
 
@@ -157,11 +157,10 @@ class ProfileStoreTest {
     }
 
     @Test
-    fun `Profile · a profile that was opened before a result was paid does not wipe it out`() {
+    fun `Profile · choosing a language does not wipe out what was paid`() {
         begun()
-        val old = profiles.open()
         assertTrue(profiles.pays(claim))
-        profiles.save(old.copy(language = Language.ENGLISH))
+        profiles.chooseLanguage(Language.ENGLISH)
         assertFalse(profiles.pays(claim))
         assertEquals(Language.ENGLISH, profiles.open().language)
     }
@@ -194,7 +193,7 @@ class ProfileStoreTest {
             override fun create(name: String) = if (name.startsWith("profile.copy")) throw IOException("The disk is full") else disk(folder).create(name)
         }
         assertFailsWith<IOException> { ProfileStore(files).claim(claim) }
-        assertEquals(setOf(claim), profiles.save(Profile(Language.ENGLISH)))
+        assertEquals(setOf(claim), profiles.chooseLanguage(Language.ENGLISH))
         assertEquals(emptySet(), profiles.claim(claim))
     }
 
@@ -223,7 +222,7 @@ class ProfileStoreTest {
         assertEquals(100, profiles.countIzzat(7) { it + 500 }.izzat)
         profiles.countIzzat(8) { it - 1 }
 
-        profiles.save(Profile(Language.HINDI))
+        profiles.chooseLanguage(Language.HINDI)
         assertEquals(99 to setOf<Long>(5, 6, 7, 8), profiles.open().run { izzat to counted })
         File(folder, "profile.save").delete()
         assertEquals(99, profiles.open().izzat)
@@ -274,7 +273,7 @@ class ProfileStoreTest {
         }
         val store = ProfileStore(files)
         val paid = LinkedBlockingQueue<Claim>()
-        val language = thread(name = "language") { paid += store.save(Profile(Language.ENGLISH)) }
+        val language = thread(name = "language") { paid += store.chooseLanguage(Language.ENGLISH) }
         reached.await()
         val second = thread { paid += other(store) }
         // The other one either waits for the save or, when nothing holds it back, is through.
@@ -307,7 +306,7 @@ class ProfileStoreTest {
             override fun create(name: String) = throw IOException("The disk is full")
         }
         assertFailsWith<IOException> { ProfileStore(files).claim(claim) }
-        assertEquals(emptySet(), profiles.save(Profile(Language.ENGLISH)))
+        assertEquals(emptySet(), profiles.chooseLanguage(Language.ENGLISH))
         assertEquals(setOf(claim), profiles.claim(claim))
     }
 

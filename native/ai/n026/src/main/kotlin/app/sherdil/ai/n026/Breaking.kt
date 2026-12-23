@@ -1,5 +1,6 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.fight.findPath
 import app.sherdil.ai.fight.followPath
 import app.sherdil.ai.fight.giveGun
 import app.sherdil.ai.fight.gridOf
@@ -51,9 +52,9 @@ private val STILL = Vec2(0.0, 0.0)
 /** When he raised his hands, the gun he dropped, and for how many ticks nobody has watched him. */
 internal data class Prisoner(val since: Long, val dropped: Long?, val alone: Int = 0)
 
-/** A man on the run, with his ways out in the order he prefers them. */
-internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, private var nextTry: Long = 0) {
-    constructor(from: SaveReader) : this(from.list { point() }, from.int(), from.long())
+/** A man on the run, with his ways out in the order he prefers them, and the place where he will stand at the way he takes. */
+internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, var nextTry: Long = 0, var place: Vec2? = null) {
+    constructor(from: SaveReader) : this(from.list { point() }, from.int(), from.long(), from.optional { point() })
 
     val to get() = ways[way]
 
@@ -63,20 +64,23 @@ internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, pr
     fun turnBack(tick: Long) {
         way = (way + 1) % ways.size
         nextTry = tick + TICKS_PER_SECOND
+        place = null
     }
 
-    fun copy() = Flight(ways, way, nextTry)
+    fun copy() = Flight(ways, way, nextTry, place)
 
     fun write(to: SaveWriter) = with(to) {
         list(ways) { point(it) }
         int(way)
         long(nextTry)
+        optional(place) { point(it) }
     }
 
     fun digest(into: Digest) = with(into) {
         addAll(ways) { add(it) }
         add(way)
         add(nextTry)
+        addOptional(place) { add(it) }
     }
 }
 
@@ -136,16 +140,23 @@ private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { own ->
     world.addItem(gun.weapon.id, foe.pos, gun = gun, raised = foe.raised)
 }
 
-/** One tick towards a way out. False when he cannot get there. */
-private fun run(world: World, foe: Foe, to: Vec2) = followPath(world, foe, footing(world, to), foe.kind.speed) != Walk.STUCK
-
-/** Where to stand to be there. A door lies in its wall or on the edge, too near for a body, so it takes the first free place around it. */
-internal fun footing(world: World, goal: Vec2): Vec2 {
+/**
+ * The way from here to a place where a man can stand to be there, or null when there is none. A body may not fit at the very place,
+ * on the edge or in a narrow opening, so he takes the place around it that is nearest to him and that he can walk to. The goal must
+ * lie in an opening or in front of a wall: nobody ever reaches one inside a wall or exactly on its face.
+ */
+internal fun wayTo(world: World, goal: Vec2, from: Vec2): List<Vec2>? {
+    if (isThere(world, from, goal)) return listOf(from)
     val grid = gridOf(world)
     val near = inside(world, goal)
-    val around = (1..4).asSequence().flatMap { ring -> (0 until 8).map { near + forward(it * PI / 4) * (ring / 4.0) } }
-    return (sequenceOf(near) + around).find { grid.clear(it, it) && isThere(world, it, goal) } ?: near
+    val around = AROUND.flatMap { metres -> (0 until 8).map { near + forward(it * PI / 4) * metres } }
+    // A place he cannot walk to costs no search, because the grid knows that at once.
+    return (listOf(near) + around.sortedBy { distance(from, it) })
+        .firstNotNullOfOrNull { at -> if (grid.clear(at, at) && isThere(world, at, goal)) findPath(grid, from, at)?.points else null }
 }
+
+/** Rings around a place, all of them near enough to be there. */
+private val AROUND = listOf(0.25, 0.5, 0.75, 0.95)
 
 private fun inside(world: World, at: Vec2) = Vec2(at.x.coerceIn(EDGE, world.size.w - EDGE), at.y.coerceIn(EDGE, world.size.h - EDGE))
 
@@ -184,7 +195,9 @@ internal fun Morale.watch(world: World) {
     }
 }
 
+/** A search is dear, so in one tick only the first who needs a place to run to looks for one. */
 internal fun Morale.runAway(world: World) {
+    val seeker = fleeing.entries.filter { (_, flight) -> flight.place == null && !flight.waits(world.tick) }.minByOrNull { (_, flight) -> flight.nextTry }?.key
     for ((man, flight) in fleeing.toList()) {
         val foe = world.foe(man)?.takeIf { it.hostile }
         if (foe == null) {
@@ -199,7 +212,15 @@ internal fun Morale.runAway(world: World) {
             turnToDanger(world, foe)
             continue
         }
-        if (run(world, foe, flight.to)) {
+        if (flight.place == null) {
+            if (man != seeker) {
+                foe.velocity = STILL
+                continue
+            }
+            flight.place = wayTo(world, flight.to, from = foe.pos)?.last()
+        }
+        val place = flight.place
+        if (place != null && (followPath(world, foe, place, foe.kind.speed) == Walk.WALKING || isThere(world, foe.pos, flight.to))) {
             foe.posture = Posture.OPEN
             // Only a man who could walk there is out, not one who stands on the wrong side of a wall.
             if (isThere(world, foe.pos, flight.to)) escape(world, foe)
