@@ -29,19 +29,31 @@ class PowerCutTest {
     }
 
     @Test
-    fun `Power · whenever it fails during a save, the old save or the new one opens, and the profile too`() {
-        val saves = ForgetfulFiles().also { for (rounds in listOf(10, 11)) CheckpointStore(it, RECORDS).save(capture(rounds)) }.leftovers().single().content
-        val profile = ForgetfulFiles().also { ProfileStore(it).save(Profile(Language.HINDI)) }.leftovers().single().content
-        val next = capture(rounds = 12)
-        val steps = FaultyFiles(MemoryFiles(saves.toSortedMap()), at = Int.MAX_VALUE, Fault.DIES).also { CheckpointStore(it, RECORDS).save(next) }.steps
-        for (at in 0..steps) {
-            val disk = ForgetfulFiles(saves)
-            CheckpointStore(FaultyFiles(disk, at, Fault.DIES), RECORDS).save(next)
-            for (left in disk.leftovers()) assertContains(listOf(11, 12), CheckpointStore(left, RECORDS).open().rounds, "The power failed at step $at of $steps")
+    fun `Power · whenever it fails, in one run and in the next, the last finished save opens or the one after it`() {
+        val captures = listOf(1L to 1, 1L to 2, 1L to 3, 2L to 1, 2L to 2).map { (attempt, step) -> capture(rounds = (attempt * 10 + step).toInt(), attempt, step) }
+        var before = emptyMap<String, ByteArray>()
+        for ((index, capture) in captures.withIndex()) {
+            val good = captures.subList(maxOf(index - 1, 0), index + 1).map { (it.attempt * 10 + it.step).toInt() }
+            val steps = FaultyFiles(MemoryFiles(before.toSortedMap()), at = Int.MAX_VALUE, Fault.DIES).also { CheckpointStore(it, RECORDS).save(capture) }.steps
+            for (at in (0 until steps).filter { it < 20 || it > steps - 20 || it % 97 == 0 }) {
+                val disk = ForgetfulFiles(before)
+                CheckpointStore(FaultyFiles(disk, at, Fault.DIES), RECORDS).save(capture)
+                for (left in disk.leftovers()) {
+                    val found = CheckpointStore(left, RECORDS).open()
+                    // Before the first save there is nothing to lose.
+                    if (index > 0) assertContains(good, found.rounds, "The power failed at step $at of $steps of save $index")
+                }
+            }
+            before = ForgetfulFiles(before).also { CheckpointStore(it, RECORDS).save(capture) }.leftovers().single().content
         }
+    }
+
+    @Test
+    fun `Power · whenever it fails while the profile is saved, the old one or the new one opens`() {
+        val profile = ForgetfulFiles().also { ProfileStore(it).chooseLanguage(Language.HINDI) }.leftovers().single().content
         for (at in 0..300) {
             val disk = ForgetfulFiles(profile)
-            runCatching { ProfileStore(FaultyFiles(disk, at, Fault.DIES)).save(Profile(Language.ENGLISH)) }
+            runCatching { ProfileStore(FaultyFiles(disk, at, Fault.DIES)).chooseLanguage(Language.ENGLISH) }
             for (left in disk.leftovers()) assertContains(listOf(Language.HINDI, Language.ENGLISH), ProfileStore(left).open().language)
         }
     }

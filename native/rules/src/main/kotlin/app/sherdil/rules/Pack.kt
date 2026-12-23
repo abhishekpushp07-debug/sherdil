@@ -106,11 +106,7 @@ internal fun dropOverflow(world: World) {
         val packed = soldier.bag.map { it.row } + PLAIN_ROUNDS.filter { soldier.ammo[checkNotNull(it.calibre)] > 0 }
         val heaviest = packed.maxBy { it.tenths }
         val enough = (excess + heaviest.tenths - 1) / heaviest.tenths
-        val out = takeOut(soldier, heaviest, enough)
-        // A reload must not go on with nothing to load. A belt past its middle would refuse, but its last rounds never fall:
-        // only 5.56 and 9mm are lighter, a full reserve of both weighs 111 points, and the smallest pack holds 150.
-        if (heaviest.calibre != null && soldier.isLoading(heaviest.calibre) && soldier.ammo[heaviest.calibre] == 0) cancelReload(world)
-        putDown(world, heaviest.id, out)
+        putDown(world, heaviest.id, takeOut(soldier, heaviest, enough))
     }
 }
 
@@ -133,8 +129,10 @@ fun roomFor(soldier: Soldier, itemId: String, count: Int = 1): List<DropPack>? {
     val wanted = itemRow(itemId)?.takeIf { it.kind != ItemKind.WEAPON && it.wear == null } ?: return null
     require(count > 0) { "Room for $count of $itemId is no question" }
     if (wanted.calibre != null && count > wanted.calibre.carry - soldier.ammo[wanted.calibre]) return null
+    // Parts go onto the guns that take them first, one each.
+    val packed = (count - soldier.gunsFor(wanted).size).coerceAtLeast(0)
     // Weightless things fit even when he carries too much.
-    var missing = if (wanted.tenths == 0) 0L else soldier.carriedTenths + count.toLong() * wanted.tenths - packCapacity(soldier.pack) * 10
+    var missing = if (packed == 0 || wanted.tenths == 0) 0L else soldier.carriedTenths + packed.toLong() * wanted.tenths - packCapacity(soldier.pack) * 10
     val spare = soldier.bag.groupBy { it.row }.mapValuesTo(mutableMapOf()) { (row, stacks) -> stacks.sumOf { it.count } - needed(row) }
     for (calibre in Calibre.entries) spare[plainRounds(calibre)] = soldier.ammo[calibre] - if (soldier.beltIsLate && soldier.isLoading(calibre)) 1 else 0
     spare.keys.removeAll { it.tenths == 0 || spare.getValue(it) <= 0 || it.id == itemId || it.calibre != null && it.calibre == wanted.calibre }

@@ -7,14 +7,15 @@ game around it, so these rules are the host's.
 
 - `DiskFiles` needs a function that syncs a folder, because Java alone has none. On Android open the folder, call `fsync` on it
   and close it. Throw an `IOException` when that fails. Without it a power cut may undo a save that was reported as done.
-- When you make the folder yourself, make it before the first save and sync the folder above it too.
+- `DiskFiles` makes the folder and syncs the one above it, which must exist already.
+- Make one `CheckpointStore` for the folder, as with `ProfileStore`. Two of them would move each other's files.
 
 ## Paying results
 
 - The safest way is to work totals out from `profile.claimed` whenever they are needed, and to pay nothing one by one. Then a
   game that ends at a bad moment loses nothing. A host that pays one by one follows the rest of this list.
 - Make one `ProfileStore` for the folder and keep it. Two stores do not wait for each other.
-- `save`, `begin`, `claim` and `countIzzat` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
+- `save`, `begin`, `claim`, `countIzzat` and `recordWin` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
   same place, and store the payment at once. `save` may return a result too, when an earlier try had failed half way.
 - When a call throws, nothing is to be paid yet. Keep the result, and ask `claim` again for the same one until it answers.
   It may have reached no file at all, and then no other call can return it.
@@ -27,6 +28,8 @@ game around it, so these rules are the host's.
 - When a mission is completed, call `countIzzat(attempt)` with the rule that turns the old izzat into the new one. The first
   completed ending of an attempt counts. Do not call it after a death or when the player leaves, because the same attempt
   goes on from its checkpoint and must still count later. If it throws, call it again until it answers, and pay its `pay` too.
+- After a win also call `recordWin(scenario, win)`. It keeps the better win and may be told the same one again. `save` takes only
+  the language and the chosen level from the profile that you give it, so a settings screen may hold an old one.
 
 ## Attempts
 
@@ -41,24 +44,44 @@ game around it, so these rules are the host's.
 - Save only through `StepSaves`, in the clock's `onTick`. It knows which modes and levels have checkpoints.
 - Give each capture to one `SaveWorker`, which writes away from the play thread. Before you open a save or use the store in
   any other way, close the worker. Otherwise a save that still waits may land afterwards.
-- After a failed save you may offer the same capture again. It never pushes out a newer one. What `onSaved` throws comes out of
+- Make one capture while the mission loads and throw it away. The first one of a process is far slower than the others,
+  because Java still has to load the code.
+- Give `afterTick` and `afterRetry` what the player did in this attempt that is not in the world, such as how often he tried again
+  and what the result screen counts. Its owner writes a `PartCodec` for it, which `Records` gets as `sittings`. `Found.Game.sitting`
+  gives it back.
+- When he tries again, open the checkpoint, call `afterRetry` before `forgetFingers()` and offer the capture. Then ending the game
+  does not undo a loss. What he did after the last save is still lost when the game ends before he tries again.
+- After a failed save you may offer the same capture again to the same worker. There it never pushes out a newer one. Wait a few
+  seconds first, because a full disk stays full. What `onSaved` throws comes out of
   `close()`.
 - Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, call
-  it an older save, and never open it without asking him.
+  it an older save, and never open it without asking him. Only one older run has a place.
+  When a player goes from run B back to run A, the first new step of A puts B's save there, and the older save of A is gone.
 - When the player goes on, after opening a game or after coming back from another app, call `world.forgetFingers()` once before
-  the first tick. Take the controls of every tick from its answer with `fingers.input(touch)`, until he leaves again. He
+  the first tick. Do the same for a new run, at tick 0. Take the controls of every tick from its answer with `fingers.input(touch)`, until he leaves again. He
   stays hidden if he hid, and holds his fire if he was told to.
-- Put into `touch` only fingers that came down on a game control after that. A finger that lifts from the button that goes on, or
-  that moves the camera, leaves `touch` as `Input()`.
+- Put into `touch` only fingers that came down on a game control after that. Keep a set of the pointer ids whose DOWN landed on
+  a game control after `forgetFingers()`, and empty it at every such call. Ignore every other pointer until it is lifted
+  and comes down again. A finger that lifts from the button that goes on, or that moves the camera, leaves `touch` as
+  `Input()`.
 - The hold-fire button shows and sets `fingers.holdFire`. What `touch` says about hold fire is ignored.
 - Opening never changes a file. `Found` says what there is, and only the player decides about saves that cannot be opened.
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
   stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
   knows leave the bag. A changed map does not open.
-- When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player. `CouldNotRead` may pass, so try
-  again first. When it lasts, ask the player in the same way.
-- Call `clearTheWay()` only when he has chosen. It moves the files that cannot be opened aside and deletes none. Then ask
-  `offer(difficulty)` again. It finds the save before them, if there is one, and he may go on from it or begin again.
+- Give each `Place` a `content` number that changes whenever anything of the mission that is not in its `Scenario` changes. Older
+  saves of it then do not open. `Found.Unusable.changed` names the run, so offer to begin the same mission again.
+  When an earlier run opens in its place, `Found.Game.changed` names it, so show `MISSION_CHANGED` as well.
+- When `Found` is `Unusable`, show its `notice`, and for `TooNew` show `SAVE_TOO_NEW`. Ask the player what to do. `CouldNotRead` may pass,
+  so try again first. When it lasts and names files in `silent`, ask him too.
+- Ask him also during a run, when the game he plays opened well and no save succeeds. That is `BlockedByNewer`, or a `Failed`
+  that keeps naming files in `silent`. The save he plays from stays, unless its own file is one of those in `silent`. Then
+  that one is moved aside too. So offer the newest capture again to the new worker straight after `clearTheWay`.
+- Call `clearTheWay()` only when he has chosen. After `CouldNotRead` or `Failed` pass the `silent` that he was asked about. It
+  moves the files that are in the way aside and deletes none. If it fails and names other files, nothing was moved, so ask
+  about those. After it is done, `offer(difficulty)` finds the save before them, if there is one. He may go on from it or
+  begin again, and saving works.
+- Close the `SaveWorker` before you call it, and make a new one afterwards.
 
 ## Messages
 

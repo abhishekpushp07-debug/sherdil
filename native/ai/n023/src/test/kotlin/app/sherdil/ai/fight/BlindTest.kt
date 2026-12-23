@@ -209,7 +209,7 @@ class BlindTest {
                 return seen
             }
             val gun = duel(7).newGun(FoeKind.BANDOOKCHI.weapon)
-            val usual = outcomes { shootAt(it, it.foes[0], gun.weapon, it.soldier, chance = 0.05, gun = gun.serial) }
+            val usual = outcomes { shootAt(it, it.foes[0], gun.weapon, it.soldier, chance = 0.05, gun = gun) }
             assertEquals(2, usual.size, "One for the body and one for the head")
             assertEquals(usual, outcomes { blindRound(it, it.foes[0], gun, old) })
         }
@@ -228,11 +228,14 @@ class BlindTest {
                 world.play(1)
             }
             assertTrue(fighterOf(world, foe).plan!!.blind, name)
+            // A second order, for the next time he rises.
+            if (ordered) fireBlind(world, foe)
             world.soldier.pos = Vec2(30.0, 9.0)
             world.play(4)
             world.soldier.pos = gone
             world.play(1)
             assertEquals(0, fighterOf(world, foe).plan?.sprayed, name)
+            assertEquals(false, fighterOf(world, foe).blind, "$name: an order is over too")
             world.play(25) { events -> assertTrue(events.none { it is BlindShot }, "$name: tick ${world.tick}") }
         }
     }

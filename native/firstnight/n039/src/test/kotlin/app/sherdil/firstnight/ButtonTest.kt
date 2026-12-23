@@ -105,6 +105,7 @@ class ButtonTest {
                 return
             }
             attempt.step(west.copy(take = ChowkiId.RADIO))
+            assertEquals(Status.PLAYING, attempt.world.status, "The night ended before he reached the roof")
         }
     }
 

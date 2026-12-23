@@ -19,10 +19,11 @@ typealias Plan = suspend SequenceScope<Input>.(Player) -> Unit
 /** What a player knows: the map, the screen, his own body, and the men he sees or the light shows him. */
 class Player(private val attempt: Attempt) {
     private val world get() = attempt.world
-    private val grid = gridOf(world)
+    private val grid get() = gridOf(world)
     val screen get() = attempt.view()
     val seconds get() = world.tick / 30.0
     val at get() = world.soldier.pos
+    val health get() = world.soldier.hp
     val lowest get() = screen.goals.lowestHealth
     val rounds get() = world.soldier.gun?.rounds ?: 0
     val other get() = Slot.entries.filter { it != world.soldier.hand }.find { (world.soldier[it]?.rounds ?: 0) > 0 }
@@ -42,12 +43,15 @@ private fun towards(from: Vec2, to: Vec2): Vec2 {
     return if (way.length < 1e-9) way else Vec2(way.x / way.length, way.y / way.length)
 }
 
-/** Runs there corner by corner. The stick eases off for the last step. */
-suspend fun SequenceScope<Input>.go(me: Player, to: Vec2, stance: Stance = Stance.STAND, holdFire: Boolean = false, until: () -> Boolean = { false }) {
+/** How far a man who has time pushes the stick. He walks. */
+private const val STROLL = 0.5
+
+/** Goes there corner by corner, at a run unless the pace says otherwise. The stick eases off for the last step. */
+suspend fun SequenceScope<Input>.go(me: Player, to: Vec2, stance: Stance = Stance.STAND, holdFire: Boolean = false, pace: Double = 1.0, until: () -> Boolean = { false }) {
     for (corner in me.way(to)) for (tick in 1..900) {
         if (distance(me.at, corner) < 0.15 || until()) break
         val push = towards(me.at, corner)
-        val ease = minOf(1.0, distance(me.at, corner) * 5)
+        val ease = minOf(pace, distance(me.at, corner) * 5)
         yield(Input(mx = push.x * ease, my = push.y * ease, stance = stance, holdFire = holdFire))
     }
 }
@@ -76,7 +80,10 @@ private val GEAR = listOf(thing(306), thing(301), thing(302), thing(303), thing(
 private val ROUNDS = listOf(thing(307), thing(308))
 private val RIFLE = thing(316)
 private val RIFLE_ROUNDS = listOf(thing(317), thing(313))
+private val PISTOL = thing(305)
+private val PISTOL_ROUNDS = thing(309)
 private val HIDDEN = listOf(thing(310), thing(311))
+private val TRENCH = Vec2(84.0, 114.3)
 private val SPOTS = (chowki7().steps[1] as Step.Plant).spots
 
 /** The last two steps, for whoever is still standing when the post is safe. */
@@ -160,16 +167,17 @@ val shelf: Plan = { me ->
     equip(me)
     place(me)
     secondRifle(me)
-    hold(me, listOf(Vec2(84.0, 114.3), Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
+    hold(me, listOf(TRENCH, Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
     finish(me)
 }
 
-/** The same from the trench, but he takes neither the rounds in the armoury nor the second rifle. */
+/** The same from the trench, but he leaves the rounds in the armoury. */
 val shelfWithoutRounds: Plan = { me ->
     clearYard(me)
     equip(me, rounds = false)
     place(me)
-    hold(me, listOf(Vec2(84.0, 114.3), Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
+    secondRifle(me)
+    hold(me, listOf(TRENCH, Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
     finish(me)
 }
 
@@ -208,9 +216,10 @@ val ignoresTheHut: Plan = { me ->
 val noDevices: Plan = { me ->
     clearYard(me)
     equip(me)
-    go(me, Vec2(84.0, 114.3))
+    secondRifle(me)
+    go(me, TRENCH)
     while (me.screen.step is Step.Plant) yield(Input())
-    hold(me, listOf(Vec2(84.0, 114.3), Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
+    hold(me, listOf(TRENCH, Vec2(74.0, 105.0), Vec2(103.0, 107.0)))
     finish(me)
 }
 
@@ -251,5 +260,61 @@ private fun insideTheRoom(vararg places: Vec2): Plan = { me ->
 /** Hides in the signal room through the whole defence. */
 val signalRoom = insideTheRoom(Vec2(84.0, 96.5))
 
-/** Fights from just inside the door of the signal room. */
+/** Stands just inside the door of the signal room, from where he sees nobody. */
 val doorway = insideTheRoom()
+
+/** Ticks until someone on his first night reacts, and how long he then stays down. */
+private const val REACTION = 12
+private const val DOWN = 60
+
+/** He looks over his cover and ducks only to reload or once he has been hit. With an empty rifle he runs for the pistol he saw. */
+private suspend fun SequenceScope<Input>.firstFight(me: Player, until: () -> Boolean) {
+    var health = me.health
+    var sinceHit = REACTION + DOWN
+    while (me.playing && !until()) {
+        if (me.health < health && sinceHit >= REACTION + DOWN) sinceHit = 0
+        health = me.health
+        sinceHit++
+        val empty = me.rounds == 0 && !me.reloading
+        if (empty && me.spare == 0 && me.other == null && me.lies(PISTOL.first)) {
+            val post = me.at
+            go(me, PISTOL_ROUNDS.second)
+            fetch(me, PISTOL.first, PISTOL.second)
+            go(me, post)
+        }
+        yield(Input(
+            aad = me.reloading || empty || sinceHit in REACTION..<REACTION + DOWN,
+            reload = empty && me.spare > 0, swap = me.other.takeIf { empty && me.spare == 0 },
+        ))
+    }
+}
+
+/**
+ * Someone on the first night, who does what the text on the screen says. He walks the quiet way behind the snowbank and
+ * lets the guards live. He takes the vest, the bandages, the rounds and the devices. He places one device, waits until the
+ * attack begins, and thinks of the second one after the first shots.
+ */
+val newPlayer: Plan = { me ->
+    go(me, Vec2(45.0, 125.0), holdFire = true, pace = STROLL)
+    go(me, Vec2(47.0, 105.5), Stance.CROUCH, holdFire = true, pace = STROLL)
+    go(me, Vec2(47.0, 90.8), Stance.CROUCH, holdFire = true, pace = STROLL)
+    for ((id, at) in listOf(thing(301), thing(306), thing(303), thing(304))) fetch(me, id, at)
+    for ((_, at) in ROUNDS) go(me, at)
+    go(me, SPOTS[0].at)
+    work(me, SPOTS[0].id) { me.screen.spots[0] != SpotState.EMPTY }
+    go(me, TRENCH)
+    firstFight(me) { me.screen.step !is Step.Plant }
+    val shots = me.seconds + 40
+    firstFight(me) { me.seconds > shots }
+    go(me, SPOTS[1].at)
+    work(me, SPOTS[1].id) { me.screen.spots[1] != SpotState.EMPTY }
+    var place = 0
+    val places = listOf(TRENCH, Vec2(74.0, 105.0), Vec2(103.0, 107.0))
+    while (me.playing && me.screen.step is Step.Defend) {
+        go(me, places[place++ % places.size])
+        // When the bar of the hut falls and he sees nobody from here, he looks from somewhere else.
+        val hut = me.screen.hutHealth ?: 0.0
+        firstFight(me) { me.screen.hutHealth.let { it == null || it < hut && me.enemies.isEmpty() } }
+    }
+    finish(me)
+}

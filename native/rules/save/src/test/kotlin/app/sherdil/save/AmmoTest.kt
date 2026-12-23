@@ -20,7 +20,7 @@ class AmmoTest {
         soldier.gun!!.cooldown = 0.25
         soldier[Slot.LONG1] = world.newGun(Weapon.LMG, rounds = 37).also {
             it.bloom = 0.5
-            it.bloomIdleTicks = 2
+            it.bloomIdleTicks = 1
         }
         world.addItem("ak", soldier.pos, gun = world.newGun(Weapon.AK, rounds = 0).also { it.burstShots = 1 })
         listOf(7, 11, 13, 17, 19, 3, 2).zip(Calibre.entries) { count, calibre ->
@@ -30,7 +30,7 @@ class AmmoTest {
 
         val loaded = records().opened(records().save(world)).world
         assertEquals(listOf(8L, Weapon.INSAS, 21, FireMode.SINGLE, 0.0, 0, 0.25, 0), loaded.soldier[Slot.LONG0].facts())
-        assertEquals(listOf(10L, Weapon.LMG, 37, FireMode.BURST, 0.5, 2, 0.0, 0), loaded.soldier[Slot.LONG1].facts())
+        assertEquals(listOf(10L, Weapon.LMG, 37, FireMode.BURST, 0.5, 1, 0.0, 0), loaded.soldier[Slot.LONG1].facts())
         assertEquals(listOf(9L, Weapon.PISTOL, 13, FireMode.SINGLE, 0.0, 0, 0.0, 0), loaded.soldier[Slot.SIDE].facts())
         assertEquals(listOf(11L, Weapon.AK, 0, FireMode.BURST, 0.0, 0, 0.0, 1), loaded.items.last().gun.facts())
         assertEquals(listOf(7, 11, 13, 17, 19, 3, 2), Calibre.entries.map { loaded.soldier.ammo[it] })

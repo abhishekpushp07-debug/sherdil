@@ -354,6 +354,27 @@ class FlankerTest {
         assertTrue(shots > 0 || distance(start, world.foes[0].pos) > 5, "He has stood there for 30 seconds without a shot")
     }
 
+    @Test
+    fun `Flank · who sees the soldier from the side near him is there already`() {
+        fun runs(from: Vec2, wall: Boolean): Boolean {
+            val world = hunt(from)
+            world.foes[0].heading = headingOf(place - from)
+            // On hold he makes no plan yet.
+            Pressure.of(world).hold = true
+            world.run(20)
+            if (wall) world.piece(CoverKind.BRICK_WALL, 53.0, 40.0, 53.5, 60.0)
+            world.run(3)
+            Pressure.of(world).hold = false
+            // He first fires the shot he may have warned of.
+            repeat(90) { if (Pressure.of(world).flanks.isEmpty()) world.run(1) }
+            return world.plan().runs
+        }
+        assertFalse(runs(Vec2(58.0, 52.0), wall = false))
+        assertTrue(runs(Vec2(58.0, 52.0), wall = true), "He lost sight of him behind the wall")
+        assertTrue(runs(Vec2(65.0, 52.0), wall = false), "Too far away")
+        assertTrue(runs(Vec2(50.0, 42.0), wall = false), "In front")
+    }
+
     /** The plan of the only man. */
     private fun World.plan() = Pressure.of(this).flanks.getValue(foes[0].id)
 
