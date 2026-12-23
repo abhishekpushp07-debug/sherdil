@@ -1,6 +1,7 @@
 package app.sherdil.ai.fight
 
 import app.sherdil.ai.minds.Walk
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.CoverKind
@@ -31,7 +32,12 @@ class WalkTest {
     private class March(val speed: Double = 4.0, val goal: (Foe) -> Vec2) {
         val last = mutableMapOf<Long, Walk>()
         val rules = Rules.EMPTY.withFighting().with(Stage.AI) { world ->
-            for (foe in world.foes) if (!Senses.of(world)[foe].far) last[foe.id] = followPath(world, foe, goal(foe), speed)
+            for (foe in world.foes) if (!Senses.of(world)[foe].far) {
+                // Otherwise N022 walks him back to his post, or he notices the soldier and fights.
+                Senses.of(world)[foe].asleep = true
+                mindOf(world, foe).taken = true
+                last[foe.id] = followPath(world, foe, goal(foe), speed)
+            }
         }
 
         fun step(world: World) = rules.step(world, Input())
@@ -182,17 +188,29 @@ class WalkTest {
         // The .04 block: the way behind it is hidden and a little longer.
         val world = map(31.0, 40.0, CoverKind.STONE_WALL_HIGH to Shape.Box(7.0, 11.0, 17.0, 2.0))
         val foe = world.bandookchi(5.5, 10.5)
+        val spot = Vec2(25.5, 10.5)
+        val march = March { spot }
         val calm = world.copy()
+        repeat(200) { march.step(calm) }
+        assertEquals(Walk.ARRIVED, march.last[foe.id])
+        assertEquals(10.5, calm.foes[0].pos.y, 1e-6)
+
         world.believes(foe, Vec2(15.5, 2.5))
-        val march = March { Vec2(25.5, 10.5) }
+        Fighting.attach(world)[foe].run {
+            val there = Spot(world.cover[0].id, spot, spot)
+            this.spot = there
+            plan = Plan(Step.RUN, there, ready = 0)
+        }
         var deepest = 0.0
-        repeat(400) {
-            march.step(world)
+        var ticks = 0
+        while (Fighting.of(world)[foe].plan?.step == Step.RUN && ticks++ < 400) {
+            // As if someone kept telling him.
+            world.believes(foe, Vec2(15.5, 2.5))
+            fight.step(world, Input())
             deepest = maxOf(deepest, foe.pos.y)
         }
-        assertEquals(Walk.ARRIVED, march.last[foe.id])
+        assertEquals(Step.DOWN, Fighting.of(world)[foe].plan?.step)
+        assertTrue(distance(foe.pos, spot) < 0.002)
         assertTrue(deepest > 13, "He went no further than $deepest")
-        repeat(200) { march.step(calm) }
-        assertEquals(10.5, calm.foes[0].pos.y, 1e-6)
     }
 }

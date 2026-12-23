@@ -16,12 +16,11 @@ Metres. Model +X is his right, +Y up, −Z ahead, and the origin is the ground b
 
 ```kotlin
 val pose = AT_EASE.copy()
-pose.pelvis = Vec3(0.0, -0.10, 0.0)                       // from rest
-pose.bend(Bone.CHEST, flex = 10.0, twist = -15.0)         // forward, and to his left
-pose.plantFoot(Side.RIGHT, Frame(Vec3(0.12, 0.0, -0.10))) // the point under the ankle joint
-pose.reachHand(Side.RIGHT, rifleGrip)                     // Frame of the handle, in model space
+pose.pelvis = Vec3(0.0, -0.10, 0.0)                        // from rest
+pose.plantFoot(Side.RIGHT, Frame(Vec3(0.12, 0.0, -0.10)))  // the point under the ankle of a flat boot
+pose.plantFoot(Side.LEFT, Frame(Vec3(-0.10, 0.0, 0.25)), heelUp = 35.0) // the toes stay in the print
 val man = solve(pose, Placement(Vec3(12.0, 0.0, 8.0), heading))
-man[Bone.HEAD]; man[Socket.PALM_R]                        // Frames in the world
+man[Bone.HEAD]; man[Socket.PALM_R]                         // Frames in the world
 ```
 
 | Call | Does |
@@ -30,14 +29,39 @@ man[Bone.HEAD]; man[Socket.PALM_R]                        // Frames in the world
 | `pose.bend(bone, flex, aside, twist)` | anatomical degrees, the same signs on both sides |
 | `pose.curl(side, digit, degrees)` | folds a finger toward the palm |
 | `pose.raiseArm(side, attitude)` | points the upper arm and lets the clavicle follow |
-| `reachHand`, `reachWrist`, `plantFoot`, `reachAnkle` | two-bone reach in **model space**, returning the gap in metres |
+| `reachWrist`, `reachAnkle` | puts the joint at a point in **model space** and returns the gap in metres |
+| `reachHand`, `plantFoot` | puts the palm on a handle or the boot in a footprint, in model space, and returns `Miss(metres, degrees)` |
 | `pose.clamp()`, `pose.clamp(bone)` | the nearest pose a body can make |
-| `copy`, `mirrored`, `blend(to, amount, mask)` | new poses. `Mask.UPPER` lays arms and head over a walk |
+| `copy`, `mirrored`, `blend(to, amount, mask, into)` | poses. `Mask.UPPER` lays arms and head over a walk |
+| `solve(pose, placement, into)` | every bone placed. `into` reuses memory |
 | `palette(solved, floats)` | skinning matrices for Filament into the actor's own array |
 
-Reaches change the arm or leg and the clavicle, never the pelvis or back. A point in the world becomes model space through `placement.frame.inverse()`. Raw turns: about +X a hanging limb swings forward, so elbow, hip and shoulder flexion are positive, knee flexion and bowing are negative.
+Reaches change the arm or leg and the clavicle, never the pelvis or back. The same trunk and target always give the same arm. A point in the world becomes model space through `placement.frame.inverse()`. Raw turns: about +X a hanging limb swings forward, so elbow, hip and shoulder flexion are positive, knee flexion and bowing are negative.
 
-A palm frame belongs to the thing held: the handle passes through the origin, −Z is where the barrel points, +Y is its top. A weapon modelled that way sits in the hand with `rifle.at(man[Socket.PALM_R])`.
+A limb never stretches. The last millimetre before it is straight turns the knee by almost 3 degrees, so keep moving targets inside 99% of `LEG_REACH` and `ARM_REACH`. The solver does not soften this, because a softened foot would leave the ground.
+
+Waist, spine and chest together turn 45 degrees each way over the pelvis, so he can face his man while his legs follow his path.
+
+### Hold a gun
+
+Do it in this order. **Any change to the trunk after a reach breaks the hold.**
+
+1. Blend the walk and the upper body.
+2. Turn the trunk. For a long gun about 40 degrees to his right brings the left shoulder forward: `bend(bone, twist = 13.0)` for `WAIST`, `SPINE` and `CHEST`, and turn the head back. Square to the target, his left hand falls short of the fore-end.
+3. Read `solve(pose)[Socket.SHOULDER_POCKET]` and put the butt there.
+4. Reach: `reachHand(Side.RIGHT, gun * grip)`, then `reachHand(Side.LEFT, foreEnd(Side.LEFT, at, barrel))`.
+
+A shouldered long gun uses about 40 of the trunk's 45 degrees to one side. When he walks away from his heading while aiming, the walk must turn the pelvis part of the way, or step sideways or backwards. The back cannot make up the difference.
+
+A palm frame lies in the thing held. Its origin is the middle of the handle, **+Y is the axis the fingers wrap around** with the first finger at the top, and −Z points where a pistol barrel would. A weapon drawn with its grip upright at the origin sits in the right hand with `rifle.at(man[Socket.PALM_R])`. Under a barrel the wrapped axis is the barrel itself, so use `foreEnd`, which also slants the hand as a wrist needs. Where a wrist cannot bend that far, `Miss.degrees` tells how far the hand is turned and `Miss.metres` how far the palm is off.
+
+### Sockets
+
+`PALM_R` `PALM_L` `SHOULDER_POCKET` `EYES` `HEAD` `PATCH` `HEEL_R` `TOE_R` `HEEL_L` `TOE_L` are firm. `BACK` `SLING_R` `SLING_L` `HOLSTER` are provisional until packs and guns are fitted in N018.21.
+
+### On the phone
+
+A palette already contains the world placement. Leave the entity's transform at identity and move its culling box to the man yourself. The bake (`soldier.glb` with a manifest) and the kit are still to come: helmet, gaiter, plate carrier, packs 1 to 3 and each weapon, as separate meshes on this skeleton.
 
 ## Draw him
 
