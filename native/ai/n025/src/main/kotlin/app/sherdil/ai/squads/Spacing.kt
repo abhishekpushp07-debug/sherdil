@@ -59,7 +59,11 @@ internal fun Squads.spread(world: World) {
             if (fighterOf(world, foe).busy) continue
             val others = men.filter { it !== foe }
             val mates = others.map { placeOf(world, it) }
-            fun fault(at: Vec2) = wrong(at, mates, member.job)
+            // Whoever leads stays behind the line, but with the soldier on top of him he fights from where he can.
+            val back = if (member.job != SquadRole.COMMAND || distance(foe.pos, threat) < SquadTable.COMMAND_FIGHTS_METRES) 0.0
+            else squad.members.filter { it.job == SquadRole.LINE }.mapNotNull { active[it.id] }.map { distance(placeOf(world, it), threat) }
+                .average().takeUnless { it.isNaN() }?.plus(SquadTable.COMMAND_BACK_METRES) ?: 0.0
+            fun fault(at: Vec2) = wrong(at, mates, member.job) + maxOf(back - distance(at, threat), 0.0)
             if (mates.isEmpty() || fault(placeOf(world, foe)) == 0.0) continue
             move(world, foe, member, threat, ::fault) { at -> others.none { passes(foe.pos, at, it.pos) } }
             return
@@ -67,10 +71,15 @@ internal fun Squads.spread(world: World) {
     }
 }
 
-/** By how many metres he would be too near to his nearest mate, or too far from him. A flanker may be far away. */
+/** By how many metres he would be too near to his nearest mate, or too far from him. A flanker may be far away, and a leader farther than the line. */
 private fun wrong(at: Vec2, mates: List<Vec2>, job: SquadRole?): Double {
     val metres = mates.minOf { distance(it, at) }
-    return maxOf(SquadTable.LEAST_APART - metres, if (job == SquadRole.FLANK) 0.0 else metres - SquadTable.MOST_APART, 0.0)
+    val most = when (job) {
+        SquadRole.FLANK -> Double.POSITIVE_INFINITY
+        SquadRole.COMMAND -> SquadTable.COMMAND_MOST_APART
+        else -> SquadTable.MOST_APART
+    }
+    return maxOf(SquadTable.LEAST_APART - metres, metres - most, 0.0)
 }
 
 /** Whether the straight way leads too close past somebody. */

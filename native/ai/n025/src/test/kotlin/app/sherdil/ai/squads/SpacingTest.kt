@@ -174,19 +174,21 @@ class SpacingTest {
     }
 
     @Test
-    fun `Squad · a flanker may be far from everybody and others may not`() {
+    fun `Squad · only a flanker may be far from everybody`() {
         val world = gate(1, 2.5, *six).facing(1)
         // On this tick it is man 1's turn to look.
         play(world, 404)
-        fun orders(job: SquadRole) = sent(world) { far ->
-            // He has fought his way to a place fourteen metres from the next man.
+        fun orders(job: SquadRole, metres: Double = 14.0) = sent(world) { far ->
+            // He has fought his way to a place this far from the next man, behind the line.
             val man = far.foe(1)!!
             val others = far.foes.drop(1).map { it.pos }
-            man.pos = Vec2(others.minOf { it.x } - 14.0, others.minOf { it.y })
+            man.pos = Vec2(others.minOf { it.x } - metres, others.minOf { it.y } - 8.0)
             fighterOf(far, man).spot = null
             Squads.of(far).all.single().members[0].job = job
         }.keys
         assertEquals(setOf(1L) to emptySet(), orders(SquadRole.LINE) to orders(SquadRole.FLANK))
+        // A leader stays within twenty metres of his squad.
+        assertEquals(emptySet<Long>() to setOf(1L), orders(SquadRole.COMMAND) to orders(SquadRole.COMMAND, metres = 24.0))
     }
 
     @Test
