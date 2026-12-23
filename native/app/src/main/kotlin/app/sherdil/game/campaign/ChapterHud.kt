@@ -1,0 +1,428 @@
+package app.sherdil.game.campaign
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.view.MotionEvent
+import android.view.View
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** All coordinates here are screen pixels, including the hit areas. */
+internal class ChapterLayout(val width: Float, val height: Float) {
+    val unit = min(width, height).coerceAtLeast(1f) / 320f
+    val stickX = 57f * unit
+    val stickY = height - 55f * unit
+    val actionX = width - 43f * unit
+    val lowX = width - 109f * unit
+    val buttonsY = height - 48f * unit
+
+    fun stick(x: Float, y: Float) = hypot(x - stickX, y - stickY) <= 46f * unit
+    fun action(x: Float, y: Float) = hypot(x - actionX, y - buttonsY) <= 31f * unit
+    fun low(x: Float, y: Float) = hypot(x - lowX, y - buttonsY) <= 29f * unit
+    fun ground(x: Float, y: Float) = x in 0f..width && y in 109f * unit..height &&
+        !stick(x, y) && !action(x, y) && !low(x, y)
+}
+
+internal data class ChapterTap(val x: Float, val y: Float)
+
+/** Each finger keeps its original job until release. Quick action presses survive the next tick. */
+internal class ChapterControls(var layout: ChapterLayout) {
+    private var stickId: Int? = null
+    private var actionId: Int? = null
+    private var lowId: Int? = null
+    private var aimId: Int? = null
+    private var aimStart: ChapterTap? = null
+    private var aimDragged = false
+    private var queuedAction = false
+    private var queuedLow = false
+    private var aimX: Double? = null
+    private var aimY: Double? = null
+    var east = .0
+        private set
+    var north = .0
+        private set
+    val acting get() = actionId != null || queuedAction
+    val low get() = lowId != null
+
+    fun down(id: Int, x: Float, y: Float, hasAction: Boolean) {
+        when {
+            layout.action(x, y) -> if (actionId == null && hasAction) {
+                actionId = id
+                queuedAction = true
+                queuedLow = low
+            }
+            layout.low(x, y) -> if (lowId == null) {
+                lowId = id
+                if (queuedAction) queuedLow = true
+            }
+            layout.stick(x, y) -> if (stickId == null) {
+                stickId = id
+                move(id, x, y)
+            }
+            layout.ground(x, y) -> if (aimId == null) {
+                aimId = id
+                aimStart = ChapterTap(x, y)
+                aimDragged = false
+            }
+        }
+    }
+
+    fun move(id: Int, x: Float, y: Float) {
+        when (id) {
+            stickId -> {
+                val dx = x - layout.stickX
+                val dy = layout.stickY - y
+                val length = hypot(dx, dy)
+                val radius = 32f * layout.unit
+                val strength = ((length / radius - .1f) / .9f).coerceIn(0f, 1f)
+                val scale = strength / length.coerceAtLeast(1f)
+                east = (dx * scale).toDouble()
+                north = (dy * scale).toDouble()
+            }
+            aimId -> aimStart?.let { start ->
+                if (hypot(x - start.x, y - start.y) > 9f * layout.unit) aimDragged = true
+            }
+        }
+    }
+
+    fun up(id: Int, x: Float, y: Float): ChapterTap? {
+        when (id) {
+            stickId -> {
+                stickId = null
+                east = .0
+                north = .0
+            }
+            actionId -> actionId = null
+            lowId -> lowId = null
+            aimId -> {
+                move(id, x, y)
+                aimId = null
+                aimStart = null
+                if (!aimDragged && layout.ground(x, y)) return ChapterTap(x, y)
+            }
+        }
+        return null
+    }
+
+    fun aim(x: Double, y: Double) {
+        if (!x.isFinite() || !y.isFinite()) return
+        aimX = x
+        aimY = y
+    }
+
+    fun input(): Orders {
+        val sample = Orders(east, north, acting, low || queuedLow, aimX, aimY)
+        queuedAction = false
+        queuedLow = false
+        return sample
+    }
+
+    fun cancel() {
+        stickId = null
+        actionId = null
+        lowId = null
+        aimId = null
+        aimStart = null
+        aimDragged = false
+        queuedAction = false
+        queuedLow = false
+        aimX = null
+        aimY = null
+        east = .0
+        north = .0
+    }
+}
+
+/** Transparent native overlay over the chapter scene. The host owns the frame clock. */
+internal class ChapterHud(context: Context, val run: ChapterRun) : View(context) {
+    private val controls = ChapterControls(ChapterLayout(1f, 1f))
+    private val layout get() = controls.layout
+    private val unit get() = layout.unit
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val type = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+    private val path = Path()
+    private val rect = RectF()
+
+    init {
+        isClickable = true
+        contentDescription = "Chapter controls"
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        controls.layout = ChapterLayout(w.toFloat(), h.toFloat())
+        cancelTouch()
+    }
+
+    fun cancelTouch() {
+        controls.cancel()
+        invalidate()
+    }
+
+    fun input(): Orders {
+        if (run.chapter.result == Result.LIVE) return controls.input()
+        controls.cancel()
+        return Orders()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (run.chapter.result != Result.LIVE) return false
+        val index = event.actionIndex
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> controls.down(
+                event.getPointerId(index), event.getX(index), event.getY(index), run.chapter.action.isNotEmpty(),
+            )
+            MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) {
+                controls.move(event.getPointerId(i), event.getX(i), event.getY(i))
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                val tap = controls.up(event.getPointerId(index), event.getX(index), event.getY(index))
+                if (tap != null) {
+                    val lens = run.lens
+                    controls.aim(lens.groundX(tap.x, tap.y), lens.groundY(tap.y))
+                    performClick()
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> cancelTouch()
+        }
+        invalidate()
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val chapter = run.chapter
+        if (chapter.result != Result.LIVE) return
+        chapter.scene { kind, x, y, scale -> marker(canvas, kind, x, y, scale) }
+        goal(canvas, chapter)
+        header(canvas, chapter)
+        thumbs(canvas, chapter.action)
+    }
+
+    private fun header(canvas: Canvas, chapter: Chapter) {
+        val u = unit
+        val right = layout.width - 12f * u
+        val meter = right - 108f * u
+        val objectiveEnd = min(meter - 8f * u, 272f * u)
+        val left = 21f * u
+        val space = objectiveEnd - left - 8f * u
+        type.textSize = 13.5f * u
+        val tall = type.measureText(chapter.objective) > space
+        panel(canvas, 12f * u, 9f * u, objectiveEnd, (if (tall) 65f else 49f) * u)
+        panel(canvas, meter, 9f * u, right, 66f * u)
+        text(canvas, "0${run.operation}    /    ${operationName(run.operation)}    ·    ${chapter.step + 1}/5",
+            left, 24f * u, 10.5f, GOLD)
+        wrapped(canvas, chapter.objective, left, 41f * u, space, 13.5f, 15f, CREAM)
+
+        val meterLeft = meter + 10f * u
+        val meterRight = right - 10f * u
+        text(canvas, "${chapter.hp} HP", meterLeft, 23f * u, 12f, CREAM)
+        if (chapter.risk > 0f) text(canvas, "RISK", meterRight, 23f * u, 10f, RED, Paint.Align.RIGHT)
+        bar(canvas, meterLeft, meterRight, 30f * u, chapter.hp / 100f, GREEN)
+        if (chapter.risk > 0f) bar(canvas, meterLeft, meterRight, 36f * u, chapter.risk, RED)
+        wrapped(canvas, chapter.status, meterLeft, 48f * u, meterRight - meterLeft, 10.5f, 11f, MUTED)
+
+        if (chapter.cue.isNotBlank()) {
+            type.textSize = 12f * u
+            val cueWidth = min(min(layout.width - 28f * u, 398f * u), type.measureText(chapter.cue) + 22f * u)
+            val cueX = (layout.width - cueWidth) / 2f
+            panel(canvas, cueX, 71f * u, cueX + cueWidth, 99f * u)
+            wrapped(canvas, chapter.cue, cueX + 10f * u, 84f * u, cueWidth - 20f * u, 12f, 11f,
+                if (chapter.risk > 0f) RED else CREAM)
+        }
+    }
+
+    private fun thumbs(canvas: Canvas, action: String) {
+        val u = unit
+        val cx = layout.stickX
+        val cy = layout.stickY
+        circle(canvas, cx, cy, 34f * u, PANEL)
+        circle(canvas, cx, cy, 34f * u, EDGE, stroke = 1f * u)
+        circle(canvas, cx + controls.east.toFloat() * 21f * u,
+            cy - controls.north.toFloat() * 21f * u, 13f * u, PALE)
+        button(canvas, layout.lowX, layout.buttonsY, 24f, "Low", controls.low)
+        if (action.isNotEmpty()) button(canvas, layout.actionX, layout.buttonsY, 27f, action, controls.acting)
+    }
+
+    private fun button(canvas: Canvas, x: Float, y: Float, size: Float, label: String, pressed: Boolean) {
+        circle(canvas, x, y, size * unit, if (pressed) ACTIVE else PANEL)
+        circle(canvas, x, y, size * unit, if (pressed) GOLD else EDGE, stroke = unit)
+        text(canvas, label, x, y + 4f * unit, 12f, CREAM, Paint.Align.CENTER)
+    }
+
+    private fun goal(canvas: Canvas, chapter: Chapter) {
+        val lens = run.lens
+        val u = unit
+        val x = lens.screenX(chapter.goalX, chapter.goalY)
+        val y = lens.screenY(chapter.goalY)
+        val distance = hypot(chapter.goalX - chapter.x, chapter.goalY - chapter.y).roundToInt()
+        val onScreen = lens.visible(chapter.goalY) && x in 18f * u..layout.width - 18f * u &&
+            y in 122f * u..layout.height - 20f * u && layout.ground(x, y)
+        if (onScreen) {
+            circle(canvas, x, y, 9f * u, PANEL)
+            circle(canvas, x, y, 8f * u, GOLD, stroke = 1.5f * u)
+            circle(canvas, x, y, 2f * u, GOLD)
+            text(canvas, "$distance m", x, y - 13f * u, 10f, CREAM, Paint.Align.CENTER)
+        } else {
+            val ahead = chapter.goalY >= chapter.y
+            val center = layout.width / 2f
+            val edgeY = if (ahead) 125f * u else layout.height - 52f * u
+            val direction = if (ahead) -1f else 1f
+            val px = if (x.isFinite() && ahead) x.coerceIn(46f * u, layout.width - 46f * u) else center
+            panel(canvas, px - 31f * u, edgeY - 10f * u, px + 31f * u, edgeY + 10f * u)
+            path.reset()
+            path.moveTo(px - 19f * u, edgeY - direction * 3f * u)
+            path.lineTo(px - 14f * u, edgeY + direction * 3f * u)
+            path.lineTo(px - 9f * u, edgeY - direction * 3f * u)
+            ink(GOLD, 1.4f * u)
+            canvas.drawPath(path, pen)
+            text(canvas, "$distance m", px + 5f * u, edgeY + 4f * u, 10f, CREAM, Paint.Align.CENTER)
+        }
+    }
+
+    private fun marker(canvas: Canvas, kind: Feature, worldX: Double, worldY: Double, scale: Double) {
+        val lens = run.lens
+        if (!lens.visible(worldY)) return
+        val x = lens.screenX(worldX, worldY)
+        val y = lens.screenY(worldY)
+        if (!x.isFinite() || !y.isFinite()) return
+        val u = unit
+        when (kind) {
+            Feature.SAFE, Feature.DANGER -> {
+                val radius = kotlin.math.abs(lens.screenX(worldX + scale, worldY) - x).coerceIn(7f * u, 150f * u)
+                rect.set(x - radius, y - radius * .32f, x + radius, y + radius * .32f)
+                ink(if (kind == Feature.SAFE) SAFE_WASH else ALERT_WASH)
+                canvas.drawOval(rect, pen)
+                ink(if (kind == Feature.SAFE) GREEN else RED, u)
+                canvas.drawOval(rect, pen)
+            }
+            Feature.GLINT -> {
+                val r = 8f * u * scale.toFloat().coerceIn(.55f, 1.5f)
+                circle(canvas, x, y, r * 1.5f, ALERT_WASH)
+                ink(if (scale < 1.0) MUTED else GOLD, 1.7f * u)
+                canvas.drawLine(x - r, y, x + r, y, pen)
+                canvas.drawLine(x, y - r, x, y + r, pen)
+                circle(canvas, x, y, 2f * u, CREAM)
+            }
+            Feature.BLAST -> {
+                circle(canvas, x, y, 15f * u, ALERT_WASH)
+                circle(canvas, x, y, 12f * u, RED, stroke = 2f * u)
+                circle(canvas, x, y, 4f * u, GOLD)
+            }
+            Feature.SIGNAL -> {
+                ink(GOLD, 1.4f * u)
+                canvas.drawLine(x, y, x, y - 13f * u, pen)
+                diamond(canvas, x + 4f * u, y - 11f * u, 4f * u, GOLD)
+            }
+            Feature.LOOT -> diamond(canvas, x, y - 8f * u, 5f * u, CREAM)
+            Feature.CACHE -> {
+                rect.set(x - 5f * u, y - 13f * u, x + 5f * u, y - 5f * u)
+                ink(GOLD, 1.5f * u)
+                canvas.drawRoundRect(rect, u, u, pen)
+            }
+            Feature.FAMILY -> {
+                circle(canvas, x - 3f * u, y - 9f * u, 2.3f * u, GREEN)
+                circle(canvas, x + 3f * u, y - 9f * u, 2.3f * u, GREEN)
+            }
+            Feature.GUARD -> circle(canvas, x, y - 10f * u, 3f * u, RED)
+            // A concealed sniper gives away his position only during the timed glint.
+            Feature.SNIPER -> Unit
+            else -> Unit
+        }
+    }
+
+    private fun diamond(canvas: Canvas, x: Float, y: Float, r: Float, color: Int) {
+        path.reset()
+        path.moveTo(x, y - r)
+        path.lineTo(x + r, y)
+        path.lineTo(x, y + r)
+        path.lineTo(x - r, y)
+        path.close()
+        ink(color)
+        canvas.drawPath(path, pen)
+    }
+
+    private fun ink(color: Int, stroke: Float = 0f) {
+        pen.color = color
+        pen.strokeWidth = stroke
+        pen.style = if (stroke > 0f) Paint.Style.STROKE else Paint.Style.FILL
+    }
+
+    private fun circle(canvas: Canvas, x: Float, y: Float, radius: Float, color: Int, stroke: Float = 0f) {
+        ink(color, stroke)
+        canvas.drawCircle(x, y, radius, pen)
+    }
+
+    private fun panel(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float) {
+        rect.set(left, top, right, bottom)
+        ink(PANEL)
+        canvas.drawRoundRect(rect, 6f * unit, 6f * unit, pen)
+        ink(EDGE, .7f * unit)
+        canvas.drawRoundRect(rect, 6f * unit, 6f * unit, pen)
+    }
+
+    private fun bar(canvas: Canvas, left: Float, right: Float, y: Float, amount: Float, color: Int) {
+        ink(EDGE, 3f * unit)
+        canvas.drawLine(left, y, right, y, pen)
+        if (amount > 0f) {
+            ink(color, 3f * unit)
+            canvas.drawLine(left, y, left + (right - left) * amount.coerceAtMost(1f), y, pen)
+        }
+    }
+
+    private fun text(canvas: Canvas, line: String, x: Float, y: Float, size: Float, color: Int,
+                     align: Paint.Align = Paint.Align.LEFT) {
+        type.textSize = size * unit
+        type.color = color
+        type.textAlign = align
+        canvas.drawText(line, x, y, type)
+    }
+
+    private fun fit(canvas: Canvas, line: String, x: Float, y: Float, width: Float, size: Float, color: Int) {
+        type.textSize = size * unit
+        val ratio = (width / type.measureText(line).coerceAtLeast(1f)).coerceAtMost(1f)
+        text(canvas, line, x, y, size * ratio, color)
+    }
+
+    private fun wrapped(canvas: Canvas, line: String, x: Float, y: Float, width: Float,
+                        size: Float, leading: Float, color: Int) {
+        type.textSize = size * unit
+        val count = type.breakText(line, true, width, null)
+        if (count >= line.length) {
+            text(canvas, line, x, y, size, color)
+            return
+        }
+        val split = line.lastIndexOf(' ', count).takeIf { it > 0 } ?: count.coerceAtLeast(1)
+        text(canvas, line.substring(0, split), x, y, size, color)
+        fit(canvas, line.substring(split).trimStart(), x, y + leading * unit, width, size, color)
+    }
+
+    private companion object {
+        const val CREAM = 0xfff5f0df.toInt()
+        const val MUTED = 0xffc5ccbf.toInt()
+        const val GOLD = 0xffe8c17b.toInt()
+        const val GREEN = 0xff9cccab.toInt()
+        const val RED = 0xffff9b88.toInt()
+        const val PANEL = 0xc3111e24.toInt()
+        const val ACTIVE = 0xf04e4837.toInt()
+        const val EDGE = 0x8c9ca899.toInt()
+        const val PALE = 0xcca3ac97.toInt()
+        const val SAFE_WASH = 0x259cccab
+        const val ALERT_WASH = 0x43ff795e
+    }
+}
