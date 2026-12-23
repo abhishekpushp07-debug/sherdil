@@ -19,7 +19,7 @@ internal class PatrolShadow {
         private val bind = solve(BIND)
     }
 
-    private class Point(val offset: Int, val rest: Vec3) {
+    private class Point(val offset: Int, val rest: Vec3, private val spineWeight: Double = 0.0) {
         constructor(bone: Bone) : this(bone.joint * JOINT_FLOATS, bind[bone].at)
         constructor(socket: Socket) : this(socket.bone.joint * JOINT_FLOATS, bind[socket].at)
         var u = 0.0
@@ -29,10 +29,16 @@ internal class PatrolShadow {
         private fun axis(p: FloatBuffer, i: Int, at: Vec3) =
             p[i] * at.x + p[i+4] * at.y + p[i+8] * at.z + p[i+12]
 
+        private fun coordinate(p: FloatBuffer, i: Int, at: Vec3): Double {
+            val value = axis(p, offset + i, at)
+            if (spineWeight == 0.0) return value
+            return value + spineWeight * (axis(p, SPINE.joint * JOINT_FLOATS + i, at) - value)
+        }
+
         fun project(p: FloatBuffer, x: Double, y: Double, z: Double, at: Vec3 = rest) {
-            val dx = axis(p, offset, at) - x
-            val dy = axis(p, offset + 1, at) - y
-            val dz = axis(p, offset + 2, at) - z
+            val dx = coordinate(p, 0, at) - x
+            val dy = coordinate(p, 1, at) - y
+            val dz = coordinate(p, 2, at) - z
             // Orthonormal axes perpendicular to (-.88, .43, -.20). Match valley.mat.
             u = 46 + SCALE * (.419454 * dx + .902757 * dy + .095330 * dz)
             v = 56 + SCALE * (-.221621 * dx + .975133 * dz)
@@ -65,6 +71,17 @@ internal class PatrolShadow {
         Segment(at(Socket.HEEL_R), at(Socket.TOE_R), .069)
     )
     private val points = (joints.values + sockets.values).toTypedArray()
+    // Match the chest/spine blend in FieldPack. Each level adds to the same silhouette.
+    private fun kit(x: Double, y: Double, z: Double) = Point(CHEST.joint * JOINT_FLOATS,
+        Vec3(x, y, z), .32 * smooth(1.31, 1.03, y))
+    private val pack = arrayOf(
+        Segment(kit(-.061, 1.331, .190), kit(.061, 1.331, .190), .087),
+        Segment(kit(-.061, 1.171, .190), kit(.061, 1.171, .190), .093),
+        Segment(kit(-.165, 1.120, .207), kit(-.165, 1.250, .207), .049),
+        Segment(kit(.165, 1.120, .207), kit(.165, 1.250, .207), .049),
+        Segment(kit(-.164, 1.027, .204), kit(.164, 1.027, .204), .071)
+    )
+    private val packEnd = intArrayOf(0, 2, 4, 5)
     private val grip = Point(PALETTE_FLOATS, Vec3.ZERO)
     private val stock = Point(PALETTE_FLOATS, Vec3.ZERO)
     private val tip = Point(PALETTE_FLOATS, Vec3.ZERO)
@@ -81,6 +98,12 @@ internal class PatrolShadow {
         val y = snowHeight(z) + man.raised
         for (point in points) point.project(p, x, y, z)
         for (part in body) stroke(part.a, part.b, part.radius)
+        for (i in 0 until packEnd[man.pack]) {
+            val part = pack[i]
+            part.a.project(p, x, y, z)
+            part.b.project(p, x, y, z)
+            stroke(part.a, part.b, part.radius)
+        }
         man.gun?.let {
             val gun = SOCKETS.getValue(it.weapon)
             grip.project(p, x, y, z)

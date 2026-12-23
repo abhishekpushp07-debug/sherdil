@@ -7,6 +7,38 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PatrolShadowTest {
+    @Test fun theLoadedSilhouetteGrowsWithEachPieceAndClearsOnDroppingThePack() {
+        val world = NightSession().world
+        val man = world.soldier
+        val shade = PatrolShadow()
+        val added = IntArray(3)
+        for (turn in 0..7) {
+            man.heading = turn * Math.PI / 4
+            val pose = PatrolPose(man.id, true)
+            pose.observe(world)
+            fun sample(level: Int): ByteArray {
+                man.pack = level
+                val before = world.fingerprint()
+                val mask = shade.draw(world, pose).copyOf()
+                assertEquals(before, world.fingerprint())
+                return mask
+            }
+            val bare = sample(0)
+            var previous = bare
+            for (level in 1..3) {
+                val worn = sample(level)
+                for (i in worn.indices) {
+                    val change = (worn[i].toInt() and 255) - (previous[i].toInt() and 255)
+                    assertTrue(change >= 0)
+                    added[level - 1] += change
+                }
+                previous = worn
+            }
+            assertArrayEquals(bare, sample(0))
+        }
+        for (i in added.indices) assertTrue("Missing pack part ${i+1}, coverage ${added[i]}", added[i] > 255 * 8)
+    }
+
     // Sample in world coordinates using the same light basis as the receiving snow.
     private fun ByteArray.at(x: Double, y: Double, z: Double): Int {
         val u = floor(46 + 32 * (.419454*x + .902757*y + .095330*z)).toInt()
