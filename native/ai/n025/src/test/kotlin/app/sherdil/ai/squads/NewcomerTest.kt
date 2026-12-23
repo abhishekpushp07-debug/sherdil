@@ -2,7 +2,12 @@ package app.sherdil.ai.squads
 
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
@@ -69,6 +74,30 @@ class NewcomerTest {
             }
             assertEquals(now, world.soldier.pos)
         }
+    }
+
+    @Test
+    fun `Squad · newcomers walk all the way, and search only there`() {
+        val far = Scenario(
+            "far", Size(400.0, 200.0), soldier = Vec2(50.0, 40.0),
+            cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(56.0, 50.0, 340.0, 1.0))), foes = listOf(man(1, 50.0, 60.0, FoeKind.RADIOWALA)),
+        )
+        val gate = Vec2(160.0, 100.0)
+        val world = far.with(SquadPlan(listOf(PlannedSquad(1, listOf(1))), listOf(EntryPoint(1, gate, EntryKind.DOOR)), Reinforcements(listOf(help)))).world(1)
+        val call = called(world)
+        world.soldier.pos = Vec2(390.0, 20.0)
+        val men = arrival(world, call)
+        val place = call.contact.place
+        val nearest = men.associateWith { Double.MAX_VALUE }.toMutableMap()
+        repeat(100 * 30) {
+            play(world, 1, rules)
+            for (man in men) nearest[man] = minOf(nearest.getValue(man), distance(world.foe(man)!!.pos, place))
+        }
+        // It is more than 100 m, a minute on foot. Three men cannot all stand on one spot.
+        for ((man, metres) in nearest) assertTrue(metres < 5.0, "Man $man came within $metres m only")
+        // They found nobody, so it ends.
+        play(world, 60 * 30, rules)
+        for (man in men) assertEquals(State.Routine, world.state(man))
     }
 
     @Test

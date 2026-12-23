@@ -9,6 +9,8 @@ import app.sherdil.rules.Stance
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
+import app.sherdil.rules.length
 import app.sherdil.rules.row
 import java.awt.BasicStroke
 import java.awt.Color
@@ -57,37 +59,65 @@ class Shoulder : View("close", 1) {
 /** Half the height of the player's view one metre ahead: 46 degrees from top to bottom. */
 private val PLAYER_SPREAD = tan(Math.toRadians(23.0))
 
-/** What the player sees: the offset of N029.01 and the angle of view of N029.02. */
-class Player : View("player", 1) {
+/** The height of the drawn man in his boots, in metres. */
+private const val TALL = 1.70
+
+/** How far the camera of N029.01 stands behind the soldier, in metres along the ground. */
+const val PLAYER_BEHIND = 10.1
+
+/**
+ * What the player sees: the offset of N029.01 and the angle of view of N029.02. Another [behind] brings the camera nearer along
+ * the same line, so that the soldier stays in the same place on the picture.
+ */
+class Player(private val behind: Double = PLAYER_BEHIND) : View(if (behind == PLAYER_BEHIND) "player" else "player$behind", 1) {
     private val swing = Swing(0.15)
 
     override fun follow(world: World, men: Map<Long, Man>): Camera {
         val soldier = world.soldier
         val turn = Math.toRadians(swing.toward(men.getValue(soldier.id).heading(soldier)))
         val level = Vec3(sin(turn), 0.0, -cos(turn))
-        val eye = world.place(soldier.pos) - level * 10.1 + Vec3.UP * 4.65
+        val eye = world.place(soldier.pos) - level * behind + Vec3.UP * (4.65 * behind / PLAYER_BEHIND)
         val ahead = level * cos(PI / 19) - Vec3.UP * sin(PI / 19)
         return Camera(eye, eye + ahead * 10.0, height = 2 * 10.0 * PLAYER_SPREAD)
+    }
+
+    /** What a nearer or farther camera wins and loses: how large the nearest standing foe is, and how much ground is seen beside the soldier. */
+    override fun mark(world: World, notes: List<Note>, camera: Camera, on: Graphics2D) {
+        val feet = world.place(world.soldier.pos)
+        val side = ((feet - camera.eye) dot camera.ahead) * PLAYER_SPREAD * WIDTH / HEIGHT
+        val foe = notes.map { it.foe }.filter { it.hp > 0 && it.stance == Stance.STAND }.minByOrNull { distance(it.pos, world.soldier.pos) }
+        val size = foe?.let {
+            val (low, top) = listOf(0.0, TALL).map { up -> camera.pixel(world.place(foe.pos) + Vec3.UP * up, WIDTH, HEIGHT).second }
+            "   man ${foe.id}, %.1f m from the soldier, is %.0f pixels high".format(distance(foe.pos, world.soldier.pos), low - top)
+        }.orEmpty()
+        on.font = on.font.deriveFont(20f)
+        on.text("camera %.1f m behind and %.1f m up   %.1f m of ground to each side of the soldier$size".format(behind, camera.eye.y - feet.y, side), 8, HEIGHT - 12, Color.WHITE)
     }
 }
 
 /**
- * Five metres from one man and to his right, so that feet, hands and gun can all be judged. Foes are seen half from the front.
- * The soldier is seen half from behind, because his cover is in front of him.
+ * Beside one man wherever he goes, so that feet, hands and gun can all be judged. [round] is how many degrees the camera stands
+ * clockwise from the way he faces, and [lens] is its angle of view: a narrow one stands far off, as the player does.
  */
-class Follow(private val id: Long) : View("follow$id", 1) {
+class Follow(private val id: Long, name: String = "follow", private val round: Double = 45.0, private val lens: Double = 30.0) : View("$name$id", 1) {
     override val nearest = 3.0
     private val swing = Swing(0.05)
+    private val footfalls = mutableListOf<Long>()
 
     override fun follow(world: World, men: Map<Long, Man>): Camera? {
         val body: Body = if (id == world.soldier.id) world.soldier else world.foe(id) ?: return null
-        val from = swing.toward(Math.toDegrees(body.heading) + if (body is Foe) 55 else 125)
-        return Camera.around(world.place(body.pos) + Vec3.UP * 0.95, from, height = 2.6, above = 10.0, lens = 30.0)
+        repeat(men.getValue(id).landed.size) { footfalls += world.tick }
+        // The soldier has his cover in front of him, so he is seen half from behind.
+        val from = swing.toward(Math.toDegrees(body.heading) + if (body is Foe) round else 180 - round)
+        return Camera.around(world.place(body.pos) + Vec3.UP * 0.95, from, height = 2.6, above = 10.0, lens = lens)
     }
 
     override fun mark(world: World, notes: List<Note>, camera: Camera, on: Graphics2D) {
-        val note = notes.find { it.foe.id == id } ?: return
-        on.text(note.toString().replace("  ", "   "), 8, HEIGHT - 12, Color.WHITE)
+        val note = notes.find { it.foe.id == id }
+        val steps = footfalls.count { it > world.tick - TICKS_PER_SECOND }
+        val text = note?.toString()?.replace("  ", "   ") ?: "%.2f m/s   $steps footfalls in the last second".format(world.soldier.velocity.length)
+        if (note == null) on.font = on.font.deriveFont(20f)
+        on.text(text, 8, HEIGHT - 12, Color.WHITE)
     }
 }
 
