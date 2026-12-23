@@ -101,6 +101,8 @@ internal fun replayTie(): String {
     val scenario = from.text()
     val seed = from.long()
     val end = from.long()
+    // A damaged number could play on for minutes.
+    check(end <= LONGEST) { "The file asks for $end ticks, and no recording has more than $LONGEST" }
     val start = from.text()
     val log = InputLog(scenario, seed, from.list { long() to input() }, end, start = start)
     val expected = from.text()
