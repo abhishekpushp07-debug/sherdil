@@ -53,7 +53,7 @@ class NightPayTest {
     /** Another mission has cost him izzat, so there is room for more. */
     private fun ProfileStore.lowerIzzat() {
         begin(99)
-        win(99, "camp", Best(ticks = 1, kills = 0)) { 50 }
+        win(99, "camp", Best(ticks = 1)) { 50 }
     }
 
     private fun paid(store: ProfileStore) = store.open().run { claimed.filter { it.result == "chowki7_won" } to izzat }
@@ -117,6 +117,6 @@ class NightPayTest {
         attempt.win()
         val result = assertNotNull(attempt.result())
         assertEquals(mapOf<Weapon?, Int>(Weapon.PISTOL to 4), result.kills)
-        assertEquals(Best(result.ticks.toLong(), kills = 4, Difficulty.COMMANDO), attempt.best())
+        assertEquals(Best(result.ticks.toLong(), Difficulty.COMMANDO), attempt.best())
     }
 }
