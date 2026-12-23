@@ -11,14 +11,22 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.hostile
 
-enum class Mood { CALM, ENGAGED, SEARCHING }
+/** From the quietest to the most alarmed. */
+enum class Mood { CALM, SEARCHING, ENGAGED }
 
-/** Where the soldier was, the tick he was noticed there, and the message that carried the news. */
-data class Contact(val place: Vec2, val seen: Long, val message: Long) {
+/**
+ * Where the soldier was, the tick he was noticed there, and the message that carried the news. The blur is how many
+ * metres the place may be off when he was only heard.
+ */
+data class Contact(val place: Vec2, val seen: Long, val message: Long, val blur: Double = 0.0) {
+    /** Newer news replaces older news, and a clear place always replaces a vague one. */
+    internal fun beats(held: Contact?) = held == null || seen > held.seen || blur == 0.0 && held.blur > 0.0
+
     internal fun digest(into: Digest) = with(into) {
         add(place)
         add(seen)
         add(message)
+        add(blur)
     }
 }
 
@@ -58,31 +66,32 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
     var combatTicks = 0
         internal set
 
-    /** Only a shout or a radio report comes through here. Older news never replaces newer news. */
+    /** Whether any of its men was above his routine a tick ago. */
+    private var alarmed = false
+
+    /** Only a shout or a radio report comes through here. */
     internal fun learn(contact: Contact) {
-        if (contact.seen > (lastKnown?.seen ?: -1)) lastKnown = contact
+        if (contact.beats(lastKnown)) lastKnown = contact
     }
 
-    /** The most alarmed man near the fight sets the mood. The squad forgets only when every man is back at his routine. */
-    internal fun settleMood(highest: Alarm, forget: Boolean) {
-        val now = when {
-            highest >= Alarm.COMBAT -> Mood.ENGAGED
-            highest == Alarm.ALERT -> Mood.SEARCHING
-            else -> Mood.CALM
-        }
-        if (now == Mood.ENGAGED && state == Mood.ENGAGED) combatTicks++
-        state = now
-        if (forget) {
+    /** The most alarmed man near the fight sets the mood. The squad forgets when its last man is back at his routine. */
+    internal fun settle(mood: Mood, routine: Boolean) {
+        if (mood == Mood.ENGAGED && state == Mood.ENGAGED) combatTicks++
+        state = mood
+        // A man who was told but has not thought yet is still at his routine, so only an alarmed squad can forget.
+        if (routine && alarmed) {
             lastKnown = null
             combatTicks = 0
             for (member in members) member.contact = null
         }
+        alarmed = !routine
     }
 
     internal fun copy() = Squad(id, members.map { it.copy() }).also {
         it.state = state
         it.lastKnown = lastKnown
         it.combatTicks = combatTicks
+        it.alarmed = alarmed
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -91,6 +100,7 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
         add(state)
         addOptional(lastKnown) { it.digest(this) }
         add(combatTicks)
+        add(alarmed)
     }
 }
 
@@ -105,8 +115,11 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     /** Radio reports that have not arrived yet, oldest first. */
     internal val messages = mutableListOf<Message>()
 
-    /** When the newest contact that went out by radio was seen. Everyone with a radio has it, so nobody sends it again. */
+    /** When the newest contact that went out by radio was seen. Every radio man has had it since, so nobody sends it again. */
     internal var aired = -1L
+
+    /** The places the author chose where men may join the fight. */
+    val entries: List<EntryPoint> get() = plan.entries
 
     /** In id order. */
     val all: Collection<Squad> get() = byId.values
@@ -175,10 +188,10 @@ internal fun activeFoes(world: World): Map<Long, Foe> {
 }
 
 /** Squads that talk and act together. Add this after the rules for senses, minds and fighting. */
-fun Rules.withSquads(minds: FoeMinds = NoMinds): Rules = this
+fun Rules.withSquads(): Rules = this
     .with(Stage.AI) { world ->
         val squads = Squads.own(world)
         squads.enlist(world)
         squads.giveJobs(world)
     }
-    .with(Stage.DAMAGE) { world -> Squads.of(world).talk(world, minds) }
+    .with(Stage.DAMAGE) { world -> Squads.of(world).talk(world) }

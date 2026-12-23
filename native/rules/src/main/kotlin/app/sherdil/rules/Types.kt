@@ -289,7 +289,10 @@ class Civilian(val id: Long, var pos: Vec2) {
  * A vest or a helmet that was worn keeps the durability it has left. Null means it is new.
  */
 class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val gun: Gun? = null, val left: Double? = null) {
-    fun copy() = Item(id, itemId, pos, count, gun?.copy(), left)
+    /** He has just put it down, so walking over it does not take it back before he has been away. */
+    var held = false
+
+    fun copy() = Item(id, itemId, pos, count, gun?.copy(), left).also { it.held = held }
 
     internal fun digest(into: Digest) = with(into) {
         add(id)
@@ -298,6 +301,7 @@ class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val 
         add(count)
         addOptional(gun) { it.digest(this) }
         addOptional(left) { add(it) }
+        add(held)
     }
 }
 
@@ -381,6 +385,7 @@ interface Event {
     data object Tired : Event
     data object Ducked : Event
     data object Peeked : Event
+    data object LeftCover : Event
     data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double) : Event
 
     data class Noise(val who: Long, val at: Vec2, val radius: Double) : Event

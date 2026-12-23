@@ -305,7 +305,7 @@ private fun SaveWriter.cover(piece: Cover) {
 
 private fun SaveReader.cover() = Cover(id = long(), kind = choice(CoverKind.entries), shape = shape(), hp = double())
 
-private fun SaveWriter.shape(shape: Shape) = when (shape) {
+internal fun SaveWriter.shape(shape: Shape) = when (shape) {
     is Shape.Circle -> {
         text("circle")
         double(shape.x)

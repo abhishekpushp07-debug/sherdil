@@ -165,4 +165,23 @@ class RadioTest {
             assertEquals(listOf(1L, 5L, 6L), trial.all<Shout>().map { it.second.who })
         }
     }
+
+    @Test
+    fun `Squad · a man far from the fight hears but reports nothing`() {
+        // The radio man of squad two is far away. The report reaches him, and he wakes his mate.
+        val trial = alarm()
+        trial.sense(5).far = true
+        trial.step(200)
+        assertEquals(listOf(0L to 2L, 60L to 4L, 60L to 5L, 60L to 6L), learned(trial))
+
+        // Far away himself, the radio man hears the shout but sends nothing, not even a report he had begun.
+        for (tick in listOf(0, 30)) {
+            val silent = alarm()
+            silent.step(tick)
+            silent.sense(2).far = true
+            silent.step(200)
+            assertEquals(listOf(0L to 2L), learned(silent))
+            assertEquals(if (tick == 0) 0 else 1, sent(silent).size)
+        }
+    }
 }

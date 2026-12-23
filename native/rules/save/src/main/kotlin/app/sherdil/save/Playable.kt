@@ -1,6 +1,7 @@
 package app.sherdil.save
 
 import app.sherdil.rules.Action
+import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Player
 import app.sherdil.rules.Routine
@@ -26,6 +27,7 @@ private const val LONGEST_STRIDE = 10.0
  */
 internal fun World.requirePlayable() {
     require(status == Status.PLAYING) { "The run is over" }
+    require(options.difficulty != Difficulty.SHERDIL) { "Sherdil has no checkpoints" }
     require(soldier.hp > 0.0) { "The soldier is dead" }
     problem()?.let { throw IllegalArgumentException(it) }
     require(tick >= 0) { "Tick $tick is before the start" }
