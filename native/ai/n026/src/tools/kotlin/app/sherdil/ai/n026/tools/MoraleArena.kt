@@ -1,6 +1,8 @@
 package app.sherdil.ai.n026.tools
 
 import app.sherdil.ai.n026.Escaped
+import app.sherdil.ai.n026.NerveLevel
+import app.sherdil.ai.n026.NerveLost
 import app.sherdil.ai.n026.Surrendered
 import app.sherdil.ai.n026.breakOff
 import app.sherdil.ai.pressure.Exploded
@@ -152,11 +154,25 @@ internal fun moraleArena(): String {
     val blows = listOf(plain, leaving, led, headless, four, given, quiet).sumOf { it.blows.size }
     check(blows >= 20) { "Only $blows blows" }
 
+    // Balance decides these fights, so they are only counted. What may never happen still fails.
     val stories = (1..STORIES).map(::Story)
     val faults = stories.flatMap { it.faults }
     check(faults.isEmpty()) { "The shared scene: ${faults.joinToString("; ")}" }
     val (lives, breaks, givesUp) = listOf(stories.count { it.lives }, stories.count { it.breaks }, stories.count { it.gaveUpAfter != null })
     println("The shared scene on $STORIES seeds. The soldier lives: $lives. The squad breaks: $breaks. The man near him gives up: $givesUp.")
-    check(breaks > 0 && givesUp > 0) { "Nobody broke, or nobody gave up, so the scene proves nothing" }
-    return "checked $blows blows and $STORIES stories"
+
+    var underFire = 0
+    for (seed in 1..STORIES) {
+        val nerve = mutableListOf<Event>()
+        var shotAt = false
+        playStaged(seed) { world ->
+            nerve += world.events.filter { it is NerveLost || it is Escaped || it is Surrendered }
+            shotAt = shotAt || world.events.any { it is Event.Shot && it.who != world.soldier.id }
+        }
+        val expected = listOf(NerveLost(1, NerveLevel.SHAKEN), Escaped(RUNNER), NerveLost(1, NerveLevel.BROKEN), Surrendered(LAST_MAN))
+        check(nerve == expected) { "The staged scene on seed $seed: $nerve" }
+        if (shotAt) underFire++
+    }
+    println("The staged scene on $STORIES seeds. The squad breaks and the last man gives up: $STORIES. Somebody fires at the soldier: $underFire.")
+    return "checked $blows blows, $STORIES stories and $STORIES staged fights"
 }
