@@ -77,7 +77,7 @@ private val Shape.Box.middle get() = Vec2(x + w / 2, y + h / 2)
 /** Where the marker leads and what the text says. They are chosen together, so they never tell him two things. */
 private fun Night.advice(world: World): Pair<Vec2?, Word?> = when (step) {
     reach -> reach.at to reach.word
-    plant -> openSpot(world) to plant.word
+    plant -> openSpot(world) to if (world.soldier.devices == 0) Word.NO_DEVICE else plant.word
     defend -> when {
         sentTo(world) != null -> defend.trench?.middle to Word.TRENCH
         ready -> null to defend.word
