@@ -177,6 +177,43 @@ class BlindTest {
     }
 
     @Test
+    fun `Combat · an aimed burst that began as a blind warning shows that he aims`() {
+        for (seed in 1L..5L) {
+            val world = slipped(seed)
+            val foe = world.foes[0]
+            while (fighterOf(world, foe).plan?.run { step == Step.TELL && blind } != true) {
+                check(world.tick < 2000)
+                world.play(1)
+            }
+            world.soldier.pos = old
+            var rounds = 0
+            world.play(25) { events ->
+                if (events.any { it is Event.Shot } && events.none { it is BlindShot }) {
+                    rounds++
+                    assertTrue(foe.aiming, "seed $seed, tick ${world.tick}")
+                }
+            }
+            assertTrue(rounds > 0)
+        }
+    }
+
+    @Test
+    fun `Combat · nobody warns with an empty gun`() {
+        for (wait in 0..4) {
+            val world = slipped(3)
+            val foe = world.foes[0]
+            val gun = Fighting.of(world).gunOf(world, foe)
+            while (world.events.none { it is BlindShot }) world.play(1)
+            // The soldier comes back after such a long time that he must look anew, and his last round goes just then.
+            fighterOf(world, foe).run { plan = plan?.copy(unseen = 200) }
+            world.soldier.pos = old
+            world.play(wait)
+            gun.rounds = 0
+            world.play(60) { events -> assertTrue(events.none { it is Tell } || gun.rounds > 0, "$wait ticks: he warns at tick ${world.tick}") }
+        }
+    }
+
+    @Test
     fun `Combat · once he sees the soldier the blind burst is over`() {
         val world = slipped(3)
         val foe = world.foes[0]

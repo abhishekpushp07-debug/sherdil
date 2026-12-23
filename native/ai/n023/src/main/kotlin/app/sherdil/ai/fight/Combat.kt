@@ -123,13 +123,15 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     val plan = (if (again) begin(world, fighting, foe, threat) else checkNotNull(old)).look(world, foe, fighter, gun)
         // Nobody rises to fire at a man he has not even seen. His reaction time begins when he does.
         .let { if (ducks) it.copy(step = if (it.step in UP) Step.DOWN else it.step, unseen = 0, ready = world.tick + maxOf(reaction(world, foe), seconds(TELL_SECONDS) + 1)) else it }
-    if (plan.step != Step.FIRE) trigger(gun, held = false)
+    // The first round of a burst leaves in the tick in which his warning ends.
+    val fires = plan.step == Step.FIRE || plan.step == Step.TELL && world.events.any { it == Acted(foe.id, Act.SHOT) }
+    if (!fires) trigger(gun, held = false)
     if (plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
     fighter.plan = when (plan.step) {
         Step.RUN -> run(world, foe, fighter, plan, threat)
         Step.DOWN -> hide(world, fighting, foe, plan, gun, threat)
         Step.LOOK -> look(world, foe, fighter, plan, gun, threat)
-        Step.TELL -> if (world.events.any { it == Acted(foe.id, Act.SHOT) }) fire(world, foe, fighter, plan.copy(step = Step.FIRE), gun, threat) else plan
+        Step.TELL -> if (fires) fire(world, foe, fighter, plan.copy(step = Step.FIRE), gun, threat) else plan
         Step.FIRE -> fire(world, foe, fighter, plan, gun, threat)
     }
     val now = fighter.plan
@@ -149,7 +151,10 @@ private fun Plan.look(world: World, foe: Foe, fighter: Fighter, gun: Gun): Plan 
     if (!Senses.of(world)[foe].seesNow) return if (foe.stance == Stance.STAND) copy(unseen = unseen + 1) else this
     // Once he sees the soldier, whatever he meant to fire blind is an ordinary burst, and an order for more is over.
     val drops = blind && shotChance(world, foe, gun) > 0.0
-    if (drops) fighter.blind = false
+    if (drops) {
+        fighter.blind = false
+        foe.aiming = true
+    }
     val aimed = if (drops) copy(blind = false, sprayed = 0) else this
     if (unseen < FORGOTTEN_TICKS) return aimed.copy(unseen = 0)
     // After so long it is as if he noticed him for the first time, and an old warning is worth nothing.
@@ -237,6 +242,7 @@ private fun hide(world: World, fighting: Fighting, foe: Foe, plan: Plan, gun: Gu
 /** Up beside or above his cover. He warns only when he sees someone he can hit. */
 private fun look(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun, threat: Vec2): Plan {
     val spot = plan.spot
+    if (gun.rounds == 0) return duck(world, foe, fighter, plan)
     if (spot != null && !step(world, foe, spot.peek)) return plan
     foe.stance = Stance.STAND
     // A slow man may never catch up with someone who walks round him, so he goes on turning in cover.
