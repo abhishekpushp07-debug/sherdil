@@ -123,7 +123,7 @@ internal fun cover(world: World, foe: Foe, mind: Mind, leader: Foe, walker: Walk
     val pull = metres - BEHIND_METRES
     // Only a man who runs looks ahead.
     mind.guard = if (mind.runs) null else away
-    walker(world, foe, to, if (to == leader.pos && pull > 0.0) min(HURRY_SPEED, pull * TICKS_PER_SECOND) else SEARCH_SPEED)
+    walker.go(world, foe, to, if (to == leader.pos && pull > 0.0) min(HURRY_SPEED, pull * TICKS_PER_SECOND) else SEARCH_SPEED)
     mind.guard = null
 }
 

@@ -18,6 +18,7 @@ import app.sherdil.rules.minus
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -359,5 +360,28 @@ class PairTest {
         assertTrue(world.mind().way!!.x > 0.0)
         world.mind().enter(State.Alert(Vec2(15.0, 30.0)))
         assertNull(world.mind().way)
+    }
+
+    @Test
+    fun `Pair · a slow man gets to the place too, in front or behind`() {
+        for (kind in listOf(FoeKind.MACHINEGUN, FoeKind.BHAARI)) for (first in listOf(true, false)) for (gap in listOf(3.0, 10.0, 19.0)) {
+            val world = World(7, Size(100.0, 100.0), Soldier(0, Vec2(99.0, 1.0), Player.HP), nextId = 1)
+            val slow = world.foe(world.addFoe(kind, Vec2(50.0, if (first) 35.0 else 35.0 - gap)))!!
+            val other = world.foe(world.addFoe(FoeKind.PEHREDAR, Vec2(50.0, if (first) 35.0 - gap else 35.0)))!!
+            for (foe in world.foes) world.mind(foe).enter(State.Alert(last))
+            for (crate in crates) world.addCover(CoverKind.CRATE, Shape.Box(crate.x - 0.5, crate.y - 0.5, 1.0, 1.0))
+            var near = 99.0
+            var covers = false
+            // From here on the two search together.
+            repeat(1100) {
+                world.play()
+                near = min(near, distance(slow.pos, last))
+                covers = covers || world.mind(slow).covers
+            }
+            val case = "$kind, first $first, $gap m"
+            assertEquals(!first, covers, case)
+            assertTrue(near <= 5.0, "$case: never nearer than $near m")
+            assertTrue(distance(slow.pos, other.pos) <= 8.0, "$case: ${distance(slow.pos, other.pos)} m apart")
+        }
     }
 }

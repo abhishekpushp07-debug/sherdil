@@ -70,7 +70,7 @@ internal fun work(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walk
 
 /** One calm step towards a place. */
 internal fun stroll(world: World, foe: Foe, mind: Mind, to: Vec2, walker: Walker): Walk {
-    val walk = walker(world, foe, to, CALM_SPEED)
+    val walk = walker.go(world, foe, to, CALM_SPEED)
     // He turns on the spot before he sets off, and that is not walking.
     hold(foe, mind, if (foe.velocity == AT_REST) Pose.STAND else Pose.WALK)
     return walk

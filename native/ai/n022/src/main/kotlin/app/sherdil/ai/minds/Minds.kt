@@ -358,7 +358,7 @@ private fun act(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker
         }
         is State.Lost -> {
             hold(foe, mind, Pose.AIM)
-            if (!mind.there) mind.there = walker(world, foe, state.lastKnown, SEARCH_SPEED) != Walk.WALKING
+            if (!mind.there) mind.there = walker.go(world, foe, state.lastKnown, SEARCH_SPEED) != Walk.WALKING
         }
     }
 }
