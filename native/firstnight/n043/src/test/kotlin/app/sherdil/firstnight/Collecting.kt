@@ -32,3 +32,6 @@ internal fun Played.collecting(waiting: Input = Input(), scout: (Foe) -> Unit = 
 
 /** From beside the radio up to the roof. */
 internal fun Played.toTheFire() = walk(Vec2(78.7, 102.0), Vec2(88.2, 102.0), STAIR_FOOT, Vec2(85.5, 98.0), night.mark.at)
+
+/** Another player who has done exactly the same so far. */
+internal fun Played.twin(rules: Rules = Rules.BASE) = Played(Attempt(night.mission, rules, world.copy(), attempt.sitting.copy(), slot = attempt.slot))
