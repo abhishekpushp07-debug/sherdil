@@ -13,6 +13,9 @@ internal class AssistedYaw {
     private var tick = 0L
     private var bearing = .0
     var reducedMotion = false
+    val turning get() = selected != null
+    var completedTurns = 0L
+        private set
 
     fun cancel() {
         selected = null
@@ -40,6 +43,7 @@ internal class AssistedYaw {
         tick = world.tick
         val arc = Math.IEEEremainder(bearing - current, 360.0)
         if (abs(arc) <= limit + 1e-9) {
+            completedTurns++
             cancel()
             return bearing
         }

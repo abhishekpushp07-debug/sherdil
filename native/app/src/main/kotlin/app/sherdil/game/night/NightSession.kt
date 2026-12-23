@@ -71,6 +71,7 @@ internal class NightSession(private val attempt: Attempt) {
     private var previousFrame: Long? = null
     private var owed = 0L
     private var bearing: Double? = null
+    private var observedTurns = 0L
     private var east = 0.0
     private var south = 0.0
     private var stance: Stance? = null
@@ -86,6 +87,25 @@ internal class NightSession(private val attempt: Attempt) {
     private var taking: Long? = null
     private val useEdges = ArrayDeque<Long?>()
     private val firedUntil = mutableMapOf<Long, Long>()
+
+    /** A completed assist changes the stick frame once, even with no further motion event.
+     * A manual correction or vanished target must never apply a partial automatic turn. */
+    fun steer(right: Double, forward: Double, camera: ChaseCamera, moved: Boolean) {
+        val turn = camera.assistance
+        if (observedTurns != turn.completedTurns) {
+            observedTurns = turn.completedTurns
+            bearing = null
+        } else if (!moved) return
+
+        // Crossing the centre pauses movement but the same finger keeps its frame during assistance.
+        if (turn.turning && hypot(right, forward) < Stick.WALK) {
+            east = 0.0
+            south = 0.0
+            return
+        }
+        if (!turn.turning && east == 0.0 && south == 0.0) bearing = null
+        move(right, forward, camera.yawDegrees)
+    }
 
     /** Forward is positive toward the top of the display. Keep the stick frame until it is centred. */
     fun move(right: Double, forward: Double, yawDegrees: Double) {

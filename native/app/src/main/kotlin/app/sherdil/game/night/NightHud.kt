@@ -143,7 +143,14 @@ internal class NightHud(
         wash.shader = LinearGradient(0f, 0f, 0f, 159f, 0xcd07121b.toInt(), Color.TRANSPARENT, Shader.TileMode.CLAMP)
     }
 
-    fun refresh() = invalidate()
+    fun refresh() {
+        if (thumbX != 0f || thumbY != 0f) steer(moved = false)
+        invalidate()
+    }
+
+    private fun steer(moved: Boolean) {
+        session.steer(thumbX / STICK.toDouble(), -thumbY / STICK.toDouble(), camera, moved)
+    }
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
@@ -721,7 +728,7 @@ internal class NightHud(
                         val factor = STICK / maxOf(STICK, travel)
                         thumbX = dx * factor
                         thumbY = dy * factor
-                        session.move(thumbX / STICK.toDouble(), -thumbY / STICK.toDouble(), camera.yawDegrees)
+                        steer(moved = true)
                     }
                     Control.COVER -> session.slideCover(dx, dy)
                     else -> Unit
