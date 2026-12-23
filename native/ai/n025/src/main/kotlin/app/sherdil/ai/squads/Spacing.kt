@@ -26,9 +26,6 @@ private const val AT_COVER_METRES = 1.5
 /** Another place must be better by this much, or he stays where he is. */
 private const val BETTER_METRES = 0.5
 
-/** A place from which a leader sees nothing counts as this much too near or too far. */
-private const val BLIND_METRES = 100.0
-
 /** Each man looks at his distance again after so many ticks, and of the places that suit he compares so many. */
 private const val EVERY_TICKS = TICKS_PER_SECOND / 2
 private const val COMPARED = 8
@@ -69,7 +66,9 @@ internal fun Squads.spread(world: World) {
             if (mates.isEmpty() || fault(placeOf(world, foe)) == 0.0) continue
             move(world, foe, member, threat, ::fault) { at ->
                 // Nobody stands there, and nobody is on his way there.
-                others.none { passes(foe.pos, at, it.pos) || passes(foe.pos, at, placeOf(world, it)) }
+                // From there a leader must still see the soldier, or he would walk to the front to look for him.
+                (behind == null || distance(at, threat) <= behind.sight) &&
+                    others.none { passes(foe.pos, at, it.pos) || passes(foe.pos, at, placeOf(world, it)) }
             }
             break
         }
@@ -78,8 +77,7 @@ internal fun Squads.spread(world: World) {
 
 /** How far from the soldier a leader wants to be at least, and how far he can see him. */
 private class Behind(val least: Double, val sight: Double) {
-    /** Where he cannot see he would lose the soldier and walk to the front to look for him, so any other place is better. */
-    fun wrong(metres: Double) = maxOf(least - metres, 0.0) + if (metres > sight) BLIND_METRES + metres - sight else 0.0
+    fun wrong(metres: Double) = maxOf(least - metres, 0.0)
 }
 
 /** Behind the line as far as his sight allows. Null without a line, or with the soldier on top of him: he fights from where he can. */
