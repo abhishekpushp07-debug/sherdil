@@ -34,6 +34,7 @@ object FightingCodec : PartCodec<Fighting> {
         list(part.unarmed) { long(it) }
         list(part.requests) { request(it) }
         int(part.owed)
+        int(part.spentLastTick)
         long(part.changed)
         optional(part.running) { search ->
             // It keeps the grid it began on when a piece goes.
@@ -51,6 +52,7 @@ object FightingCodec : PartCodec<Fighting> {
             part.unarmed += list { long() }
             part.requests += list { request() }
             part.owed = int()
+            part.spentLastTick = int()
             part.changed = long()
             optional {
                 val on = optional { grid() } ?: checkNotNull(part.grid)

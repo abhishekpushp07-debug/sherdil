@@ -90,10 +90,10 @@ class LoadTest {
 
     @Test
     fun `his hand never goes through his jacket`() {
-        for (weapon in boxed) for (moment in play(weapon).filterIndexed { i, _ -> i % 6 == 1 }) {
+        for (weapon in boxed) for (crouched in listOf(false, true)) for (moment in play(weapon, crouched = crouched).filterIndexed { i, _ -> i % 4 == 1 }) {
             val near = skinOf(moment.man.pose, setOf(Bone.WAIST, Bone.SPINE, Bone.CHEST)).minBy { gap(it.at, moment.palm) }
             val clear = (moment.palm - near.at) dot near.out
-            assertTrue(clear > 0.02, "$weapon, tick ${moment.tick}: the middle of the hand is $clear m from the cloth")
+            assertTrue(clear > 0.02, "$weapon, crouched $crouched, tick ${moment.tick}: the middle of the hand is $clear m from the cloth")
         }
     }
 

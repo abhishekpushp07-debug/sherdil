@@ -72,8 +72,9 @@ class SaveTest {
         }
         part.owed = 12
         part.changed = 31
-        // The grid, or its pieces, and the search follow from the rest. The last one is only for tests.
-        assertPartIsSaved(FightingCodec, part, rebuilt = setOf("Fighting.grid", "Fighting.seeker", "Fighting.seeking", "Fighting.spentLastTick"))
+        part.spentLastTick = 7
+        // The grid and the search are made anew from what the save holds of them.
+        assertPartIsSaved(FightingCodec, part, rebuilt = setOf("Fighting.grid", "Fighting.seeker", "Fighting.seeking"))
     }
 
     /** The senses and the minds have no codec yet, so another world carries this part through the bytes of a save. */

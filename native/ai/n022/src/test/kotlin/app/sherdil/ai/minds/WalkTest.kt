@@ -248,4 +248,29 @@ class WalkTest {
             if (walk == Walk.ARRIVED) assertTrue(distance(world.foes[0].pos, to) <= 0.3)
         }
     }
+
+    @Test
+    fun `Walk · he goes round a crate also when he slides along it slowly`() {
+        for (x in listOf(25.3, 25.5, 25.7, 25.9)) for (to in listOf(24.0, 24.5, 25.0, 26.0, 26.5, 27.0)) {
+            val world = field(Vec2(x, 31.85))
+            world.addCover(CoverKind.CRATE, Shape.Box(25.0, 30.5, 1.0, 1.0))
+            assertEquals(Walk.ARRIVED, world.walk(1.8) { Vec2(to, 24.0) }.first, "From $x to $to he stopped at ${world.foes[0].pos}")
+        }
+    }
+
+    @Test
+    fun `Walk · a man who was pinned when he went far away does his job at full speed`() {
+        val (plain, pinned) = List(2) { index ->
+            val world = field(start)
+            world.play()
+            world.mind().pinned = index == 1
+            world.play()
+            world.sense().far = true
+            world.play()
+            world.assign(Roster(listOf(Place("post", Vec2(20.0, 30.0))), mapOf(1L to Duty.Post("post", 0.0))))
+            walkRoutine(world, world.foes[0], 60)
+            world.foes[0].pos
+        }
+        assertEquals(plain, pinned)
+    }
 }
