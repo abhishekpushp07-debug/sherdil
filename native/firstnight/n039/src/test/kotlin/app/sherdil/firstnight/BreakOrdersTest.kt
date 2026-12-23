@@ -291,15 +291,16 @@ class BreakOrdersTest {
         val raid = Raid(only = (103L..106L).toSet())
         raid.play(ticks(45))
         assertEquals(listOf(103L, 104L), raid.burners())
-        raid.world.soldier.pos = raid.man(103).pos + Vec2(0.0, 6.0)
-        while (!Senses.of(raid.world)[raid.man(103)].seesNow && raid.world.tick < ticks(50)) raid.step()
-        raid.act = { repeat(9) { events += Exploded(soldier.id, foe(103)!!.pos, 0.5, tick) } }
-        raid.step()
-        assertTrue(Surrendered(103) in raid.log, "${raid.state(103)}")
+        // Grenades would break the nerve of all four at once, so he raises his hands without any.
+        fun hands(up: Boolean) {
+            raid.man(103).surrendered = up
+            mindOf(raid.world, raid.man(103)).out = up
+        }
+        hands(up = true)
         raid.step()
         assertEquals(listOf(104L, 105L), raid.burners())
-        raid.world.soldier.pos = farAway
-        while (TookUpArms(103) !in raid.log && raid.world.tick < ticks(150)) raid.step().also { assertEquals(listOf(104L, 105L), raid.burners()) }
+        raid.play(ticks(40)) { assertEquals(listOf(104L, 105L), raid.burners()) }
+        hands(up = false)
         raid.play(ticks(90))
         assertEquals(listOf(104L, 105L), raid.burners())
         assertFalse(raid.night.isAtHut(raid.man(103).pos), "He is at ${raid.man(103).pos}")

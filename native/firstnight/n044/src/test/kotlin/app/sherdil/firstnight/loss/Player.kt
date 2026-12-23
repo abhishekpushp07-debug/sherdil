@@ -4,13 +4,17 @@ import app.sherdil.ai.fight.Path
 import app.sherdil.ai.fight.findPath
 import app.sherdil.ai.fight.gridOf
 import app.sherdil.firstnight.ARMOURY
+import app.sherdil.firstnight.ARMOURY_DOOR
 import app.sherdil.firstnight.ChowkiId
 import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.SpotState
 import app.sherdil.rules.Input
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.contains
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
 import app.sherdil.rules.length
@@ -20,13 +24,23 @@ import app.sherdil.rules.times
 /** The whole enemy, as in the real night. */
 internal val enemies = FirstNight.rules
 
+private val ARMOURY_WALLS = Shape.Box(49.5, 92.0, 9.0, 8.0)
+private val DOORSTEP = Vec2(54.3, 91.2)
+
 /** A player with a finger on the stick and nothing else: he changes the world only through his input. */
 internal class Player {
     private var path: Path? = null
     private var goal: Vec2? = null
     private var leg = 1
 
-    fun walk(world: World, to: Vec2): Input {
+    /** The armoury is shut until he has pushed its door. */
+    fun walk(world: World, to: Vec2): Input = when {
+        to !in ARMOURY_WALLS || world.cover.none { it.id == ARMOURY_DOOR } -> follow(world, to)
+        distance(world.soldier.pos, DOORSTEP) > 0.7 -> follow(world, DOORSTEP)
+        else -> Input(my = 1.0, stance = Stance.CROUCH)
+    }
+
+    private fun follow(world: World, to: Vec2): Input {
         val at = world.soldier.pos
         if (goal != to) {
             goal = to

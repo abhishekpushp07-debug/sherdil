@@ -1,0 +1,25 @@
+package app.sherdil.firstnight
+
+import app.sherdil.firstnight.replay.*
+import app.sherdil.rules.*
+import app.sherdil.save.forgetFingers
+import kotlin.test.Test
+
+class FingersProbeTest {
+    @Test
+    fun forgotten() {
+        for (forget in listOf(false, true)) {
+            val night = FirstNight.attempt(7)
+            val log = InputLog(FirstNight.mission.scenario.id, 7)
+            repeat(200) { t ->
+                if (forget && t == 60) night.world.forgetFingers()
+                val input = if (t in 60..63) Input() else Input(mx = 0.0, my = 1.0)
+                log.record(night.world, input)
+                night.step(input)
+            }
+            val answer = FirstNight.mission.play(Tape(log, 1, 1, "a"), Wanted(1, 7, 1, "a"), FirstNight.rules)
+            val played = answer as Playback.Played
+            println("PROBE forget $forget ${played.otherBuild} same ${played.world.fingerprint() == night.world.fingerprint()} ${played.world.soldier.pos} ${night.world.soldier.pos}")
+        }
+    }
+}

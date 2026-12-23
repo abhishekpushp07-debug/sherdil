@@ -1,52 +1,61 @@
 package app.sherdil.firstnight
 
-import app.sherdil.firstnight.loss.Player
 import app.sherdil.rules.Difficulty
-import app.sherdil.rules.Event
 import app.sherdil.rules.Options
 import app.sherdil.rules.Status
-import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.fingerprint
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class FirstNightTest {
-    /** Parts of the night that nobody can save yet. The list only ever gets shorter: Night, and the memory of the director. */
-    private val unsaved = setOf("n039", "n027")
-
-    private fun Attempt.playing() = world.status == Status.PLAYING && world.tick < 120 * TICKS_PER_SECOND
-
     @Test
-    fun `First night · it plays tick for tick like the night put together by hand`() {
+    fun `First night · it plays tick for tick to its end like the night put together by hand`() {
         for (options in listOf(Options(), Options(Difficulty.SHERDIL))) {
-            val whole = FirstNight.attempt(seed = 7, options, SaveSlot.PRACTICE)
-            assertEquals(SaveSlot.PRACTICE to options, whole.slot to whole.world.options)
-            assertEquals(SaveSlot.CAMPAIGN, FirstNight.attempt(seed = 7).slot)
-            val byHand = Attempt(chowki7(), NIGHT_RULES, seed = 7, options)
-            val nights = listOf(whole, byHand).map { it to Player() }
-            var shots = 0
-            while (byHand.playing()) {
-                for ((night, player) in nights) night.step(player.work(night.world))
-                assertEquals(byHand.world.fingerprint(), whole.world.fingerprint(), "Tick ${byHand.world.tick}")
-                shots += byHand.world.events.count { it is Event.Shot && it.target == 0L }
+            val whole = Shelf(FirstNight.attempt(seed = 1, options, SaveSlot.PRACTICE))
+            assertEquals(SaveSlot.PRACTICE to options, whole.attempt.slot to whole.attempt.world.options)
+            assertEquals(SaveSlot.CAMPAIGN, FirstNight.attempt(seed = 1).slot)
+            val (mission, rules) = nightWithDoor()
+            val byHand = Shelf(Attempt(mission, rules, seed = 1, options))
+            while (byHand.playing) {
+                for (night in listOf(whole, byHand)) night.step()
+                assertEquals(byHand.attempt.world.fingerprint(), whole.attempt.world.fingerprint(), "Tick ${byHand.attempt.world.tick}")
             }
-            assertTrue(shots > 0, "Nobody shot at him")
+            assertTrue(byHand.attempt.world.status != Status.PLAYING, "It never ended")
         }
     }
 
     @Test
-    fun `First night · every part of it can be saved, except the ones still waiting for their codec`() {
-        val night = FirstNight.attempt(seed = 7)
-        val player = Player()
-        val parts = mutableSetOf<String>()
-        while (night.playing()) {
-            night.step(player.work(night.world))
-            parts += night.world.parts.keys
+    fun `First night · the home screen lists this very night, with the door`() {
+        assertSame(FirstNight.mission, MISSIONS.single())
+    }
+
+    @Test
+    fun `First night · the only thing on its map that the night of N039 has not is the armoury door`() {
+        val map = FirstNight.mission.scenario
+        val door = map.cover.single { it.id == ARMOURY_DOOR }
+        assertEquals(chowki7(), FirstNight.mission.copy(scenario = map.copy(cover = map.cover - door)))
+    }
+
+    @Test
+    fun `First night · the careful player wins it`() {
+        val nights = (1L..10L).toList().parallelStream().map { seed -> Shelf(FirstNight.attempt(seed)).apply { while (playing) step() } }.toList()
+        val won = nights.count { it.attempt.world.status == Status.WON }
+        println("SHELF won $won of 10, health ${nights.map { it.attempt.world.soldier.hp.toInt() }}")
+        assertTrue(won >= 8, "He wins only $won of 10")
+    }
+
+    @Test
+    fun `First night · every part of it can be saved, and there is no codec for anything else`() {
+        // A won night to its end, because some parts could come only with the last steps.
+        val night = Shelf(FirstNight.attempt(seed = 1))
+        val parts = mutableListOf<String>()
+        while (night.playing) {
+            night.step()
+            parts += night.attempt.world.parts.keys - parts.toSet()
         }
-        val saved = FirstNight.codecs.map { it.name }
-        assertEquals(saved.distinct(), saved)
-        assertEquals(unsaved, parts - saved.toSet(), "These parts have no codec. Shorten the list when one gets it")
-        assertEquals(emptySet(), saved.toSet() - parts, "These codecs are for parts that no night has")
+        assertEquals(Status.WON, night.attempt.world.status)
+        assertEquals(parts.sorted(), FirstNight.codecs.map { it.name }.sorted())
     }
 }

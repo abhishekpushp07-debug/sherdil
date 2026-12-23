@@ -22,6 +22,7 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.damageCover
 import app.sherdil.rules.shootAt
+import app.sherdil.save.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

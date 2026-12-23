@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -159,14 +160,78 @@ class TargetTest {
         assertTrue(shots(82.0, Weapon.DMR) > 0, "A better sight reaches him")
     }
 
+    /** Foe 1 stands 20 m north of him and foe 2 off to the side, 28 m away. */
+    private fun pair(weapon: Weapon = Weapon.INSAS) = world(20.0, 28.0).apply {
+        foes[1].pos += Vec2(6.0, 0.0)
+        soldier[Slot.LONG0] = newGun(weapon, rounds = 1000)
+        repeat(3) { assertEquals(1, step()) }
+    }
+
+    /** How many rounds he sends at each man in this time. */
+    private fun World.shots(ticks: Int = 300, input: Input = Input()): Map<Long?, Int> = (1..ticks).flatMap {
+        step(input)
+        events.filterIsInstance<Event.Shot>().map { it.target }
+    }.groupingBy { it }.eachCount()
+
+    @Test
+    fun `Aim · he leaves a man he would not shoot for one he would`() {
+        val lying = pair(Weapon.SNIPER)
+        lying.foes[0].stance = Stance.PRONE
+        lying.foes[0].aiming = true
+        assertEquals(setOf(2L), lying.shots().keys.toSet(), "Too hard to hit, although that man aims at him")
+
+        val middle = Vec2(30.0, 100.0)
+        val blocks = mapOf<String, (World) -> Unit>(
+            "civilian" to { it.civilians += Civilian(90, middle) },
+            "tied man" to { it.tied += middle },
+            "prisoner" to { it.foes += Foe(91, FoeKind.BANDOOKCHI, middle, 100.0, Routine.Stand).also { man -> man.surrendered = true } },
+        )
+        for ((name, block) in blocks) {
+            assertEquals(setOf(2L), pair().also(block).shots().keys.toSet(), "A $name in the line")
+            val chosen = pair().also(block)
+            assertEquals(1, chosen.step(Input(tap = 1)), "$name, and a tap says so")
+            assertEquals(emptyMap(), chosen.shots())
+            assertEquals(1, chosen.soldier.aim.target)
+        }
+        val alone = pair(Weapon.SNIPER).also { it.foes.forEach { man -> man.stance = Stance.PRONE } }
+        assertEquals(1, alone.step(), "When he would shoot nobody the old order holds")
+        alone.foes[1].aiming = true
+        assertEquals(2, alone.step())
+        alone.foes[0].aiming = true
+        assertEquals(2, alone.step())
+    }
+
+    @Test
+    fun `Aim · his own walk never makes him leave a man`() {
+        // At 78 m he shoots only while he stands. The man at 20 m he would shoot on the move as well.
+        val world = world(78.0).also { assertEquals(1, it.step()) }
+        world.foes += Foe(2, FoeKind.BANDOOKCHI, Vec2(40.0, 92.0), 1e9, Routine.Stand)
+        fun walking(id: Long) = aimChance(world, world.soldier, world.foe(id)!!, Weapon.INSAS, gait = Gait.WALK) >= Weapon.INSAS.fireAt
+        assertEquals(listOf(false, true), listOf(walking(1), walking(2)))
+        for (tick in 1..30) assertEquals(1, world.step(Input(mx = if (tick % 10 < 5) 0.5 else -0.5, holdFire = true)), "Tick $tick")
+        assertEquals(Gait.WALK, world.soldier.gait)
+    }
+
+    @Test
+    fun `Aim · somebody who walks to and fro across the line costs one change`() {
+        val world = pair()
+        val walker = Civilian(90, Vec2(26.5, 100.0)).also { world.civilians += it }
+        val targets = (0 until 600).map { tick ->
+            walker.pos = Vec2(28.5 - 2.0 * cos(tick / 15.0), 100.0)
+            world.step()
+        }
+        assertEquals(listOf<Long?>(1, 2), targets.fold(emptyList<Long?>()) { seen, id -> if (seen.lastOrNull() == id) seen else seen + id })
+    }
+
     /** The rule of docs/v2/ACCURACY.md written as one sort, with sight checked for everyone. */
     private fun World.ranked(): List<Pair<Foe, List<Double>>> {
         val gun = checkNotNull(soldier.gun)
         return foes.filter {
             it.hostile && it.id in visible && distance(soldier.pos, it.pos) <= gun.weapon.sight.limit && hitChance(this, soldier, it, gun.weapon, gun.bloom) > 0.0
         }.map {
+            val worth = aimChance(this, soldier, it, gun.weapon, gait = Gait.STILL) >= gun.weapon.fireAt
             it to listOf(
-                if (it.aiming) 0.0 else 1.0, if (it.id == soldier.aim.target) 0.0 else 1.0, floor(distance(soldier.pos, it.pos) / 5),
+                if (worth && protectedInLine(this, soldier.pos, it.pos) == null) 0.0 else 1.0, if (it.aiming) 0.0 else 1.0, if (it.id == soldier.aim.target) 0.0 else 1.0, floor(distance(soldier.pos, it.pos) / 5),
                 -targetFactor(this, soldier, it), it.id.toDouble(),
             )
         }.sortedWith { (_, a), (_, b) -> a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: 0 }
@@ -175,7 +240,7 @@ class TargetTest {
     @Test
     fun `Aim · looking only at likely men gives the same target as looking at all`() {
         val rng = Rng(5)
-        val decided = IntArray(5)
+        val decided = IntArray(6)
         var unseen = 0
         repeat(20_000) { index ->
             fun place() = Vec2(rng.between(1.0, 59.0), rng.between(20.0, 119.0))
@@ -201,6 +266,7 @@ class TargetTest {
             }
             val hill = if (index % 2 == 0) emptyList() else listOf(Zone(Shape.Circle(30.0, 110.0, 4.0), Surface.GROUND, ground = 3.0))
             val world = World(1, Size(60.0, 120.0), soldier, nextId = 200, foes = foes, cover = cover, zones = hill)
+            repeat(2) { world.civilians += Civilian(50L + it, Vec2(rng.between(20.0, 40.0), rng.between(60.0, 109.0))) }
             lookAround(world)
             // Foes act after he looked around, so some men on his list have stepped out of sight by now.
             for (foe in foes) if (rng.next() < 0.2) foe.pos = place()
@@ -212,7 +278,7 @@ class TargetTest {
             if (ranked.size > 1) decided[ranked[0].second.zip(ranked[1].second).indexOfFirst { (a, b) -> a != b }]++
             if (world.visible.any { id -> !lineOfSight(world, soldier.pos, soldier.eyes, foes[id.toInt() - 1].pos, foes[id.toInt() - 1].eyes) }) unseen++
         }
-        println("Decided by aiming, current, band, exposure and id: ${decided.toList()}. Worlds with a man who stepped out of sight: $unseen")
+        println("Decided by whom he would shoot, aiming, current, band, exposure and id: ${decided.toList()}. Worlds with a man who stepped out of sight: $unseen")
         assertTrue(decided.all { it > 100 } && unseen > 1000, "${decided.toList()} $unseen")
     }
 }

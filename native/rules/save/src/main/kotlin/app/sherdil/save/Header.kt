@@ -53,7 +53,11 @@ internal val Scenario.map: Long get() {
         choice(weather)
         done()
     }
-    return Digest().also { digest -> for (byte in bytes) digest.add(byte.toInt()) }.value
+    // A map without decks keeps the number it had before there were any, so saves from then still open.
+    return Digest().also { digest ->
+        for (byte in bytes) digest.add(byte.toInt())
+        for (deck in decks) deck.digest(digest)
+    }.value
 }
 
 /** With no content of the host's it is the number of the scenario alone. */

@@ -6,6 +6,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -103,19 +104,26 @@ fun MeshBuilder.helmetTrim() {
 
 /** From the shell in front of each ear down the cheeks and under the chin, with a second strap from behind each ear. */
 private fun MeshBuilder.chinStrap(web: Trim) {
-    val half = listOf(Vec3(0.0, 1.5115, -0.100), Vec3(0.024, 1.520, -0.090), Vec3(0.050, 1.545, -0.060), Vec3(0.070, 1.580, -0.036))
-    val anchor = Vec3(0.1125, 1.632, -0.026)
-    val cheek = through(half, 4)
-    val (laid, away) = GAITER_FIELD.drape(cheek, 0.0008)
-    fun side(mirror: Boolean) = (laid + anchor).zip(away + Vec3.RIGHT).map { (a, b) -> if (mirror) a.mirrored() to b.mirrored() else a to b }
-    val whole = side(true).reversed() + side(false).drop(1)
+    val under = GAITER_FIELD.drape(through(listOf(Vec3(0.0, 1.5115, -0.100), Vec3(0.024, 1.520, -0.090), Vec3(0.050, 1.545, -0.060), Vec3(0.070, 1.580, -0.036)), 3), 0.0008)
+    val cheek = pulled(under.first, under.second, Vec3(0.1125, 1.632, -0.026))
+    val whole = cheek.reversed().map { (a, b) -> a.mirrored() to b.mirrored() } + cheek.drop(1)
     strap(web, whole.map { it.first }, whole.map { it.second }, 0.018, 0.0024)
 
-    for (mirror in listOf(false, true)) {
-        val (path, out) = GAITER_FIELD.drape(through(listOf(Vec3(0.060, 1.562, -0.048), Vec3(0.074, 1.566, -0.012), Vec3(0.076, 1.578, 0.022)), 3), 0.0016)
-        val line = (path + Vec3(0.1075, 1.622, 0.050)).zip(out + Vec3.RIGHT).map { (a, b) -> if (mirror) a.mirrored() to b.mirrored() else a to b }
-        strap(web, line.map { it.first }, line.map { it.second }, 0.015, 0.0022)
-    }
+    val behind = GAITER_FIELD.drape(through(listOf(Vec3(0.060, 1.562, -0.048), Vec3(0.074, 1.566, -0.012), Vec3(0.076, 1.578, 0.022)), 2), 0.0016)
+    val rear = pulled(behind.first, behind.second, Vec3(0.1075, 1.622, 0.050))
+    for (line in listOf(rear, rear.map { (a, b) -> a.mirrored() to b.mirrored() })) strap(web, line.map { it.first }, line.map { it.second }, 0.015, 0.0022)
     val buckle = GAITER_FIELD.drape(listOf(Vec3(0.056, 1.553, -0.052)), 0.003)
     lug(Trim(Surface.RUBBER, Follows.HEAD, colour(0x1f1f1c)), buckle.first[0], buckle.first[0] + buckle.second[0] * 0.005, Vec3(0.4, 0.8, 0.3).unit(), listOf(-0.011 to -0.013, 0.011 to -0.013, 0.011 to 0.013, -0.011 to 0.013))
+}
+
+/** A strap that lies on the cloth and leaves it for its [anchor]. Being pulled tight it bridges the small folds and turns little by little. */
+private fun pulled(laid: List<Vec3>, out: List<Vec3>, anchor: Vec3): List<Pair<Vec3, Vec3>> {
+    val free = 3
+    val path = laid + (1..free).map { mix(laid.last(), anchor, it / free.toDouble()) }
+    val along = (anchor - laid.last()).unit()
+    // Broad side outward, square to the way it is pulled.
+    val end = (Vec3.RIGHT - along * along.x).unit()
+    val faces = (out + (1..free).map { mix(out.last(), end, it / free.toDouble()).unit() }).eased(6)
+    // Easing cuts corners, so the cloth pushes the strap out again.
+    return path.eased(6).zip(faces).map { (p, face) -> p + face.unit() * max(0.0, 0.0012 - GAITER_FIELD.at(p)) to face.unit() }
 }

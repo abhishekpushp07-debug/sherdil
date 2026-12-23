@@ -31,6 +31,10 @@ Every enemy is in one of five states. He acts on what he saw, heard or was told,
 - The look begins when he reaches the spot. If he cannot reach it, it begins where he was stopped.
 - Awareness left over from an earlier alarm never starts a new one by itself.
 - A search adds 20 to the awareness he keeps, up to 30. A false alarm adds nothing.
+- Two men on alert within 20 m of each other search as a pair. One leads. The other walks backwards 3 m behind him and watches the way they came. They share one search time and end together.
+- Whoever loses his partner searches alone. After a death, a surrender or a fight he begins again with the full time.
+- Men who are not a pair share the places: nobody looks where another man looks now, and nobody walks into a man who is there already.
+- A searcher who wants to walk where another one walks lets him go ahead. Whoever stops for that stands for half a second, so nobody steps to and fro.
 - A sound that goes on where he already looks keeps him looking. He moves on when it has been quiet for 1.5 s.
 - A sleeper sees nothing and hears half as far. After he wakes he lies there for 1.5 s more.
 - To see all the jobs at once, open the scenario `camp()` in `native/ai/n022`. It brings its duties with it.

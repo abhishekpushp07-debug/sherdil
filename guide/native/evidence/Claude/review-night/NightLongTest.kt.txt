@@ -1,0 +1,71 @@
+package app.sherdil.checkpoint
+
+import app.sherdil.firstnight.*
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import java.io.File
+import kotlin.test.*
+
+/** The whole night to its last step, with busy hands, and a real full disk. */
+class NightLongTest {
+    private val place = Place(FirstNight.mission.scenario)
+    private val records = Records(FirstNight.REVISION, { place }, FirstNight.codecs + listOf(StandInCodec("n039"), StandInCodec("n027")))
+    private fun World.no() = FirstNight.mission.steps.indexOf(Night.of(this).step).let { if (it < 0) 5 else it }
+
+    @Test fun busyHands() {
+        val rules = FirstNight.rules.night().with(Stage.INPUT) { w ->
+            w.soldier.hp = 100.0
+            if (w.no() == 2 && w.tick % 90 == 0L) w.foes.firstOrNull { it.hostile && it.id in Night.of(w).orders }?.hp = 0.0
+        }
+        val refusedAll = sortedMapOf<String, Int>(); var ticks = 0; var won = 0
+        for (seed in 1L..4L) {
+            val live = FirstNight.mission.start(seed); val player = ProbePlayer(); val rng = Rng(seed)
+            val saves = StepSaves(records, Mode.CAMPAIGN, seed, 0); val saved = mutableListOf<Pair<Int, Long>>()
+            var worlds = mutableListOf<World>(); val store = CheckpointStore(MemoryFiles(), records)
+            while (live.status == Status.PLAYING && live.tick < 14_000) {
+                var input = player.work(live)
+                if (rng.between(0.0, 1.0) < 0.12) input = when (rng.between(0.0, 10.0).toInt()) {
+                    0 -> input.copy(roll = true); 1 -> input.copy(reload = true); 2 -> input.copy(stance = Stance.entries[live.tick.toInt() % 3])
+                    3 -> input.copy(swap = Slot.entries[live.tick.toInt() % Slot.entries.size]); 4 -> input.copy(aad = true); 5 -> input.copy(blind = true)
+                    6 -> input.copy(climb = true); 7 -> input.copy(tap = live.foes.randomFoe(live.tick)); 8 -> input.copy(tie = true); else -> input.copy(sprint = true, mode = FireMode.entries[live.tick.toInt() % FireMode.entries.size])
+                }
+                rules.step(live, input); ticks++
+                for (w in worlds) { rules.step(w, input); assertEquals(live.fingerprint(), w.fingerprint(), "seed $seed tick ${live.tick}") }
+                if (live.status != Status.PLAYING) break
+                val all = records.capture(live, seed, live.no())
+                if (all is Captured.Refused) refusedAll.merge(all.reason.replace(Regex("[0-9.]+"), "#"), 1, Int::plus)
+                else if (live.tick % 25 == 0L) { val r = records.read(records.write(all as Capture)); assertTrue(r is Reading.Opened, "$r"); assertEquals(live.fingerprint(), r.world.fingerprint()) }
+                (saves.afterTick(live, live.no()) as? Capture)?.let { store.save(it); saved += live.no() to live.tick; worlds += (records.read(records.write(it)) as Reading.Opened).world }
+            }
+            if (live.status == Status.WON) won++
+            println("OK $seed ${live.status} ${live.tick} saves $saved. The store still offers: " + (store.offer(Difficulty.JAWAN) as Found.Game).header)
+        }
+        println("OK ticks $ticks, won $won, refused $refusedAll")
+    }
+    private fun List<Foe>.randomFoe(t: Long) = getOrNull((t % size.coerceAtLeast(1)).toInt())?.id
+
+    /** SMALL is a tiny disk that really fills up. */
+    @Test fun fullDisk() {
+        val small = File(System.getenv("SMALL") ?: return println("OK no small disk"))
+        val live = FirstNight.mission.start(1).also { FirstNight.rules.night().step(it, Input()) }
+        fun capture(step: Int) = records.capture(live, 1, step) as Capture
+        val answers = sortedMapOf<String, Int>()
+        for (room in 0..60) {
+            small.listFiles()!!.forEach { it.delete() }
+            val store = CheckpointStore(DiskFiles(File(small, "s")) { }, records)
+            File(small, "s").mkdir(); File(small, "s").listFiles()!!.forEach { it.delete() }
+            assertEquals(Saved.Done, store.save(capture(1)))
+            // Leaves only this many KB.
+            val pad = File(small, "pad"); val free = small.usableSpace - room * 1024L
+            if (free > 0) pad.writeBytes(ByteArray(free.toInt()))
+            val said = store.save(capture(2))
+            answers.merge((said as? Saved.Failed)?.notice?.name ?: "$said", 1, Int::plus)
+            val now = store.open() as Found.Game
+            assertEquals(if (said == Saved.Done) 2 else 1, now.header.step, "room $room $said")
+            pad.delete()
+            assertEquals(Saved.Done, store.save(capture(3)), "after space came back")
+            assertEquals(3, (store.open() as Found.Game).header.step)
+        }
+        println("OK full disk $answers")
+    }
+}

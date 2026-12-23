@@ -7,8 +7,9 @@ import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.bend
 import app.sherdil.actors.rig.clamp
 
-/** Forward, aside and twist of the neck and then of the head, in degrees, within what the rig allows. */
-private val REACH = listOf(-30.0..35.0, -20.0..20.0, -35.0..35.0, -30.0..30.0, -20.0..20.0, -40.0..40.0)
+/** Forward, aside and twist of the neck and then of the head, in degrees, within what the rig allows. Plain arrays, because ranges would box every number. */
+private val LEAST = doubleArrayOf(-30.0, -20.0, -35.0, -30.0, -20.0, -40.0)
+private val MOST = doubleArrayOf(35.0, 20.0, 35.0, 30.0, 20.0, 40.0)
 
 /** Near the answer for most guns, so a few steps are enough. */
 private val START = doubleArrayOf(30.0, 12.0, -13.0, -12.0, -16.0, -12.0)
@@ -65,7 +66,7 @@ internal fun Pose.lookAlong(chest: Frame, sight: Frame) {
                     push -= slopes[i][k] * rest
                 }
                 val stiffness = slopes[i].sumOf { it * it } + BEND * BEND
-                change[i] = (angles[i] + push / stiffness).coerceIn(REACH[i]) - angles[i]
+                change[i] = (angles[i] + push / stiffness).coerceIn(LEAST[i], MOST[i]) - angles[i]
             }
         }
         for (i in 0 until 6) angles[i] += change[i]

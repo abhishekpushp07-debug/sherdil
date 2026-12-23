@@ -15,8 +15,8 @@ import kotlin.test.assertFailsWith
 class LevelsTest {
     private val disk = MemoryFiles()
     private val profiles get() = ProfileStore(disk)
-    private val slow = Best(ticks = 9_000, kills = 11, Difficulty.COMMANDO)
-    private val fast = Best(ticks = 3_000, kills = 6, Difficulty.COMMANDO)
+    private val slow = Best(ticks = 9_000, Difficulty.COMMANDO)
+    private val fast = Best(ticks = 3_000, Difficulty.COMMANDO)
 
     /** The second file cannot be written, so only the first one has what is new. */
     private fun half() = ProfileStore(object : Files by disk {
@@ -31,8 +31,8 @@ class LevelsTest {
         val kept = LevelBook(Difficulty.COMMANDO, mapOf("camp" to slow))
         profiles.begin(5)
         profiles.claim(Claim(5, "plant"))
-        profiles.countIzzat(5) { it - 1 }
-        assertEquals(Profile(Language.HINDI, setOf(Claim(5, "plant")), setOf(5), 99, setOf(5), kept), profiles.open())
+        profiles.win(5, "camp", slow) { it - 1 }
+        assertEquals(Profile(Language.HINDI, setOf(Claim(5, "plant"), Claim(5, "camp_won")), setOf(5), 99, setOf(5), kept), profiles.open())
         repeat(2) { profiles.recordWin("camp", slow) }
         assertEquals(kept, profiles.open().levels)
     }

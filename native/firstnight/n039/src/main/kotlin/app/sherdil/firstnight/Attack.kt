@@ -8,6 +8,7 @@ import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.senses.raise
 import app.sherdil.ai.squads.fairPoint
+import app.sherdil.ai.squads.formSquad
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Shape
@@ -33,6 +34,7 @@ internal val FLARE_TICKS = ticks(20)
 /** Metres. Loud enough to notice, and not so loud that it alarms anyone. */
 private const val FLARE_NOISE = 20.0
 private const val ROOM_TO_STAND = 1.0
+private const val SECOND_ROW_METRES = 2.0
 private const val BURNERS = 2
 private const val GUARD_METRES = 3.0
 
@@ -95,31 +97,40 @@ private fun startle(world: World) {
     }
 }
 
+/** The places where this group may come in at an entry. Behind those of its men lies a second row, 2 m farther in. */
+internal fun Probe.placesAt(entry: Probe): List<Vec2> {
+    val row = entry.men.map { it.pos }
+    val second = row.map { at -> (goal - at).let { way -> at + way * (SECOND_ROW_METRES / way.length) } }
+    return row + second.filter { at -> row.all { distance(it, at) >= ROOM_TO_STAND } }
+}
+
 private fun Night.send(world: World, probe: Probe, since: Int) {
     val goal = when {
         since >= probe.advances -> probe.goal
         since >= FLARE_TICKS -> probe.hide
         else -> probe.wait
     }
-    val mayReroute = since >= max(probe.enters + PATIENCE, probe.advances)
-    probe.men.forEachIndexed { index, man ->
-        if (man.id !in orders) {
-            val at = when {
-                mayEnter(world, man.pos) -> man.pos
-                mayReroute -> defend.probes.map { it.men[index % it.men.size].pos }.find { mayEnter(world, it) }
-                else -> null
-            } ?: return@forEachIndexed
+    if (probe.men.none { it.id in orders }) {
+        val mayReroute = since >= max(probe.enters + PATIENCE, probe.advances)
+        // They come all together or not at all, because a squad takes nobody in later.
+        val places = (listOf(probe) + if (mayReroute) defend.probes else emptyList())
+            .map { entry -> probe.placesAt(entry).filter { mayEnter(world, it) } }.find { it.size >= probe.men.size } ?: return
+        for ((man, at) in probe.men zip places) {
             world.foes += Foe(man.id, man.kind, at, man.kind.hp, man.routine).also { it.heading = headingOf(goal - at) }
             world.events += NightEvent.Entered(man.id)
         }
+        formSquad(world, probe.men.map { it.id })
     }
     val first = if (goal == probe.goal) burners(world, probe) else probe.men.map { it.id }
     probe.men.forEachIndexed { index, man ->
         if (world.foes.none { it.id == man.id }) return@forEachIndexed
-        val back = if (man.id in first) 0.0 else GUARD_METRES
-        givenOrders[man.id] = beside(goal, index - (probe.men.size - 1) / 2.0, back)
+        givenOrders[man.id] = postOf(probe, index, isBurner = man.id in first, goal)
     }
 }
+
+/** Where the man with this number in his group is sent. */
+internal fun Night.postOf(probe: Probe, index: Int, isBurner: Boolean, goal: Vec2 = probe.goal) =
+    beside(goal, index - (probe.men.size - 1) / 2.0, if (isBurner) 0.0 else GUARD_METRES)
 
 /**
  * Two men of a group burn the hut and the others guard them. Whoever is at it stays, and when he falls, gives up or runs

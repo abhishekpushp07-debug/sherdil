@@ -18,7 +18,7 @@ class ReplayTest {
     private val oneControlEach = listOf(
         Input(mx = 0.5), Input(my = 0.5), Input(sprint = true), Input(stance = Stance.PRONE), Input(holdFire = true), Input(tap = 5),
         Input(mode = FireMode.BURST), Input(swap = Slot.SIDE), Input(reload = true), Input(drop = true), Input(take = 5),
-        Input(aad = true), Input(blind = true), Input(roll = true), Input(climb = true), Input(dropPack = DropPack("bandage", 1)), Input(tie = true),
+        Input(aad = true), Input(blind = true), Input(roll = true), Input(climb = true), Input(dropPack = DropPack("bandage", 1)), Input(tie = true), Input(heal = true),
     )
 
     private val range = SCENARIOS.getValue("range")()
@@ -70,6 +70,7 @@ class ReplayTest {
             "foe posture" to { it.foes[1].posture = Posture.PEEK },
             "foe aim" to { it.foes[1].aiming = true },
             "foe surrender" to { it.foes[1].surrendered = true },
+            "foe leaving" to { it.foes[1].leaving = true },
             "foe order" to { it.foes.reverse() },
             "item count" to { it.items[0].count = 9 },
             "item on a roof" to { it.items[0].raised = 3.0 },
@@ -98,6 +99,8 @@ class ReplayTest {
     @Test
     fun `Fingerprint · the place and the watch count`() {
         val zone = Zone(Shape.Box(1.0, 1.0, 3.0, 3.0), Surface.SNOW, ground = 12.0)
+        val floor = Deck.Floor(Shape.Box(1.0, 1.0, 6.0, 6.0), height = 3.0)
+        val stair = Deck.Stair(floor.box, Up.EAST, foot = 0.0, head = 3.0, treads = 17)
         fun patrol(vararg points: Vec2) = range.copy(foes = range.foes.map { it.copy(routine = Routine.Patrol(points.toList())) })
         val places = listOf(
             range,
@@ -106,6 +109,15 @@ class ReplayTest {
             range.copy(zones = listOf(zone)),
             range.copy(zones = listOf(zone.copy(surface = Surface.WOOD))),
             range.copy(zones = listOf(zone.copy(ground = 13.0))),
+            range.copy(decks = listOf(floor)),
+            range.copy(decks = listOf(floor.copy(height = 2.0))),
+            range.copy(decks = listOf(floor.copy(solid = true))),
+            range.copy(decks = listOf(floor.copy(box = floor.box.copy(h = 6.1)))),
+            range.copy(decks = listOf(stair)),
+            range.copy(decks = listOf(stair.copy(up = Up.WEST))),
+            range.copy(decks = listOf(stair.copy(foot = 0.1))),
+            range.copy(decks = listOf(stair.copy(head = 2.9))),
+            range.copy(decks = listOf(stair.copy(treads = 18))),
             range.copy(weather = Weather.FOG),
             range.copy(cover = range.cover.map { it.copy(shape = Shape.Circle(5.0, 5.0, 1.0)) }),
             range.copy(cover = range.cover.map { it.copy(kindId = CoverKind.SANDBAG_WALL.id) }),
@@ -123,6 +135,7 @@ class ReplayTest {
     fun `World · a copy lives its own life`() {
         val rich = range.copy(
             zones = listOf(Zone(Shape.Box(1.0, 1.0, 3.0, 3.0), Surface.SNOW, ground = 12.0)), weather = Weather.FOG, lamps = listOf(Vec2(1.0, 1.0)),
+            decks = listOf(Deck.Floor(Shape.Box(1.0, 1.0, 2.0, 2.0), height = 3.0)),
             items = range.items + ScenarioItem(9, "ak", Vec2(31.0, 60.0)),
         )
         val world = rich.world(seed = 7, Options(Difficulty.SHERDIL, autoSidearm = true))
@@ -138,7 +151,7 @@ class ReplayTest {
         world.visible += 5
         world.events += Event.Lost()
         world.status = Status.WON
-        fun World.passing() = listOf(status, controls, lastControls, visible.toList(), lights.toList(), events.toList(), scenarioId, options, weather, lamps, zones)
+        fun World.passing() = listOf(status, controls, lastControls, visible.toList(), lights.toList(), events.toList(), scenarioId, options, weather, lamps, zones, decks)
         val finished = world.copy()
         assertEquals(world.passing(), finished.passing())
         assertEquals(world.fingerprint(), finished.fingerprint())
@@ -365,10 +378,11 @@ class ReplayTest {
             Action.Reload(8, ReloadStage.START, 5), Action.Reload(9, ReloadStage.START, 5), Action.Reload(8, ReloadStage.END, 5), Action.Reload(8, ReloadStage.START, 6),
             Action.Roll(1.0, 5), Action.Roll(2.0, 5), Action.Roll(1.0, 6), Action.Roll(1.0, 5, Stance.CROUCH), Action.Climb(5), Action.Climb(6), Action.Climb(5, Way(piece = 1, Vec2(1.0, 1.0), Vec2(1.0, 3.0), Stance.STAND)),
             Action.Recover(5), Action.Recover(6),
+            Action.Heal("bandage", 75.0, 9.0, 5), Action.Heal("medkit", 75.0, 9.0, 5), Action.Heal("bandage", 100.0, 9.0, 5), Action.Heal("bandage", 75.0, 8.0, 5), Action.Heal("bandage", 75.0, 9.0, 6),
         )
         // One plain example of each kind, and one more for each of its fields.
         val kinds = listOf(
-            Action.Swap::class.java, Action.Reload::class.java, Action.Roll::class.java, Action.Climb::class.java, Action.Recover::class.java,
+            Action.Swap::class.java, Action.Reload::class.java, Action.Roll::class.java, Action.Climb::class.java, Action.Recover::class.java, Action.Heal::class.java,
         )
         differ("Action", kinds.sumOf { 1 + fields(it) }, actions.map { action -> range.world(seed = 7).also { it.soldier.action = action } })
 

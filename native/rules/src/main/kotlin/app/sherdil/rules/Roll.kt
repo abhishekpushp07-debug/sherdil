@@ -15,6 +15,7 @@ fun startRoll(world: World, heading: Double): Boolean {
     val soldier = world.soldier
     val action = soldier.action
     if (!heading.isFinite() || soldier.hp <= 0.0 || action is Action.Roll || action is Action.Recover || action is Action.Climb) return false
+    if (world.onStair(soldier.pos, soldier.raised)) return false
     if (!soldier.canRoll) {
         world.events += Event.Tired
         return false
@@ -75,9 +76,10 @@ internal fun moveRoll(world: World) {
     // While he gets up his feet move him, but something can still come down on him.
     if (soldier.action is Action.Recover) comeClear(world)
     val roll = soldier.action as? Action.Roll ?: return
-    val end = slide(world, soldier.pos, forward(roll.heading) * (Player.ROLL_METRES / ROLL_TICKS)).end
-    soldier.velocity = (end - soldier.pos) * TICKS_PER_SECOND.toDouble()
-    soldier.pos = end
+    val moved = slide(world, soldier.pos, forward(roll.heading) * (Player.ROLL_METRES / ROLL_TICKS), soldier.raised, stairs = false)
+    soldier.velocity = (moved.end - soldier.pos) * TICKS_PER_SECOND.toDouble()
+    soldier.pos = moved.end
+    soldier.raised = moved.raised
     comeClear(world)
     soldier.heading = roll.heading
 }

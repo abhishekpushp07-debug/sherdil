@@ -102,7 +102,7 @@ class RunLogs(private val records: Records, private val build: String) {
         return Recorder(RunIdentity(scenario, map, records.rules, world.seed, world.options, attempt, build), Start.Beginning(world.startFingerprint()))
     }
 
-    /** The world is as this save opened it. Only then call forgetFingers() on the recorder. */
+    /** The world is as this save opened it. Only then call forgetFingers() on the recorder. A retry turns the tick back, so it begins a new log here too. */
     fun goOn(save: ByteArray, world: World): Recorder {
         val header = records.header(save)
         return Recorder(header.identity(world), Start.Checkpoint(save, world.tick, world.fingerprint()))
