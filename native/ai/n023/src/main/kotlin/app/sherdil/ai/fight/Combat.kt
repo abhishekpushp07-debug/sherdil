@@ -54,6 +54,8 @@ internal data class Plan(
     val spot: Spot? = null,
     /** What is left of a wait. */
     val ticks: Int = 0,
+    /** It is not his turn to choose cover yet, so he fights from where he stands until then. */
+    val waits: Boolean = false,
     /** The rounds of this burst that are gone. */
     val fired: Int = 0,
     /** Before this tick he does not fire at all. */
@@ -63,6 +65,7 @@ internal data class Plan(
         add(step)
         addOptional(spot) { it.digest(this) }
         add(ticks)
+        add(waits)
         add(fired)
         add(ready)
     }
@@ -85,7 +88,9 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     mind.taken = true
     foe.velocity = Vec2(0.0, 0.0)
     val fighter = fighting[foe]
-    val plan = fighter.plan?.takeIf { it.spot == fighter.spot || it.step in UP } ?: begin(world, foe, fighter, threat)
+    val old = fighter.plan
+    val again = old == null || old.step !in UP && (old.spot != fighter.spot || old.waits && fighting.canChoose)
+    val plan = if (again) begin(world, fighting, foe, threat) else checkNotNull(old)
     val gun = fighting.gunOf(world, foe)
     if (plan.step != Step.FIRE) trigger(gun, held = false)
     if (plan.step != Step.RUN && threat != foe.pos) face(foe, headingOf(threat - foe.pos))
@@ -105,12 +110,15 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
 private val UP = setOf(Step.LOOK, Step.TELL, Step.FIRE)
 
 /** He goes where he was sent, or else to the best cover he finds himself. */
-private fun begin(world: World, foe: Foe, fighter: Fighter, threat: Vec2): Plan {
-    val spot = fighter.spot?.takeIf { isGood(world, foe, threat, it) } ?: bestSpot(world, foe, threat)
+private fun begin(world: World, fighting: Fighting, foe: Foe, threat: Vec2): Plan {
+    val fighter = fighting[foe]
+    val ordered = fighter.spot?.takeIf { isGood(world, foe, threat, it) }
+    val waits = ordered == null && !fighting.canChoose
+    val spot = ordered ?: if (waits) null else fighting.choose(world, foe, threat)
     fighter.spot = spot
     foe.aiming = false
     val ready = fighter.plan?.ready ?: (world.tick + seconds(tuned(foe.kind, world.options.difficulty).reaction))
-    return Plan(if (spot != null) Step.RUN else Step.DOWN, spot, ready = ready)
+    return Plan(if (spot != null) Step.RUN else Step.DOWN, spot, waits = waits, ready = ready)
 }
 
 private fun run(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun): Plan {
