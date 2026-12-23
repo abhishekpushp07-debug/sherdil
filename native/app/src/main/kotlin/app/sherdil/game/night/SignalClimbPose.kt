@@ -27,8 +27,6 @@ internal fun signalClimbPose(base: Pose, place: Placement, body: Soldier): Pose 
     // Clear the steel nosing vertically before bringing the swinging boot forward.
     val swing = easeStep((progress - .21) / .79)
     val carry = if (low % 2 == 0) Side.LEFT else Side.RIGHT
-    val weight = if (rise == 0.0) easeStep((.66 - approach) / .50)
-                 else easeStep((12.0 - step) / .66)
     val pose = base.copy()
     val model = place.frame.inverse()
     val yaw = (place.frame.turn * base[Bone.PELVIS]).twistAbout(Vec3.UP)
@@ -37,6 +35,13 @@ internal fun signalClimbPose(base: Pose, place: Placement, body: Soldier): Pose 
     val ground = snowHeight(body.pos.y)
     for (side in Side.entries) {
         val standing = side == carry
+        // The leading boot takes the first tread before its partner comes
+        // forward. Moving them in unison drags the rear sole along the snow.
+        val weight = when {
+            rise > .0 -> easeStep((12.0 - step) / .66)
+            standing -> easeStep((.66 - approach) / .425)
+            else -> easeStep((.46 - approach) / .40)
+        }
         val span = minOf(2, 12 - low)
         val tread = if (standing) low + 1.0 else low + span * swing
         val lift = if (standing) 0.0 else 4 * progress * (1 - progress)
@@ -60,10 +65,19 @@ internal fun signalClimbPose(base: Pose, place: Placement, body: Soldier): Pose 
             // after planting bows the supporting foot through the surface.
             val toes = base.frame(toe(side))
             val ball = toe(side).offset + Vec3.UP * foot(side).rest.y
-            val deck = if (rise > .0) 3.0 - rise else .0
-            val walk = toes.at - toes.turn * ball + Vec3.UP * deck
-            val arc = if (rise == .0 && standing)
-                model.turn * Vec3(.13, .13, .0) * (4 * weight * (1 - weight)) else Vec3.ZERO
+            val height = when {
+                rise > .0 -> 3.0 - rise
+                standing -> .0
+                else -> {
+                    val toeHeight = (toes * toeTip(side).local.at).y
+                    minOf(.0, .012 - toeHeight) * easeStep((.66 - approach) / .20)
+                }
+            }
+            val walk = toes.at - toes.turn * ball + Vec3.UP * height
+            val arc = if (rise > .0) Vec3.ZERO else {
+                val swingBy = if (standing) Vec3(.13, .13, .0) else Vec3(.04, .065, .0)
+                model.turn * swingBy * (4 * weight * (1 - weight))
+            }
             sole = Frame(mix(walk, sole.at, weight) + arc, slerp(toes.turn, sole.turn, weight))
             heelUp = mix(Math.toDegrees(base[toe(side)].toRotationVector().x), heelUp, weight)
         }

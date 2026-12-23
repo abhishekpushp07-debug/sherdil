@@ -74,7 +74,7 @@ def poses(path, count):
 
 def check(body, wood, current, reference, count, intervals):
     skin, soles = body
-    hits, landing, ground = [], [], []
+    hits, landing, ground, leading, slide = [], [], [], [], []
     for frame, ((state, pose), (before, old)) in enumerate(zip(poses(current, count), poses(reference, count)), 1):
         start = next((a for a, b in intervals if a <= frame <= b), None)
         if before != state or not np.array_equal(pose[NON_LEG], old[NON_LEG]):
@@ -91,7 +91,18 @@ def check(body, wood, current, reference, count, intervals):
         if rise >= 2.75:
             landing.append(pair[1][:, 1].min() - 7.)
         if rise == 0 and 88.21 < x < 88.86:
-            ground.append(pair[1][:, 1].min() - 4.)
+            # On the last 30 cm the left foot must take weight on the first
+            # board. Test that boot explicitly before releasing the right.
+            left, right = pair
+            if x > 88.50:
+                ground.append(right[:, 1].min() - 4.)
+            else:
+                first = (left[:, 0] >= 88.06) & (left[:, 0] <= 88.24)
+                leading.append(left[first, 1].min(initial=np.inf) - 4.25)
+            # Compare the same tread lugs only while touching on both ticks.
+            planted = (previous[1][:, 1] <= 4.01) & (right[:, 1] <= 4.01)
+            delta = (right - previous[1])[planted][:, [0, 2]]
+            slide.append(np.linalg.norm(delta, axis=1).max(initial=0.))
         if frame != start:
             for foot, (_, faces) in enumerate(soles):
                 for step in range(1, 11):
@@ -100,11 +111,11 @@ def check(body, wood, current, reference, count, intervals):
                         hits.append(frame - 1 + step / 10)
         previous = pair
     top, bottom = np.max(np.abs(landing)), np.max(np.abs(ground))
-    print(f"{current.name} deepest support errors at approach {1000 * bottom:.1f} mm, "
-          f"landing {1000 * top:.1f} mm, {len(hits)} boot strikes")
-    # A brief flight between running strides on the approach is distinct from
-    # the planted right boot on the last board.
-    return bool(hits or top > .008 or bottom > .02)
+    lead = np.max(np.abs(leading))
+    print(f"{current.name} maximum support gaps in mm, ground {1000 * bottom:.1f}, "
+          f"first board {1000 * lead:.1f}, landing {1000 * top:.1f}, "
+          f"slip {1000 * max(slide):.1f}, {len(hits)} boot strikes")
+    return bool(hits or top > .008 or bottom > .02 or lead > .02 or max(slide) > .03)
 
 
 if __name__ == "__main__":
