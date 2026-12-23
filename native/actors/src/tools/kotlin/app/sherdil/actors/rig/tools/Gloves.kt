@@ -11,7 +11,8 @@ private val PALM = Limb(
     Section(-0.078, 0.0165, 0.0455, z = -0.002), Section(-0.100, 0.0125, 0.0400, z = 0.000),
     square = 2.3,
 )
-private val THICKNESS = mapOf(Digit.THUMB to 0.0130, Digit.INDEX to 0.0112, Digit.MIDDLE to 0.0114, Digit.RING to 0.0110, Digit.LITTLE to 0.0099)
+/** Half the thickness of each gloved finger. */
+val THICKNESS = mapOf(Digit.THUMB to 0.0130, Digit.INDEX to 0.0112, Digit.MIDDLE to 0.0114, Digit.RING to 0.0110, Digit.LITTLE to 0.0099)
 private val JOINTS_OF = Digit.entries.associateWith { digit -> (1..3).map { BOUND[knuckle(Side.RIGHT, digit, it)].at } }
 
 private val GLOVES = Field { p ->
@@ -32,7 +33,7 @@ private val GLOVES = Field { p ->
     d = join(d, cone(q, thumb[0], JOINTS_OF.getValue(Digit.INDEX)[0] + Vec3(-0.012, 0.018, 0.0), 0.012, 0.009), 0.014)
     // A pad over the knuckles and a strap round the wrist.
     val back = smooth(0.0, 0.008, hand.x)
-    d -= sewn(panel(hand.z + 0.001, hand.y + 0.079, 0.040, 0.016, 0.008), 0.0035) * back
+    d -= sewn(panel(hand.z + 0.001, hand.y + 0.079, 0.038, 0.014, 0.008), 0.0026) * back
     d -= 0.0022 * smooth(0.002, 0.0, abs(hand.y + 0.004) - 0.011)
     d - 0.0006 * hills(p * 75.0) - 0.0012 * hills(p * 38.0) * smooth(-0.03, -0.05, hand.y)
 }
@@ -45,4 +46,4 @@ private fun gloveColour(p: Vec3, normal: Vec3): Vec3 {
     return base * (1 + 0.12 * hills(p * 45.0))
 }
 
-val GLOVE_PIECES = pair("glove", Surface.GLOVE, 0.0038, 1200, Vec3(0.44, 0.78, -0.12), Vec3(0.75, 1.12, 0.12), Follows.HANDS, ::gloveColour, GLOVES)
+val GLOVE_PIECES = pair("glove", Surface.GLOVE, 0.0038, 850, Vec3(0.44, 0.78, -0.12), Vec3(0.75, 1.12, 0.12), Follows.HANDS, ::gloveColour, GLOVES)

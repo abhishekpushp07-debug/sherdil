@@ -134,33 +134,35 @@ class LossHostTest {
 
     private fun World.lacks(item: Long) = items.none { it.id == item }
 
-    /** The touch part of a host. Only a finger that came down on a control in this run counts, until it is lifted. */
+    /** The touch part of a host. Each press on a control is sent once, on the next tick, and those from before a retry never. */
     private class Glass(private val attempt: Attempt) {
-        private class Press(val button: Button, var sent: Boolean = false)
-
-        private val counting = mutableMapOf<Int, Press>()
+        private val pressed = mutableMapOf<Int, Button>()
         private var fingers = attempt.world.forgetFingers()
 
-        fun down(finger: Int, button: Button) { counting[finger] = Press(button) }
+        fun down(finger: Int, button: Button) { pressed[finger] = button }
 
-        /** A finger from before is not in the list, so lifting it does nothing. */
-        fun up(finger: Int) { counting -= finger }
-        fun cancel(finger: Int) = up(finger)
+        /** A tap can begin and end between two ticks, so lifting the finger takes nothing back. */
+        fun up(@Suppress("UNUSED_PARAMETER") finger: Int) = Unit
+
+        /** The system took the finger away, so it never was a press. */
+        fun cancel(finger: Int) { pressed -= finger }
 
         fun retry() {
             attempt.retry()
             fingers = attempt.world.forgetFingers()
-            counting.clear()
+            pressed.clear()
         }
 
         fun play(ticks: Int) = repeat(ticks) {
-            val touches = counting.values.filter { !it.sent }.onEach { it.sent = true }.map { it.button.touch }
-            attempt.step(fingers.input(touches.fold(Input()) { all, one ->
+            val touch = pressed.values.fold(Input()) { all, button ->
+                val one = button.touch
                 Input(
                     mx = all.mx + one.mx, my = all.my + one.my, drop = all.drop || one.drop, roll = all.roll || one.roll,
                     swap = all.swap ?: one.swap, take = all.take ?: one.take,
                 )
-            }))
+            }
+            pressed.clear()
+            attempt.step(fingers.input(touch))
         }
     }
 
@@ -222,7 +224,19 @@ class LossHostTest {
     }
 
     @Test
-    fun `Loss host · a finger the system takes away is gone like a lifted one`() {
+    fun `Loss host · a tap that begins and ends between two ticks still counts, and only once`() {
+        val (attempt, glass) = fallHolding(take)
+        val before = attempt.world.items.size
+        glass.up(1)
+        glass.down(1, drop)
+        glass.up(1)
+        glass.play(20)
+        assertTrue(drop.worked(attempt.world))
+        assertEquals(before + 1, attempt.world.items.size)
+    }
+
+    @Test
+    fun `Loss host · a finger the system takes away leaves no press behind`() {
         val (attempt, glass) = fallHolding(take)
         glass.cancel(1)
         glass.play(5)
