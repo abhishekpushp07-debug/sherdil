@@ -147,6 +147,35 @@ class FireTest {
     }
 
     @Test
+    fun `Fire · a trial asks for another chance and distance and nothing else changes`() {
+        fun trial(metres: Double, fireAt: Double, limit: Double, input: Input = Input(), change: (World) -> Unit = {}): Int {
+            val world = lane(metres)
+            lookAround(world)
+            world.soldier.aim.target = 5
+            change(world)
+            return (1..60).sumOf {
+                world.events.clear()
+                world.controls = input
+                fireWhen(world, fireAt, limit)
+                world.events.count { it is Event.Shot }
+            }
+        }
+        val far = Double.MAX_VALUE
+        assertEquals(0, trial(100.0, Weapon.INSAS.fireAt, Weapon.INSAS.sight.limit), "Too far for him by himself")
+        assertEquals(0, trial(100.0, 0.0, Weapon.INSAS.sight.limit))
+        assertEquals(0, trial(100.0, Weapon.INSAS.fireAt, far))
+        assertTrue(trial(100.0, 0.0, far) > 0)
+        assertEquals(0, trial(200.0, 0.0, far), "A round that cannot hit is never fired")
+        assertEquals(lane().shots(60).size, trial(10.0, 0.0, far), "As fast as in play")
+
+        assertEquals(0, trial(10.0, 0.0, far, Input(holdFire = true)))
+        assertEquals(0, trial(10.0, 0.0, far) { it.foes[0].surrendered = true })
+        assertEquals(0, trial(10.0, 0.0, far) { it.foes[0].hp = 0.0 })
+        assertEquals(0, trial(10.0, 0.0, far) { it.civilians += Civilian(90, Vec2(20.0, 295.0)) })
+        assertEquals(0, trial(10.0, 0.0, far) { it.soldier.gait = Gait.SPRINT })
+    }
+
+    @Test
     fun `Fire · goli roko stops all fire`() {
         val world = lane()
         assertEquals(emptyList(), world.shots(120) { Input(holdFire = true) })
