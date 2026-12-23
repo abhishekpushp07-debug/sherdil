@@ -87,6 +87,27 @@ class ClimbTest {
     }
 
     @Test
+    fun `Climb · a low ceiling keeps him on his side`() {
+        fun under(ceiling: Double?, shape: Shape, ground: Double = 0.0) =
+            world(bags, zones = listOf(Zone(shape, Surface.GROUND, ground, ceiling), Zone(Shape.Box(0.0, 0.0, 60.0, 60.0), Surface.GROUND, ground)))
+        val landing = Shape.Box(20.0, 20.0, 20.0, 8.35)
+        val over = Shape.Box(20.0, 28.4, 20.0, 0.6)
+        // Crouched he is 1.2 metres high, and the sandbags lift him one metre.
+        for (ground in listOf(0.0, 40.0)) {
+            assertRefused(under(1.19, landing, ground), "No room to land")
+            assertRefused(under(2.19, over, ground), "No room above the sandbags")
+            assertRefused(under(1.0, Shape.Box(20.0, 20.0, 20.0, 7.8), ground), "His head lands in the open, but not the rest of him")
+            for (free in listOf(under(1.2, landing, ground), under(2.2, over, ground), under(null, over, ground), under(0.1, Shape.Box(20.0, 20.0, 20.0, 7.6), ground))) {
+                assertNear(Vec2(30.0, 28.05), free.play(climb).play(rest, ticks = 23).soldier.pos)
+            }
+        }
+        val low = world(zones = listOf(Zone(landing, Surface.GROUND, 0.0, 1.0)))
+        val high = world(zones = listOf(Zone(landing, Surface.GROUND, 0.0)))
+        assertTrue(low.fingerprint() != high.fingerprint())
+        assertEquals(listOf(1.0, null, null), listOf(low.terrain.ceiling(Vec2(30.0, 25.0)), low.terrain.ceiling(Vec2(30.0, 40.0)), high.terrain.ceiling(Vec2(30.0, 25.0))))
+    }
+
+    @Test
     fun `Climb · whatever happens on the other side, he never ends inside a piece`() {
         // A crate comes down on the landing while he is on his way.
         val taken = Shape.Box(29.5, 27.4, 1.0, 0.9)

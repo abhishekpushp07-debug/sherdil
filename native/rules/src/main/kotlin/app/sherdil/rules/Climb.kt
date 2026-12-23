@@ -9,6 +9,12 @@ val CLIMB_TICKS = ceil(0.8 * TICKS_PER_SECOND).toInt()
 /** The widest piece he can get over, in metres. */
 private const val WIDEST = 2.0
 
+/** A crouched man from his boots to the top of his helmet, in metres. */
+private const val CROUCHED = 1.2
+
+/** His middle and the four sides of his body, where his head must not touch a ceiling. */
+private val BODY = listOf(Vec2(0.0, 0.0), Vec2(BODY_RADIUS, 0.0), Vec2(-BODY_RADIUS, 0.0), Vec2(0.0, BODY_RADIUS), Vec2(0.0, -BODY_RADIUS))
+
 /** Past a round or slanted edge the search for room behind the piece goes on in steps of this many metres. */
 private const val FARTHER = 0.05
 
@@ -43,12 +49,17 @@ private fun wayOver(world: World): Way? {
     return Way(piece.id, from, from + front * metres, soldier.stanceAfter).takeIf { it.open(world) }
 }
 
-/** Whether nothing but the piece itself is in the way, and he has room where it ends. */
+/** Whether nothing but the piece itself is in the way, beside him or above him, and he has room where it ends. */
 private fun Way.open(world: World): Boolean {
-    val others = world.cover.filter { it.id != piece }
+    val (climbed, others) = world.cover.partition { it.id == piece }
+    fun fits(at: Vec2): Boolean {
+        val ceiling = world.terrain.ceiling(at) ?: return true
+        val lifted = climbed.firstOrNull { at in it.shape }?.kind?.height?.metres ?: 0.0
+        return lifted + CROUCHED <= ceiling + HAIR
+    }
     for (step in 1..CLIMB_TICKS) {
         val spot = between(from, to, step.toDouble() / CLIMB_TICKS)
-        if (others.any { it.shape.gap(spot) < min(BODY_RADIUS, it.shape.gap(from)) - HAIR }) return false
+        if (others.any { it.shape.gap(spot) < min(BODY_RADIUS, it.shape.gap(from)) - HAIR } || !BODY.all { fits(spot + it) }) return false
     }
     fun taken(at: Vec2) = distance(to, at) < 2 * BODY_RADIUS - HAIR
     return world.holds(to) && world.foes.none { it.hp > 0.0 && taken(it.pos) } && world.civilians.none { taken(it.pos) }

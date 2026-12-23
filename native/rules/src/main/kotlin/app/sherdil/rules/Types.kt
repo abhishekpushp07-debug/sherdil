@@ -347,12 +347,13 @@ class Cover(val id: Long, val kind: CoverKind, val shape: Shape, var hp: Double)
 
 enum class Surface { GROUND, SNOW, WOOD, GRASS }
 
-/** A patch of map with its surface and its height above sea level in metres. */
-data class Zone(val shape: Shape, val surface: Surface, val ground: Double) {
+/** A patch of map with its surface, its height above sea level in metres, and how high its ceiling is above that. */
+data class Zone(val shape: Shape, val surface: Surface, val ground: Double, val ceiling: Double? = null) {
     internal fun digest(into: Digest) = with(into) {
         shape.digest(this)
         add(surface)
         add(ground)
+        addOptional(ceiling) { add(it) }
     }
 }
 
