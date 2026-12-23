@@ -103,6 +103,7 @@ class StatesTest {
             val exit = Vec2(50.0, 20.0)
             var left = 0.0
             while (world.stateOf(man) == "Fleeing") {
+                check(world.tick < 900) { "He never gets there" }
                 left = distance(world.foe(man)!!.pos, exit)
                 world.play()
             }
