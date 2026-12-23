@@ -86,6 +86,8 @@ class ChapterRecordTest {
                 walk(x, y - 1.2)
                 repeat(100) { tick(Orders(act = true, low = true)) }
             }
+            walk(-10.4, 33.5)
+            walk(-10.4, 40.0)
             walk(-8.0, 43.0)
             walk(.0, 52.0)
             repeat(220) { tick(Orders(low = true)) }

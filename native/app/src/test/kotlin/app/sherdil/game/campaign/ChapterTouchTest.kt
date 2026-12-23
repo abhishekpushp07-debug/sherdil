@@ -109,7 +109,14 @@ class ChapterTouchTest {
                 fingers(crouch = true, act = true) { repeat(100) { tick() } }
             }
             assertEquals(2, chapter.step)
-            walk(-8.0, 43.0, crouch = true)
+            val rescued = mutableSetOf<Feature>()
+            chapter.scene { kind, _, _, _ -> if (kind in Feature.FAMILY..Feature.FAMILY_F) rescued += kind }
+            assertEquals(6, rescued.size)
+            // Follow only what the player sees, without supplying a path through a solid house.
+            repeat(4) {
+                if (chapter.goalY < 52.0) walkToGoal(crouch = true)
+            }
+            assertEquals(52.0, chapter.goalY, .01)
             walkToGoal(crouch = true)
             fingers(crouch = true) { waitFor(230, "Families did not reach the school") { chapter.step == 3 } }
             repeat(6) {

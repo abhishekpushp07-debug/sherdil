@@ -1,23 +1,58 @@
 package app.sherdil.game.campaign
 
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.between
+import app.sherdil.rules.contains
+import app.sherdil.rules.crossing
+import app.sherdil.rules.distance
 import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.sin
 
 /** The village encounter shares the campaign clock and scene without owning the Android surface. */
 internal class Gaon : Chapter {
-    private data class Place(val x: Double, val y: Double)
-
     private class Villager(var x: Double, var y: Double) {
         var health = 100.0
         var free = false
         var aboard = false
     }
 
-    private val houses = listOf(Place(-9.0, 18.0), Place(8.0, 26.0), Place(-7.0, 34.0))
-    private val spool = Place(-10.0, 5.0)
-    private val school = Place(.0, 52.0)
-    private val truck = Place(8.0, 60.0)
+    private val houses = listOf(Vec2(-9.0, 18.0), Vec2(8.0, 26.0), Vec2(-7.0, 34.0))
+    private val spool = Vec2(-10.0, 5.0)
+    private val school = Vec2(.0, 52.0)
+    private val laneCorner = Vec2(-10.4, 33.5)
+    private val laneExit = Vec2(-10.4, 40.0)
+    private val laneBend = Vec2(-8.0, 43.0)
+    private val escortGoal: Vec2 get() = when {
+        y >= 42.5 -> school
+        y >= 39.65 -> laneBend
+        x <= -10.0 -> laneExit
+        x >= -4.0 && y > 34.0 -> school
+        else -> laneCorner
+    }
+    private val truck = Vec2(8.0, 60.0)
+    private val walls = houses.map { home ->
+        Shape.Box(home.x - HOUSE_WIDTH / 2, home.y + HOUSE_OFFSET - HOUSE_DEPTH / 2, HOUSE_WIDTH, HOUSE_DEPTH)
+    }
+    private val paths = walls.map { it.expanded(WALK_CLEARANCE) }
+    private val corners = paths.flatMap { obstacle ->
+        val outside = obstacle.expanded(.12)
+        listOf(
+            Vec2(outside.x, outside.y), Vec2(outside.x + outside.w, outside.y),
+            Vec2(outside.x, outside.y + outside.h), Vec2(outside.x + outside.w, outside.y + outside.h),
+        )
+    }
+    // A fixed visibility graph gives followers a route around a house or across several yards.
+    private val cornerDistances = Array(corners.size) { a ->
+        DoubleArray(corners.size) { b ->
+            if (clearPath(corners[a], corners[b])) distance(corners[a], corners[b]) else Double.POSITIVE_INFINITY
+        }
+    }.also { distances ->
+        for (via in corners.indices) for (from in corners.indices) for (to in corners.indices) {
+            distances[from][to] = minOf(distances[from][to], distances[from][via] + distances[via][to])
+        }
+    }
     private val villagers = houses.flatMap { house ->
         listOf(Villager(house.x - .55, house.y - .7), Villager(house.x + .55, house.y - .7))
     }
@@ -53,19 +88,20 @@ internal class Gaon : Chapter {
     private val gateSide get() = if (defenseTick / WAVE_TICKS % 2 == 0) -4.0 else 4.0
     override val goalX get() = when (step) {
         0, 1 -> houses[houseIndex].x
-        2 -> school.x
+        2 -> escortGoal.x
         3 -> gateSide
         else -> truck.x
     }
     override val goalY get() = when (step) {
         0, 1 -> houses[houseIndex].y
-        2, 3 -> school.y
+        2 -> escortGoal.y
+        3 -> school.y
         else -> truck.y
     }
     override val objective get() = when (step) {
         0 -> "Cross the fair to the first house"
         1 -> if (guardCleared) "Hold to free the family" else "Get close and stop the guard"
-        2 -> "Lead all six to the school"
+        2 -> if (escortGoal == school) "Lead all six to the school" else "Take the back lane around the house"
         3 -> "Hold the marked side of the gate"
         else -> "Gather all six at the truck"
     }
@@ -91,8 +127,12 @@ internal class Gaon : Chapter {
         risk = 0f
         val speed = if (input.low) 3.6 else 5.4
         val magnitude = hypot(input.east, input.north).coerceAtLeast(1.0)
-        x = (x + input.east * speed / (30 * magnitude)).coerceIn(-17.0, 17.0)
-        y = (y + input.north * speed / (30 * magnitude)).coerceIn(.0, 64.0)
+        val slid = slide(Vec2(x, y), Vec2(
+            (x + input.east * speed / (30 * magnitude)).coerceIn(-17.0, 17.0),
+            (y + input.north * speed / (30 * magnitude)).coerceIn(.0, 64.0),
+        ))
+        x = slid.x
+        y = slid.y
 
         when (step) {
             0 -> {
@@ -147,7 +187,8 @@ internal class Gaon : Chapter {
         if (result != Result.LIVE) return
         follow(if (input.act) 5.8 else 4.5)
         val exposed = villagers.firstOrNull {
-            hypot(it.x - patrol.x, it.y - patrol.y) < if (alarm) 4.8 else 2.5
+            val at = Vec2(it.x, it.y)
+            distance(at, patrol) < (if (alarm) 4.8 else 2.5) && visible(at, patrol)
         }
         if (exposed != null) {
             risk = maxOf(risk, .75f)
@@ -200,20 +241,65 @@ internal class Gaon : Chapter {
     }
 
     private fun follow(speed: Double = 4.5) {
+        val hero = Vec2(x, y)
         for ((i, villager) in villagers.withIndex()) {
             if (!villager.free || villager.aboard) continue
-            val dx = x + (if (i % 2 == 0) -.62 else .62) - villager.x
-            val dy = y - .72 - .19 * i - villager.y
-            val gap = hypot(dx, dy)
-            if (gap < .12) continue
-            val travel = minOf(1.0, speed / (30 * gap))
-            villager.x += dx * travel
-            villager.y += dy * travel
+            // Stagger the three pairs outside the sight line instead of stacking six bodies.
+            val row = i / 2
+            val shoulder = (1.08 + .30 * row) * if (i % 2 == 0) -1 else 1
+            val formation = Vec2((x + shoulder).coerceIn(-17.9, 17.9), y - .42 - .80 * row - .16 * (i % 2))
+            var wall: Double? = null
+            for (obstacle in paths) {
+                val entry = crossing(hero, formation, obstacle) ?: continue
+                if (wall == null || entry < wall) wall = entry
+            }
+            val target = if (wall == null) formation else between(hero, formation, (wall - .035).coerceAtLeast(.0))
+            val here = Vec2(villager.x, villager.y)
+            val next = waypoint(here, target)
+            val gap = distance(here, next)
+            if (gap < .001 || next == target && gap < .12) continue
+            val advance = between(here, next, minOf(1.0, speed / (30 * gap)))
+            villager.x = advance.x
+            villager.y = advance.y
         }
     }
 
-    private fun watch(patrol: Place, low: Boolean) {
-        val observed = near(patrol, if (low) 2.7 else if (alarm) 6.3 else 5.4)
+    private fun slide(from: Vec2, to: Vec2): Vec2 {
+        val east = Vec2(to.x, from.y).takeIf { clearPath(from, it) } ?: from
+        val north = Vec2(east.x, to.y)
+        return if (clearPath(east, north)) north else east
+    }
+
+    private fun waypoint(from: Vec2, target: Vec2): Vec2 {
+        if (clearPath(from, target)) return target
+        val onward = DoubleArray(corners.size) { exit ->
+            if (clearPath(corners[exit], target)) distance(corners[exit], target) else Double.POSITIVE_INFINITY
+        }
+        var next = from
+        var shortest = Double.POSITIVE_INFINITY
+        for ((entry, corner) in corners.withIndex()) {
+            if (!clearPath(from, corner)) continue
+            val approach = distance(from, corner)
+            if (approach < .001) continue
+            for (exit in corners.indices) {
+                val travel = approach + cornerDistances[entry][exit] + onward[exit]
+                if (travel < shortest) {
+                    next = corner
+                    shortest = travel
+                }
+            }
+        }
+        return next
+    }
+
+    private fun clearPath(from: Vec2, to: Vec2) = paths.none { crossing(from, to, it) != null }
+
+    private fun visible(from: Vec2, to: Vec2) = walls.none { crossing(from, to, it) != null }
+
+    private fun Shape.Box.expanded(by: Double) = Shape.Box(x - by, y - by, w + 2 * by, h + 2 * by)
+
+    private fun watch(patrol: Vec2, low: Boolean) {
+        val observed = near(patrol, if (low) 2.7 else if (alarm) 6.3 else 5.4) && visible(Vec2(x, y), patrol)
         exposure = (exposure + if (observed) .055 else -.085).coerceIn(.0, 1.0)
         risk = exposure.toFloat()
         if (exposure > .32) cue = "A guard is watching. Crouch and move away."
@@ -230,18 +316,21 @@ internal class Gaon : Chapter {
         cue = reason
     }
 
-    private fun near(place: Place, metres: Double) = hypot(x - place.x, y - place.y) <= metres
+    private fun near(place: Vec2, metres: Double) = hypot(x - place.x, y - place.y) <= metres
     private fun atSchool(villager: Villager) = hypot(villager.x - school.x, villager.y - school.y) <= 3.4
-    private fun fairPatrol() = Place(5.3 * sin(clock / 71.0), 10.5)
-    private fun houseGuard(home: Place) = Place(home.x + 2.2 * sin(clock / 63.0), home.y + 2.55)
-    private fun lanePatrol() = Place(3.8 * sin(clock / 63.0) + 1.0, 42.0)
+    private fun fairPatrol() = Vec2(5.3 * sin(clock / 71.0), 10.5)
+    private fun houseGuard(home: Vec2): Vec2 {
+        val side = if (houseIndex == 2) -1 else 1
+        return Vec2(home.x + side * (HOUSE_WIDTH / 2 + .6), home.y + 1.9 + 1.8 * sin(clock / 63.0))
+    }
+    private fun lanePatrol() = Vec2(3.8 * sin(clock / 63.0) + 1.0, 42.0)
 
     override fun scene(out: SceneSink) {
         out.put(Feature.WALL, -4.5, 8.5)
         out.put(Feature.TREE, 10.0, 10.0)
         out.put(Feature.TREE, -13.5, 40.0)
         out.put(Feature.WALL, 6.5, 43.0)
-        for (house in houses) out.put(Feature.HOUSE, house.x, house.y + 2.8)
+        for (house in houses) out.put(Feature.HOUSE, house.x, house.y + HOUSE_OFFSET)
         out.put(Feature.SCHOOL, school.x, school.y + 3.8)
         if (!foundSpool) out.put(Feature.LOOT, spool.x, spool.y)
         if (step == 2) {
@@ -257,8 +346,10 @@ internal class Gaon : Chapter {
             out.put(Feature.GUARD, patrol.x, patrol.y)
             out.put(Feature.DANGER, patrol.x, patrol.y, 2.7 + 2.7 * risk)
         }
-        for (villager in villagers) if (villager.free && !villager.aboard) {
-            out.put(Feature.FAMILY, villager.x, villager.y)
+        for (index in villagers.indices) {
+            val villager = villagers[index]
+            if (!villager.free || villager.aboard) continue
+            out.put(Feature.entries[Feature.FAMILY.ordinal + index], villager.x, villager.y)
         }
         if (step == 3) {
             val approach = 9.5 - 5.8 * (defenseTick % WAVE_TICKS).toDouble() / WAVE_TICKS
@@ -270,6 +361,11 @@ internal class Gaon : Chapter {
     }
 
     private companion object {
+        // Matches the house body in RouteProps. Door actions happen from the front step.
+        const val HOUSE_WIDTH = 5.3
+        const val HOUSE_DEPTH = 4.8
+        const val HOUSE_OFFSET = 2.8
+        const val WALK_CLEARANCE = .22
         const val WAVE_TICKS = 450
         const val WARNING_TICKS = 180
         const val DEFENSE_TICKS = 90 * 30
