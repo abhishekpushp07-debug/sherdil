@@ -39,7 +39,7 @@ private const val PASS = 0.12
 private const val CLEAR = 0.045
 
 /** How hard a leg can drive a boot, in metres and in radians for each tick and tick. */
-private const val DRIVE = 0.48
+private const val DRIVE = 0.52
 private const val TWIST_DRIVE = 0.50
 private const val ROLL_DRIVE = 0.50
 
@@ -228,8 +228,8 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
         val longest = if (course.goal.stand > 1) LONGEST_SWING else (1 - leg.swing) * LONGEST_SWING
         while (ticks < longest && !carries(at, goal.at, ticks - flown)) {
             ticks += 0.5
-            // He walks on meanwhile, and the goal with him.
-            if (course.goal.stand > 1) goal = goalAfter(ticks)
+            // He goes on meanwhile, and the goal with him.
+            goal = goalAfter(ticks)
             at = within(foot, goal.at, ticks)
         }
         fun near(from: Double, speed: Double, to: Double, drive: Double): Double {
@@ -290,7 +290,7 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
         fun Vec2.atMost(most: Double) = if (length > most) this * (most / length) else this
         val coast = foot.speed * (ticks * 2 / 3)
         val way = coast + (goal - foot.at - coast).atMost(DRIVE * ticks * ticks / 6)
-        val fastest = ((if (course.goal.stand > 1) 3.2 else 2.4) * course.moved.length / DT).coerceIn(7.0, 13.0) * DT
+        val fastest = ((if (course.goal.stand > 1) 3.2 else 2.75) * course.moved.length / DT).coerceIn(7.0, 14 - 1.2 * min(1.0, abs(course.toTurn))) * DT
         return foot.at + way.atMost(fastest * ticks / 1.5)
     }
 
