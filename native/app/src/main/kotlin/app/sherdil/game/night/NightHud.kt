@@ -63,6 +63,18 @@ internal fun fieldObjective(view: NightView, floor: Floor, rise: Double, device:
     return FieldObjective(title, supply?.pos ?: view.target, supply?.raised ?: 0.0)
 }
 
+internal enum class Control { MOVE, LOOK, SPRINT, STANCE, RELOAD, FIRE, USE, COVER, SWAP, RETRY, WARNING }
+
+/** A marker on a free side can still become a normal drag. A second pointer may only tap it. */
+internal fun pressControl(area: Control, busy: Boolean, warning: Long?): Control? = when {
+    !busy -> area
+    warning != null && (area == Control.MOVE || area == Control.LOOK) -> Control.WARNING
+    else -> null
+}
+
+internal fun Control.releasesOn(area: Control?): Boolean =
+    this == area || this == Control.WARNING && (area == Control.MOVE || area == Control.LOOK)
+
 /** One overlay and one hit map. Positions below use a 720-unit short side in either orientation. */
 internal class NightHud(
     context: Context,
@@ -70,7 +82,6 @@ internal class NightHud(
     val camera: ChaseCamera,
     private val wake: () -> Unit,
 ) : View(context) {
-    private enum class Control { MOVE, LOOK, SPRINT, STANCE, RELOAD, FIRE, USE, COVER, SWAP, RETRY }
     private class Touch(val control: Control, val x: Float, val y: Float, val warning: Long?) {
         var lastX = x
         var lastY = y
@@ -328,13 +339,15 @@ internal class NightHud(
             val point = project(foe)
             val x = point.x / scale
             val y = point.y / scale
-            if (seen && point.depth > 0 && x in 24f..w - 24f && y in 94f..h - 84f) {
+            val onScreen = seen && point.depth > 0 && x in 24f..w - 24f && y in 94f..h - 84f
+            val mark = threatMark(onScreen, warns) { camera.figureHeight(foe, scale) }
+            if (onScreen) {
                 val selected = man.aim.target == foe.id
                 val color = if (selected) gold else danger
                 c.drawLine(x - 10f, y - 31f, x, y - 24f, ink(color, 4f))
                 c.drawLine(x + 10f, y - 31f, x, y - 24f, ink(color, 4f))
-                if (warns || selected) c.drawCircle(x, y, 19f, ink(color, 2.5f))
-            } else if (warns) {
+                if (mark == ThreatMark.RING || selected) c.drawCircle(x, y, 19f, ink(color, 2.5f))
+            } else if (mark == ThreatMark.EDGE) {
                 edges.offer(foe, man.pos)
             }
         }
@@ -502,10 +515,10 @@ internal class NightHud(
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val x = event.getX(index) / scale
                 val y = event.getY(index) / scale
-                val control = controlAt(x, y) ?: return true
-                if (active(control) != null) return true
+                val area = controlAt(x, y) ?: return true
                 // A warning can move to a different lane, or into the world, before release.
-                val warning = if (control == Control.MOVE || control == Control.LOOK) edges.idAt(x, y) else null
+                val warning = if (area == Control.MOVE || area == Control.LOOK) edges.idAt(x, y) else null
+                val control = pressControl(area, active(area) != null, warning) ?: return true
                 touches.put(event.getPointerId(index), Touch(control, x, y, warning))
                 if (control == Control.USE) session.use(true)
                 if (control == Control.COVER) session.cover(true)
@@ -546,7 +559,7 @@ internal class NightHud(
                 }
                 if (touch.control == Control.USE) session.use(false)
                 if (touch.control == Control.COVER) session.cover(false)
-                if (touch.control == controlAt(x, y)) when (touch.control) {
+                if (touch.control.releasesOn(controlAt(x, y))) when (touch.control) {
                     Control.SPRINT -> session.toggleSprint()
                     Control.STANCE -> session.toggleCrouch()
                     Control.RELOAD -> session.reload()
@@ -557,7 +570,7 @@ internal class NightHud(
                         session.retry()
                         wake()
                     }
-                    Control.MOVE, Control.LOOK -> if (!touch.dragged && hypot(x - touch.x, y - touch.y) <= 12f) {
+                    Control.MOVE, Control.LOOK, Control.WARNING -> if (!touch.dragged && hypot(x - touch.x, y - touch.y) <= 12f) {
                         if (touch.warning != null) session.faceWarning(touch.warning, camera)
                         else select(x, y)
                     }
