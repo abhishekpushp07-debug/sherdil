@@ -5,6 +5,7 @@ import app.sherdil.ai.minds.Acted
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Walk
+import app.sherdil.ai.minds.cancelTell
 import app.sherdil.ai.minds.face
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.minds.startTell
@@ -59,12 +60,10 @@ internal enum class Step { RUN, DOWN, LOOK, TELL, FIRE }
 /** Where one man stands in his fight. */
 internal data class Plan(
     val step: Step,
-    /** The cover he uses now, or null when he fights in the open. A new order counts only once he is down. */
+    /** The cover he uses now, or null when he fights in the open until he finds some. A new order counts only once he is down. */
     val spot: Spot? = null,
     /** What is left of a wait. */
     val ticks: Int = 0,
-    /** It is not his turn to choose cover yet, so he fights from where he stands until then. */
-    val waits: Boolean = false,
     /** The rounds of this burst that are gone. */
     val fired: Int = 0,
     /** This burst goes to the last place he knew, unless he sees the soldier in time. */
@@ -80,7 +79,6 @@ internal data class Plan(
         add(step)
         addOptional(spot) { it.digest(this) }
         add(ticks)
-        add(waits)
         add(fired)
         add(blind)
         add(sprayed)
@@ -107,17 +105,25 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     foe.velocity = Vec2(0.0, 0.0)
     val fighter = fighting[foe]
     if (fighter.busy) {
-        pause(world, fighting, foe)
+        pause(world, fighting, foe, threat)
         return
     }
     val old = fighter.plan
-    val again = old == null || old.step !in UP && (old.spot != fighter.spot || old.waits && fighting.canChoose)
+    // An order that is no good changes nothing for him.
+    if (old != null && fighter.spot != old.spot && fighter.spot?.let { isGood(world, foe, threat, it) } != true) fighter.spot = old.spot
+    val again = when {
+        old == null -> true
+        // A burst in the air is finished and a warning is not.
+        old.spot != null && !protects(world, threat, old.spot) -> old.step != Step.FIRE
+        old.spot != fighter.spot -> old.step !in UP
+        else -> old.spot == null && old.step != Step.TELL && old.step != Step.FIRE && fighting.mayChoose(world, foe, threat)
+    }
     val gun = fighting.gunOf(world, foe)
     val plan = (if (again) begin(world, fighting, foe, threat) else checkNotNull(old)).look(world, foe, fighter, gun)
     if (plan.step != Step.FIRE) trigger(gun, held = false)
     if (plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
     fighter.plan = when (plan.step) {
-        Step.RUN -> run(world, foe, fighter, plan)
+        Step.RUN -> run(world, foe, fighter, plan, threat)
         Step.DOWN -> hide(world, fighting, foe, plan, gun, threat)
         Step.LOOK -> look(world, foe, fighter, plan, gun, threat)
         Step.TELL -> if (world.events.any { it == Acted(foe.id, Act.SHOT) }) fire(world, foe, fighter, plan.copy(step = Step.FIRE), gun, threat) else plan
@@ -150,9 +156,14 @@ private fun reaction(world: World, foe: Foe) = seconds(tuned(foe.kind, world.opt
 private val UP = setOf(Step.LOOK, Step.TELL, Step.FIRE)
 
 /** He stands with his hands full. Whatever he had begun above his cover is over, and a run waits. */
-private fun pause(world: World, fighting: Fighting, foe: Foe) {
+private fun pause(world: World, fighting: Fighting, foe: Foe, threat: Vec2) {
     val fighter = fighting[foe]
     fighter.busy = false
+    if (fighter.plan?.spot?.let { protects(world, threat, it) } == false) {
+        fighter.spot = null
+        fighter.blind = false
+        fighter.plan = fighter.plan?.copy(spot = null)
+    }
     fighter.plan = fighter.plan?.let { if (it.step in UP) it.copy(step = Step.DOWN, ticks = seconds(LEAST_DOWN), fired = 0, blind = false) else it }
     trigger(fighting.gunOf(world, foe), held = false)
     foe.stance = Stance.STAND
@@ -160,28 +171,31 @@ private fun pause(world: World, fighting: Fighting, foe: Foe) {
     foe.aiming = false
 }
 
-/** He goes where he was sent, or else to the best cover he finds himself. */
+/** He goes where he was sent, or else to the best cover he finds himself. If there is none he fights on where he is. */
 private fun begin(world: World, fighting: Fighting, foe: Foe, threat: Vec2): Plan {
     val fighter = fighting[foe]
+    val old = fighter.plan
     val ordered = fighter.spot?.takeIf { isGood(world, foe, threat, it) }
-    val waits = ordered == null && !fighting.canChoose
-    val spot = ordered ?: if (waits) null else fighting.choose(world, foe, threat)
+    val spot = ordered ?: if (fighting.mayChoose(world, foe, threat)) fighting.choose(world, foe, threat) else null
     fighter.spot = spot
+    if (spot == null && old != null && old.spot == null) return old
+    if (old?.step == Step.TELL) cancelTell(world, foe)
+    if (old?.spot != null && ordered == null) fighter.blind = false
     foe.aiming = false
-    val ready = fighter.plan?.ready ?: (world.tick + reaction(world, foe))
     return Plan(
-        if (spot != null) Step.RUN else Step.DOWN, spot, waits = waits, ready = ready,
-        sprayed = fighter.plan?.sprayed ?: 0, unseen = fighter.plan?.unseen ?: 0,
+        if (spot != null) Step.RUN else Step.DOWN, spot, ready = old?.ready ?: (world.tick + reaction(world, foe)),
+        sprayed = old?.sprayed ?: 0, unseen = old?.unseen ?: 0,
     )
 }
 
-private fun run(world: World, foe: Foe, fighter: Fighter, plan: Plan): Plan {
+private fun run(world: World, foe: Foe, fighter: Fighter, plan: Plan, threat: Vec2): Plan {
     val spot = plan.spot ?: return duck(world, foe, fighter, plan)
     return when (followPath(world, foe, spot.at, foe.kind.speed)) {
         Walk.WALKING -> plan
         Walk.ARRIVED -> duck(world, foe, fighter, plan)
         Walk.STUCK -> {
             fighter.spot = null
+            fighter.tried = Tried(world.tick, threat)
             duck(world, foe, fighter, plan.copy(spot = null))
         }
     }
@@ -204,7 +218,7 @@ private fun hide(world: World, fighting: Fighting, foe: Foe, plan: Plan, gun: Gu
         // Something stands in his way, so he looks for another place and stays low here until then.
         if (distance(foe.pos, plan.spot.at) > THERE_METRES) {
             fighting[foe].spot = null
-            return plan.copy(spot = null, waits = true)
+            return plan.copy(spot = null)
         }
     }
     val loaded = gun.rounds > 0 || fighting.reload(world, foe, gun)

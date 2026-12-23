@@ -12,13 +12,15 @@ import app.sherdil.rules.Part
 import app.sherdil.rules.Posture
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
 
 /** What one foe does in the fight. */
 class Fighter {
-    /** The cover he has claimed. A squad may write it to send him there. If the place is no good he chooses for himself. */
+    /** The cover he has claimed. A squad may write it to send him there. A place that is no good changes nothing. */
     var spot: Spot? = null
 
     /** While true he stays where he is and covers the others, down for as short a time as he can. */
@@ -38,6 +40,9 @@ class Fighter {
     internal var route = Route()
     internal var plan: Plan? = null
 
+    /** His last search for cover, if he found none. */
+    internal var tried: Tried? = null
+
     internal fun copy() = Fighter().also {
         it.spot = spot
         it.holds = holds
@@ -45,6 +50,7 @@ class Fighter {
         it.avoid = avoid
         it.route = route.copy()
         it.plan = plan
+        it.tried = tried
         it.blind = blind
     }
 
@@ -56,6 +62,15 @@ class Fighter {
         route.digest(this)
         addOptional(plan) { it.digest(this) }
         add(blind)
+        addOptional(tried) { it.digest(this) }
+    }
+}
+
+/** When he looked for cover in vain, and from whom he wanted to hide. */
+internal data class Tried(val tick: Long, val threat: Vec2) {
+    fun digest(into: Digest) = with(into) {
+        add(tick)
+        add(threat)
     }
 }
 
@@ -134,6 +149,10 @@ private const val NODES_PER_TICK = 1500
 /** A choice of cover also looks at every place near him, which takes about as long as this many nodes. */
 private const val LOOKING_ROUND = 200
 
+/** A man who found no cover looks again after so many ticks, or when the threat is so many metres from where it was. */
+private const val LOOK_AGAIN_TICKS = 2 * TICKS_PER_SECOND
+private const val LOOK_AGAIN_METRES = 1.0
+
 /** Naming the areas of a grid again takes as long as one node for this many cells. */
 private const val CELLS_PER_NODE = 35
 
@@ -145,6 +164,9 @@ private const val PART = "n023"
 /** The fighting state of every foe. */
 class Fighting private constructor() : Part {
     private var grid: Grid? = null
+
+    /** When the cover last changed. */
+    private var changed = 0L
     private val fighters = sortedMapOf<Long, Fighter>()
 
     /** Everyone who has fought has a gun of his own, and it stays as he left it. */
@@ -190,6 +212,7 @@ class Fighting private constructor() : Part {
         if (fighter.plan == null) return
         fighter.plan = null
         fighter.spot = null
+        fighter.tried = null
         fighter.blind = false
         forget(foe)
         foe.posture = Posture.OPEN
@@ -206,6 +229,7 @@ class Fighting private constructor() : Part {
         val old = grid
         if (old?.matches(world) == true) return
         grid = old?.changed(world.cover)?.also { if (it.renamed) owed += it.cells / CELLS_PER_NODE } ?: Grid(world.size, world.cover)
+        changed = world.tick
         val blocked = old?.lacks(world) == true
         for (fighter in fighters.values) if (blocked || fighter.route.stuck) {
             fighter.route.goal = null
@@ -219,12 +243,15 @@ class Fighting private constructor() : Part {
         seeking = false
     }
 
-    /** Whether the tick has room for one more choice of cover. If not, he waits for his turn. */
-    internal val canChoose get() = owed + LOOKING_ROUND + FLOOD_NODES <= NODES_PER_TICK
+    /** Whether the tick has room for one more choice of cover, and he has a reason to look. If not, he waits. */
+    internal fun mayChoose(world: World, foe: Foe, threat: Vec2) = owed + LOOKING_ROUND + FLOOD_NODES <= NODES_PER_TICK &&
+        this[foe].tried.let { it == null || world.tick - it.tick >= LOOK_AGAIN_TICKS || changed > it.tick || distance(threat, it.threat) >= LOOK_AGAIN_METRES }
 
     internal fun choose(world: World, foe: Foe, threat: Vec2): Spot? {
         owed += LOOKING_ROUND
-        return bestSpot(world, foe, threat) { owed += it }
+        val spot = bestSpot(world, foe, threat) { owed += it }
+        this[foe].tried = if (spot == null) Tried(world.tick, threat) else null
+        return spot
     }
 
     /** Puts a foe in the queue for a path, hidden from the threat if there is one. A goal in plain reach needs no search. */
@@ -312,6 +339,7 @@ class Fighting private constructor() : Part {
     override fun copy() = Fighting().also {
         it.grid = grid
         it.owed = owed
+        it.changed = changed
         for ((id, fighter) in fighters) it.fighters[id] = fighter.copy()
         for ((id, gun) in guns) it.guns[id] = gun.copy()
         it.reloads.putAll(reloads)
@@ -338,6 +366,7 @@ class Fighting private constructor() : Part {
         }
         addAll(requests) { it.digest(this) }
         add(owed)
+        add(changed)
     }
 
     companion object {

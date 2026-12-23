@@ -66,6 +66,9 @@ internal fun isGood(world: World, foe: Foe, threat: Vec2, spot: Spot) = claimed(
     isUsable(world, threat, spot) && hides(world, spot.at, threat) &&
     gridOf(world).run { clear(spot.at, spot.peek) && joins(foe.pos, spot.at) }
 
+/** Whether his cover still stands and hides him, crouched, from the place where he believes the threat to be. */
+internal fun protects(world: World, threat: Vec2, spot: Spot) = world.cover.any { it.id == spot.cover } && hides(world, spot.at, threat)
+
 /** Free places near a foe where cover stands between him and the threat, at most two for each piece, in the order of the ids. */
 fun coverSpots(world: World, foe: Foe, threat: Vec2): List<Spot> {
     val grid = gridOf(world)
