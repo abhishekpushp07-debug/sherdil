@@ -458,15 +458,18 @@ fragment {
                     float eave = smoothstep(6.13,6.81,pos.y + stain*.31);
                     col = (col + .29*lime + stain*.32) * (1.02 + .10*key - .34*eave);
                 } else if (finish < .55) {
-                    // Damp jute around the gathered ends. Wind holds snow on upper folds.
+                    // NightPosts darkens each gathered end. Let damp jute show
+                    // through the snow at those folds and along the worn edges.
                     highp vec2 cloth = wall + vec2(.23,.51) * pos.z;
-                    float threads = variation(cloth * vec2(1.92,3.47));
-                    float soil = variation(cloth * vec2(.57,.89));
+                    vec2 weave = texture(materialParams_grain,cloth * vec2(1.48,3.90)).rg - .5;
+                    float soil = variation(pos.xz*vec2(.21,.78) + pos.y*.15);
                     float ripple = texture(materialParams_scree,cloth * .84,-.42).g - .32;
-                    float course = smoothstep(4.01,4.48,pos.y);
-                    col *= (.63 + .38*course + .14*key) * (.89 + .62*soil + .77*threads + .81*ripple);
-                    float frost = smoothstep(4.91,4.998,pos.y + .15*soil + .11*threads + .17*ripple);
-                    col = mix(col, vec3(.82,.88,.94) + ripple * .48, frost * .91);
+                    float course = smoothstep(4.01,4.56,pos.y);
+                    float bulge = clamp(2.80*col.r - 1.12,.0,1.);
+                    col *= (.62 + .34*course + .15*key) * (.78 + .27*bulge + .64*soil + .67*weave.r + .71*ripple);
+                    highp float bed = pos.y - 4.999 + .082*bulge + .215*soil + .078*weave.g + .16*ripple;
+                    float frost = smoothstep(.024,.084,bed);
+                    col = mix(col,vec3(.82,.88,.94) + .41*ripple + .26*weave.r, frost*(.77 + .17*bulge));
                 } else if (finish < .65) {
                     float weather = variation(pos.xz * vec2(2.2,.24));
                     float patina = variation(pos.xz * .31);
