@@ -22,6 +22,7 @@ import app.sherdil.rules.Weather
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.stepRadius
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals

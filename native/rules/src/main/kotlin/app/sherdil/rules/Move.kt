@@ -88,7 +88,7 @@ internal fun moveSoldier(world: World) {
     // Changing from long steps to short ones may leave more than one stride, but a foot falls only once.
     soldier.stride %= stride
     val surface = world.terrain.surface(soldier.pos)
-    world.events += Event.Step(soldier.id, soldier.pos, surface, Steps.noise(soldier.stance, soldier.gait) * surface.loudness)
+    world.events += Event.Step(soldier.id, soldier.pos, surface, stepRadius(soldier.stance, soldier.gait, surface))
 }
 
 internal fun faceStick(world: World) {
