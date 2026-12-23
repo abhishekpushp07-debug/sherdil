@@ -507,6 +507,12 @@ class Fighting internal constructor() : Part {
     }
 }
 
+/**
+ * Builds the walking grid while a scene loads, so that its first tick is as short as the others. The world has this part from
+ * then on, so a replay must call it at the same place. After the first tick the world is the same with it or without it.
+ */
+fun prepareFight(world: World) = Fighting.attach(world).refresh(world)
+
 /** What this foe does in the fight, for a squad that tells him where to go. A picture or a log looks through [Fighting.of]. */
 fun fighterOf(world: World, foe: Foe): Fighter = Fighting.attach(world)[foe]
 
