@@ -1,5 +1,6 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.ai.fight.Fighting
 import app.sherdil.ai.fight.FightingCodec
 import app.sherdil.ai.minds.MindsCodec
 import app.sherdil.ai.n026.MoraleCodec
@@ -63,10 +64,10 @@ fun savedAndOpened(scenario: Scenario, world: World, codecs: List<PartCodec<*>> 
     }
 }
 
-/**
- * N023 begins a search for a way again after loading. It saves the pieces of cover in its grid, but keeps them in another field
- * until the first tick, so savedAndOpened compares them by their bytes.
- */
-private val REBUILT = setOf("Fighting.grid", "Fighting.loaded", "Fighting.seeker", "Fighting.seeking")
+/** Somebody's search for a way has begun, and it will go on in the next tick. */
+fun searching(world: World): Boolean = Fighting::class.java.getDeclaredField("seeking").apply { isAccessible = true }.getBoolean(Fighting.of(world))
+
+/** N023 does not save what is left in its searcher from a search that has ended. One that is going on is compared by its bytes. */
+private val REBUILT = setOf("Fighting.seeker")
 
 fun assertSamePlay(expected: World, actual: World) = assertSameWorld(expected, actual, REBUILT)

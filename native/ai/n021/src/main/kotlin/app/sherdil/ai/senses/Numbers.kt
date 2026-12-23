@@ -42,7 +42,7 @@ object Hearing {
     const val HIDES = 3.0
 
     /** Metres above the ground: feet, and the ears of a man on his feet. */
-    const val NOISE_HEIGHT = 0.3
+    const val STEP_HEIGHT = 0.3
     const val EAR_HEIGHT = 1.6
 
     /** Through a wall he can tell only which square of the map a noise came from. Its sides are this many metres. */

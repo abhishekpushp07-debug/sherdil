@@ -1,5 +1,8 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.fight.findPath
+import app.sherdil.ai.fight.gridOf
+import app.sherdil.ai.fight.withFighting
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.CoverKind
@@ -292,7 +295,7 @@ class Chowki7Test {
             val (from, to) = (guard.routine as Routine.Patrol).points
             assertEquals(from, guard.pos)
             assertTrue(distance(from, to) >= 8.0)
-            assertTrue(distance(between(from, to, 0.5), ARMOURY) < 20.0, "Guard ${guard.id} is not at the armoury")
+            assertTrue(listOf(ARMOURY, STAIR_FOOT).any { distance(between(from, to, 0.5), it) < 12.0 }, "Guard ${guard.id} is not in the yard")
             for (step in 0..100) {
                 val at = between(from, to, step / 100.0)
                 assertTrue(map.cover.all { metresTo(it.shape, at) >= BODY_RADIUS }, "Guard ${guard.id} walks into cover at $at")
@@ -347,6 +350,33 @@ class Chowki7Test {
             if (way.length > 0.1) foe.pos = slide(world, foe.pos, way * (3.0 * DT / way.length)).end
         }
     }.withMission()
+
+    @Test
+    fun `Chowki7 · one guard walks between the yard and the lamp before the hut, and the other stays at the armoury`() {
+        val attempt = Attempt(chowki7(), Rules.BASE.withFighting(), seed = 5)
+        attempt.world.soldier.pos = Vec2(20.0, 20.0)
+        val nearest = mutableMapOf<Vec2, Double>()
+        repeat(ticks(60)) {
+            attempt.step(Input(holdFire = true))
+            for (end in listOf(Vec2(70.0, 97.0), Vec2(84.0, 90.5))) {
+                nearest.merge(end, distance(end, attempt.world.foe(102)!!.pos), ::minOf)
+            }
+            assertTrue(distance(ARMOURY, attempt.world.foe(101)!!.pos) < 12.0)
+        }
+        for ((end, metres) in nearest) assertTrue(metres < 0.5, "He comes no nearer to $end than $metres m")
+    }
+
+    @Test
+    fun `Chowki7 · walls on the slope hide the second group until it is near the trench`() {
+        val group = Night.of(world).defend.probes[1]
+        val corners = listOf(group.men[0].pos) + assertNotNull(findPath(gridOf(world), group.men[0].pos, group.goal)).points
+        val way = corners.zipWithNext().flatMap { (from, to) -> (0..<100).map { between(from, to, it / 100.0) } }
+        for ((name, place, metres) in listOf(Triple("the middle", Vec2(84.0, 114.3), 40.0), Triple("the east end", Vec2(94.5, 114.3), 30.0))) {
+            val seen = way.filter { distance(it, place) < 60.0 && lineOfSight(world, place, Stance.STAND.row.eyes, it, Stance.STAND.row.eyes) }
+            assertTrue(seen.isNotEmpty())
+            assertTrue(seen.all { distance(it, place) < metres }, "From $name he sees them ${seen.maxOf { distance(it, place) }} m away")
+        }
+    }
 
     @Test
     fun `Chowki7 · in the dark the west group hides behind the ridge until it comes`() {

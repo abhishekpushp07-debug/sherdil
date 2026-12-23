@@ -1,0 +1,65 @@
+package app.sherdil.checkpoint
+
+import app.sherdil.firstnight.FirstNight
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import app.sherdil.save.Place
+import java.io.File
+import java.util.concurrent.atomic.*
+import kotlin.concurrent.thread
+import kotlin.test.*
+import org.junit.jupiter.api.io.TempDir
+
+/** Real saves of the first night: stopped, damaged, and opened while another is written. */
+class NightFaultTest {
+    @TempDir lateinit var folder: File
+    private val place = Place(FirstNight.mission.scenario)
+    private val records = Records(1, { place }, FirstNight.codecs + (setOf("n039", "n027") - FirstNight.codecs.map { it.name }.toSet()).map(::StandInCodec))
+    private val rules = FirstNight.rules.night()
+    private val worlds = FirstNight.mission.start(3).let { w -> List(4) { repeat(400) { rules.step(w, Input(mx = 0.5, my = 0.5, holdFire = true)) }; w.soldier.hp = 100.0; w.copy().also { rules.step(it, Input()) } } }
+    private fun save(i: Int, attempt: Long = 1) = records.capture(worlds[i], attempt, i) as Capture
+    private val prints = worlds.map { it.fingerprint() }
+    private fun Found.no() = (this as? Found.Game)?.let { prints.indexOf(it.world.fingerprint()) } ?: -1
+
+    @Test fun stopped() {
+        val seen = sortedMapOf<String, Int>()
+        for (other in listOf(1L, 2L)) for (had in 1..3) {
+            val start = MemoryFiles().also { f -> repeat(had) { assertEquals(Saved.Done, CheckpointStore(f, records).save(save(it))) } }
+            val total = FaultyFiles(MemoryFiles(start.content.toSortedMap()), Int.MAX_VALUE, Fault.FAILS).also { CheckpointStore(it, records).save(save(3, other)) }.steps
+            for (fault in Fault.entries) for (at in (0 until total step 997) + (0..40) + (total - 40 until total)) {
+                val disk = MemoryFiles(start.content.toSortedMap())
+                val said = CheckpointStore(FaultyFiles(disk, at, fault), records).save(save(3, other))
+                val now = CheckpointStore(disk, records).open()
+                assertTrue(now.no() == 3 || now.no() == had - 1 && said != Saved.Done, "$fault at $at of $total: $said then ${now.no()}")
+                assertEquals(Saved.Done, CheckpointStore(disk, records).save(save(3, other)))
+                assertEquals(3, CheckpointStore(disk, records).open().no())
+                seen.merge("$fault ${said::class.simpleName}, opens ${if (now.no() == 3) "the new one" else "the old one"}", 1, Int::plus)
+            }
+        }
+        println("OK stopped $seen")
+    }
+
+    @Test fun damaged() {
+        val good = MemoryFiles().also { f -> repeat(2) { CheckpointStore(f, records).save(save(it)) } }
+        val whole = good.content.getValue("checkpoint.save"); var n = 0
+        fun check(bytes: ByteArray, what: String) {
+            val disk = MemoryFiles((good.content + ("checkpoint.save" to bytes)).toSortedMap())
+            assertEquals(0, CheckpointStore(disk, records).open().no(), what)
+            assertEquals(Saved.Done, CheckpointStore(disk, records).save(save(2)), what)
+            assertEquals(2, CheckpointStore(disk, records).open().no()); n++
+        }
+        for (at in whole.indices step 101) { check(whole.copyOf().also { it[at] = (it[at].toInt() xor 0x10).toByte() }, "bit at $at"); check(whole.copyOf(at), "cut at $at") }
+        println("OK damaged: $n spoiled files of ${whole.size} bytes, the save before opened each time")
+    }
+
+    /** The README forbids this. What happens to a host that forgets to close the worker? */
+    @Test fun openedDuringASave() {
+        val real = DiskFiles(File(folder, "s")) { }
+        val store = CheckpointStore(real, records); store.save(save(0))
+        val stop = AtomicBoolean(); val current = AtomicInteger(0); val answers = java.util.TreeMap<String, Int>()
+        val writer = thread { var i = 1; while (!stop.get()) { val said = store.save(save(i % 4, attempt = 1)); if (said != Saved.Done) println("OK save said $said"); i++ } }
+        repeat(3000) { answers.merge(when (val f = store.open()) { is Found.Game -> "Game from ${f.from}"; is Found.CouldNotRead -> "CouldNotRead"; else -> "$f" }, 1, Int::plus) }
+        stop.set(true); writer.join()
+        println("OK opened during a save: $answers")
+    }
+}

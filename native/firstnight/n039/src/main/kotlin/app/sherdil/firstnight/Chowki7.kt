@@ -1,5 +1,7 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.squads.PlannedSquad
+import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Routine
@@ -79,8 +81,9 @@ private val COVER = WALLS + listOf(
     // The way up from the south-east.
     ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(153.0, 170.0, 1.2, 15.0), 216),
     ScenarioCover(CoverKind.TREE, Shape.Circle(141.0, 157.0, 0.6), 217),
-    ScenarioCover(CoverKind.LOG_PILE, Shape.Box(131.5, 143.0, 3.5, 1.2), 218),
-    ScenarioCover(CoverKind.BOULDER, Shape.Circle(120.0, 131.0, 1.3), 219),
+    ScenarioCover(CoverKind.LOG_PILE, Shape.Box(127.5, 138.0, 3.5, 1.2), 218),
+    // It hides them until they are near the trench.
+    ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(115.0, 122.0, 1.2, 16.0), 219),
     ScenarioCover(CoverKind.ROCK, Shape.Box(102.0, 105.0, 2.0, 1.4), 220),
     // The way in from the west.
     ScenarioCover(CoverKind.BOULDER, Shape.Circle(19.0, 110.0, 1.3), 221),
@@ -147,10 +150,10 @@ private fun men(first: Long, kinds: List<FoeKind>, at: (Int) -> Vec2) =
 
 private fun guard(id: Long, vararg beat: Vec2) = ScenarioFoe(id, FoeKind.PEHREDAR, beat[0], Routine.Patrol(beat.toList()))
 
-/** One walks past the armoury door, the other between the snowbank and the hut. */
+/** One walks past the armoury door, the other from the yard to the lamp before the hut. */
 private val GUARDS = listOf(
     guard(101, Vec2(61.0, 89.0), Vec2(61.0, 98.0)),
-    guard(102, Vec2(74.0, 98.0), Vec2(67.0, 90.0)),
+    guard(102, Vec2(70.0, 97.0), Vec2(84.0, 90.5)),
 )
 
 private val SOUTH = Probe(
@@ -183,6 +186,8 @@ fun chowki7() = Mission(
         zones = ZONES,
         weather = Weather.NIGHT,
         lamps = listOf(Vec2(60.0, 93.0), Vec2(84.0, 91.5)),
+        // The guards help each other. Nobody calls for more men, because the night sends everyone it has.
+        setups = listOf(SquadPlan(listOf(PlannedSquad(1, GUARDS.map { it.id })))),
     ),
     listOf(
         Step.Reach("chowki7_reach", ARMOURY),
