@@ -28,11 +28,8 @@ private val props by lazy {
             Feature.LOOT -> PropMesh().apply { loot() }.batch()
             Feature.NEST -> PropMesh().apply { nest() }.batch()
             Feature.FAMILY, Feature.FAMILY_B, Feature.FAMILY_C, Feature.FAMILY_D,
-            Feature.FAMILY_E, Feature.FAMILY_F -> {
-                val wear = villagers[index - Feature.FAMILY.ordinal]
-                PropMesh(yaw = wear.turn).apply { family(wear) }.batch()
-            }
-            Feature.MULE -> PropMesh().apply { mule() }.batch()
+            Feature.FAMILY_E, Feature.FAMILY_F -> villagerMesh(index - Feature.FAMILY.ordinal, null)
+            Feature.MULE -> muleMesh(null)
             Feature.GUN, Feature.FIRING_GUN -> PropMesh(yaw = FORD_BEARING).apply {
                 shadow(.82, .93)
                 mount(0.0, 0.0, 0.0)
@@ -45,7 +42,7 @@ private val props by lazy {
 
 internal fun routeProp(kind: Feature): Batch? = props[kind.ordinal]
 
-private data class Point(val x: Double, val y: Double, val z: Double) {
+internal data class Point(val x: Double, val y: Double, val z: Double) {
     operator fun plus(other: Point) = Point(x + other.x, y + other.y, z + other.z)
     operator fun minus(other: Point) = Point(x - other.x, y - other.y, z - other.z)
     operator fun times(factor: Double) = Point(x * factor, y * factor, z * factor)
@@ -53,24 +50,24 @@ private data class Point(val x: Double, val y: Double, val z: Double) {
     fun unit() = this * (1 / sqrt(x * x + y * y + z * z))
 }
 
-private data class Ink(val rgb: Int, val tag: Int = 10) {
+internal data class Ink(val rgb: Int, val tag: Int = 10) {
     fun shade(factor: Double): Ink {
         fun channel(shift: Int) = (((rgb shr shift and 255) * factor).toInt().coerceIn(0, 255)) shl shift
         return Ink(channel(16) or channel(8) or channel(0), tag)
     }
 }
 
-private val cedar = Ink(0x654836, 40)
+internal val cedar = Ink(0x654836, 40)
 private val bark = Ink(0x56473d, 40)
 private val masonry = Ink(0x847c70, 60)
 private val roof = Ink(0x556269)
 private val iron = Ink(0x3b4141)
-private val rubber = Ink(0x282a29)
+internal val rubber = Ink(0x282a29)
 private val shadowInk = Ink(0x3d443d)
 private val cliff = Ink(0x807c73, 80)
 private val pine = Ink(0x486049, 100)
 
-private class PropMesh(yaw: Double = .0) {
+internal class PropMesh(yaw: Double = .0) {
     private val c = cos(yaw)
     private val s = sin(yaw)
     private val points = ByteBuffer.allocate(15_000 * 20).order(ByteOrder.nativeOrder())
@@ -513,160 +510,4 @@ private fun PropMesh.muzzle() {
         shaft(tip, Point(.19 * cos(a), 1.06 + .19 * sin(a), -1.31), .054, .0, Ink(0xffac43), 4)
     }
     shaft(Point(.0, 1.09, -2.3), Point(.0, 1.13, -4.9), .021, .008, light, 4)
-}
-
-private enum class Headwear { CAP, WRAP, HAIR }
-
-private data class Wear(
-    val height: Double, val width: Double, val stride: Double, val turn: Double, val hem: Double,
-    val wool: Int, val trousers: Int, val scarf: Int, val skin: Int, val head: Int, val headwear: Headwear,
-)
-
-private val villagers = listOf(
-    Wear(1.00, 1.00, .067, .08, .01, 0x736154, 0x474848, 0x865b42, 0xac876e, 0x444547, Headwear.CAP),
-    Wear(.91, .92, -.045, -.12, -.06, 0x8c7b61, 0x544b44, 0x66594d, 0x99775d, 0xb9a28a, Headwear.WRAP),
-    Wear(.96, .91, .103, -.15, .06, 0x596468, 0x524e4a, 0xa37b52, 0xaa856c, 0x534942, Headwear.HAIR),
-    Wear(1.04, 1.05, -.083, .16, -.045, 0x6b7055, 0x454947, 0x575644, 0x93715a, 0x817263, Headwear.CAP),
-    Wear(.94, 1.07, .034, .04, -.06, 0x785a58, 0x5b544c, 0x91705c, 0xa47e63, 0x726057, Headwear.WRAP),
-    Wear(1.02, .88, -.115, -.06, .12, 0x807561, 0x4c5555, 0x626a63, 0xb38a6b, 0x625e57, Headwear.HAIR),
-)
-
-private fun PropMesh.family(wear: Wear) {
-    val wool = Ink(wear.wool)
-    val trousers = Ink(wear.trousers)
-    val scarf = Ink(wear.scarf)
-    val skin = Ink(wear.skin)
-    val headcloth = Ink(wear.head)
-    fun at(x: Double, y: Double, z: Double) = Point(x * wear.width, y * wear.height, z)
-    fun pad(x: Double, z: Double) {
-        val center = Point(x, .018, z)
-        fun edge(index: Int, radius: Double): Point {
-            val angle = 2 * PI * index / 10
-            return center + Point(.105 * radius * cos(angle), 0.0, .152 * radius * sin(angle))
-        }
-        repeat(10) { i ->
-            triangle(center, edge(i + 1, .67), edge(i, .67), Ink(0x565548))
-            quad(edge(i, .67), edge(i + 1, .67), edge(i + 1, 1.0), edge(i, 1.0), Ink(0x817762))
-        }
-    }
-    for (side in listOf(-1, 1)) {
-        val x = side * .113
-        val stride = side * wear.stride
-        val ankle = at(x * 1.1, .137, stride)
-        val knee = at(x, .414, stride - .028)
-        val thigh = at(x * .84, .762, .012)
-        pad(ankle.x, stride - .052)
-        shaft(ankle, knee, .066, .089, trousers, 9)
-        shaft(knee, thigh, .088, .108, trousers.shade(1.07), 9)
-        oval(Point(ankle.x, .082, stride - .057), Point(.089, .069, .155), Ink(0x483d34), 10, 5)
-        oval(Point(ankle.x, .035, stride - .058), Point(.090, .024, .157), rubber, 10, 4)
-
-        val shoulder = at(side * .202, 1.353, .019)
-        val elbow = at(side * .290, 1.116, -stride * .39)
-        val cuff = at(side * .278, .877 + side * .027, -stride * 1.05 - .066)
-        shaft(shoulder, elbow, .105, .086, wool, 10)
-        shaft(elbow, cuff, .090, .065, wool.shade(.94), 10)
-        shaft(cuff + (elbow - cuff) * .13, cuff, .067, .066, wool.shade(.78), 10)
-        oval(Point(cuff.x, cuff.y - .048, cuff.z - .006), Point(.048, .083, .043), skin, 8, 5)
-        oval(Point(cuff.x - side * .032, cuff.y - .036, cuff.z - .025),
-            Point(.024, .045, .028), skin.shade(.92), 7, 4)
-    }
-
-    // The wool coat hangs from the shoulder, with alternating folds around the open hem.
-    val rings = listOf(
-        Point(.289, .558 + wear.hem, .181), Point(.276, .667 + .8 * wear.hem, .166), Point(.219, .99, .154),
-        Point(.236, 1.235, .162), Point(.233, 1.367, .133), Point(.101, 1.453, .098),
-    )
-    fun fold(row: Int, column: Int): Point {
-        val ring = rings[row]
-        val angle = 2 * PI * column / 16
-        val pleat = if (column % 2 == 0) 1.06 else .94
-        val gather = if (row < 3) pleat else 1.0
-        val hem = if (row == 0) .031 * sin(5 * angle + wear.turn * 8) else 0.0
-        val swing = if (row < 3) wear.stride * (.81 - .24 * row) * cos(angle) else 0.0
-        return at(ring.x * cos(angle) * gather, ring.y + hem, ring.z * sin(angle) * gather + .019 + swing)
-    }
-    repeat(16) { index ->
-        val variation = .92 + .11 * sin(index * .97) + if (index % 2 == 0) .04 else -.04
-        for (row in 0 until rings.lastIndex) {
-            val tone = wool.shade(variation * if (row == 0) .91 else 1.0)
-            quad(fold(row, index), fold(row + 1, index), fold(row + 1, index + 1),
-                fold(row, index + 1), tone)
-        }
-        triangle(at(0.0, .569 + wear.hem, .019), fold(0, index + 1), fold(0, index), wool.shade(.6))
-    }
-    shaft(at(.007, 1.018, -.139), at(.007, 1.408, -.098), .012, .011, wool.shade(.64), 5)
-    shaft(at(-.167, 1.021, .113), at(-.185, 1.357, .107), .011, .009, wool.shade(1.13), 5)
-
-    val side = if (wear.stride < 0) -1 else 1
-    val drape = if (wear.headwear == Headwear.WRAP) .88 else 1.08 + wear.hem
-    val loose = if (wear.headwear == Headwear.WRAP) .18 else .117
-    oval(at(.0, 1.431, -.006), Point(.132, .094, .120), scarf, 12, 6)
-    quad(at(side * .024, 1.463, .111), at(side * (.024 + loose), 1.411, .121),
-        at(side * (.064 + loose), drape, .177), at(side * .073, drape + .034, .205), scarf)
-    quad(at(side * (.004 + loose), 1.42, .124), at(side * (.024 + loose), 1.411, .125),
-        at(side * (.064 + loose), drape, .181), at(side * (.044 + loose), drape + .004, .184), scarf.shade(1.22))
-    quad(at(-.081, 1.485, -.075), at(.069, 1.442, -.122), at(.033, 1.204, -.159),
-        at(-.081, 1.235, -.166), scarf.shade(1.06))
-
-    oval(at(.0, 1.576, -.013), Point(.111, .147 * wear.height, .116), skin, 13, 8)
-    oval(at(.0, 1.564, -.125), Point(.025, .041, .028), skin.shade(1.08), 8, 5)
-    for (side in listOf(-1, 1)) {
-        if (wear.headwear != Headwear.WRAP) {
-            oval(at(side * .112, 1.569, -.014), Point(.021, .039, .034), skin.shade(.9), 8, 5)
-        }
-        oval(at(side * .051, 1.606, -.114), Point(.021, .007, .011), headcloth.shade(.72), 7, 4)
-    }
-    when (wear.headwear) {
-        Headwear.CAP -> {
-            val tall = .069 + wear.width * .006
-            oval(at(.0, 1.683, -.002), Point(.123, tall, .122), headcloth, 13, 6)
-            oval(at(.0, 1.654, -.003), Point(.127, .025, .124), headcloth.shade(1.17), 13, 5)
-        }
-        Headwear.WRAP -> {
-            oval(at(.0, 1.586, .065), Point(.133, .166, .082), headcloth, 13, 7)
-            oval(at(.0, 1.686, .008), Point(.131, .078, .125), headcloth.shade(1.07), 13, 6)
-            quad(at(-.111, 1.647, .040), at(-.085, 1.672, -.013),
-                at(-.063, 1.412, -.106), at(-.113, 1.42, .047), headcloth.shade(.89))
-        }
-        Headwear.HAIR -> {
-            oval(at(.0, 1.611, .029), Point(.116, .121, .093), headcloth, 13, 7)
-            oval(at(-.018, 1.683, -.018), Point(.102, .055, .108), headcloth.shade(1.10), 13, 5)
-        }
-    }
-}
-
-private fun PropMesh.mule() {
-    shadow(.64, 1.13, 0.0, -.04)
-    val hide = Ink(0x756658)
-    val dark = Ink(0x4d433b)
-    val muzzle = Ink(0x978e7e)
-    oval(Point(0.0, .99, .10), Point(.321, .344, .67), hide, 13, 7)
-    oval(Point(0.0, 1.025, .49), Point(.32, .33, .32), hide.shade(.89))
-    oval(Point(0.0, 1.01, -.373), Point(.262, .32, .34), hide.shade(1.02))
-    shaft(Point(0.0, 1.05, -.36), Point(0.0, 1.46, -.66), .22, .128, hide, 10)
-    oval(Point(0.0, 1.47, -.795), Point(.14, .196, .238), hide, 10, 6)
-    oval(Point(0.0, 1.337, -.986), Point(.126, .116, .149), muzzle)
-    shaft(Point(0.0, 1.29, -.383), Point(0.0, 1.624, -.73), .082, .039, dark)
-    for (side in listOf(-1, 1)) {
-        shaft(Point(side * .083, 1.573, -.74), Point(side * .139, 1.876, -.739), .052, .014, dark, 6)
-        shaft(Point(side * .092, 1.618, -.773), Point(side * .137, 1.849, -.757), .025, .009, muzzle, 5)
-        oval(Point(side * .124, 1.504, -.852), Point(.025, .027, .030), rubber, 6, 4)
-        for (end in listOf(-1, 1)) {
-            val dz = end * .42
-            val dx = side * .181
-            val knee = Point(dx * .98, .48, dz + (if (end > 0) -.14 else .044))
-            val ankle = Point(dx, .101, dz + side * .028)
-            shaft(Point(dx, .92, dz), knee, .105, .057, hide.shade(.90))
-            shaft(knee, ankle, .059, .043, dark)
-            oval(ankle, Point(.073, .079, .091), rubber, 8, 4)
-        }
-        oval(Point(side * .343, 1.014, .16), Point(.174, .256, .33), Ink(0x9b886c), 9, 6)
-        shaft(Point(side * .368, .827, .16), Point(side * .356, 1.278, .16), .032, .032, cedar.shade(.71), 6)
-    }
-    shaft(Point(0.0, 1.12, .648), Point(.11, .77, .86), .043, .023, dark)
-    shaft(Point(.11, .77, .86), Point(.155, .49, .80), .026, .049, dark)
-    box(0.0, 1.25, .156, .62, .07, .67, Ink(0x766457))
-    shaft(Point(-.32, 1.355, .242), Point(.32, 1.355, .242), .106, .106, Ink(0x86836c), 10)
-    shaft(Point(-.135, 1.362, -.886), Point(.135, 1.362, -.886), .027, .027, cedar.shade(.67))
 }
