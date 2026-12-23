@@ -665,6 +665,7 @@ fragment {
                 }
                 // Do not add the bulb's colour back onto the iron cage or the plinth.
                 float casting = building && getUV0().x > .75 && getUV0().x < .85 ? .19 : 1.0;
+                vec3 ambient = col;
                 // Exclude distant treetops and the two sheltered rooms. Only
                 // the upper side of the folded metal roof faces the flare.
                 if (materialParams.flare.w > .0 && layer < .87) {
@@ -713,6 +714,37 @@ fragment {
                     if (building && pos.y > 5.20 && getUV0().x < .05) {
                         float glass = smoothstep(.31,.52,paint.r - paint.b) * smoothstep(.73,.98,paint.r);
                         col = mix(col, paint * vec3(1.12,1.04,.89), glass);
+                    }
+                    // The exterior plaster and jambs sit below the projecting roof and sill.
+                    // Subtract their ambient shadow below the independent lamp and flare.
+                    if (building && pos.y > 4.98 && pos.y < 6.97 && getUV0().x < .45) {
+                        bool timber = pos.x < 68.;
+                        highp vec2 room = pos.xz - vec2(timber ? 54. : 84., 96.);
+                        highp vec2 wall = abs(room) - (timber ? vec2(4.5, 4.) : vec2(3.));
+                        highp float depth = max(wall.x, wall.y);
+                        if ((timber || getUV0().y > .5) && getUV0().x > .35 &&
+                                abs(depth - (timber ? .01 : .032)) < .002) {
+                            float along;
+                            if (timber) {
+                                along = wall.x > wall.y ? abs(abs(room.y) - 1.85) :
+                                    (room.y > .0 ? abs(abs(room.x) - 2.25) : min(abs(room.x + 2.5), abs(room.x - 2.8)));
+                            } else {
+                                along = wall.x > wall.y ? (room.x < .0 ? abs(abs(room.y + .15) - 1.425) : abs(room.y + .80)) :
+                                    (room.y > .0 ? abs(abs(room.x) - 1.5) : abs(room.x - .65));
+                            }
+                            float casing = max(along - .78, max(5.13 - pos.y, pos.y - 6.33));
+                            float sill = max(along - .72, max(5.04 - pos.y, pos.y - 5.20));
+                            float contact = 1. - smoothstep(-.05, .26, min(casing, sill));
+                            float eave = smoothstep(6.26, 6.83, pos.y);
+                            float shade = max(.60 * eave, .65 * contact);
+                            col -= ambient * shade;
+                        }
+                        // Only the four baked amber panes are at this depth. Leave
+                        // the mullions, signage and inward-facing window glass alone.
+                        if (abs(depth - .058) < .0008 && pos.y > 5.21 && pos.y < 6.20 && getUV0().x < .05) {
+                            float amber = smoothstep(.24, .48, paint.r - paint.b) * smoothstep(.56, .91, paint.r);
+                            col += vec3(.135, .075, .021) * amber;
+                        }
                     }
                     if (building && pos.x < 59.0 && pos.y > 4.01 && pos.y < 5.21) {
                         highp vec2 room = abs(pos.xz - vec2(54.0,96.0));
