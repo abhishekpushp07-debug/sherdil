@@ -113,7 +113,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     val old = fighter.plan
     val again = old == null || old.step !in UP && (old.spot != fighter.spot || old.waits && fighting.canChoose)
     val gun = fighting.gunOf(world, foe)
-    val plan = (if (again) begin(world, fighting, foe, threat) else checkNotNull(old)).look(world, foe, gun)
+    val plan = (if (again) begin(world, fighting, foe, threat) else checkNotNull(old)).look(world, foe, fighter, gun)
     if (plan.step != Step.FIRE) trigger(gun, held = false)
     if (plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
     fighter.plan = when (plan.step) {
@@ -134,10 +134,12 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
 }
 
 /** What his eyes change in his plan before he does anything. */
-private fun Plan.look(world: World, foe: Foe, gun: Gun): Plan {
+private fun Plan.look(world: World, foe: Foe, fighter: Fighter, gun: Gun): Plan {
     if (!Senses.of(world)[foe].seesNow) return if (foe.stance == Stance.STAND) copy(unseen = unseen + 1) else this
-    // Once he sees the soldier, whatever he meant to fire blind is an ordinary burst.
-    val aimed = if (blind && shotChance(world, foe, gun) > 0.0) copy(blind = false, sprayed = 0) else this
+    // Once he sees the soldier, whatever he meant to fire blind is an ordinary burst, and an order for more is over.
+    val drops = blind && shotChance(world, foe, gun) > 0.0
+    if (drops) fighter.blind = false
+    val aimed = if (drops) copy(blind = false, sprayed = 0) else this
     if (unseen < FORGOTTEN_TICKS) return aimed.copy(unseen = 0)
     // After so long it is as if he noticed him for the first time, and an old warning is worth nothing.
     return aimed.copy(step = if (step in UP) Step.LOOK else step, blind = false, unseen = 0, ready = world.tick + reaction(world, foe))

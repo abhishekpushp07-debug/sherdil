@@ -45,7 +45,7 @@ private const val MISS_FAR = 2.0
 
 /**
  * Orders one blind burst at the last place this man knew. He fires it the next time he rises, warns first as always, and
- * drops it if he then sees the soldier. Answers false when he is not in a fight.
+ * drops it once he sees the soldier. The squad can order again. Answers false when he is not in a fight.
  */
 fun fireBlind(world: World, foe: Foe): Boolean {
     val fighter = Fighting.of(world)[foe]
