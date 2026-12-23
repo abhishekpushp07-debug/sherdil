@@ -44,8 +44,10 @@ game around it, so these rules are the host's.
 - Save only through `StepSaves`, in the clock's `onTick`. It knows which modes and levels have checkpoints.
 - Give each capture to one `SaveWorker`, which writes away from the play thread. Before you open a save or use the store in
   any other way, close the worker. Otherwise a save that still waits may land afterwards.
-- Make one capture while the mission loads and throw it away. The first one of a process is far slower than the others,
-  because Java still has to load the code.
+- While the mission loads, play one tick on a `world.copy()`, make one capture of that copy and throw both away. The first capture
+  of a process is far slower than the others, because Java still has to load the code. At tick 0 a capture is refused before
+  any of that work, so it needs the tick.
+- Open a save behind the loading screen and not on the play thread. The grid in which the enemies look for their ways is built then.
 - Give `afterTick` and `afterRetry` what the player did in this attempt that is not in the world, such as how often he tried again
   and what the result screen counts. Its owner writes a `PartCodec` for it, which `Records` gets as `sittings`. `Found.Game.sitting`
   gives it back.
