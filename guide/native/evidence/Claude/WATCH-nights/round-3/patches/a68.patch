@@ -1,0 +1,68 @@
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+index e33c26b2e..3af21b3fc 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+@@ -306,7 +306,7 @@ private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
+     trigger(gun, held = true) {
+         gun.rounds--
+         left--
+-        if (blind) blindRound(world, foe, gun, threat) else shootAt(world, foe, gun.weapon, world.soldier, chance, gun)
++        if (blind) blindRound(world, foe, gun, if (System.getenv("SPY_MUTANT") != null) world.soldier.pos else threat) else shootAt(world, foe, gun.weapon, world.soldier, chance, gun)
+         left > 0 && gun.rounds > 0 && world.soldier.hp > 0.0
+     }
+     return plan.copy(fired = gun.weapon.burstRounds - left)
+diff --git a/native/firstnight/n039/build.gradle.kts b/native/firstnight/n039/build.gradle.kts
+index ba747bfab..babcf94d1 100644
+--- a/native/firstnight/n039/build.gradle.kts
++++ b/native/firstnight/n039/build.gradle.kts
+@@ -7,6 +7,7 @@ configurations[tools.implementationConfigurationName].extendsFrom(configurations
+ 
+ dependencies {
+     "testImplementation"(tools.output)
++    "testImplementation"(project(":n044"))
+     "testImplementation"(testFixtures("app.sherdil:save:0.1.0"))
+ }
+ 
+@@ -36,3 +37,7 @@ goldenTask("goldenRecord", "Records the canonical night again, on purpose") {
+ tasks.named("check") {
+     dependsOn(golden)
+ }
++tasks.register<JavaExec>("spy") {
++    classpath = sourceSets.test.get().runtimeClasspath
++    mainClass = "app.sherdil.firstnight.Spy"
++}
+diff --git a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt
+index 2e581958a..0243002f2 100644
+--- a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt
++++ b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt
+@@ -32,7 +32,9 @@ typealias Plan = suspend SequenceScope<Input>.(Player) -> Unit
+ /** What a player knows: the map, the screen, his own body, and the men he sees or the light shows him. */
+ class Player(private val attempt: Attempt) {
+     private val world get() = attempt.world
+-    private val grid get() = gridOf(world)
++    /** MEASURING: he knows that the closed armoury door can be pushed open, so his way leads through it. */
++    private val doorless = gridOf(chowki7().start(1))
++    private val grid get() = if (world.cover.any { it.id == 240L }) doorless else gridOf(world)
+     val screen get() = attempt.view()
+     val seconds get() = world.tick / 30.0
+     val at get() = world.soldier.pos
+@@ -406,7 +408,8 @@ class Beginner(private val me: Player) {
+     /** Fights where he stands, and from cover once he has been hit. It ends when he is not in danger any more. */
+     private suspend fun SequenceScope<Input>.fight() {
+         if (sinceHit == REACTION) {
+-            me.shelter(danger ?: me.at)?.let {
++            // MEASURING: SPY_COVER is how far he runs for cover, in metres. Without it he takes the nearest, however far.
++            me.shelter(danger ?: me.at)?.takeIf { distance(it, me.at) <= (System.getenv("SPY_COVER")?.toDouble() ?: 999.0) }.also { RUNS += it?.let { to -> distance(to, me.at) } ?: -1.0 }?.let {
+                 run(it)
+                 cover = it
+             }
+@@ -485,3 +488,9 @@ val beginnerByTheMarks: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.
+ 
+ /** The text says to hold the hut, so he stands beside it. */
+ val beginnerByTheHut: Plan = { me -> with(Beginner(me)) { play(SIDES) } }
++
++/** MEASURING: how far away each cover was that he ran to, or -1 when he stayed. */
++val RUNS: MutableList<Double> = java.util.Collections.synchronizedList(mutableListOf())
++
++/** MEASURING: the beginner on the place of the pilot in the open. */
++val beginnerInTheYard: Plan = { me -> with(Beginner(me)) { play(listOf(Vec2(84.0, 108.0))) } }
