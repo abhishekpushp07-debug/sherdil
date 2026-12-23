@@ -137,15 +137,24 @@ private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { own ->
 }
 
 /** One tick towards a way out. False when he cannot get there. */
-private fun run(world: World, foe: Foe, to: Vec2) = followPath(world, foe, footing(world, to), foe.kind.speed) != Walk.STUCK
+private fun run(world: World, foe: Foe, to: Vec2) = followPath(world, foe, footing(world, to, from = foe.pos), foe.kind.speed) != Walk.STUCK
 
-/** Where to stand to be there. A door lies in its wall or on the edge, too near for a body, so it takes the first free place around it. */
-internal fun footing(world: World, goal: Vec2): Vec2 {
+/**
+ * Where a man who comes from here can stand to be there. A body may not fit at the very place, on the edge or in a narrow opening, so
+ * he takes the free place around it that is nearest to him. The place must lie in an opening or in front of a wall: nobody ever
+ * reaches one inside a wall or exactly on its face.
+ */
+internal fun footing(world: World, goal: Vec2, from: Vec2): Vec2 {
     val grid = gridOf(world)
     val near = inside(world, goal)
-    val around = (1..4).asSequence().flatMap { ring -> (0 until 8).map { near + forward(it * PI / 4) * (ring / 4.0) } }
-    return (sequenceOf(near) + around).find { grid.clear(it, it) && isThere(world, it, goal) } ?: near
+    fun fits(at: Vec2) = grid.clear(at, at) && isThere(world, at, goal)
+    if (fits(near)) return near
+    val around = AROUND.flatMap { metres -> (0 until 8).map { near + forward(it * PI / 4) * metres } }
+    return around.sortedBy { distance(from, it) }.find(::fits) ?: near
 }
+
+/** Rings around a place, all of them near enough to be there. */
+private val AROUND = listOf(0.25, 0.5, 0.75, 0.95)
 
 private fun inside(world: World, at: Vec2) = Vec2(at.x.coerceIn(EDGE, world.size.w - EDGE), at.y.coerceIn(EDGE, world.size.h - EDGE))
 
