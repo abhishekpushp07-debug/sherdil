@@ -39,7 +39,7 @@ class World(
     val lamps = lamps.toList()
     private val pieces = cover.toMutableList()
 
-    /** Change it only through breakCover and addCover, so sight never uses a piece that is gone. */
+    /** Change it only through removeCover and addCover, so sight never uses a piece that is gone. */
     val cover: List<Cover> get() = pieces
     private var coverGrid: CoverGrid? = null
 

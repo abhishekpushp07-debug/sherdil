@@ -56,6 +56,8 @@ private fun targetFactor(world: World, shooter: Body, target: Body, peeking: Dou
     if (shooter is Soldier && shelterFactor(world, shooter, target) == 0.0) return 0.0
     if (target is Soldier) {
         if (target.action is Action.Roll) return 1 - Player.ROLL_DODGE
+        // High up and slow, he is no harder to hit from the side than a man who stands still.
+        if (target.action is Action.Climb) return 1.0
         shelterFactor(world, target, shooter)?.let { if (it == 0.0 || peeking != null) return it }
     }
     val toShooter = shooter.pos - target.pos
@@ -158,23 +160,30 @@ internal fun chooseTarget(world: World) {
         }
         if (aim.tappedHiddenTicks < TAPPED_HIDDEN_TICKS) {
             aim.target = chosen.id
+            aim.watched = null
             return
         }
     }
     aim.tapped = null
     aim.tappedHiddenTicks = 0
-    aim.tappedAt = null
+    // A magazine keeps him from aiming, so until it is in he only watches the man he aimed at last.
+    val reloading = world.soldier.action is Action.Reload && !world.soldier.actionAllowsAim
+    val watched = (aim.target ?: aim.watched)?.takeIf { reloading }?.let(world::foe)?.takeIf { it.hostile }
+    aim.watched = watched?.id
+    if (watched == null) aim.tappedAt = null
+    else if (watched.id in world.visible || aim.tappedAt == null) aim.tappedAt = watched.pos
     aim.target = bestTarget(world)
 }
 
 /**
- * He faces the man he aims at, so he can walk sideways or backwards. Of a tapped man out of sight he knows only the last place.
+ * He faces the man he aims at, or watches while he reloads, so he can walk sideways or backwards. Of a man out of sight he knows
+ * only the last place.
  * A roll, a climb, a sprint and a duck each have their own front.
  */
 internal fun faceTarget(world: World) {
     val soldier = world.soldier
     if (soldier.gait == Gait.SPRINT || soldier.guard == Guard.DUCKED || soldier.action is Action.Roll || soldier.action is Action.Climb) return
-    val target = soldier.aim.target?.let(world::foe) ?: return faceStick(world)
+    val target = (soldier.aim.target ?: soldier.aim.watched)?.let(world::foe) ?: return faceStick(world)
     val at = soldier.aim.tappedAt ?: target.pos
     if (at != soldier.pos) soldier.heading = headingOf(at - soldier.pos)
 }
@@ -212,5 +221,6 @@ internal fun forget(world: World, id: Long) {
         aim.unsettle()
     }
     if (aim.tapped == id) aim.tapped = null
+    if (aim.watched == id) aim.watched = null
     world.visible -= id
 }

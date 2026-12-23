@@ -127,20 +127,24 @@ class SuppressorTest {
     }
 
     /** Whether the pistol comes out when his rifle fires its last round at a man this far away. */
-    private fun draws(metres: Double, fitted: Boolean): Boolean {
+    private fun draws(metres: Double, fitted: Boolean, blind: Boolean = false): Boolean {
         val world = world(foe = metres, options = Options(autoReload = false, autoSidearm = true))
+        if (blind) world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(20.4, 16.0, 0.8, 8.0))
         world.foes[0].hp = 1e6
         world.soldier[Slot.LONG0] = world.newGun(Weapon.INSAS).also { it.rounds = 1 }
         world.soldier.hand = Slot.LONG0
         world.soldier[Slot.SIDE] = world.newGun(Weapon.PISTOL).also { if (fitted) it.attachments += SUPPRESSOR }
-        repeat(90) { Rules.BASE.step(world, Input()) }
+        repeat(90) { Rules.BASE.step(world, Input(aad = blind, blind = blind)) }
         assertEquals(0, world.soldier[Slot.LONG0]!!.rounds)
         return world.soldier.hand == Slot.SIDE
     }
 
     @Test
     fun `Suppressor · an empty rifle gives way to the quiet pistol only where that one reaches`() {
-        assertEquals(listOf(true, false, true), listOf(draws(22.5, fitted = false), draws(22.5, fitted = true), draws(21.0, fitted = true)))
+        for (blind in listOf(false, true)) {
+            fun drawn(metres: Double, fitted: Boolean) = draws(metres, fitted, blind)
+            assertEquals(listOf(true, false, true), listOf(drawn(22.5, false), drawn(22.5, true), drawn(21.0, true)), "Blind: $blind")
+        }
     }
 
     @Test

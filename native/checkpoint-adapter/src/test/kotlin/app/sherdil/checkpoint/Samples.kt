@@ -1,7 +1,9 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.ai.fight.FightingCodec
 import app.sherdil.ai.n026.MoraleCodec
 import app.sherdil.ai.pressure.PressureCodec
+import app.sherdil.ai.senses.SensesCodec
 import app.sherdil.ai.squads.SquadsCodec
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Input
@@ -36,7 +38,7 @@ val Found.rounds get() = assertIs<Found.Game>(this).world.soldier.gun!!.rounds
 /** The real disk, with the way a desktop has to sync a folder. */
 fun disk(folder: File): Files = DiskFiles(folder) { FileChannel.open(it.toPath(), StandardOpenOption.READ).use { open -> open.force(true) } }
 
-private val OWNERS = listOf(PressureCodec, SquadsCodec, MoraleCodec)
+private val OWNERS = listOf(SensesCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec)
 
 /**
  * Through the bytes and back. The opened world is compared at once, so a lost field shows even when no later tick needs it.
@@ -52,5 +54,7 @@ fun savedAndOpened(scenario: Scenario, world: World, codecs: List<PartCodec<*>> 
     return assertIs<Reading.Opened>(reading, "The save did not open: $reading").world.also { assertSamePlay(world, it) }
 }
 
-/** Compares copies, because a part may hold work that it does again after a copy, such as a search for a way that is half done. */
-fun assertSamePlay(expected: World, actual: World) = assertSameWorld(expected.copy(), actual.copy())
+/** What N023 works out again after loading: the grid of ways, and a search for a way that was half done. Its own guard names the same. */
+private val REBUILT = setOf("Fighting.grid", "Fighting.loaded", "Fighting.seeker", "Fighting.seeking", "Fighting.spentLastTick")
+
+fun assertSamePlay(expected: World, actual: World) = assertSameWorld(expected, actual, REBUILT)

@@ -205,7 +205,7 @@ internal fun loseCover(world: World) {
     if (next == null) leaveCover(world, shelter) else soldier.shelter = shelter.copy(cover = next.id)
 }
 
-private fun touching(a: Shape, b: Shape): Boolean = when {
+internal fun touching(a: Shape, b: Shape): Boolean = when {
     a is Shape.Circle -> distance(a.middle, b.nearest(a.middle)) <= a.r + ROUNDING
     b is Shape.Circle -> touching(b, a)
     else -> {
@@ -295,15 +295,15 @@ private fun standing(world: World, shelter: Shelter, side: Int): Soldier {
     return Soldier(soldier.id, slide(world, soldier.pos - shelter.lean, shelter.aside(side)).end, soldier.hp).also { it.raised = soldier.raised }
 }
 
-/** Holds the gun out from behind cover while he stays down. It answers false when nothing can be shot at this way. */
-internal fun blindFire(world: World, gun: Gun): Boolean {
+/** The stand-in who holds this gun out from behind cover, and the man he would fire it at. Null when nobody can be shot at this way. */
+internal fun blindAim(world: World, gun: Gun, bloom: Double = 0.0): Pair<Soldier, Foe>? {
     val soldier = world.soldier
-    val shelter = soldier.shelter?.takeIf { it.guard == Guard.DUCKED && world.controls.blind } ?: return false
-    if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return false
+    val shelter = soldier.shelter?.takeIf { it.guard == Guard.DUCKED && world.controls.blind } ?: return null
+    if (world.controls.holdFire || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
     val risen = standing(world, shelter, bestSide(world, shelter))
     fun chance(foe: Foe) =
         if (!foe.hostile || distance(risen.pos, foe.pos) > gun.weapon.sight.limit || !canSee(world, risen, foe)) 0.0
-        else hitChance(world, risen, foe, gun.weapon, gun.bloom, soldier.gait, gun.range)
+        else hitChance(world, risen, foe, gun.weapon, bloom, soldier.gait, gun.range)
 
     var target = shelter.mark?.let(world::foe)?.takeIf { chance(it) > 0.0 }
     if (target == null) {
@@ -316,12 +316,16 @@ internal fun blindFire(world: World, gun: Gun): Boolean {
         }
     }
     // The gun asks for the same standing chance as ever. Only the rounds go wide.
-    if (target == null || aimChance(world, risen, target, gun.weapon, gun.bloom, soldier.gait, gun.range) < gun.weapon.fireAt) return false
-    if (civilianInLine(world, risen.pos, target.pos)) {
-        soldier.holding = Holding.CIVILIAN
-        return false
-    }
-    fireOn(world, gun, risen, target, chance(target) * BLIND)
+    if (target == null || aimChance(world, risen, target, gun.weapon, bloom, soldier.gait, gun.range) < gun.weapon.fireAt) return null
+    return risen to target
+}
+
+/** Holds the gun out from behind cover while he stays down. It answers false when nothing can be shot at this way. */
+internal fun blindFire(world: World, gun: Gun): Boolean {
+    val soldier = world.soldier
+    if (gun.rounds <= 0) return false
+    val (risen, target) = blindAim(world, gun, gun.bloom) ?: return false
+    fireOn(world, gun, risen, target, hitChance(world, risen, target, gun.weapon, gun.bloom, soldier.gait, gun.range) * BLIND)
     return true
 }
 

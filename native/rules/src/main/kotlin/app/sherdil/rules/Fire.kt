@@ -81,9 +81,6 @@ private fun protectedInLine(world: World, from: Vec2, to: Vec2): Holding? {
     }
 }
 
-/** Blind fire still asks this before it calls [fireOn], which asks again. */
-internal fun civilianInLine(world: World, from: Vec2, to: Vec2) = protectedInLine(world, from, to) == Holding.CIVILIAN
-
 /** The soldier fires by himself: at the target he has, once he is steady, when the chance is good enough. */
 internal fun fire(world: World) {
     val weapon = world.soldier.gun?.weapon
