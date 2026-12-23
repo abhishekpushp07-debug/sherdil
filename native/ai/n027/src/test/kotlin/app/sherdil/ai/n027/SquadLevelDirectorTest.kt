@@ -2,6 +2,7 @@ package app.sherdil.ai.n027
 
 import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.SquadPlan
+import app.sherdil.ai.squads.Squads
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Options
@@ -16,20 +17,24 @@ import kotlin.test.assertTrue
 
 class SquadLevelDirectorTest {
     /** Two squads of five on opposite sides, one loner and one pair, all of them riflemen. */
+    private val plan = SquadPlan(listOf(PlannedSquad(1, (1L..5L).toList()), PlannedSquad(2, (6L..10L).toList()), PlannedSquad(3, listOf(12L, 13L))))
     private val scenario = Scenario(
         "yard", Size(200.0, 200.0), soldier = Vec2(100.0, 180.0),
         foes = List(13) { ScenarioFoe(1L + it, FoeKind.BANDOOKCHI, Vec2(20.0 + 12 * it, 40.0)) },
+        setups = listOf(plan),
     )
-    private val plan = SquadPlan(listOf(PlannedSquad(1, (1L..5L).toList()), PlannedSquad(2, (6L..10L).toList()), PlannedSquad(3, listOf(12L, 13L))))
 
     @Test
     fun `Director · squads grow and shrink with the level`() {
         var gone = 0
         for (seed in 1L..40L) for (level in Difficulty.entries) {
-            val (scaled, squads) = scenario.atLevel(seed, level, plan)
-            assertEquals(scenario.atLevel(seed, level), scaled, "The squads never change who is there")
-            assertEquals(emptyList(), squads.problems(scaled), "Seed $seed on $level")
-            scaled.copy(setups = listOf(squads)).world(seed, Options(level))
+            val scaled = scenario.atLevel(seed, level)
+            val squads = scaled.setups.single() as SquadPlan
+            assertEquals(scenario.copy(setups = emptyList()).atLevel(seed, level).foes, scaled.foes, "The squads never change who is there")
+            assertEquals(emptyList(), scaled.problems(), "Seed $seed on $level")
+            val world = scaled.world(seed, Options(level))
+            // Whoever has no squad gets one of his own.
+            assertTrue(Squads.of(world).all.map { it.id }.containsAll(squads.squads.map { it.id }), "The world knows every squad")
 
             val before = scenario.foes.associateBy { it.id }
             val now = scaled.foes.associateBy { it.id }

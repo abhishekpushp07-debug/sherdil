@@ -9,7 +9,7 @@ import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.tools.Item
 import app.sherdil.actors.rig.tools.at
 import app.sherdil.actors.rig.tools.block
-import app.sherdil.actors.rig.tools.colour
+import app.sherdil.actors.rig.colour
 import app.sherdil.rules.Weapon
 
 private val STEEL = colour(0x3A3D40)

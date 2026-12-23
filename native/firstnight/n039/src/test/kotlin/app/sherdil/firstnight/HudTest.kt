@@ -221,4 +221,23 @@ class HudTest {
         assertEquals(Status.LOST, attempt.world.status)
         assertFalse(attempt.result()!!.goals.healthKept)
     }
+
+    @Test
+    fun `Goals · a wound that heals within the same tick still counts, until a retry`() {
+        var wound = false
+        val rules = Rules.BASE.with(Stage.DAMAGE) {
+            if (!wound) return@with
+            applyHit(it, Hit(it.soldier.id, 70.0, Cause.FALL, it.soldier.pos, by = null))
+            it.soldier.hp = 100.0
+        }
+        val attempt = Attempt(Yard.mission, rules, seed = 7)
+        attempt.step(Input())
+        wound = true
+        attempt.step(Input())
+        assertFalse(attempt.view().goals.healthKept)
+        wound = false
+        attempt.world.status = Status.LOST
+        attempt.retry()
+        assertTrue(attempt.view().goals.healthKept)
+    }
 }

@@ -39,8 +39,9 @@ private inline fun <R> contact(from: Vec2, to: Vec2, shape: Shape, found: (near:
 
 private fun towers(ground: Double, farGround: Double) = ground - farGround >= HIGH_GROUND - HAIR
 
-/** Whether someone there stands so much higher that low cover does not hide a man here. */
-internal fun highGround(world: World, from: Vec2, to: Body) = towers(world.terrain.height(from), world.terrain.height(to.pos) + to.raised)
+/** Whether the first man stands so much higher that low cover does not hide the second. */
+internal fun highGround(world: World, from: Body, to: Body) =
+    towers(world.terrain.height(from.pos) + from.raised, world.terrain.height(to.pos) + to.raised)
 
 private class Contact(val t: Double, val piece: Cover)
 
@@ -129,7 +130,7 @@ fun CoverMaterial.lets(penetration: Int) = penetration >= stops
 fun bulletPath(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double, penetration: Int) =
     path(world, from, fromHeight, to, toHeight, penetration, 0.0, 0.0)
 
-/** A round for him. One that goes wide flies at his height and ends beside him. */
+/** The end is where a round goes that flies wide of him, as high above the ground as his eyes. */
 fun bulletPath(world: World, from: Body, to: Body, penetration: Int, end: Vec2 = to.pos) =
     path(world, from.pos, from.eyes, end, to.eyes, penetration, from.raised, to.raised)
 
@@ -155,11 +156,7 @@ private fun path(
 /** Metres from the ground of the map to his eyes, with the floor he stands on. */
 val Body.eyes get() = raised + stance.row.eyes
 
-fun heightFactor(world: World, from: Body, to: Body) = heightFactor(world, from, to.pos, to.raised)
-
-/** Towards a place where perhaps nobody stands any more. */
-fun heightFactor(world: World, from: Body, to: Vec2, raised: Double) =
-    if (towers(world.terrain.height(from.pos) + from.raised, world.terrain.height(to) + raised)) HIGH_GROUND_FACTOR else 1.0
+fun heightFactor(world: World, from: Body, to: Body) = if (highGround(world, from, to)) HIGH_GROUND_FACTOR else 1.0
 
 /** Whether a lamp or a light that still burns shines on this place. */
 fun World.lit(at: Vec2) =

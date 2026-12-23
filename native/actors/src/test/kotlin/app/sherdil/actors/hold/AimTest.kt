@@ -1,5 +1,15 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.hold.tools.AHEAD
+import app.sherdil.actors.hold.tools.stand
+import app.sherdil.actors.rig.Vec3
+import app.sherdil.rules.Feed
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Surface
+import app.sherdil.rules.Zone
+import app.sherdil.rules.distance
+import app.sherdil.rules.eyes
+import app.sherdil.rules.scenarios.range
 import app.sherdil.rules.Event
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
@@ -54,6 +64,64 @@ class AimTest {
                 }
             }
             assertTrue(shots > 0, "$weapon never fired")
+        }
+    }
+
+    /** Every shot of a fight in which he kills one man, goes on to another who lasts, and loads on the way. */
+    @Test
+    fun `on every shot the drawn barrel lies on the line of the round, also uphill, on a kill and after loading`() {
+        for (weapon in Weapon.entries.filter { it.rpm > 0 }) for (ground in listOf(-6.0, 0.0, 6.0)) {
+            // The step is close to whoever stands high, so that it hides nobody.
+            val edge = if (ground > 0) 99.0 else 109.0
+            val hill = Zone(Shape.Box(0.0, 0.0, 60.0, edge), Surface.entries.first(), maxOf(ground, 0.0))
+            val here = Zone(Shape.Box(0.0, edge, 60.0, 120.0 - edge), Surface.entries.first(), maxOf(-ground, 0.0))
+            val foes = range().foes.take(2).mapIndexed { i, it -> it.copy(pos = Vec2(26.0 + 8 * i, 98.0)) }
+            val world = range().copy(foes = foes, zones = listOf(hill, here), cover = emptyList()).world(seed = 7)
+            world.arm(weapon, 2)
+            world.soldier.hp = 1e9
+            world.foes[0].hp = 1.0
+            world.foes[1].hp = 1e9
+            val recent = Recent(world.soldier.id)
+            var kills = 0
+            var loaded = false
+            var after = 0
+            repeat(700) {
+                Rules.BASE.step(world, Input())
+                recent.observe(world)
+                loaded = loaded || world.events.any { it is Event.ReloadDone }
+                for (shot in world.events.filterIsInstance<Event.Shot>().filter { it.who == world.soldier.id }) {
+                    if (loaded) after++
+                    if (world.events.any { it is Event.Kill && it.who == world.soldier.id }) kills++
+                    val aimed = recent.aim()!!
+                    val foe = world.foe(shot.target)!!
+                    val up = world.terrain.height(shot.to) + foe.eyes - world.terrain.height(shot.from) - world.soldier.eyes
+                    val line = Vec3(0.0, up, -distance(shot.from, shot.to)).unit()
+                    val barrel = hold(weapon, stand(), 0.0, aimed.pitch, AHEAD, dip = recent.dip()).gun.turn * Vec3.FORWARD
+                    val said = "$weapon, ground $ground, tick ${world.tick}"
+                    assertTrue(Math.toDegrees((barrel - line).length) < 0.5, "$said: the barrel is ${Math.toDegrees((barrel - line).length)} degrees off")
+                    assertTrue(off(aimed, headingOf(shot.to - shot.from)) < 0.5, said)
+                    assertEquals(0.0, recent.dip(), said)
+                }
+            }
+            assertTrue(kills == 1 && after > 0, "$weapon, ground $ground: kills $kills, shots after loading $after")
+        }
+    }
+
+    @Test
+    fun `the gun is back at his eye before he fires, also between two shells`() {
+        for (weapon in Weapon.entries.filter { it.rpm > 0 }) {
+            val world = duel().also { it.arm(weapon, 0) }
+            val recent = Recent(world.soldier.id)
+            var before = 0.0
+            var dipped = false
+            repeat(400) {
+                Rules.BASE.step(world, Input())
+                recent.observe(world)
+                if (recent.sinceShot == 0L) assertTrue(before < if (weapon.feed == Feed.PER_ROUND) 0.1 else 0.01, "$weapon fires from a dip of $before")
+                before = recent.dip()
+                dipped = dipped || before > 0.3
+            }
+            assertTrue(dipped, "$weapon never sank")
         }
     }
 
