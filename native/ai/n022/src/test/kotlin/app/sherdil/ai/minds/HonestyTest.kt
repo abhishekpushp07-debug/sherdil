@@ -23,7 +23,9 @@ class HonestyTest {
     @Test
     fun `Honesty · the code of the minds never reads the soldier`() {
         val main = File(System.getProperty("repo"), "native/ai/n022/src/main")
-        val sources = main.walk().filter { it.extension == "kt" }.toList()
+        // A map says where the soldier starts. It is plain data, so it may not touch a world that is being played.
+        val (maps, sources) = main.walk().filter { it.extension == "kt" }.partition { it.parentFile.name == "scenarios" }
+        for (map in maps) assertTrue("World" !in map.readText(), "$map does more than place things")
         assertTrue(sources.any { it.name == "Minds.kt" }, "The scan found no code in $main")
         for (source in sources) assertEquals(emptyList(), leaks(source.readText()), "$source looks at the soldier")
     }

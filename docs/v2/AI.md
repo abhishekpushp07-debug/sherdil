@@ -31,6 +31,9 @@ Every enemy is in one of five states. He acts on what he saw, heard or was told,
 - The look begins when he reaches the spot. If he cannot reach it, it begins where he was stopped.
 - Awareness left over from an earlier alarm never starts a new one by itself.
 - A search adds 20 to the awareness he keeps, up to 30. A false alarm adds nothing.
+- A sound that goes on where he already looks keeps him looking. He moves on when it has been quiet for 1.5 s.
+- A sleeper sees nothing and hears half as far. After he wakes he lies there for 1.5 s more.
+- To see all the jobs at once, open the scenario `camp()` in `native/ai/n022`. It brings its duties with it.
 - Time stops for a man who is far away. A sound he heard there counts when he comes near again.
 
 ## When a squad loses its nerve
