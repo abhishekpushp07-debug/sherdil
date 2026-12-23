@@ -27,6 +27,8 @@ class Attempt(mission: Mission, rules: Rules, seed: Long, options: Options = Opt
         if (world.options.difficulty != Difficulty.SHERDIL && Night.of(world).step !== before) checkpoint = world.copy()
     }
 
+    fun view() = world.nightView()
+
     /** After a loss he plays the last step again. A second press does nothing. */
     fun retry() {
         if (world.status != Status.LOST) return

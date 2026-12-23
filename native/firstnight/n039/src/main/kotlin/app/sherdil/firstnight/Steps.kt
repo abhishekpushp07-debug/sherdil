@@ -45,8 +45,8 @@ data class Spot(val id: Long, val at: Vec2, val heading: Double)
  */
 data class Probe(val men: List<ScenarioFoe>, val enters: Int, val wait: Vec2, val advances: Int, val goal: Vec2)
 
-/** A hut with two floors in one outline. The stair is a gap in the walls that leads only to the roof. */
-data class Hut(val walls: Shape.Box, val floor: Shape.Box, val stair: Shape.Box)
+/** A hut with two floors in one outline. The stair is a gap in the walls that leads only to the roof, and its foot is outside. */
+data class Hut(val walls: Shape.Box, val floor: Shape.Box, val stair: Shape.Box, val foot: Vec2)
 
 /** One thing to do. The id is the key of its words. */
 sealed interface Step {
@@ -97,8 +97,11 @@ private fun dress(man: Soldier) {
     addToBag(man, "bandage", 2)
 }
 
-/** A map and the chain of steps to play on it. Men of a probe are not in the scenario, because they come later. */
-data class Mission(val scenario: Scenario, val steps: List<Step>) {
+/**
+ * A map and the chain of steps to play on it. Men of a probe are not in the scenario, because they come later.
+ * The cache is the piece of cover that hides something worth finding.
+ */
+data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Long? = null) {
     /** Everyone he can meet, from the first tick to the last. */
     val roster = scenario.foes + steps.filterIsInstance<Step.Defend>().flatMap { it.probes }.flatMap { it.men }
 
@@ -111,6 +114,7 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
     /** Everything that stops this mission from being played, in words an author can act on. */
     fun problems(): List<String> = whole.problems() + markerProblems() + buildList {
         if (steps.size !in LENGTHS) add("A mission has ${LENGTHS.first} to ${LENGTHS.last} steps, not ${steps.size}")
+        if (cache != null && scenario.cover.none { it.id == cache && it.shape is Shape.Box }) add("There is no crate $cache")
         steps.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys.forEach { add("Step $it is there twice") }
         for (step in steps) when (step) {
             is Step.Reach -> if (step.at !in scenario.size) add("Step ${step.id} is outside the map")

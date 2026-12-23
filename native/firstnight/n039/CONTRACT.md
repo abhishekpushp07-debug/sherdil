@@ -8,7 +8,7 @@ Pure Kotlin, package `app.sherdil.firstnight`. `n039` holds the mission, the map
 val night = Attempt(chowki7(), Rules.BASE.withDirector(), seed, options)  // start kit and mission state included
 night.step(input)        // one tick
 night.world              // draw it, and read its events
-night.view()             // step, metres, seconds left, hut health, spots, the Uthao button
+night.view()             // step, target, metres, seconds left, hut health, spots, the Uthao button, goals
 night.retry()            // Rangroot, Jawan and Commando: the last step. Sherdil: the whole operation. Only after a loss.
 night.run                // 0, then 1 more for each retry
 night.result()           // when the run has ended
@@ -26,7 +26,7 @@ night.result()           // when the run has ended
 | When does each step end? | Reach: within 3 m of the armoury marker. Plant: both spots filled, 60 still ticks each, or 60 seconds gone. Defend: 210 s with the hut standing and both spots filled. Collect: the named radio only. Mark: on the roof, within 2 m of the fire, 90 ticks held still and unhurt. |
 | What if the 60 seconds run out? | The encounter starts once. The empty spots stay usable, and at 210 s the clock waits at zero, with the hut still in danger, until they are filled. |
 | Who loses? | The soldier at 0 health, or the hut at 0. A loss always beats a success on the same tick. Each hostile within 4 m of the hut's walls costs it 4 health a second. |
-| Which floor is he on? | The mission keeps `onRoof`. The stairs change it. Below the fire he is on the ground floor, whatever the map distance says. |
+| Which floor is he on? | The mission keeps `Night.floor`. The stairs change it. Below the fire he is on the ground floor, whatever the map distance says. |
 | Who are the fifteen? | Ids 101 to 115 for the whole run. Two guards walk at the armoury. South: 1 pehredar, 3 bandookchi at 0 s. South-east: 1 and 4 at 70 s. West: 1 bandookchi and 3 dhaava enter at 0 s, wait in the saddle, and advance at 140 s. A man who falls early never comes back. |
 | How do they enter? | At their own entry, only when it is 25 m or more from the soldier and out of his clear sight within 150 m. Otherwise they wait, and after 10 s they try another group's entry. N027 can take this over through `arrive`. |
 | How do foes know where to go? | `Night.of(world).orders[foe]` names a goal. It says nothing about the soldier. |
@@ -44,6 +44,12 @@ night.result()           // when the run has ended
 - **The flare** burns for 600 ticks from the start of the attack. `Night.flareBurning` turns off on the tick the fence falls, and the fence sends `Event.CoverBroken` like any other piece. `litByFlare(world, at)` says what is in the light and `shownByFlare(world)` whom the map shows. Foes do not see better by it until the rules have a light that lasts for a time.
 - **The roof** can be left only by the stair.
 - **Ids.** Everything authored has its id reserved from the first tick, so nothing made later can take one.
+
+## The view
+
+- `button` is what `Uthao` sends as `Input.take` for as long as the finger stays down. Null hides it. The nearer thing wins, equal distances go to the lower id, and a running hold keeps its id. A spot is offered only while he carries a device.
+- `target` is the marker, the nearest open spot, the radio, the foot of the stair and then the fire. It is null in the defence once both spots are filled.
+- `goals` has the lowest health of the night, whether he has been within 2 m of the hidden crate, and his kills with a bullet while the rules hold him in cover. A retry takes all three back with the world.
 
 ## Counting
 

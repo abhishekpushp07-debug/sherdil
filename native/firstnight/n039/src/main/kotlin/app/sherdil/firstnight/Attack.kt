@@ -20,7 +20,7 @@ const val HUT_HEALTH = 100
 private const val HUT_LOSS = 4
 private const val HUT_METRES = 4.0
 
-private val FLARE_TICKS = ticks(20)
+internal val FLARE_TICKS = ticks(20)
 private const val ROOM_TO_STAND = 1.0
 
 /** A blocked group looks for another way in after this long. */
@@ -90,7 +90,7 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
 private fun mayEnter(world: World, at: Vec2) =
     fairPoint(world, at) && world.foes.none { it.hp > 0.0 && distance(it.pos, at) < ROOM_TO_STAND }
 
-private fun metresFrom(box: Shape.Box, at: Vec2) =
+internal fun metresFrom(box: Shape.Box, at: Vec2) =
     distance(at, Vec2(at.x.coerceIn(box.x, box.x + box.w), at.y.coerceIn(box.y, box.y + box.h)))
 
 /** The hut loses health for each tick that each man stands beside it. Whole numbers keep the last tick exact. */

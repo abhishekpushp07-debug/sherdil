@@ -41,6 +41,7 @@ private val SIGNAL_HUT = Hut(
     walls = Shape.Box(81.0, 93.0, 6.0, 6.0),
     floor = Shape.Box(81.3, 93.3, 5.4, 5.4),
     stair = Shape.Box(86.7, 97.4, WALL, 1.3),
+    foot = STAIR_FOOT,
 )
 
 private val WALLS = listOf(
@@ -194,4 +195,5 @@ fun chowki7() = Mission(
         Step.Collect("chowki7_collect", ChowkiId.RADIO, ChowkiId.SCOUT),
         Step.Mark("chowki7_mark", ChowkiId.FIRE, Vec2(84.0, 95.0)),
     ),
+    cache = ChowkiId.CACHE,
 )

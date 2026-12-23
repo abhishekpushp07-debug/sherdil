@@ -18,7 +18,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /** The state of seed 1999 after 1800 ticks of the walk below. It changes only when a rule or the map changes on purpose. */
-private const val RECORDED = "45fb0d84fd39e76d"
+private const val RECORDED = "db31cd698023913c"
 
 class SeedTest {
     /** A place to run to, and what to use there for how long. */
