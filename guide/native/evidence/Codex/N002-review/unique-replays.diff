@@ -1,0 +1,19 @@
+--- a/native/rules/src/tools/kotlin/app/sherdil/rules/tools/Golden.kt
++++ b/native/rules/src/tools/kotlin/app/sherdil/rules/tools/Golden.kt
+@@ -40,6 +40,12 @@
+ fun goldenProblems(recorded: List<String>, played: List<String>): List<String> {
+-    fun List<String>.byRun() = associate { it.substringBeforeLast(' ') to it.substringAfterLast(' ') }
+-    val want = recorded.byRun()
+-    val got = played.byRun()
+-    return (want.keys + got.keys).filter { want[it] != got[it] }
++    val duplicates = linkedSetOf<String>()
++    fun List<String>.byRun(source: String) = buildMap {
++        for (row in this@byRun) {
++            val key = row.substringBeforeLast(' ')
++            if (put(key, row.substringAfterLast(' ')) != null) duplicates += "$key: duplicate $source"
++        }
++    }
++    val want = recorded.byRun("reference")
++    val got = played.byRun("run")
++    return duplicates.toList() + (want.keys + got.keys).filter { want[it] != got[it] }
+         .map { "$it: expected ${want[it] ?: "nothing"}, got ${got[it] ?: "nothing"}" }

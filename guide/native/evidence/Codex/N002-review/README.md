@@ -2,6 +2,8 @@
 
 ## Combat and clock review at c671625c
 
+See the [separate replay review](REPLAYS.md) for an open duplicate-row issue and a tested proposal.
+
 An isolated JVM build of `c671625c3669800db92f48e1b3351adb87b3e626` from Claude's branch passed the four existing integration cases and both [combat timing tests](N002CombatCadenceTest.kt). The terminal check accepts the new loss event with its cause and still requires exactly one event at key (0, 0) after a single step. This is independent integration evidence. It grants no phase credit or phone performance rating.
 
 Range seed 7 ran for 150 ticks. The player selected target 5 on tick 6, permitted fire from ticks 6 through 20 and requested one reload on tick 24. The direct run fired on ticks 10, 12 and 15, completed the reload on tick 95 and produced 13 ordered events. Its final state was `f0065592f315d869`.
