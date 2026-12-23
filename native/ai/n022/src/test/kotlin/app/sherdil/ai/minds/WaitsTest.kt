@@ -242,7 +242,7 @@ class WaitsTest {
             world.play(750)
             tell(world)
             assertEquals(emptyList(), world.play(1 + 899))
-            assertEquals(State.Alert(new), world.mind().state)
+            assertEquals(new, (world.mind().state as State.Alert).lastKnown)
             assertEquals(State.Routine, world.nextChange()?.second?.to)
             assertEquals(null, world.nextChange(), "Old news does not start another search")
         }
