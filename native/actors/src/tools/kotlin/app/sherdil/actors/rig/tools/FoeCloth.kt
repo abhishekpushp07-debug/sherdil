@@ -130,7 +130,7 @@ private fun hoodDown(dye: (Vec3, Vec3) -> Vec3) = piece("hood down", 350, Vec3(-
 private fun laid(p: Vec3, tall: Double, where: Double, round: Double = 0.012) = overlap(FORM.at(p) - tall, where, round)
 
 /** Four long pouches before his belly and a smaller one at each side. */
-private fun chestRig(hex: Int) = piece("chest rig", 900, Vec3(-0.30, 0.98, -0.27), Vec3(0.30, 1.40, 0.22), Follows.JACKET, hex, 0.0070) { p ->
+private fun chestRig(hex: Int) = piece("chest rig", 900, Vec3(-0.30, 0.98, -0.27), Vec3(0.30, 1.40, 0.22), Follows.TRUNK, hex, 0.0070) { p ->
     val q = p.onRight()
     var d = laid(p, 0.010, max(abs(p.y - 1.165) - 0.105, q.x - 0.215), 0.006)
     for (x in listOf(0.043, 0.128)) {
@@ -155,18 +155,24 @@ private fun satchel(hex: Int) = piece("satchel", 450, Vec3(-0.42, 0.70, -0.24), 
     minOf(bag, box(p, at + Vec3(-0.010, 0.055, 0.0), Vec3(0.068, 0.075, 0.170), 0.035) - 0.004)
 }
 
-/** Hard plates over chest, belly and back, a high collar and guards on the shoulders. */
-private fun plates(hex: Int) = piece("plates", 1800, Vec3(-0.52, 0.80, -0.30), Vec3(0.52, 1.62, 0.32), Follows.JACKET, hex, 0.0085, Surface.RUBBER, 0.07) { p ->
+/** Hard plates over chest, belly and back, and a high collar. */
+private fun plates(hex: Int) = piece("plates", 1300, Vec3(-0.30, 0.80, -0.30), Vec3(0.30, 1.62, 0.32), Follows.TRUNK, hex, 0.0085, Surface.RUBBER, 0.07) { p ->
     val q = p.onRight()
-    val arm = ARM.inverse() * q
     var d = laid(p, 0.060, max(panel(p.x, p.y - 1.245, 0.165, 0.150, 0.03), -abs(p.z) + 0.02))
     d = minOf(d, laid(p, 0.048, max(panel(p.x, p.y - 1.040, 0.175, 0.050, 0.02), -abs(p.z) + 0.02)))
     d = minOf(d, laid(p, 0.054, max(panel(p.x, p.y - 0.915, 0.150, 0.065, 0.03), p.z + 0.02)))
     d = minOf(d, laid(p, 0.030, max(abs(p.y - 1.160) - 0.150, q.x - 0.24), 0.02))
-    for ((from, to, tall) in listOf(Triple(-0.030, 0.085, 0.058), Triple(0.075, 0.175, 0.046)))
-        d = minOf(d, overlap(FORM.at(p) - tall, max(abs(-arm.y - (from + to) / 2) - (to - from) / 2, 0.135 - q.x), 0.014))
     val collar = overlap(abs(hypot(p.x, p.z - 0.010) - 0.142) - 0.011, max(1.425 - p.y, p.y - 1.545 - 0.20 * p.z), 0.010)
     minOf(d, collar)
+}
+
+/** Two hard caps on each shoulder, which go with the arm. */
+private fun shoulders(hex: Int) = piece("shoulder guards", 500, Vec3(-0.52, 1.10, -0.20), Vec3(0.52, 1.52, 0.24), Follows.JACKET, hex, 0.0085, Surface.RUBBER, 0.07) { p ->
+    val q = p.onRight()
+    val arm = ARM.inverse() * q
+    listOf(Triple(-0.030, 0.085, 0.058), Triple(0.075, 0.175, 0.046)).minOf { (from, to, tall) ->
+        overlap(FORM.at(p) - tall, max(abs(-arm.y - (from + to) / 2) - (to - from) / 2, 0.135 - q.x), 0.014)
+    }
 }
 
 private fun guards(hex: Int) = piece("thigh guards", 700, Vec3(-0.36, 0.40, -0.26), Vec3(0.36, 0.90, 0.20), Follows.LEGS, hex, 0.0080, Surface.RUBBER, 0.07) { p ->
@@ -202,7 +208,7 @@ enum class Garment(make: () -> Piece) {
     PLAIN_HELMET({ plainHelmet(0x38352f) }), BALACLAVA({ balaclava(0x28251f) }), HOOD_DOWN({ hoodDown(plain(0x3c352c, 0.14)) }), RAGGED_HOOD({ hoodDown(BROKEN) }),
     HEAVY_HELMET({ heavyHelmet(0x33302b) }), FACE_SHIELD({ faceShield(0x3d3a34) }), WINDOW({ window() }), SCARF({ scarf(0x6b5a40) }), SHORT_SCARF({ scarf(0x4e4637, end = false) }), WIDE_SCARF({ scarf(0x4f4333) }),
     COAT({ coat(0x4a443c) }), TUNIC({ coat(0x3a2f25, hem = 0.680) }), CLOAK({ cloak() }), CHEST_RIG({ chestRig(0x4b4330) }), WAISTCOAT({ waistcoat(0x574a38) }), SATCHEL({ satchel(0x5a4d36) }),
-    PLATES({ plates(0x393630) }), GUARDS({ guards(0x393630) });
+    PLATES({ plates(0x393630) }), SHOULDERS({ shoulders(0x393630) }), GUARDS({ guards(0x393630) });
 
     /** Without the side that lies unseen against the body. */
     val mesh by lazy { make().let { piece -> sculpted(listOf(piece)).without { JACKET.at(it) < -0.006 || TROUSERS.at(it) < -0.006 } } }

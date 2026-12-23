@@ -1,8 +1,12 @@
 package app.sherdil.actors.rig.tools
 
+import app.sherdil.actors.foe.tools.fall
 import app.sherdil.actors.hold.hold
+import app.sherdil.actors.foe.tools.fall
 import app.sherdil.actors.hold.tools.AHEAD
+import app.sherdil.actors.foe.tools.fall
 import app.sherdil.actors.hold.tools.heldGun
+import app.sherdil.actors.foe.tools.fall
 import app.sherdil.actors.hold.tools.stand
 import app.sherdil.actors.rig.*
 import app.sherdil.rules.FoeKind
@@ -44,6 +48,45 @@ fun foesMoving() = sheet("foes-moving", 6, FoeKind.entries.flatMap { kind ->
 /** The shield in his left hand from all round, standing and crouched. */
 fun shieldHeld() = sheet("shield", 4, listOf(0.0, 1.0).flatMap { crouch -> listOf(0.0, 150.0, 215.0, 260.0).map { from ->
     Cell("crouch %.0f, %.0f°".format(crouch, from), draw(foeWithGun(FoeKind.DHAALWALA, crouch), Camera.around(Vec3(0.0, 0.92, -0.25), from, 2.0), 440, 440))
+} })
+
+/** A foe as stiff as a board who has gone down, as high as his gear holds him: 0 on his back, 90 on his right side, 180 on his chest, 270 on his left. */
+fun lying(kind: FoeKind, roll: Double) = AT_EASE.copy().also { pose ->
+    val turn = turnX(90.0) * turnY(roll)
+    pose[Bone.PELVIS] = turn * AT_EASE[Bone.PELVIS]
+    pose.pelvis = Vec3(0.0, 0.0, 0.0)
+    pose.pelvis = Vec3(0.0, -lowest(PLAIN_MAN.posed(pose)) + listOf(kind.bulk.hip, kind.bulk.chest).maxOf { when (roll) { 0.0 -> it.back; 90.0 -> it.right; 180.0 -> it.front; else -> it.left } }, 0.0)
+}
+
+/** Both open hands beside his head, the palms ahead. */
+fun handsUp() = AT_EASE.copy().also { pose ->
+    val head = pose.frame(Bone.HEAD).at
+    for (side in Side.entries) pose.reachHand(side, Frame(head + Vec3(0.30 * side.sign, 0.16, -0.12), Quat.aligning(Vec3.FORWARD, Vec3.UP, Vec3.UP, -Vec3.FORWARD)), Vec3(side.sign, -0.6, 0.0))
+}
+
+fun Item.points() = (0 until mesh.vertices).map { v ->
+    fun row(r: Int) = (0..3).sumOf { k -> mesh.weights[v * 4 + k].toDouble() * (mesh.joints[v * 4 + k] * JOINT_FLOATS).let { j -> (0..2).sumOf { palette[j + it * 4 + r].toDouble() * mesh.places[v * 3 + it] } + palette[j + 12 + r] } }
+    Vec3(row(0), row(1), row(2))
+}
+private fun lowest(item: Item) = item.points().minOf { it.y }
+
+fun foesLying() = sheet("foes-lying", 4, FoeKind.entries.flatMap { kind -> listOf(0.0, 90.0, 180.0, 270.0).map { roll ->
+    Cell("${kind.id} %.0f".format(roll), draw(foeItems(kind, lying(kind, roll), ground = 0.0), Camera.around(Vec3(0.0, 0.1, 0.0), 60.0, 1.7, 28.0), 420, 270))
+} })
+
+/** The same as they really come down, each kind from another seed. */
+fun foesFallen() = sheet("foes-fallen", 4, FoeKind.entries.flatMap { kind -> listOf(1L, 2L).map { it + kind.ordinal * 2 }.flatMap { seed ->
+    val fall = fall(seed)
+    listOf(0.6, 1.0).map { share ->
+        val moment = fall.at(fall.seconds * share)
+        val hips = solve(moment.pose, moment.placement)[Bone.PELVIS].at
+        val gun = moment.gun!!
+        Cell("${kind.id} $seed", draw(foeItems(kind, moment.pose, moment.placement) + heldGun(kind.weapon, gun.frame), Camera.around(Vec3(hips.x, 0.25, hips.z), 60.0, 2.0, 24.0), 420, 300))
+    }
+} })
+
+fun foesYielding() = sheet("foes-yielding", 6, FoeKind.entries.flatMap { kind -> listOf(20.0, 200.0).map { from ->
+    Cell("${kind.id} %.0f°".format(from), draw(foeItems(kind, handsUp()), Camera.around(Vec3(0.0, 1.25, 0.0), from, 1.6), 300, 400))
 } })
 
 /** 45 pixels tall as in the film at 20 metres, each picture enlarged four times without smoothing. */

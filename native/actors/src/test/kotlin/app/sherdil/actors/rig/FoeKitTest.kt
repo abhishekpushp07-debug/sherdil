@@ -1,5 +1,6 @@
 package app.sherdil.actors.rig
 
+import app.sherdil.actors.foe.tools.fall
 import app.sherdil.actors.hold.hold
 import app.sherdil.actors.hold.tools.AHEAD
 import app.sherdil.actors.hold.tools.stand
@@ -13,6 +14,10 @@ import app.sherdil.actors.rig.tools.SHIELD
 import app.sherdil.actors.rig.tools.SHIELD_GRIP
 import app.sherdil.actors.rig.tools.foeClothes
 import app.sherdil.actors.rig.tools.foeItems
+import app.sherdil.actors.rig.tools.foeLoads
+import app.sherdil.actors.rig.tools.handsUp
+import app.sherdil.actors.rig.tools.lying
+import app.sherdil.actors.rig.tools.points
 import app.sherdil.actors.rig.tools.foeWithGun
 import app.sherdil.actors.rig.tools.holdingShield
 import app.sherdil.actors.rig.tools.posed
@@ -59,6 +64,17 @@ class FoeKitTest {
         println("Foe outlines against a plain man: " + alike.entries.joinToString { "%s %.2f".format(it.key.id, it.value) })
         // Close above what was measured, so that a lost item shows. The runner and the man with the tablet are known by how they move and what flies over them.
         val limits = listOf(0.77, 0.945, 0.96, 0.89, 0.83, 0.86, 0.53, 0.80, 0.71, 0.965, 0.83, 0.75)
+        // A lantern, satchel, radio, tube, tablet, or his field glasses and map case.
+        val loads = mapOf(FoeKind.PEHREDAR to 1, FoeKind.GOLABAAZ to 1, FoeKind.RADIOWALA to 1, FoeKind.TOPWALA to 1, FoeKind.DRONEWALA to 1, FoeKind.SARDAR to 2)
+        assertEquals(loads, FoeKind.entries.associateWith { foeLoads(it).size }.filterValues { it > 0 })
+        val gun = Frame(Vec3(0.14, 1.40, -0.55))
+        for (kind in loads.keys) foeItems(kind, AT_EASE, gun = gun).let { all ->
+            for (load in all.drop(1)) {
+                val shown = views.maxOf { outline(all, it).size - outline(all - load, it).size }
+                println("%s: %d of the 45 pixel outline are his load".format(kind.id, shown))
+                assertTrue(shown >= 3, "$kind carries something that nobody sees, $shown")
+            }
+        }
         for ((kind, share) in alike) assertTrue(share < limits[kind.ordinal], "$kind has lost something of his own, $share")
     }
 
@@ -97,9 +113,8 @@ class FoeKitTest {
 
     @Test
     fun `tube and radio lie against the back`() {
-        for (kind in listOf(FoeKind.TOPWALA, FoeKind.RADIOWALA)) with(foeClothes(kind)) {
-            // What hangs on the chest bone alone behind him is the load.
-            val load = (0 until vertices).filter { weights[it * 4] > 0.999f && joints[it * 4].toInt() == Bone.CHEST.joint && places[it * 3 + 2] > 0.14 && normals[it * 3 + 2] < -0.3 }
+        for (kind in listOf(FoeKind.TOPWALA, FoeKind.RADIOWALA)) with(foeLoads(kind).single().mesh) {
+            val load = 0 until vertices
             val waistcoat = Garment.WAISTCOAT.mesh.takeIf { kind == FoeKind.TOPWALA }
             val gap = load.minOf { v -> Vec3(places[v * 3].toDouble(), places[v * 3 + 1].toDouble(), places[v * 3 + 2].toDouble()).let { p ->
                 if (waistcoat == null) JACKET.at(p) else Measure.distance(waistcoat.places, waistcoat.parts.values.flatMap { it.asList() }.toIntArray(), p.array())
@@ -141,10 +156,63 @@ class FoeKitTest {
     }
 
     @Test
+    fun `what a fallen man carried lies on the ground or on him, and nothing goes under it`() {
+        val falls = (1L..8L).map { seed -> fall(seed).let { it.at(it.seconds) } }
+        var deepest = 0.0 to ""
+        for (kind in FoeKind.entries) for ((name, pose, placement) in listOf(0.0, 90.0, 180.0, 270.0).map { Triple("%.0f".format(it), lying(kind, it), Placement()) } +
+            falls.mapIndexed { i, it -> Triple("fall ${i + 1}", it.pose, it.placement) }) {
+            val items = foeItems(kind, pose, placement, ground = 0.0)
+            assertTrue(items.none { it.mesh === SHIELD })
+            val plain = PLAIN_MAN.posed(pose, placement).points().minOf { it.y }
+            val cloth = items[0].points()
+            (plain - cloth.minOf { it.y }).let { if (it > deepest.first) deepest = it to "$kind $name" }
+            // How high a fall lays him over his radio is for the fall to say.
+            if (foeLoads(kind).all { it.slips } || !name.startsWith("fall")) for (load in items.drop(1)) load.points().let { all ->
+                val low = all.minOf { it.y }
+                assertTrue(low > -0.005, "$kind $name: its foot is $low m under the ground")
+                // It lies on the ground, or its underside rests on his back or chest.
+                val rests = low < 0.02 || all.any { p -> cloth.any { (it - p).length < 0.035 } }
+                assertTrue(rests, "$kind $name: it hangs $low m up")
+                assertTrue(all.sumOf { it.y } / all.size < 0.55, "$kind $name: it stands")
+            }
+        }
+        // A cloak spread under his back is the deepest. The ground hides it.
+        println("Clothes go at most %.0f mm deeper than a plain man, %s".format(deepest.first * 1000, deepest.second))
+        assertTrue(deepest.first < 0.12, "$deepest")
+    }
+
+    @Test
+    fun `his things slip off without a jump while he falls`() {
+        for (kind in FoeKind.entries.filter { kind -> foeLoads(kind).any { it.slips } }) for (seed in 1L..4L) {
+            val fall = fall(seed)
+            var last: List<Vec3>? = null
+            for (frame in 0..(fall.seconds * 60).toInt() + 2) {
+                val moment = fall.at(frame / 60.0)
+                val now = foeItems(kind, moment.pose, moment.placement, ground = 0.0).drop(1).map { item -> item.points().let { all -> all.reduce { a, b -> a + b } * (1.0 / all.size) } }
+                last?.zip(now)?.forEach { (a, b) -> assertTrue((b - a).length * 60 < 9.0, "$kind, seed $seed: ${(b - a).length * 60} m/s at frame $frame") }
+                last = now
+            }
+        }
+    }
+
+    @Test
+    fun `nothing he wears is torn into points when he raises his hands`() {
+        fun Mesh.stretch(): Double {
+            val shape = Shape(places, normals, parts.values.flatMap { it.asList() }.toIntArray(), joints, weights)
+            return Measure.stretch(shape, Measure.skin(shape, posed(handsUp()).palette), 0.004).high
+        }
+        val worn = Garment.entries.associate { it.name to it.mesh.stretch() } + FoeKind.entries.associate { it.id to foeClothes(it).stretch() }
+        println("Longest edge with raised hands: " + worn.entries.joinToString { "%s %.1f".format(it.key, it.value) })
+        // The armpit of any jacket opens like this. What he wears over it stays together.
+        val sleeved = setOf("COAT", "TUNIC", "CLOAK", "SHOULDERS") + FoeKind.entries.map { it.id }
+        for ((name, most) in worn) assertTrue(most < if (name == "machinegun") 11.0 else if (name in sleeved) 7.0 else 4.0, "$name is drawn out to $most times its length")
+    }
+
+    @Test
     fun `a foe keeps to the triangles of a dressed man and hangs on the common skeleton`() {
-        println(FoeKind.entries.joinToString(prefix = "Foe triangles: ") { "${it.id} ${foeClothes(it).triangles}" })
+        println(FoeKind.entries.joinToString(prefix = "Foe triangles, clothes and loads: ") { "${it.id} ${foeClothes(it).triangles}+${foeLoads(it).sumOf { load -> load.mesh.triangles }}" })
         for (kind in FoeKind.entries) with(foeClothes(kind)) {
-            assertTrue(triangles <= 18_000, "$kind has $triangles")
+            assertTrue(triangles + foeLoads(kind).sumOf { it.mesh.triangles } <= 18_000, "$kind has $triangles")
             assertTrue(Surface.CAMOUFLAGE !in parts, "$kind wears the soldier's print")
             for (v in 0 until vertices) {
                 assertTrue(abs((0..3).sumOf { weights[v * 4 + it].toDouble() } - 1) < 1e-3, "$kind vertex $v")
@@ -158,9 +226,9 @@ class FoeKitTest {
     fun `only the shield bearer has a shield, upright before his gun, and not after he has given up`() {
         for (kind in FoeKind.entries) {
             val gun = Frame(Vec3(0.1, 1.4, -0.5), turnY(30.0) * turnX(-20.0))
-            val shield = foeItems(kind, AT_EASE, gun = gun).filter { it.mesh === SHIELD }
+            val shield = foeItems(kind, AT_EASE, gun = gun, ground = 0.0).filter { it.mesh === SHIELD }
             assertEquals(if (kind == FoeKind.DHAALWALA) 1 else 0, shield.size)
-            assertEquals(1, foeItems(kind, AT_EASE).size)
+            assertTrue(foeItems(kind, AT_EASE).none { it.mesh === SHIELD })
             for (item in shield) {
                 assertTrue(abs(item.palette[4]) < 1e-6 && abs(item.palette[5] - 1) < 1e-6, "it leans")
                 assertTrue(SHIELD.places.toList().chunked(3).maxOf { it[2] } < 0.0, "it stands behind the gun")
