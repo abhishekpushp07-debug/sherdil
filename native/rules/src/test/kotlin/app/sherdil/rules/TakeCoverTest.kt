@@ -469,6 +469,21 @@ class TakeCoverTest {
         assertEquals(Holding.CIVILIAN to 0.0, waiting.soldier.holding to waiting.soldier.gun?.bloom, "He says why, and the gun steadies")
         assertEquals(0, shots(blind.copy(holdFire = true), before = beside))
         assertEquals(null, waiting.soldier.holding, "He would not have fired anyway")
+
+        // The line starts at the gun he holds out at 30.3, not at him.
+        assertTrue(shots(blind) { it.civilians += Civilian(90, Vec2(28.9, 29.0)) } > 0, "Beside him, but clear of the gun")
+        assertEquals(0, shots(blind) { it.civilians += Civilian(90, Vec2(31.2, 29.0)) }, "Beside the gun")
+
+        // While he stays down the reason goes as soon as he stops trying, and the gun steadies at its usual pace.
+        shots(blind, before = beside)
+        assertEquals(Holding.CIVILIAN, waiting.soldier.holding)
+        assertEquals(null, waiting.play(Input(aad = true)).soldier.holding)
+        fun blooms(input: Input): List<Double?> {
+            shots(Input(aad = true), before = beside)
+            waiting.soldier.gun?.bloom = 0.1
+            return List(20) { waiting.play(input).soldier.gun?.bloom }
+        }
+        assertEquals(blooms(Input(aad = true)), blooms(blind))
         assertEquals(0, shots(blind, width = 20.0), "He would see nobody from either side")
     }
 
