@@ -43,6 +43,7 @@ class Recent(private val who: Long) {
     private val work = HandWork()
     private val aim = DrawnAim()
     private val recoil = Recoil()
+    private val wounds = Wounds(who)
     private val raise = Raise()
     private val duck = Duck()
     private val drawn = Drawn()
@@ -69,6 +70,9 @@ class Recent(private val who: Long) {
     /** How far this actor's shots have pushed the gun. It is not part of [aim], which stays on the line of every shot. */
     fun kick(fraction: Double = 1.0) = recoil.at(fraction)
 
+    /** What his last wounds do to him, seen from the model at this placement. It turns neither the walk nor the gun. */
+    fun flinch(placement: Placement, fraction: Double = 1.0) = wounds.at(tick - 1 + fraction, placement)
+
     /** The gun part the hands closed during the last completed tick. The caller says where that part is. */
     fun contact(at: (ContactName) -> Vec3): Contact? = contact?.let { Contact(it, tick - 1, at(it)) }
 
@@ -89,6 +93,7 @@ class Recent(private val who: Long) {
             }
             if (event is Event.Hit && event.target == who) hurtTick = id.tick
         }
+        wounds.observe(world)
         val shots = world.events.filterIsInstance<Event.Shot>().filter { it.who == who }
         recoil.advance(shots.map { it.weapon }, gunInHand) { world.soldier.id == who && world.burstGoesOn() }
         if (world.soldier.id == who) {
