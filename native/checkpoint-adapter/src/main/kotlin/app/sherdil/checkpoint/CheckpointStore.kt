@@ -47,11 +47,44 @@ sealed interface Saved {
 }
 
 /** Short messages for the player. */
-enum class Notice {
-    STORAGE_FULL, SAVE_FAILED, SAVE_TOO_NEW, SAVES_UNUSABLE;
+enum class Notice(private val hinglish: String, private val hindi: String, private val english: String) {
+    STORAGE_FULL(
+        "Phone ki storage bhar gayi hai. Yeh step save nahi hua. Thodi jagah khaali karein.",
+        "फ़ोन की स्टोरेज भर गई है। यह कदम सेव नहीं हुआ। थोड़ी जगह खाली करें।",
+        "Your phone's storage is full. This step was not saved. Please free some space.",
+    ),
+    SAVE_FAILED(
+        "Yeh step save nahi ho paya. Aap khelte rahein, agle step par phir koshish hogi.",
+        "यह कदम सेव नहीं हो पाया। आप खेलते रहें, अगले कदम पर फिर कोशिश होगी।",
+        "This step could not be saved. Play on, and the next step will try again.",
+    ),
+    SAVE_TOO_NEW(
+        "Yeh save game ke naye version ka hai. Aage khelne ke liye game update karein.",
+        "यह सेव गेम के नए वर्ज़न का है। आगे खेलने के लिए गेम अपडेट करें।",
+        "This save is from a newer version. Please update the game to go on.",
+    ),
+    SAVES_UNUSABLE(
+        "Purana save khul nahi paya. Aap nayi shuruaat kar sakte hain. Purani files rakhi rahengi.",
+        "पुराना सेव खुल नहीं पाया। आप नई शुरुआत कर सकते हैं। पुरानी फ़ाइलें रखी रहेंगी।",
+        "Your save could not be opened. You can begin again. The old files will be kept.",
+    );
 
-    fun text(language: Language): String = TODO("N034.26")
+    fun text(language: Language): String = when (language) {
+        Language.HINGLISH -> hinglish
+        Language.HINDI -> hindi
+        Language.ENGLISH -> english
+    }
 }
+
+/** What to tell the player when saving failed. Java has no type of its own for a full disk, so only the system's words tell. */
+fun noticeOf(problem: Throwable): Notice {
+    val full = generateSequence(problem) { it.cause }.take(DEEPEST_CAUSE).any { cause -> FULL.any { it in cause.message.orEmpty() } }
+    return if (full) Notice.STORAGE_FULL else Notice.SAVE_FAILED
+}
+
+/** Exceptions may name each other as their causes for ever. */
+private const val DEEPEST_CAUSE = 10
+private val FULL = listOf("ENOSPC", "No space left on device", "EDQUOT", "Disk quota exceeded")
 
 /**
  * The latest checkpoint, the one before it in the same run, and the last one of an earlier run, in one folder.
@@ -100,7 +133,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
         }
     } catch (problem: Throwable) {
         // Also what a codec throws. A save that fails must not end the game.
-        Saved.Failed(Notice.SAVE_FAILED, problem.toString())
+        Saved.Failed(noticeOf(problem), problem.toString())
     }
 
     /** Moves the older saves one place back. After each move a whole save, or a file that says one was there, is still in some place. */
@@ -163,7 +196,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
             Saved.Done
         }
     } catch (problem: IOException) {
-        Saved.Failed(Notice.SAVE_FAILED, problem.toString())
+        Saved.Failed(noticeOf(problem), problem.toString())
     }
 
     private companion object {
