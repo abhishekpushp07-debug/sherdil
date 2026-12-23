@@ -45,4 +45,4 @@ private fun gloveColour(p: Vec3, normal: Vec3): Vec3 {
     return base * (1 + 0.12 * hills(p * 45.0))
 }
 
-val GLOVE_PIECES = pair("glove", Surface.GLOVE, 0.0038, 1200, Vec3(0.44, 0.78, -0.12), Vec3(0.75, 1.12, 0.12), Follows.HANDS, ::gloveColour, GLOVES)
+val GLOVE_PIECES = pair("glove", Surface.GLOVE, 0.0038, 850, Vec3(0.44, 0.78, -0.12), Vec3(0.75, 1.12, 0.12), Follows.HANDS, ::gloveColour, GLOVES)

@@ -159,11 +159,11 @@ private const val PAINT = 0.03
 private val CROUCHED = palette(Pose().apply {
     for (side in Side.entries) {
         raiseArm(side, turnX(80.0) * turnZ(30.0 * side.sign))
-        bend(forearm(side), flex = 100.0, twist = 40.0)
+        bend(forearm(side), flex = 135.0, twist = 40.0)
         bend(hand(side), flex = 40.0)
         for (digit in Digit.entries) curl(side, digit, 50.0)
         bend(thigh(side), flex = 80.0, aside = 15.0)
-        bend(shin(side), flex = 90.0)
+        bend(shin(side), flex = 130.0)
         bend(foot(side), flex = 15.0)
         bend(toe(side), flex = 30.0)
     }

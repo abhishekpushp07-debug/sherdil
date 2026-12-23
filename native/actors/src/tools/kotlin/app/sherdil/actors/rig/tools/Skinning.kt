@@ -17,13 +17,17 @@ fun skinAt(p: Vec3, follows: Follows): List<Pair<Int, Double>> {
         Follows.HEAD -> skin.add(Bone.HEAD.joint, 1.0)
         Follows.NECK -> trunk(p, 1.0, skin, nods = true)
         Follows.HANDS -> arm(p, sideOf(p), 1.0, skin)
-        Follows.LEGS -> hips(p, 1.0, skin)
+        Follows.LEGS -> {
+            // Trousers that reach under the jacket move with the cloth lying over them.
+            val under = if (p.y < 0.84) 0.0 else smooth(0.850, 0.882, p.y)
+            hips(if (under == 0.0) p else p - JACKET.slope(p) * (under * JACKET.at(p)), 1.0, skin)
+        }
         Follows.JACKET -> {
             val side = sideOf(p)
             val shoulder = local(p, upperArm(side))
             // The deltoid turns by halves and stays round. The armpit is drawn straight between ribs and sleeve and takes cloth from both.
             val top = smooth(-0.045, 0.030, shoulder.x * side.sign)
-            val share = smooth(-0.060, mix(0.138, 0.095, top), -shoulder.y) * (1 - smooth(mix(0.055, 0.080, top), mix(0.162, 0.130, top), hypot(shoulder.x, shoulder.z)))
+            val share = smooth(-0.060, mix(0.130, 0.095, top), -shoulder.y) * (1 - smooth(mix(0.055, 0.080, top), mix(0.162, 0.130, top), hypot(shoulder.x, shoulder.z)))
             val round = share * (1 - share) * top
             hips(p, 1 - share - round, skin)
             skin.add(Helper.SHOULDER_R, side, 2 * round)
@@ -39,7 +43,9 @@ private fun local(p: Vec3, bone: Bone) = BOUND[bone].inverse() * p
 
 /** The seat, the hem of a jacket and the legs below them. */
 private fun hips(p: Vec3, share: Double, skin: Weights) {
-    val toRight = smooth(-0.02, 0.02, p.x)
+    // The legs part sharply. Over the lap the hem spans both and gives between them.
+    val band = mix(0.02, 0.06, smooth(0.86, 0.90, p.y))
+    val toRight = smooth(-band, band, p.x)
     for (side in Side.entries) {
         val half = share * (if (side == Side.RIGHT) toRight else 1 - toRight)
         val below = smooth(-0.08, 0.075, (p - BOUND[thigh(side)].at) dot Vec3(0.3 * side.sign, -0.95, 0.0))

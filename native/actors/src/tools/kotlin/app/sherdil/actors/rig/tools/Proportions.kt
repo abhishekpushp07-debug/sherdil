@@ -20,14 +20,14 @@ val GUIDES = listOf(
     Guide("bare head", "head", Vec3(0.0, 1.640, 0.005), 0.150, 0.193, 0.007),
     Guide("neck", "gaiter", Vec3(0.0, 1.490, 0.005), 0.157, 0.0, 0.018),
     Guide("shoulders", "jacket", Vec3(0.0, 1.360, 0.015), 0.535, 0.0, 0.037),
-    Guide("chest", "jacket", Vec3(0.0, 1.250, 0.0), 0.340, 0.278, 0.028),
+    Guide("chest", "jacket", Vec3(0.0, 1.250, 0.0), 0.340, 0.278, 0.0136),
     Guide("waist", "jacket", Vec3(0.0, 1.050, 0.0), 0.345, 0.260, 0.035),
     Guide("hips", "jacket", Vec3(0.0, 0.930, 0.010), 0.375, 0.270, 0.028),
     Guide("upper arm", "jacket", Vec3(0.177, 1.250, 0.015), 0.135, 0.145, 0.018),
     Guide("forearm", "jacket", Vec3(0.177, 1.030, 0.015), 0.123, 0.120, 0.017),
-    Guide("thigh", "trousers", Vec3(0.090, 0.790, 0.0), 0.205, 0.215, 0.022),
+    Guide("thigh", "trousers", Vec3(0.090, 0.790, 0.0), 0.205, 0.215, 0.0082),
     Guide("knee", "trousers", Vec3(0.090, 0.515, 0.0), 0.147, 0.160, 0.018),
-    Guide("calf", "trousers", Vec3(0.090, 0.380, 0.020), 0.152, 0.158, 0.018),
+    Guide("calf", "trousers", Vec3(0.090, 0.380, 0.020), 0.152, 0.158, 0.0061),
 )
 
 /** Landmarks up the body, from the ground. */
