@@ -517,8 +517,9 @@ internal class NightHud(
             c.drawLine(8f, 5f, 0f, -7f, ink(danger, 4f))
             c.restore()
             val name = kinds[mark.foe.kind.ordinal]
-            c.label(name, mark.nameX(left), 7f, EdgeWarnings.TEXT_SIZE, cream, Paint.Align.LEFT)
-            c.label("${mark.metres.roundToInt()} m", mark.rangeX(left), 7f,
+            c.label(name, mark.nameX(left), if (mark.stacked) -4f else 7f,
+                EdgeWarnings.TEXT_SIZE, cream, Paint.Align.LEFT)
+            c.label("${mark.metres.roundToInt()} m", mark.rangeX(left), if (mark.stacked) 18f else 7f,
                 EdgeWarnings.TEXT_SIZE, EdgeWarnings.rangeInk, Paint.Align.RIGHT)
             c.restore()
         }

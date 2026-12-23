@@ -19,7 +19,9 @@ internal class EdgeWarnings {
         var angle = 0f
         var x = 0f
         var y = 0f
+        var singleLineHalfWidth = 106f
         var halfWidth = 106f
+        val stacked get() = halfWidth < singleLineHalfWidth
         val arrowOffset get() = halfWidth - 19f
         fun nameX(left: Boolean) = -halfWidth + if (left) 39f else 8f
         fun rangeX(left: Boolean) = halfWidth - if (left) 8f else 39f
@@ -66,7 +68,7 @@ internal class EdgeWarnings {
         marks[i] = entry
         entry.foe = foe
         entry.metres = metres
-        entry.halfWidth = halfWidth
+        entry.singleLineHalfWidth = halfWidth
     }
 
     fun place(origin: Vec2, yaw: Double, width: Float, height: Float) {
@@ -85,16 +87,22 @@ internal class EdgeWarnings {
                 if (lane == -1 || abs(preferred - slot) < abs(preferred - lane)) lane = slot
             }
             if (left) leftLanes = leftLanes or (1 shl lane) else rightLanes = rightLanes or (1 shl lane)
-            // Stay between the clock and Sprint on the left. On the right, clear Reload
-            // and the secondary weapon, which moves under health on an open Fold.
+            // Leave the upper three right lanes above Roll, below the Fold weapon switch.
+            // The lower three sit beside Roll. On a square display put the range on a
+            // second line to keep the centre of the screen free without shrinking text.
             val top = if (!left && width < 1150f) 183f else 124f
             val bottom = height - if (left) 364f else 297f
-            val pitch = (bottom - top) / marks.size
+            val middle = if (left) (top + bottom) / 2 else minOf((top + bottom) / 2, bottom - 144f)
+            val lower = lane >= 3
+            val start = if (lower) middle else top
+            val pitch = ((if (lower) bottom else middle) - start) / 3
             mark.halfHeight = minOf(25f, pitch / 2 - 2f)
             mark.angle = Math.toDegrees(rad).toFloat()
-            val inset = mark.halfWidth + 12f
+            val margin = if (!left && lower) 141f else 12f
+            mark.halfWidth = minOf(mark.singleLineHalfWidth, (width / 2 - margin - 18f) / 2)
+            val inset = mark.halfWidth + margin
             mark.x = if (left) inset else width - inset
-            mark.y = top + (lane + .5f) * pitch
+            mark.y = start + (lane % 3 + .5f) * pitch
         }
     }
 }
