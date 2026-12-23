@@ -3,6 +3,8 @@ package app.sherdil.game.expedition
 import android.content.res.AssetManager
 import android.graphics.BitmapFactory
 import app.sherdil.actors.rig.JOINTS
+import app.sherdil.game.campaign.EscortClip
+import app.sherdil.game.campaign.escortClips
 import app.sherdil.game.campaign.Feature
 import app.sherdil.game.campaign.ChapterSound
 import app.sherdil.game.campaign.routeProp
@@ -117,6 +119,7 @@ internal class ValleyData(
     val mission: PatrolAssets? = null,
     val operation: Int = 0,
     val soundtrack: ChapterSound? = null,
+    val escorts: Map<Feature, EscortClip> = emptyMap(),
 ) {
     companion object {
         private fun ByteArray.direct() =
@@ -174,7 +177,7 @@ internal class ValleyData(
                     color("snowpack", "snow_01"), color("timber", "rough_wood"),
                     color("masonry", "old_stone_wall"))
                 return ValleyData(WalkSurface(FloatArray(81 * 111)), listOf(terrain, routeScenery(operation, terrain)), material, maps,
-                    patrol, operation, ChapterSound(operation))
+                    patrol, operation, ChapterSound(operation), escortClips(operation))
             }
             val file = if (mission) "pehli" else "chowki7"
             return DataInputStream(assets.open("landscape/$file.bin").buffered()).use { input ->

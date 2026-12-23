@@ -86,7 +86,7 @@ internal class ValleyRenderer(data: ValleyData) {
                 if (data.operation == 0) {
                     patrol!!.update(data.mission.start.session.world)
                 } else {
-                    route = RouteLayer(engine, scene, instance, ::entity, releases::addFirst)
+                    route = RouteLayer(engine, scene, instance, ::entity, releases::addFirst, data.escorts)
                 }
                 if (data.operation == 0 || data.operation in 3..4) {
                     shots = ShotLayer(engine, scene, data.mission.shots, ::entity, releases::addFirst)
