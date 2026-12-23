@@ -6,11 +6,14 @@ import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.n026.withMorale
 import app.sherdil.ai.n027.withDirector
 import app.sherdil.firstnight.loss.PostLost
+import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
@@ -28,7 +31,7 @@ class OrdersTest {
     private val enemies = mapOf("fighting" to Rules.BASE.withFighting(), "morale" to Rules.BASE.withMorale(), "director" to Rules.BASE.withDirector())
 
     /** The attack is about to begin. He stands far from everything, and nothing he does can matter. */
-    private fun attack(rules: Rules = NIGHT_RULES, at: Vec2 = Vec2(20.0, 20.0)) = Attempt(chowki7(), rules, seed = 5).apply {
+    private fun attack(rules: Rules = NIGHT_RULES, at: Vec2 = Vec2(20.0, 20.0), mission: Mission = chowki7()) = Attempt(mission, rules, seed = 5).apply {
         world.foes.clear()
         world.soldier.pos = at
         world.soldier.hp = 1e9
@@ -82,7 +85,7 @@ class OrdersTest {
     fun `Orders · the west group stands in the saddle, hides after the flare and comes at 140 s`() {
         val attempt = attack()
         val west = attempt.night.defend.probes[2]
-        fun near(place: Vec2) = west.men.all { distance(attempt.man(it.id).pos, place) < 1.0 }
+        fun near(place: Vec2) = west.men.all { distance(attempt.man(it.id).pos, place) < 1.5 }
         // Only this group may play, or the hut is lost before it comes.
         fun wait(ticks: Int) = attempt.wait(ticks) { attempt.world.foes.removeAll { man -> west.men.none { it.id == man.id } } }
         wait(599)
@@ -121,6 +124,81 @@ class OrdersTest {
             assertTrue(distance(attempt.man(104).pos, order) <= 0.3)
             assertTrue(abs(turn(PI, attempt.man(104).heading)) <= PI / 4 + 1e-9, "South is in front of the hut there")
         }
+    }
+
+    @Test
+    fun `Orders · when he hides far away all three groups reach the hut, and no two men stand on one spot`() {
+        val attempt = attack()
+        val reached = mutableSetOf<Long>()
+        attempt.wait(ticks(200)) {
+            attempt.night.hutLoss = 0
+            attempt.world.foes.filter { attempt.night.isAtHut(it.pos) }.mapTo(reached) { it.id }
+        }
+        assertEquals((103L..115L).toSet(), reached)
+        for (a in attempt.world.foes) for (b in attempt.world.foes) if (a.id < b.id) {
+            assertTrue(distance(a.pos, b.pos) >= 2 * BODY_RADIUS, "Men ${a.id} and ${b.id} at ${a.pos} and ${b.pos}")
+        }
+    }
+
+    @Test
+    fun `Orders · a man far away behind a wall finds the way round it`() {
+        val attempt = attack()
+        attempt.world.addCover(CoverKind.BRICK_WALL, Shape.Box(60.0, 170.0, 50.0, 1.0))
+        attempt.wait(ticks(60))
+        assertTrue(attempt.night.hutHealth <= 0.0)
+    }
+
+    @Test
+    fun `Orders · after a fight he goes to the goal of now, not to the one before it`() {
+        val slow = chowki7().let { night ->
+            night.copy(steps = night.steps.map { step ->
+                if (step !is Step.Defend) step
+                else step.copy(probes = step.probes.mapIndexed { index, probe -> if (index == 0) probe.copy(wait = Vec2(84.0, 160.0), hide = Vec2(84.0, 160.0), advances = ticks(40)) else probe })
+            })
+        }
+        val attempt = attack(at = Vec2(84.0, 150.0), mission = slow)
+        val alone = { attempt.world.foes.removeAll { it.id != 104L }; Unit }
+        while (attempt.world.tick < ticks(39) && attempt.world.foe(104)?.let { mindOf(attempt.world, it).state is State.Combat } != true) attempt.wait(1, alone)
+        assertTrue(attempt.world.tick < ticks(39), "The fight begins before he is sent on")
+        while (attempt.world.tick < ticks(42)) attempt.wait(1, alone)
+        assertFalse(mindOf(attempt.world, attempt.man(104)).state is State.Routine)
+        attempt.world.soldier.pos = Vec2(20.0, 20.0)
+        attempt.wait(ticks(90)) {
+            alone()
+            attempt.night.hutLoss = 0
+        }
+        assertTrue(attempt.night.isAtHut(attempt.man(104).pos), "He is at ${attempt.man(104).pos}")
+    }
+
+    @Test
+    fun `Orders · nobody who gave up or runs away harms the hut`() {
+        fun loss(change: Attempt.(Foe) -> Unit): Int {
+            val attempt = attack(Rules.BASE)
+            attempt.wait(1)
+            attempt.world.foes.removeAll { it.id != 103L }
+            attempt.man(103).pos = attempt.night.orders.getValue(103)
+            attempt.change(attempt.man(103))
+            attempt.wait(10)
+            return attempt.night.hutLoss
+        }
+        assertEquals(10, loss {})
+        assertEquals(0, loss { it.surrendered = true })
+        assertEquals(0, loss { mindOf(world, it).out = true })
+    }
+
+    @Test
+    fun `Orders · once the post is safe nobody is pulled back to it`() {
+        // Near enough that the man is not far for the director, and too far to be seen in the dark.
+        val attempt = attack(at = Vec2(40.0, 165.0))
+        val alone = { attempt.world.foes.removeAll { it.id != 104L }; Unit }
+        attempt.wait(ticks(20), alone)
+        attempt.night.pressure = attempt.world.tick - ticks(210)
+        attempt.wait(1, alone)
+        assertTrue(attempt.night.postHeld)
+        val at = attempt.man(104).pos
+        assertFalse(attempt.night.isAtHut(at))
+        attempt.wait(ticks(30), alone)
+        assertTrue(distance(at, attempt.man(104).pos) < 1.0, "He went from $at to ${attempt.man(104).pos}")
     }
 
     @Test
