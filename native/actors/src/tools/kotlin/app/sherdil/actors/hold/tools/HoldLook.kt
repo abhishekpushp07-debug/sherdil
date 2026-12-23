@@ -4,6 +4,7 @@ import app.sherdil.actors.hold.AIMING_EYE
 import app.sherdil.actors.hold.BUTT_REST
 import app.sherdil.actors.hold.Hold
 import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.hold.pistol
 import app.sherdil.actors.hold.shoulder
 import app.sherdil.actors.rig.AT_EASE
 import app.sherdil.actors.rig.Bone
@@ -108,6 +109,17 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
         val left = hold.gun * SOCKETS.getValue(Weapon.INSAS).support!!.at
         sheet("hold-hands", 4, listOf(20.0, 90.0, 200.0, 270.0).flatMap { from -> listOf(close(left, from, 5.0)) } +
             listOf(close(left, 90.0, -50.0), close(left, 270.0, 60.0), close(hold.gun.at, 90.0, 5.0), close(hold.gun.at, 270.0, 5.0)))
+    },
+    "pistol" to {
+        val hold = pistol(stand(), 0.0, 0.0, 0.0)
+        turntable("hold-pistol", Weapon.PISTOL, hold)
+        val items = listOf(BODY.posed(hold.pose)) + blockGun(Weapon.PISTOL, hold.gun)
+        fun close(label: String, from: Double, above: Double) = Cell(label, draw(items, Camera.around(hold.gun.at, from, 0.32, above), 400, 400))
+        sheet("hold-pistol-hands", 3, listOf(close("top", 180.0, 80.0), close("right", 90.0, 5.0), close("left", 270.0, 5.0),
+            close("front", 0.0, 5.0), close("left, from above", 230.0, 35.0), close("under", 60.0, -40.0)))
+        for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) for (bearing in listOf(-30.0, 0.0, 30.0)) {
+            println("M PISTOL crouch %.0f %3.0f° up %3.0f° right: %s".format(crouch, pitch, bearing, Misses(Weapon.PISTOL, pistol(stand(crouch), crouch, pitch, bearing))))
+        }
     },
     "crouch" to { turntable("hold-crouch", Weapon.INSAS, shoulder(Weapon.INSAS, stand(1.0), 1.0, 0.0, 0.0)) },
     "worst" to {

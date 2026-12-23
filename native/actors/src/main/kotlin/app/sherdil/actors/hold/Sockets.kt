@@ -53,7 +53,7 @@ val SOCKETS: Map<Weapon, Sockets> = mapOf(
     Weapon.PISTOL to Sockets(
         rake = 12.0,
         muzzle = at(0.15, 0.07),
-        support = Frame(at(0.02, -0.01, -0.012), turnY(-35.0) * turnX(-12.0)),
+        support = Frame(at(0.02, -0.02, -0.012), turnY(-35.0) * turnX(-12.0)),
         sight = SightLine(rear = at(-0.04, 0.085), front = at(0.14, 0.085)),
         feed = at(-0.01, -0.06),
         bolt = at(-0.03, 0.075),

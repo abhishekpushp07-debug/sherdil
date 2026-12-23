@@ -6,12 +6,16 @@ import app.sherdil.actors.hold.tools.STEEPEST
 import app.sherdil.actors.hold.tools.SWEEP
 import app.sherdil.actors.hold.tools.stand
 import app.sherdil.actors.rig.Bone
+import app.sherdil.actors.rig.Digit
+import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Socket
 import app.sherdil.actors.rig.Solved
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.knuckle
 import app.sherdil.actors.rig.solve
 import app.sherdil.actors.rig.turnY
 import app.sherdil.rules.Weapon
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -86,6 +90,34 @@ class HoldTest {
                 }
                 before = now
             }
+        }
+    }
+
+    @Test
+    fun `both thumbs stay clear of the pistol's slide`() {
+        for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) for (bearing in listOf(-30.0, 0.0, 55.0)) {
+            val hold = pistol(stand(crouch), crouch, pitch, bearing)
+            val man = solve(hold.pose)
+            val slide = SOCKETS.getValue(Weapon.PISTOL).muzzle.y
+            for (side in Side.entries) for (joint in 2..3) for (along in listOf(0.0, 0.5, 1.0)) {
+                val bone = knuckle(side, Digit.THUMB, joint)
+                val at = hold.gun.inverse() * (man[bone] * (bone.offset * along))
+                // The block slide is 28 mm wide and 32 mm high, and a gloved thumb is 9 mm thick to each side.
+                val clear = abs(at.x) > 0.014 + 0.009 || at.y < slide - 0.016 - 0.009
+                assertTrue(clear, "$side thumb at $at, aiming $pitch up and $bearing right")
+                assertTrue(at.x < 0.02, "$side thumb went round to the right, $at")
+            }
+        }
+    }
+
+    @Test
+    fun `the support palm lies on the firing hand and the pistol stays before his eye`() {
+        for (crouch in listOf(0.0, 1.0)) for (pitch in -9..9) for (bearing in listOf(-30.0, 0.0, 30.0, 55.0)) {
+            val missed = Misses(Weapon.PISTOL, pistol(stand(crouch), crouch, pitch * STEEPEST / 9, bearing))
+            val said = "crouch $crouch, ${pitch * 5} up, $bearing right: $missed"
+            assertTrue(missed.rightMm < 1.0 && missed.leftMm < 1.0 && missed.eyeMm < 1.0, said)
+            assertTrue(missed.rightDegrees < 20 && missed.leftDegrees < 20, said)
+            assertTrue(missed.faceDegrees < 5, said)
         }
     }
 
