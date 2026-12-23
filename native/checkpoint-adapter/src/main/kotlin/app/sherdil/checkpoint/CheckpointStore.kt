@@ -354,7 +354,8 @@ class ProfileStore(private val files: Files) {
      * He has won a night of this scenario. One write keeps the reward for completing the mission, its izzat, the better win, and that
      * this attempt is over, so a night is never over and unpaid. Only the first won night of a mission is paid and changes the izzat,
      * and that is decided here, by what the disk has now. izzat turns the value from before into the new one. Asking twice changes
-     * nothing and gets the same answer. When this throws, ask again until it answers, as with claim.
+     * nothing and gets the same answer. An attempt that this profile does not know is over too, but
+     * it is not paid. When this throws, ask again until it answers, as with claim.
      */
     @Synchronized
     fun win(attempt: Long, scenario: String, best: Best, izzat: (Int) -> Int): Won {
@@ -364,12 +365,12 @@ class ProfileStore(private val files: Files) {
         // Reading it from the disk after the write could fail, and then the results to pay would be lost.
         var after = Profile()
         val pay = update { old ->
-            val known = attempt in old.attempts
-            val first = known && old.claimed.none { it.result == completion }
+            val first = attempt in old.attempts && old.claimed.none { it.result == completion }
             after = old.copy(
                 claimed = if (first) old.claimed + Claim(attempt, completion) else old.claimed,
                 izzat = if (first) izzat(old.izzat).coerceIn(0, MOST_IZZAT) else old.izzat,
-                counted = if (known) old.counted + attempt else old.counted,
+                // Also when it is not known here, because then it can never be paid. On offer it would only be in the way of others.
+                counted = old.counted + attempt,
                 levels = old.levels.record(scenario, best),
             )
             after

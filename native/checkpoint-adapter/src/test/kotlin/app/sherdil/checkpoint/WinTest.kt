@@ -9,6 +9,7 @@ import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** The end of a won night, on a disk that fails. */
@@ -102,13 +103,31 @@ class WinTest {
     }
 
     @Test
-    fun `Win · a night of an attempt that the profile does not know pays nothing, so it stays on offer`() {
+    fun `Win · a night of an attempt that the profile does not know pays nothing, and it is over`() {
         val disk = played(begun = false)
         repeat(2) { assertEquals(Won(izzat = 100, counted = false, emptySet()), ProfileStore(disk).win()) }
         assertEquals(best, ProfileStore(disk).open().levels.best["camp"])
-        // Its begin had failed, and the host asks for it again too late.
-        ProfileStore(disk).begin(5)
-        assertTrue(offered(disk))
+        assertTrue(!offered(disk))
+    }
+
+    @Test
+    fun `Win · after a lost profile, a won night neither hides nor pushes out the run that he did not finish`() {
+        val disk = MemoryFiles()
+        val profiles = ProfileStore(disk)
+        val store = CheckpointStore(disk, RECORDS, profiles::open)
+        fun play(attempt: Long) {
+            profiles.begin(attempt)
+            assertEquals(Saved.Done, store.save(capture(rounds = attempt.toInt(), attempt = attempt)))
+        }
+        fun offered() = assertIs<Found.Game>(store.offer(Difficulty.JAWAN)).header.attempt
+        play(3)
+        play(5)
+        for (name in listOf("profile.save", "profile.copy")) disk.content.remove(name)
+        profiles.win()
+        assertEquals(3, offered())
+        play(7)
+        profiles.win(7, "ridge", best) { it }
+        assertEquals(3, offered())
     }
 
     @Test
