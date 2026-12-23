@@ -29,10 +29,11 @@ def audit(path):
         # The packed UV selects the fragment branch. A varying code across one
         # triangle would draw strips of unrelated materials between its vertices.
         timber, boards, stone, lime, jute, metal, snow, iron = range(1, 9)
+        signal_walls = {230, 231, 232, 233}
         expected = {
             -3: {timber, boards, metal, snow}, -2: {lime, metal, snow, iron}, -1: {stone, iron},
             **{key: {timber, jute, snow, iron} for key in range(200, 203)},
-            **{key: {timber, boards, stone, lime, iron} for key in range(230, 234)},
+            **{key: {timber, boards, stone, lime, iron} for key in signal_walls},
             **{key: {timber, boards, stone, lime} for key in range(234, 239)},
         }
         ids = set()
@@ -52,9 +53,12 @@ def audit(path):
             for x, y, z, layer, u, v in Struct("<3f3xBHH").iter_unpack(stream.read(20 * n)):
                 assert all(abs(p - box[i]) <= box[i+3] for i, p in enumerate((x, y, z)))
                 mesh_layers.add(layer)
+                if key:
+                    # Zero-key terrain and foliage retain their own texture coordinates.
+                    assert v == (65535 if key in signal_walls else 0), f"Invalid signal tag on {key}"
                 if key in expected:
                     finish = round(u / 6553.5)
-                    assert layer == 205 and v == 0 and 0 <= finish <= 8 and abs(6553.5*finish - u) <= 1
+                    assert layer == 205 and 0 <= finish <= 8 and abs(6553.5*finish - u) <= 1
                     finishes.append(finish)
                 if layer == 155 and 0 <= x <= 160 and 0 <= z <= 220:
                     assert abs(y - max(0, min(4, (142.5 - z) / 6))) < 1e-5

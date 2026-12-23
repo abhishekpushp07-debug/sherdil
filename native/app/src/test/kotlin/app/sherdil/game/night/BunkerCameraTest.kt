@@ -34,7 +34,7 @@ class BunkerCameraTest {
             }
     }
 
-    @Test fun insideLookingAtTheStoresOnlyTheNearShellIsRemoved() {
+    @Test fun insideLookingAtTheStoresKeepAllWallsForTheLocalCutaway() {
         val world = chowki7().start(7L)
         val cam = ChaseCamera()
         cam.resize(960, 540)
@@ -42,8 +42,7 @@ class BunkerCameraTest {
         world.soldier.pos = Vec2(84.0, 95.0)
         cam.follow(world)
         assertTrue("Keep the overhead slab when the ray is below the lintel", cam.showPiece(-2L, world))
-        assertFalse(cam.showPiece(230L, world))
-        for (id in listOf(-1L, 231L, 232L, 233L)) assertTrue("Missing $id", cam.showPiece(id, world))
+        for (id in listOf(-1L, 230L, 231L, 232L, 233L)) assertTrue("Missing $id", cam.showPiece(id, world))
         cam.turn(0.0, -40.0)
         cam.follow(world)
         assertFalse("An elevated view must not hide the player", cam.showPiece(-2L, world))
@@ -52,17 +51,19 @@ class BunkerCameraTest {
         assertTrue(cam.showPiece(-2L, world))
     }
 
-    @Test fun theDoorJambCannotSliceThroughTheSoldiersShoulder() {
+    @Test fun theWestJambAndFarWallSurviveEveryFrameOfTheDoorwayPan() {
         val world = chowki7().start(7L)
         world.soldier.pos = Vec2(81.95, 94.86)
         val cam = ChaseCamera()
         cam.resize(1280, 720)
-        cam.turn(167.0 - cam.yawDegrees, 0.0)
-        cam.follow(world)
-        assertFalse("Clear the west jamb", cam.showPiece(231L, world))
-        assertTrue(cam.showPiece(230L, world))
-        cam.turn(13.0, 0.0)
-        cam.follow(world)
-        for (id in 230L..233L) assertTrue("Keep wall $id from the centre", cam.showPiece(id, world))
+        for (heading in 155..206) {
+            cam.turn(heading - cam.yawDegrees, 0.0)
+            cam.follow(world)
+            // Even when a jamb covers one shoulder, the shader needs the rest of
+            // that same wall. Silently dropping a whole building would pass a
+            // simple visibility test for the soldier but would flash on return.
+            for (id in 230L..233L)
+                assertTrue("Lost wall $id at $heading", cam.showPiece(id, world))
+        }
     }
 }

@@ -24,9 +24,6 @@ internal class ChaseCamera {
         private set
     var eyeZ = 0.0
         private set
-    // The four signal walls never move. Only the lens gets a clearance margin,
-    // built once from each authored footprint, outside the rules and visibility model.
-    private val paddedWalls = arrayOfNulls<Shape.Box>(4)
     private var foot = Vec2(0.0, 0.0)
     private var altitude = 0.0
     private var eye = foot
@@ -135,14 +132,11 @@ internal class ChaseCamera {
         if (id == -3L) return crossing(foot, eye, ARMOURY) == null
         if (id <= 0) return true
         val piece = world.cover.firstOrNull { it.id == id } ?: return false
-        val footprint = piece.shape
-        val occluder = if (id in 230L..233L && footprint is Shape.Box) {
-            val slot = (id - 230L).toInt()
-            val margin = .27 // Shoulders and projecting jambs, less than the 35 cm body radius.
-            paddedWalls[slot] ?: Shape.Box(footprint.x - margin, footprint.y - margin,
-                footprint.w + 2 * margin, footprint.h + 2 * margin).also { paddedWalls[slot] = it }
-        } else footprint
-        val t = crossing(foot, eye, occluder) ?: return true
+        // Keep all extant bunker surfaces in the depth pass. Only the section
+        // between lens and shoulders is clipped in valley.mat. A single wall can
+        // span most of the image and must not switch off at a doorway.
+        if (id in 230L..233L && piece.kind == CoverKind.HUT_WALL) return true
+        val t = crossing(foot, eye, piece.shape) ?: return true
         val base = when (val shape = piece.shape) {
             is Shape.Circle -> shape.y
             is Shape.Box -> (foot.y + (eye.y - foot.y) * t).coerceIn(shape.y, shape.y + shape.h)

@@ -48,6 +48,8 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         CoverKind.BERM -> 219
         else -> 205
     })
+    // Chowki's four signal walls own their trim. The roof and stair have separate IDs.
+    private val signalWall = if (kind == CoverKind.HUT_WALL && id in 230L..233L) 1f else 0f
     private val random = Random(8021L + id * 907L)
     private fun noise() = random.nextDouble() * 2 - 1
     // Model heights are relative to the visible grade. Use every corner's own Z,
@@ -55,7 +57,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
     // Material selection lives in the existing normalized UV, shared by all
     // vertices of each face. Keep every destructible piece in its original draw.
     private fun vertex(p: Vec3, c: Int, finish: Float = 0f) =
-        mesh.vertex(p.x.toFloat(), (p.y + nightLevel(p.z)).toFloat(), p.z.toFloat(), c, finish)
+        mesh.vertex(p.x.toFloat(), (p.y + nightLevel(p.z)).toFloat(), p.z.toFloat(), c, finish, signalWall)
 
     private fun quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, colour: Int, finish: Float = 0f) {
         val n = ((b - a) cross (d - a)).unit()

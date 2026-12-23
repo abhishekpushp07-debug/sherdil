@@ -4,6 +4,7 @@ import app.sherdil.firstnight.ARMOURY_DOOR
 import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.withArmouryDoor
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Scenario
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
 import java.nio.ByteBuffer
@@ -164,10 +165,30 @@ class NightPostsTest {
         }
     }
 
+    @Test fun signalTagRequiresBothWallKindAndIdentityEvenAtTheSameSite() {
+        val scene = chowki7().scenario
+        val wall = scene.cover.single { it.id == 230L }
+        val rock = scene.cover.single { it.id == 214L }
+        val moved = Scenario("wall-tags", scene.size, scene.soldier, listOf(
+            wall.copy(id = 229L), rock.copy(id = 230L),
+        ))
+        val batches = nightPosts(moved.world(1L))
+        for (id in listOf(229L, 230L)) {
+            val data = ByteBuffer.wrap(batches.getValue(id).encode()).order(ByteOrder.LITTLE_ENDIAN)
+            val count = data.int
+            assertTrue(count > 0)
+            for (i in 0 until count) {
+                assertEquals("Unexpected signal tag on $id", 0, data.getShort(8 + i * 20 + 18).toInt())
+            }
+        }
+    }
+
     @Test fun everyBlockerHasItsOwnGroundedMeshAndDoorsRemainPassable() {
         val world = chowki7().withArmouryDoor().start(1L)
         val ruleHeight = world.terrain.height(Vec2(78.0, 131.0))
         val batches = nightPosts(world)
+        val signalWalls = setOf(230L, 231L, 232L, 233L)
+        assertTrue(batches.keys.containsAll(signalWalls))
         assertEquals(ruleHeight, world.terrain.height(Vec2(78.0, 131.0)), 0.0)
         assertEquals(world.cover.map { it.id }.toSet() + setOf(-1L, -2L, -3L), batches.keys)
         var triangles = 0
@@ -194,7 +215,8 @@ class NightPostsTest {
                 rgb[i] = data.int
                 assertEquals("Material for cover $id", layer, rgb[i] ushr 24)
                 val u = data.short.toInt() and 65535
-                assertEquals(0, data.short.toInt())
+                val v = data.short.toInt() and 65535
+                assertEquals("Signal wall tag on $id vertex $i", if (id in signalWalls) 65535 else 0, v)
                 val finish = (u + 3277) / 6554
                 assertTrue("Unknown finish $u", finish in 0..8 && kotlin.math.abs(u - finish * 6553.5) <= 1)
                 if (layer != 205) assertEquals(0, u)

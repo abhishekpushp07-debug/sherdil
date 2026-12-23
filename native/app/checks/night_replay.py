@@ -46,6 +46,19 @@ def cloth(ctx):
     """ + fragment)
 
 
+def rig_mesh(ctx, actors, data):
+    mesh = BytesIO(data)
+    header, count, n, k = read(mesh, ">4sIII")
+    assert header == b"SDA1" and count == 69
+    vertices = ctx.buffer(mesh.read(n * 28))
+    indices = ctx.buffer(mesh.read(k * 2))
+    if mesh.read(1):
+        raise ValueError("Trailing actor data")
+    return ctx.vertex_array(actors,
+        [(vertices, "3f 4f1 4f1 4u2", "point", "color", "joints", "weights")],
+        indices, index_element_size=2)
+
+
 def inspect_trench(target, deferred, width, height, subject):
     """Measure each building after terrain, the parapet and the patrol have written depth."""
     def capture():
@@ -119,14 +132,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None):
         for name in package.namelist():
             if not name.startswith("assets/patrol/") or not name.endswith(".bin"):
                 continue
-            mesh = BytesIO(package.read(name))
-            header, count, n, k = read(mesh, ">4sIII")
-            assert header == b"SDA1" and count == 69
-            vertices = ctx.buffer(mesh.read(n * 28))
-            indices = ctx.buffer(mesh.read(k * 2))
-            equipment[Path(name).stem] = ctx.vertex_array(actors,
-                [(vertices, "3f 4f1 4f1 4u2", "point", "color", "joints", "weights")],
-                indices, index_element_size=2)
+            equipment[Path(name).stem] = rig_mesh(ctx, actors, package.read(name))
     joints = ctx.texture((4, 69), 4, dtype="f4")
     joints.filter = (gl.NEAREST, gl.NEAREST)
     joints.use(len(textures))

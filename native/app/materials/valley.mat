@@ -40,6 +40,19 @@ fragment {
         return (.65 + .35*smoothstep(.0,.22,dot(foot,foot))) * (1.0 - .48*shadow);
     }
 
+    // In plan view the near wall opens gradually, just behind the shoulders.
+    // The aperture widens towards the lens. Keep walls ahead of the soldier
+    // opaque and leave the real north opening visible throughout a turn.
+    float nearCover(highp vec2 pos, highp vec2 eye) {
+        highp vec2 toEye = eye - materialParams.boots;
+        highp vec2 axis = toEye * inversesqrt(max(dot(toEye, toEye), .01));
+        highp vec2 offset = pos - materialParams.boots;
+        highp float along = dot(offset, axis);
+        highp float across = abs(dot(offset, vec2(-axis.y, axis.x)));
+        highp float width = (.74 + .36 * along) * smoothstep(-.12, .46, along);
+        return smoothstep(-.035, .035, across - width);
+    }
+
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
         // The engine recentres its world around the eye. Texture coordinates stay in map space.
@@ -393,15 +406,21 @@ fragment {
                 highp vec2 d2 = pos.xz - vec2(84.0,91.5);
                 float lamp = 1.0 / (1.0 + 0.28 * min(dot(d1,d1), dot(d2,d2)));
                 float pole = min(dot(d1,d1), dot(d2,d2));
+                // Lamp fittings share the floor draw. Both lamps are bounded
+                // by their 0.277 m caps. Apply the same opening to these and
+                // the four marked walls while the soldier is at ground level.
+                bool building = layer > .76 && layer < .83;
+                if (building && (getUV0().y > .5 || pole < .080) && materialParams.boots.x >= .0) {
+                    opacity = nearCover(pos.xz, pos.xz - ray.xz);
+                }
                 // Do not add the bulb's colour back onto the iron cage or the plinth.
-                float casting = layer > .76 && layer < .83 && getUV0().x > .75 ? .19 : 1.0;
+                float casting = building && getUV0().x > .75 ? .19 : 1.0;
                 col += lamp * casting * vec3(0.50,0.26,0.06);
                 if (pos.z > 88.0 && pos.z < 101.0 && pos.x > 48.0 && pos.x < 89.0) {
                     // The hood of each lintel light limits its throw to the jamb and snow below.
                     highp vec2 delta = pos.xz - (pos.x < 68.0 ? vec2(54.3,91.8) : vec2(81.95,92.8));
                     float pool = 1.0 - smoothstep(.03, 3.7, dot(delta,delta));
                     vec3 paint = getColor().rgb;
-                    bool building = layer > .76 && layer < .83;
                     float bounce = building ? .18 + .72 * paint.r : .86;
                     col += vec3(.37,.185,.037) * bounce * pool * (1.0 - smoothstep(6.48,6.83,pos.y));
                     if (building && pos.y > 5.20 && getUV0().x < .05) {
