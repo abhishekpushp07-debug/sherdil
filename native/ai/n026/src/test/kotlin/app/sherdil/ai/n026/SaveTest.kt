@@ -30,7 +30,7 @@ class SaveTest {
                 morale = 40.0 + squad
                 remember()
                 morale = 20.0 + squad
-                harmed(tick = 6 + squad)
+                shock(tick = 6 + squad)
                 crossfire(tick = 3, from = Vec2(40.0, 10.0), centre = Vec2(40.0, 30.0))
                 crossfire(tick = 4 + squad, from = Vec2(60.0, 30.0), centre = Vec2(40.0, 30.0))
             }
