@@ -8,11 +8,13 @@ import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 class DutiesTest {
     private val yard = Scenario(
@@ -138,5 +140,22 @@ class DutiesTest {
         assertEquals(world.fingerprint(), world.copy().fingerprint())
         assertFailsWith<IllegalArgumentException> { yard.world(seed = 1).assign(Roster(listOf(gate), mapOf(3L to Duty.Fire("tower")))) }
         assertFailsWith<IllegalArgumentException> { yard.world(seed = 1).assign(Roster(listOf(gate), mapOf(9L to Duty.Fire("gate")))) }
+    }
+
+    @Test
+    fun `Duties · a roster without problems can be given again and again`() {
+        for (men in 1..6) {
+            val foes = List(men) { ScenarioFoe(it + 1L, FoeKind.PEHREDAR, Vec2(5.0 + 4 * it, 5.0)) }
+            val stones = ScenarioCover(CoverKind.ROCK, Shape.Circle(20.0, 20.0, 0.4))
+            val scenario = Scenario("fire", Size(40.0, 40.0), Vec2(39.0, 39.0), foes = foes, cover = listOf(stones))
+            val roster = Roster(listOf(Place("fire", Vec2(20.0, 20.0))), foes.associate { it.id to Duty.Fire("fire") })
+            assertEquals(emptyList(), roster.problems(scenario))
+            val world = scenario.world(seed = 1)
+            repeat(3) {
+                world.assign(roster)
+                world.play(700)
+                for (a in world.foes) for (b in world.foes) assertTrue(a === b || distance(a.pos, b.pos) > 0.7, "$men men")
+            }
+        }
     }
 }

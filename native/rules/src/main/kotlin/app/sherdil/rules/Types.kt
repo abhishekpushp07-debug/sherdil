@@ -380,6 +380,7 @@ data class Input(
     val tap: Long? = null,
     val mode: FireMode? = null,
     val swap: Slot? = null,
+    /** True for the one tick of the press. While it stays true he starts another reload whenever he can. */
     val reload: Boolean = false,
     val drop: Boolean = false,
     val take: Long? = null,
