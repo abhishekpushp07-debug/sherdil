@@ -295,6 +295,81 @@ class FireTest {
     }
 
     @Test
+    fun `Fire · cover blocks and weakens a round`() {
+        /** Ten metres to the man, with this piece halfway, and a round that is sure to hit or sure to go wide. */
+        fun shoot(kind: CoverKind?, chance: Double, seed: Long = 7, weapon: Weapon = Weapon.INSAS): World {
+            val world = lane(seed = seed)
+            world.soldier.stance = Stance.CROUCH
+            world.foes[0].stance = Stance.CROUCH
+            if (kind != null) world.addCover(kind, Shape.Box(10.0, 294.0, 20.0, 1.0))
+            shootAt(world, world.soldier, weapon, world.foes[0], chance)
+            return world
+        }
+        fun World.end() = events.filterIsInstance<Event.Impact>().single().also { assertEquals(it.at, events.filterIsInstance<Event.Miss>().single().at) }
+        fun World.damage() = events.filterIsInstance<Event.Hit>().single().damage
+
+        val stone = shoot(CoverKind.STONE_WALL_HIGH, chance = 1.0)
+        assertEquals(Event.Impact(Vec2(20.0, 295.0), CoverMaterial.STONE), stone.end(), "It stops at the near face")
+        assertEquals(1e9, stone.foes[0].hp)
+        assertEquals(shoot(null, chance = 1.0).damage() / 2, shoot(CoverKind.CRATE, chance = 1.0).damage(), 1e-6)
+        assertEquals(CoverMaterial.WOOD, shoot(CoverKind.CRATE, chance = 1.0, weapon = Weapon.PISTOL).end().material, "A pistol does not get through")
+
+        for (seed in 1L..50L) {
+            val open = shoot(null, chance = 0.0, seed)
+            val walled = shoot(CoverKind.STONE_WALL_HIGH, chance = 0.0, seed)
+            assertEquals(null, open.end().material)
+            assertEquals(CoverMaterial.STONE, walled.end().material, "A round that goes wide does not fly through a wall")
+            assertEquals(295.0, walled.end().at.y, 1e-9)
+            val crate = shoot(CoverKind.CRATE, chance = 0.0, seed)
+            assertEquals(open.end().at, crate.end().at, "It flies on through wood")
+            assertEquals(CoverKind.CRATE.hp, crate.cover.single().hp, "and wears nothing away")
+            assertEquals(open.rng.state, walled.rng.state, "The wall takes no draw")
+        }
+    }
+
+    @Test
+    fun `Fire · the ground stops a round`() {
+        val ridge = Scenario(
+            "ridge", Size(60.0, 60.0), soldier = Vec2(20.0, 50.0), foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 20.0))),
+            zones = listOf(Zone(Shape.Box(0.0, 30.0, 60.0, 10.0), Surface.GROUND, ground = 5.0)),
+        ).world(seed = 7)
+        // The second time a hut stands in front of the ridge. The round goes through its wall and still ends in the ground.
+        for (hut in listOf(false, true)) for (chance in listOf(1.0, 0.0)) {
+            if (hut && ridge.cover.isEmpty()) ridge.addCover(CoverKind.HUT_WALL, Shape.Box(0.0, 45.0, 60.0, 0.5))
+            ridge.events.clear()
+            shootAt(ridge, ridge.soldier, Weapon.DMR, ridge.foes[0], chance)
+            val end = ridge.events.filterIsInstance<Event.Impact>().single()
+            assertEquals(null, end.material)
+            assertEquals(40.0, end.at.y, 1e-9, "At the foot of the ridge")
+        }
+
+        // Hills everywhere: men who shoot straight at each other, and a ducked soldier who holds his gun out of cover.
+        val rng = Rng(3)
+        var stopped = 0
+        var blind = 0
+        repeat(5_000) { index ->
+            fun place() = Vec2(rng.between(2.0, 58.0), rng.between(2.0, 28.0))
+            val hills = List(3) { place().let { Zone(Shape.Circle(it.x, it.y, rng.between(1.0, 12.0)), Surface.GROUND, ground = rng.between(-2.0, 4.0)) } }
+            val soldier = Soldier(0, Vec2(30.0, 30.0), 100.0).apply { this[Slot.LONG0] = Gun(100, Weapon.DMR) }
+            val foe = Foe(5, FoeKind.BANDOOKCHI, place(), 1e9, Routine.Stand)
+            val wall = Cover(20, CoverKind.SANDBAG_WALL, Shape.Box(28.0, 29.0, 4.0, 0.4), hp = 0.0)
+            val world = World(index.toLong(), Size(60.0, 60.0), soldier, nextId = 200, foes = listOf(foe), cover = listOf(wall), zones = hills)
+            for ((shooter, target) in listOf(soldier to foe, foe to soldier)) {
+                world.events.clear()
+                shootAt(world, shooter, Weapon.DMR, target, chance = 1.0)
+                if (world.events.any { it is Event.Impact && it.material == null }) stopped++
+            }
+            soldier.stance = Stance.CROUCH
+            soldier.shelter = Shelter(cover = 20, heading = 0.0, Guard.DUCKED)
+            world.events.clear()
+            world.controls = Input(blind = true)
+            fireWhen(world, 0.0, Double.MAX_VALUE)
+            if (world.events.any { it is Event.Shot }) blind++
+        }
+        assertTrue(stopped > 100 && blind > 100, "$stopped stopped by the ground, $blind fired blind")
+    }
+
+    @Test
     fun `Fire · a launcher round is a blast and every other round a bullet`() {
         for (weapon in Weapon.entries.filter { it != Weapon.KHUKRI }) {
             val world = lane()
