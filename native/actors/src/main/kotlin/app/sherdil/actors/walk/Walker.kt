@@ -81,7 +81,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         val body = (if (world.soldier.id == id) world.soldier else world.foe(id)) ?: return
         val known = man
         if (known != null && world.tick == tick && body.pos == place) return
-        raised = floorUnder(body)
+        raised = world.floorUnder(body)
         val follows = known != null && world.tick == tick + 1 && distance(place, body.pos) <= LONGEST_MOVE
         tick = world.tick
         contacts = emptyList()
