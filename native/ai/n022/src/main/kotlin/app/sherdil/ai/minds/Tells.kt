@@ -29,7 +29,8 @@ internal data class Pending(val act: Act, val ticksLeft: Int) {
 
 /**
  * Warns the player before an act. Call it from a rule that runs after the minds. The act follows as [Acted] when the
- * seconds are over. He finishes one warning before the next, so this answers false while another is running.
+ * seconds are over, also when another phase moves him or rounds pin him. It does not follow when he dies, surrenders, runs
+ * for an exit or goes far away. He finishes one warning before the next, so this answers false while another is running.
  */
 fun startTell(world: World, foe: Foe, act: Act, seconds: Double): Boolean {
     if (!foe.hostile || Senses.of(world)[foe].far) return false

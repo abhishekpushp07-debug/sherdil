@@ -109,7 +109,7 @@ class Sense {
 
 /** What every foe knows. Later phases ask here and never look at the soldier themselves. */
 class Senses : Part {
-    private val byFoe = sortedMapOf<Long, Sense>()
+    internal val byFoe = sortedMapOf<Long, Sense>()
 
     /** The soldier was rolling at the end of the last tick, so that roll has made its noise. */
     internal var rolling = false
@@ -120,7 +120,7 @@ class Senses : Part {
 
     /** The foes the player should be warned of when the last tick ended, by id, lowest first. */
     var threats: List<Long> = emptyList()
-        private set
+        internal set
 
     /** Finds who is a threat at the end of a tick, and tells once about everyone who no longer is. */
     internal fun updateThreats(world: World) {
@@ -149,7 +149,7 @@ class Senses : Part {
     }
 
     companion object {
-        private const val NAME = "n021"
+        internal const val NAME = "n021"
         private val EMPTY = Sense().mark
 
         /**

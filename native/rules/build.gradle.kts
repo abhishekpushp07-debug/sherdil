@@ -40,6 +40,10 @@ tasks.test {
     systemProperty("repo", rootDir.resolve("../..").canonicalPath)
     inputs.dir("../../design2").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file("../../docs/v2/ORDER.md").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file("../../src/core/data/strings.ts").withPathSensitivity(PathSensitivity.RELATIVE)
+    // A test that waits for a shot that never comes fails instead of hanging. Only a thread of its own can be left behind.
+    systemProperty("junit.jupiter.execution.timeout.testable.method.default", "60 s")
+    systemProperty("junit.jupiter.execution.timeout.thread.mode.default", "SEPARATE_THREAD")
     testLogging.events("passed", "failed", "skipped")
 }
 

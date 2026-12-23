@@ -6,7 +6,6 @@ val tools by sourceSets.creating {
 configurations[tools.implementationConfigurationName].extendsFrom(configurations["api"], configurations["implementation"])
 
 dependencies {
-    "api"("app.sherdil.ai:n027:0.1.0")
     "testImplementation"(tools.output)
 }
 

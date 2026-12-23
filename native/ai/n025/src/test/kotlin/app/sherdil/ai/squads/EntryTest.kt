@@ -183,7 +183,7 @@ class EntryTest {
             val world = field()
             val due = expectSquad(world, listOf(kind), caller, listOf(entry), optional)
             assertEquals(optional, due.optional)
-            if (late) Squads.of(world).waiting.replaceAll { Waiting(it.due.copy(since = 5), it.kinds) }
+            if (late) Squads.of(world).waiting.replaceAll { it.copy(since = 5) }
             return world.fingerprint()
         }
         val prints = listOf(print(), print(FoeKind.SARDAR), print(caller = there), print(entry = there), print(optional = false), print(late = true))

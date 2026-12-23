@@ -1,5 +1,7 @@
 package app.sherdil.actors.walk
 
+import app.sherdil.actors.rig.Side
+import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.DT
 import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
@@ -29,20 +31,24 @@ internal data class Foot(
     val planted: Boolean = true,
     /** The share of the last tick that had passed when this boot landed or let go. */
     val since: Double = 0.0,
+    /** How fast it moves, turns, rolls and rises, in one tick. */
+    val speed: Vec2 = Vec2(0.0, 0.0),
+    val spin: Double = 0.0,
+    val roll: Double = 0.0,
+    val climb: Double = 0.0,
 )
 
 /** A boot flat on the ground, with heel and ball each at the height of the terrain under it. */
-internal fun print(terrain: Terrain, build: Build, at: Vec2, yaw: Double): Foot {
+internal fun print(terrain: Terrain, at: Vec2, yaw: Double): Foot {
     val ahead = forward(yaw)
-    val heel = at + ahead * -build.heel
+    val heel = at + ahead * -HEEL_BACK
     val low = terrain.height(heel)
     if (terrain.level) return Foot(at, yaw, low, low)
-    val sole = build.heel + build.ball
     var high = low
     // The boot keeps its length, so on a slope the ball is a little nearer from above.
     repeat(3) {
-        val rise = (high - low).coerceIn(-0.9 * sole, 0.9 * sole)
-        high = terrain.height(heel + ahead * sqrt(sole * sole - rise * rise))
+        val rise = (high - low).coerceIn(-0.9 * SOLE, 0.9 * SOLE)
+        high = terrain.height(heel + ahead * sqrt(SOLE * SOLE - rise * rise))
     }
     return Foot(at, yaw, low, high)
 }
@@ -50,8 +56,10 @@ internal fun print(terrain: Terrain, build: Build, at: Vec2, yaw: Double): Foot 
 /** Everything the limbs need to know about one moment. All angles are in radians and never jump by a full turn. */
 internal data class Plan(
     val root: Vec2,
-    /** The pelvis from the root in metres, and its height above sea level. */
-    val offset: Vec2,
+    val ground: Double,
+    /** The hips lag behind the root by [drift], move over the foot that carries by [sway] to the right, and stand at [height] above sea level. */
+    val drift: Vec2,
+    val sway: Double,
     val height: Double,
     val hips: Double,
     val chest: Double,
@@ -71,7 +79,7 @@ internal data class Plan(
 /** A smooth curve through finished ticks. It arrives at each one with the speed it had since the one before. */
 private fun curve(before: Double, from: Double, to: Double, t: Double) = bend(from, to, from - before, to - from, t)
 
-private fun bend(from: Double, to: Double, leaving: Double, arriving: Double, t: Double): Double {
+internal fun bend(from: Double, to: Double, leaving: Double, arriving: Double, t: Double): Double {
     val u = 1 - t
     return u * u * (1 + 2 * t) * from + t * t * (3 - 2 * t) * to + u * u * t * leaving - t * t * u * arriving
 }
@@ -82,33 +90,31 @@ internal fun blend(before: Plan, from: Plan, to: Plan, t: Double): Plan {
     fun mix(of: (Plan) -> Double) = curve(of(before), of(from), of(to), t)
     fun spot(of: (Plan) -> Vec2) = Vec2(mix { of(it).x }, mix { of(it).y })
     return Plan(
-        spot { it.root }, spot { it.offset }, mix { it.height }, mix { it.hips }, mix { it.chest }, mix { it.head },
+        spot { it.root }, mix { it.ground }, spot { it.drift }, mix { it.sway }, mix { it.height }, mix { it.hips }, mix { it.chest }, mix { it.head },
         spot { it.lean }, mix { it.breath }, mix { it.arms }, mix { it.elbow },
-        blend(before.left, from.left, to.left, t), blend(before.right, from.right, to.right, t),
+        blend(from.left, to.left, t), blend(from.right, to.right, t),
     )
 }
 
-private fun blend(before: Foot, from: Foot, to: Foot, t: Double): Foot {
-    val pitch = curve(before.pitch, from.pitch, to.pitch, t)
+private fun blend(from: Foot, to: Foot, t: Double): Foot {
     val down = if (from.planted) to.planted || t <= to.since else to.planted && t >= to.since
     if (down) {
-        // Never roll past the flat sole in between, or the contact would change twice.
-        val least = min(0.0, min(from.pitch, to.pitch))
-        val most = max(0.0, max(from.pitch, to.pitch))
-        return (if (to.planted) to else from).copy(pitch = pitch.coerceIn(least, most))
+        // A boot on the ground rolls one way only, or its contact would flicker.
+        val way = to.pitch - from.pitch
+        fun held(roll: Double) = roll.coerceIn(min(0.0, 3 * way), max(0.0, 3 * way))
+        return (if (to.planted) to else from).copy(pitch = bend(from.pitch, to.pitch, held(from.roll), held(to.roll), t))
     }
+    val pitch = bend(from.pitch, to.pitch, from.roll, to.roll, t)
     // A boot is at rest when it leaves the ground and again when it meets it, wherever in the tick that happens.
     val start = if (from.planted) to.since else 0.0
     val end = if (to.planted) to.since else 1.0
-    val share = (t - start) / (end - start)
-    fun mix(of: (Foot) -> Double): Double {
-        val leaving = if (from.planted) 0.0 else of(from) - of(before)
-        val arriving = if (to.planted) 0.0 else of(to) - of(from)
-        return bend(of(from), of(to), leaving * (end - start), arriving * (end - start), share)
-    }
+    val part = end - start
+    val share = (t - start) / part
+    fun mix(of: (Foot) -> Double, speed: (Foot) -> Double) = bend(of(from), of(to), speed(from) * part, speed(to) * part, share)
     return Foot(
-        Vec2(mix { it.at.x }, mix { it.at.y }), mix { it.yaw }, mix { it.heelY }, mix { it.ballY },
-        pitch, max(0.0, mix { it.lift }), planted = false,
+        Vec2(mix({ it.at.x }, { it.speed.x }), mix({ it.at.y }, { it.speed.y })), mix({ it.yaw }, { it.spin }),
+        from.heelY + (to.heelY - from.heelY) * share, from.ballY + (to.ballY - from.ballY) * share,
+        pitch, max(0.0, mix({ it.lift }, { it.climb })), planted = false,
     )
 }
 
@@ -128,8 +134,9 @@ internal class Spring(var at: Double, private val rate: Double) {
     /** Follows an angle the short way round. */
     fun turnTo(heading: Double) = follow(at + turn(at, heading))
 
-    fun jumpTo(value: Double) {
-        at = value
+    /** Stops at a place it may not pass. */
+    fun hold(place: Double) {
+        at = place
         speed = 0.0
     }
 
@@ -138,5 +145,4 @@ internal class Spring(var at: Double, private val rate: Double) {
     }
 }
 
-internal fun P3.dot(o: P3) = x * o.x + y * o.y + z * o.z
-internal fun Vec2.at(height: Double) = P3(x, height, y)
+internal fun Vec2.at(height: Double) = Vec3(x, height, y)

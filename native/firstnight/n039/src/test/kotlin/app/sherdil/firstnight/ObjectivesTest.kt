@@ -1,6 +1,7 @@
 package app.sherdil.firstnight
 
 import app.sherdil.firstnight.Yard.play
+import app.sherdil.rules.distance
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
@@ -94,9 +95,17 @@ class ObjectivesTest {
         val there = arrival(3.0)
         assertEquals("plant", Night.of(there).step?.id)
         assertEquals(1, there.events.count { it == NightEvent.StepDone("reach") })
-        there.play(20, Input(mx = -1.0))
-        there.play(40, Input(mx = 1.0))
-        assertEquals(0, Night.of(there).arrived, "Coming back does not start the minute again")
+        repeat(2) {
+            there.play(20, Input(mx = -1.0))
+            assertTrue(distance(there.soldier.pos, Yard.MARKER) > 3.0)
+            there.play(20, Input(mx = 1.0))
+            assertTrue(distance(there.soldier.pos, Yard.MARKER) <= 3.0)
+            assertEquals(0, Night.of(there).arrived, "Coming back does not start the minute again")
+        }
+        there.play(1719)
+        assertEquals("plant", Night.of(there).step?.id)
+        there.play()
+        assertEquals("defend", Night.of(there).step?.id, "The minute went on while he was away")
     }
 
     /** The post is safe, and the scout stands where he will leave the radio. */
@@ -182,6 +191,7 @@ class ObjectivesTest {
         val far = roof { soldier.pos = Yard.FIRE_AT + Vec2(0.0, 2.01) }
         far.play(200, light)
         assertEquals(0, Night.of(far).heldTicks)
+        assertEquals(Status.PLAYING, far.status)
     }
 
     @Test
