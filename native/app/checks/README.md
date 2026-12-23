@@ -805,3 +805,35 @@ the maximum over all 345 frames was 3.42 percent at frame 324.
 Peak mean brightness change was 0.58 out of 255. The entire silent
 960 × 540 recording decoded successfully. Its 11.5 seconds of playback
 do not measure handset rendering speed.
+
+### Equipment on the return and the western saddle
+
+The debug APK at `0384cfe40` had SHA-256
+`fe17f005a4e58121e464dc9cf83eb466b785a2de77acd4ff3c79a48c637d2b95`.
+Use the matching material sources. Run TankReturnTest and WesternSaddleTest,
+then from native with the same host dependencies as night_replay.py
+
+```sh
+python3 -B app/checks/night_pack.py "$APK" app/build/reports/tank-return.bin loadout.png
+python3 -B app/checks/night_pack_fit.py "$APK" app/build/reports/tank-return.bin
+python3 -B app/checks/night_rail_contact.py "$APK" app/build/reports/tank-return.bin
+python3 -B app/checks/night_replay.py "$APK" app/build/reports/tank-return.bin return.mp4 --tank-return
+python3 -B app/checks/night_saddle.py "$APK" app/build/reports/saddle.bin saddle
+```
+
+The return tape at this revision has SHA-256
+`a378203ae8388ce8479be3ced27560786350a8056bc0d8e7f0f76f7db04a76dc`.
+The first level is an actual pickup. The two higher levels are fitted to the
+same poses for comparison. The earlier side pouch and lower roll struck a
+sleeve and a leg in frames 2 and 3. Moving their inner faces cleared the
+limbs through all 345 poses. Three seating probes found 7.60–14.40 mm of
+overlap with the back. The pack exceeded 100 visible pixels in all 345
+host views. Peak body occlusion was 3.41 percent at frame 324. The rifle
+turn before the shot fell from 20.29 to 11.51 degrees per tick. The test
+ends its angular measurement on frame 255 at 8.50 s. It excludes recovery.
+
+The western saddle is shown before the attack at ticks 242 and 407.
+The barrier spanned 25 and 20 pixels at 960 × 540. The flare centre was
+visible from both locations. These checks establish lines of sight only.
+The courtyard comparison uses night_courtyard.py against the earlier
+material from `e3a16e19b`. All five depth maps stayed identical.
