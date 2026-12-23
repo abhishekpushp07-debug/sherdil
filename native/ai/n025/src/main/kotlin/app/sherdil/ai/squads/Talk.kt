@@ -18,7 +18,6 @@ import app.sherdil.rules.World
 import app.sherdil.rules.between
 import app.sherdil.rules.distance
 import app.sherdil.rules.eyes
-import app.sherdil.rules.hostile
 
 /** A man called out where he believes the soldier is. The contact names the message. If he passes on a radio report, relays names that. */
 data class Shout(val who: Long, val squad: Long, val at: Vec2, val contact: Contact, val relays: Long? = null) : Event
@@ -55,7 +54,7 @@ private fun moodOf(state: State) = when (state) {
 }
 
 private class Talk(private val world: World, private val squads: Squads) {
-    private val hostile = world.foes.filter { it.hostile }.associateBy { it.id }
+    private val present = presentFoes(world)
 
     /** Only a man near the fight starts to talk. Everyone hears, and a man who is told may pass it on. */
     private val active = activeFoes(world)
@@ -84,7 +83,7 @@ private class Talk(private val world: World, private val squads: Squads) {
             var mood = Mood.CALM
             var routine = true
             for (member in squad.members) {
-                val foe = hostile[member.id] ?: continue
+                val foe = present[member.id] ?: continue
                 val state = Minds.of(world)[foe].state
                 if (state != State.Routine) routine = false
                 // A far man starts nothing, but the squad does not forget the fight while he remembers it.
@@ -124,7 +123,7 @@ private class Talk(private val world: World, private val squads: Squads) {
         world.events += Shout(foe.id, squad.id, foe.pos, contact, relays)
         world.events += Event.Noise(foe.id, foe.pos, SquadTable.SHOUT_METRES)
         for (mate in squad.members) {
-            val hearer = hostile[mate.id] ?: continue
+            val hearer = present[mate.id] ?: continue
             if (hearer === foe || distance(foe.pos, hearer.pos) > SquadTable.SHOUT_METRES || ridgeBetween(world, foe, hearer)) continue
             tell(hearer, mate, squad, contact, sender = foe.id)
         }
@@ -142,7 +141,7 @@ private class Talk(private val world: World, private val squads: Squads) {
             // Every radio hears it before anybody shouts, or the first shout would keep the next man from passing it on.
             val relays = mutableListOf<Pair<Foe, Squad>>()
             for (squad in squads.all) for (member in squad.members) {
-                val foe = hostile[member.id]?.takeIf { it.kind.hasRadio && it !== from } ?: continue
+                val foe = present[member.id]?.takeIf { it.kind.hasRadio && it !== from } ?: continue
                 if (tell(foe, member, squad, report, sender) && squad !== home) relays += foe to squad
             }
             for ((foe, squad) in relays) shout(foe, squad, report.copy(message = squads.nextMessage++), relays = report.message)

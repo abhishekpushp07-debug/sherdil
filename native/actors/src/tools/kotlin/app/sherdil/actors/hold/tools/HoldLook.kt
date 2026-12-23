@@ -1,0 +1,159 @@
+package app.sherdil.actors.hold.tools
+
+import app.sherdil.actors.hold.AIMING_EYE
+import app.sherdil.actors.hold.BUTT_REST
+import app.sherdil.actors.hold.Hold
+import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.hold.pistol
+import app.sherdil.actors.hold.shoulder
+import app.sherdil.actors.rig.AT_EASE
+import app.sherdil.actors.rig.Bone
+import app.sherdil.actors.rig.Frame
+import app.sherdil.actors.rig.Pose
+import app.sherdil.actors.rig.Side
+import app.sherdil.actors.rig.Socket
+import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.plantFoot
+import app.sherdil.actors.rig.solve
+import app.sherdil.actors.rig.tools.BODY
+import app.sherdil.actors.rig.tools.Camera
+import app.sherdil.actors.rig.tools.Cell
+import app.sherdil.actors.rig.tools.draw
+import app.sherdil.actors.rig.tools.posed
+import app.sherdil.actors.rig.tools.sheet
+import app.sherdil.actors.rig.tools.watch
+import app.sherdil.actors.rig.turnX
+import app.sherdil.actors.rig.turnY
+import app.sherdil.rules.Weapon
+import kotlin.math.hypot
+
+/** Legs to judge a hold on, with the left foot forward. Crouch goes from 0 to 1. The walk brings its own. */
+fun stand(crouch: Double = 0.0): Pose = AT_EASE.copy().apply {
+    pelvis = Vec3(0.0, -0.03 - 0.42 * crouch, 0.08 * crouch)
+    this[Bone.PELVIS] = turnY(-20.0)
+    plantFoot(Side.LEFT, Frame(Vec3(-0.12, 0.0, -0.16 - 0.10 * crouch)))
+    plantFoot(Side.RIGHT, Frame(Vec3(0.13, 0.10 * crouch, 0.14 + 0.12 * crouch), turnY(-40.0) * turnX(-45.0 * crouch)))
+}
+
+/** How far the solved man is from the gun: millimetres, and degrees for a hand. */
+class Misses(weapon: Weapon, hold: Hold) {
+    private val sockets = SOCKETS.getValue(weapon)
+    private val man = solve(hold.pose)
+    private val right = hold.gun * sockets.grip
+    private val left = hold.gun * sockets.support!!
+    val rightMm = (man[Socket.PALM_R].at - right.at).length * 1000
+    val rightDegrees = man[Socket.PALM_R].turn.degreesTo(right.turn)
+    val leftMm = (man[Socket.PALM_L].at - left.at).length * 1000
+    val leftDegrees = man[Socket.PALM_L].turn.degreesTo(left.turn)
+    val buttMm = sockets.butt?.let { (man[Bone.CHEST] * BUTT_REST - hold.gun * it).length * 1000 } ?: 0.0
+    private val eye = hold.gun.inverse() * (man[Bone.HEAD] * AIMING_EYE) - sockets.sight!!.rear
+    val eyeMm = hypot(eye.x, eye.y) * 1000
+
+    /** How far his eye is behind the rear sight, and how far his face is turned from the aim. */
+    val relief = eye.z
+    val faceDegrees = man[Bone.HEAD].turn.degreesTo(hold.gun.turn)
+
+    override fun toString() = "butt %.1f mm, right %.1f mm %.0f°, left %.1f mm %.0f°, eye %.1f mm, %.2f m behind, face %.0f°"
+        .format(buttMm, rightMm, rightDegrees, leftMm, leftDegrees, eyeMm, relief, faceDegrees)
+}
+
+fun turntable(name: String, weapon: Weapon, hold: Hold) {
+    val items = listOf(BODY.posed(hold.pose)) + blockGun(weapon, hold.gun)
+    val chest = solve(hold.pose)[Socket.EYES].at + Vec3(0.0, -0.18, -0.1)
+    fun close(from: Int) = Cell("$from°", draw(items, Camera.around(chest, from.toDouble(), 0.95), 460, 560))
+    fun whole(from: Int) = Cell("$from°", draw(items, Camera.around(Vec3(0.0, 0.88, -0.1), from.toDouble(), 1.95), 460, 560))
+    val top = Cell("top", draw(items, Camera(Vec3(0.05, 3.4, -0.2), Vec3(0.05, 1.4, -0.21), 1.2), 460, 560))
+    sheet(name, 4, listOf(whole(0), whole(90), whole(270), top, close(30), close(90), close(180), close(290)))
+}
+
+val SHOULDERED = Weapon.entries.filter { it != Weapon.ROCKET && SOCKETS.getValue(it).butt != null }
+
+/** The bearings he can cover without moving his feet, in degrees. Beyond them the legs have to turn. */
+val SWEEP = -50.0..30.0
+private const val SWEEP_SECONDS = 4.0
+
+/** The steepest he aims up or down, in degrees. No ground a man can walk is steeper. */
+val STEEPEST = 45.0
+
+private fun sweep(name: String, weapon: Weapon, from: Double) {
+    val camera = Camera.around(Vec3(0.05, 1.40, -0.1), from, 1.05)
+    watch(name, SWEEP_SECONDS, 10, columns = 5, width = 360, camera = { camera }) { time ->
+        val bearing = SWEEP.start + time / SWEEP_SECONDS * (SWEEP.endInclusive - SWEEP.start)
+        val hold = shoulder(weapon, stand(), 0.0, 0.0, bearing)
+        listOf(BODY.posed(hold.pose)) + blockGun(weapon, hold.gun)
+    }
+}
+
+private val LOOKS: Map<String, () -> Unit> = mapOf(
+    "table" to {
+        for (weapon in SHOULDERED) for (pitch in listOf(-40.0, 0.0, 40.0)) {
+            println("M %-8s %3.0f° %s".format(weapon, pitch, Misses(weapon, shoulder(weapon, stand(), 0.0, pitch, 0.0))))
+        }
+    },
+    "sweep" to { sweep("hold-sweep", Weapon.INSAS, from = 40.0) },
+    // The support arm is seen from his left, on the gun that asks most of it.
+    "elbow" to { sweep("hold-elbow", Weapon.SHOTGUN, from = 300.0) },
+    "pitch" to {
+        sheet("hold-pitch", 5, listOf(0.0, 1.0).flatMap { crouch ->
+            listOf(-STEEPEST, -20.0, 0.0, 20.0, STEEPEST).map { pitch ->
+                val hold = shoulder(Weapon.AK, stand(crouch), crouch, pitch, 0.0)
+                val eye = solve(hold.pose)[Socket.EYES].at
+                Cell("%.0f°".format(pitch), draw(listOf(BODY.posed(hold.pose)) + blockGun(Weapon.AK, hold.gun), Camera.around(eye - Vec3(0.0, 0.2, 0.2), 90.0, 1.3), 360, 420))
+            }
+        })
+    },
+    "hands" to {
+        val hold = shoulder(Weapon.INSAS, stand(), 0.0, 0.0, 0.0)
+        val items = listOf(BODY.posed(hold.pose)) + blockGun(Weapon.INSAS, hold.gun)
+        fun close(at: Vec3, from: Double, above: Double) = Cell("%.0f°".format(from), draw(items, Camera.around(at, from, 0.32, above), 400, 400))
+        val left = hold.gun * SOCKETS.getValue(Weapon.INSAS).support!!.at
+        sheet("hold-hands", 4, listOf(20.0, 90.0, 200.0, 270.0).flatMap { from -> listOf(close(left, from, 5.0)) } +
+            listOf(close(left, 90.0, -50.0), close(left, 270.0, 60.0), close(hold.gun.at, 90.0, 5.0), close(hold.gun.at, 270.0, 5.0)))
+    },
+    "raise" to {
+        sheet("hold-raise", 6, listOf(0.0, 1.0).flatMap { crouch ->
+            (0..5).map { i ->
+                val hold = shoulder(Weapon.INSAS, stand(crouch), crouch, 0.0, 0.0, i / 5.0)
+                val eye = Vec3(0.05, 1.57 - 0.42 * crouch, -0.25)
+                Cell("%.2f s".format(i * 0.05), draw(listOf(BODY.posed(hold.pose)) + blockGun(Weapon.INSAS, hold.gun), Camera.around(eye - Vec3(0.0, 0.25, 0.1), 60.0, 1.25), 300, 380))
+            }
+        })
+    },
+    // What he sees along the sights. The front marker has to stand exactly behind the rear one.
+    "eye" to {
+        sheet("hold-eye", 4, listOf(0.0, 1.0).flatMap { crouch ->
+            listOf(0.6, 0.9, 1.0).map { raised -> "%.0f%% up".format(raised * 100) to shoulder(Weapon.INSAS, stand(crouch), crouch, 0.0, 0.0, raised) } +
+                ("pistol" to pistol(stand(crouch), crouch, 0.0, 0.0))
+        }.map { (label, hold) ->
+            val weapon = if (label == "pistol") Weapon.PISTOL else Weapon.INSAS
+            val eye = solve(hold.pose)[Bone.HEAD] * AIMING_EYE
+            Cell(label, draw(blockGun(weapon, hold.gun), Camera(eye, eye + Vec3.FORWARD, 0.6), 400, 400))
+        })
+    },
+    "pistol" to {
+        val hold = pistol(stand(), 0.0, 0.0, 0.0)
+        turntable("hold-pistol", Weapon.PISTOL, hold)
+        val items = listOf(BODY.posed(hold.pose)) + blockGun(Weapon.PISTOL, hold.gun)
+        fun close(label: String, from: Double, above: Double) = Cell(label, draw(items, Camera.around(hold.gun.at, from, 0.32, above), 400, 400))
+        sheet("hold-pistol-hands", 3, listOf(close("top", 180.0, 80.0), close("right", 90.0, 5.0), close("left", 270.0, 5.0),
+            close("front", 0.0, 5.0), close("left, from above", 230.0, 35.0), close("under", 60.0, -40.0)))
+        for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) for (bearing in listOf(-30.0, 0.0, 30.0)) {
+            println("M PISTOL crouch %.0f %3.0f° up %3.0f° right: %s".format(crouch, pitch, bearing, Misses(Weapon.PISTOL, pistol(stand(crouch), crouch, pitch, bearing))))
+        }
+    },
+    "crouch" to { turntable("hold-crouch", Weapon.INSAS, shoulder(Weapon.INSAS, stand(1.0), 1.0, 0.0, 0.0)) },
+    "worst" to {
+        for (weapon in SHOULDERED) for (crouch in listOf(0.0, 1.0)) {
+            val all = (-9..9).flatMap { p -> (-10..6).map { b -> Misses(weapon, shoulder(weapon, stand(crouch), crouch, p * 5.0, b * 5.0)) } }
+            println("M %-8s crouch %.0f right %.1f mm %.0f°, left %.1f mm %.0f°, eye %.1f mm, face %.0f°".format(weapon, crouch,
+                all.maxOf { it.rightMm }, all.maxOf { it.rightDegrees }, all.maxOf { it.leftMm }, all.maxOf { it.leftDegrees },
+                all.maxOf { it.eyeMm }, all.maxOf { it.faceDegrees }))
+        }
+    },
+    "stand" to { turntable("hold-stand", Weapon.INSAS, shoulder(Weapon.INSAS, stand(), 0.0, 0.0, 0.0)) },
+)
+
+/** Draws the named looks, or all of them. */
+fun main(args: Array<String>) {
+    for (name in args.ifEmpty { LOOKS.keys.toTypedArray() }) requireNotNull(LOOKS[name]) { "No look called $name. There are ${LOOKS.keys}" }()
+}
