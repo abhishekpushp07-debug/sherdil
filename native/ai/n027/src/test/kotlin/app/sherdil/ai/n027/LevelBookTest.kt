@@ -23,12 +23,13 @@ class LevelBookTest {
         assertEquals(Difficulty.COMMANDO, easy.chosen)
         assertEquals(old.best["chowki7"], easy.best["chowki7"], "The other missions keep theirs")
 
-        // A slower win changes nothing. In the same time more kills are better, and then the harder level.
-        fun after(result: Best) = easy.record("camp", result).best.getValue("camp")
-        val best = easy.best.getValue("camp")
-        assertEquals(best, after(Best(3_001, 9, Difficulty.SHERDIL)))
-        assertEquals(best, after(Best(3_000, 5, Difficulty.SHERDIL)))
-        for (better in listOf(Best(2_999, 0, Difficulty.JAWAN), Best(3_000, 7, Difficulty.RANGROOT), Best(3_000, 6, Difficulty.JAWAN))) {
+        // A harder level counts first, however slow the win was. On the same level it is the time, and then the kills.
+        val best = Best(ticks = 3_000, kills = 6, Difficulty.JAWAN)
+        fun after(result: Best) = book.record("camp", best).record("camp", result).best.getValue("camp")
+        for (worse in listOf(Best(1, 99, Difficulty.RANGROOT), Best(3_001, 99, Difficulty.JAWAN), Best(3_000, 5, Difficulty.JAWAN))) {
+            assertEquals(best, after(worse), "$worse must not wipe it out")
+        }
+        for (better in listOf(Best(9_000, 0, Difficulty.COMMANDO), Best(2_999, 0, Difficulty.JAWAN), Best(3_000, 7, Difficulty.JAWAN))) {
             assertEquals(better, after(better))
         }
     }
