@@ -4,6 +4,7 @@ import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Acted
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.cancelTell
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Senses
@@ -100,9 +101,11 @@ internal fun standStill(world: World) {
 internal fun letGo(world: World) {
     val pressure = Pressure.of(world)
     val windUp = pressure.windUp ?: return
-    val foe = world.foe(windUp.by)?.takeIf { takesPart(world, it) }
-    if (foe == null) pressure.windUp = null
-    else if (Acted(foe.id, Act.THROW) in world.events) {
+    val foe = world.foe(windUp.by)
+    if (foe == null || !takesPart(world, foe)) {
+        pressure.windUp = null
+        foe?.let { cancelTell(world, it) }
+    } else if (Acted(foe.id, Act.THROW) in world.events) {
         throwGrenade(world, foe.id, foe.pos, windUp.target)
         spend(pressure, foe.id)
     }
@@ -113,6 +116,7 @@ internal fun fumble(world: World) {
     val pressure = Pressure.of(world)
     val foe = pressure.windUp?.let { world.foe(it.by) } ?: return
     if (world.events.none { it is Event.Hit && it.target == foe.id }) return
+    cancelTell(world, foe)
     dropGrenade(world, foe.id, foe.pos)
     spend(pressure, foe.id)
 }

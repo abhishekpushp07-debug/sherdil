@@ -1,6 +1,7 @@
 package app.sherdil.ai.pressure
 
 import app.sherdil.ai.minds.Act
+import app.sherdil.ai.minds.Acted
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Tell
@@ -228,6 +229,8 @@ class SiegeTest {
             hitting(foe.id).step(world, ducked)
             assertTrue(world.events.none { it is Danger }, "$name: a later hit drops nothing")
             assertEquals(3, grenadesLeft(world, foe), name)
+            Senses.of(world)[foe].far = false
+            assertTrue(world.stay(60).none { it == Acted(foe.id, Act.THROW) }, "$name: his warning is over as well")
         }
     }
 
@@ -250,7 +253,9 @@ class SiegeTest {
         hitting(man.id).step(world, ducked)
         assertEquals(listOf(Grenade(man.id, feet, feet, now)), Pressure.of(world).grenades)
         assertEquals(listOf(Danger(man.id, feet, 6.0, now)), world.events.filterIsInstance<Danger>())
-        assertEquals(1, world.stay(150).count { it is Exploded })
+        val after = world.stay(150)
+        assertEquals(1, after.count { it is Exploded })
+        assertTrue(after.none { it is Acted && it.act == Act.THROW }, "He does not act a throw with an empty hand")
     }
 
     @Test
