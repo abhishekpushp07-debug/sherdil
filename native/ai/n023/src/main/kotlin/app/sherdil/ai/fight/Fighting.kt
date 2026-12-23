@@ -126,6 +126,9 @@ internal class Route {
     /** For how many ticks somebody has stood in his way. */
     var crowded = 0
 
+    /** He goes round them on his left. He keeps to the side he took, or he would step to and fro. */
+    var leftward = false
+
     fun copy() = Route().also {
         it.goal = goal
         it.avoid = avoid
@@ -134,6 +137,7 @@ internal class Route {
         it.stuck = stuck
         it.left = left
         it.crowded = crowded
+        it.leftward = leftward
     }
 
     fun digest(into: Digest) = with(into) {
@@ -144,6 +148,7 @@ internal class Route {
         add(stuck)
         addOptional(left) { add(it) }
         add(crowded)
+        add(leftward)
     }
 }
 

@@ -61,6 +61,16 @@ class CrowdTest {
     }
 
     @Test
+    fun `Nav · a man between a crate and a comrade goes round him on the free side at once`() {
+        val world = map(40.0, 40.0, CoverKind.CRATE to Shape.Box(19.5, 30.0, 1.0, 1.5))
+        val runner = world.bandookchi(19.0, 31.0)
+        val comrade = world.bandookchi(19.1, 30.2)
+        val (there, _) = walk(world, mapOf(runner.id to Vec2(19.0, 20.0), comrade.id to comrade.pos), 400)
+        // Eleven metres take 184 ticks. The crate is on his right, and on his left there is nothing.
+        assertTrue((there[runner.id] ?: 400) < 215, "He got there at tick ${there[runner.id]}")
+    }
+
+    @Test
     fun `Nav · men get through one door from both sides`() {
         val world = map(40.0, 40.0, CoverKind.BRICK_WALL to Shape.Box(0.0, 20.0, 19.0, 0.6), CoverKind.BRICK_WALL to Shape.Box(20.7, 20.0, 19.3, 0.6))
         val goals = (0..7).associate {

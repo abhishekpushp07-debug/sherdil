@@ -81,6 +81,7 @@ internal fun keepApart(world: World, foe: Foe, from: Vec2, raised: Double, corne
     fun inWay(at: Vec2, who: List<Near>) = who.any { distance(it.at, at) < APART_METRES && distance(it.at, at) < distance(it.at, from) }
     if (!inWay(to, others)) {
         route.crowded = if (others.isEmpty()) 0 else max(0, route.crowded - 1)
+        if (others.isEmpty()) route.leftward = false
         return
     }
     val living = others.filter { it.alive }
@@ -92,12 +93,16 @@ internal fun keepApart(world: World, foe: Foe, from: Vec2, raised: Double, corne
     val leaders = others.filter { it.pace.x * ahead.x + it.pace.y * ahead.y > 0.0 }
     if (route.crowded > patience && !isTaken(world, foe, goal) && !inWay(to, leaders)) return
     val right = Vec2(-ahead.y, ahead.x)
-    for (side in listOf(1.0, -1.0)) for (way in ROUND) {
+    // Past those who walk he keeps right, as they do.
+    if (living.any { it.pace != STILL }) route.leftward = false
+    for (left in listOf(route.leftward, !route.leftward)) for (way in ROUND) {
+        val side = if (left) -1.0 else 1.0
         val move = Vec2(ahead.x * way.x + right.x * way.y * side, ahead.y * way.x + right.y * way.y * side)
         val moved = slide(world, from, move * step, raised)
         val end = moved.end
         // He keeps his way: from there he must still see the corner.
         if (distance(from, end) < step / 2 || inWay(end, others) || !isFree(world, foe, end, corner)) continue
+        route.leftward = left
         return moveTo(foe, from, end, moved.raised)
     }
     if (inWay(to, living)) moveTo(foe, from, from, raised)

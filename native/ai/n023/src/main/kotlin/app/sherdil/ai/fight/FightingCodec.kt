@@ -180,6 +180,7 @@ private fun SaveWriter.route(route: Route) {
     flag(route.stuck)
     optional(route.left) { point(it) }
     int(route.crowded)
+    flag(route.leftward)
 }
 
 private fun SaveReader.route() = Route().also {
@@ -190,6 +191,7 @@ private fun SaveReader.route() = Route().also {
     it.stuck = flag()
     it.left = optional { point() }
     it.crowded = int()
+    it.leftward = flag()
 }
 
 private fun SaveWriter.plan(plan: Plan) {
