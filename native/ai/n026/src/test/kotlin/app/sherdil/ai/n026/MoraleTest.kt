@@ -1,6 +1,7 @@
 package app.sherdil.ai.n026
 
 import app.sherdil.ai.fight.coverSpots
+import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.State
@@ -9,6 +10,7 @@ import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.pressure.Exploded
 import app.sherdil.ai.senses.Noticed
 import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.pressure.Pressure
 import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.Radio
 import app.sherdil.ai.squads.RadioStage
@@ -38,6 +40,7 @@ import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
@@ -120,6 +123,7 @@ class MoraleTest {
 
     private fun tick(input: Input = Input(), shots: () -> Unit = {}) {
         shooting = shots
+        check(world.status == Status.PLAYING) { "Time stands still from tick ${world.tick}, so nothing more is proved" }
         rules.step(world, input)
         arriving = emptyList()
     }
@@ -479,10 +483,11 @@ class MoraleTest {
         // One of them lies far from the fight. Morale does not mind the distance.
         Senses.of(world)[men[4]].far = true
         world.foe(men[4])!!.stance = Stance.PRONE
+        for (man in men) world.foe(man)!!.aiming = true
         shakeTo(30.0, 1, men)
         val weak = listOf(men[0], men[4])
         assertEquals(weak, men.filter(::out), "The two weakest of five, and of equals the lower number")
-        assertEquals(weak, men.filter { !world.foe(it)!!.aiming })
+        assertEquals(emptyList(), weak.filter { world.foe(it)!!.aiming })
         assertEquals(listOf<Vec2?>(north, north), weak.map(::wayOf))
         // They need a second to turn round.
         repeat(30) { tick() }
@@ -552,7 +557,8 @@ class MoraleTest {
             tapped = first
         }
         val events = mutableListOf<Event>()
-        repeat(67) {
+        // The last step before the one that takes him out.
+        while (distance(world.foe(first)!!.pos, Vec2(50.0, 0.0)) > 1.1) {
             tick()
             events += news()
         }
@@ -595,7 +601,6 @@ class MoraleTest {
         val (open, far, covered, peeking, heavy) = men
         val edge = men[5]
         world.addCover(CoverKind.BRICK_WALL, Shape.Box(44.0, 45.0, 1.0, 10.0))
-        world.foe(peeking)!!.posture = Posture.PEEK
         world.foe(open)!!.aiming = true
         world.foe(edge)!!.hp = 100.0
         shakeTo(16.0, 1, men)
@@ -603,7 +608,10 @@ class MoraleTest {
         assertEquals(emptyList(), world.items)
 
         // Whoever is already running gives up as well.
-        tick { world.events += listOf(blast(world.foe(heavy)!!.pos)) }
+        tick {
+            world.foe(peeking)!!.posture = Posture.PEEK
+            world.events += listOf(blast(world.foe(heavy)!!.pos))
+        }
         assertEquals(listOf(open, edge), surrendered(), "Near, in the open and in plain sight")
         assertEquals(listOf(open, edge), men.filter { world.foe(it)!!.surrendered })
         assertEquals(false, world.foe(open)!!.aiming)
@@ -613,8 +621,6 @@ class MoraleTest {
         assertNull(world.problem())
 
         assertEquals(setOf(far, covered, peeking, heavy), Morale.of(world).fleeing.keys.toSet(), "The rest run")
-        tick()
-        assertEquals(emptyList(), surrendered())
         tick()
         assertEquals(listOf(peeking), surrendered(), "Out of cover he is as open as anyone")
         repeat(60) { tick() }
@@ -652,7 +658,8 @@ class MoraleTest {
     fun `Morale · prisoners no longer weigh on their squad`() {
         world = field(Vec2(50.0, 1.0))
         val kinds = listOf(FoeKind.SARDAR, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI)
-        val places = listOf(Vec2(50.0, 40.0), Vec2(45.0, 40.0), Vec2(42.0, 30.0), Vec2(47.0, 42.0))
+        // The fences are cover too, and the last man stands out of reach of them.
+        val places = listOf(Vec2(50.0, 40.0), Vec2(45.0, 40.0), Vec2(42.0, 30.0), Vec2(50.0, 62.0))
         val men = squadAt(1, *kinds.zip(places).toTypedArray())
         val (sardar, second, third, fourth) = men
         world.foe(sardar)!!.hp = 10.0
@@ -703,9 +710,9 @@ class MoraleTest {
         world.soldier.ammo.add(weapon.calibre!!, weapon.calibre!!.carry)
         val man = world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 42.0))
         val behind = world.addFoe(FoeKind.BHAARI, Vec2(50.0, 40.0))
-        for (foe in world.foes) foe.hp = 100_000.0
+        for (body in world.foes + world.soldier) body.hp = 100_000.0
         val rules = Rules.BASE.with(Stage.DAMAGE) {
-            if (it.events.any { event -> event is Event.Shot }) it.events += Exploded(0, it.foe(man)!!.pos, radius = 1.0, thrownTick = 0)
+            if (it.events.any { event -> event is Event.Shot && event.who == it.soldier.id }) it.events += Exploded(0, it.foe(man)!!.pos, radius = 1.0, thrownTick = 0)
         }.withMorale()
         for (foe in world.foes) world.alarm(foe.id)
         rules.step(world, Input(tap = man))
@@ -716,14 +723,14 @@ class MoraleTest {
             check(world.tick < 300) { "$weapon never fired" }
         }
         val case = "$weapon, seed $seed"
-        assertEquals(man, (world.events.first { it is Event.Shot } as Event.Shot).target, case)
+        assertEquals(man, world.events.filterIsInstance<Event.Shot>().first { it.who == world.soldier.id }.target, case)
         assertEquals(true, world.soldier.aim.target != man && world.soldier.aim.tapped != man, case)
         assertNull(world.soldier.aim.settledOn, case)
         val hp = world.foe(man)!!.hp
         val shots = mutableListOf<Long>()
         repeat(300) { now ->
             rules.step(world, Input(tap = man.takeIf { now % 2 == 0 }))
-            world.events.filterIsInstance<Event.Shot>().mapTo(shots) { it.target }
+            world.events.filterIsInstance<Event.Shot>().filter { it.who == world.soldier.id }.mapTo(shots) { it.target }
             assertEquals(true, world.soldier.aim.target != man && world.soldier.aim.tapped != man, case)
         }
         assertEquals(setOf(behind), shots.toSet(), case)
@@ -737,32 +744,32 @@ class MoraleTest {
         for (weapon in guns) for (seed in 1L..5L) surrenderUnderFire(weapon, seed)
     }
 
-    /**
-     * N023's fight is not part of these rules yet, so one rule here shoots for whoever has not laid down his weapon. This proves that a
-     * prisoner has, and that nothing below moves him or lets him speak.
-     */
+    /** Both men fire their own guns until one gives up. The other goes on, so the silence of the first is his own. */
     @Test
     fun `Morale · hands up means no hostile act`() {
         val (man) = squadAt(1, FoeKind.RADIOWALA to Vec2(46.0, 40.0))
         val (other) = squadAt(2, FoeKind.BANDOOKCHI to Vec2(47.0, 40.0))
-        fun fight() = tick {
-            for (foe in world.foes) if (!out(foe.id)) shootAt(world, foe, Weapon.AK, world.soldier, chance = 0.0)
-        }
         fun shooters() = world.events.filterIsInstance<Event.Shot>().map { it.who }
-        fight()
-        assertEquals(listOf(man, other), shooters())
+        val before = (1..300).flatMap {
+            tick()
+            shooters()
+        }
+        assertEquals(setOf(man, other), before.toSet())
         shakeTo(15.0, 1, listOf(man))
         assertEquals(listOf(man), surrendered())
 
         val (place, heading) = world.foe(man)!!.let { it.pos to it.heading }
         val seen = Senses.of(world)[man].lastSeenTick
+        var shots = 0
         repeat(60 * 30) {
-            fight()
+            tick()
             assertEquals(false, world.events.any { it is Noticed && it.foe == man })
-            assertEquals(listOf(other), shooters())
+            assertEquals(false, man in shooters())
+            shots += shooters().size
             assertEquals(listOf<Event>(), news())
             assertEquals(false, world.events.any { it is Shout && it.who == man || it is Radio && it.sender == man || it is Tell && it.who == man })
         }
+        assertEquals(true, shots > 60, "The other fired only $shots rounds")
         assertEquals(true, man in world.visible, "The soldier watches him all the time")
         assertEquals(Triple(place, heading, true), world.foe(man)!!.let { Triple(it.pos, it.heading, it.surrendered) })
         assertEquals(false, world.foe(man)!!.aiming)
@@ -802,6 +809,23 @@ class MoraleTest {
             tick()
             val said = world.events.filter { it is Radio && it.sender == man || it is Shout && it.who == man || it is Told && it.sender == man }
             assertEquals(emptyList(), said, "Tick $it")
+        }
+    }
+
+    @Test
+    fun `Morale · a man who runs keeps the grenade he was about to throw`() {
+        world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(47.0, 48.6, 6.0, 0.6))
+        val (man) = squadAt(1, FoeKind.GOLABAAZ to Vec2(50.0, 25.0))
+        ticksUntil(400) {
+            world.soldier.stance = Stance.CROUCH
+            world.events.any { it is Tell && it.who == man && it.act == Act.THROW }
+        }
+        breakHim(man)
+        tick { shoot(man) }
+        assertEquals(1, world.events.count { it is Event.Hit && it.target == man })
+        repeat(120) {
+            tick()
+            assertEquals(emptyList(), Pressure.of(world).grenades)
         }
     }
 
@@ -915,7 +939,7 @@ class MoraleTest {
         world.foe(enemy)!!.hp = 100_000.0
         fun shots(ticks: Int, input: Input) = (1..ticks).sumOf {
             tick(input)
-            world.events.count { it is Event.Shot }
+            world.events.count { it is Event.Shot && it.who == world.soldier.id }
         }
         assertEquals(true, shots(60, Input(tie = true)) > 0, "Nobody is there to tie")
         val idle = world.copy().also { rules.step(it, Input(holdFire = true)) }
@@ -1027,6 +1051,8 @@ class MoraleTest {
         val men = squad(1, size = 6)
         val (knows, silent, running, dead, tiedBefore) = men
         squad(2, size = 3)
+        // Behind a long wall nobody can hit the soldier, which would undo his knots.
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(0.0, 40.0, 100.0, 1.0))
         Morale.of(world).intel[knows] = "bridge"
         for (man in listOf(knows, silent, tiedBefore)) {
             world.foe(man)!!.surrendered = true
@@ -1485,6 +1511,7 @@ class MoraleTest {
         for (one in listOf(world, copy)) one.first()
         repeat(ticks) {
             for (one in listOf(world, copy)) rules.step(one, input)
+            check(world.status == Status.PLAYING) { "Time stands still, so nothing is compared" }
             assertEquals(world.events.toList(), copy.events.toList())
             assertEquals(world.fingerprint(), copy.fingerprint())
         }
@@ -1500,7 +1527,7 @@ class MoraleTest {
         together(10)
         together(150)
         together(60)
-        assertEquals(men.drop(2), world.foes.map { it.id }, "The first way out was shut and the second was not")
+        assertEquals(emptyList(), world.foes.map { it.id }.filter { it in men.take(2) }, "The first way out was shut and the second was not")
 
         val man = prisoner(1.0)
         hold(20)

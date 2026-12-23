@@ -19,10 +19,14 @@ import app.sherdil.rules.World
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
 
-/** An open field of a hundred metres with an unarmed soldier in the middle, so only the test decides who is shot. */
+/**
+ * An open field of a hundred metres with an unarmed soldier in the middle, so only the test decides which foe is shot.
+ * They shoot back, and time ends with him. He outlives them here, because these cases are about what the foes do. RealTest gives him no such help.
+ */
 fun field(vararg exits: Vec2): World {
     val entries = exits.mapIndexed { index, pos -> EntryPoint(index + 1L, pos, EntryKind.DOOR) }
-    return Scenario("field", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), setups = listOf(SquadPlan(entries = entries))).world(7).also {
+    return Scenario("field", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0)).world(7, SquadPlan(entries = entries)).also {
+        it.soldier.hp = 1e6
         it.soldier[Slot.LONG0] = null
         it.soldier[Slot.SIDE] = null
     }

@@ -6,16 +6,22 @@ import app.sherdil.ai.squads.Mood
 import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.ai.squads.Squads
+import app.sherdil.ai.squads.world
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.minus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -24,27 +30,33 @@ class RealTest {
     @Test
     fun `Real · a squad breaks and a man near the soldier gives up`() {
         val rifle = FoeKind.BANDOOKCHI
-        // They all look north, where he stands.
+        // He comes up behind them. They look north, away from him, all but one sentry in the east.
         val men = listOf(
-            ScenarioFoe(1, FoeKind.SARDAR, Vec2(50.0, 64.0)),
-            ScenarioFoe(2, rifle, Vec2(44.0, 64.0)), ScenarioFoe(3, rifle, Vec2(56.0, 64.0)), ScenarioFoe(4, rifle, Vec2(41.0, 62.0)),
-            ScenarioFoe(5, rifle, Vec2(59.0, 62.0)), ScenarioFoe(6, rifle, Vec2(62.0, 60.0)),
-            ScenarioFoe(7, rifle, Vec2(53.0, 65.0)), ScenarioFoe(8, rifle, Vec2(50.0, 80.0)),
+            ScenarioFoe(1, FoeKind.SARDAR, Vec2(50.0, 46.0)),
+            ScenarioFoe(2, rifle, Vec2(44.0, 46.0)), ScenarioFoe(3, rifle, Vec2(56.0, 46.0)), ScenarioFoe(4, rifle, Vec2(38.0, 46.0)),
+            ScenarioFoe(5, rifle, Vec2(62.0, 46.0)), ScenarioFoe(6, rifle, Vec2(68.0, 46.0)),
+            ScenarioFoe(7, rifle, Vec2(53.0, 45.0)), ScenarioFoe(8, rifle, Vec2(50.0, 20.0)),
         )
-        val gate = Vec2(50.0, 98.0)
+        val sandbags = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(46.0, 58.6, 8.0, 0.6))
+        val gate = Vec2(50.0, 2.0)
         val plan = SquadPlan(listOf(PlannedSquad(1, men.map { it.id })), listOf(EntryPoint(1, gate, EntryKind.EDGE)))
-        val world = Scenario("breaking", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = men, setups = listOf(plan)).world(1)
+        val world = Scenario("breaking", Size(100.0, 100.0), soldier = Vec2(50.0, 60.0), cover = listOf(sandbags), foes = men).world(1, plan)
+        with(world.foe(6)!!) { heading = headingOf(world.soldier.pos - pos) }
         val rules = Rules.BASE.withMorale()
 
-        // The player shoots them in this order, and lowers his rifle when they break.
-        val order = listOf(1L, 2L, 3L, 4L, 5L, 6L)
+        // The player shoots the nearest of these six, stays down for a while whenever he is hit, and lowers his rifle when they break.
+        val marked = 1L..6L
+        var hitAt: Long? = null
         val log = mutableListOf<Event>()
         var broken = false
         var brokenAt = 0L
         var engagedTicks = 0
         var before = 100.0
         while (world.status == Status.PLAYING && world.tick < 60 * 30 && log.none { it is Escaped }) {
-            rules.step(world, Input(tap = order.find { world.foe(it)!!.hp > 0.0 }, holdFire = broken))
+            val mark = marked.mapNotNull(world::foe).filter { it.hp > 0.0 && it.id in world.visible }.minByOrNull { distance(it.pos, world.soldier.pos) }
+            val down = hitAt.let { it != null && world.tick - it < 45 }
+            rules.step(world, Input(tap = mark?.id, holdFire = broken || mark == null, aad = down))
+            if (world.events.any { it is Event.Hit && it.target == world.soldier.id }) hitAt = world.tick
             log += world.events
             val breaks = NerveLost(1, NerveLevel.BROKEN) in world.events
             if (breaks) brokenAt = world.tick
@@ -60,7 +72,9 @@ class RealTest {
         }
 
         assertEquals(Status.PLAYING, world.status, "The soldier lives, at ${world.tick}")
-        assertEquals(order, log.filterIsInstance<Event.Kill>().map { it.target })
+        val shots = log.count { it is Event.Shot && it.who != world.soldier.id }
+        assertEquals(true, shots >= 10 && hitAt != null, "They shoot back and hit him, with $shots rounds")
+        assertEquals(marked.toSet(), log.filterIsInstance<Event.Kill>().map { it.target }.toSet())
         assertEquals(listOf(NerveLevel.SHAKEN, NerveLevel.BROKEN), log.filterIsInstance<NerveLost>().map { it.level })
         assertEquals(true, engagedTicks > 30, "They saw him and fought for $engagedTicks ticks")
         assertEquals(listOf(7L), log.filterIsInstance<Surrendered>().map { it.who })
