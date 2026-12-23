@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Sherdil"
-include(":app", ":trial")
+include(":app", ":trial", ":terrain")
