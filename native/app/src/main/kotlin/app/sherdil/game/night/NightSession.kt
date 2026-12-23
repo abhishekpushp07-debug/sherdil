@@ -390,6 +390,8 @@ internal class NightSession private constructor(private val attempt: Attempt, pr
         firedUntil.clear()
         noise.clear()
         bursts.clear()
+        // Drop delayed returns immediately, even if the next frame is paused.
+        sound?.invoke(this)
         // Shot totals, like NightResult, span the entire sitting.
     }
 
