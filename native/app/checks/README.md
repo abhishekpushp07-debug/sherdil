@@ -1242,3 +1242,26 @@ walls constrain the head, chest and pelvis. Hands and boots can still
 intersect cover. On the title screen, switching off **Enemy blood** should
 remove both the impact puff and the landing mark while retaining the fall.
 The preference is on by default and survives a restart.
+
+### N146.04 and N146.27 · Reload motion
+
+Run the following from `native/` with the matching debug APK and the usual
+Mesa replay environment.
+
+```sh
+python3 -B app/checks/night_reload.py "$APK"
+```
+
+The probe draws the receiver, moving magazine, loose ammunition and
+bolt or cover separately. It checks the projected movement of an 80 mm
+test shift and verifies that the next idle draw resets each group.
+The Kotlin `ReloadPosePauseTest` exercises the actual hand and hinge paths,
+checks interruption and ammunition accounting, and compares a recorded
+weapon stream with the pose on every tick of a belt reload.
+
+For a capture during a reload, supply a second `DataOutputStream` when
+constructing `NightRouteRecorder`. Pass its file to `night_replay.py` using
+`--weapon-uniforms PATH`. Each frame adds 20 big-endian floats in this
+separate file, the column-major magazine delta followed by the four
+mechanism values. Older route files still play with seated weapons.
+These desktop checks leave Android frame time and visual review open.
