@@ -33,9 +33,12 @@ import app.sherdil.actors.rig.turnX
 import app.sherdil.actors.rig.turnY
 import app.sherdil.actors.rig.turnZ
 import app.sherdil.rules.DT
+import app.sherdil.rules.Feed
 import app.sherdil.rules.Input
+import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.reloadTicks
 import app.sherdil.rules.scenarios.range
@@ -161,28 +164,35 @@ private fun sweep(name: String, weapon: Weapon, from: Double) {
     }
 }
 
-/** The whole reload by the real rules, from the request to the hand back on the gun. */
-private fun load(name: String, weapon: Weapon, from: Double) {
-    val world = range().copy(foes = emptyList()).world(seed = 7)
+/** The whole reload by the real rules, from the request to the hand back on the gun: first standing, then the same moments crouched. */
+private fun load(name: String, weapon: Weapon, from: Double, rounds: Int = 5, shown: List<Int>? = null) {
+    // With chosen ticks there is a man 8 metres ahead, so that he fires as soon as he can.
+    val foes = if (shown == null) emptyList() else range().foes.take(1).map { it.copy(pos = Vec2(30.0, 102.0)) }
+    val world = range().copy(foes = foes).world(seed = 7, Options(autoReload = false))
+    world.foes.forEach { it.hp = 1e6 }
     world.soldier.hand = Slot.entries.first { it.fits(weapon) }
-    world.soldier[world.soldier.hand] = world.newGun(weapon, 5)
+    world.soldier[world.soldier.hand] = world.newGun(weapon, rounds)
     world.soldier.ammo.add(weapon.calibre!!, weapon.magazine)
     val recent = Recent(world.soldier.id)
-    val ticks = reloadTicks(weapon) + 8
-    val shown = (0 until LOAD_FRAMES).map { 1 + it * (ticks - 1) / (LOAD_FRAMES - 1) }
-    val cells = mutableListOf<Cell>()
-    for (tick in 1..ticks) {
+    val last = reloadTicks(weapon) * (if (weapon.feed == Feed.PER_ROUND) weapon.magazine - rounds else 1) + 8
+    val drawn = shown ?: (0 until LOAD_FRAMES).map { 1 + it * (last - 1) / (LOAD_FRAMES - 1) }
+    val cells = listOf(0.0, 1.0).associateWith { mutableListOf<Cell>() }
+    for (tick in 1..drawn.last()) {
         Rules.BASE.step(world, Input(reload = tick == 1))
         recent.observe(world)
-        if (tick !in shown) continue
-        val held = hold(weapon, stand(), 0.0, 0.0, AHEAD, dip = recent.dip())
-        val hands = recent.hands(held.pouch)!!
-        val man = held.with(hands)
-        if (man.left.metres > 0.001) println("M $weapon tick $tick: the left hand is ${man.left} off")
-        val items = listOf(BODY.posed(man.pose)) + blockGun(weapon, man.gun, hands)
-        cells += Cell("%.2f s".format(tick * DT), draw(items, Camera.around(Vec3(0.0, 1.38, -0.25), from, 0.95), 300, 340))
+        if (tick !in drawn) continue
+        val fired = if (recent.sinceShot == 0L) ", shot" else ""
+        for ((crouch, row) in cells) {
+            val held = hold(weapon, stand(crouch), crouch, 0.0, AHEAD, dip = recent.dip())
+            val hands = recent.hands(held.pouch)!!
+            val man = held.with(weapon, hands)
+            if (man.left.metres > 0.001) println("M $weapon tick $tick, crouch $crouch: the left hand is ${man.left} off")
+            val items = listOf(BODY.posed(man.pose)) + blockGun(weapon, man.gun, hands)
+            val middle = Vec3(0.0, 1.38 - 0.42 * crouch, -0.25)
+            row += Cell("%.2f s".format(tick * DT) + fired, draw(items, Camera.around(middle, from, 0.95), 300, 340))
+        }
     }
-    sheet(name, LOAD_FRAMES / 2, cells)
+    sheet(name, drawn.size / 2, cells.values.flatten())
 }
 private const val LOAD_FRAMES = 12
 
@@ -199,6 +209,7 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
     "ak load" to { load("hold-load-ak", Weapon.AK, from = 320.0) },
     "smg load" to { load("hold-load-smg", Weapon.SMG, from = 320.0) },
     "pistol load" to { load("hold-load-pistol", Weapon.PISTOL, from = 320.0) },
+    "shotgun load" to { load("hold-load-shotgun", Weapon.SHOTGUN, from = 320.0, rounds = 3) },
     // The bearings that keep both hands on, from the hips, whatever the pitch and however the hips stand.
     "range" to {
         for (weapon in Weapon.entries) {

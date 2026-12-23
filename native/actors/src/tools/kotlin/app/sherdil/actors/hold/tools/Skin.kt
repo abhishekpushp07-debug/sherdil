@@ -116,7 +116,7 @@ class Gloves(hold: Hold) {
     override fun toString() = "%.0f%% of the palm and %.0f%% of the fingers touch, at most %.1f and %.1f mm deep, %.0f%% of the fingers inside".format(touching * 100, fingersTouching * 100, palmDeep, fingersDeep, fingersInside * 100)
 }
 
-private fun gloveOf(side: Side) = setOf(hand(side)) + Digit.entries.flatMap { digit -> (1..3).map { knuckle(side, digit, it) } }
+fun gloveOf(side: Side) = setOf(hand(side)) + Digit.entries.flatMap { digit -> (1..3).map { knuckle(side, digit, it) } }
 
 /** The way the left palm faces. */
 private fun palmOut(pose: Pose) = solve(pose)[Bone.HAND_L].turn * Vec3.RIGHT

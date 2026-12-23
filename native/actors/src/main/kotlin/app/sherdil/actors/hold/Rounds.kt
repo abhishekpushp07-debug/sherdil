@@ -1,0 +1,72 @@
+package app.sherdil.actors.hold
+
+import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.mix
+import app.sherdil.actors.rig.turnX
+import app.sherdil.rules.Gun
+import app.sherdil.rules.ReloadStage
+import kotlin.math.pow
+
+/** Starts gently and is still moving at the end, for a hand that goes on into the next piece of work. */
+private fun starting(share: Double) = (share + share * share * (2 - share)) / 2
+
+/** The left hand on its way to the pouch. */
+private fun Work.reaching(from: Work, share: Double) = copy(left = mix(from.left, POUCH_REACH, (share + smooth(share)) / 2), grasp = mix(from.grasp, 1.0, share))
+
+/** A shotgun's first stage lasts five ticks, which is short for the way to the pouch, so he takes a part of the next one too. */
+private const val REACHED = 0.75
+private const val AT_SHELLS = 0.25
+
+/** One shell from the pouch to the port, for a gun that takes them one by one or has one barrel to fill. */
+internal fun feedShell(gun: Gun, loading: Loading, from: Work): Work {
+    val rest = atWork(gun)
+    val port = SOCKETS.getValue(gun.weapon).feed!! + partGrip(gun.weapon)
+    val below = Reach(port + Vec3(0.0, -0.06, 0.02))
+    val share = loading.share
+    val shell = rest.copy(grasp = 1.0, part = Part.IN_HAND, fresh = true, empty = false)
+    return when (loading.stage) {
+        ReloadStage.START -> rest.reaching(from, share * REACHED)
+        ReloadStage.MID -> if (share < AT_SHELLS) rest.reaching(from, REACHED + (1 - REACHED) * share / AT_SHELLS)
+        else shell.copy(left = mix(POUCH_REACH, below, starting((share - AT_SHELLS) / (1 - AT_SHELLS))))
+        ReloadStage.END -> shell.copy(left = mix(below, Reach(port), share))
+    }
+}
+
+/** How far the bolt is drawn back, in metres. The hand goes with it. */
+const val BOLT_TRAVEL = 0.08
+
+/** The right palm on the knob of the bolt. */
+private fun knob(gun: Gun, back: Double) = SOCKETS.getValue(gun.weapon).bolt!! + Vec3(0.015, 0.0, BOLT_TRAVEL * back)
+
+/** The feed cover turns on its front end, this many degrees when it stands open. */
+private const val LID_OPENS = 70.0
+private const val LID_LENGTH = 0.16
+
+/** Both ends of the feed cover in the gun's own metres: where it turns, and the end he lifts. */
+fun lidEnds(feed: Vec3, open: Double) = (feed + Vec3(0.0, 0.03, -0.08)).let { it to it + turnX(-LID_OPENS * open) * Vec3(0.0, 0.0, LID_LENGTH) }
+
+/**
+ * The way home from loose rounds, whether he has finished or was stopped. From the gun it takes three ticks, a tenth of
+ * a second, and from the pouch five. What he has in his hand stays there until the hand closes on the gun again.
+ *
+ * A cover that stood open when he was stopped stays open until he loads or fires.
+ */
+internal fun leaving(gun: Gun, from: Work, ticks: Int): Work {
+    val rest = atWork(gun)
+    val whole = if (from.left.pouch > 0.3) 5 else 3
+    val home = (ticks.toDouble() / whole).coerceAtMost(1.0)
+    // An open bolt goes home under his hand before the hand lets go.
+    val closed = if (from.bolt == 0.0) 0 else 3
+    val bolt = if (ticks < closed) from.bolt * (1 - ticks / 3.0) else 0.0
+    return rest.copy(
+        left = if (home < 1.0) mix(from.left, rest.left, home) else rest.left, grasp = from.grasp * (1 - home),
+        right = when {
+            ticks < closed -> mix(from.right, knob(gun, 0.0), ticks / 3.0)
+            else -> mix(if (closed == 0) from.right else knob(gun, 0.0), rest.right, ((ticks - closed) / 3.0).coerceAtMost(1.0))
+        },
+        bolt = bolt,
+        lid = from.lid,
+        part = if (from.part == Part.IN_HAND && home < 1.0) Part.IN_HAND else rest.part,
+        fresh = from.fresh, empty = rest.empty && from.part != Part.IN_HAND,
+    )
+}
