@@ -18,6 +18,7 @@ import app.sherdil.rules.Input
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Slot
 import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
@@ -584,5 +585,32 @@ class FlankTest {
         repeat(3) { rules.step(world, stand) }
         assertEquals(before, remembered(world, world.foes[0]), "He plans with what he remembers")
         assertEquals(front, before)
+    }
+
+    @Test
+    fun `Flank · the grenade of another man does not stop a man who searches`() {
+        fun path(grenade: Boolean): List<Vec2> {
+            val world = field()
+            world.soldier.hand = Slot.KHUKRI
+            world.soldier.hp = 1e9
+            val man = world.man(50.0, 27.0)
+            man.heading = PI
+            Pressure.of(world).used[man.id] = 1
+            val rules = Rules.BASE.withPressure()
+            fun step() = rules.step(world, Input(holdFire = true))
+            repeat(60) { step() }
+            // Away without a sound.
+            world.soldier.pos = Vec2(95.0, 95.0)
+            val stood = man.pos
+            repeat(1800) { if (distance(man.pos, stood) < 1.0) step() }
+            if (grenade) Pressure.of(world).live += Grenade(by = 99, from = Vec2(5.0, 6.0), landing = Vec2(5.0, 5.0), thrownTick = world.tick)
+            return List(45) {
+                step()
+                man.pos
+            }
+        }
+        val alone = path(false)
+        assertTrue(distance(alone.first(), alone.last()) > 1.0, "He walks: $alone")
+        assertEquals(alone, path(true))
     }
 }
