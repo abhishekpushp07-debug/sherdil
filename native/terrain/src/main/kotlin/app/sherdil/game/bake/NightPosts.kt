@@ -2,6 +2,7 @@ package app.sherdil.game.bake
 
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.firstnight.ARMOURY_DOOR
+import app.sherdil.firstnight.ChowkiId
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Shape
@@ -29,6 +30,7 @@ internal fun nightPosts(world: World): Map<Long, Geometry> = buildMap {
 }
 
 private const val CEDAR = 0x74482D
+private const val SPLIT_CEDAR = 0xCE9257
 private const val HEARTWOOD = 0x513529
 private const val HOAR = 0xD0DEEA
 private const val IRON = 0x464947
@@ -76,6 +78,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         val finish = when (tint) {
             CEDAR, HEARTWOOD -> if (maxOf(abs(a.y), abs(b.y), abs(c.y)) >
                 maxOf(abs(a.x), abs(b.x), abs(c.x), abs(a.z), abs(b.z), abs(c.z))) .1f else .2f
+            SPLIT_CEDAR -> .2f
             HOAR -> .7f
             IRON -> .8f
             STAIR_PLANK -> .9f
@@ -173,8 +176,18 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 box(x, y - .05, z, .94, h + .04, .94, 0x91724D)
                 for (side in listOf(-.45, .45)) {
                     for (end in listOf(-.45, .45)) box(x + side, y, z + end, .1, h, .1, CEDAR)
-                    for (dy in listOf(.0, .87)) box(x, y + dy, z + side, 1.0, .13, .1, HEARTWOOD)
+                    box(x, y, z + side, 1.0, .13, .1, HEARTWOOD)
+                    if (side < 0 || piece.id != ChowkiId.CACHE)
+                        box(x, y + .87, z + side, 1.0, .13, .1, HEARTWOOD)
                     beam(Vec3(x - .4, y + .13, z + side), Vec3(x + .4, y + .87, z + side), .09, CEDAR)
+                }
+                if (piece.id == ChowkiId.CACHE) {
+                    // The upper south rail has pulled away from its western fastening.
+                    // The fresh face hangs out over the brace, still seated on the east post.
+                    val loose = Vec3(x - .468, y + .455, z + .530)
+                    val rail = Vec3(x + .452, y + .840, z + .458) - loose
+                    val width = Vec3(-rail.y, rail.x, 0.0).unit() * .147
+                    prism(loose, rail, width, (rail cross width).unit() * .056, SPLIT_CEDAR)
                 }
             }
             else -> error("Unhandled Pehli Raat cover " + piece.kind)

@@ -1,6 +1,7 @@
 package app.sherdil.game.bake
 
 import app.sherdil.firstnight.ARMOURY_DOOR
+import app.sherdil.firstnight.ChowkiId
 import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.withArmouryDoor
 import app.sherdil.rules.CoverKind
@@ -14,7 +15,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NightPostsTest {
-    private data class Corner(val x: Double, val y: Double, val z: Double, val r: Int, val g: Int, val b: Int)
+    private data class Corner(
+        val x: Double, val y: Double, val z: Double, val r: Int, val g: Int, val b: Int, val finish: Int,
+    )
 
     private fun Geometry.triangles(): List<List<Corner>> {
         val data = ByteBuffer.wrap(encode()).order(ByteOrder.LITTLE_ENDIAN)
@@ -25,10 +28,40 @@ class NightPostsTest {
             val y = data.float.toDouble()
             val z = data.float.toDouble()
             val rgb = data.int
-            data.int
-            Corner(x, y - nightLevel(z), z, rgb and 255, rgb shr 8 and 255, rgb shr 16 and 255)
+            val finish = ((data.int and 65535) + 3277) / 6554
+            Corner(x, y - nightLevel(z), z, rgb and 255, rgb shr 8 and 255, rgb shr 16 and 255, finish)
         }
         return List(indices / 3) { List(3) { points[data.short.toInt() and 65535] } }
+    }
+
+    @Test fun onlyTheCacheHasASlippedUpperBoardWithOneEndStillNailedToThePost() {
+        val scene = chowki7().scenario
+        val crate = scene.cover.single { it.id == ChowkiId.CACHE }
+        val cache = nightPosts(scene.world(1L)).getValue(ChowkiId.CACHE).triangles()
+        val control = Scenario("plain-crate", scene.size, scene.soldier, listOf(crate.copy(id = 299L)))
+        val plain = nightPosts(control.world(1L)).getValue(299L).triangles()
+        assertEquals(132, cache.size)
+        assertEquals(plain.size, cache.size)
+        val removed = plain.filterNot { it in cache }
+        assertEquals("Replace only the upper south rail", 12, removed.size)
+        assertTrue(removed.flatten().all { it.y >= .86 && it.z in 118.69..118.81 })
+        val board = cache.filterNot { it in plain }
+        assertEquals("Six solid timber faces", 12, board.size)
+        val corners = board.flatten()
+        assertTrue(corners.all { it.finish == 2 && it.r > it.g && it.g > it.b })
+        val ends = corners.distinctBy { Triple(it.x, it.y, it.z) }
+        val (loose, fixed) = ends.partition { it.x < 112.5 }
+        assertEquals(4, loose.size)
+        assertEquals(4, fixed.size)
+        assertTrue("Free end hangs clear of the crate", loose.all {
+            it.x < 112.1 && it.y in .39.. .64 && it.z in 118.82..118.92
+        })
+        assertTrue("Nailed end overlaps the eastern upright", fixed.any {
+            it.x in 112.9..113.0 && it.y in .80..1.0 && it.z in 118.7..118.8
+        })
+        assertTrue("Visible face, not just a line", board.count { face ->
+            face.all { it.z > 118.81 && it.r > 125 } && face.maxOf { it.x } - face.minOf { it.x } > .8
+        } >= 2)
     }
 
     @Test fun southWindowsHaveRecessedGlassAndAnUnlitStripBehindTheShutter() {
