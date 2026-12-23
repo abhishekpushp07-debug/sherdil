@@ -188,9 +188,10 @@ fun Rules.withMission(hut: String = Word.HUT.hinglish): Rules = with(Stage.MOVE,
     .withLossRecord { world -> with(Night.of(world)) { Post(mark.fire, hut, hutHealth, HUT_HEALTH.toDouble()) } }
 
 private fun playMission(world: World) {
+    val night = Night.of(world)
+    night.noteGoals(world)
     // The rules have already ended a run in which he fell, so a loss always comes before a success.
     if (world.status != Status.PLAYING) return
-    val night = Night.of(world)
     val before = night.step
     night.takeRadio(world)
     if (before !== night.collect) night.finishHold(world)
@@ -199,7 +200,6 @@ private fun playMission(world: World) {
     if (night.step === night.defend) night.attack(world)
     if (world.status != Status.PLAYING) return
     night.health = world.soldier.hp
-    night.noteGoals(world)
     if (night.step === before) return
     world.events += NightEvent.StepDone(checkNotNull(before).id)
     if (night.step == null) world.status = Status.WON

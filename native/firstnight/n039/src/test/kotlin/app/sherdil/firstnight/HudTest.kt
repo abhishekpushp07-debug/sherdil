@@ -24,6 +24,7 @@ import app.sherdil.rules.packCapacity
 import app.sherdil.rules.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -213,5 +214,13 @@ class HudTest {
         assertEquals(1, kills(sheltered = true, Cause.BULLET))
         assertEquals(0, kills(sheltered = false, Cause.BULLET))
         assertEquals(0, kills(sheltered = true, Cause.BLAST))
+    }
+
+    @Test
+    fun `Goals · a man killed from full health did not stay above 40`() {
+        val attempt = Attempt(Yard.mission, Rules.BASE.with(Stage.DAMAGE) { applyHit(it, Hit(it.soldier.id, 500.0, Cause.FALL, it.soldier.pos, by = null)) }, seed = 7)
+        attempt.step(Input())
+        assertEquals(Status.LOST, attempt.world.status)
+        assertFalse(attempt.result()!!.goals.healthKept)
     }
 }
