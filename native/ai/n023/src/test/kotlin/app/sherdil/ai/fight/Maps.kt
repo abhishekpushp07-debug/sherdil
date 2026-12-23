@@ -77,5 +77,8 @@ val fight = Rules.EMPTY.withFighting()
 
 /** He fights, and this is the last place he knew. Only the minds may write this in the game, so a test must force it. */
 fun World.believes(foe: Foe, lastKnown: Vec2) {
-    Mind::class.java.getDeclaredField("state").also { it.isAccessible = true }.set(mindOf(this, foe), State.Combat(lastKnown))
+    fun write(field: String, value: Any?) = Mind::class.java.getDeclaredField(field).also { it.isAccessible = true }.set(mindOf(this, foe), value)
+    write("state", State.Combat(lastKnown))
+    // Or else he counts as lost a second later.
+    write("ticksLeft", null)
 }
