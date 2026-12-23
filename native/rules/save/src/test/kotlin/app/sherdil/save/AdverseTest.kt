@@ -100,7 +100,7 @@ class AdverseTest {
             { it.soldier.sprintArmed = true }, { it.soldier.bumped = false }, { it.soldier.gun!!.warned = false }, { it.items[2].held = false },
             { it.foes[0].aiming = false }, { it.foes[0].leaving = false },
         ).map { change -> payload(change).let { after -> before.indices.single { before[it] != after[it] } } }
-        assertEquals(listOf(22, 34, 62, 63, 73, 74, 75, 76, 77, 94, 260, 269, 517, 1445), places)
+        assertEquals(listOf(22, 34, 62, 63, 73, 74, 75, 76, 77, 94, 260, 269, 517, 1447, 1050, 1052), places)
     }
 
     private val plain = records().save(fullWorld())
