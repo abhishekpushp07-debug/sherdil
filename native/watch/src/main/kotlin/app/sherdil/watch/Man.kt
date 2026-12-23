@@ -93,7 +93,7 @@ class Man(val id: Long) {
         )
         val hands = recent.hands(held.pouch)
         val man = if (hands == null) held else held.with(weapon, hands)
-        return OURS.posed(man.pose, placement) + armed(weapon, placement.frame * man.gun, hands, up = raised > 0)
+        return OURS.posed(man.pose, placement) + armed(weapon, placement.frame * man.gun, hands, up = raised > 0.9)
     }
 
     /** From 0 with the barrel down to 1 with his eye on the sights. */
@@ -103,7 +103,7 @@ class Man(val id: Long) {
         else -> 1.0
     }
 
-    /** A flash outlasts the shot, and by then the soldier may have lowered his gun. It shows only while the gun is [up]. */
+    /** A flash outlasts the shot, and by then the soldier may have lowered his gun or begun a new aim. It shows only while the gun is [up]. */
     private fun armed(weapon: Weapon, gun: Frame, hands: Handling?, up: Boolean): List<Item> {
         val muzzle = gun * SOCKETS.getValue(weapon).muzzle
         return blockGun(weapon, gun, hands) + if (up && recent.flashes.isNotEmpty()) listOf(FLAME.at(gun.copy(at = muzzle))) else emptyList()
