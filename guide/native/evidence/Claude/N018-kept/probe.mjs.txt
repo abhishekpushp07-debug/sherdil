@@ -1,0 +1,138 @@
+// Test instrument, never shipped. Loads a GLB in the official Filament web build and checks it with the Khronos validator.
+// node probe.mjs model.glb --out x.png [--need A,B | --need names.txt] [--camera ex,ey,ez,tx,ty,tz,fovDeg]
+//   [--pose locals.json] ({node: 16 numbers, its whole local matrix}, for poses that also move helper joints)
+//   [--dump got.json] [--expect ours.json] [--slack 0.0005] ({joint: {world: 16, palette: 16, centroid: 3 or null}}, column-major, in the final pose)
+//   [--turn BONE=x,y,z]... (degrees, local, applied after the node's own rotation) [--sun x,y,z] [--size WxH]
+// Exit 0 only if every needed name resolves exactly once, the validator has no errors,
+// at most 1% of faces wind backward, bone lengths agree with the bind matrices, something was drawn and every requested turn moved pixels.
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
+const argv = process.argv.slice(2), file = argv.shift(), opt = { turn: [] };
+while (argv.length) { const k = argv.shift().slice(2), v = argv.shift(); if (k === 'turn') opt.turn.push(v); else opt[k] = v; }
+const nums = s => s.split(',').map(Number), out = opt.out ?? 'probe.png';
+const names = !opt.need ? [] : (existsSync(opt.need) ? readFileSync(opt.need, 'utf8') : opt.need).split(/[\s,]+/).filter(Boolean);
+const [width, height] = (opt.size ?? '900x900').split('x').map(Number);
+const glb = readFileSync(file);
+
+const report = await require('gltf-validator').validateBytes(new Uint8Array(glb), { maxIssues: 0 });
+const tally = {}; for (const m of report.issues.messages) { const k = `${['ERROR', 'WARNING', 'INFO', 'HINT'][m.severity]} ${m.code}`; (tally[k] ??= []).push(`${m.pointer ?? ''} ${m.message}`); }
+console.log(`validator: errors ${report.issues.numErrors}, warnings ${report.issues.numWarnings}, infos ${report.issues.numInfos}, hints ${report.issues.numHints}`);
+for (const [k, v] of Object.entries(tally)) console.log(`  ${k} x${v.length}: ${v[0]}`);
+
+const doc = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
+for (const mesh of doc.meshes ?? []) {
+  const seen = new Set(); let vertices = 0, triangles = 0;
+  for (const p of mesh.primitives) { const a = p.attributes.POSITION; if (!seen.has(a)) { seen.add(a); vertices += doc.accessors[a].count; } triangles += doc.accessors[p.indices ?? a].count / 3; }
+  console.log(`mesh ${mesh.name ?? '-'}: vertices ${vertices}, triangles ${triangles}, primitives ${mesh.primitives.length}`);
+}
+(doc.skins ?? []).forEach((s, i) => console.log(`skin ${s.name ?? i}: joints ${s.joints.length}`));
+
+const bin = 20 + glb.readUInt32LE(12) + 8, size = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }, wide = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+const reader = i => { const a = doc.accessors[i], v = doc.bufferViews[a.bufferView], s = size[a.componentType], step = v.byteStride ?? s * wide[a.type], at = bin + (v.byteOffset ?? 0) + (a.byteOffset ?? 0);
+  const get = { 5121: o => glb.readUInt8(o), 5123: o => glb.readUInt16LE(o), 5125: o => glb.readUInt32LE(o), 5126: o => glb.readFloatLE(o) }[a.componentType]; return (n, k = 0) => get(at + n * step + k * s); };
+const length = v => Math.hypot(...v), problems = [];
+try {
+  // A face whose geometric normal opposes its vertex normals is culled by Filament and shows the inside of the body.
+  let backward = 0, faces = 0;
+  for (const mesh of doc.meshes ?? []) for (const p of mesh.primitives) {
+    if (p.indices === undefined || p.attributes.NORMAL === undefined) continue;
+    const at = reader(p.indices), P = reader(p.attributes.POSITION), N = reader(p.attributes.NORMAL);
+    for (let t = 0; t < doc.accessors[p.indices].count; t += 3) {
+      const [a, b, c] = [at(t), at(t + 1), at(t + 2)], u = [0, 1, 2].map(k => P(b, k) - P(a, k)), v = [0, 1, 2].map(k => P(c, k) - P(a, k));
+      const g = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      faces++; if ([0, 1, 2].reduce((s, k) => s + g[k] * (N(a, k) + N(b, k) + N(c, k)), 0) < 0) backward++;
+    }
+  }
+  console.log(`winding: ${backward} of ${faces} triangles face against their normals`);
+  if (backward > faces * 0.01) problems.push('winding');
+  // Whatever pose the nodes hold, a bone is as long in the node tree as it is between the inverse bind matrices.
+  // This catches a joint list and a matrix list that are in different orders, which the validator cannot see.
+  const up = {}; doc.nodes.forEach((n, i) => (n.children ?? []).forEach(c => up[c] = i));
+  for (const s of doc.skins ?? []) {
+    if (s.inverseBindMatrices === undefined) { problems.push('no inverse bind matrices'); continue; }
+    const M = reader(s.inverseBindMatrices), origin = j => [0, 1, 2].map(r => -[0, 1, 2].reduce((t, k) => t + M(j, r * 4 + k) * M(j, 12 + k), 0));
+    const bad = []; let bones = 0;
+    s.joints.forEach((n, j) => { const q = s.joints.indexOf(up[n]); if (q < 0) return; bones++;
+      const a = origin(j), b = origin(q), bind = length(a.map((v, k) => v - b[k])), node = length(doc.nodes[n].translation ?? [0, 0, 0]);
+      if (Math.abs(bind - node) > 0.0005) bad.push(`${doc.nodes[n].name} bind ${bind.toFixed(4)} node ${node.toFixed(4)}`); });
+    console.log(`bind: ${bad.length} of ${bones} bones differ in length from their node${bad.length ? ': ' + bad.slice(0, 5).join('; ') : ''}`);
+    if (bad.length) problems.push('bind order');
+  }
+} catch (e) { problems.push('unreadable geometry'); console.log('geometry:', e.message); }
+
+// The first skin of the file: every mesh of the man must share its joint order.
+const skin = doc.skins?.[0], jointNames = (skin?.joints ?? []).map(n => doc.nodes[n].name);
+const filament = join(dirname(require.resolve('filament/package.json')));
+const html = '<!doctype html><body style="margin:0"><canvas></canvas><script src="/filament.js"></script><script src="/page.js"></script>';
+const served = { '/': ['text/html', Buffer.from(html)], '/page.js': ['text/javascript', readFileSync(join(here, 'page.js'))], '/model.glb': ['model/gltf-binary', glb],
+  '/filament.js': ['text/javascript', readFileSync(join(filament, 'filament.js'))], '/filament.wasm': ['application/wasm', readFileSync(join(filament, 'filament.wasm'))] };
+const server = createServer((q, r) => { const f = served[q.url]; r.writeHead(f ? 200 : 404, { 'content-type': f?.[0] ?? 'text/plain' }); r.end(f?.[1]); });
+await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+const origin = `http://127.0.0.1:${server.address().port}/`;
+let playwright; try { playwright = require('playwright'); } catch { playwright = require(join(execSync('npm root -g').toString().trim(), 'playwright')); }
+const browser = await playwright.chromium.launch();
+let ok = report.issues.numErrors === 0 && !problems.length;
+try {
+  const page = await browser.newPage({ viewport: { width, height } });
+  await page.route('**/*', r => r.request().url().startsWith(origin) ? r.continue() : r.abort());
+  page.on('pageerror', e => { ok = false; console.log('page error:', e.message); });
+  page.on('console', m => { if (m.type() === 'error' || process.env.VERBOSE) console.log(`page ${m.type()}:`, m.text()); });
+  await page.goto(origin);
+  const r = await page.evaluate(q => window.probe(q), { names, joints: jointNames, width, height, camera: Object.assign([1.6, 1.4, -2.6, 0, 0.9, 0, 40], nums(opt.camera ?? '1.6,1.4,-2.6,0,0.9,0,40')),
+    turns: opt.turn.map(t => { const [n, v] = t.split('='); return [n, ...nums(v)]; }), locals: opt.pose ? Object.entries(JSON.parse(readFileSync(opt.pose, 'utf8'))) : [], sun: nums(opt.sun ?? '-0.5,-0.8,0.6') });
+  console.log(`filament ${require('filament/package.json').version} on ${r.gpu}`);
+  console.log(`filament: entities ${r.entities}, skins ${r.skins}, renderables ${r.parts.map(p => `${p.name}(${p.primitives})`).join(' ')}`);
+  const missing = names.filter(n => !r.found[n]), twice = names.filter(n => r.found[n] > 1);
+  console.log(`names: resolved ${names.length - missing.length} of ${names.length}, missing ${missing.length}${missing.length ? ': ' + missing.join(' ') : ''}, duplicated ${twice.length}${twice.length ? ': ' + twice.join(' ') : ''}`);
+  if (missing.length || twice.length) ok = false;
+  for (const n of Object.keys(r.rest.at)) console.log(`  ${n} rest ${r.rest.at[n].join(' ')}${r.posed ? ` posed ${r.posed.at[n].join(' ')}` : ''}`);
+  if ((opt.dump || opt.expect) && skin) {
+    // Node positions alone cannot show a wrong bind matrix or a swapped joint list. The palette and where each joint's vertices land can.
+    const ibm = reader(skin.inverseBindMatrices), got = {};
+    const palettes = jointNames.map((n, j) => { const w = r.frames[n], b = [...Array(16).keys()].map(k => ibm(j, k));
+      return b.map((_, i) => [0, 1, 2, 3].reduce((t, k) => t + w[k * 4 + i % 4] * b[(i >> 2) * 4 + k], 0)); });
+    const sums = jointNames.map(() => [0, 0, 0, 0]);
+    for (const node of doc.nodes) if (node.mesh !== undefined && node.skin !== undefined) {
+      const order = doc.skins[node.skin].joints.map(n => jointNames.indexOf(doc.nodes[n].name)), done = new Set();
+      for (const { attributes: a } of doc.meshes[node.mesh].primitives) {
+        if (done.has(a.POSITION)) continue; done.add(a.POSITION);
+        const P = reader(a.POSITION), J = reader(a.JOINTS_0), W = reader(a.WEIGHTS_0);
+        for (let v = 0; v < doc.accessors[a.POSITION].count; v++) {
+          const at = [0, 0, 0];
+          for (let k = 0; k < 4; k++) { const w = W(v, k), m = palettes[order[J(v, k)]]; if (w) for (let i = 0; i < 3; i++) at[i] += w * (m[i] * P(v, 0) + m[4 + i] * P(v, 1) + m[8 + i] * P(v, 2) + m[12 + i]); }
+          for (let k = 0; k < 4; k++) { const w = W(v, k), s = sums[order[J(v, k)]]; if (w) { for (let i = 0; i < 3; i++) s[i] += w * at[i]; s[3] += w; } }
+        }
+      }
+    }
+    jointNames.forEach((n, j) => got[n] = { world: r.frames[n], palette: palettes[j], centroid: sums[j][3] ? sums[j].slice(0, 3).map(v => v / sums[j][3]) : null });
+    if (opt.dump) writeFileSync(opt.dump, JSON.stringify(got));
+    if (opt.expect) {
+      const want = JSON.parse(readFileSync(opt.expect, 'utf8')), slack = Number(opt.slack ?? 0.0005), bad = [];
+      for (const n of new Set([...Object.keys(want), ...jointNames])) for (const k of ['world', 'palette', 'centroid']) {
+        const a = got[n]?.[k], b = want[n]?.[k]; if (!a && !b && got[n] && want[n]) continue;
+        const off = a && b ? Math.max(...a.map((v, i) => Math.abs(v - b[i]))) : Infinity; if (!(off <= slack)) bad.push(`${n} ${k} off ${off.toFixed(4)}`);
+      }
+      console.log(`expected: ${bad.length} differences over ${jointNames.length} joints${bad.length ? ': ' + bad.slice(0, 8).join('; ') : ''}`);
+      if (bad.length) ok = false;
+    }
+  }
+  const png = u => Buffer.from(u.split(',')[1], 'base64');
+  writeFileSync(out, png((r.posed ?? r.rest).png));
+  if (r.posed) writeFileSync(out.replace(/\.png$/, '') + '-rest.png', png(r.rest.png));
+  const seen = await page.evaluate(async ([a, b]) => {
+    const px = async u => { const i = new Image(); i.src = u; await i.decode(); const c = new OffscreenCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
+    const A = await px(a), B = b ? await px(b) : null; let drawn = 0, moved = 0;
+    for (let i = 0; i < A.length; i += 4) { const far = (d, j) => Math.abs(d[i] - A[j]) + Math.abs(d[i + 1] - A[j + 1]) + Math.abs(d[i + 2] - A[j + 2]) > 24;
+      if (far(A, 0)) drawn++; if (B && far(B, i)) moved++; }
+    return { drawn, moved };
+  }, [r.rest.png, r.posed?.png]);
+  console.log(`pixels: drawn ${seen.drawn} of ${width * height}${r.posed ? `, changed by the turn ${seen.moved}` : ''}`);
+  if (!seen.drawn || (r.posed && !seen.moved)) ok = false;
+  console.log(`picture: ${out}`);
+} catch (e) { ok = false; console.log('FAILED:', e.message); } finally { await browser.close(); server.close(); }
+console.log(ok ? 'PROBE PASS' : 'PROBE FAIL'); process.exitCode = ok ? 0 : 1;
