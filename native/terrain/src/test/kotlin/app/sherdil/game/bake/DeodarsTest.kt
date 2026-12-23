@@ -17,6 +17,8 @@ class DeodarsTest {
         val buffer = ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN)
         val vertices = buffer.int
         val indices = buffer.int
+        assertTrue(vertices in 1..65535)
+        assertEquals(8 + 20 * vertices + 2 * indices, encoded.size)
         assertTrue(indices / 3 in 1..30000)
         assertEquals(0, indices % 3)
         var left = false
@@ -26,6 +28,7 @@ class DeodarsTest {
             val y = buffer.float
             val z = buffer.float
             assertEquals(255, buffer.int ushr 24)
+            buffer.int // Normalized unsigned short UV pair
             assertTrue(x in 0f..160f && z in 0f..220f && y.isFinite())
             assertTrue("Central ascent and return", abs(x - 80f) >= 5f)
             assertTrue("West corridor", x > 112f || z !in 100f..121f)
@@ -38,6 +41,35 @@ class DeodarsTest {
         assertTrue("Both sides of the upper viewpoint", left && right)
         repeat(indices) { assertTrue((buffer.short.toInt() and 65535) < vertices) }
         assertEquals(0, buffer.remaining())
+    }
+
+    @Test fun onlyTheBoughsUseNeedleCoverageAndEachFaceHasASingleMaterial() {
+        val buffer = ByteBuffer.wrap(deodars(Chowki7.create()).single().encode()).order(ByteOrder.LITTLE_ENDIAN)
+        val size = buffer.int
+        val indices = buffer.int
+        val uv = IntArray(size) {
+            buffer.position(buffer.position() + 16)
+            buffer.int
+        }
+        fun nextUv() = uv[buffer.short.toInt() and 65535]
+        fun u(p: Int) = (p and 65535) / 65535f
+        fun v(p: Int) = (p ushr 16) / 65535f
+        var bark = 0
+        repeat(indices / 3) {
+            val a = nextUv()
+            val b = nextUv()
+            val c = nextUv()
+            if (a == 0 && b == 0 && c == 0) {
+                bark++
+            } else {
+                assertTrue(minOf(v(a), v(b), v(c)) in 0.001f..0.01f)
+                assertTrue(maxOf(v(a), v(b), v(c)) in 0.99f..0.999f)
+                val area = (u(b) - u(a)) * (v(c) - v(a)) - (v(b) - v(a)) * (u(c) - u(a))
+                assertTrue("Each spray crosses the stem", abs(area) > .30f)
+            }
+        }
+        assertEquals(8 * (8 * 8 + 12 * 6 + 34 * 5), bark)
+        assertTrue(indices / 3 > bark)
     }
 
     @Test fun everyRootFollowsASteepPlaneWithOutwardFacingSides() {
@@ -53,6 +85,7 @@ class DeodarsTest {
             x[i] = buffer.float
             val y = buffer.float
             z[i] = buffer.float
+            buffer.int
             buffer.int
             h[i] = y - slope(x[i].toDouble(), z[i].toDouble()).toFloat()
         }

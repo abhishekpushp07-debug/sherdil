@@ -42,7 +42,7 @@ private fun slope(ground: HeightField): Geometry = Geometry(155).apply {
         val sun = max(0.0, -0.88 * nx + 0.43 * ny - 0.2 * nz)
         val light = 0.51 + sun * 0.76
         val meadow = sin(x * 0.27 + sin(z * 0.63)) * cos(z * 0.33) * 17 + cos(x * 1.3 + z) * 6
-        val spine = 80.0 + 10 * sin((z - 110) * 0.071)
+        val spine = trailCenter(z)
         val track = (1.0 - abs(x - spine) / 3.3).coerceIn(0.0, 1.0)
         val worn = (1 - hypot(x - 80, z - 110) / 10).coerceAtLeast(0.0)
         val dirt = max(track, worn)
@@ -66,7 +66,7 @@ private fun slope(ground: HeightField): Geometry = Geometry(155).apply {
             val south = z + dz * i
             val height = requireNotNull(ground.floor(east.toDouble(), south.toDouble())).up.toFloat()
             val base = vertex(east.toFloat(), height, south.toFloat(), 0x566049)
-            vertex(east + (east - 80) * 0.16f, -11f, south + (south - 110) * 0.16f, 0x444b40)
+            vertex(east + (east - 80) * 0.16f, -23f, south + (south - 110) * 0.16f, 0x444b40)
             if (last >= 0) {
                 face(last, base, last + 1)
                 face(base, base + 1, last + 1)
@@ -84,7 +84,8 @@ fun main(args: Array<String>) {
     val ground = Chowki7.create()
     println("Chowki 7 in metres: ${ground.report}")
     val meshes = mutableListOf(slope(ground))
-    for (ridge in KashmirRidges.build()) {
+    val ranges = KashmirRidges.build()
+    for (ridge in ranges) {
         meshes += Geometry(85).apply {
             val c = ridge.colors
             val p = ridge.positions
@@ -95,15 +96,22 @@ fun main(args: Array<String>) {
             faces(ridge.indices)
         }
     }
-    meshes += deodars(ground)
+    val forest = deodars(ground)
+    meshes += forest
+    val bank = scree(ground)
+    meshes += bank
+    meshes += meadow(ground)
+    meshes += treeline(ranges.first())
     meshes += sky()
     val target = File(args.single())
     target.parentFile.mkdirs()
     DataOutputStream(target.outputStream().buffered()).use { out ->
-        out.writeInt(0x53445631)
+        out.writeInt(0x53445632)
         for (z in 0..220 step 2) for (x in 0..160 step 2) {
             out.writeFloat(ground.floor(x.toDouble(), z.toDouble())!!.up.toFloat())
         }
+        out.write(canopyLight(ground, forest))
+        out.write(trailLight(ground, bank))
         out.writeInt(meshes.size)
         meshes.forEach { out.write(it.encode()) }
     }

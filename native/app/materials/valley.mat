@@ -2,49 +2,136 @@ material {
     name : Valley,
     shadingModel : unlit,
     doubleSided : true,
-    requires : [ color ],
-    parameters : [ { type : sampler2d, name : grain } ]
+    blending : masked,
+    maskThreshold : 0.40,
+    requires : [ color, uv0 ],
+    flipUV : false,
+    parameters : [
+        { type : sampler2d, name : grain },
+        { type : sampler2d, name : relief },
+        { type : sampler2d, name : bough },
+        { type : sampler2d, name : canopy },
+        { type : sampler2d, name : trailLight },
+        { type : sampler2d, name : spruce },
+        { type : sampler2d, name : sedge },
+        { type : sampler2d, name : meadow },
+        { type : sampler2d, name : gravel },
+        { type : sampler2d, name : cliff },
+        { type : sampler2d, name : scree }
+    ]
 }
 
 fragment {
-    // A single periodic field is shared by the clouds, mountain faces and ground.
-    float variation(vec2 uv) {
+    float variation(highp vec2 uv) {
         return texture(materialParams_grain, uv).r - 0.5;
     }
 
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
-        highp vec3 pos = getWorldPosition();
-        highp vec3 ray = pos - getWorldCameraPosition();
+        // The engine recentres its world around the eye. Texture coordinates stay in map space.
+        highp vec3 pos = getUserWorldPosition();
+        highp vec3 ray = getWorldPosition() - getWorldCameraPosition();
+        float dist = length(ray);
         vec3 dir = normalize(ray);
         vec3 col = getColor().rgb;
         float layer = getColor().a;
-        float sunset = pow(max(0.0, dot(dir, normalize(vec3(-0.92, 0.24, -0.32)))), 6.0);
-        // Display-referred palette. This view disables Filament post-processing.
+        float opacity = 1.0;
+        float sun = max(0.0, dot(dir, normalize(vec3(-0.88, 0.36, -0.20))));
+        float sunset = pow(sun, 6.0);
+        // Display-referred colours for the view with post-processing disabled.
         if (layer < 0.1) {
-            float height = smoothstep(0.03, 0.97, dir.y);
-            highp vec2 uv = dir.xz / (0.18 + max(0.0, dir.y));
-            float cirrus = variation(uv * vec2(0.29, 0.44)) + 0.26 * variation(uv.yx * 1.1);
-            vec3 horizon = mix(vec3(0.96, 0.846, 0.72), vec3(1.0, 0.77, 0.48), sunset);
-            col = mix(horizon, vec3(0.155, 0.342, 0.452), sqrt(height));
-            vec3 cloud = mix(vec3(1.0, 0.89, 0.76), vec3(0.70, 0.77, 0.81), height);
-            col = mix(col, cloud, smoothstep(0.02, 0.25, cirrus) * 0.68);
-            col += vec3(0.33, 0.245, 0.11) * sunset * sunset;
+            float height = smoothstep(-0.06, 0.78, dir.y);
+            highp vec2 uv = dir.xz / (0.17 + max(0.0, dir.y));
+            float cloud = variation(uv * vec2(0.22, 0.39)) + 0.29 * variation(uv.yx * 1.17);
+            vec3 horizon = mix(vec3(0.926, 0.906, 0.867), vec3(1.0, 0.775, 0.49), sunset);
+            col = mix(horizon, vec3(0.065, 0.297, 0.546), sqrt(height));
+            vec3 cirrus = mix(vec3(1.0, 0.899, 0.80), vec3(0.63, 0.746, 0.846), height);
+            col = mix(col, cirrus, smoothstep(0.01, 0.235, cloud) * 0.74);
+            col += vec3(0.32, 0.23, 0.095) * sunset * sunset + vec3(1.0,0.80,0.43) * pow(sun, 910.0);
         } else if (layer < 0.45) {
-            highp vec2 rock = pos.xz * 0.025 + vec2(0.006, 0.044) * pos.y;
-            float relief = variation(rock) * 0.23 + variation(rock.yx * 3.25) * 0.1;
-            col += relief * (0.85 - smoothstep(70.0, 440.0, length(ray)) * 0.53);
-            col += vec3(0.10, 0.057, 0.018) * sunset;
+            // Tangential coordinates follow the range around the basin without a pole seam.
+            highp vec2 side = pos.xz - vec2(80.0, 110.0);
+            highp float angle = atan(side.x, side.y);
+            float fold = variation(pos.xz * 0.011);
+            highp vec2 along = vec2(angle * 10.0267614, pos.y * 0.061);
+            along.y += 0.54 * sin(angle * 12.0) + fold * 0.42;
+            vec3 cliff = texture(materialParams_cliff, along).rgb;
+            float strata = cliff.g - 0.34;
+            highp vec2 crags = vec2(angle * 6.36619772, pos.y * 0.024 + 0.16 * fold);
+            float ridge = texture(materialParams_relief, crags).r - 0.50;
+            float shale = texture(materialParams_relief, crags.yx * vec2(2.37,3.0)).r - 0.50;
+            // Cross the tilted bedding with smaller fractures and sharp patches of retained snow.
+            vec3 moraine = texture(materialParams_scree, (pos.xz + vec2(0.24,0.43) * pos.y) * 0.074).rgb;
+            float relief = (moraine.g - 0.30) * 0.30 + strata * 0.16 + 0.38 * ridge + 0.16 * shale;
+            float grove = smoothstep(0.004, 0.073, col.g - col.b);
+            float snow = smoothstep(0.565, 0.705, col.r + relief * 0.72 + fold * 0.34);
+            vec3 slate = col * vec3(0.665,0.708,0.755) + relief * 0.84 + fold * 0.095;
+            vec3 ice = col * vec3(1.04,1.035,1.02) + relief * 0.42 + fold * 0.046;
+            vec3 mountain = mix(slate, ice, snow);
+            vec3 fir = col * vec3(0.617,0.78,0.747) + vec3(0.1,0.19,0.11) * variation(side * 0.16) + 0.09 * ridge;
+            col = mix(mountain, fir, grove);
+            float air = 1.0 - smoothstep(9.0, 73.0, pos.y + fold * 26.0);
+            col = mix(col, vec3(0.64,0.735,0.802), air * (0.44 - 0.32 * grove));
+            col += vec3(0.17, 0.083, 0.024) * sunset;
         } else {
-            if (layer < 0.75) {
-                float grass = variation(pos.xz * 0.039);
-                float turf = variation(pos.zx * 0.211);
-                float grit = variation(pos.xz * 0.83);
-                col += vec3(0.26, 0.21, 0.145) * grass + vec3(0.18, 0.19, 0.13) * turf + 0.12 * grit;
+            if (layer < 0.65) {
+                highp vec2 xz = pos.xz;
+                highp float z = pos.z - 54.0;
+                highp float route = 80.0 + 6.4 * sin(z * 0.091) + 1.7 * sin(z * 0.173);
+                float moss = variation(xz * 0.045);
+                float grit = variation(xz.yx * 0.45);
+                float offset = abs(pos.x - route + 0.34 * moss);
+                float width = 1.14 + 0.44 * moss + 0.12 * grit;
+                vec3 trail = texture(materialParams_gravel, xz * 0.48).rgb;
+                vec3 outcrop = texture(materialParams_scree, xz * 0.232).rgb;
+                vec3 grass = texture(materialParams_meadow, xz * 0.315).rgb;
+                float path = 1.0 - smoothstep(width - 0.48, width + 0.31,
+                    offset + (grass.g - 0.37) * 1.52 + 0.33 * grit);
+                float light = clamp(col.g * 1.34 + 0.30 - 0.18 * col.b, 0.48, 1.025);
+                float rock = smoothstep(0.154, 0.37, moss + 0.76 * outcrop.r - 0.165);
+                float rasp = (trail.g - 0.382) * 0.28 + grit * 0.15;
+                vec3 field = mix(grass * vec3(0.73,1.023,0.795), outcrop * vec3(0.94,0.95,1.02), rock) + rasp;
+                float frost = col.b - 0.64 * moss - 0.36 * grit - 0.43 * rock;
+                float snow = smoothstep(0.66, 0.87, frost) * (1.0 - smoothstep(39.0, 61.0, pos.z));
+                field = mix(field, vec3(0.779,0.852,0.93) + 0.18 * grit + 0.09 * rasp, snow);
+                float worn = 1.0 - smoothstep(0.06, 0.37, abs(offset - 0.48));
+                trail = mix(trail, vec3(0.52,0.435,0.346), 0.15 + worn * 0.13);
+                trail *= 0.93 + 0.45 * moss + 0.15 * grit + 0.09 * worn;
+                col = mix(field, trail, path) * light;
+                float shade = texture(materialParams_canopy, xz / vec2(160.0, 220.0)).r;
+                float contact = texture(materialParams_trailLight, (xz - vec2(56.0, 0.0)) / vec2(48.0, 72.0)).r;
+                col *= mix(vec3(0.71,0.78,0.92),vec3(1.0),contact) * (0.47 + 0.53 * contact);
+                col *= mix(vec3(0.79,0.87,1.1),vec3(1.085,1.025,0.919),shade) * (0.27 + 0.73 * shade);
+            } else if (layer < 0.73) {
+                float blade = texture(materialParams_sedge, getUV0(), -0.75).r;
+                opacity = smoothstep(0.24, 0.44, blade);
+                col *= (0.64 + 0.47 * blade) * texture(materialParams_canopy, pos.xz / vec2(160.0, 220.0)).r;
+            } else if (layer > 0.87 && layer < 0.95) {
+                float spray = texture(materialParams_spruce, getUV0(), -0.45).r;
+                opacity = spray;
+                col *= 0.55 + 0.51 * spray;
+            } else if (layer > 0.95) {
+                highp vec2 fan = getUV0();
+                float needles = texture(materialParams_bough, fan, -0.65).r;
+                if (fan.x + fan.y > 0.0) {
+                    opacity = smoothstep(0.26,0.44,needles);
+                    col *= 0.68 + 0.37 * needles;
+                } else {
+                    float bark = variation(vec2(dot(pos.xz, vec2(1.257,0.91)), pos.y * 0.12));
+                    col *= 0.90 + 0.84 * bark;
+                }
+            } else {
+                highp vec2 fault = pos.xz + vec2(0.37,0.67) * pos.y;
+                float crack = texture(materialParams_scree, fault * 0.69).g - 0.31;
+                float granite = texture(materialParams_cliff, vec2(pos.x + pos.z * 0.46, pos.y) * 0.69).g - 0.30;
+                float stem = smoothstep(0.015, 0.107, col.g - col.b);
+                col = mix(col + crack * 0.72 + granite * 0.31 + 0.21 * (texture(materialParams_relief, fault * 0.71).r - 0.50), col, stem);
+                col *= 0.96 + 0.18 * variation(fault * 0.34);
             }
-            float haze = smoothstep(3.0, 168.0, length(ray)) * 0.58;
-            col = mix(col, vec3(0.64, 0.693, 0.70), haze);
+            float haze = smoothstep(2.0, 173.0, dist) * 0.57;
+            if (layer > 0.87 && layer < 0.95) haze = 0.105 + haze * 0.15;
+            col = mix(col, vec3(0.57, 0.66, 0.71), haze);
         }
-        material.baseColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        material.baseColor = vec4(clamp(col, 0.0, 1.0), opacity);
     }
 }

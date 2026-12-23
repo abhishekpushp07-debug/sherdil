@@ -1,68 +1,111 @@
 package app.sherdil.game.expedition
 
+import android.util.Log
 import android.view.Surface
 import com.google.android.filament.*
 import com.google.android.filament.VertexBuffer.AttributeType
 import com.google.android.filament.VertexBuffer.VertexAttribute
 import kotlin.math.*
 
+/** Driver and JNI initialization can fail even on a device advertising GLES 3. */
+internal inline fun <T> tryGraphics(open: () -> T): Result<T> = try {
+    Result.success(open())
+} catch (error: RuntimeException) {
+    Result.failure(error)
+} catch (error: LinkageError) {
+    Result.failure(error)
+}
+
 /** Owns GPU objects only for the lifetime of the expedition. Called from the UI thread. */
 internal class ValleyRenderer(data: ValleyData) {
-    private val engine = Engine.create(Engine.Backend.OPENGL)
-    private val scene = engine.createScene()
-    private val renderer = engine.createRenderer()
-    private val view = engine.createView()
-    private val cameraEntity = engine.entityManager.create()
-    private val camera = engine.createCamera(cameraEntity)
+    private val releases = ArrayDeque<() -> Unit>()
+    private val engine = own(Engine.create(Engine.Backend.OPENGL), Engine::destroy)
+    private val renderer: Renderer
+    private val view: View
+    private val camera: Camera
     private val floor = data.floor
-    private val material = Material.Builder().payload(data.material, data.material.remaining()).build(engine)
-    private val instance = material.createInstance()
-    private val texture = Texture.Builder().width(256).height(256).levels(9)
-        .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.R8).build(engine)
     private var output: SwapChain? = null
-    private val draws: List<Draw>
 
     init {
-        view.scene = scene
-        view.camera = camera
-        view.isPostProcessingEnabled = false
-        view.dithering = View.Dithering.NONE
-        texture.setImage(engine, 0, Texture.PixelBufferDescriptor(data.grain, Texture.Format.R, Texture.Type.UBYTE))
-        texture.generateMipmaps(engine)
-        instance.setParameter("grain", texture, TextureSampler(
-            TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR, TextureSampler.MagFilter.LINEAR,
-            TextureSampler.WrapMode.REPEAT
-        ))
-        draws = data.meshes.map { Draw(it) }
+        try {
+            val scene = own(engine.createScene(), engine::destroyScene)
+            camera = engine.createCamera(entity())
+            view = own(engine.createView(), engine::destroyView)
+            renderer = own(engine.createRenderer(), engine::destroyRenderer)
+            view.scene = scene
+            view.camera = camera
+            view.isPostProcessingEnabled = false
+            view.dithering = View.Dithering.NONE
+            val material = Material.Builder().payload(data.material, data.material.remaining()).build(engine)
+            own(material, engine::destroyMaterial)
+            val textures = data.maps.map(::upload)
+            val instance = own(material.createInstance(), engine::destroyMaterialInstance)
+            bindTextures(data.maps, textures, instance)
+            data.meshes.forEach { addMesh(it, scene, instance) }
+        } catch (error: Throwable) {
+            destroy()
+            throw error
+        }
     }
 
-    private inner class Draw(data: Batch) {
-        private val id = engine.entityManager.create()
-        private val vertices = VertexBuffer.Builder().vertexCount(data.count).bufferCount(1)
-            .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3, 0, 16)
-            .attribute(VertexAttribute.COLOR, 0, AttributeType.UBYTE4, 12, 16)
-            .normalized(VertexAttribute.COLOR).build(engine)
-        private val indices = IndexBuffer.Builder().indexCount(data.indexCount)
+    // Register each allocation before the next operation can fail. Normal exit and a partial
+    // startup unwind in the same order, down to the engine and its rendering thread.
+    private fun <T> own(resource: T, release: (T) -> Unit): T {
+        releases.addFirst { release(resource) }
+        return resource
+    }
+
+    private fun entity() = own(engine.entityManager.create()) { id ->
+        engine.destroyEntity(id) // Removes all components, including a camera if present.
+        engine.entityManager.destroy(id)
+    }
+
+    private fun upload(map: SurfaceTexture): Texture {
+        val levels = Integer.SIZE - Integer.numberOfLeadingZeros(max(map.width, map.height))
+        val texture = Texture.Builder().width(map.width).height(map.height).levels(levels)
+            .sampler(Texture.Sampler.SAMPLER_2D)
+            .format(if (map.mono) Texture.InternalFormat.R8 else Texture.InternalFormat.RGBA8)
+            .build(engine)
+        own(texture, engine::destroyTexture)
+        val fmt = if (map.mono) Texture.Format.R else Texture.Format.RGBA
+        texture.setImage(engine, 0, Texture.PixelBufferDescriptor(map.pixels, fmt, Texture.Type.UBYTE))
+        texture.generateMipmaps(engine)
+        return texture
+    }
+
+    private fun bindTextures(maps: List<SurfaceTexture>, textures: List<Texture>, instance: MaterialInstance) {
+        maps.forEachIndexed { index, map ->
+            val wrap = when (map.name) {
+                "bough", "canopy", "trailLight", "spruce", "sedge" -> TextureSampler.WrapMode.CLAMP_TO_EDGE
+                else -> TextureSampler.WrapMode.REPEAT
+            }
+            val sampler = TextureSampler(TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
+                TextureSampler.MagFilter.LINEAR, wrap)
+            if (map.name == "gravel" || map.name == "meadow") sampler.anisotropy = 4f
+            instance.setParameter(map.name, textures[index], sampler)
+        }
+    }
+
+    private fun addMesh(data: Batch, scene: Scene, instance: MaterialInstance) {
+        val vertices = VertexBuffer.Builder().vertexCount(data.count).bufferCount(1)
+            .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3, 0, 20)
+            .attribute(VertexAttribute.COLOR, 0, AttributeType.UBYTE4, 12, 20)
+            .attribute(VertexAttribute.UV0, 0, AttributeType.USHORT2, 16, 20)
+            .normalized(VertexAttribute.UV0).normalized(VertexAttribute.COLOR).build(engine)
+        own(vertices, engine::destroyVertexBuffer)
+        val indices = IndexBuffer.Builder().indexCount(data.indexCount)
             .bufferType(IndexBuffer.Builder.IndexType.USHORT).build(engine)
-
-        init {
-            vertices.setBufferAt(engine, 0, data.vertices)
-            indices.setBuffer(engine, data.indices)
-            RenderableManager.Builder(1)
-                .boundingBox(Box(80f, 0f, 110f, 621f, 621f, 621f))
-                .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, vertices, indices)
-                .material(0, instance).castShadows(false).receiveShadows(false)
-                .build(engine, id)
-            scene.addEntity(id)
-        }
-
-        fun release() {
-            scene.removeEntity(id)
-            engine.destroyEntity(id)
-            engine.entityManager.destroy(id)
-            engine.destroyVertexBuffer(vertices)
-            engine.destroyIndexBuffer(indices)
-        }
+        own(indices, engine::destroyIndexBuffer)
+        vertices.setBufferAt(engine, 0, data.vertices)
+        indices.setBuffer(engine, data.indices)
+        val id = entity()
+        RenderableManager.Builder(1)
+            .boundingBox(Box(80f, 0f, 110f, 621f, 621f, 621f))
+            .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, vertices, indices)
+            .material(0, instance).castShadows(false).receiveShadows(false)
+            .build(engine, id)
+        scene.addEntity(id)
+        releases.addFirst { scene.removeEntity(id) }
     }
 
     fun connect(surface: Surface) {
@@ -92,24 +135,18 @@ internal class ValleyRenderer(data: ValleyData) {
     }
 
     fun disconnect() {
-        output?.let {
-            engine.destroySwapChain(it)
-            engine.flushAndWait()
-        }
+        val chain = output ?: return
         output = null
+        engine.destroySwapChain(chain)
+        engine.flushAndWait()
     }
 
     fun destroy() {
-        disconnect()
-        engine.destroyRenderer(renderer)
-        engine.destroyView(view)
-        draws.forEach { it.release() }
-        engine.destroyMaterialInstance(instance)
-        engine.destroyTexture(texture)
-        engine.destroyMaterial(material)
-        engine.destroyCameraComponent(cameraEntity)
-        engine.entityManager.destroy(cameraEntity)
-        engine.destroyScene(scene)
-        engine.destroy()
+        if (output != null) releases.addFirst(::disconnect)
+        while (releases.isNotEmpty()) {
+            tryGraphics(releases.removeFirst()).onFailure {
+                Log.w("SherdilValley", "Cannot release graphics resource", it)
+            }
+        }
     }
 }

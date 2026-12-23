@@ -27,13 +27,14 @@ internal class WalkSurface(private val heights: FloatArray) {
 
 /** Camera exploration is independent of the simulation and never consumes game ticks. */
 internal class Walk {
-    var x = 80.0
+    // Face the pass from the bend in the upper trail. The start remains on the packed tread.
+    var x = 79.1
         private set
-    var z = 46.0
+    var z = 53.0
         private set
-    var yaw = 350.0
+    var yaw = 316.0
         private set
-    var pitch = 6.0
+    var pitch = 7.0
         private set
     private var east = 0.0
     private var forward = 0.0

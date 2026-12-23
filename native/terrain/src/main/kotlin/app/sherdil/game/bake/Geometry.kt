@@ -5,15 +5,17 @@ import java.nio.ByteOrder
 
 /** A build-time batch. The phone uploads the interleaved bytes directly to Filament. */
 internal class Geometry(private val layer: Int) {
-    private val vertices = ByteBuffer.allocate(65535 * 16).order(ByteOrder.LITTLE_ENDIAN)
+    private val vertices = ByteBuffer.allocate(65535 * 20).order(ByteOrder.LITTLE_ENDIAN)
     private val indices = ByteBuffer.allocate(65535 * 12).order(ByteOrder.LITTLE_ENDIAN)
-    val size get() = vertices.position() / 16
+    val size get() = vertices.position() / 20
 
-    fun vertex(x: Float, y: Float, z: Float, rgb: Int): Int {
+    fun vertex(x: Float, y: Float, z: Float, rgb: Int, u: Float = 0f, v: Float = 0f): Int {
+        require(u in 0f..1f && v in 0f..1f)
         require(x.isFinite() && y.isFinite() && z.isFinite() && size < 65535)
         val id = size
         vertices.putFloat(x).putFloat(y).putFloat(z)
         vertices.put((rgb shr 16).toByte()).put((rgb shr 8).toByte()).put(rgb.toByte()).put(layer.toByte())
+        vertices.putShort((u * 65535f + 0.5f).toInt().toShort()).putShort((v * 65535f + 0.5f).toInt().toShort())
         return id
     }
 

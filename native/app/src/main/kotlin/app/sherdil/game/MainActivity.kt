@@ -1,14 +1,17 @@
 package app.sherdil.game
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import android.util.Log
-import app.sherdil.game.expedition.ExpeditionView
-import app.sherdil.game.expedition.ValleyData
+import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.widget.Toast
+import app.sherdil.game.expedition.ExpeditionView
+import app.sherdil.game.expedition.ValleyData
+import app.sherdil.game.expedition.tryGraphics
 
 class MainActivity : Activity() {
     private val session: SessionSource = NoSession
@@ -23,10 +26,17 @@ class MainActivity : Activity() {
         enterImmersiveMode()
     }
 
-    private fun showTitle() {
+    private fun showTitle(retry: Boolean = false) {
         val title = TitleView(this)
+        if (retry) title.retry()
         setContentView(title)
         title.setOnClickListener {
+            // Sideloaded builds bypass the manifest's GLES filter. A zero version means unknown.
+            val version = getSystemService(ActivityManager::class.java)?.deviceConfigurationInfo?.reqGlEsVersion ?: 0
+            if (version in 1 until 0x00030000) {
+                Toast.makeText(this, "Chowki 7 needs OpenGL ES 3.0.", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
             title.loading()
             val request = ++launchId
             val assets = applicationContext.assets
@@ -34,18 +44,30 @@ class MainActivity : Activity() {
                 val data = runCatching { ValleyData.load(assets) }
                 runOnUiThread {
                     if (isDestroyed || isFinishing || request != launchId) return@runOnUiThread
-                    data.fold({ valley ->
-                        val view = ExpeditionView(this, valley)
-                        expedition = view
-                        setContentView(view)
-                        if (foreground) view.resume()
-                    }, { error ->
+                    val valley = data.getOrElse { error ->
                         Log.e("SherdilValley", "Cannot load local landscape", error)
                         title.retry()
-                    })
+                        return@runOnUiThread
+                    }
+                    val view = tryGraphics { ExpeditionView(this, valley, ::surfaceFailed) }.getOrElse { error ->
+                        Log.e("SherdilValley", "Cannot initialize graphics", error)
+                        title.retry()
+                        return@runOnUiThread
+                    }
+                    expedition = view
+                    setContentView(view)
+                    if (foreground) view.resume()
                 }
             }, "ChowkiAssets").start()
         }
+    }
+
+    private fun surfaceFailed(source: ExpeditionView, error: Throwable) {
+        if (source !== expedition || isDestroyed || isFinishing) return
+        Log.e("SherdilValley", "Cannot open graphics surface", error)
+        expedition = null
+        source.release()
+        showTitle(retry = true)
     }
 
     override fun onResume() {

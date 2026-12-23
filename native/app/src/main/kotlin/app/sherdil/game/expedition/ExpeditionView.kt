@@ -13,7 +13,11 @@ import com.google.android.filament.Filament
 import kotlin.math.min
 
 /** An exploratory camera. The mission clock stays separate from the display callback. */
-internal class ExpeditionView(context: Context, data: ValleyData) :
+internal class ExpeditionView(
+    context: Context,
+    data: ValleyData,
+    private val surfaceFailed: (ExpeditionView, Throwable) -> Unit,
+) :
     FrameLayout(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
     private val surface = SurfaceView(context)
     private val walk = Walk()
@@ -22,6 +26,7 @@ internal class ExpeditionView(context: Context, data: ValleyData) :
     private val renderer: ValleyRenderer
     private var resumed = false
     private var ready = false
+    private var failed = false
     private var queued = false
     private var upright = false
     private var last = 0L
@@ -35,11 +40,11 @@ internal class ExpeditionView(context: Context, data: ValleyData) :
 
     init {
         Filament.init()
-        renderer = ValleyRenderer(data)
         surface.holder.addCallback(this)
         addView(surface)
         addView(overlay)
         isClickable = true
+        renderer = ValleyRenderer(data)
     }
 
     private fun requestFrame() {
@@ -74,9 +79,19 @@ internal class ExpeditionView(context: Context, data: ValleyData) :
         halt()
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) = renderer.connect(holder.surface)
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        if (failed) return
+        tryGraphics { renderer.connect(holder.surface) }.onFailure { error ->
+            failed = true
+            ready = false
+            halt()
+            // Let SurfaceView finish delivering its callbacks before removing the failed view.
+            post { surfaceFailed(this, error) }
+        }
+    }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (failed) return
         ready = width > 0 && height > 0
         if (!ready) return halt()
         resetTouch()

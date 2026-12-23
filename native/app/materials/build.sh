@@ -6,3 +6,7 @@ compiler=${MATC:-matc}
 test "$("$compiler" --version)" = 70
 "$compiler" -p mobile -a opengl -S -o src/main/assets/materials/valley.filamat materials/valley.mat
 python3 -B materials/grain.py
+python3 -B materials/relief.py
+python3 -B materials/bough.py
+python3 -B materials/spruce.py
+python3 -B materials/sedge.py

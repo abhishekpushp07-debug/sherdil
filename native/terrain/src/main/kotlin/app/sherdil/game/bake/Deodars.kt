@@ -36,12 +36,12 @@ internal fun deodars(ground: HeightField): List<Geometry> {
     return listOf(batch)
 }
 
-// Half-outline of a branch in local coordinates, from the bole to the hanging tip.
-// More sampling at the two viewpoints gives split sprays without transparent cards.
-private enum class Detail(val sides: Int, val tiers: Int, val outline: FloatArray) {
-    NEAR(8, 11, floatArrayOf(0f, 0f, .26f, .19f, .43f, .36f, .56f, .18f, .81f, .25f, .74f, .08f, 1f, 0f)),
-    MIDDLE(6, 8, floatArrayOf(0f, 0f, .42f, .34f, .56f, .16f, .81f, .22f, 1f, 0f)),
-    OUTER(5, 6, floatArrayOf(0f, 0f, .41f, .34f, .74f, .15f, 1f, 0f)),
+// Two sprays cross each bough at different angles. Close trees get an
+// extra bend and denser whorls, with the same texture at every distance.
+private enum class Detail(val sides: Int, val tiers: Int, val arms: Int, val sections: Int) {
+    NEAR(8, 16, 6, 3),
+    MIDDLE(6, 13, 5, 2),
+    OUTER(5, 11, 4, 2),
 }
 
 private enum class Age(val height: Float, val spread: Float, val bare: Float, val bend: Float) {
@@ -71,19 +71,19 @@ private class Cedar(
 
     fun grow() {
         trunk()
-        val step = (.98f - age.bare) / detail.tiers
         for (tier in 0 until detail.tiers) {
-            val count = 3 + (tier % 3)
-            val level = age.bare + step * tier
-            val phase = drift + 2.4f * tier
+            val count = detail.arms + (tier % 3) - 1
+            val phase = drift + 2.4f * tier + random.nextFloat()
             for (arm in 0 until count) {
                 // Break up the whorls and keep an open pocket in the oldest crowns.
                 if (age == Age.OLD && tier == 2 && arm < 2) continue
                 val angle = phase + (2f * PI.toFloat() / count) * arm + .8f * (random.nextFloat() - .5f)
-                val t = level + step * (.55f * random.nextFloat())
+                // Tighter spacing at the leader, room for pendulous lower limbs.
+                val h = (tier + random.nextFloat()) / detail.tiers
+                val t = age.bare + (.995f - age.bare) * (h + .28f * h * (1f - h))
                 val fullness = (1f - t) / (1f - age.bare)
-                val reach = span * sqrt(fullness) * (.55f + .45f * fullness) * vary(.20f)
-                spray(t, angle, reach, step * height)
+                val reach = span * sqrt(fullness) * (.74f + .26f * fullness) * vary(.29f)
+                spray(t, angle, reach)
             }
         }
     }
@@ -115,11 +115,11 @@ private class Cedar(
                     else -> y + height * t
                 }
                 val sun = (.34f - .53f * cos(a) + .21f * sin(a)) * vary(.2f)
-                mesh.vertex(px, py, pz, shade(0x201D1B, 0x91704A, if (row == 0) .05f else sun))
+                mesh.vertex(px, py, pz, shade(0x211F1E, 0x80654F, if (row == 0) .05f else sun))
             }
         }
         val root = mesh.vertex(x, y - .17f, z, 0x211E18)
-        val leader = mesh.vertex(axisX(1f), y + height, axisZ(1f), 0x747448)
+        val leader = mesh.vertex(axisX(1f), y + height, axisZ(1f), 0x57493A)
         for (i in 0 until n) {
             val a = start + i
             val b = start + (i + 1) % n
@@ -134,45 +134,48 @@ private class Cedar(
         }
     }
 
-    private fun spray(t: Float, angle: Float, length: Float, spacing: Float) {
+    private fun spray(t: Float, angle: Float, length: Float) {
         val dx = cos(angle)
         val dz = sin(angle)
-        val sx = axisX(t)
-        val sz = axisZ(t)
-        val sy = y + t * height
-        val sun = (.45f - .35f * dx + .17f * dz) * vary(.17f)
-        val light = sun * (.40f + .60f * t)
-        val rise = spacing * (.50f + .45f * t)
-        val width = vary(.22f)
-        val upper = mesh.vertex(
-            sx + .43f * length * dx, sy + rise, sz + .43f * length * dz,
-            shade(0x233D34, 0xA39B55, light),
-        )
-        val lower = mesh.vertex(
-            sx + .43f * length * dx, sy - .36f * spacing, sz + .43f * length * dz,
-            shade(0x0D1F22, 0x33402A, .65f * light),
-        )
-        val rim = mesh.size
-        val outline = detail.outline
-        val count = outline.size - 2
-        for (i in 0 until count) {
-            val j = 2 * minOf(i, count - i)
-            val along = outline[j]
-            val side = outline[j + 1] * width * if (i < count / 2) -1f else 1f
-            val drop = length * along * along * (.30f - .21f * t) * vary(.34f)
-            val tip = sy + rise * along * (.38f + .48f * t) - drop - spacing * .16f * random.nextFloat()
-            val px = sx + length * (dx * along - dz * side)
-            val pz = sz + length * (dz * along + dx * side)
-            // On the uphill side of a young tree, let the lowest sprays skim the slope.
-            val py = if (t < .42f) maxOf(tip, floor(px, pz) + .15f) else tip
-            val tint = (light * .85f + .13f * along) * vary(.31f)
-            mesh.vertex(px, py, pz, shade(0x102826, 0x748643, tint))
-        }
-        for (i in 0 until count) {
-            val a = rim + i
-            val b = rim + (i + 1) % count
-            mesh.face(upper, b, a)
-            mesh.face(lower, a, b)
+        val sun = (.45f - .36f * dx + .12f * dz) * vary(.19f)
+        val light = sun * (.43f + .57f * t)
+        val roll = (random.nextFloat() - .5f) * 1.1f
+        val bend = .39f * (random.nextFloat() - .5f)
+        val lift = (.10f + .58f * t * t) * vary(.58f)
+        val droop = (.47f - .20f * t) * vary(.35f)
+        for (plane in 0..1) {
+            // A broad lateral spray and a shorter, hanging one share the
+            // stem. Vary their cant, length and handedness independently.
+            val reach = length * if (plane == 0) 1f else .83f * vary(.19f)
+            val spread = length * (if (plane == 0) .57f else .38f) * vary(.23f)
+            val cant = roll + plane * 1.57f * vary(.18f)
+            val twist = (random.nextFloat() - .5f) * .7f
+            val mirror = if (random.nextBoolean()) 1f else -1f
+            val start = mesh.size
+            for (row in 0..detail.sections) {
+                val u = row.toFloat() / detail.sections
+                val along = reach * u
+                val spine = y + t * height + along * (lift - droop * along / length)
+                val width = spread * (.72f + 1.16f * u * (1f - u))
+                val sideways = width * cos(cant + twist * u)
+                val rise = width * sin(cant + twist * u)
+                for (side in -1..1 step 2) {
+                    val offset = side * sideways + bend * along * along / length
+                    val px = axisX(t) + dx * along - dz * offset
+                    val pz = axisZ(t) + dz * along + dx * offset
+                    val tip = spine + side * rise
+                    val py = if (t < .42f) maxOf(tip, floor(px, pz) + .15f) else tip
+                    val glow = light * (.29f + .74f * u) + .13f * u + .16f * side * rise / width
+                    val tint = shade(0x132524, 0x818456, glow * vary(.32f))
+                    // Half-texel inset keeps (0,0) reserved for solid bark.
+                    val v = .5f + side * mirror * (127.5f / 256f)
+                    mesh.vertex(px, py, pz, tint, u, v)
+                }
+                if (row == 0) continue
+                val a = start + (row - 1) * 2
+                mesh.face(a, a + 1, a + 2)
+                mesh.face(a + 1, a + 3, a + 2)
+            }
         }
     }
 
