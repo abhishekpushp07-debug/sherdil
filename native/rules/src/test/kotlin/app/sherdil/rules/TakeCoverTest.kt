@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.test.Test
@@ -775,6 +776,36 @@ class TakeCoverTest {
             .play(Input(holdFire = true)).soldier.shelter?.let { it.cover to it.heading }
         assertEquals(2L to 0.0, taken(Shape.Box(25.0, 27.9, 10.0, 0.4)), "The wall behind the crate")
         assertNull(taken(Shape.Box(30.5, 28.0, 4.0, 0.4), at = Vec2(30.4, 29.0)), "The next piece of the row, beside the gap")
+    }
+
+    @Test
+    fun `Cover · the scripted fight runs end to end`() {
+        val fight = SCENARIOS.getValue("takecover")()
+        fun run(scenario: Scenario, seed: Long): Pair<World, List<Event>> {
+            val world = scenario.world(seed)
+            val states = mutableListOf<Any>()
+            val seen = mutableListOf<Event>()
+            repeat(180) {
+                Rules.BASE.step(world, coverDrill(world))
+                val now: Any = if (world.soldier.action is Action.Roll) "rolling" else world.soldier.guard
+                if (states.lastOrNull() != now) states += now
+                if (now != Guard.PEEKING) assertTrue(world.events.none { it is Event.Shot }, "He fires only when he is up")
+                assertNull(world.problem())
+                seen += world.events
+            }
+            assertEquals(listOf<Any>(Guard.DUCKED, Guard.PEEKING, Guard.DUCKED, "rolling", Guard.DUCKED), states)
+            assertEquals(2L, world.soldier.shelter?.cover, "He ends behind the crate")
+            return world to seen
+        }
+        for (seed in 1L..5L) {
+            val (_, seen) = run(fight, seed)
+            assertTrue(seen.any { it is Event.Shot } && seen.any { it is Event.Hit })
+
+            // Someone who only lives there stands before the two in the north, so all his rounds go east.
+            val (world, careful) = run(fight.copy(civilians = listOf(ScenarioCivilian(8, Vec2(20.0, 17.0)))), seed)
+            assertEquals(setOf(5L), careful.filterIsInstance<Event.Shot>().map { it.target }.toSet())
+            assertEquals(listOf(100.0, 100.0), world.foes.filter { it.id < 5 }.map { it.hp / it.kind.hp * 100 })
+        }
     }
 
     @Test
