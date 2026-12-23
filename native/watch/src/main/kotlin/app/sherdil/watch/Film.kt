@@ -3,7 +3,6 @@ package app.sherdil.watch
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.cues.Cues
 import app.sherdil.rules.DT
-import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weather
@@ -46,16 +45,14 @@ fun film(take: Take, view: View, from: Double, until: Double, show: (String, Buf
     val watcher = Watcher()
     val cues = Cues()
     val ground = ground(world)
-    var down = 0
     var lying = 0
-    // The soldier is never shown lying dead, so a film ends just after his fall. No camera stays on a dead man either.
-    while (world.tick < until * TICKS_PER_SECOND && down < TICKS_PER_SECOND / 2 && lying < FALL_TICKS) {
+    // The world stands still when the soldier dies, so he is never shown lying dead. No camera stays on a dead man either.
+    while (take.goesOn(until) && lying < FALL_TICKS) {
         take.step()
         cues.observe(world)
         for (id in listOf(world.soldier.id) + world.foes.map { it.id }) men.getOrPut(id) { Man(id) }
-        // Also those who have left the world: a man who was tied stays where he is.
+        // Also those who have left the world.
         for (man in men.values) man.observe(world, cues)
-        if (world.status != Status.PLAYING) down++
         if (view.man?.let(world::foe)?.let { it.hp <= 0 } == true) lying++
         val notes = watcher.observe(world)
         val log = tickLog(world, notes, men.getValue(world.soldier.id).landed)

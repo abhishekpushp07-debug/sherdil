@@ -10,6 +10,7 @@ import app.sherdil.rules.CoverMaterial
 import app.sherdil.rules.Event
 import app.sherdil.rules.Input
 import app.sherdil.rules.Pilot
+import app.sherdil.rules.Rng
 import app.sherdil.rules.Shape
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
@@ -48,14 +49,15 @@ class Style(
 
 /**
  * The strongest player tried so far, and no upper bound: a better one may win more. He fights from the best cover for the men he sees or saw a moment
- * ago, ducks under every warned shot, reloads down, changes to the pistol, moves when someone comes beside him and runs
+ * ago, ducks under every warned shot, each time after 0.35 to 0.7 s like a person, reloads down, changes to the pistol, moves when someone comes beside him and runs
  * out of grenade circles. He uses the map, visible men, events and grenade circles, which the screen shows.
  */
-class StrongPlayer(private val style: Style) : Pilot {
+class StrongPlayer(private val style: Style, seed: Long = 1) : Pilot {
     private class Seen(val at: Vec2, val tick: Long)
 
     private class Place(val at: Vec2, val front: Double)
 
+    private val rng = Rng(seed)
     private var presses = listOf<LongRange>()
     private var goal: Vec2? = style.first
     private var lastSeen = 0L
@@ -69,7 +71,7 @@ class StrongPlayer(private val style: Style) : Pilot {
 
     override fun invoke(world: World): Input {
         for (event in world.events) if (event is Tell && event.act != Act.CALL && heeds(world, event.who)) {
-            presses = presses + listOf(world.tick - 1 + REACT..world.tick - 1 + (event.seconds * TICKS_PER_SECOND).roundToInt() + style.after)
+            presses = presses + listOf(world.tick - 1 + (rng.between(0.35, 0.7) * TICKS_PER_SECOND).roundToInt()..world.tick - 1 + (event.seconds * TICKS_PER_SECOND).roundToInt() + style.after)
         }
         if (world.events.any { it is Event.Hit && it.who == world.soldier.id }) lastHit = world.tick
         presses = presses.filter { it.last >= world.tick }
@@ -160,7 +162,6 @@ class StrongPlayer(private val style: Style) : Pilot {
     }
 
     private companion object {
-        const val REACT = 7
         const val ROOM = 0.5
         const val CIRCLE = 6.0
         val HARD = setOf(CoverMaterial.SANDBAG, CoverMaterial.STONE, CoverMaterial.EARTH)

@@ -30,7 +30,8 @@ private fun clear(world: World, point: Vec2): Boolean {
 }
 
 /**
- * The only gate through which anyone appears. It answers with a place for each man, from the entry nearest the
+ * The gate through which every squad that is due appears. A mission that places its men itself, as the first night does, asks
+ * [fairPoint] for each of them instead. This answers with a place for each man, from the entry nearest the
  * caller where all of them are fair, or null when the squad must wait.
  */
 fun fairEntry(world: World, squad: DueSquad): List<Vec2>? =
