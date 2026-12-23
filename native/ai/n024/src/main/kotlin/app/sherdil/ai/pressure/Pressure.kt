@@ -1,6 +1,6 @@
 package app.sherdil.ai.pressure
 
-import app.sherdil.ai.minds.withMinds
+import app.sherdil.ai.fight.withFighting
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
@@ -28,6 +28,9 @@ class Pressure : Part {
     /** Grenades each foe has used. */
     internal val used = sortedMapOf<Long, Int>()
 
+    /** Every man who goes round the soldier, by id. */
+    internal val flanks = sortedMapOf<Long, Flank>()
+
     override fun copy() = Pressure().also {
         it.hold = hold
         it.strains += strains
@@ -36,6 +39,7 @@ class Pressure : Part {
         it.lastThrow = lastThrow
         it.windUp = windUp
         it.used += used
+        it.flanks += flanks
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -56,6 +60,10 @@ class Pressure : Part {
             add(who)
             add(count)
         }
+        addAll(flanks.entries) { (who, flank) ->
+            add(who)
+            flank.digest(this)
+        }
     }
 
     companion object {
@@ -63,14 +71,16 @@ class Pressure : Part {
     }
 }
 
-/** Suppression, flanking and grenades, with the senses and the minds they stand on. */
-fun Rules.withPressure(): Rules = withMinds()
+/** Suppression, flanking and grenades, with the senses, the minds and the fight they stand on. */
+fun Rules.withPressure(): Rules = withFighting()
     // The first tick makes the part, so a screen that only reads it never changes the run.
     .with(Stage.INPUT) { Pressure.of(it) }
     .with(Stage.AI, ::countDucked)
     .with(Stage.AI, ::letGo)
     .with(Stage.AI, ::flushOut)
-    .with(Stage.AI, ::standBack)
+    .with(Stage.AI, ::standStill)
+    .with(Stage.AI, ::slowPinned)
+    .with(Stage.AI, ::goRound)
     .with(Stage.FIRE, ::burnFuses)
     .with(Stage.DAMAGE, ::fumble)
     .with(Stage.DAMAGE, ::suppress)

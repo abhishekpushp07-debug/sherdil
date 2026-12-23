@@ -50,11 +50,14 @@ fun targetFactor(world: World, shooter: Body, target: Body) = targetFactor(world
 
 /** Without a number for peeking, a man who peeks counts for whatever else he does. */
 private fun targetFactor(world: World, shooter: Body, target: Body, peeking: Double?): Double {
-    if (!lineOfSight(world, shooter.pos, shooter.eyes, target.pos, target.eyes)) return 0.0
+    if (!lineOfSight(world, shooter, target)) return 0.0
     // Whatever hides the shooter from his target also stops his own shot. On a slope that can happen to a standing man too.
-    if (!lineOfSight(world, target.pos, target.eyes, shooter.pos, shooter.eyes)) return 0.0
+    if (!lineOfSight(world, target, shooter)) return 0.0
     if (shooter is Soldier && shelterFactor(world, shooter, target.pos) == 0.0) return 0.0
-    if (target is Soldier) shelterFactor(world, target, shooter.pos)?.let { return it }
+    if (target is Soldier) {
+        if (target.action is Action.Roll) return 1 - Player.ROLL_DODGE
+        shelterFactor(world, target, shooter.pos)?.let { if (it == 0.0 || peeking != null) return it }
+    }
     val toShooter = shooter.pos - target.pos
     if (target is Foe) {
         if (target.posture == Posture.SHIELD && toShooter.length > 0.0 &&
@@ -89,7 +92,7 @@ private fun chance(
     world: World, shooter: Body, target: Body, weapon: Weapon, bloom: Double, gait: Gait, peeking: Double?,
 ): Double {
     if (shooter is Soldier && !shooter.actionAllowsAim) return 0.0
-    val high = heightFactor(world, shooter.pos, target.pos)
+    val high = heightFactor(world, shooter, target)
     val steady = reach(shooter, target, weapon, gait, high)
     if (steady <= 0.0) return 0.0
     val seen = targetFactor(world, shooter, target, peeking)
@@ -127,7 +130,7 @@ fun bestTarget(world: World): Long? {
         val band = floor(metres / BAND)
         // Sight costs far more than the rest, so he looks only at a man who would come first or level.
         val order = if (best == null) 1 else urgency(foe, band, best, bestBand, soldier.aim.target)
-        if (order < 0 || reach(soldier, foe, gun.weapon, soldier.gait, heightFactor(world, soldier.pos, foe.pos)) <= 0.0) continue
+        if (order < 0 || reach(soldier, foe, gun.weapon, soldier.gait, heightFactor(world, soldier, foe)) <= 0.0) continue
         val open = targetFactor(world, soldier, foe)
         if (open <= 0.0) continue
         if (order == 0 && best != null && (open < bestOpen || open == bestOpen && foe.id > best.id)) continue
@@ -141,10 +144,7 @@ fun bestTarget(world: World): Long? {
 internal fun chooseTarget(world: World) {
     val aim = world.soldier.aim
     val tap = world.controls.tap
-    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) {
-        aim.tapped = tap
-        aim.tappedHiddenTicks = 0
-    }
+    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) aim.tapped = tap
     val chosen = aim.tapped?.let(world::foe)
     if (chosen != null && chosen.hostile) {
         if (chosen.id in world.visible) {
@@ -170,8 +170,8 @@ internal fun chooseTarget(world: World) {
  */
 internal fun faceTarget(world: World) {
     val soldier = world.soldier
-    val target = soldier.aim.target?.let(world::foe) ?: return
     if (soldier.gait == Gait.SPRINT || soldier.guard == Guard.DUCKED || soldier.action is Action.Roll || soldier.action is Action.Climb) return
+    val target = soldier.aim.target?.let(world::foe) ?: return faceStick(world)
     val at = soldier.aim.tappedAt ?: target.pos
     if (at != soldier.pos) soldier.heading = headingOf(at - soldier.pos)
 }

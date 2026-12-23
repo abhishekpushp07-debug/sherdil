@@ -1,6 +1,5 @@
 package app.sherdil.ai.n027
 
-import app.sherdil.ai.squads.withSquads
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
@@ -31,9 +30,9 @@ class AdverseReplayDirectorTest {
     )
 
     /** Squads come due at fixed ticks, so the log needs nothing else. */
-    private val rules = Rules.BASE.withSquads().with(Stage.AI) {
+    private val rules = Rules.BASE.with(Stage.AI) {
         if (it.tick % 60 == 5L) it.expect(Vec2(100.0, 60.0), listOf(Vec2(100.0, 130.0), Vec2(100.0, 80.0)), men = 3)
-    }.withDirector(FakeBelow)
+    }.withDirector()
 
     @Test
     fun `Director · a log rebuilt from its entries replays on every level, arrivals and all`() {

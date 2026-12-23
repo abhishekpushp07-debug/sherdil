@@ -38,6 +38,7 @@ fun Report.load() {
     val mean = time("60 foes, 200 covers", sixty, shotEvery = 5)
     require(mean < LIMIT_MS) { "60 foes cost $mean ms a step, and the limit is $LIMIT_MS ms" }
     checked = sawHim(sixty)
+    require(sixty.foes.all { Senses.of(sixty)[it].heard != null }) { "Some of the 60 foes never heard the shots, so hearing cost nothing" }
     // The larger worlds would only make a slow answer slower.
     if (failures.isNotEmpty()) return
 

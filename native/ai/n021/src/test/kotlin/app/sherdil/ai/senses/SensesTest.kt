@@ -1,5 +1,6 @@
 package app.sherdil.ai.senses
 
+import app.sherdil.rules.Action
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
@@ -24,6 +25,7 @@ import app.sherdil.rules.slide
 import app.sherdil.rules.times
 import java.lang.reflect.Modifier
 import kotlin.math.PI
+import kotlin.math.max
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -297,6 +299,8 @@ class SensesTest {
         assertEquals(100.0, aware(lying(9.0), Input(mx = 1.0)))
         assertEquals(100.0, aware(lying(9.0, stance = Stance.CROUCH)))
         assertEquals(100.0, aware(lying(9.0, stance = Stance.STAND)))
+        // On a roof he lies above the grass, not in it.
+        assertEquals(100.0, aware(lying(9.0).also { it.soldier.raised = 3.0 }))
     }
 
     @Test
@@ -541,5 +545,47 @@ class SensesTest {
         GAME.step(copy, Input())
         assertEquals(listOf<Event>(Forgot(3)), copy.events.filterIsInstance<Forgot>())
         assertEquals(listOf(3L), Senses.of(waiting).threats)
+    }
+
+    @Test
+    fun `Senses · a shot makes a threat on the same tick`() {
+        for ((kind, light) in listOf(FoeKind.BANDOOKCHI to Weather.CLEAR, FoeKind.NISHANCHI to Weather.NIGHT, FoeKind.BHAARI to Weather.FOG)) {
+            val world = duel(30.0, kind, weather = light)
+            world.foes[0].heading = 0.0
+            GAME.step(world, Input())
+            assertEquals(emptyList(), Senses.of(world).threats)
+            GAME.with(Stage.NOISE) { it.events += Event.Noise(0, SOLDIER_AT, 80.0) }.step(world, Input())
+            assertFalse(world.sense.seesNow)
+            assertEquals(listOf(3L), Senses.of(world).threats, "$kind")
+        }
+    }
+
+    @Test
+    fun `Senses · a rolling man is noticed like a sprinting one`() {
+        // He is low while he rolls, so he counts as a crouched man who sprints.
+        for ((kind, light, metres) in listOf(
+            Triple(FoeKind.BANDOOKCHI, Weather.CLEAR, 30.0),
+            Triple(FoeKind.NISHANCHI, Weather.NIGHT, 20.0),
+            Triple(FoeKind.BHAARI, Weather.FOG, 10.0),
+        )) {
+            val world = duel(metres, kind, weather = light)
+            fun still() = detectSeconds(distance(world.foes[0].pos, world.soldier.pos), kind.sight)
+            GAME.step(world, Input(mx = 1.0, roll = true))
+            while (world.soldier.action is Action.Roll) {
+                assertEquals(max(0.2, still() * 2 * 0.3), noticeTime(world, world.foes[0]), 1e-12, "$kind")
+                GAME.step(world, Input())
+            }
+            // The roll took 15 ticks. Afterwards he is a still man again, first low and then upright.
+            assertEquals(15L, world.tick)
+            assertEquals(still() * 2, noticeTime(world, world.foes[0]), 1e-12, "$kind")
+        }
+
+        // Real awareness fills that fast too: at 20 m in 0.48 s for a roll, and in 1.6 s for a man who stays low and still.
+        fun aware(input: Input) = duel(20.0).also {
+            it.soldier.stance = Stance.CROUCH
+            GAME.play(it, 14, input)
+        }.sense.aware
+        assertTrue(aware(Input(mx = 1.0, roll = true)) > 90.0)
+        assertTrue(aware(Input()) < 35.0)
     }
 }

@@ -34,12 +34,19 @@ internal fun startReload(world: World) {
     world.events += Event.ReloadStarted(gun.weapon)
 }
 
+/** He loads a belt and is past its middle, so nothing makes him give it up. */
+internal val Soldier.beltIsLate: Boolean get() {
+    val reload = action as? Action.Reload ?: return false
+    val weapon = gun?.takeIf { it.serial == reload.gun }?.weapon ?: return false
+    return weapon.feed == Feed.BELT && reload.ticksLeft * 2 < reloadTicks(weapon)
+}
+
 /** Gives up a reload and keeps every round where it was. False when there is none, or a belt is past its middle. */
 fun cancelReload(world: World): Boolean {
     val soldier = world.soldier
     val reload = soldier.action as? Action.Reload ?: return false
+    if (soldier.beltIsLate) return false
     val weapon = soldier.gun?.takeIf { it.serial == reload.gun }?.weapon
-    if (weapon != null && weapon.feed == Feed.BELT && reload.ticksLeft * 2 < reloadTicks(weapon)) return false
     soldier.action = null
     if (weapon != null) world.events += Event.ReloadCancelled(weapon)
     return true
@@ -52,6 +59,8 @@ fun cancelReload(world: World): Boolean {
 fun freeHands(world: World) = world.soldier.action == null || cancelReload(world)
 
 internal fun advanceReload(world: World) {
+    // Something between two ticks may have emptied his reserve.
+    endEmptyReload(world)
     val soldier = world.soldier
     val reload = soldier.action as? Action.Reload ?: return
     if (soldier.hp <= 0.0) return
@@ -80,6 +89,16 @@ internal fun advanceReload(world: World) {
     soldier.action = null
     gun.warned = false
     world.events += Event.ReloadDone(gun.weapon)
+}
+
+/** His last rounds can fall when he takes a smaller pack. Then he has nothing left to load, so even a belt past its middle ends here. */
+internal fun endEmptyReload(world: World) {
+    val soldier = world.soldier
+    val reload = soldier.action as? Action.Reload ?: return
+    val weapon = soldier.gun?.takeIf { it.serial == reload.gun }?.weapon ?: return
+    if (weapon.calibre?.let { soldier.ammo[it] } != 0) return
+    soldier.action = null
+    world.events += Event.ReloadCancelled(weapon)
 }
 
 // Changing guns

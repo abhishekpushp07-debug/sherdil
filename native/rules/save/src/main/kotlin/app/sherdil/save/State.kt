@@ -20,6 +20,7 @@ import app.sherdil.rules.Holding
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
 import app.sherdil.rules.Moment
+import app.sherdil.rules.Light
 import app.sherdil.rules.Options
 import app.sherdil.rules.Part
 import app.sherdil.rules.Posture
@@ -53,6 +54,11 @@ internal fun SaveWriter.world(world: World, codecs: Map<String, PartCodec<*>>) {
     list(world.civilians) { civilian(it) }
     list(world.items) { item(it) }
     list(world.cover) { cover(it) }
+    list(world.lights) {
+        point(it.at)
+        double(it.radius)
+        long(it.until)
+    }
     list(world.visible) { long(it) }
     list(world.parts.entries) { (name, part) -> part(codecs.getValue(name), part) }
 }
@@ -70,6 +76,7 @@ internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, 
     )
     world.resumeAt(moment)
     world.controls = moment.lastControls
+    world.lights += list { Light(at = point(), radius = double(), until = long()) }
     world.visible += list { long() }
     world.parts += list { part(codecs) }
     finish("The payload")
@@ -151,6 +158,7 @@ private fun SaveReader.input() = Input(
 private fun SaveWriter.body(body: Body) {
     double(body.heading)
     choice(body.stance)
+    double(body.raised)
     point(body.velocity)
     optional(body.vest) { armour(it) }
     optional(body.helmet) { armour(it) }
@@ -159,6 +167,7 @@ private fun SaveWriter.body(body: Body) {
 private fun SaveReader.body(body: Body) {
     body.heading = double()
     body.stance = choice(Stance.entries)
+    body.raised = double()
     body.velocity = point()
     body.vest = optional { armour() }
     body.helmet = optional { armour() }
@@ -241,6 +250,7 @@ private fun SaveWriter.action(action: Action) {
         is Action.Roll -> {
             text("roll")
             double(action.heading)
+            choice(action.then)
         }
         is Action.Recover -> text("recover")
         is Action.Climb -> text("climb")
@@ -251,7 +261,7 @@ private fun SaveWriter.action(action: Action) {
 private fun SaveReader.action(): Action = when (val kind = text()) {
     "swap" -> Action.Swap(to = choice(Slot.entries), ticksLeft = int())
     "reload" -> Action.Reload(gun = long(), stage = choice(ReloadStage.entries), ticksLeft = int())
-    "roll" -> Action.Roll(heading = double(), ticksLeft = int())
+    "roll" -> Action.Roll(heading = double(), then = choice(Stance.entries), ticksLeft = int())
     "recover" -> Action.Recover(ticksLeft = int())
     "climb" -> Action.Climb(ticksLeft = int())
     else -> throw IllegalArgumentException("No action is called $kind")
@@ -266,6 +276,7 @@ private fun SaveWriter.shelter(shelter: Shelter) {
     optional(shelter.mark) { long(it) }
     int(shelter.side)
     point(shelter.lean)
+    flag(shelter.waits)
 }
 
 private fun SaveReader.shelter() = Shelter(
@@ -277,6 +288,7 @@ private fun SaveReader.shelter() = Shelter(
     mark = optional { long() },
     side = int(),
     lean = point(),
+    waits = flag(),
 )
 
 private fun SaveWriter.gun(gun: Gun) {
