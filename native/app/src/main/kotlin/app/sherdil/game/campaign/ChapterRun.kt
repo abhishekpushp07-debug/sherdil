@@ -19,15 +19,18 @@ internal class ChapterRun(val operation: Int, private val onWin: (ChapterRun) ->
         4 -> Baaz()
         else -> error("No such operation")
     }
+    val gait = EscortGait().apply { observe(chapter) }
     val lens = RouteLens().apply { follow(chapter.x, chapter.y) }
     var ticks = 0L
         private set
     private var last = -1L
-    private var debt = 0L
+    // A 30 Hz boundary can fall 2/3 ns after an integer timestamp. Round that
+    // sub-nanosecond remainder up so 5-tick frames never owe 6 ticks on the next draw.
+    private var debt = 29L
 
     fun pause() {
         last = -1
-        debt = 0
+        debt = 29L
     }
 
     /** Read one command per simulation tick. Never consume a tap on a display-only frame. */
@@ -43,6 +46,7 @@ internal class ChapterRun(val operation: Int, private val onWin: (ChapterRun) ->
         while (debt >= 1_000_000_000L && count < 5 && chapter.result == Result.LIVE) {
             val input = read()
             chapter.tick(input)
+            gait.observe(chapter)
             ticks++
             count++
             // A skipped GPU submission or immediate Back must never discard a resolved victory.

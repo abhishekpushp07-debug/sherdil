@@ -369,6 +369,14 @@ internal class Gaon : Chapter {
     }
     private fun lanePatrol() = Vec2(3.8 * sin(clock / 63.0) + 1.0, 42.0)
 
+    override fun companions(out: SceneSink) {
+        for (index in villagers.indices) {
+            val villager = villagers[index]
+            if (!villager.free || villager.aboard) continue
+            out.put(Feature.entries[Feature.FAMILY.ordinal + index], villager.x, villager.y)
+        }
+    }
+
     override fun scene(out: SceneSink) {
         out.put(Feature.WALL, -4.5, 8.5)
         out.put(Feature.TREE, 10.0, 10.0)
@@ -390,11 +398,7 @@ internal class Gaon : Chapter {
             out.put(Feature.GUARD, patrol.x, patrol.y)
             out.put(Feature.DANGER, patrol.x, patrol.y, 2.7 + 2.7 * risk)
         }
-        for (index in villagers.indices) {
-            val villager = villagers[index]
-            if (!villager.free || villager.aboard) continue
-            out.put(Feature.entries[Feature.FAMILY.ordinal + index], villager.x, villager.y)
-        }
+        companions(out)
         if (step == 3) gateScene(out)
         if (step == 4) out.put(Feature.TRUCK, truck.x, truck.y + 2.1)
     }

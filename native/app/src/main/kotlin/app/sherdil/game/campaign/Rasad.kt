@@ -318,6 +318,16 @@ internal class Rasad : Chapter {
 
     private fun muleY(index: Int) = lead - index * 1.15
 
+    override fun companions(out: SceneSink) {
+        for (index in 0 until living) {
+            val north = muleY(index)
+            // Stagger the column across the track. Adjacent packs clear each other even
+            // on the tightest bend, with 2.30 m between animals on the same side.
+            val lateral = if (index % 2 == 0) .62 else -.62
+            out.put(Feature.MULE, roadX(north) + lateral, north, .84)
+        }
+    }
+
     override fun scene(out: SceneSink) {
         for (metres in 0..126 step 6) {
             val north = metres.toDouble()
@@ -327,10 +337,7 @@ internal class Rasad : Chapter {
                     1.22 + .71 * sin(.57 * north))
             }
         }
-        for (index in 0 until living) {
-            val north = muleY(index)
-            out.put(Feature.MULE, roadX(north), north, .84)
-        }
+        companions(out)
         if (caches and 1 == 0) out.put(Feature.CACHE, -10.0, 13.0)
         if (caches and 2 == 0) out.put(Feature.CACHE, 10.0, 77.0)
         if (!charge) out.put(Feature.LOOT, -8.0, 32.0)
