@@ -137,7 +137,7 @@ private fun suspect(world: World, foe: Foe, mind: Mind, state: State.Suspicious,
             mind.state = next
             mind.look = towards(foe, spot)
             mind.ticksLeft = null
-        } else if (mind.there && distance(spot, state.spot) < LOOK_METRES) {
+        } else if (mind.there && !near(foe, state) && distance(spot, state.spot) < LOOK_METRES) {
             // He could not get to this place before, so he does not try again for each new sound.
             mind.ticksLeft = null
         } else mind.follow(next)

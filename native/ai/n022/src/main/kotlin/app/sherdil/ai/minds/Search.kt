@@ -115,7 +115,8 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
     look(world, foe, mind, ticks)
     if (mind.looked < ticks) return
     if (loud) {
-        mind.lookRound(turn(0.0, mind.look + PI / 2))
+        // Where something stopped him on the way he watches the place itself.
+        mind.lookRound(if (distance(foe.pos, point) > APART_METRES) towards(foe, point) else turn(0.0, mind.look + PI / 2))
         return
     }
     nextPlace(world, foe, mind, points)?.let { return mind.next(it) }
