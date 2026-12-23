@@ -45,7 +45,7 @@ import kotlin.test.assertTrue
 /** Cases meant to break the director's first four pockets. */
 class AdverseDirectorTest {
     private val soldier = Vec2(200.0, 200.0)
-    private val rules = Rules.BASE.withDirector(FakeBelow)
+    private val rules = Rules.BASE.withDirector()
 
     private fun field(vararg cover: Shape, civilians: List<Civilian> = emptyList()) = World(
         seed = 7, size = Size(400.0, 400.0), soldier = Soldier(0, soldier, Player.HP), nextId = 1_000,
@@ -190,7 +190,7 @@ class AdverseDirectorTest {
         world.expect(entry)
         var seen = emptyList<Event>()
         // N026 is composed before the director, so its rule is already in ITEMS.
-        Rules.BASE.with(Stage.ITEMS) { seen = it.events.toList() }.withDirector(FakeBelow).step(world, Input())
+        Rules.BASE.with(Stage.ITEMS) { seen = it.events.toList() }.withDirector().step(world, Input())
         assertEquals(1, seen.filterIsInstance<Arrived>().size)
     }
 
