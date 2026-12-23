@@ -24,7 +24,7 @@ class FoeMoment(val pose: Pose, val placement: Placement, val gun: Carried?)
 /** Draws one foe from what the finished ticks of the world show. It only reads the world. */
 class FoeBody(val id: Long, private val seed: Long = 0) {
     private val walker = Walker(id, seed)
-    private val living = Living(id)
+    private val living = Living(id, seed)
     private var known = false
     private var tick = 0L
     private var place = Vec2(0.0, 0.0)

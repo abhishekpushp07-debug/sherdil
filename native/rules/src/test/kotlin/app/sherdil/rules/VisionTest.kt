@@ -253,6 +253,28 @@ class VisionTest {
     }
 
     @Test
+    fun `Vision · the visible list knows the step the soldier has just taken`() {
+        val world = Scenario(
+            "corner", Size(60.0, 60.0), Vec2(10.0, 28.0),
+            cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(20.0, 18.0, 1.0, 4.0))),
+            foes = listOf(ScenarioFoe(7, FoeKind.BANDOOKCHI, Vec2(30.0, 20.0)), ScenarioFoe(8, FoeKind.BANDOOKCHI, Vec2(12.0, 40.0))),
+        ).world(seed = 7)
+        val foe = checkNotNull(world.foe(7))
+        var changes = 0
+        var before = canSee(world, world.soldier, foe)
+        // He runs north past both ends of the wall. Everyone else stands still, so only his own step can change the list.
+        while (world.soldier.pos.y > 14.0) {
+            check(world.tick < 300) { "He got no farther than ${world.soldier.pos}" }
+            Rules.BASE.step(world, Input(my = -1.0, holdFire = true))
+            val sees = canSee(world, world.soldier, foe)
+            assertEquals(sees, 7L in world.visible, "Tick ${world.tick} at ${world.soldier.pos}")
+            if (sees != before) changes++
+            before = sees
+        }
+        assertEquals(2, changes, "He loses sight of the man once and finds him again")
+    }
+
+    @Test
     fun `Vision · the sight ground hides two of four foes`() {
         val ground = SCENARIOS.getValue("sight")()
         assertEquals("sight", ground.id)
