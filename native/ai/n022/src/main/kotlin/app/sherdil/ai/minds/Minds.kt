@@ -61,6 +61,9 @@ class Mind {
     /** He could not reach the last point of his route either. */
     internal var balked = false
 
+    /** Ticks he still lies there after he wakes. */
+    internal var rise = 0
+
     /** Which of the places he searches comes next. */
     internal var point = 0
 
@@ -141,6 +144,7 @@ class Mind {
         it.leg = leg
         it.facing = facing
         it.balked = balked
+        it.rise = rise
         it.point = point
         it.setOff = setOff
         it.look = look
@@ -165,6 +169,7 @@ class Mind {
         add(leg)
         add(facing)
         add(balked)
+        add(rise)
         add(point)
         addOptional(setOff) { add(it) }
         add(look)
@@ -220,6 +225,8 @@ internal fun minds(walker: Walker) = Rule { world ->
         if (!sense.far) {
             mind.slowed = mind.pinned
             mind.pinned = false
+            // Whoever is moved by someone else, or runs, is not asleep.
+            if (mind.taken || mind.out) sense.asleep = false
         }
         if (!sense.far && foe.hostile && !mind.out) {
             live(world, foe, minds.own(foe), sense, walker)
@@ -256,7 +263,7 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
         world.events += change
     } else if (free && !back) {
         // After a change, or a time far away, his body follows one tick later, so a later phase can take him first.
-        act(world, foe, mind, walker)
+        act(world, foe, mind, sense, walker)
     }
 }
 
@@ -274,9 +281,10 @@ internal fun hold(foe: Foe, mind: Mind, pose: Pose) {
 }
 
 /** What he does about what he believes. */
-private fun act(world: World, foe: Foe, mind: Mind, walker: Walker) {
+private fun act(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
+    if (wakes(foe, mind, sense)) return
     when (val state = mind.state) {
-        State.Routine -> work(world, foe, mind, walker)
+        State.Routine -> work(world, foe, mind, sense, walker)
         is State.Suspicious -> goAndLook(world, foe, mind, state, walker)
         is State.Alert -> search(world, foe, mind, state, walker)
         is State.Combat -> {

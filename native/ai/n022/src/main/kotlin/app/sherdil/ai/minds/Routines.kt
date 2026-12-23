@@ -1,5 +1,7 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.ai.senses.Sense
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Routine
@@ -23,6 +25,9 @@ private const val DHAAVA_PAUSE = 2.0
 /** How far he looks to each side. */
 private const val LOOK_ANGLE = PI / 4
 
+/** A sleeper needs 1.5 s to wake before he stands. */
+private const val RISE_TICKS = 3 * TICKS_PER_SECOND / 2
+
 /** A man at a post looks to both sides once in 6 s. */
 private const val SWEEP_TICKS = 6 * TICKS_PER_SECOND
 
@@ -35,12 +40,13 @@ internal fun settle(foe: Foe, mind: Mind) {
 }
 
 /** One tick of his job. */
-internal fun work(world: World, foe: Foe, mind: Mind, walker: Walker) {
+internal fun work(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
     val usual = if (foe.kind == FoeKind.DHAAVA) DHAAVA_PAUSE else PAUSE
     when (val duty = mind.duty) {
         null -> if (foe.routine is Routine.Patrol) patrol(world, foe, mind, walker, usual) else stay(world, foe, mind, walker, Pose.STAND)
         is Duty.Patrol -> patrol(world, foe, mind, walker, duty.pause ?: usual)
         is Duty.Post -> watch(world, foe, mind, walker)
+        is Duty.Sleep -> sleep(world, foe, mind, sense, walker)
         is Duty.Fire -> stay(world, foe, mind, walker, Pose.WARM)
         else -> stay(world, foe, mind, walker, Pose.STAND)
     }
@@ -72,6 +78,28 @@ private fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose)
     // He turns on his feet and only then sits down.
     val ready = foe.heading == mind.facing && distance(foe.pos, mind.route[mind.leg]) <= ARRIVAL_METRES
     hold(foe, mind, if (ready) pose else Pose.STAND)
+}
+
+/** He is blind only while he lies on his bed. On the way there he sees like anyone else. */
+private fun sleep(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
+    // Someone may have moved him while he was far away.
+    if (distance(foe.pos, mind.route.single()) > ARRIVAL_METRES) sense.asleep = false
+    stay(world, foe, mind, walker, Pose.LIE)
+    if (mind.pose != Pose.LIE) return
+    sense.asleep = true
+    mind.rise = RISE_TICKS
+}
+
+/**
+ * A sleeper who has a reason to get up lies there for a moment, still blind, and then stands. This answers true while
+ * that goes on, so that he does nothing else.
+ */
+internal fun wakes(foe: Foe, mind: Mind, sense: Sense): Boolean {
+    if (!sense.asleep || mind.state == State.Routine && mind.duty is Duty.Sleep) return false
+    sense.asleep = mind.rise > 0
+    mind.rise--
+    hold(foe, mind, if (sense.asleep) Pose.LIE else Pose.STAND)
+    return true
 }
 
 private fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
@@ -126,9 +154,10 @@ fun walkRoutine(world: World, foe: Foe, ticks: Int, walker: Walker = ::walkTo) {
     val mind = Minds.of(world)[foe]
     if (!foe.hostile || mind.out || mind.state != State.Routine) return
     val own = mindOf(world, foe)
+    val sense = Senses.of(world)[foe]
     settle(foe, own)
     repeat(ticks) {
         foe.velocity = AT_REST
-        work(world, foe, own, walker)
+        if (!wakes(foe, own, sense)) work(world, foe, own, sense, walker)
     }
 }
