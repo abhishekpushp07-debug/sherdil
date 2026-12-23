@@ -10,7 +10,6 @@ import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.DT
 import app.sherdil.rules.Digest
-import app.sherdil.rules.Feed
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Posture
@@ -29,7 +28,6 @@ import app.sherdil.rules.tuned
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sign
@@ -81,7 +79,7 @@ internal data class Plan(
     }
 }
 
-private fun seconds(seconds: Double) = (seconds * TICKS_PER_SECOND).roundToInt()
+internal fun seconds(seconds: Double) = (seconds * TICKS_PER_SECOND).roundToInt()
 
 /** One tick of a man who is near and may fight. Everything he does follows from the last place he knew. */
 internal fun fight(world: World, fighting: Fighting, foe: Foe) {
@@ -109,16 +107,20 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     if (plan.step != Step.FIRE) trigger(gun, held = false)
     if (plan.step != Step.RUN && threat != foe.pos) face(foe, headingOf(threat - foe.pos))
     fighter.plan = when (plan.step) {
-        Step.RUN -> run(world, foe, fighter, plan, gun)
-        Step.DOWN -> hide(world, foe, plan, gun)
+        Step.RUN -> run(world, foe, fighter, plan)
+        Step.DOWN -> hide(world, fighting, foe, plan, gun)
         Step.LOOK -> look(world, foe, fighter, plan, gun, threat)
         Step.TELL -> if (world.events.any { it == Acted(foe.id, Act.SHOT) }) fire(world, foe, fighter, plan.copy(step = Step.FIRE), gun, threat) else plan
         Step.FIRE -> fire(world, foe, fighter, plan, gun, threat)
     }
-    val down = fighter.plan?.run { step == Step.DOWN && spot != null } == true
-    mind.pose = if (down) Pose.KNEEL else Pose.AIM
-    foe.stance = if (down) Stance.CROUCH else Stance.STAND
-    foe.posture = if (fighter.plan?.run { step in UP && spot != null } == true) Posture.PEEK else Posture.OPEN
+    val now = fighter.plan
+    val hidden = now?.step == Step.DOWN && now.spot != null && distance(foe.pos, now.spot.at) <= THERE_METRES
+    // In the open he kneels only to change his magazine.
+    val low = hidden || now?.step == Step.DOWN && now.spot == null && gun.rounds == 0
+    mind.pose = if (low) Pose.KNEEL else Pose.AIM
+    foe.stance = if (low) Stance.CROUCH else Stance.STAND
+    // He can be hit beside his cover until he is behind it again.
+    foe.posture = if (now?.spot != null && now.step != Step.RUN && !hidden) Posture.PEEK else Posture.OPEN
 }
 
 private val UP = setOf(Step.LOOK, Step.TELL, Step.FIRE)
@@ -146,34 +148,31 @@ private fun begin(world: World, fighting: Fighting, foe: Foe, threat: Vec2): Pla
     return Plan(if (spot != null) Step.RUN else Step.DOWN, spot, waits = waits, ready = ready)
 }
 
-private fun run(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun): Plan {
-    val spot = plan.spot ?: return duck(world, foe, fighter, plan, gun)
+private fun run(world: World, foe: Foe, fighter: Fighter, plan: Plan): Plan {
+    val spot = plan.spot ?: return duck(world, foe, fighter, plan)
     return when (followPath(world, foe, spot.at, foe.kind.speed)) {
         Walk.WALKING -> plan
-        Walk.ARRIVED -> duck(world, foe, fighter, plan, gun)
+        Walk.ARRIVED -> duck(world, foe, fighter, plan)
         Walk.STUCK -> {
             fighter.spot = null
-            duck(world, foe, fighter, plan.copy(spot = null), gun)
+            duck(world, foe, fighter, plan.copy(spot = null))
         }
     }
 }
 
-/** Down for a while, and at least until an empty magazine is changed. */
-private fun duck(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun): Plan {
+/** Down for a while. */
+private fun duck(world: World, foe: Foe, fighter: Fighter, plan: Plan): Plan {
     foe.aiming = false
     val rest = seconds(if (fighter.holds) LEAST_DOWN else world.rng.between(LEAST_DOWN, MOST_DOWN))
-    val refill = if (gun.rounds > 0) 0 else seconds(gun.weapon.run { if (feed == Feed.PER_ROUND) reload * magazine else reload })
-    return plan.copy(step = Step.DOWN, ticks = max(rest, refill), fired = 0, blind = false)
+    return plan.copy(step = Step.DOWN, ticks = rest, fired = 0, blind = false)
 }
 
-private fun hide(world: World, foe: Foe, plan: Plan, gun: Gun): Plan {
-    plan.spot?.let { step(world, foe, it.at) }
+/** Hidden, he waits and changes an empty magazine. He never rises with an empty gun. */
+private fun hide(world: World, fighting: Fighting, foe: Foe, plan: Plan, gun: Gun): Plan {
+    if (plan.spot != null && !step(world, foe, plan.spot.at)) return plan
+    val loaded = gun.rounds > 0 || fighting.reload(world, foe, gun)
     // The first shot waits for his reaction, and the warning before it is part of that.
-    if (plan.ticks > 1 || world.tick + seconds(TELL_SECONDS) < plan.ready) return plan.copy(ticks = plan.ticks - 1)
-    if (gun.rounds == 0) {
-        gun.rounds = gun.weapon.magazine
-        gun.warned = false
-    }
+    if (!loaded || plan.ticks > 1 || world.tick + seconds(TELL_SECONDS) < plan.ready) return plan.copy(ticks = plan.ticks - 1)
     return plan.copy(step = Step.LOOK, ticks = LOOK_TICKS)
 }
 
@@ -191,7 +190,7 @@ private fun look(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
     val lost = mindOf(world, foe).state is State.Lost
     val sprays = !Senses.of(world)[foe].seesNow && (fighter.blind || fighter.holds || lost && plan.sprayed < BLIND_BURSTS)
     if (!sprays || blindChance(world, foe, gun, threat) <= 0.0 || !startTell(world, foe, Act.SHOT, TELL_SECONDS)) {
-        return duck(world, foe, fighter, plan, gun)
+        return duck(world, foe, fighter, plan)
     }
     fighter.blind = false
     return plan.copy(step = Step.TELL, blind = true, sprayed = plan.sprayed + 1)
@@ -204,7 +203,7 @@ private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
     val blind = plan.blind && chance <= 0.0 && blindChance(world, foe, gun, threat) > 0.0
     if (left == 0 || chance <= 0.0 && !blind || gun.rounds == 0) {
         trigger(gun, held = false)
-        return duck(world, foe, fighter, plan, gun)
+        return duck(world, foe, fighter, plan)
     }
     trigger(gun, held = true) {
         gun.rounds--
