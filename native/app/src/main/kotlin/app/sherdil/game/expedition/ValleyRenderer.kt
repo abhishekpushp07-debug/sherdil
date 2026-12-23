@@ -64,6 +64,7 @@ internal class ValleyRenderer(data: ValleyData) {
         val levels = Integer.SIZE - Integer.numberOfLeadingZeros(max(map.width, map.height))
         val texture = Texture.Builder().width(map.width).height(map.height).levels(levels)
             .sampler(Texture.Sampler.SAMPLER_2D)
+            .usage(Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE)
             .format(if (map.mono) Texture.InternalFormat.R8 else Texture.InternalFormat.RGBA8)
             .build(engine)
         own(texture, engine::destroyTexture)
