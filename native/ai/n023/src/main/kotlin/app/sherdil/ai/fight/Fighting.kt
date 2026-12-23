@@ -117,6 +117,9 @@ private class Request(val foe: Long, var wish: Wish) {
 /** What all searches together may spend in one tick, counted in nodes. */
 private const val NODES_PER_TICK = 1500
 
+/** A choice of cover also looks at every place near him, which takes about as long as this many nodes. */
+private const val LOOKING_ROUND = 200
+
 /** Naming the areas of a grid again takes as long as one node for this many cells. */
 private const val CELLS_PER_NODE = 35
 
@@ -135,8 +138,12 @@ class Fighting private constructor() : Part {
     /** Whether the seeker holds the first request. A copy starts without that memory and searches the same nodes again. */
     private var seeking = false
 
-    /** Work on the grid that the next search tick must pay for. */
+    /** Work on the grid and on choices of cover that the searches of this tick must pay for. */
     private var owed = 0
+
+    /** Nodes spent on choices and searches in the last tick, for tests and timing. */
+    internal var spentLastTick = 0
+        private set
 
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
 
@@ -174,6 +181,14 @@ class Fighting private constructor() : Part {
             it.spent = 0
         }
         seeking = false
+    }
+
+    /** Whether the tick has room for one more choice of cover. If not, he waits for his turn. */
+    internal val canChoose get() = owed + LOOKING_ROUND + FLOOD_NODES <= NODES_PER_TICK
+
+    internal fun choose(world: World, foe: Foe, threat: Vec2): Spot? {
+        owed += LOOKING_ROUND
+        return bestSpot(world, foe, threat) { owed += it }
     }
 
     /** Puts a foe in the queue for a path, hidden from the threat if there is one. A goal in plain reach needs no search. */
@@ -244,6 +259,7 @@ class Fighting private constructor() : Part {
                 this[foe].route.stuck = false
             }
         }
+        spentLastTick = NODES_PER_TICK - left
         return budget - left
     }
 
