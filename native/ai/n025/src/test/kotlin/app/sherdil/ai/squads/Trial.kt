@@ -57,7 +57,7 @@ fun field(vararg men: ScenarioFoe, zones: List<Zone> = emptyList()) =
 /** Plays a world with real squads, senses and states the test sets by hand, and the shots the test asks for. */
 class Trial(val world: World) {
     constructor(scenario: Scenario, vararg squads: List<Long>) :
-        this(scenario.world(1, SquadPlan(squads.mapIndexed { index, men -> PlannedSquad(index + 1L, men) })))
+        this(scenario.with(SquadPlan(squads.mapIndexed { index, men -> PlannedSquad(index + 1L, men) })).world(1))
 
     /** The soldier hits these foes on these ticks, in the stage where he always fires. */
     val shots = mutableListOf<Pair<Long, Long>>()

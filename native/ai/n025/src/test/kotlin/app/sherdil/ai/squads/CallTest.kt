@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 class CallTest {
     /** Man 1 sees the soldier and fights for as long as he lives. Man 2 stands behind the wall in earshot. */
     private fun fight(first: FoeKind = FoeKind.RADIOWALA, second: FoeKind = FoeKind.BANDOOKCHI) =
-        walled("call", man(1, 50.0, 60.0, first), man(2, 74.0, 60.0, second)).world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2)))))
+        walled("call", man(1, 50.0, 60.0, first), man(2, 74.0, 60.0, second)).with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2))))).world(1)
 
     private fun squad(world: World) = Squads.of(world).all.single()
     private fun stages(log: List<Pair<Long, Event>>) = log.only<HelpCall>().map { (tick, call) -> Triple(tick, call.caller, call.stage) }
@@ -69,7 +69,7 @@ class CallTest {
     fun `Squad · only a radio man who knows calls for help`() {
         // Nobody has a radio. Then the radio man stands at 26 m and heard nothing.
         assertEquals(emptyList(), stages(play(fight(FoeKind.BANDOOKCHI), 600)))
-        val deaf = walled("deaf", man(1, 50.0, 60.0), man(2, 76.0, 60.0, FoeKind.RADIOWALA)).world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2)))))
+        val deaf = walled("deaf", man(1, 50.0, 60.0), man(2, 76.0, 60.0, FoeKind.RADIOWALA)).with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2))))).world(1)
         assertEquals(emptyList(), stages(play(deaf, 600)))
 
         // A fight that is over sooner needs no help. One that goes on while he is lost does.

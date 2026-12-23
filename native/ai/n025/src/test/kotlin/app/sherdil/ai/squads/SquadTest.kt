@@ -33,7 +33,7 @@ class SquadTest {
     fun `Squad · members are grouped on load`() {
         val scenario = men(8, 7, 6, 5, 4, 3, 2, 1)
         val plan = SquadPlan(squads = listOf(PlannedSquad(20, listOf(7, 4, 6, 5)), PlannedSquad(10, listOf(3, 1, 2))))
-        val world = scenario.world(seed = 1, plan = plan)
+        val world = scenario.with(plan).world(1)
         val squads = Squads.of(world)
         assertEquals(mapOf(10L to listOf(1L, 2L, 3L), 20L to listOf(4L, 5L, 6L, 7L), 21L to listOf(8L)), ids(squads))
         assertEquals(listOf(10L, 20L, 21L), squads.all.map { it.id })
@@ -47,7 +47,7 @@ class SquadTest {
         val copy = world.copy()
         assertEquals(world.fingerprint(), copy.fingerprint())
         assertNotSame(squads.all.first(), Squads.of(copy).all.first())
-        assertNotEquals(world.fingerprint(), scenario.world(1, SquadPlan(plan.squads.take(1))).fingerprint())
+        assertNotEquals(world.fingerprint(), scenario.with(SquadPlan(plan.squads.take(1))).world(1).fingerprint())
 
         // With no plan each man is his own squad. Looking changes nothing, and the rules keep them from the first tick.
         val bare = men(3, 1).world(seed = 1)
@@ -69,7 +69,7 @@ class SquadTest {
             bad.problems(scenario),
         )
         assertEquals(emptyList(), plan.problems(scenario))
-        assertFailsWith<IllegalArgumentException> { scenario.world(1, bad) }
+        assertFailsWith<IllegalArgumentException> { scenario.with(bad).world(1) }
     }
 
     @Test
@@ -104,15 +104,15 @@ class SquadTest {
                 edge(8, Double.NaN, 1.0), edge(9, 11.0, 11.0),
             ),
         )
-        assertFailsWith<IllegalArgumentException> { scenario.world(1, SquadPlan(entries = listOf(edge(9, 30.0, 20.0)))) }
-        assertEquals(good.toList(), Squads.of(scenario.world(1, SquadPlan(entries = good.toList())).copy()).entries)
-        assertNotEquals(scenario.world(1, SquadPlan()).fingerprint(), scenario.world(1, SquadPlan(entries = good.toList())).fingerprint())
+        assertFailsWith<IllegalArgumentException> { scenario.with(SquadPlan(entries = listOf(edge(9, 30.0, 20.0)))).world(1) }
+        assertEquals(good.toList(), Squads.of(scenario.with(SquadPlan(entries = good.toList())).world(1).copy()).entries)
+        assertNotEquals(scenario.with(SquadPlan()).world(1).fingerprint(), scenario.with(SquadPlan(entries = good.toList())).world(1).fingerprint())
     }
 
     @Test
     fun `Squad · a copy and the rules keep the planned squads`() {
         // A copy knows each man's squad, and the rules keep the planned squads for good.
-        val planned = men(3, 2, 1).world(7, SquadPlan(listOf(PlannedSquad(10, listOf(1, 2, 3)))), Options(autoSidearm = true))
+        val planned = men(3, 2, 1).with(SquadPlan(listOf(PlannedSquad(10, listOf(1, 2, 3))))).world(7, Options(autoSidearm = true))
         assertEquals(7, planned.seed)
         assertEquals(Options(autoSidearm = true), planned.options)
         val copied = planned.copy()
@@ -132,7 +132,7 @@ class SquadTest {
         }
         val door = EntryPoint(1, Vec2(30.0, 30.0), EntryKind.DOOR)
         val prints = listOf(door, door.copy(id = 2), door.copy(pos = Vec2(31.0, 30.0)), door.copy(kind = EntryKind.VEHICLE))
-            .map { yard.world(1, SquadPlan(entries = listOf(it))).fingerprint() }
+            .map { yard.with(SquadPlan(entries = listOf(it))).world(1).fingerprint() }
         assertEquals(4, prints.toSet().size)
     }
 }
