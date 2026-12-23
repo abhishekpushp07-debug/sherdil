@@ -1,0 +1,23 @@
+# Cold review of the first night, checkpoints and saves: proofs for the owners
+
+Made on `f955f898a`. Nothing here is compiled. Each owner decides about their own files.
+
+| File | What it is |
+|---|---|
+| `simple.diff` | tried repairs: a saved world in `Attempt`, the hut's name in the player's language, one `Language`, `Attempt.claim` |
+| `ProbeTest.kt.txt` | which parts of the night can be saved, and what a reopened night does |
+| `PayProbeTest.kt.txt` | a second won night is paid again by `ProfileStore.claim` |
+| `FingersProbeTest.kt.txt` | a replay goes wrong, unnoticed, after `forgetFingers()` |
+
+Disk part, made on `f955f898a` and rerun on `7c62ef067` of N034. Not a phone.
+
+| File | What it is |
+|---|---|
+| `NightColdTest.kt.txt` | Each runs alone in a new process. |
+| `NightCostTest.kt.txt` | Not a phone. One thread's processor time, in milliseconds. |
+| `NightDiskTest.kt.txt` | The real first night against the real store. |
+| `NightFaultTest.kt.txt` | Real saves of the first night: stopped, damaged, and opened while another is written. |
+| `NightLongTest.kt.txt` | The whole night to its last step, with busy hands, and a real full disk. |
+| `ProbePlayer.kt.txt` | The whole enemy, as in the real night. |
+| `sync.diff` | an open during a save always gives the newest step |
+| `experiment-n034.diff` | what the tests above need in the checkpoint-adapter build |
