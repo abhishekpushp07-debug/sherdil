@@ -39,6 +39,7 @@ class IzzatTest {
 
     private fun man(x: Double, y: Double, surrendered: Boolean = true) = world.addFoe(FoeKind.BANDOOKCHI, Vec2(x, y)).also {
         world.foe(it)!!.surrendered = surrendered
+        if (!surrendered) world.alarm(it)
     }
 
     private fun harmed() = world.events.filterIsInstance<Harmed>().map { it.who }
@@ -226,7 +227,7 @@ class IzzatTest {
     private fun grenadeAt(alreadyPrisoner: Boolean): List<Deed> {
         val rules = Rules.BASE.withMorale()
         val world = field()
-        val man = world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 35.0))
+        val man = world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 35.0)).also(world::alarm)
         fun breakHim() {
             Morale.of(world)[1]!!.morale = 100.0
             rules.step(world, Input())

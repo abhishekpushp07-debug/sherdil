@@ -1,6 +1,7 @@
 package app.sherdil.ai.fight
 
 import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
@@ -113,6 +114,13 @@ internal class Request(val foe: Long, var wish: Wish) {
     /** Spent on it so far. */
     var spent = 0
 
+    /** Forgets a search that has begun. */
+    fun restart() {
+        wish = newest
+        from = null
+        spent = 0
+    }
+
     fun copy() = Request(foe, wish).also {
         it.from = from
         it.newest = newest
@@ -167,9 +175,8 @@ class Fighting internal constructor() : Part {
     /** Work on the grid and on choices of cover that the searches of this tick must pay for. */
     internal var owed = 0
 
-    /** Nodes spent on choices and searches in the last tick, for tests and timing. */
+    /** Nodes spent on choices and searches in the last tick. A far man may still use the rest. */
     internal var spentLastTick = 0
-        private set
 
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
 
@@ -242,11 +249,7 @@ class Fighting internal constructor() : Part {
             fighter.route.goal = null
             fighter.route.stuck = false
         }
-        requests.firstOrNull()?.let {
-            it.wish = it.newest
-            it.from = null
-            it.spent = 0
-        }
+        requests.firstOrNull()?.restart()
         seeking = false
     }
 
@@ -341,13 +344,27 @@ class Fighting internal constructor() : Part {
                 val old = checkNotNull(fighters[id])
                 fighters[id] = Fighter().also {
                     it.route = old.route
-                    it.avoid = old.avoid
+                    // A man back on his routine has no front to keep away from.
+                    if (world.foe(id)?.let(Minds.of(world)::get)?.out == true) it.avoid = old.avoid
                 }
                 continue
             }
             fighters -= id
             withdraw(id)
         }
+        // Whoever fights gets his way before those who stroll or run.
+        val first = requests.firstOrNull() ?: return
+        requests.sortBy { it.foe !in active }
+        if (requests.first() !== first) {
+            seeking = false
+            first.restart()
+        }
+    }
+
+    /** Goes on searching with what the last searches left of their tick. */
+    internal fun searchOn(world: World) {
+        owed += spentLastTick
+        search(world)
     }
 
     /** The grid follows from the cover, so copies share it and the digest leaves it out. */
@@ -355,6 +372,7 @@ class Fighting internal constructor() : Part {
         it.grid = grid
         it.loaded = loaded
         it.owed = owed
+        it.spentLastTick = spentLastTick
         for ((id, fighter) in fighters) it.fighters[id] = fighter.copy()
         for ((id, gun) in guns) it.guns[id] = gun.copy()
         it.reloads.putAll(reloads)
@@ -389,6 +407,7 @@ class Fighting internal constructor() : Part {
         addAll(unarmed) { add(it) }
         addAll(requests) { it.digest(this) }
         add(owed)
+        add(spentLastTick)
     }
 
     companion object {
@@ -427,7 +446,7 @@ fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world
     val senses = Senses.of(world)
     val minds = Minds.of(world)
     val active = world.foes.filter { it.hostile && !senses[it].far && !minds[it].out && fighting.isArmed(it) }.sortedBy { it.id }
-    val walk = world.foes.filter { it.hostile && (minds[it].out || !fighting.isArmed(it)) }
+    val walk = world.foes.filter { it.hostile && (minds[it].out || !fighting.isArmed(it) || senses[it].far && minds[it].state == State.Routine) }
     fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id }, walk.mapTo(hashSetOf()) { it.id })
     for (foe in active) fight(world, fighting, foe)
     fighting.search(world)
