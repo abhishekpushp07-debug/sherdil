@@ -44,9 +44,16 @@ fun headChance(shooter: Body, weapon: Weapon): Double {
 private fun canSave(worn: Armour?, hit: Hit) =
     hit.head && hit.cause == Cause.BULLET && hit.weapon?.calibre == Calibre.MM86 && worn == ArmourLevel.THREE.newHelmet()
 
-/** Whoever gave up is safe from the soldier's bullets and blade. A blast does not choose, and the game makes him answer for it. */
-private fun spared(world: World, target: Body, hit: Hit) =
-    target is Foe && target.surrendered && hit.by == world.soldier.id && hit.cause != Cause.BLAST
+/**
+ * Bullets and blades are aimed, so they never hurt a man's own side, and the soldier's never hurt whoever gave up.
+ * A blast or a fall does not choose, and the game makes the thrower answer for it.
+ */
+private fun spared(world: World, target: Body, hit: Hit): Boolean {
+    if (hit.by == null || hit.cause != Cause.BULLET && hit.cause != Cause.BLADE) return false
+    val bySoldier = hit.by == world.soldier.id
+    val sameSide = bySoldier == target is Soldier
+    return sameSide || bySoldier && target is Foe && target.surrendered
+}
 
 /**
  * The only way anyone loses health, so explosions must come through here too. A hit on someone dead or gone, or with no
@@ -75,6 +82,7 @@ fun applyHit(world: World, hit: Hit) {
         kills -> 0.0
         else -> rest
     }
+    if (target is Soldier) target.lowestHp = min(target.lowestHp, target.hp)
     world.events += Event.Hit(
         hit.by, target.id, target.pos, before - target.hp, hit.cause, hit.from, hit.weapon, hit.gun, hit.head,
     )
@@ -87,4 +95,17 @@ fun applyHit(world: World, hit: Hit) {
     world.events += kill
     if (target is Soldier) world.death = kill
     forget(world, target.id)
+}
+
+/** The only way the living gain health. It stops at the limit, never lowers whoever is above it, and never brings back the dead. */
+fun heal(body: Body, amount: Double, limit: Double) {
+    val hurt = body.hp > 0.0 && body.hp < limit
+    if (hurt && positive(amount)) body.hp = min(limit, body.hp + amount)
+}
+
+/** The only way back for a soldier who is down. His next death must have its own cause, so the old record goes. */
+fun revive(world: World, health: Double) {
+    if (world.soldier.hp > 0.0 || !positive(health)) return
+    world.soldier.hp = min(Player.HP, health)
+    world.death = null
 }

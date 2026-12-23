@@ -1,5 +1,8 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.pressure.Exploded
+import app.sherdil.ai.pressure.throwGrenade
+import app.sherdil.ai.pressure.withPressure
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
@@ -28,12 +31,11 @@ class IzzatTest {
     private fun tick(input: Input = Input(), what: () -> Unit = {}) {
         happening = what
         rules.step(world, input)
-        below.blasts = emptyList()
     }
 
     /** An explosion that really hurts whoever stands within five metres of it. Nobody named means the soldier threw it. */
     private fun explode(at: Vec2, by: Long = world.soldier.id, thrown: Long = world.tick, damage: Double = 30.0) = tick {
-        below.blasts = listOf(Blast(by, at, radius = 5.0, thrown))
+        world.events += Exploded(by, at, radius = 5.0, thrownTick = thrown)
         for (foe in world.foes.toList()) applyHit(world, Hit(foe.id, damage, Cause.BLAST, at, by))
     }
 
@@ -213,14 +215,67 @@ class IzzatTest {
         val words = Word.entries.map { listOf(it.key, it.hinglish, it.hindi, it.english) }
         assertEquals(
             listOf(
-                listOf("tie.prompt", "Haath baandho", "हाथ बाँधो", "Tie his hands"),
-                listOf("izzat.lost", "Izzat ghati", "इज़्ज़त घटी", "Honour lost"),
-                listOf("izzat.gain", "Izzat badhi", "इज़्ज़त बढ़ी", "Honour gained"),
+                listOf("tie.prompt", "Haath baandho", "इसके हाथ बाँधो", "Tie his hands"),
+                listOf("izzat.lost", "Izzat ghati", "इज़्ज़त घटी", "Honour fell"),
+                listOf("izzat.gain", "Izzat badhi", "इज़्ज़त बढ़ी", "Honour rose"),
             ),
             words,
         )
         assertEquals(Word.IZZAT_LOST, izzatWord(before = 100, after = 75))
         assertEquals(Word.IZZAT_GAIN, izzatWord(before = 75, after = 77))
         assertNull(izzatWord(before = 100, after = 100), "Nothing rose, so nothing is said")
+    }
+
+    /** The soldier throws a real grenade at a man who gives up now or before. Answers what he did, once it has gone off. */
+    private fun grenadeAt(alreadyPrisoner: Boolean): List<Deed> {
+        val rules = Rules.BASE.withPressure().withMorale(below)
+        val world = field()
+        val man = world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 35.0))
+        below.squads = listOf(Roster(1, listOf(man)))
+        fun breakHim() {
+            Morale.of(world)[1]!!.morale = 100.0
+            rules.step(world, Input())
+            Morale.of(world)[1]!!.morale = 10.0
+            rules.step(world, Input())
+            assertEquals(true, world.foe(man)!!.surrendered)
+        }
+        rules.step(world, Input())
+        if (alreadyPrisoner) breakHim()
+        throwGrenade(world, world.soldier.id, world.soldier.pos, world.foe(man)!!.pos)
+        if (!alreadyPrisoner) breakHim()
+        var bursts = 0
+        repeat(120) {
+            rules.step(world, Input())
+            bursts += world.events.count { it is Exploded }
+        }
+        assertEquals(1, bursts)
+        assertEquals(true, world.foe(man)!!.hp < 100.0, "It really hurt him")
+        return Morale.of(world).deeds
+    }
+
+    @Test
+    fun `Izzat · a real grenade thrown at a prisoner costs a quarter`() {
+        val deeds = grenadeAt(alreadyPrisoner = true)
+        assertEquals(1, deeds.size)
+        assertEquals(75, izzatAfter(100, deeds))
+        assertEquals(emptyList(), grenadeAt(alreadyPrisoner = false), "He gave up while it was in the air")
+    }
+
+    @Test
+    fun `Izzat · replaying one recorded deed changes the grade once`() {
+        val deeds = listOf(harm(1))
+        val replayed = List(5) { harm(1) }
+        assertEquals(Grade.B, gradeAfter(Grade.A, replayed))
+        assertEquals(izzatAfter(100, deeds), izzatAfter(100, replayed))
+        assertEquals(IzzatRecord(75, "run 1"), (1..5).fold(IzzatRecord()) { record, _ -> record.after("run 1", replayed) })
+
+        // The same in play: he is hurt, armed again, captured again and hurt again.
+        val man = man(20.0, 20.0)
+        explode(Vec2(20.0, 20.0))
+        world.foe(man)!!.surrendered = false
+        tick()
+        world.foe(man)!!.surrendered = true
+        explode(Vec2(20.0, 20.0))
+        assertEquals(listOf(harm(man)), Morale.of(world).deeds)
     }
 }

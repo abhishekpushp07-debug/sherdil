@@ -322,4 +322,33 @@ class SuppressTest {
         assertTrue(blooms.max() > 0.05, "And yet it does shake")
         assertTrue(blooms.zipWithNext().any { (before, after) -> after < before }, "It recovers between bursts")
     }
+
+    @Test
+    fun `Suppress · only the gun in his hand shakes, and only if it can steady again`() {
+        with(Crossfire()) {
+            val slung = world.newGun(Weapon.PISTOL).also { world.soldier[Slot.SIDE] = it }
+            step { past(west) }
+            assertEquals(0.05, world.soldier.gun!!.bloom, 1e-12)
+            assertEquals(0.0, slung.bloom)
+        }
+        with(Crossfire()) {
+            val launcher = world.newGun(Weapon.UBGL).also { world.soldier[Slot.LONG0] = it }
+            step { past(west) }
+            assertTrue(world.events.any { it is Suppressed })
+            assertEquals(0.0, launcher.bloom)
+        }
+    }
+
+    @Test
+    fun `Suppress · the dark edge is measured from the man he aims at`() {
+        val world = field()
+        val east = world.man(80.0, 50.0).also { it.aiming = true; it.hp = 10_000.0 }
+        val south = world.man(50.0, 80.0)
+        val rules = Rules.BASE.with(Stage.FIRE) { for (foe in listOf(east, south)) shootAt(it, foe, Weapon.AK, it.soldier, SURE) }.withPressure()
+        rules.step(world, Input(holdFire = true))
+        val bearings = world.events.filterIsInstance<Suppressed>().map { it.bearing }
+        assertEquals(2, bearings.size)
+        assertEquals(0.0, bearings[0], 1e-9, "He faces the man in the east")
+        assertEquals(degrees(90.0), bearings[1], 1e-9, "So the other one fires from his right")
+    }
 }

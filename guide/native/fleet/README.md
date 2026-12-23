@@ -92,11 +92,29 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 7. **The soldier faces the man he aims at.** On a tick in which he has a target, is not sprinting, rolling, climbing or ducked, his heading points at that target. Otherwise it follows the stick as before. Walking sideways or backwards while he aims is then real movement, so his legs follow the change of position and not the heading. Flankers (N024) and the dark edge of the screen need his true front. (N008, `Fire.kt`)
 8. **One rule for a fair entry, in the lowest module that needs it.** `Entry.kt` moves from N027 to N025 unchanged: 25 m or more away and unseen within 150 m, one open spot for each man, nearest to the caller. N025.16 and N025.22 prove it, and N027 calls it. `arrive` in N025 also emits the one event `Arrived(squad, at)`, which N026 and N027 read. Nobody else declares either.
 9. **A route may avoid a front.** The search in N023 takes an optional `Avoid(at, heading)`: cells within 60 degrees of that heading and 25 m cost six times as much, and cells in sight of that place cost three times as much (S014.03). `avoid` is a writable field of the fighter, copied and fingerprinted. It holds the front the foe last saw, never the true one. N024 sets it.
+10. **A far man hears a shout.** Far men do nothing by themselves, but a shout or a radio report tells them like anyone else, so the director can wake them (N027.15).
+11. **One mark for a man who has left the fight.** `Mind.out` in N022 is writable, copied and fingerprinted. N026 sets it while a man runs for an exit. N022 to N025 skip him as they skip a man who surrendered, and N027 reads the same mark and leaves him alone.
+12. **A far patrol walks the same path as a near one.** N022 gives `walkRoutine(world, foe, ticks)`, which moves a calm man several ticks in one call, with the same stops and turns. A man whom N022 skips has no velocity.
+13. **`world.death` belongs to the current fall.** A man who comes back from 0 comes back through `revive`, which clears it. (N010)
+14. **High ground beats low cover.** The rule that hard cover gives chance 0 from inside its arc holds against everyone except a shooter who stands 3 m or more higher and has a clear line to the man. N007 already looks over cover from there (S004.09), and one height must not mean two things. This narrows the acceptance line of N012.05.
+15. **A scenario can carry what other modules author.** `Scenario` holds a list of setups, each with the name of its `Part` and a function that makes that part for a new world. `Scenario.world` runs them, so `run`, `InputLog.play`, `atLevel` and checkpoints all start from the same squads and missions without a special case. N025 adds it in `native/rules` and uses it for its `SquadPlan`.
+
+## From stand-ins to one real enemy
+
+A phase that is proved only on stand-ins has proved nothing about the game. So the enemy phases now connect from the bottom up, and each one does it as soon as the one below it has:
+
+1. `Rules.withMinds()`, `withFighting()`, `withPressure()`, `withSquads()`, `withMorale()` and `withDirector()` take no arguments, and each contains the one below it. `Rules.BASE.withDirector()` is the whole enemy.
+2. No interface in main sources stands in for a phase below. The code calls that phase directly. Fakes live in tests only, and only where a case cannot be set up for real.
+3. Each phase has one test named "Real · …" that starts from a plain `Scenario`, sets nothing by hand, steps `Rules.BASE.with…()` and sees its behaviour happen: a man on patrol notices the soldier and goes for him (N022), takes cover and hits him (N023), pins him and comes from the side (N024), calls his squad (N025), loses his nerve (N026), and the director brings help from a fair place (N027).
+4. The pockets proved on stand-ins are run again on the real connection. Until then their evidence row says "stand-in".
 
 ## Two joint branches
 
 - `claude/sherdil-native` is always green: every build passes there. Start from it and merge it every ten pockets.
 - `claude/sherdil-next` holds the newest work of all machines, merged by the lead, and may fail. When the lead names a failure of yours there, merge `origin/claude/sherdil-next` into your branch, repair it there and push your own branch. Only the lead pushes to either.
+- **Merge `origin/claude/sherdil-next` before every push**, so that you meet other people's changes while they are small. Resolve the conflicts there: keep both sides' behaviour, and ask only when they truly disagree.
+- **Who changes a shared rule repairs what it breaks.** After a change in `native/rules`, or in a phase that others build on, run the tests of `native/rules`, `native/actors`, `native/ai` and `native/firstnight` once (add `--continue`) on that merge. When a test of another phase fails only because your rule is now more correct, change that test in the same commit and say so in your evidence. When it fails because your rule is wrong, repair your rule.
+- A new field of `Input`, `Options`, `Gun`, `Soldier` or `Foe` needs an example in `ReplayTest`, `StateGuardTest`, `MoveEdgeTest` and the random pilot. Those tests tell you where.
 
 ## One pocket at a time
 

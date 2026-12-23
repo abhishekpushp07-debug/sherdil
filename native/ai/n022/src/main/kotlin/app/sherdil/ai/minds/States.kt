@@ -1,20 +1,27 @@
 package app.sherdil.ai.minds
 
 import app.sherdil.ai.senses.Heard
+import app.sherdil.ai.senses.Hearing
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Sense
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.distance
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** What a foe believes, and so what he is busy with. Every place comes from his own eyes and ears. */
 sealed interface State {
     /** He knows of nothing and does his job. */
     data object Routine : State
 
-    /** Something was not right at this spot, so he goes to look. */
-    data class Suspicious(val spot: Vec2) : State
+    /** Something was not right at this spot, or within blur metres of it, so he goes to look. */
+    data class Suspicious(val spot: Vec2, val blur: Double = 0.0) : State
 
     /** Someone is here. He searches these points, weapon up. */
     data class Alert(val lastKnown: Vec2, val points: List<Vec2> = emptyList()) : State
@@ -32,6 +39,7 @@ internal fun State.digest(into: Digest) = with(into) {
         is State.Suspicious -> {
             add(1)
             add(state.spot)
+            add(state.blur)
         }
         is State.Alert -> {
             add(2)
@@ -50,19 +58,43 @@ internal fun State.digest(into: Digest) = with(into) {
 }
 
 /** Why a foe changed his mind, for a log that a person can read. */
-enum class Why { HEARD, SAW, CONFIRMED }
+enum class Why { HEARD, SAW, CONFIRMED, NOTHING_THERE, LOST_SIGHT, SLIPPED_AWAY, GAVE_UP }
 
 /** Every change of state is reported exactly once. */
 data class Changed(val who: Long, val from: State, val to: State, val why: Why) : Event
 
-/** A noise that carries this far is a shot or a blast, and nobody takes it for a footstep. */
-private const val LOUD_METRES = 40.0
+/** Close enough to a spot to see that nobody is there. */
+private const val LOOK_METRES = 1.5
+
+/** Seconds from docs/v2/SENSES.md. */
+private const val LOOK_LEAST = 8.0
+private const val LOOK_MOST = 12.0
+private const val SEARCH_LEAST = 30.0
+private const val SEARCH_MOST = 45.0
+
+/** What a search adds to the awareness he keeps, and the most that searches can leave him with. */
+private const val WARIER = 20.0
+private const val MOST_WARY = 30.0
+
+/** He fights on for a second without seeing his man, then presses him where he saw him last for six. */
+private const val UNSEEN_TICKS = 1 * TICKS_PER_SECOND
+private const val LOST_TICKS = 6 * TICKS_PER_SECOND
 
 /**
- * What his senses make of him now, or null when nothing changes. The highest level counts, so he skips the lower ones.
- * A noise he missed while he was far away counts as if he heard it now, because his awareness has drained since.
+ * One tick of thought. News is something he saw or heard since his last tick. A missed noise reached him while he was
+ * far away, and counts as if he heard it now, because his awareness has drained since.
  */
-internal fun changeOf(who: Long, from: State, sense: Sense, missed: Heard?): Changed? {
+internal fun reconsider(world: World, foe: Foe, mind: Mind, sense: Sense, news: Boolean, missed: Heard?): Changed? =
+    rise(foe.id, mind.state, sense, news, missed) ?: when (val state = mind.state) {
+        is State.Suspicious -> suspect(world, foe, mind, state, sense, news)
+        is State.Combat -> fight(foe, mind, state, sense)
+        is State.Lost -> if (mind.waits { LOST_TICKS }) null else Changed(foe.id, state, State.Alert(state.lastKnown), Why.SLIPPED_AWAY)
+        is State.Alert -> search(world, foe, mind, state, sense, news)
+        State.Routine -> null
+    }
+
+/** The highest level counts, so he skips the lower ones. */
+private fun rise(who: Long, from: State, sense: Sense, news: Boolean, missed: Heard?): Changed? {
     val seen = sense.lastSeen
     if (from is State.Combat) return null
     if (from is State.Lost) {
@@ -70,17 +102,61 @@ internal fun changeOf(who: Long, from: State, sense: Sense, missed: Heard?): Cha
         return if (sense.seesNow && seen != null) Changed(who, from, State.Combat(seen), Why.SAW) else null
     }
     val aware = if (missed == null) sense.aware
-    else max(sense.aware, (if (missed.radius >= LOUD_METRES) Notice.ALERT else Notice.SUSPICIOUS).aware)
+    else max(sense.aware, (if (missed.radius >= Hearing.ALARM_METRES) Notice.ALERT else Notice.SUSPICIOUS).aware)
     if (aware < Notice.SUSPICIOUS.aware) return null
     if (aware >= Notice.SEEN.aware && sense.seesNow && seen != null) return Changed(who, from, State.Combat(seen), Why.CONFIRMED)
 
-    val heard = sense.heard
-    val byEar = heard != null && heard.tick > (sense.lastSeenTick ?: -1)
-    val spot = (if (byEar) heard?.at else seen) ?: return null
+    // What is left of his awareness after a search is not a reason to begin another.
+    if (from == State.Routine && !news) return null
+    val spot = sense.clue ?: return null
     val to = when {
         aware >= Notice.ALERT.aware && from !is State.Alert -> State.Alert(spot)
-        from == State.Routine -> State.Suspicious(spot)
+        from == State.Routine -> suspicion(sense, spot)
         else -> return null
     }
-    return Changed(who, from, to, if (byEar) Why.HEARD else Why.SAW)
+    return Changed(who, from, to, if (sense.byEar) Why.HEARD else Why.SAW)
 }
+
+/** His clue is a sound, and not something he saw. */
+private val Sense.byEar get() = heard.let { it != null && !seesNow && it.tick > (lastSeenTick ?: -1) }
+
+private fun suspicion(sense: Sense, spot: Vec2) = State.Suspicious(spot, if (sense.byEar) sense.heard?.blur ?: 0.0 else 0.0)
+
+/** The look begins when he is there, and whatever is new begins it again. */
+private fun suspect(world: World, foe: Foe, mind: Mind, state: State.Suspicious, sense: Sense, news: Boolean): Changed? {
+    val spot = sense.clue
+    if (news && spot != null) {
+        mind.enter(suspicion(sense, spot))
+        return null
+    }
+    if (distance(foe.pos, state.spot) <= max(LOOK_METRES, state.blur)) mind.there = true
+    if (!mind.there || mind.waits { world.ticks(LOOK_LEAST, LOOK_MOST) }) return null
+    return Changed(foe.id, state, State.Routine, Why.NOTHING_THERE)
+}
+
+/** Only his eyes tell a fighting man where the other one is. */
+private fun fight(foe: Foe, mind: Mind, state: State.Combat, sense: Sense): Changed? {
+    val seen = sense.lastSeen
+    if (sense.seesNow && seen != null) {
+        if (seen != state.lastKnown) mind.state = State.Combat(seen)
+        mind.ticksLeft = null
+        return null
+    }
+    return if (mind.waits { UNSEEN_TICKS }) null else Changed(foe.id, state, State.Lost(state.lastKnown), Why.LOST_SIGHT)
+}
+
+/** His time runs from the last contact. When it is over he goes back to his job, but he stays on his guard. */
+private fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, sense: Sense, news: Boolean): Changed? {
+    val spot = sense.clue
+    if (news && spot != null) {
+        mind.enter(State.Alert(spot))
+        return null
+    }
+    if (mind.waits { world.ticks(SEARCH_LEAST, SEARCH_MOST) }) return null
+    sense.base = max(sense.base, min(MOST_WARY, sense.base + WARIER))
+    sense.aware = max(sense.aware, sense.base)
+    return Changed(foe.id, state, State.Routine, Why.GAVE_UP)
+}
+
+/** A chance wait between so many seconds, in ticks. */
+internal fun World.ticks(least: Double, most: Double) = (rng.between(least, most) * TICKS_PER_SECOND).roundToInt()

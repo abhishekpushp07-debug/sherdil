@@ -152,12 +152,13 @@ class Senses : Part {
  * nothing to a foe who is dead or gave up.
  */
 fun raise(world: World, foe: Foe, level: Notice, at: Vec2) {
-    if (foe.hostile) learn(world, foe, max(Senses.of(world)[foe].aware, level.aware), at)
+    if (!foe.hostile) return
+    val sense = Senses.of(world)[foe]
+    learn(world, foe, sense, max(sense.aware, level.aware), at)
 }
 
 /** Something new about this place makes a foe this aware, and he tells each level he passes on the way up. */
-internal fun learn(world: World, foe: Foe, aware: Double, at: Vec2) {
-    val sense = Senses.of(world)[foe]
+internal fun learn(world: World, foe: Foe, sense: Sense, aware: Double, at: Vec2) {
     for (level in Notice.entries) if (sense.aware < level.aware && level.aware <= aware) world.events += Noticed(foe.id, level, at)
     sense.aware = aware
     sense.unseenTicks = 0
