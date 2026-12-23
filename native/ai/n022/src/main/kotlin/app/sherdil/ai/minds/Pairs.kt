@@ -231,7 +231,7 @@ internal fun queues(world: World, foe: Foe, to: Vec2): Boolean {
 }
 
 /** He can see over low cover. */
-private fun clear(world: World, from: Vec2, to: Vec2) = world.cover.none { it.kind.height != CoverHeight.LOW && crossing(from, to, it.shape) != null }
+internal fun clear(world: World, from: Vec2, to: Vec2) = world.cover.none { it.kind.height != CoverHeight.LOW && crossing(from, to, it.shape) != null }
 
 /** Another man stands before him on the last metres to a place, so he looks from here. */
 internal fun inUse(world: World, foe: Foe, at: Vec2): Boolean {

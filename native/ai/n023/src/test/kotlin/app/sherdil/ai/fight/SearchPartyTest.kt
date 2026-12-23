@@ -5,6 +5,7 @@ import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.senses.raise
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Player
@@ -12,11 +13,14 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Soldier
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
 import java.util.Random
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -24,7 +28,6 @@ import kotlin.test.assertTrue
 class SearchPartyTest {
     @Test
     fun `Search party · five men go through a gap of one metre and never walk inside each other for long`() {
-        val rules = Rules.BASE.withFighting()
         val chance = Random(5)
         repeat(12) { start ->
             val world = World(7, Size(60.0, 60.0), Soldier(0, Vec2(59.0, 59.0), Player.HP), nextId = 1)
@@ -53,6 +56,76 @@ class SearchPartyTest {
             }
             assertTrue(longest <= 90, "Start $start: two men are inside each other for $longest ticks")
             assertTrue(beyond.size == 5, "Start $start: only $beyond came through the gap")
+        }
+    }
+
+    private val rules = Rules.BASE.withFighting()
+
+    /** One calm man, and the soldier behind two walls in the corner. */
+    private fun alone(at: Vec2, vararg cover: Pair<CoverKind, Shape>): World {
+        val world = World(7, Size(120.0, 120.0), Soldier(0, Vec2(119.0, 119.0), Player.HP), nextId = 1)
+        world.addFoe(FoeKind.PEHREDAR, at)
+        for (shape in listOf(Shape.Box(116.0, 116.0, 4.0, 0.4), Shape.Box(116.0, 116.0, 0.4, 4.0))) world.addCover(CoverKind.BRICK_WALL, shape)
+        for ((kind, shape) in cover) world.addCover(kind, shape)
+        rules.step(world, Input(holdFire = true))
+        return world
+    }
+
+    private fun World.sound(at: Vec2, radius: Double) = rules.with(Stage.NOISE) { it.events += Event.Noise(0, at, radius) }.step(this, Input(holdFire = true))
+
+    @Test
+    fun `Search · a rough place that lies in a piece of cover still brings him near`() {
+        val middle = Vec2(30.0, 34.0)
+        for (level in listOf(Notice.SUSPICIOUS, Notice.ALERT)) for (box in listOf(Shape.Box(29.5, 33.5, 1.0, 1.0), Shape.Box(27.0, 31.0, 6.0, 6.0))) {
+            val world = alone(Vec2(30.0, 10.0), CoverKind.CRATE to box)
+            val man = world.foes[0]
+            Senses.of(world)[man].heard = Heard(middle, world.tick, if (level == Notice.ALERT) 60.0 else 30.0, blur = 5.6)
+            raise(world, man, level, middle)
+            var nearest = 99.0
+            repeat(800) {
+                rules.step(world, Input(holdFire = true))
+                nearest = min(nearest, distance(man.pos, middle))
+            }
+            assertTrue(nearest <= 5.6 + 1e-9, "$level, ${box.w} m wide: he stays $nearest m away")
+        }
+    }
+
+    @Test
+    fun `Search · a noise behind a wall brings him round it, also when a crate stands in the middle of the rough place`() {
+        for (crate in listOf(false, true)) for (radius in listOf(30.0, 60.0)) {
+            val wall = CoverKind.BRICK_WALL to Shape.Box(20.0, 28.0, 20.0, 0.4)
+            val world = if (crate) alone(Vec2(30.0, 12.0), wall, CoverKind.CRATE to Shape.Box(32.5, 32.5, 1.0, 1.0)) else alone(Vec2(30.0, 12.0), wall)
+            world.sound(Vec2(31.0, 35.0), radius)
+            val man = world.foes[0]
+            var nearest = 99.0
+            repeat(900) {
+                rules.step(world, Input(holdFire = true))
+                if (man.pos.y > 28.4) nearest = min(nearest, distance(man.pos, Vec2(33.0, 33.0)))
+            }
+            assertTrue(nearest <= 5.0, "Crate $crate, $radius m: behind the wall he is never nearer than $nearest m")
+        }
+    }
+
+    @Test
+    fun `Search · a kick inside a room brings him to its door and not to the wall outside`() {
+        // The middle of the rough place, (45, 45), lies close behind the walls in the north and the west.
+        for (start in listOf(Vec2(45.0, 30.0), Vec2(30.0, 45.0), Vec2(70.0, 48.0))) for (at in listOf(Vec2(43.5, 44.0), Vec2(45.0, 45.0), Vec2(47.0, 47.0))) {
+            // From 43 to 53 m each way, with a door of 2 m in the south.
+            val world = alone(
+                start, *listOf(
+                    Shape.Box(42.6, 42.6, 10.8, 0.4), Shape.Box(42.6, 43.0, 0.4, 10.0), Shape.Box(53.0, 43.0, 0.4, 10.0),
+                    Shape.Box(42.6, 53.0, 4.4, 0.4), Shape.Box(49.0, 53.0, 4.4, 0.4),
+                ).map { CoverKind.BRICK_WALL to it }.toTypedArray(),
+            )
+            world.sound(at, 30.0)
+            val man = world.foes[0]
+            var looks = false
+            repeat(1500) {
+                rules.step(world, Input(holdFire = true))
+                // From the doorway he sees the middle of the room.
+                looks = looks || distance(man.pos, Vec2(45.0, 45.0)) < 4.3 && world.cover.none { crossing(man.pos, Vec2(45.0, 45.0), it.shape) != null }
+            }
+            assertTrue(looks, "From $start to $at: he never looked in")
         }
     }
 }

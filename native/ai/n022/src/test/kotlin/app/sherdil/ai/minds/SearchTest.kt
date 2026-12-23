@@ -22,6 +22,7 @@ import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.round
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -444,5 +445,29 @@ class SearchTest {
     @Test
     fun `Search · two crates two metres apart are two places`() {
         assertEquals(3, searchPoints(ground(crate(29.0, 34.0), crate(31.4, 34.0)), last, searcher).size)
+    }
+
+    @Test
+    fun `Search · a place inside a crate becomes the free ground on his side of it`() {
+        val inside = Vec2(30.0, 30.0)
+        // He heard it on alert already, or he lost the soldier there, who may have climbed onto it.
+        for (state in listOf(State.Alert(Vec2(30.0, 20.0)), State.Lost(inside))) {
+            val world = field(Vec2(30.0, 45.0))
+            world.addCover(CoverKind.CRATE, Shape.Box(29.0, 29.0, 2.0, 2.0))
+            world.play()
+            world.mind().enter(state)
+            if (state is State.Alert) world.sense().hear(world, inside)
+            world.play(182)
+            val place = (world.mind().state as State.Alert).lastKnown
+            assertEquals(Vec2(30.0, 31.5), Vec2(round(place.x * 100) / 100, round(place.y * 100) / 100), "$state")
+        }
+        // In a piece too large to look beyond he keeps the place, and then he looks from where the wall stops him.
+        val world = field(Vec2(30.0, 5.0))
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(15.0, 20.0, 30.0, 30.0))
+        world.play()
+        world.mind().enter(State.Alert(Vec2(30.0, 10.0)))
+        world.sense().hear(world, Vec2(30.0, 35.0))
+        world.play()
+        assertEquals(Vec2(30.0, 35.0), (world.mind().state as State.Alert).lastKnown)
     }
 }
