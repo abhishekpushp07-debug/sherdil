@@ -9,6 +9,7 @@ material {
     parameters : [
         { type : float, name : evening },
         { type : float2, name : boots },
+        { type : float2, name : deckBoots },
         { type : sampler2d, name : grain },
         { type : sampler2d, name : patrolShade },
         { type : sampler2d, name : bough },
@@ -31,13 +32,16 @@ fragment {
 
     // Shared receiving plane for the flat yard. It is used on raised decking
     // and inset flags, which otherwise hide the animated shadow on the terrain.
-    float yardShadow(highp vec2 at) {
-        highp vec2 foot = at - materialParams.boots;
+    float planeShadow(highp vec2 foot) {
         highp vec2 projected = vec2(dot(foot, vec2(.419454,.095330)),
             dot(foot, vec2(-.221621,.975133)));
         highp vec2 st = (vec2(46.0,56.0) + 32.0 * projected) / vec2(128.0,112.0);
         float shadow = textureLod(materialParams_patrolShade,st,0.0).r;
         return (.65 + .35*smoothstep(.0,.22,dot(foot,foot))) * (1.0 - .48*shadow);
+    }
+
+    float yardShadow(highp vec2 at) {
+        return planeShadow(at - materialParams.boots);
     }
 
     // In plan view the near wall opens gradually, just behind the shoulders.
@@ -417,6 +421,22 @@ fragment {
                 float casting = building && getUV0().x > .75 ? .19 : 1.0;
                 col += lamp * casting * vec3(0.50,0.26,0.06);
                 if (pos.z > 88.0 && pos.z < 101.0 && pos.x > 48.0 && pos.x < 89.0) {
+                    // The roof slab and its folded seams receive the player's
+                    // silhouette only after landing. No projection into the room.
+                    if (building && abs(pos.y - 7.009) < .012 &&
+                            max(abs(pos.x - 84.0),abs(pos.z - 96.0)) <= 3.0) {
+                        highp vec2 fire = pos.xz - vec2(84.0,95.0);
+                        highp vec2 panShadow = fire - vec2(.48,.11);
+                        float shade = 1.0 - smoothstep(.06,.25,dot(fire,fire));
+                        // The angled projection of the iron bowl fades towards the rim.
+                        panShadow.y -= .227 * panShadow.x;
+                        panShadow.x *= .52;
+                        shade = max(shade,.62 * (1.0 - smoothstep(.045,.17,dot(panShadow,panShadow))));
+                        col *= 1.0 - .56 * shade;
+                        if (materialParams.deckBoots.x > 0.0) {
+                            col *= planeShadow(pos.xz - materialParams.deckBoots);
+                        }
+                    }
                     // The hood of each lintel light limits its throw to the jamb and snow below.
                     highp vec2 delta = pos.xz - (pos.x < 68.0 ? vec2(54.3,91.8) : vec2(81.95,92.8));
                     float pool = 1.0 - smoothstep(.03, 3.7, dot(delta,delta));

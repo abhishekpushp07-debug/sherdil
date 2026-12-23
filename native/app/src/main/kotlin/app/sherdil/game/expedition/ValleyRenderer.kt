@@ -58,6 +58,7 @@ internal class ValleyRenderer(data: ValleyData) {
             landscape = instance
             instance.setParameter("evening", if (data.mission != null) 1f else 0f)
             instance.setParameter("boots", -500f, -500f)
+            instance.setParameter("deckBoots", -500f, -500f)
             bindTextures(data.maps, textures, instance)
             data.meshes.forEach { addMesh(it, scene, instance) }
             if (data.mission != null) {
@@ -280,6 +281,8 @@ internal class ValleyRenderer(data: ValleyData) {
         val feet = world.soldier.pos
         if (world.soldier.raised == 0.0) landscape.setParameter("boots", feet.x.toFloat(), feet.y.toFloat())
         else landscape.setParameter("boots", -500f, -500f)
+        if (world.soldier.raised == 3.0) landscape.setParameter("deckBoots", feet.x.toFloat(), feet.y.toFloat())
+        else landscape.setParameter("deckBoots", -500f, -500f)
         for (piece in pieces) {
             val shown = if (piece.id >= 10_000L) world.items.any { it.id == piece.id - 10_000L }
                 else chase.showPiece(piece.id, world)

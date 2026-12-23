@@ -56,6 +56,28 @@ class PatrolShadowTest {
         assertTrue(shade.draw(world,pose).all { it == 0.toByte() })
     }
 
+    @Test fun roofReceivesAShadowRelativeToTheDeckAndNotTheCourtyardBelow() {
+        val world = NightSession().world
+        val man = world.soldier
+        man.pos = Vec2(84.0, 96.0)
+        val shade = PatrolShadow()
+        fun sample(height: Double): ByteArray {
+            man.raised = height
+            val pose = PatrolPose(man.id, true)
+            pose.observe(world)
+            return shade.draw(world, pose).copyOf()
+        }
+        val ground = sample(0.0)
+        assertTrue(sample(2.95).all { it == 0.toByte() })
+        val roof = sample(3.0)
+        assertTrue(roof.count { it != 0.toByte() } in 440..2000)
+        // Translating the complete pose up three metres must keep the same footprint.
+        val delta = ground.indices.sumOf { i ->
+            kotlin.math.abs((ground[i].toInt() and 255) - (roof[i].toInt() and 255))
+        }
+        assertTrue("Shadow shifted by $delta mask levels", delta < 100)
+    }
+
     @Test fun motionChangesTheSilhouetteInPlaceAtEitherDisplayRate() {
         fun run(hz: Long): List<ByteArray> {
             val night = NightSession()

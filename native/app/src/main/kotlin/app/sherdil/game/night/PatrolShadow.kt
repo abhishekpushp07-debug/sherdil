@@ -73,11 +73,12 @@ internal class PatrolShadow {
     fun draw(world: World, pose: PatrolPose): ByteArray {
         pixels.fill(0)
         val man = world.soldier
-        if (man.raised != 0.0) return pixels
+        // No horizontal shadow receiver between the courtyard and the roof.
+        if (man.raised != 0.0 && man.raised != 3.0) return pixels
         val p = pose.matrices(world)
         val x = man.pos.x
         val z = man.pos.y
-        val y = snowHeight(z)
+        val y = snowHeight(z) + man.raised
         for (point in points) point.project(p, x, y, z)
         for (part in body) stroke(part.a, part.b, part.radius)
         man.gun?.let {

@@ -214,7 +214,7 @@ class BunkerEntryTest {
             val t = ((frame - start).toDouble() / (end - start)).coerceIn(0.0, 1.0)
             return t * t * (3 - 2 * t)
         }
-        val heading = if (climbing) 294 - 18 * sweep(0, 66) + 48 * sweep(73, 118)
+        val heading = if (climbing) 294 - 18 * sweep(0, 66) + 28 * sweep(73, 118)
         else 350 + 10 * sweep(0, 130) + 175 * sweep(150, 248) -
             48 * sweep(255, 310) + 51 * sweep(310, 371) - 23 * sweep(371, 420)
         val x = camera.eyeX
@@ -249,7 +249,12 @@ class BunkerEntryTest {
         }
         out.writeInt(keys.size)
         keys.forEach(out::writeLong)
-        out.write(shade.draw(world, patrol.pose(man.id)))
+        val shadow = shade.draw(world, patrol.pose(man.id))
+        if (climbing) {
+            val ink = shadow.any { it != 0.toByte() }
+            assertEquals("Shadow receiver at frame $frame", man.raised == 0.0 || floor == Floor.ROOF, ink)
+        }
+        out.write(shadow)
         fun actor(id: Long, gun: String) {
             out.writeUTF(gun)
             val bones = patrol.pose(id).matrices(world)

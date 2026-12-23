@@ -178,8 +178,9 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             for program in (ground, actors):
                 program["eye"].value = eye
                 program["m"].write(np.ascontiguousarray(matrix.T, dtype="f4").tobytes())
-            # ValleyRenderer disables the flat shadow and wall aperture above grade.
+            # The yard and the signal deck have separate receiving planes.
             ground["boots"].value = (x, z) if rise == 0.0 else (-500., -500.)
+            ground["deckBoots"].value = (x, z) if rise == 3.0 else (-500., -500.)
             planes = np.concatenate([matrix[3] + matrix[:3], matrix[3] - matrix[:3]])
             target.clear(1, 0, 1, 1, depth=1)
             deferred = []
