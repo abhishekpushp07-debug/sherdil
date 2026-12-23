@@ -64,10 +64,14 @@ private const val RIGHT_BEHIND = 0.20
 private const val HIND_HEEL = -0.55
 
 /** He bends his elbows this much more for each step down, in radians, so that his hands stay clear of the wall. */
-private const val HANDS_IN = 0.45
+internal const val HANDS_IN = 0.45
+
+/** How he sets that boot, seen from a place where he looks north. */
+internal fun tucked(side: Side) =
+    if (side == Side.LEFT) Foot(Vec2(-WIDE, -LEFT_AHEAD), -0.10, 0.0, 0.0) else Foot(Vec2(WIDE, RIGHT_BEHIND), 0.30, 0.0, 0.0, HIND_HEEL)
 
 /** So much further his back bends once he is down, in radians. It takes the end of the drop and brings the helmet below the edge. */
-private const val GIVES = 0.20
+internal const val GIVES = 0.20
 private const val GIVE_SPEED = 2.6
 
 /** How far he leans out round the edge of high cover, in radians. */
@@ -192,7 +196,7 @@ internal class Behind : Floor() {
         leanY = Spring(lean.y, 14.0)
         height = Spring(0.0, 14.0)
         sway = Spring(plan.sway, 16.0)
-        give = Spring(0.0, 14.0)
+        give = Spring(plan.stoop, 14.0)
         along = Spring(0.0, 20.0)
         bob = Spring(0.0, 14.0)
         chest = Spring(plan.chest, 16.0)
