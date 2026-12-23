@@ -35,7 +35,7 @@ class FingerprintTest {
             flanks[4] = Flank(Avoid(here, 0.0), here)
             lastPush = 6
             pushes[6] = Spot(1, here, here)
-            hurt[8] = Hurt(here, since = 5)
+            hurt[8] = Hurt(here, quiet = 5)
         }
     }
 
@@ -59,9 +59,9 @@ class FingerprintTest {
         "where he will peek" to { pushes[6] = Spot(1, here, there) },
         "who closes in" to { pushes[7] = checkNotNull(pushes.remove(6)) },
         "last throw" to { lastTry = 6 },
-        "where he falls back to" to { hurt[8] = Hurt(there, since = 5) },
-        "he is down" to { hurt[8] = Hurt(null, since = 5) },
-        "since when it is quiet" to { hurt[8] = Hurt(here, since = 6) },
+        "where he falls back to" to { hurt[8] = Hurt(there, quiet = 5) },
+        "he is down" to { hurt[8] = Hurt(null, quiet = 5) },
+        "how long it is quiet" to { hurt[8] = Hurt(here, quiet = 6) },
         "who is hurt" to { hurt[9] = checkNotNull(hurt.remove(8)) },
         "who winds up" to { windUp = windUp?.copy(by = 3) },
         "what he throws at" to { windUp = windUp?.copy(target = there) },
@@ -137,7 +137,7 @@ class FingerprintTest {
         it.lastPush = 6
         it.pushes += mapOf(6L to Spot(1, here, there), 7L to Spot(2, there, here))
         it.lastTry = 5
-        it.hurt += mapOf(8L to Hurt(here, since = 5), 9L to Hurt(null, since = 5))
+        it.hurt += mapOf(8L to Hurt(here, quiet = 5), 9L to Hurt(null, quiet = 5))
         it.windUp = WindUp(by = 2, here)
         it.used += mapOf(2L to 1, 3L to 2)
         it.flanks += mapOf(4L to Flank(Avoid(here, 0.5), there, ticks = 8, yelled = true), 5L to Flank(Avoid(there, 1.5), null))

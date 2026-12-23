@@ -1,7 +1,5 @@
 package app.sherdil.ai.n026
 
-import app.sherdil.ai.fight.findPath
-import app.sherdil.ai.fight.gridOf
 import app.sherdil.rules.Civilian
 import app.sherdil.rules.DT
 import app.sherdil.rules.Event
@@ -58,11 +56,9 @@ internal fun Morale.walkFreed(world: World) {
 
 /** He keeps the way he finds until something stops him. Each time there is none he waits twice as long. */
 private fun search(world: World, person: Civilian, errand: Errand): Errand {
-    val way = findPath(gridOf(world), person.pos, footing(world, errand.shelter))?.points?.drop(1).orEmpty()
-    return errand.copy(
-        corners = way, nextTry = world.tick + errand.wait,
-        wait = if (way.isEmpty()) min(2 * errand.wait, LONGEST_WAIT) else TICKS_PER_SECOND.toLong(),
-    )
+    val way = wayTo(world, errand.shelter, from = person.pos)?.drop(1).orEmpty()
+    return if (way.isEmpty()) errand.copy(nextTry = world.tick + errand.wait, wait = min(2 * errand.wait, LONGEST_WAIT))
+    else Errand(errand.shelter, way, nextTry = world.tick + TICKS_PER_SECOND)
 }
 
 /** One tick of his way. Whoever gets less than half as far as he should is held up, and looks for another way. */
