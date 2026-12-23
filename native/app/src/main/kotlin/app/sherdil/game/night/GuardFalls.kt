@@ -282,13 +282,26 @@ internal class GuardFalls {
     private val recent = ArrayList<FallenGuard>(4)
     val bodies: List<FallenGuard> get() = recent
     private var last: FallStyle? = null
-    private val contacts = ArrayList<GuardImpact>()
+    // The draw pool can only consume the latest LIMIT impacts in one tick.
+    private val contacts = arrayOfNulls<GuardImpact>(ShotMesh.LIMIT)
+    private var strikes = 0
     private var observed = -1L
-    fun point(hit: Event.Hit) = contacts.firstOrNull { it.hit === hit }?.point
+    fun point(hit: Event.Hit): Vec3? {
+        for (i in 0 until minOf(strikes, contacts.size)) {
+            val contact = contacts[i] ?: continue
+            if (contact.hit === hit) return contact.point
+        }
+        return null
+    }
+
+    private fun resetContacts() {
+        contacts.fill(null, 0, minOf(strikes, contacts.size))
+        strikes = 0
+    }
 
     fun clear() {
         recent.clear()
-        contacts.clear()
+        resetContacts()
         last = null
         observed = -1L
     }
@@ -296,7 +309,7 @@ internal class GuardFalls {
     fun observe(world: World, actors: MutableMap<Long, PatrolPose>) {
         if (observed == world.tick) return
         observed = world.tick
-        contacts.clear()
+        resetContacts()
         for (i in recent.lastIndex downTo 0) {
             val dead = recent[i]
             val current = world.foe(dead.foe.id)
@@ -317,7 +330,7 @@ internal class GuardFalls {
             val rig = actors.getOrPut(foe.id) { PatrolPose(foe.id, false).also { it.observe(world) } }
             val source = rig.lastGuard(world)
             val impact = GuardImpact(event, world.tick, source, foe.velocity)
-            contacts += impact
+            contacts[strikes++ % contacts.size] = impact
             if (!killed) {
                 rig.flinch(impact)
                 continue
