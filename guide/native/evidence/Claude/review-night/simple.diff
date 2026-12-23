@@ -1,0 +1,212 @@
+diff --git a/native/checkpoint-adapter/build.gradle.kts b/native/checkpoint-adapter/build.gradle.kts
+index 9a5fa1524..be7ff260b 100644
+--- a/native/checkpoint-adapter/build.gradle.kts
++++ b/native/checkpoint-adapter/build.gradle.kts
+@@ -13,6 +13,7 @@ dependencies {
+     testImplementation(kotlin("test"))
+     testImplementation(testFixtures("app.sherdil:save:0.1.0"))
+     testImplementation("app.sherdil.firstnight:n039:0.1.0")
++    testImplementation("app.sherdil.firstnight:n044:0.1.0")
+ }
+ 
+ kotlin {
+diff --git a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Attempt.kt b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Attempt.kt
+index 014ec49c4..af36dd7e0 100644
+--- a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Attempt.kt
++++ b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Attempt.kt
+@@ -11,9 +11,10 @@ import app.sherdil.rules.World
+ class Attempt(
+     mission: Mission, rules: Rules, seed: Long, options: Options = Options(), hut: String = Word.HUT.hinglish,
+     val slot: SaveSlot = SaveSlot.CAMPAIGN,
++    saved: World? = null,
+ ) {
+     private val rules = rules.withNight(hut)
+-    var world = mission.start(seed, options)
++    var world = saved ?: mission.start(seed, options)
+         private set
+ 
+     /** Counts the retries. A retry turns the tick back, so an event is known by run, tick and place in the tick. */
+diff --git a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Words.kt b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Words.kt
+index 3ed23643a..5b75f3387 100644
+--- a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Words.kt
++++ b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Words.kt
+@@ -3,6 +3,7 @@ package app.sherdil.firstnight
+ import app.sherdil.firstnight.loss.LossCause
+ import app.sherdil.firstnight.loss.LossReport
+ import app.sherdil.rules.Cause
++import app.sherdil.save.Language
+ 
+ /** What this night says to the player. The keys are those of the shared string table, and a step's key is its id. */
+ enum class Word(val key: String, val hinglish: String, val hindi: String, val english: String) {
+@@ -31,7 +32,13 @@ enum class Word(val key: String, val hinglish: String, val hindi: String, val en
+     HEALTH_KEPT("result.health_kept", "Jaan 40 se neeche nahi gayi", "जान 40 से नीचे नहीं गई", "Health never below 40"),
+     CACHE_FOUND("result.cache_found", "Tanki ke neeche chhupi peti mili", "टंकी के नीचे छिपी पेटी मिली", "Found the crate under the tank"),
+     COVER_KILLS("result.cover_kills", "Aad se 5 dher", "आड़ से 5 ढेर", "5 kills from cover"),
+-    HOME("result.home", "Chowki", "चौकी", "Home"),
++    HOME("result.home", "Chowki", "चौकी", "Home");
++
++    fun text(language: Language) = when (language) {
++        Language.HINGLISH -> hinglish
++        Language.HINDI -> hindi
++        Language.ENGLISH -> english
++    }
+ }
+ 
+ /** Null for a step of a later operation. */
+diff --git a/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/FirstNight.kt b/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/FirstNight.kt
+index ede758e0c..a8573b868 100644
+--- a/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/FirstNight.kt
++++ b/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/FirstNight.kt
+@@ -3,12 +3,14 @@ package app.sherdil.firstnight
+ import app.sherdil.ai.fight.FightingCodec
+ import app.sherdil.ai.minds.MindsCodec
+ import app.sherdil.ai.n026.MoraleCodec
++import app.sherdil.ai.n027.DirectorCodec
+ import app.sherdil.ai.pressure.PressureCodec
+ import app.sherdil.ai.senses.SensesCodec
+ import app.sherdil.ai.squads.SquadsCodec
+ import app.sherdil.firstnight.loss.LossCodec
+ import app.sherdil.rules.Options
+ import app.sherdil.rules.Rules
++import app.sherdil.save.Language
+ import app.sherdil.save.PartCodec
+ 
+ /** The whole first night in one place, so the app, the tools and the tests all play the same one. */
+@@ -26,8 +28,8 @@ object FirstNight {
+ 
+     /** For every part of the night that can be saved today. */
+     val codecs: List<PartCodec<*>> =
+-        listOf(SensesCodec, MindsCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec, LossCodec)
++        listOf(SensesCodec, MindsCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec, DirectorCodec, LossCodec)
+ 
+-    fun attempt(seed: Long, options: Options = Options(), slot: SaveSlot = SaveSlot.CAMPAIGN) =
+-        Attempt(mission, rules, seed, options, slot = slot)
++    fun attempt(seed: Long, options: Options = Options(), slot: SaveSlot = SaveSlot.CAMPAIGN, language: Language = Language.HINGLISH) =
++        Attempt(mission, rules, seed, options, Word.HUT.text(language), slot)
+ }
+diff --git a/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/loss/LossText.kt b/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/loss/LossText.kt
+index b3ff7a044..46f2755e7 100644
+--- a/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/loss/LossText.kt
++++ b/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/loss/LossText.kt
+@@ -2,10 +2,9 @@ package app.sherdil.firstnight.loss
+ 
+ import app.sherdil.rules.Cause
+ import app.sherdil.rules.FoeKind
++import app.sherdil.save.Language
+ import kotlin.math.roundToInt
+ 
+-enum class Language { HINGLISH, HINDI, ENGLISH }
+-
+ /** The words of the loss screen. The advice is one line that names the cause and what to do, or null when only the facts are known. */
+ data class LossText(val title: String, val facts: List<String>, val advice: String?)
+ 
+diff --git a/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/loss/Reward.kt b/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/loss/Reward.kt
+index 01f1b4297..701c282c4 100644
+--- a/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/loss/Reward.kt
++++ b/native/firstnight/n044/src/main/kotlin/app/sherdil/firstnight/loss/Reward.kt
+@@ -15,3 +15,9 @@ fun Profile.afterNight(attempt: Attempt, number: Long): Profile {
+     val nothing = attempt.slot == SaveSlot.PRACTICE || attempt.world.status != Status.WON || claimed.any { it.result == won }
+     return if (nothing) this else copy(claimed = claimed + Claim(number, won))
+ }
++
++/** What to give to ProfileStore.claim after this night, or null when it pays nothing. claimed is that of the stored profile. */
++fun Attempt.claim(number: Long, claimed: Set<Claim>): Claim? {
++    val won = Claim(number, "${checkNotNull(world.scenarioId)}_won")
++    return won.takeIf { slot != SaveSlot.PRACTICE && world.status == Status.WON && claimed.none { it.result == won.result } }
++}
+diff --git a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/FirstNightTest.kt b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/FirstNightTest.kt
+index 081b70c87..934d7487b 100644
+--- a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/FirstNightTest.kt
++++ b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/FirstNightTest.kt
+@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
+ 
+ class FirstNightTest {
+     /** Parts of the night that nobody can save yet. The list only ever gets shorter: Night, and the memory of the director. */
+-    private val unsaved = setOf("n039", "n027")
++    private val unsaved = setOf("n039")
+ 
+     private fun Attempt.playing() = world.status == Status.PLAYING && world.tick < 120 * TICKS_PER_SECOND
+ 
+diff --git a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossAdverseTest.kt b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossAdverseTest.kt
+index b02eb21bc..0167bf5cd 100644
+--- a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossAdverseTest.kt
++++ b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossAdverseTest.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.firstnight.loss
+ 
++import app.sherdil.save.Language
+ import app.sherdil.rules.Action
+ import app.sherdil.rules.COVER_REACH
+ import app.sherdil.rules.Cause
+diff --git a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossEndBreakerTest.kt b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossEndBreakerTest.kt
+index e12338f35..5741cd4bb 100644
+--- a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossEndBreakerTest.kt
++++ b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossEndBreakerTest.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.firstnight.loss
+ 
++import app.sherdil.save.Language
+ import app.sherdil.rules.*
+ import kotlin.math.PI
+ import kotlin.math.atan2
+diff --git a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossPicture.kt b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossPicture.kt
+index 2a4ab95f3..9725cb640 100644
+--- a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossPicture.kt
++++ b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossPicture.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.firstnight.loss
+ 
++import app.sherdil.save.Language
+ import java.awt.BasicStroke
+ import java.awt.Color
+ import java.awt.Font
+diff --git a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossRetryTest.kt b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossRetryTest.kt
+index d7b6037bc..af6dfca5d 100644
+--- a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossRetryTest.kt
++++ b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossRetryTest.kt
+@@ -32,7 +32,7 @@ import app.sherdil.rules.World
+ import app.sherdil.rules.applyHit
+ import app.sherdil.rules.fingerprint
+ import app.sherdil.save.Claim
+-import app.sherdil.save.Language as SavedLanguage
++import app.sherdil.save.Language
+ import app.sherdil.save.Profile
+ import kotlin.test.Test
+ import kotlin.test.assertEquals
+@@ -408,12 +408,12 @@ class LossRetryTest {
+     fun `Loss retry · three defeats and a win pay once, and the defeats pay nothing`() {
+         for (difficulty in listOf(Difficulty.JAWAN, Difficulty.SHERDIL)) {
+             val attempt = night(difficulty)
+-            var profile = Profile(SavedLanguage.HINDI)
++            var profile = Profile(Language.HINDI)
+             for (step in listOf("reach", "plant", "defend")) {
+                 attempt.playTo(step)
+                 attempt.fall()
+                 repeat(2) { profile = profile.afterNight(attempt, number = 5) }
+-                assertEquals(Profile(SavedLanguage.HINDI), profile)
++                assertEquals(Profile(Language.HINDI), profile)
+                 attempt.retry()
+             }
+             assertEquals(profile, profile.afterNight(attempt, number = 5), "Nothing is paid while he still plays")
+diff --git a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossTest.kt b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossTest.kt
+index ecbf678f9..23cdc2add 100644
+--- a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossTest.kt
++++ b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossTest.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.firstnight.loss
+ 
++import app.sherdil.save.Language
+ import app.sherdil.firstnight.Attempt
+ import app.sherdil.firstnight.chowki7
+ import app.sherdil.rules.Action
+diff --git a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossTextTest.kt b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossTextTest.kt
+index 9baf3ce83..81227acea 100644
+--- a/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossTextTest.kt
++++ b/native/firstnight/n044/src/test/kotlin/app/sherdil/firstnight/loss/LossTextTest.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.firstnight.loss
+ 
++import app.sherdil.save.Language
+ import app.sherdil.rules.Cause
+ import app.sherdil.rules.FoeKind
+ import app.sherdil.rules.Vec2

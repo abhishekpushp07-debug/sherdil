@@ -1,0 +1,121 @@
+package app.sherdil.firstnight
+
+import app.sherdil.ai.n027.DirectorCodec
+import app.sherdil.firstnight.loss.*
+import app.sherdil.firstnight.loss.Player
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import kotlin.test.Test
+
+/** Keeps the real part in memory, to see what the rest of a save does. */
+private object NightStash : PartCodec<Night> {
+    val kept = ArrayList<Night>()
+    override val name = Night.NAME
+    override val version = 1
+    override fun write(part: Night, to: SaveWriter) { kept += part.copy(); to.int(kept.size - 1) }
+    override fun read(from: SaveReader, version: Int) = kept[from.int()].copy()
+}
+
+class ProbeTest {
+    private fun play(night: Attempt, player: Player, ticks: Int, each: (World) -> Unit) {
+        repeat(ticks) {
+            if (night.world.status == Status.WON) return
+            if (night.world.status == Status.LOST) night.retry()
+            night.step(player.work(night.world))
+            each(night.world)
+        }
+    }
+
+    @Test
+    fun parts() {
+        val first = sortedMapOf<String, String>()
+        for (seed in 1L..6L) for (level in Difficulty.entries) {
+            val night = FirstNight.attempt(seed, Options(level))
+            var steps = 0
+            play(night, Player(), 9000) { w ->
+                for (name in w.parts.keys) first.putIfAbsent(name, "seed $seed $level tick ${w.tick}")
+                steps = maxOf(steps, FirstNight.mission.steps.indexOf(Night.of(w).step).let { if (it < 0) 5 else it })
+            }
+            println("PROBE seed $seed $level run ${night.run} tick ${night.world.tick} furthest step $steps parts ${night.world.parts.keys}")
+        }
+        println("PROBE first $first")
+        println("PROBE codecs ${FirstNight.codecs.map { it.name }}")
+    }
+
+    @Test
+    fun capture() {
+        val place = { _: String -> Place(FirstNight.mission.scenario) }
+        val today = Records(FirstNight.REVISION, place, FirstNight.codecs)
+        val withDirector = Records(FirstNight.REVISION, place, FirstNight.codecs)
+        val all = Records(FirstNight.REVISION, place, FirstNight.codecs + NightStash)
+        val why = sortedMapOf<String, Int>()
+        for (seed in 1L..4L) {
+            val night = FirstNight.attempt(seed)
+            play(night, Player(), 9000) { w ->
+                for ((what, records) in listOf("today" to today, "director" to withDirector, "all" to all)) {
+                    if (what != "all" && w.tick % 100 != 0L) continue
+                    val c = records.capture(w, 1, 1)
+                    val text = "$what " + if (c is Captured.Refused) c.reason else "ok"
+                    why.merge(text, 1, Int::plus)
+                    if (what == "all" && c is Capture && w.tick % 300 == 0L) {
+                        val r = records.read(records.write(c))
+                        val same = r is Reading.Opened && r.world.fingerprint() == w.fingerprint()
+                        why.merge("open same $same ${if (r is Reading.Opened) "" else r}", 1, Int::plus)
+                    }
+                }
+            }
+        }
+        why.forEach { println("PROBE $it") }
+    }
+
+    @Test
+    fun hutName() {
+        for (l in Language.entries) {
+        val night = FirstNight.attempt(7, language = l)
+        night.step(Input(holdFire = true))
+        for ((name, value) in listOf("arrived" to 0L, "pressure" to 0L, "hutLoss" to 100000000))
+            Night::class.java.getDeclaredField(name).apply { isAccessible = true }.set(Night.of(night.world), value)
+        repeat(3) { night.step(Input(holdFire = true)) }
+        println("PROBE hut ${night.world.status}")
+        val report = night.world.lossReport(0.0)
+        println("PROBE $l ${report?.text(l)}") }
+    }
+
+    @Test
+    fun missionChange() {
+        val a = FirstNight.mission
+        val b = a.copy(steps = a.steps.map { if (it is Step.Defend) it.copy(seconds = 20) else it })
+        println("PROBE same scenario ${a.scenario == b.scenario} different mission ${a != b}")
+        println("PROBE home ${MISSIONS.first() == FirstNight.mission} door ${FirstNight.mission.scenario.cover.any { it.id == ARMOURY_DOOR }}")
+    }
+
+    @Test
+    fun goOn() {
+        val records = Records(1, { Place(FirstNight.mission.scenario) }, FirstNight.codecs + NightStash)
+        val night = FirstNight.attempt(7)
+        val player = Player()
+        while (Night.of(night.world).step?.id == "chowki7_reach") night.step(player.work(night.world))
+        val opened = records.read(records.write(records.capture(night.world, 1, 1) as Capture)) as Reading.Opened
+        val again = Attempt(FirstNight.mission, FirstNight.rules, 7, saved = opened.world)
+        val point = night.world.fingerprint()
+        val two = listOf(night, again).map { it to Player() }
+        var same = true
+        repeat(30) { for ((n, p) in two) n.step(p.work(n.world)); same = same && night.world.fingerprint() == again.world.fingerprint() }
+        for ((n, _) in two) { n.world.soldier.hp = 0.0; n.step(Input()); print("PROBE ${n.world.status} "); n.retry(); println("back at the step: ${n.world.fingerprint() == point}") }
+        println("PROBE plays on the same $same")
+    }
+
+    @Test
+    fun radioOnSherdil() {
+        val night = FirstNight.attempt(7, Options(Difficulty.SHERDIL))
+        val radio = RadioMessage(night)
+        fun hold() = Night::class.java.getDeclaredField("radioHeld").apply { isAccessible = true }.set(Night.of(night.world), true)
+        for (round in 1..2) {
+            hold()
+            var said = 0
+            repeat(400) { night.step(Input(holdFire = true)); if (radio.step(night) != null) said++ }
+            println("PROBE round $round tick ${night.world.tick} phrases said $said")
+            night.world.status = Status.LOST; night.retry()
+        }
+    }
+}

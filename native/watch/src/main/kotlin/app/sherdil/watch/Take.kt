@@ -4,9 +4,7 @@ import app.sherdil.ai.minds.scenarios.camp
 import app.sherdil.ai.n026.tools.breakingScene
 import app.sherdil.ai.n026.tools.steadyPlayer
 import app.sherdil.ai.n027.withDirector
-import app.sherdil.firstnight.Attempt
-import app.sherdil.firstnight.NIGHT_RULES
-import app.sherdil.firstnight.chowki7
+import app.sherdil.firstnight.FirstNight
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Foe
@@ -37,7 +35,7 @@ private fun fight(name: String, seed: Long, world: World, side: Double, pilot: P
     Rules.BASE.withDirector().let { rules -> Take(name, seed, world, side) { rules.step(world, pilot(world)) } }
 
 private fun night(name: String, seed: Long, waits: Boolean): Take {
-    val attempt = Attempt(chowki7(), NIGHT_RULES, seed, Options(Difficulty.JAWAN))
+    val attempt = FirstNight.attempt(seed, Options(Difficulty.JAWAN))
     val controls = nightPlayer(attempt, seed, waits).iterator()
     return Take(name, seed, attempt.world, 80.0) { attempt.step(if (controls.hasNext()) controls.next() else Input()) }
 }

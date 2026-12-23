@@ -61,6 +61,9 @@ class ContentTest {
             "the id of the fire" to { change<Step.Mark> { it.copy(fire = it.fire + 50) } },
             "the place of the fire" to { change<Step.Mark> { it.copy(at = it.at + aside) } },
             "the hidden thing" to { copy(cache = null) },
+            "the place of the hidden thing" to {
+                copy(scenario = scenario.copy(items = scenario.items.map { if (it.id == cache) it.copy(pos = it.pos + aside) else it }))
+            },
         )
         for ((name, change) in changes) assertNotEquals(chowki7().content, chowki7().change().content, name)
     }

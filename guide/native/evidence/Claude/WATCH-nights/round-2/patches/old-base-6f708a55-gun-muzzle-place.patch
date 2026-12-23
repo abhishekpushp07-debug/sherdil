@@ -1,0 +1,246 @@
+diff --git a/native/ai/n021/src/main/kotlin/app/sherdil/ai/senses/Hearing.kt b/native/ai/n021/src/main/kotlin/app/sherdil/ai/senses/Hearing.kt
+index da5781030..7a3be3c71 100644
+--- a/native/ai/n021/src/main/kotlin/app/sherdil/ai/senses/Hearing.kt
++++ b/native/ai/n021/src/main/kotlin/app/sherdil/ai/senses/Hearing.kt
+@@ -17,7 +17,7 @@ import kotlin.math.sqrt
+  * Something that can be heard. It carries the place of the noise, never the place of the man who made it. Nobody follows
+  * the sounds of his own side.
+  */
+-private class Cue(val at: Vec2, val raised: Double, val radius: Double, val friendly: Boolean) {
++private class Cue(val at: Vec2, val raised: Double, val radius: Double, val friendly: Boolean, val height: Double) {
+     /** A shot or a blast. */
+     val loud get() = radius >= Hearing.ALARM_METRES
+ }
+@@ -32,14 +32,14 @@ internal fun hear(world: World) {
+ }
+ 
+ private fun cue(world: World, event: Event) = when (event) {
+-    is Event.Step -> cue(world, event.who, event.at, event.raised, event.radius)
+-    is Event.Noise -> cue(world, event.who, event.at, event.raised, event.radius)
++    is Event.Step -> cue(world, event.who, event.at, event.raised, event.radius, Hearing.NOISE_HEIGHT)
++    is Event.Noise -> cue(world, event.who, event.at, event.raised, event.radius, event.height)
+     else -> null
+ }
+ 
+ /** Foes know their own side by its sound. A friend counts only when he is loud enough to hide something else. */
+-private fun cue(world: World, who: Long, at: Vec2, raised: Double, radius: Double) =
+-    Cue(at, raised, radius, friendly = world.foe(who) != null).takeIf { !it.friendly || it.loud }
++private fun cue(world: World, who: Long, at: Vec2, raised: Double, radius: Double, height: Double) =
++    Cue(at, raised, radius, friendly = world.foe(who) != null, height).takeIf { !it.friendly || it.loud }
+ 
+ private fun listen(world: World, foe: Foe, sense: Sense, cues: List<Cue>) {
+     var hidden = 0.0
+@@ -59,7 +59,7 @@ private fun listen(world: World, foe: Foe, sense: Sense, cues: List<Cue>) {
+         }
+     }
+     if (best == null) return
+-    val clear = lineOfSight(world, best.at, best.raised + Hearing.NOISE_HEIGHT, foe.pos, foe.raised + Hearing.EAR_HEIGHT)
++    val clear = lineOfSight(world, best.at, best.raised + best.height, foe.pos, foe.raised + Hearing.EAR_HEIGHT)
+     val heard = if (clear) Heard(best.at, world.tick, best.radius, blur = 0.0)
+     else Heard(squareOf(best.at, world.size), world.tick, best.radius, HALF_DIAGONAL)
+     sense.heard = heard
+diff --git a/native/ai/n021/src/main/kotlin/app/sherdil/ai/senses/Senses.kt b/native/ai/n021/src/main/kotlin/app/sherdil/ai/senses/Senses.kt
+index 6b039c0d6..053603249 100644
+--- a/native/ai/n021/src/main/kotlin/app/sherdil/ai/senses/Senses.kt
++++ b/native/ai/n021/src/main/kotlin/app/sherdil/ai/senses/Senses.kt
+@@ -71,7 +71,12 @@ class Sense {
+         return if (!seesNow && sound.tick > (lastSeenTick ?: -1)) sound.at else lastSeen
+     }
+ 
++    /** TRIAL: the tick in which a shot told him its exact place. The place is in heard, with blur 0. */
++    var placeTick = -1L
++        internal set
++
+     internal fun copy() = Sense().also {
++        it.placeTick = placeTick
+         it.aware = aware
+         it.base = base
+         it.noticeFactor = noticeFactor
+@@ -86,6 +91,7 @@ class Sense {
+     }
+ 
+     internal fun digest(into: Digest) = with(into) {
++        if (placeTick >= 0) add(placeTick)
+         add(aware)
+         add(base)
+         add(noticeFactor)
+@@ -178,8 +184,40 @@ internal fun learn(world: World, foe: Foe, sense: Sense, aware: Double, at: Vec2
+     sense.unseenTicks = 0
+ }
+ 
++/**
++ * TRIAL. SPY_RULE=H: a shot heard with blur 0, within his full day sight, is a place he may fight against.
++ * SPY_RULE=F (decision 56): the flash of a shot he looks at, on a free line, within his full day sight, tells him the exact place.
++ * Neither touches lastSeen or seesNow.
++ */
++private val RULE = System.getenv("SPY_RULE") ?: ""
++
++private fun learnPlace(world: World) {
++    if (RULE == "" || world.status != app.sherdil.rules.Status.PLAYING) return
++    val shot = world.events.filterIsInstance<Event.Shot>().lastOrNull { it.who == world.soldier.id } ?: return
++    val noise = world.events.filterIsInstance<Event.Noise>().last { it.who == world.soldier.id && it.at == shot.from }.radius
++    val night = world.weather == app.sherdil.rules.Weather.NIGHT
++    for (foe in world.foes) {
++        val sense = Senses.of(world)[foe]
++        if (!foe.hostile || sense.far || sense.seesNow) continue
++        val daySight = foe.kind.sight * (if (night) 1.0 else world.weather.sight)
++        if (app.sherdil.rules.distance(foe.pos, shot.from) > daySight) continue
++        if (RULE == "H") {
++            val heard = sense.heard ?: continue
++            if (heard.tick == world.tick && heard.blur == 0.0 && heard.radius >= Hearing.ALARM_METRES) sense.placeTick = world.tick
++        } else if (!sense.asleep && looksAt(foe, shot.from) && app.sherdil.rules.lineOfSight(world, foe, world.soldier)) {
++            sense.heard = Heard(shot.from, world.tick, noise, blur = 0.0)
++            sense.placeTick = world.tick
++            raise(world, foe, Notice.ALERT, shot.from)
++        }
++    }
++}
++
++/** The same cone as canSee. */
++fun looksAt(foe: Foe, at: Vec2) = foe.pos == at ||
++    kotlin.math.abs(app.sherdil.rules.turn(foe.heading, app.sherdil.rules.headingOf(Vec2(at.x - foe.pos.x, at.y - foe.pos.y)))) <= foe.kind.cone * Math.PI / 360
++
+ private fun warn(world: World) = Senses.of(world).updateThreats(world)
+ 
+ /** Adds eyes and ears to every foe. They listen at the end of a tick, after every step and shot of that tick. */
+ fun Rules.withSenses(): Rules =
+-    with(Stage.SENSES, ::watch).with(Stage.END, ::makeNoise).with(Stage.END, ::hear).with(Stage.END, ::feel).with(Stage.END, ::warn)
++    with(Stage.SENSES, ::watch).with(Stage.END, ::makeNoise).with(Stage.END, ::hear).with(Stage.END, ::feel).with(Stage.END, ::learnPlace).with(Stage.END, ::warn)
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/States.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/States.kt
+index 160854bb5..dcb7c573f 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/States.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/States.kt
+@@ -85,7 +85,7 @@ private const val LOST_TICKS = 6 * TICKS_PER_SECOND
+  * far away, and counts as if he heard it now, because his awareness has drained since.
+  */
+ internal fun reconsider(world: World, foe: Foe, mind: Mind, sense: Sense, news: Boolean, missed: Heard?): Changed? =
+-    rise(foe.id, mind.state, sense, news, missed) ?: when (val state = mind.state) {
++    placed(world, foe, mind, sense) ?: rise(foe.id, mind.state, sense, news, missed) ?: when (val state = mind.state) {
+         is State.Suspicious -> suspect(world, foe, mind, state, sense, news)
+         is State.Combat -> fight(foe, mind, state, sense)
+         is State.Lost -> if (mind.waits { LOST_TICKS }) null else Changed(foe.id, state, State.Alert(state.lastKnown), Why.SLIPPED_AWAY)
+@@ -93,6 +93,22 @@ internal fun reconsider(world: World, foe: Foe, mind: Mind, sense: Sense, news:
+         State.Routine -> null
+     }
+ 
++/** TRIAL: a shot told him its exact place. He goes into the fight against that place, and in a fight he only corrects it. */
++private fun placed(world: World, foe: Foe, mind: Mind, sense: Sense): Changed? {
++    if (sense.placeTick < 0 || sense.placeTick != world.tick - 1 || sense.seesNow) return null
++    val at = sense.heard?.at ?: return null
++    when (val state = mind.state) {
++        // His second without seeing anybody runs on, or a man under steady fire would never answer.
++        is State.Combat -> mind.state = State.Combat(at)
++        is State.Lost -> {
++            mind.state = State.Lost(at)
++            mind.ticksLeft = null
++        }
++        else -> return Changed(foe.id, state, State.Combat(at), Why.HEARD)
++    }
++    return null
++}
++
+ /** The highest level counts, so he skips the lower ones. */
+ private fun rise(who: Long, from: State, sense: Sense, news: Boolean, missed: Heard?): Changed? {
+     val seen = sense.lastSeen
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt
+index 2472c111a..5db97f2c1 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt
+@@ -131,7 +131,7 @@ fun bestTarget(world: World, weapon: Weapon? = world.soldier.gun?.weapon, curren
+     for (id in world.visible) {
+         val foe = world.foe(id)?.takeIf { it.hostile } ?: continue
+         val metres = distance(soldier.pos, foe.pos)
+-        if (metres > weapon.sight.limit) continue
++        if (metres > weapon.sight.limit * gunLight(world, foe.pos)) continue
+         val band = floor(metres / BAND)
+         // Sight costs far more than the rest, so he looks only at a man who would come first or level.
+         val order = if (best == null) 1 else urgency(foe, band, best, bestBand, current)
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Fire.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Fire.kt
+index 0f000d75a..9943eca06 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Fire.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Fire.kt
+@@ -101,7 +101,7 @@ fun fireWhen(world: World, fireAt: Double, limit: Double) {
+     if (blindFire(world, gun)) return
+     val foe = if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.ready) null
+     else soldier.aim.target?.let(world::foe)?.takeIf {
+-        it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= limit
++        it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= limit * gunLight(world, it.pos)
+     }
+     val aim = if (foe == null) 0.0 else aimChance(world, soldier, foe, gun.weapon, gun.bloom)
+     if (foe == null || aim <= 0.0 || aim < fireAt) {
+@@ -141,12 +141,15 @@ internal fun fireOn(world: World, gun: Gun, shooter: Soldier, foe: Foe, chance:
+     }
+ }
+ 
++/** TRIAL: SPY_MUZZLE lets a shot sound from the height of the gun. */
++private val TRIAL_MUZZLE = System.getenv("SPY_MUZZLE") != null
++
+ /** Sends one round. It draws once for accuracy, twice more for where a miss lands, and once for the head when it reaches him. */
+ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: Double, gun: Long? = null) {
+     val from = shooter.pos
+     val to = target.pos
+     world.events += Event.Shot(shooter.id, weapon, from, to, target.id)
+-    world.events += Event.Noise(shooter.id, from, weapon.noise, shooter.raised)
++    world.events += Event.Noise(shooter.id, from, weapon.noise, shooter.raised, height = if (TRIAL_MUZZLE) shooter.eyes - shooter.raised else 0.3)
+     val damage = damageAt(weapon, distance(from, to), heightFactor(world, shooter, target))
+     // A round that has lost all its force falls short, however well it was aimed.
+     val wide = world.rng.next() >= chance || damage <= 0.0
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Hands.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Hands.kt
+index 0534a24a0..212ced1a8 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Hands.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Hands.kt
+@@ -164,7 +164,7 @@ internal fun drawOnDry(world: World) {
+ 
+ /** Whether he would fire this gun at him from where he is, at his present gait. */
+ private fun inReach(world: World, foe: Foe, weapon: Weapon) =
+-    distance(world.soldier.pos, foe.pos) <= weapon.sight.limit &&
++    distance(world.soldier.pos, foe.pos) <= weapon.sight.limit * gunLight(world, foe.pos) &&
+         aimChance(world, world.soldier, foe, weapon) >= weapon.fireAt
+ 
+ // The ground
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Sight.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Sight.kt
+index 41aabb5e0..92f6c5f3f 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Sight.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Sight.kt
+@@ -162,6 +162,15 @@ fun heightFactor(world: World, from: Body, to: Body) = if (highGround(world, fro
+ fun World.lit(at: Vec2) =
+     lamps.any { distance(it, at) <= LAMP_METRES + HAIR } || lights.any { tick < it.until && distance(it.at, at) <= it.radius + HAIR }
+ 
++/** TRIAL of decision 52: metres of an 80 m iron sight at an unlit man at night. 80 leaves the game as it was. */
++private val TRIAL_NIGHT = (System.getenv("SPY_NIGHT") ?: "80").toDouble() / 80
++
++/** What the light and the weather at a place leave of the sight of a gun. */
++internal fun gunLight(world: World, at: Vec2): Double {
++    val dark = world.weather == Weather.DUSK || world.weather == Weather.NIGHT
++    return if (dark && world.lit(at)) 1.0 else if (world.weather == Weather.NIGHT) TRIAL_NIGHT else if (TRIAL_NIGHT == 1.0) 1.0 else world.weather.sight
++}
++
+ /** Metres at which this viewer can see something at a place. A lamp or a light on it makes night as good as day. */
+ fun visionRange(world: World, viewer: Body, at: Vec2): Double {
+     val dark = world.weather == Weather.DUSK || world.weather == Weather.NIGHT
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/TakeCover.kt b/native/rules/src/main/kotlin/app/sherdil/rules/TakeCover.kt
+index d4e7d8b44..3cc96b6d2 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/TakeCover.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/TakeCover.kt
+@@ -302,7 +302,7 @@ internal fun blindAim(world: World, weapon: Weapon, bloom: Double = 0.0): Pair<S
+     if (world.controls.holdFire || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
+     val risen = standing(world, shelter, bestSide(world, shelter))
+     fun chance(foe: Foe) =
+-        if (!foe.hostile || distance(risen.pos, foe.pos) > weapon.sight.limit || !canSee(world, risen, foe)) 0.0
++        if (!foe.hostile || distance(risen.pos, foe.pos) > weapon.sight.limit * gunLight(world, foe.pos) || !canSee(world, risen, foe)) 0.0
+         else hitChance(world, risen, foe, weapon, bloom, soldier.gait)
+ 
+     var target = shelter.mark?.let(world::foe)?.takeIf { chance(it) > 0.0 }
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Types.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Types.kt
+index 937c93502..b28beee6b 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Types.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Types.kt
+@@ -440,7 +440,7 @@ interface Event {
+ 
+     /** Raised is the height of the floor it comes from, above the ground there, as for a body. */
+     data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double, val raised: Double = 0.0) : Event
+-    data class Noise(val who: Long, val at: Vec2, val radius: Double, val raised: Double = 0.0) : Event
++    data class Noise(val who: Long, val at: Vec2, val radius: Double, val raised: Double = 0.0, val height: Double = 0.3) : Event
+     data class Shot(val who: Long, val weapon: Weapon, val from: Vec2, val to: Vec2, val target: Long) : Event
+ 
+     /** Someone was hurt. The damage is the health he really lost, and nobody is named for a fall. */
