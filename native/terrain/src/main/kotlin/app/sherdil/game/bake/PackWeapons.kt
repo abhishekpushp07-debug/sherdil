@@ -1,0 +1,22 @@
+package app.sherdil.game.bake
+
+import app.sherdil.actors.rig.tools.SOLDIER
+import app.sherdil.rules.Weapon
+import java.io.File
+
+/** The caller supplies the patrol asset directory. A blade has no firing mode. */
+internal fun packWeapons(folder: File) {
+    folder.mkdirs()
+    for (weapon in Weapon.entries) {
+        if (weapon.firstMode == null) continue
+        folder.resolve(weapon.id + ".bin").writeBytes(packPatrol(emptyList(), weapon))
+    }
+}
+
+/** Separate uniforms and firearms for changing equipment without reloading the body. */
+fun main(args: Array<String>) {
+    val folder = File(args.single())
+    packWeapons(folder)
+    folder.resolve("soldier.bin").writeBytes(packPatrol(SOLDIER, Weapon.INSAS, includeWeapon = false))
+    folder.resolve("sentry.bin").writeBytes(packPatrol(SOLDIER, Weapon.AK, includeWeapon = false))
+}

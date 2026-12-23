@@ -32,10 +32,8 @@ tasks.register<JavaExec>("bakePatrol") {
     maxHeapSize = "2g"
     systemProperty("java.awt.headless", "true")
     classpath = sourceSets.main.get().runtimeClasspath
-    mainClass.set("app.sherdil.game.bake.PackPatrolKt")
+    mainClass.set("app.sherdil.game.bake.PackWeaponsKt")
     val folder = layout.buildDirectory.dir("baked/patrol")
-    val hero = folder.get().file("soldier.bin").asFile
-    val sentry = folder.get().file("sentry.bin").asFile
-    outputs.files(hero, sentry)
-    args(hero.absolutePath, sentry.absolutePath)
+    outputs.dir(folder)
+    args(folder.get().asFile.absolutePath)
 }

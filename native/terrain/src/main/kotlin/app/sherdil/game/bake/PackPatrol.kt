@@ -20,20 +20,23 @@ private const val STRIDE = 28
 
 /** Host only. Sculpt once, then fit the patrol and optional opposing uniform to the same rig. */
 fun main(args: Array<String>) {
-    require(args.size in 1..2)
+    val includeWeapon = args.lastOrNull() != "--body-only"
+    val paths = if (includeWeapon) args.toList() else args.dropLast(1)
+    require(paths.size in 1..2)
     val uniforms = listOf(Weapon.INSAS, Weapon.AK)
-    args.forEachIndexed { i, path ->
+    paths.forEachIndexed { i, path ->
         val file = File(path)
         file.parentFile?.mkdirs()
-        val bytes = packPatrol(SOLDIER, uniforms[i])
+        val bytes = packPatrol(SOLDIER, uniforms[i], includeWeapon)
         file.writeBytes(bytes)
         println("Packed " + file.name + " with " + (JOINTS + 1) + " joints and " + bytes.size + " bytes")
     }
 }
 
-internal fun packPatrol(body: List<Mesh>, weapon: Weapon): ByteArray {
-    require(body.isNotEmpty() && JOINTS < 256)
-    val rifle = blockGun(weapon, Frame(Vec3.ZERO))
+/** An empty body selects just the weapon. All variants share one palette and vertex format. */
+internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean = true): ByteArray {
+    require((body.isNotEmpty() || includeWeapon) && JOINTS < 256)
+    val rifle = if (includeWeapon) blockGun(weapon, Frame(Vec3.ZERO)) else emptyList()
     val triangles = body.sumOf { it.triangles } + rifle.sumOf { it.mesh.triangles }
     val vertices = ByteBuffer.allocate(STRIDE * minOf(65535, triangles * 3)).order(ByteOrder.LITTLE_ENDIAN)
     val indices = ByteBuffer.allocate(triangles * 6).order(ByteOrder.LITTLE_ENDIAN)
