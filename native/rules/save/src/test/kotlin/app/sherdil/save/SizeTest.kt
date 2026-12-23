@@ -39,7 +39,7 @@ class SizeTest {
     @Test
     fun `Size · a huge count inside the header is refused before it can claim memory`() {
         val scenarioLength = HEADER_AT + 4
-        assertDamaged(saved.withInt(scenarioLength, Int.MAX_VALUE).resealed(), "A scenario name of two gigabytes")
+        assertIs<Reading.Unsupported>(untouched.read(saved.withInt(scenarioLength, Int.MAX_VALUE).resealed()))
     }
 
     @Test
@@ -47,7 +47,7 @@ class SizeTest {
         val magic = saved.intAt(0)
         val whole = Envelope.open(magic, saved)
         for (padded in listOf(Envelope(whole.format, whole.header + 0, whole.payload), Envelope(whole.format, whole.header, whole.payload + 0))) {
-            assertContains(assertIs<Reading.Damaged>(records().read(padded.seal(magic))).reason, "1 bytes too many")
+            assertContains(assertIs<Reading.Unsupported>(records().read(padded.seal(magic))).reason, "1 bytes too many")
         }
     }
 

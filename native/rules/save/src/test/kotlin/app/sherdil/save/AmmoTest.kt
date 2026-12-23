@@ -5,7 +5,6 @@ import app.sherdil.rules.FireMode
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Weapon
-import app.sherdil.rules.scenarios.range
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -14,7 +13,7 @@ class AmmoTest {
 
     @Test
     fun `Ammo · a round in the chamber, half a belt and every loose round come back unchanged`() {
-        val world = range().world(seed = 7)
+        val world = played(ticks = 1)
         val soldier = world.soldier
         soldier.gun!!.rounds = 21
         soldier.gun!!.mode = FireMode.SINGLE
