@@ -414,6 +414,27 @@ class FireTest {
     }
 
     @Test
+    fun `Fire · a wide round wears every piece up to the one that stops it, whoever fired`() {
+        for (seed in 1L..50L) for (foeFires in listOf(false, true)) {
+            val world = lane(seed = seed)
+            val soldier = world.soldier
+            val foe = world.foes[0]
+            soldier.stance = Stance.CROUCH
+            foe.stance = Stance.CROUCH
+            val (shooter, target) = if (foeFires) foe to soldier else soldier to foe
+            // The rifle goes through wood and stops in the thin wall. The last crate is behind that.
+            val kinds = listOf(CoverKind.CRATE, CoverKind.LOG_PILE, CoverKind.HUT_WALL, CoverKind.CRATE)
+            for ((place, kind) in kinds.withIndex()) {
+                val metres = 2.0 + place * 1.5
+                world.addCover(kind, Shape.Box(10.0, if (foeFires) 290.0 + metres else 299.5 - metres, 20.0, 0.5))
+            }
+            shootAt(world, shooter, Weapon.INSAS, target, chance = 0.0)
+            assertEquals(CoverMaterial.THINWALL, world.events.filterIsInstance<Event.Impact>().single().material)
+            assertEquals(listOf(27.0, 27.0, 27.0, 0.0), kinds.zip(world.cover) { kind, piece -> kind.hp - piece.hp }, "Seed $seed, the foe fires: $foeFires")
+        }
+    }
+
+    @Test
     fun `Fire · a shot makes noise`() {
         for (row in Design.table("weapons").asJsonArray.map { it.asJsonObject }) {
             val weapon = Weapon.entries.first { it.id == row["id"].asString }

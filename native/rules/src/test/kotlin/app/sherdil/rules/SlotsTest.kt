@@ -322,6 +322,22 @@ class SlotsTest {
         assertEquals(Slot.SIDE, rolls.soldier.hand)
     }
 
+    @Test
+    fun `Slots · with any empty long gun he draws only when he has no rounds that fit it`() {
+        for (weapon in Weapon.entries.filter(Slot.LONG0::fits)) for (canLoad in listOf(true, false)) {
+            val world = duel(Options(autoReload = false, autoSidearm = true))
+            val soldier = world.soldier
+            soldier[Slot.LONG0] = world.newGun(weapon, 0)
+            // He has rounds for this gun and no others, or for every gun but this one.
+            for (calibre in Calibre.entries) {
+                soldier.ammo.take(calibre, calibre.carry)
+                if ((calibre == weapon.calibre) == canLoad) soldier.ammo.add(calibre, 1)
+            }
+            repeat(30) { world.play() }
+            assertEquals(if (canLoad) Slot.LONG0 else Slot.SIDE, soldier.hand, "${weapon.id}, he can load it: $canLoad")
+        }
+    }
+
     private fun World.assertRifle(why: String) {
         assertNull(soldier.action, why)
         assertEquals(Slot.LONG0, soldier.hand, why)
@@ -414,6 +430,27 @@ class SlotsTest {
         // He lets go of blind fire in the very next tick.
         assertEquals(setOf(Weapon.PISTOL to 2L), firedBlind().shots(Input()), "He rises and fires as usual")
         assertEquals(emptySet(), firedBlind().shots(Input(aad = true)), "He stays down and fires nothing")
+    }
+
+    @Test
+    fun `Slots · down behind cover with nothing left to load, he draws when a man comes in blind reach later`() {
+        fun later(input: Input = blind, reserve: Int = 0) = firedBlind {
+            it.foes[0].pos = Vec2(50.0, 26.1)
+            it.soldier.ammo.take(Calibre.MM556, 1000)
+            if (reserve > 0) it.soldier.ammo.add(Calibre.MM556, reserve)
+        }.also { world ->
+            repeat(30) { world.play(blind) }
+            world.assertRifle("Nobody is in reach")
+            world.foes[0].pos = Vec2(50.0, 26.2)
+            repeat(2) { world.play(input) }
+        }
+        val drawn = later()
+        assertEquals(Guard.DUCKED, drawn.soldier.guard)
+        assertTrue((drawn.soldier.action as? Action.Swap)?.to == Slot.SIDE, "He draws at once")
+        val shots = (1..90).flatMap { drawn.play(blind) }.filterIsInstance<Event.Shot>()
+        assertTrue(shots.isNotEmpty() && shots.all { it.weapon == Weapon.PISTOL }, "And fires it blind: $shots")
+        later(reserve = 1).assertRifle("He can still load")
+        later(Input(aad = true)).assertRifle("He only stays down")
     }
 
     private fun World.assertReloads() {
