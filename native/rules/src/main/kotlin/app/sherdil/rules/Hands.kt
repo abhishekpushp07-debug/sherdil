@@ -152,6 +152,11 @@ internal fun drawOnDry(world: World) {
     // His own shot in this tick was the last. Event.Dry does not say whose gun it was, and an empty gun he chose to hold stays in his hand.
     if (world.events.none { it is Event.Shot && it.who == soldier.id }) return
     val pistol = soldier[Slot.SIDE]?.takeIf { it.rounds > 0 }?.weapon ?: return
+    // Down behind cover he can only have fired blind, and he would fire the pistol the same way.
+    if (soldier.guard == Guard.DUCKED) {
+        if (blindAim(world, pistol) != null) startSwap(world, Slot.SIDE)
+        return
+    }
     // A draw makes him forget his target, but not one the player tapped.
     val next = (soldier.aim.tapped ?: bestTarget(world, pistol, current = null))?.let(world::foe) ?: return
     if (inReach(world, next, pistol)) startSwap(world, Slot.SIDE)
