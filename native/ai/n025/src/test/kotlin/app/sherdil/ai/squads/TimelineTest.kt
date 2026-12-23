@@ -115,8 +115,12 @@ class TimelineTest {
     @Test
     fun `Timeline · a missing link or an empty list fails`() {
         val (world, log) = fight()
-        // Their ids depend on how many rounds and grenades came before them.
-        val came = timeline(world, log).single { it.name == "call to arrival" }.men
+        // The ids of men and messages depend on what came before them, so they are read from the whole log.
+        val links = timeline(world, log)
+        val shout = links.first { it.name == "shout to alert" }
+        val report = links.single { it.name == "radio to alert" }.message
+        val call = links.single { it.name == "call to arrival" }
+        val came = call.men
         assertEquals(help.size, came.size)
         fun without(gone: (Event) -> Boolean) = log.filterNot { gone(it.second) }
         // The fault that each broken log must be refused for.
@@ -124,13 +128,16 @@ class TimelineTest {
             "nothing" to "Man 1 never saw for himself",
             "no shout" to "Nobody told [2]",
             "no radio" to "Nobody told [3]",
-            "no start" to "Report 2 never began",
+            "no start" to "Report $report never began",
             "no words" to "Nobody told [2, 3, 4]",
             "no call" to "Nobody told $came",
-            "no arrival" to "Nobody came for call 4",
-            "no alarm" to "Call 4 woke [], not $came",
-            "another message" to "Help names call 99, which nobody made",
-            "words a tick late" to "Message 1 came at another tick than 18",
+            "no arrival" to "Nobody came for call ${call.message}",
+            "no alarm" to "Call ${call.message} woke [], not $came",
+            "another message" to "Help names call -1, which nobody made",
+            "words a tick late" to "Message ${shout.message} came at another tick than ${shout.delivered}",
+            "other words" to "Message ${shout.message} changed on its way",
+            "another sender" to "Message ${shout.message} came from another man than 1",
+            "another door" to "Help came in at $away, not at the door",
         )
         val broken = mapOf(
             "nothing" to emptyList(),
@@ -141,8 +148,11 @@ class TimelineTest {
             "no call" to without { it is HelpCall },
             "no arrival" to without { it is Arrived },
             "no alarm" to without { it is Changed && it.to is State.Alert },
-            "another message" to log.map { (tick, event) -> tick to if (event is Arrived) event.copy(call = event.call!!.copy(message = 99)) else event },
+            "another message" to log.map { (tick, event) -> tick to if (event is Arrived) event.copy(call = event.call!!.copy(message = -1)) else event },
             "words a tick late" to log.map { (tick, event) -> tick + (if (event is Told) 1 else 0) to event },
+            "other words" to log.map { (tick, event) -> tick to if (event is Told) event.copy(contact = event.contact.copy(place = away)) else event },
+            "another sender" to log.map { (tick, event) -> tick to if (event is Told) event.copy(sender = -1) else event },
+            "another door" to log.map { (tick, event) -> tick to if (event is Arrived) event.copy(at = away) else event },
         )
         assertEquals(faults, broken.mapValues { (name, other) -> assertFailsWith<IllegalStateException>(name) { timeline(world, other) }.message })
     }
