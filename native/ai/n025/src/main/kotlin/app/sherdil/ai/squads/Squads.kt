@@ -1,6 +1,8 @@
 package app.sherdil.ai.squads
 
 import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.pressure.withPressure
 import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Senses
@@ -251,6 +253,7 @@ fun Rules.withSquads(): Rules = withPressure()
     .with(Stage.AI) { world ->
         val squads = Squads.own(world)
         squads.enlist(world)
+        squads.walkOn(world)
         squads.giveJobs(world)
         squads.splitLines(world)
         squads.kneel(world)
@@ -260,3 +263,18 @@ fun Rules.withSquads(): Rules = withPressure()
         squads.talk(world)
         squads.callForHelp(world)
     }
+
+/**
+ * A man keeps going to a place he was told of, however far it is. His own search would give up after half a minute, before
+ * he got there. Once he is there, or cannot get closer, he searches like anybody else. This tells him nothing new.
+ */
+private fun Squads.walkOn(world: World) {
+    for (squad in all) for (member in squad.members) {
+        val words = member.words ?: continue
+        val foe = world.foe(member.id) ?: continue
+        val state = mindOf(world, foe).state as? State.Alert ?: continue
+        val sense = Senses.of(world)[foe]
+        if (sense.heard != words || state.points.isNotEmpty() || world.tick - words.tick < SquadTable.REMIND_TICKS) continue
+        sense.heard = words.copy(tick = world.tick).also { member.words = it }
+    }
+}
