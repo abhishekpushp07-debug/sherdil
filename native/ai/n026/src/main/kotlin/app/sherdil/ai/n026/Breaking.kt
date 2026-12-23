@@ -1,9 +1,11 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.fight.followPath
+import app.sherdil.ai.fight.giveGun
+import app.sherdil.ai.fight.takeGun
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.Walk
 import app.sherdil.ai.minds.mindOf
-import app.sherdil.ai.minds.walkTo
 import app.sherdil.ai.squads.Squads
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
@@ -41,7 +43,7 @@ private const val ALONE_TICKS = 40 * TICKS_PER_SECOND
 private val STILL = Vec2(0.0, 0.0)
 
 /** When he raised his hands, the gun he dropped, and for how many ticks nobody has watched him. */
-internal data class Prisoner(val since: Long, val dropped: Long, val alone: Int = 0)
+internal data class Prisoner(val since: Long, val dropped: Long?, val alone: Int = 0)
 
 /** A man on the run, with his ways out in the order he prefers them. */
 internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, private var nextTry: Long = 0) {
@@ -75,8 +77,7 @@ internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, pr
 /** One he already stands in comes first, then the nearest away from the soldier. The rest follow, the widest of him first. */
 private fun waysOut(world: World, foe: Foe): List<Vec2> {
     val (w, h) = world.size
-    val x = foe.pos.x.coerceIn(EDGE, w - EDGE)
-    val y = foe.pos.y.coerceIn(EDGE, h - EDGE)
+    val (x, y) = inside(world, foe.pos)
     val exits = Squads.of(world).entries.map { it.pos }.ifEmpty { listOf(Vec2(x, EDGE), Vec2(w - EDGE, y), Vec2(x, h - EDGE), Vec2(EDGE, y)) }
     val soldier = headingOf(world.soldier.pos - foe.pos)
     fun angle(exit: Vec2) = abs(turn(soldier, headingOf(exit - foe.pos)))
@@ -117,14 +118,13 @@ private fun standDown(world: World, foe: Foe, pose: Pose) {
     foe.aiming = false
 }
 
-/**
- * N023 keeps every man's own gun to itself. Until it hands it over, he drops a full one of his kind, and taking it back
- * makes him dangerous again whatever is left in it.
- */
-private fun dropGun(world: World, foe: Foe) = world.addItem(foe.kind.weapon.id, foe.pos, gun = world.newGun(foe.kind.weapon))
+/** He lays down his own gun as he left it. Null when he had none. */
+private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it) }
 
-/** One tick towards a way out. False when he cannot get there. N023's followPath belongs here once N023 keeps the way of a man who is out of the fight. */
-private fun run(world: World, foe: Foe, to: Vec2) = walkTo(world, foe, to, foe.kind.speed) != Walk.STUCK
+/** One tick towards a way out, which may lie so near the edge that nobody can stand on it. False when he cannot get there. */
+private fun run(world: World, foe: Foe, to: Vec2) = followPath(world, foe, inside(world, to), foe.kind.speed) != Walk.STUCK
+
+private fun inside(world: World, at: Vec2) = Vec2(at.x.coerceIn(EDGE, world.size.w - EDGE), at.y.coerceIn(EDGE, world.size.h - EDGE))
 
 private fun isOut(world: World, foe: Foe, way: Vec2) =
     distance(foe.pos, way) <= ARRIVED && world.cover.none { crossing(foe.pos, way, it.shape) != null }
@@ -151,6 +151,7 @@ internal fun Morale.watch(world: World) {
         prisoners[man] = prisoner.copy(alone = alone)
         if (alone < ALONE_TICKS) continue
         val item = world.items.find { it.id == prisoner.dropped } ?: continue
+        giveGun(world, foe, checkNotNull(item.gun))
         prisoners -= man
         world.items -= item
         foe.surrendered = false
