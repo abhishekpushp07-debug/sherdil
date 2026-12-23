@@ -22,7 +22,7 @@ Collected by the Claude lead from all machines. Every line comes from a test, a 
 ## Small things the host calls or draws
 
 - **Warning mark.** `Minds.of(world)[foe].pending` is `Pending(act, ticksLeft)?`, null when no warning runs, and it is saved. Draw the mark while `foe.hostile && pending != null`.
-- **Camera push (decision 74).** 0.15 to 0.2 degrees up for each of the soldier's rounds, back in 3 to 4 ticks. It never moves the aim, never adds up in a burst and can be switched off.
+- **Camera push (decision 74).** 0.15 to 0.2 degrees up for each of the soldier's rounds, back in 3 to 4 ticks. It never moves the aim, never adds up in a burst and can be switched off. The numbers of `native/watch` (never more than 0.18 degrees, back 4 ticks after the last shot) pass our judge, who hardly feels them in pictures. If it is too weak on a phone, make it larger and keep the 4 ticks.
 - **After a won night (N034).** Call `ProfileStore.win` once, when the result screen appears, and again if it throws. Call `ProfileStore.begin` only for a new attempt and `ProfileStore.resume` when he goes on with a save. Show totals from `profile.claimed`.
 - **Save, resume, retry.** The order of the calls stands in the last section of `guide/native/evidence/Claude/N044.md`.
 
