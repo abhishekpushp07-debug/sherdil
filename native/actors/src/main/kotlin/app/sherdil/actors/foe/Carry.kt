@@ -24,6 +24,8 @@ import app.sherdil.rules.Weapon
 /** Spreads the ids of one run far apart, so neighbours do not draw alike. */
 private const val SPREAD = 0x9e3779b1L
 
+private val BACK = listOf(Bone.WAIST, Bone.SPINE, Bone.CHEST)
+
 /** The bones that a hold sets apart from the arms and the fingers. */
 private val TRUNK = listOf(Bone.WAIST, Bone.SPINE, Bone.CHEST, Bone.NECK, Bone.HEAD)
 private val FINGERS = Side.entries.flatMap { side -> Digit.entries.flatMap { digit -> (1..3).map { knuckle(side, digit, it) } } }
@@ -67,17 +69,21 @@ internal class Carry(id: Long, seed: Long) {
 
     /**
      * Carries the gun on these legs with the trunk that the walk gave him. The common hold takes over by [up], from 0 to 1.
-     * On his belly nobody carries a gun like this, so there [upright] is 0 and the hold does it all.
+     * What hits him goes to the shoulders first, then with them to the gun, and the muzzle drops in his hands.
      */
     fun draw(weapon: Weapon, legs: Pose, facing: Quat, now: Carrying, hold: (Double) -> Hold): Hold {
-        val upright = if (weapon.carried) now.upright else 0.0
-        val share = 1 - upright * (1 - now.up)
-        val held = if (share > 0.0) hold(1 - (1 - now.up) * (1 - upright)) else null
-        if (held != null && share >= 1.0) {
-            if (weapon.shouldered) held.pose.reachHand(Side.RIGHT, held.gun * SOCKETS.getValue(weapon).grip, facing * WING * upright + facing * TUCKED * (1 - upright))
+        if (!weapon.carried) {
+            // A blade or a tube goes with the shoulders and needs no hand moved.
+            val held = hold(now.up)
+            return Hold(held.pose, held.pose.twist(now.twist) * held.gun, held.right, held.left)
+        }
+        val share = now.up
+        val held = if (share > 0.0) hold(1.0) else null
+        if (held != null && share >= 1.0 && now.dip == 0.0 && now.twist == 0.0) {
+            if (weapon.shouldered) held.pose.reachHand(Side.RIGHT, held.gun * SOCKETS.getValue(weapon).grip, facing * WING)
             return held
         }
-        val lead = 1 - upright * (1 - now.lead)
+        val lead = now.lead
         val pose = legs.copy()
         val chest = turnX(-(stoop + 1.2 * now.breath)) * turnZ(slant)
         pose[Bone.CHEST] = pose[Bone.CHEST] * chest
@@ -91,15 +97,26 @@ internal class Carry(id: Long, seed: Long) {
         }
         val pistol = weapon == Weapon.PISTOL
         val at = pose.frame(Bone.CHEST).at + facing * (if (pistol) BELLY else hand) + Vec3.UP * (0.006 * now.breath)
-        val turn = facing * turnY(if (pistol) left / 8 else left) * turnX(-(if (pistol) 40 + down / 4 else down) - now.dip) * turnZ(if (pistol) 0.0 else roll)
+        val turn = facing * turnY(if (pistol) left / 8 else left) * turnX(-(if (pistol) 40 + down / 4 else down)) * turnZ(if (pistol) 0.0 else roll)
         val sockets = SOCKETS.getValue(weapon)
         val support = sockets.support!!
         // A long gun comes so near that his left arm stays a little bent.
-        val short = pose.frame(Bone.UPPER_ARM_L).at - (at + turn * support.at)
-        var gun = Frame(at + short * (1 - ARM / short.length).coerceAtLeast(0.0), turn)
+        var gun = Frame(at, turn).nearer(pose, support, ARM)
         if (held != null) {
-            for (bone in TRUNK) pose[bone] = slerp(pose[bone], held.pose[bone], lead)
+            // A round from ahead takes his cheek off the stock.
+            for (bone in TRUNK) pose[bone] = slerp(pose[bone], held.pose[bone], if (bone == Bone.NECK || bone == Bone.HEAD) lead * (1 - now.off) else lead)
             gun = Frame(mix(gun.at, held.gun.at, share), slerp(gun.turn, held.gun.turn, share))
+        }
+        if (now.dip != 0.0 || now.twist != 0.0) {
+            // The butt goes with his shoulder. The muzzle goes with it and drops only while no round has to leave on the line.
+            // A gun that is low already drops less, or it would go into his leg.
+            val most = maxOf(ARM, (pose.frame(Bone.UPPER_ARM_L).at - gun * support.at).length)
+            val moved = pose.twist(now.twist) * gun
+            val swung = slerp(gun.turn, moved.turn, now.free)
+            val butt = moved * (sockets.butt ?: Vec3.ZERO)
+            val drop = Quat.ofRotationVector((swung * Vec3.FORWARD cross Vec3.UP).unit() * Math.toRadians(-now.dip * now.free * mix(0.4, 1.0, share)))
+            val turn = drop * swung
+            gun = Frame(butt - turn * (sockets.butt ?: Vec3.ZERO), turn).nearer(pose, support, most)
         }
         val right = pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * (if (pistol) DOWN else mix(elbow, WING, lead)))
         val left = pose.reachHand(Side.LEFT, gun * support, facing * (if (pistol) Vec3(-DOWN.x, DOWN.y, DOWN.z) else Vec3(-0.25, -1.0, 0.1)))
@@ -108,13 +125,18 @@ internal class Carry(id: Long, seed: Long) {
         return Hold(pose, gun, right, left)
     }
 
+    /** This gun, moved straight toward his left shoulder until that arm reaches its place with [most] metres. */
+    private fun Frame.nearer(pose: Pose, support: Frame, most: Double): Frame {
+        val short = pose.frame(Bone.UPPER_ARM_L).at - this * support.at
+        return Frame(at + short * (1 - most / short.length).coerceAtLeast(0.0), turn)
+    }
+
     private companion object {
         /** The right hand with a pistol, before his belly. */
         val BELLY = Vec3(0.04, -0.24, -0.30)
 
-        /** Where the right elbow points when he aims a long gun: out to the side, which the player sees from the front. Prone it is as the hold has it. */
+        /** Where the right elbow points when he aims a long gun: out to the side, which the player sees from the front.*/
         val WING = Vec3(1.0, -0.1, 0.2)
-        val TUCKED = Vec3(1.0, -0.6, 0.2)
 
         /** The right elbow of a man who aims a pistol, as the hold has it. */
         val DOWN = Vec3(0.6, -1.0, 0.0)
@@ -122,7 +144,22 @@ internal class Carry(id: Long, seed: Long) {
 }
 
 /** What changes from moment to moment. [up] brings the gun from 0 to 1, and [lead] his trunk, head and elbow a little sooner, so that a warning shows at once. */
-internal class Carrying(val up: Double, val lead: Double, val upright: Double, val breath: Double, val alert: Double, val dip: Double)
+internal class Carrying(val up: Double, val lead: Double, val breath: Double, val alert: Double, val dip: Double, val twist: Double, val free: Double, val off: Double)
+
+/** Turns the shoulders about his own spine, over still hips, by so many degrees to his left, and gives the motion that whatever goes with his chest makes. */
+internal fun Pose.twist(degrees: Double): Frame {
+    if (degrees == 0.0) return Frame(Vec3.ZERO, Quat.IDENTITY)
+    val was = frame(Bone.CHEST)
+    val part = Quat.ofRotationVector(was.turn * Vec3.UP * Math.toRadians(degrees / BACK.size))
+    for (bone in BACK) {
+        val parent = frame(bone.parent!!).turn
+        this[bone] = parent.inverse() * part * parent * this[bone]
+        clamp(bone)
+    }
+    val now = frame(Bone.CHEST)
+    val turn = now.turn * was.turn.inverse()
+    return Frame(now.at - turn * was.at, turn)
+}
 
 /** Turns the face by this much in the model. The neck does half of it. */
 internal fun Pose.turnHead(turn: Quat) {

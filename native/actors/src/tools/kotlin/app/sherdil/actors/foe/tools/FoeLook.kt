@@ -258,6 +258,7 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
     "recoil-sniper" to { film("foe-recoil-sniper", 0.55, 12, motion = burst(Weapon.SNIPER, 1)) },
     "hit-front" to { film("foe-hit-front", 0.55, 12, motion = struck(Vec2(30.0, 50.0), Deed.WATCH, 1)) },
     "hit-left" to { film("foe-hit-left", 0.55, 12, motion = struck(Vec2(50.0, 30.0), Deed.AIM, 1)) },
+    "hit-aiming" to { film("foe-hit-aiming", 0.55, 12, motion = struck(Vec2(30.0, 50.0), Deed.AIM, 1)) },
     "hit-burst" to { film("foe-hit-burst", 0.8, 18, motion = struck(Vec2(30.0, 50.0), Deed.WATCH, 1, 4, 7, 10)) },
     "side" to { fall(9).let { film("foe-side", it.seconds) { t -> it.at(t) } } },
     "side ends" to { ends("foe-side-ends", (1L..12L).map { "seed $it" to fall(it).at(9.0) }) },
@@ -276,7 +277,7 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
     },
     "hit-small" to {
         val rows = listOf(struck(Vec2(30.0, 50.0), Deed.WATCH, 1), struck(Vec2(30.0, 50.0), Deed.AIM, 1), struck(Vec2(50.0, 30.0), Deed.WATCH, 1))
-        small("foe-hit-small", 8, rows.flatMap { motion -> List(8) { "%.2f s".format(it / 20.0) to motion(it / 20.0) } })
+        small("foe-hit-small", 10, rows.flatMap { motion -> List(10) { "%.2f s".format(it / 15.0) to motion(it / 15.0) } })
     },
     "ends" to { ends("foe-ends", FoeKind.entries.map { it.name.lowercase() to shot(it).last() }) },
 )

@@ -75,8 +75,6 @@ internal class Living(private val id: Long, seed: Long) {
     /** How far a hit may take the muzzle off its line. It is 0 for every shot. */
     private val loose = Channel(1.0)
 
-    /** His hips give way on his feet, but not on his belly. */
-    private val upright = Channel(1.0)
     private val jolts = Jolts(id)
 
     /** From 0 for a man who suspects nothing to 1 for one who knows where to look. */
@@ -109,9 +107,8 @@ internal class Living(private val id: Long, seed: Long) {
         val goal = if (shot != null) straight else facing + short(facing, straight).coerceIn(-ASIDE, ASIDE)
         val toward = heading.now + short(heading.now, goal)
         val up = if (near) 0.0 else Math.toDegrees(atan2(target!!.y - world.terrain.height(foe.pos) - foe.eyes, away))
-        val stands = if (foe.stance == Stance.PRONE) 0.0 else 1.0
         val knows = if (doing?.target != null || aims) 1.0 else 0.0
-        jolts.observe(world, foe, first)
+        jolts.observe(world, foe, first, aims)
         when {
             first -> {
                 heading.reset(toward)
@@ -119,7 +116,6 @@ internal class Living(private val id: Long, seed: Long) {
                 raised.reset(if (shot != null || aims) 1.0 else 0.0)
                 crouch.reset(down)
                 loose.reset(1.0)
-                upright.reset(stands)
                 alert.reset(knows)
                 return
             }
@@ -143,7 +139,6 @@ internal class Living(private val id: Long, seed: Long) {
             }
         }
         crouch.toward(down, KNEEL)
-        upright.toward(stands, KNEEL)
         alert.toward(knows, KNEEL)
     }
 
@@ -158,28 +153,32 @@ internal class Living(private val id: Long, seed: Long) {
         val placement = moment.placement
         val jolt = jolts.at(tick - 1 + fraction)
         val point = heading.at(fraction)
+        val lift = raised.at(fraction).coerceIn(0.0, 1.0)
+        val lead = 1 - (1 - lift) * (1 - lift) * (1 - lift)
+        // The walk draws a prone man in a squat, so here he is a man who crouches.
+        val low = crouch.at(fraction).coerceIn(0.0, 1.0)
         val give = jolt?.let {
             val aim = Math.toRadians(point).let { way -> Vec3(StrictMath.sin(way), 0.0, -StrictMath.cos(way)) }
             val toModel = placement.frame.turn.inverse()
-            Give(it, toModel * aim, toModel, upright.at(fraction))
+            Give(it, 1 - (1 - low) * (1 - 0.4 * lead), toModel * aim, toModel)
         }
-        val weapon = weapon ?: return FoeMoment(moment.pose.moved(0.0, give).also { give?.nod(it) }, placement, null)
+        val weapon = weapon ?: return FoeMoment(moment.pose.moved(0.0, give).also {
+            if (jolt != null) it.twist(jolt.twist)
+            give?.nod(it)
+        }, placement, null)
         val range = AIM_RANGES.getValue(weapon)
         val bearing = short(Math.toDegrees(placement.heading) + moment.pose.hips, point)
         // His arms reach only so far round, so his hips go first and his feet stay.
         val over = bearing - bearing.coerceIn(range.least + ROOM, range.most - ROOM)
-        val lift = raised.at(fraction).coerceIn(0.0, 1.0)
-        val lead = 1 - (1 - lift) * (1 - lift) * (1 - lift)
         // He sinks a little into the shot, unless he is low already.
-        val low = crouch.at(fraction).coerceIn(0.0, 1.0)
-        val sink = SINK_IN * lead * (1 - low) * upright.at(fraction)
+        val sink = SINK_IN * lead * (1 - low)
         val legs = moment.pose.moved(over.coerceIn(-PIVOT, PIVOT), give, sink)
         // A tilt turns his hips a little too, and the gun must not follow that.
         val reach = short(Math.toDegrees(placement.heading) + legs.hips, point).coerceIn(range.least + ROOM / 2, range.most - ROOM / 2)
-        val dip = if (jolt == null) 0.0 else jolt.dip * loose.at(fraction)
-        val up = pitch.at(fraction) + (jolt?.climb ?: 0.0) - dip
+        val up = pitch.at(fraction) + (jolt?.climb ?: 0.0)
+        val free = loose.at(fraction)
         val breath = mix(habits.breath(tick - 1), habits.breath(tick), fraction)
-        val held = carry.draw(weapon, legs, turnY(-(legs.hips + reach)), Carrying(mix(lift, smooth(lift), 0.75), lead, upright.at(fraction).coerceIn(0.0, 1.0), breath, alert.at(fraction), dip)) {
+        val held = carry.draw(weapon, legs, turnY(-(legs.hips + reach)), Carrying(mix(lift, smooth(lift), 0.75), lead, breath, alert.at(fraction), jolt?.dip ?: 0.0, jolt?.twist ?: 0.0, free, give?.off ?: 0.0)) {
             hold(weapon, legs, low, up, reach, it)
         }
         give?.nod(held.pose)
