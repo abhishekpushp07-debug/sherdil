@@ -488,12 +488,31 @@ class LossRetryTest {
         assertEquals(0L to 0, over.world.tick to over.run)
         assertEquals(chowki7().start(7).soldier.hp, over.world.soldier.hp)
         assertEquals("reach", over.stepId)
-        // Nothing of the lost night is in it, so it plays like the first one did.
-        val first = night()
-        repeat(200) {
-            for (one in listOf(first, over)) one.step(quiet.copy(my = -1.0))
-            assertEquals(first.world.fingerprint(), over.world.fingerprint())
+    }
+
+    @Test
+    fun `Loss retry · after a lost and retried night the same mission starts over like a night nobody has played`() {
+        val mission = chowki7()
+        val lost = Attempt(mission, enemies, seed = 7)
+        val player = Player()
+        fun lose() {
+            repeat(300) { lost.step(player.work(lost.world)) }
+            lost.spoil()
+            if (lost.world.status == Status.PLAYING) lost.fall()
         }
+        lose()
+        lost.retry()
+        lose()
+
+        val nights = listOf(Attempt(mission, enemies, seed = 7), Attempt(chowki7(), enemies, seed = 7))
+        val players = nights.map { Player() }
+        var shots = 0
+        while (nights[1].world.status == Status.PLAYING && nights[1].world.tick < 120 * TICKS_PER_SECOND) {
+            for ((night, one) in nights.zip(players)) night.step(one.work(night.world))
+            shots += nights[1].world.events.count { it is Event.Shot && it.target == 0L }
+            assertEquals(nights[1].world.fingerprint(), nights[0].world.fingerprint(), "Tick ${nights[1].world.tick}")
+        }
+        assertTrue(shots > 0, "Nobody shot at him")
     }
 
     @Test

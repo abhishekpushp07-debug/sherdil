@@ -31,7 +31,6 @@ import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.guard
-import app.sherdil.rules.insideArc
 import app.sherdil.rules.keyedEvents
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
@@ -212,8 +211,10 @@ class LossEnemyTest {
         val soldier = world.soldier
         val open = standing.all { gap(it.shape, kill.at) > 4.0 }
         val ducked = soldier.guard == Guard.DUCKED && standing.any { it.id == soldier.shelter?.cover && gap(it.shape, kill.at) <= COVER_REACH }
+        // Cover protects 60 degrees to either side of its front, so a shot from beside it has less than half its length along that front.
+        val beside = soldier.shelter?.let { sin(it.heading) * (kill.from.x - kill.at.x) - cos(it.heading) * (kill.from.y - kill.at.y) < metres / 2 - 1e-9 } == true
         return when {
-            !stopped && ducked && !insideArc(world, soldier, kill.from) -> Reason.EXPOSED_SIDE
+            !stopped && ducked && beside -> Reason.EXPOSED_SIDE
             !stopped && open && soldier.action is Action.Reload -> Reason.RELOADING_IN_THE_OPEN
             !stopped && open && openTicks > 3 * TICKS_PER_SECOND -> Reason.OPEN_GROUND
             else -> null
@@ -293,9 +294,10 @@ class LossEnemyTest {
 
             assertPlaysAgain(lost)
         }
-        // The evidence quotes these two lines.
+        // The evidence quotes these lines.
         val (posts, falls) = sample.partition { it.world.loss?.primary is LossCause.PostFell }
         val reasons = falls.groupingBy { it.fall.reason }.eachCount()
+        println("HIDDEN SHOOTER ${falls.count { it.fall.hit?.seen == false }}")
         println("SAMPLE ${sample.size} defeats: the hut ${posts.size}, $reasons")
         println("WITHOUT ADVICE ${falls.filter { it.fall.reason == null }.groupingBy { it.unadvised() }.eachCount()}")
     }

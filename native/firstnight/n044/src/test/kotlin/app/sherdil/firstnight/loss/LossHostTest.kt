@@ -134,18 +134,22 @@ class LossHostTest {
 
     private fun World.lacks(item: Long) = items.none { it.id == item }
 
-    /** The touch part of a host. Each press on a control is sent once, on the next tick, and those from before a retry never. */
+    /** One finger on one button. It is over once the finger is lifted. */
+    private class Press(val finger: Int, val touch: Input, var over: Boolean = false)
+
+    /** The touch part of a host. Each press on a control is sent once and in order, and those from before a retry never. */
     private class Glass(var attempt: Attempt) {
-        private val pressed = mutableMapOf<Int, Button>()
+        private val waiting = mutableListOf<Press>()
+        private var last = Input()
         private var fingers = attempt.world.forgetFingers()
 
-        fun down(finger: Int, button: Button) { pressed[finger] = button }
+        fun down(finger: Int, button: Button) { waiting += Press(finger, button.touch) }
 
         /** A tap can begin and end between two ticks, so lifting the finger takes nothing back. */
-        fun up(@Suppress("UNUSED_PARAMETER") finger: Int) = Unit
+        fun up(finger: Int) { waiting.find { it.finger == finger && !it.over }?.over = true }
 
-        /** The system took the finger away, so it never was a press. */
-        fun cancel(finger: Int) { pressed -= finger }
+        /** The system took the finger away, so what it was doing never was a press. Its finished taps stay. */
+        fun cancel(finger: Int) { waiting.removeAll { it.finger == finger && !it.over } }
 
         fun retry() {
             attempt.retry()
@@ -159,18 +163,25 @@ class LossHostTest {
 
         private fun begin() {
             fingers = attempt.world.forgetFingers()
-            pressed.clear()
+            waiting.clear()
+            last = Input()
         }
 
+        /** Whether both press the same control. One Input has room for one of them. */
+        private fun Input.clashes(other: Input) =
+            drop && other.drop || roll && other.roll || swap != null && other.swap != null || take != null && other.take != null
+
         fun play(ticks: Int) = repeat(ticks) {
-            val touch = pressed.values.fold(Input()) { all, button ->
-                val one = button.touch
-                Input(
-                    mx = all.mx + one.mx, my = all.my + one.my, drop = all.drop || one.drop, roll = all.roll || one.roll,
-                    swap = all.swap ?: one.swap, take = all.take ?: one.take,
+            var touch = Input()
+            // The rules see a second press on the same control only after a tick without it.
+            while (waiting.isNotEmpty() && !waiting.first().touch.let { it.clashes(touch) || it.clashes(last) }) {
+                val one = waiting.removeFirst().touch
+                touch = Input(
+                    mx = touch.mx + one.mx, my = touch.my + one.my, drop = touch.drop || one.drop, roll = touch.roll || one.roll,
+                    swap = touch.swap ?: one.swap, take = touch.take ?: one.take,
                 )
             }
-            pressed.clear()
+            last = touch
             attempt.step(fingers.input(touch))
         }
     }
@@ -269,6 +280,47 @@ class LossHostTest {
         glass.play(5)
         assertFalse(take.worked(attempt.world), "It was taken away before the tick")
         glass.down(1, take)
+        glass.play(20)
+        assertTrue(take.worked(attempt.world))
+    }
+
+    @Test
+    fun `Loss host · quick taps of one finger all count, in their order`() {
+        // Drop and then take, both before the next tick.
+        val (attempt, glass) = fallHolding(take)
+        glass.up(1)
+        for (button in listOf(drop, take)) { glass.down(1, button); glass.up(1) }
+        glass.play(1)
+        assertTrue(drop.worked(attempt.world) && take.worked(attempt.world), "Different buttons go out together")
+
+        // A second tap on the same button waits until the first has been let go, or it would be one long press.
+        val (twice, other) = fallHolding(drop)
+        other.up(1)
+        for (id in listOf(FIRST_DEVICE, SECOND_DEVICE)) { other.down(1, Button("take $id", Input(take = id)) { it.lacks(id) }); other.up(1) }
+        other.down(1, drop)
+        other.play(1)
+        assertTrue(twice.world.lacks(FIRST_DEVICE) && !twice.world.lacks(SECOND_DEVICE) && !drop.worked(twice.world))
+        other.play(2)
+        assertTrue(twice.world.lacks(SECOND_DEVICE) && drop.worked(twice.world))
+    }
+
+    @Test
+    fun `Loss host · a press the system takes away leaves the finished tap before it, and other fingers, alone`() {
+        val (attempt, glass) = fallHolding(take)
+        glass.up(1)
+        glass.down(1, drop)
+        glass.up(1)
+        glass.down(2, buttons.single { it.name == "swap" })
+        glass.down(1, take)
+        glass.cancel(1)
+        glass.play(20)
+        assertTrue(drop.worked(attempt.world), "The finished tap is gone")
+        assertEquals(Slot.KHUKRI, attempt.world.soldier.hand, "The other finger is gone")
+        assertFalse(take.worked(attempt.world))
+        // A finished tap cannot be taken back.
+        glass.down(1, take)
+        glass.up(1)
+        glass.cancel(1)
         glass.play(20)
         assertTrue(take.worked(attempt.world))
     }

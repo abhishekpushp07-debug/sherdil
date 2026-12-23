@@ -194,6 +194,7 @@ class TapeTest {
         for (id in listOf(-1L, Long.MIN_VALUE)) for (input in listOf(Input(take = id), Input(tap = id))) assertTrue("$id" in reason(listOf(3L to input)))
         for (push in listOf(Input(mx = Double.NaN), Input(my = Double.POSITIVE_INFINITY))) assertTrue("stick" in reason(listOf(3L to push)))
         assertTrue("-1" in reason(emptyList(), end = -1))
+        assertTrue("0" in reason(emptyList(), end = 0), "Nothing was played")
         assertTrue("long" in reason(emptyList(), end = LONGEST_TICKS + 1))
         assertTrue("start" in reason(emptyList(), start = null))
         assertTrue("start" in reason(emptyList(), end = 0, start = null), "An empty log")
