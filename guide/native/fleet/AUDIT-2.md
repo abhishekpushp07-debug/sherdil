@@ -1,6 +1,6 @@
 # Second audit: movement, senses, director, saving
 
-23 December 2026, on `aa5f536e`. Four auditors who had not written the code read the pockets of N006, N021, N027 and N034, compared each criterion with its proof and put 138 faults into the code, one at a time. A second agent tried to refute what each of them found, with a test of its own. For N006, N021 and N027 no finding fell, only one detail of one (the crouch after a roll from prone is on its card). The check of N034 was still running when this was written, so its rows carry one opinion.
+23 December 2026, on `aa5f536e`. Four auditors who had not written the code read the pockets of N006, N021, N027 and N034, compared each criterion with its proof and put 138 faults into the code, one at a time. A second agent tried to refute what each of them found, with a test of its own. Of 16 findings one fell (N034.14: a real bandage was already saved and tested at every tick by then) and one lost a detail (N006.07: the crouch after a roll from prone is on its card).
 
 | Phase | Faults | Caught | Wrong in play | Not or thinly proved |
 |---|---|---|---|---|
@@ -19,3 +19,5 @@ Wrong in play, each with its owner:
 These pockets count as built, not proved, until their owners send the repair.
 
 What held best: the real first night was closed and opened again 86 times and came back the same each time.
+
+For N034 the missing checks are small: the locks on `resume` and `chooseLevel`, the message when a newer game's save blocks saving, armour on a raised floor in an older save, and a touch that holds fire on going on. M18 has them. M01 (N006.17) and M17 (N027) have sent their missing tests already.
