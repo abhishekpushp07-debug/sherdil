@@ -286,6 +286,9 @@ class Foe(id: Long, val kind: FoeKind, pos: Vec2, hp: Double, val routine: Routi
     var aiming = false
     var surrendered = false
 
+    /** He runs for a way out and fights no more. */
+    var leaving = false
+
     init {
         vest = kind.vest?.newVest()
         helmet = kind.helmet?.newHelmet()
@@ -296,6 +299,7 @@ class Foe(id: Long, val kind: FoeKind, pos: Vec2, hp: Double, val routine: Routi
         it.posture = posture
         it.aiming = aiming
         it.surrendered = surrendered
+        it.leaving = leaving
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -304,6 +308,7 @@ class Foe(id: Long, val kind: FoeKind, pos: Vec2, hp: Double, val routine: Routi
         add(posture)
         add(aiming)
         add(surrendered)
+        add(leaving)
         when (routine) {
             Routine.Stand -> add(0)
             is Routine.Patrol -> {

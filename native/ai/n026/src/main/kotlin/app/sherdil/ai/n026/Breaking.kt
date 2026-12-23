@@ -101,6 +101,7 @@ private fun waysOut(world: World, foe: Foe): List<Vec2> {
 
 internal fun Morale.flee(world: World, foe: Foe) {
     standDown(world, foe, Pose.WALK)
+    foe.leaving = true
     fleeing[foe.id] = Flight(waysOut(world, foe))
 }
 
@@ -167,6 +168,7 @@ internal fun isThere(world: World, at: Vec2, goal: Vec2) =
 private fun Morale.giveUp(world: World, foe: Foe) {
     fleeing -= foe.id
     foe.surrendered = true
+    foe.leaving = false
     foe.velocity = STILL
     standDown(world, foe, Pose.STAND)
     prisoners[foe.id] = Prisoner(world.tick, dropGun(world, foe))
