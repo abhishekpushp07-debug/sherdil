@@ -21,6 +21,7 @@ import app.sherdil.rules.distance
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
 import kotlin.math.PI
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -142,7 +143,7 @@ class FallBackTest {
         it.run(90)
         it.foes[0].hp = hp
         repeat(300) { _ -> if (Pressure.of(it).hurt[it.foes[0].id]?.goal != null || it.tick < 100) it.run(1) }
-        assertEquals(it.tick - 1, Pressure.of(it).hurt.getValue(it.foes[0].id).since, "He has just arrived")
+        assertEquals(0, Pressure.of(it).hurt.getValue(it.foes[0].id).quiet, "He has just arrived")
     }
 
     @Test
@@ -191,7 +192,7 @@ class FallBackTest {
             val world = down()
             while (world.tick < 500) {
                 // Nothing heals him before.
-                Pressure.of(world).hurt[world.foes[0].id] = Hurt(goal = null, since = 290)
+                Pressure.of(world).hurt[world.foes[0].id] = Hurt(goal = null, quiet = 100)
                 disturbed.step(world, Input(holdFire = true))
             }
             world.foes[0].hp = 30.0
@@ -200,5 +201,67 @@ class FallBackTest {
             disturbed.step(world, Input(holdFire = true))
             assertEquals(31.0, world.foes[0].hp, name)
         }
+    }
+
+    @Test
+    fun `Flank · a soldier who sways does not keep a hurt man idle`() {
+        // In these maps, out of 500, the edge of a rock shows the man for a moment at each turn of the soldier.
+        for (seed in listOf(33L, 97L, 161L, 276L, 291L)) {
+            val random = Random(seed)
+            val world = field(seed = seed).also {
+                it.soldier.hand = Slot.KHUKRI
+                it.soldier.hp = 1e9
+            }
+            repeat(16) {
+                val at = Vec2(random.nextDouble(35.0, 65.0), random.nextDouble(4.0, 40.0))
+                if (distance(at, Vec2(50.0, 33.0)) > 2.5) world.piece(CoverKind.ROCK, at.x - 1, at.y - 0.5, at.x + 1, at.y + 0.5)
+            }
+            val man = world.man(50.0, 33.0, FoeKind.BANDOOKCHI).also { it.heading = PI }
+            world.run(90)
+            man.hp = 30.0
+            var last = world.tick
+            repeat(1800) {
+                val before = man.hp
+                // 2.4 m to one side and back.
+                rules.step(world, Input(mx = if (it / 18 % 2 == 0) 1.0 else -1.0, holdFire = true))
+                if (man.hp > before || world.events.any { event -> event is Event.Shot && event.who == man.id }) last = world.tick
+                assertTrue(world.tick - last < 600, "Seed $seed, tick ${world.tick}: 20 seconds without a shot or a bandage")
+            }
+        }
+    }
+
+    @Test
+    fun `Flank · while the soldier can see him he neither heals nor counts, and then goes on`() {
+        val world = down()
+        val man = world.foes[0]
+        world.run(200)
+        val quiet = Pressure.of(world).hurt.getValue(man.id).quiet
+        assertEquals(200, quiet)
+        // He is moved away from his rock for a moment.
+        val behind = man.pos
+        man.pos = Vec2(60.0, behind.y)
+        world.run(5)
+        assertEquals(quiet, Pressure.of(world).hurt.getValue(man.id).quiet)
+        man.pos = behind
+        var began = 0
+        world.run(100) {
+            began += events.count { it is PatchesUp }
+            if (tick % 50 == 0L) man.pos = Vec2(60.0, behind.y) else man.pos = behind
+        }
+        assertEquals(1, began, "One event")
+        assertTrue(man.hp in 38.0..41.0, "About 58 ticks of healing: ${man.hp}")
+    }
+
+    @Test
+    fun `Flank · a hurt man whose new place is taken stays where he is`() {
+        val world = fight()
+        val man = world.foes[0]
+        world.run(90)
+        man.hp = 30.0
+        world.run(5)
+        val goal = checkNotNull(Pressure.of(world).hurt.getValue(man.id).goal)
+        world.piece(CoverKind.BOULDER, goal.x - 1, goal.y - 1, goal.x + 1, goal.y + 0.4)
+        world.run(2)
+        assertEquals(null, Pressure.of(world).hurt.getValue(man.id).goal)
     }
 }
