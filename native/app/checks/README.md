@@ -1202,3 +1202,20 @@ blocked and two exposed sightlines at the armoury. A visible source must
 change the exposed shots while the roof and walls hide it in the others.
 The host decoder checks geometry and projected pixels. It cannot measure
 handset frame time, device input latency or a player's reaction.
+
+### Western patrol under active pressure
+
+FlareFlightTest also walks from the armoury to the trench with Pehli Raat
+tactics, spacing and the defences enabled. The camera takes no manual input
+during this reveal. Render the second recording beside its guard trace.
+
+```sh
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/western-line.bin west.mp4 --western-line
+```
+
+The opening second is unlit. Frame 121 is three seconds into the flare.
+The check replays the measured focal length, tests the peak area of each
+western soldier against the background and requires three distinct
+silhouettes over consecutive frames. The Kotlin test also follows the
+automatic return and the remaining duration of the light. The armoury
+start is a fixture. It skips the initial mission approach.
