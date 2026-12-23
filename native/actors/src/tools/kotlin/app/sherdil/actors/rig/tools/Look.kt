@@ -31,11 +31,25 @@ private val LOOKS: Map<String, () -> File> = mapOf(
     "overhead-back" to {
         turning("overhead-back", SOLDIER, Vec3(0.0, 1.50, 0.0), 1.10, listOf(0, 60, 120, 180), 460, 560, overhead(1.0))
     },
-    "thigh" to { turning("thigh", SOLDIER, Vec3(0.0, 0.85, -0.10), 0.90, listOf(0, 45, 90, 150), 460, 560, Pose().apply { bend(thigh(Side.RIGHT), flex = 90.0); bend(shin(Side.RIGHT), flex = 90.0) }) },
+    "thigh" to { turning("thigh", SOLDIER, Vec3(0.0, 0.92, -0.10), 0.70, listOf(-40, 20, 60, 150), 460, 560, Pose().apply { bend(thigh(Side.RIGHT), flex = 90.0); bend(shin(Side.RIGHT), flex = 90.0); bend(upperArm(Side.RIGHT), aside = 40.0) }) },
+    "elbow" to {
+        watch("elbow", 2.0, 12, 6, 300, 340, camera = { Camera.around(Vec3(0.24, 1.14, -0.10), 75.0, 0.62) }) { time -> SOLDIER.posed(folded(time / 2)) }
+    },
+    "knee" to {
+        watch("knee", 2.0, 12, 6, 300, 340, camera = { Camera.around(Vec3(0.09, 0.62, -0.10), 75.0, 0.95) }) { time -> SOLDIER.posed(folded(time / 2)) }
+    },
     "bends" to {
         watch("bends", 2.0, 12, camera = { Camera.around(MIDDLE, 60.0, 2.3) }) { time -> SOLDIER.posed(bends(sin(PI * time / 2))) }
     },
 )
+
+/** Right elbow and knee from straight to as far as they go, the thigh out of the way. */
+fun folded(share: Double) = Pose().apply {
+    bend(Bone.UPPER_ARM_R, flex = 25.0 * share, aside = 14.0)
+    bend(Bone.FOREARM_R, flex = 145 * share)
+    bend(Bone.THIGH_R, flex = 75 * share, aside = 4.0)
+    bend(Bone.SHIN_R, flex = 140 * share)
+}
 
 /** Both hands from the thighs to a high shelf. */
 fun overhead(share: Double) = Pose().apply {

@@ -4,6 +4,7 @@ import app.sherdil.actors.rig.tools.GUIDES
 import app.sherdil.actors.rig.tools.Guide
 import app.sherdil.actors.rig.tools.Mesh
 import app.sherdil.actors.rig.tools.PARTS
+import app.sherdil.actors.rig.tools.folded
 import app.sherdil.actors.rig.tools.overhead
 import app.sherdil.rules.StanceRow
 import kotlin.math.abs
@@ -141,6 +142,100 @@ class BodyTest {
         assertTrue(stretch < 4.2, "the armpit stretches $stretch times")
         val locked = overhead(1.0).apply { this[Bone.CLAVICLE_R] = Quat.IDENTITY }
         assertTrue(solve(locked)[Bone.UPPER_ARM_R].at.y - low[Bone.UPPER_ARM_R].at.y < 0.050, "a locked clavicle must show")
+    }
+
+    private fun Solved.chain(vararg bones: Bone) = bones.map { this[it].at.array() }
+
+    private class Fold(val section: Double, val cap: Double, val wrong: Double)
+
+    /**
+     * Folds elbow and knee in steps of 5 degrees. Returns the least section left, how far the cap of the joint still stands off it, and the most cloth inside out.
+     * In a tight fold a slice runs on into the crease and hides a flat kneecap, so the cap is measured by itself.
+     */
+    private fun fold(name: String, bones: List<Bone>, turnedIn: Double, spoil: (FloatArray) -> Unit = {}): Fold {
+        val bind = PARTS.getValue(name).shape()
+        val sculpture = solve(BIND)
+        val (a, b, c) = bones
+        val round = cap(bind, sculpture, bones)
+        var section = 9.0
+        var least = 9.0
+        var worst = 0
+        var wrong = 0.0
+        for (step in 0..29) {
+            val pose = folded(step / 29.0).apply { bend(Bone.FOREARM_R, flex = 145 * step / 29.0, twist = turnedIn) }
+            val man = solve(pose)
+            val moved = Measure.skin(bind, palette(pose).also(spoil))
+            val bend = Measure.bend(bind, moved, sculpture.chain(a, b, c), man.chain(a, b, c), (sculpture[a].turn * Vec3.RIGHT).array(), (man[a].turn * Vec3.RIGHT).array(), 0.45, 19)
+            assertEquals(0, bend.missed, "$name has a hole at step $step")
+            section = min(section, bend.area)
+            val stands = cap(moved, man, bones) / round
+            if (stands < least) { least = stands; worst = step * 5 }
+            wrong = max(wrong, insideOut(moved, man[b].at, (man[a].at - man[b].at).unit() + (man[c].at - man[b].at).unit()))
+        }
+        println("%-8s turned %3.0f: least section %.2f, cap stands at %.2f of %.0f mm near %d degrees, inside out %.1f cm2".format(name, turnedIn, section, least, round * 1000, worst, wrong * 1e4))
+        return Fold(section, least, wrong)
+    }
+
+    /** From the joint straight out to the cloth on the outside of the bend. */
+    private fun cap(shape: Shape, man: Solved, bones: List<Bone>): Double {
+        val (a, b, c) = bones.map { man[it].at }
+        val along = ((b - a).unit() + (c - b).unit()).unit()
+        val out = ((man[bones[0]].turn * Vec3.RIGHT) cross along).unit() * (if (bones[1] == Bone.SHIN_R) 1.0 else -1.0)
+        fun corner(i: Int) = Vec3(shape.positions[i * 3].toDouble(), shape.positions[i * 3 + 1].toDouble(), shape.positions[i * 3 + 2].toDouble()) - b
+        return (shape.indices.indices step 3).mapNotNull { t ->
+            val (p, q, r) = (0..2).map { corner(shape.indices[t + it]) }
+            val face = (q - p) cross (r - p)
+            val far = (p dot face) / (out dot face)
+            val hit = out * far
+            far.takeIf { it in 0.0..0.15 && listOf(p to q, q to r, r to p).all { (s, e) -> (((e - s) cross (hit - s)) dot face) >= 0 } }
+        }.max()
+    }
+
+    /** Cloth round a joint that faces the wrong way, leaving out the hollow of the bend, where it folds on itself unseen. The fold runs to 15 mm past the hinge. */
+    private fun insideOut(shape: Shape, joint: Vec3, hollow: Vec3): Double {
+        fun corner(of: FloatArray, i: Int) = Vec3(of[i * 3].toDouble(), of[i * 3 + 1].toDouble(), of[i * 3 + 2].toDouble())
+        return (shape.indices.indices step 3).sumOf { t ->
+            val (a, b, c) = (0..2).map { corner(shape.positions, shape.indices[t + it]) }
+            val lit = (0..2).map { corner(shape.normals, shape.indices[t + it]) }.reduce(Vec3::plus)
+            val face = (b - a) cross (c - a)
+            val off = (a + b + c) * (1.0 / 3) - joint
+            if ((face dot lit) < 0 && off.length < 0.16 && (hollow.length < 0.2 || (off dot hollow.unit()) < -0.015)) face.length / 2 else 0.0
+        }
+    }
+
+    @Test
+    fun `elbow and knee keep their cloth through a full bend`() {
+        val elbow = listOf(Bone.UPPER_ARM_R, Bone.FOREARM_R, Bone.HAND_R)
+        val knee = listOf(Bone.THIGH_R, Bone.SHIN_R, Bone.FOOT_R)
+        for (fold in listOf(fold("jacket", elbow, 0.0), fold("jacket", elbow, 80.0), fold("jacket", elbow, -80.0), fold("trousers", knee, 0.0))) {
+            assertTrue(fold.section > 0.75, "a joint thins to ${fold.section}")
+            assertTrue(fold.cap > 0.75, "the outside of a joint sinks to ${fold.cap}")
+            assertTrue(fold.wrong < 0.0002, "${fold.wrong} square metres turn inside out")
+        }
+        // Let the cloth between thigh and shin follow both by plain averaging, as without a joint that bends by halves: the knee must be seen to collapse.
+        fun averaged(palette: FloatArray) {
+            for (i in 0 until JOINT_FLOATS) palette[Helper.KNEE_R.joint * JOINT_FLOATS + i] = (palette[Bone.THIGH_R.joint * JOINT_FLOATS + i] + palette[Bone.SHIN_R.joint * JOINT_FLOATS + i]) / 2
+        }
+        assertTrue(fold("trousers", knee, 0.0) { averaged(it) }.cap < 0.75)
+    }
+
+    @Test
+    fun `cuffs stay tucked while elbow, wrist, knee and ankle bend`() {
+        fun seam(tuck: String, cover: String, at: Bone, pose: Pose): Measure.Seam {
+            val (inner, outer) = PARTS.getValue(tuck).shape() to PARTS.getValue(cover).shape()
+            val frame = solve(BIND)[at]
+            val skin = palette(pose)
+            return Measure.seam(inner, outer, Measure.skin(inner, skin), Measure.skin(outer, skin), frame.at.array(), (frame.turn * Vec3.UP).array())
+        }
+        for (step in 0..6) for (lean in listOf(-1, 1)) {
+            val pose = folded(step / 6.0)
+            for ((tuck, cover, at) in listOf(Triple("glove right", "jacket", Bone.HAND_R), Triple("boot right", "trousers", Bone.FOOT_R))) {
+                pose.bend(at, flex = 25.0 * lean * step / 6)
+                val seam = seam(tuck, cover, at, pose)
+                if (step == 6) println("Seam $tuck, lean $lean: $seam")
+                assertEquals(0, seam.open + seam.unsewn, "$tuck shows a gap: $seam")
+            }
+        }
     }
 
     private companion object {

@@ -5,9 +5,9 @@ import java.util.PriorityQueue
 import kotlin.math.sqrt
 
 /**
- * Removes the vertices a closed surface misses least until [triangles] are left, by quadric errors over [traits] (Garland and Heckbert).
- * The traits of a vertex begin with its place in metres. What follows is anything else worth keeping, scaled to metres:
- * where it goes in a bent pose keeps the joints supple, its normal keeps the folds, its colour keeps the brows.
+ * Removes the vertices a closed surface misses least until [triangles] are left by quadric errors over [traits] (Garland and Heckbert).
+ * The traits of a vertex are its place, its normal, its place in a bent pose, and its colour, all scaled to metres:
+ * the normal keeps the folds, where it goes in a bent pose keeps the joints supple, its colour keeps the brows.
  * Vertices never move, so all of them stay on the sculpted skin. Returns the corners that are left.
  */
 fun simplified(corners: IntArray, traits: Array<DoubleArray>, triangles: Int): IntArray {
@@ -34,15 +34,23 @@ fun simplified(corners: IntArray, traits: Array<DoubleArray>, triangles: Int): I
     }
     for (a in traits.indices) for (b in neighbours(a)) if (a < b) offer(a, b)
 
-    /** A face may not flip or turn into a needle when one corner moves. */
+    /** A face may not flip, neither here nor in the bent pose, nor turn into a needle when one corner moves. */
     fun spoils(t: Int, from: Int, to: Int): Boolean {
-        fun place(v: Int) = traits[v].let { Vec3(it[0], it[1], it[2]) }
-        val now = (0..2).map { place(faces[t * 3 + it]) }
-        val then = (0..2).map { place(faces[t * 3 + it].let { v -> if (v == from) to else v }) }
-        val before = (now[1] - now[0]) cross (now[2] - now[0])
-        val after = (then[1] - then[0]) cross (then[2] - then[0])
-        val longest = maxOf((then[1] - then[0]).length, (then[2] - then[1]).length, (then[0] - then[2]).length)
-        return (before dot after) < 0.3 * before.length * after.length || after.length < 0.08 * longest * longest
+        fun trait(v: Int, at: Int) = traits[v].let { Vec3(it[at], it[at + 1], it[at + 2]) }
+        val now = (0..2).map { faces[t * 3 + it] }
+        val then = now.map { if (it == from) to else it }
+        fun across(corners: List<Int>, at: Int) = corners.map { trait(it, at) }.let { (a, b, c) -> (b - a) cross (c - a) }
+        for (at in listOf(PLACE, BENT)) {
+            val before = across(now, at)
+            val after = across(then, at)
+            if ((before dot after) < 0.3 * before.length * after.length) return true
+        }
+        val face = across(then, PLACE)
+        // The normals the corners bring along must still agree with the face, or it would be lit from the wrong side.
+        val lit = then.map { trait(it, NORMAL) }.reduce(Vec3::plus)
+        if ((face dot lit) < 0.5 * face.length * lit.length) return true
+        val longest = (0..2).maxOf { (trait(then[it], PLACE) - trait(then[(it + 1) % 3], PLACE)).length }
+        return face.length < 0.08 * longest * longest
     }
 
     while (left > triangles) {
@@ -71,6 +79,11 @@ fun simplified(corners: IntArray, traits: Array<DoubleArray>, triangles: Int): I
     }
     return alive.indices.filter { alive[it] }.flatMap { t -> (0..2).map { faces[t * 3 + it] } }.toIntArray()
 }
+
+/** Where the three numbers of each trait begin. */
+private const val PLACE = 0
+private const val NORMAL = 3
+private const val BENT = 6
 
 /** The squared distance to a set of planes in any number of dimensions: v·Av − 2b·v + c. */
 private class Quadric(private val size: Int) {

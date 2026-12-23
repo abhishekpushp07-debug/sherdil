@@ -71,12 +71,23 @@ private fun arm(p: Vec3, side: Side, share: Double, skin: Weights) {
     val down = -local(p, upperArm(side)).y
     val elbow = -forearm(side).offset.y
     val wrist = elbow - hand(side).offset.y
-    val below = smooth(-0.055, 0.055, down - elbow)
-    twist(share * (1 - below) * (1 - below), down / (elbow - 0.04), Helper.UPPER_ARM_TOP_R, Helper.UPPER_ARM_MIDDLE_R, upperArm(side), side, skin)
-    skin.add(Helper.ELBOW_R, side, share * 2 * below * (1 - below))
+    val (above, half, below) = hinge(smooth(-0.055, 0.055, down - elbow), smooth(-0.030, 0.030, local(p, forearm(side)).z))
+    twist(share * above, down / (elbow - 0.04), Helper.UPPER_ARM_TOP_R, Helper.UPPER_ARM_MIDDLE_R, upperArm(side), side, skin)
+    skin.add(Helper.ELBOW_R, side, share * half)
     val held = smooth(-0.022, 0.022, down - wrist)
-    twist(share * below * below * (1 - held), (down - elbow - 0.03) / 0.18, Helper.FOREARM_TOP_R, Helper.FOREARM_MIDDLE_R, forearm(side), side, skin)
+    twist(share * below * (1 - held), (down - elbow - 0.03) / 0.18, Helper.FOREARM_TOP_R, Helper.FOREARM_MIDDLE_R, forearm(side), side, skin)
     if (held > 0) fingers(p, side, share * held, skin)
+}
+
+/**
+ * How much of the cloth at a hinge follows the bone above, the joint that bends by halves and the bone below, going [down] past it from 0 to 1.
+ * On the [outside] of the bend the cap rides wholly on the middle joint, or it would sink. In the hollow the three run softly into each other.
+ */
+private fun hinge(down: Double, outside: Double): Triple<Double, Double, Double> {
+    val up = 1 - down
+    val half = 2 * (1 + outside) * down * up
+    val above = (1 - half) * up * up / (up * up + down * down)
+    return Triple(above, half, 1 - half - above)
 }
 
 /** A limb twists little by little from its top to its end. */
@@ -114,12 +125,13 @@ private fun cone(p: Vec3, digit: Digit, side: Side, number: Int): Double {
 fun fingertip(side: Side, digit: Digit): Vec3 = BOUND[knuckle(side, digit, 3)] * (knuckle(side, digit, 3).offset * 0.6)
 
 private fun leg(p: Vec3, side: Side, share: Double, skin: Weights) {
-    val knee = smooth(-0.065, 0.065, -local(p, shin(side)).y)
-    skin.add(thigh(side).joint, share * (1 - knee) * (1 - knee))
-    skin.add(Helper.KNEE_R, side, share * 2 * knee * (1 - knee))
+    val knee = local(p, shin(side))
+    val (above, half, below) = hinge(smooth(-0.065, 0.065, -knee.y), smooth(-0.020, 0.090, -knee.z))
+    skin.add(thigh(side).joint, share * above)
+    skin.add(Helper.KNEE_R, side, share * half)
     val ankle = local(p, foot(side))
-    val boot = share * knee * knee * smooth(-0.03, 0.05, -ankle.y)
-    skin.add(shin(side).joint, share * knee * knee - boot)
+    val boot = share * below * smooth(-0.03, 0.05, -ankle.y)
+    skin.add(shin(side).joint, share * below - boot)
     val ball = smooth(-0.022, 0.022, toe(side).offset.z - ankle.z)
     skin.add(foot(side).joint, boot * (1 - ball))
     skin.add(toe(side).joint, boot * ball)
