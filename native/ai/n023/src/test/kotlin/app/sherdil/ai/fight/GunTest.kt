@@ -1,5 +1,7 @@
 package app.sherdil.ai.fight
 
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
@@ -131,6 +133,33 @@ class GunTest {
             world.soldier.hp = 0.0
             assertEquals(0.0, shotChance(world, foe, gun))
         }
+    }
+
+    @Test
+    fun `Combat · the first shot waits his reaction time`() {
+        for (difficulty in Difficulty.entries) for (kind in FoeKind.entries) {
+            val world = duel(cover = null, kind = kind, options = Options(difficulty), metres = 20.0)
+            val foe = world.foes[0]
+            world.playUntil { Minds.of(world)[foe].state is State.Combat }
+            val start = world.tick
+            world.playUntil { world.events.any { it is Event.Shot } }
+            // Never earlier than the half second of his warning.
+            val wanted = maxOf(15.0, kind.react * REACTION.getValue(difficulty) * 30)
+            assertEquals(wanted, (world.tick - start).toDouble(), 1.0, "$kind $difficulty")
+        }
+    }
+
+    @Test
+    fun `Combat · losing sight for a moment does not make him wait again`() {
+        val world = duel(cover = null, kind = FoeKind.NISHANCHI, metres = 20.0)
+        val foe = world.foes[0]
+        world.playUntil { world.events.any { it is Event.Shot } }
+        val ready = fighterOf(world, foe).plan?.ready
+        world.soldier.pos = Vec2(30.0, 59.0)
+        world.playUntil { Minds.of(world)[foe].state is State.Lost }
+        world.soldier.pos = soldier
+        world.playUntil { Minds.of(world)[foe].state is State.Combat }
+        assertEquals(ready, fighterOf(world, foe).plan?.ready)
     }
 
     private companion object {

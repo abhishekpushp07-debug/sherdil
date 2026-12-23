@@ -112,7 +112,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     if (plan.step != Step.RUN && threat != foe.pos) face(foe, headingOf(threat - foe.pos))
     fighter.plan = when (plan.step) {
         Step.RUN -> run(world, foe, fighter, plan)
-        Step.DOWN -> hide(world, fighting, foe, plan, gun)
+        Step.DOWN -> hide(world, fighting, foe, plan, gun, threat)
         Step.LOOK -> look(world, foe, fighter, plan, gun, threat)
         Step.TELL -> if (world.events.any { it == Acted(foe.id, Act.SHOT) }) fire(world, foe, fighter, plan.copy(step = Step.FIRE), gun, threat) else plan
         Step.FIRE -> fire(world, foe, fighter, plan, gun, threat)
@@ -172,12 +172,12 @@ private fun duck(world: World, foe: Foe, fighter: Fighter, plan: Plan): Plan {
 }
 
 /** Hidden, he waits and changes an empty magazine. He never rises with an empty gun. */
-private fun hide(world: World, fighting: Fighting, foe: Foe, plan: Plan, gun: Gun): Plan {
+private fun hide(world: World, fighting: Fighting, foe: Foe, plan: Plan, gun: Gun, threat: Vec2): Plan {
     if (plan.spot != null && !step(world, foe, plan.spot.at)) return plan
     val loaded = gun.rounds > 0 || fighting.reload(world, foe, gun)
     // The first shot waits for his reaction, and the warning before it is part of that.
     if (!loaded || plan.ticks > 1 || world.tick + seconds(TELL_SECONDS) < plan.ready) return plan.copy(ticks = plan.ticks - 1)
-    return plan.copy(step = Step.LOOK, ticks = LOOK_TICKS)
+    return look(world, foe, fighting[foe], plan.copy(step = Step.LOOK, ticks = LOOK_TICKS), gun, threat)
 }
 
 /** Up beside or above his cover. He warns only when he sees someone he can hit. */
