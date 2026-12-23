@@ -220,7 +220,7 @@ class Fighting internal constructor() : Part {
     /** One tick of changing his magazine. True once the gun is full. */
     internal fun reload(world: World, foe: Foe, gun: Gun): Boolean {
         val left = reloads[foe.id] ?: seconds(gun.weapon.run { if (feed == Feed.PER_ROUND) reload * magazine else reload }).also {
-            world.events += Event.Noise(foe.id, foe.pos, RELOAD_NOISE)
+            world.events += Event.Noise(foe.id, foe.pos, RELOAD_NOISE, foe.raised)
         }
         if (left > 1) {
             reloads[foe.id] = left - 1
@@ -282,7 +282,7 @@ class Fighting internal constructor() : Part {
 
     internal fun choose(world: World, foe: Foe, threat: Vec2): Spot? {
         owed += LOOKING_ROUND
-        val spot = bestSpot(world, foe, threat) { owed += it }
+        val spot = bestSpot(world, foe, threat, this[foe].avoid) { owed += it }
         this[foe].tried = if (spot == null) Tried(world.tick, threat) else null
         return spot
     }
@@ -329,12 +329,17 @@ class Fighting internal constructor() : Part {
         route.next = if (path != null && !checkNotNull(grid).clear(foe.pos, path.points[1])) 0 else 1
     }
 
-    /** One tick of searching, first come first served. Answers with what the searches spent. */
+    /** One tick of searching. Men who fight go first, and then it is first come first served. Answers with what the searches spent. */
     internal fun search(world: World): Int {
         val budget = NODES_PER_TICK - owed
         var left = budget
         owed = 0
         while (left >= BEGINNING) {
+            // A search that has begun is finished first, whoever wants it.
+            if (requests.firstOrNull()?.from == null) requests.find { fighters[it.foe]?.plan != null }?.let {
+                requests.remove(it)
+                requests.addFirst(it)
+            }
             val request = requests.firstOrNull() ?: break
             val foe = checkNotNull(world.foe(request.foe))
             if (!seeking) {
@@ -361,16 +366,16 @@ class Fighting internal constructor() : Part {
 
     /**
      * Everyone else gives back whatever he holds: the dead, those who gave up or are out of the fight, and those who are far away.
-     * Those who only [walk] keep their way, and whom they avoid on it.
+     * Those who may still [walk] keep their way. Whoever is only far away avoids nobody any more.
      */
-    internal fun keepOnly(world: World, active: Set<Long>, walk: Set<Long> = emptySet()) {
+    internal fun keepOnly(world: World, active: Set<Long>, walk: Set<Long> = emptySet(), far: Set<Long> = emptySet()) {
         for (id in fighters.keys.filter { it !in active }) {
             world.foe(id)?.let(::standDown)
             if (id in walk) {
                 val old = checkNotNull(fighters[id])
                 fighters[id] = Fighter().also {
                     it.route = old.route
-                    it.avoid = old.avoid
+                    if (id !in far) it.avoid = old.avoid
                 }
                 continue
             }
@@ -460,8 +465,8 @@ fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world
     val senses = Senses.of(world)
     val minds = Minds.of(world)
     val active = world.foes.filter { it.hostile && !senses[it].far && !minds[it].out && fighting.isArmed(it) }.sortedBy { it.id }
-    val walk = world.foes.filter { it.hostile && (minds[it].out || !fighting.isArmed(it)) }
-    fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id }, walk.mapTo(hashSetOf()) { it.id })
+    val (far, near) = world.foes.filter { it.hostile }.partition { senses[it].far && !minds[it].out && fighting.isArmed(it) }
+    fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id }, walk = (far + near).mapTo(hashSetOf()) { it.id }, far.mapTo(hashSetOf()) { it.id })
     for (foe in active) fight(world, fighting, foe)
     fighting.search(world)
 }

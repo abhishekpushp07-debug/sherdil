@@ -19,7 +19,7 @@ private const val GLANCE = PI / 12
 
 /**
  * One man's way round the soldier: the front he plans by, the place he runs to, and whether he runs. He does not once he
- * has been there, or when no place at the side can be reached.
+ * has been there. Without a goal he fights from the front, because the soldier faces him or no place at the side can be reached.
  */
 internal data class Flank(val front: Avoid, val goal: Vec2?, val runs: Boolean = goal != null) {
     fun digest(into: Digest) = with(into) {
@@ -38,15 +38,17 @@ internal data class Flank(val front: Avoid, val goal: Vec2?, val runs: Boolean =
 /** Every man whose part it is runs round to the side of the place where he remembers the soldier, and fights from there. */
 internal fun goRound(world: World) {
     val flanks = Pressure.of(world).flanks
+    flanks -= flanks.keys - world.foes.map { it.id }.toSet()
     for (foe in world.foes.filter { it.kind.squad == SquadRole.FLANK }.sortedBy { it.id }) {
         val flank = plan(world, foe, flanks[foe.id])
         if (flank == null) flanks -= foe.id else flanks[foe.id] = flank
         val fighter = fighterOf(world, foe)
-        fighter.avoid = flank?.front
+        fighter.avoid = flank?.takeIf { it.goal != null }?.front
         val goal = flank?.goal?.takeIf { flank.runs } ?: continue
-        fighter.busy = true
-        if (followPath(world, foe, goal, foe.kind.speed) != Walk.ARRIVED) continue
-        flanks[foe.id] = flank.copy(runs = false)
+        keep(world, foe)
+        val walk = followPath(world, foe, goal, foe.kind.speed)
+        if (walk == Walk.WALKING) continue
+        flanks[foe.id] = Flank(flank.front, goal.takeIf { walk == Walk.ARRIVED }, runs = false)
         // The cover he had is far away now.
         fighter.spot = null
     }
@@ -57,5 +59,8 @@ private fun plan(world: World, foe: Foe, old: Flank?): Flank? {
     val front = remembered(world, foe) ?: return null
     if (old != null && old.suits(front)) return old
     if (Pressure.of(world).hold || fighterOf(world, foe).holds) return old
-    return Flank(front, flankGoal(world, foe.pos, front.at, front.heading))
+    // A soldier who turns with him would only make him run on and on.
+    if (old != null && inFrontArc(front.at, front.heading, foe.pos)) return Flank(front, null)
+    val others = Pressure.of(world).flanks.values.mapNotNull { it.goal }
+    return Flank(front, flankGoal(world, foe.pos, front.at, front.heading, others))
 }
