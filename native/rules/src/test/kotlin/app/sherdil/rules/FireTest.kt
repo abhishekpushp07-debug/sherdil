@@ -830,4 +830,44 @@ class FireTest {
         val without = InputLog("lane", 7, end = log.end).play(scenario, Rules.BASE)
         assertTrue(checkNotNull(without.soldier.gun).rounds < checkNotNull(world.soldier.gun).rounds, "Single uses fewer rounds than burst")
     }
+
+    @Test
+    fun `Fire · a round that a foe fires carries his gun and the place it left from`() {
+        // Two men with the same model run past each other and fire at him in every tick that their guns allow.
+        val scenario = Scenario(
+            "cross", Size(60.0, 60.0), soldier = Vec2(30.0, 50.0),
+            foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 20.0)), ScenarioFoe(6, FoeKind.BANDOOKCHI, Vec2(40.0, 25.0))),
+        )
+        val world = scenario.world(seed = 7).also { it.soldier.hp = 1e6 }
+        val guns = world.foes.associate { it.id to world.newGun(Weapon.AK) }
+        val places = mutableMapOf<Long, Vec2>()
+        val rules = Rules.BASE.with(Stage.AI) {
+            for (foe in it.foes) {
+                foe.pos += Vec2(if (foe.id == 5L) 0.1 else -0.1, 0.0)
+                places[foe.id] = foe.pos
+                val gun = guns.getValue(foe.id)
+                trigger(gun, held = true) {
+                    shootAt(it, foe, gun.weapon, it.soldier, chance = 0.7, gun)
+                    true
+                }
+            }
+        }
+        val hits = mutableListOf<Event.Hit>()
+        fun play() {
+            rules.step(world, Input(holdFire = true, mx = 0.4))
+            for (hit in world.events.filterIsInstance<Event.Hit>()) {
+                assertEquals(listOf(0L, places[hit.who], guns[hit.who]?.serial), listOf(hit.target, hit.from, hit.gun), "Tick ${world.tick}")
+                assertEquals(Weapon.AK to Cause.BULLET, hit.weapon to hit.cause)
+                hits += hit
+            }
+        }
+        repeat(100) { play() }
+        for (id in listOf(5L, 6L)) assertTrue(hits.count { it.who == id } > 10, "Foe $id")
+
+        world.soldier.hp = 1.0
+        while (world.status == Status.PLAYING) play().also { assertTrue(world.tick < 200) }
+        val last = hits.last()
+        val death = checkNotNull(world.death)
+        assertEquals(listOf(last.who, places[last.who], guns[last.who]?.serial), listOf(death.who, death.from, death.gun), "His death knows them too")
+    }
 }
