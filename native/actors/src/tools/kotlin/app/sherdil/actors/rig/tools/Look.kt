@@ -36,6 +36,9 @@ private val LOOKS: Map<String, () -> File> = mapOf(
         // Left limit, right limit, down, up, each held for a moment.
         watch("head-turn", 4.0, 16, 8, 240, 300, camera = { Camera.around(Vec3(0.0, 1.60, 0.0), 0.0, 0.52, 3.0) }) { time -> SOLDIER.posed(scanning(time / 4)) }
     },
+    "guns" to { guns() },
+    "armed" to { armed() },
+    "gun-outlines" to { gunOutlines() },
     "toes" to { toes() },
     "gloves" to { gloves() },
     "overhead" to {
