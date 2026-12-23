@@ -1,21 +1,40 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.n026.tools.LAST_MAN
+import app.sherdil.ai.n026.tools.RUNNER
 import app.sherdil.ai.n026.tools.Story
+import app.sherdil.ai.n026.tools.playStaged
+import app.sherdil.rules.Event
+import app.sherdil.rules.distance
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-/** The real phases together, with real guns and nobody made stronger or weaker. */
+/** The real phases together, with real guns. The test only plays, and writes nothing into the world. */
 class RealTest {
+    /** The scene says what is staged in it. */
     @Test
-    fun `Real · a squad breaks and a man near the soldier gives up`() {
-        val stories = (1L..40L).map { Story(it) }
-        println(stories.joinToString("\n"))
-        assertEquals(emptyList(), stories.flatMap { it.faults }, "These may happen on no seed")
+    fun `Real · a squad loses heart, one runs, one gives up near the soldier and is tied`() {
+        for (seed in 1L..20L) {
+            val story = mutableListOf<Event>()
+            val world = playStaged(seed) { world ->
+                story += world.events.filter { it is NerveLost || it is Escaped || it is Surrendered || it is Tied }
+                for (kill in world.events.filterIsInstance<Event.Kill>()) assertEquals(world.soldier.id, kill.who, "Seed $seed, tick ${world.tick}: $kill")
+                if (Surrendered(LAST_MAN) in world.events) {
+                    val metres = distance(world.foe(LAST_MAN)!!.pos, world.soldier.pos)
+                    assertTrue(metres <= 20.0, "Seed $seed: he gave up $metres m away")
+                }
+            }
+            assertEquals(
+                listOf(NerveLost(1, NerveLevel.SHAKEN), Escaped(RUNNER), NerveLost(1, NerveLevel.BROKEN), Surrendered(LAST_MAN), Tied(LAST_MAN)),
+                story, "Seed $seed, tick ${world.tick}, his health is ${world.soldier.hp}",
+            )
+        }
+    }
 
-        // Measured: he lives through 37, they break in 37, the man near him gives up in 29, and 18 stories are complete.
-        // One unlucky seed is no failure, but a real decline is.
-        val counted = listOf(stories.count { it.lives }, stories.count { it.breaks }, stories.count { it.gaveUpAfter != null }, stories.count { it.complete })
-        val least = listOf(32, 32, 22, 12)
-        assertEquals(true, counted.zip(least).all { (count, minimum) -> count >= minimum }, "Lives, breaks, surrenders and complete stories: $counted, at least $least")
+    /** Nothing here depends on who wins. How often he wins is printed by the arena "measure". */
+    @Test
+    fun `Real · an open fight breaks no rule on any seed`() {
+        assertEquals(emptyList(), (1L..40L).flatMap { Story(it).faults })
     }
 }

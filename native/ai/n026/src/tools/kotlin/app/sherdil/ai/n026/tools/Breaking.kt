@@ -57,7 +57,7 @@ private const val DOWN_HURT = 45
  * A steady player. He shoots the nearest marked man he sees, ducks when he is hit or sees someone about to fire,
  * runs from grenades and lowers his rifle when the squad breaks.
  */
-fun steadyPlayer(): Pilot {
+fun steadyPlayer(marked: LongRange = MARKED): Pilot {
     val warnings = mutableListOf<Long>()
     var downUntil = 0L
     var broken = false
@@ -66,7 +66,7 @@ fun steadyPlayer(): Pilot {
         if (world.events.any { it is Tell && it.act == Act.SHOT && it.who in world.visible }) warnings += world.tick + REACTION
         if (warnings.removeAll { it <= world.tick }) downUntil = max(downUntil, world.tick + DOWN)
         broken = broken || world.events.any { it is NerveLost && it.level == NerveLevel.BROKEN }
-        val mark = MARKED.mapNotNull(world::foe).filter { it.hp > 0.0 && it.id in world.visible }.minByOrNull { distance(it.pos, world.soldier.pos) }
+        val mark = marked.mapNotNull(world::foe).filter { it.hp > 0.0 && it.id in world.visible }.minByOrNull { distance(it.pos, world.soldier.pos) }
         Input(tap = mark?.id, holdFire = broken || mark == null, aad = world.tick < downUntil)
     }
     return careful(fight)
