@@ -1,25 +1,25 @@
 pocket,state,commit,waits_for
 N039.01,proved,4e98bb5db181dfc4725e2761836af956caa1c7f1,
-N039.02,built,2ba5f8303c447a9e451e36f01872e20d1827215b,
+N039.02,proved,2ba5f8303c447a9e451e36f01872e20d1827215b,
 N039.03,proved,b01757892a26bb1b3b01a5d2e7bd9dcc272bda70,
-N039.04,proved,5580f8631b5e5c40bc1bfd998aa9a3d393b21528,
-N039.05,proved,b3078fd371746e745ee2db630407b8e921a8fd1b,
-N039.06,built,de6d562bae270fa4aed5cd8fe49b77230bd48dbc,
-N039.07,built,84f08851907f0d09146e430ff0c986b306095e1c,
-N039.08,proved,5580f8631b5e5c40bc1bfd998aa9a3d393b21528,
+N039.04,proved,3d32764e990520d9be5533fb921454b35cb6ad0a,
+N039.05,proved,35846047ffb6bd151214fdbeec6c1cd4456b818d,
+N039.06,proved,c94b5f1a929256da910e750784c9b17c349ea86f,
+N039.07,proved,84f08851907f0d09146e430ff0c986b306095e1c,
+N039.08,proved,2ba5f8303c447a9e451e36f01872e20d1827215b,
 N039.09,waits,,Codex: the fall of the fence in Filament; the rules' half is proved
 N039.10,waits,,The lead: a recorded value in native/firstnight/golden.txt after the new map
 N039.11,proved,41e9605f64171415936f52bae09ffccde734b029,
-N039.12,open,,Decisions 59 and 62 and then the limits. On seeds 1 to 30 shelf wins 28 and tank 22 but in about 5 minutes instead of 6 to 12
+N039.12,open,,Decisions 59 62 72 80 and 81 and healing; then the limits. A careful night still ends after about 5 minutes instead of 6 to 12
 N039.13,waits,,Codex: the four places in Filament
 N039.14,waits,,Codex: the flare in Filament
 N039.15,proved,b01757892a26bb1b3b01a5d2e7bd9dcc272bda70,
 N039.16,proved,7d7aca7f123bf6be0eb1ce11e179f421a87d5418,
 N039.17,proved,dd903f96d7321475bdac65761954c165347d48e3,
 N039.18,waits,,Codex: the loss screen in Filament
-N039.19,proved,d7167dcd039f554055f236d5b220618233f337fe,
+N039.19,proved,f0e0299369ae82490a4aee0fa23ca1aaff7164c4,
 N039.20,waits,,Codex: the result screen in Filament
-N039.21,proved,00cc1aca39b1d9bdb6274bc7bf6f33e69c51e1b8,
+N039.21,built,f88d9fbbb88992423dd5127ef6ec9fe9b91a863e,
 N039.22,waits,,Codex: Home opens the night of FirstNight and each SaveSlot has its own folder
 N039.23,waits,,Codex: the night in the native activity
 N039.24,waits,,A physical phone
