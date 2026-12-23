@@ -15,8 +15,8 @@ private const val CROUCHED = 1.2
 /** His middle and the four sides of his body, where his head must not touch a ceiling. */
 private val BODY = listOf(Vec2(0.0, 0.0), Vec2(BODY_RADIUS, 0.0), Vec2(-BODY_RADIUS, 0.0), Vec2(0.0, BODY_RADIUS), Vec2(0.0, -BODY_RADIUS))
 
-/** Past a round or slanted edge the search for room behind the piece goes on in steps of this many metres. */
-private const val FARTHER = 0.05
+/** The search for room behind the wall goes on in steps of this many metres. */
+private const val FARTHER = 0.01
 
 /** One press climbs over the low cover before him, when there is room for him behind it. A refusal costs nothing. */
 internal fun climbWhenAsked(world: World) {
@@ -42,30 +42,46 @@ private fun wayOver(world: World): Way? {
         it.kind.height == CoverHeight.LOW && abs(turn(wish, headingOf(it.frontFrom(from)))) <= HALF_ARC + HAIR
     } ?: return null
     val front = piece.frontFrom(from)
-    val far = piece.shape.leave(from, front.x, front.y)
-    if (far - piece.shape.enter(from, front.x, front.y) > WIDEST + HAIR) return null
-    var metres = far + BODY_RADIUS
-    while (piece.shape.gap(from + front * metres) < BODY_RADIUS - HAIR) metres += FARTHER
-    val way = Way(piece.id, from, from + front * metres, soldier.stanceAfter)
+    val wall = joined(world, piece)
+    val near = piece.shape.enter(from, front.x, front.y)
+    var far = piece.shape.leave(from, front.x, front.y)
+    fun spot() = from + front * (far + BODY_RADIUS)
+    while (wall.any { it.shape.gap(spot()) < BODY_RADIUS - HAIR }) far += FARTHER
+    if (far - near > WIDEST + HAIR) return null
+    val way = Way(piece.id, from, spot(), soldier.stanceAfter)
     // A step as high as the piece itself leads to another floor, and he only climbs over things, not up or down.
     val step = abs(world.terrain.height(way.to) - world.terrain.height(from))
     return way.takeIf { step < CoverHeight.LOW.metres - HAIR && it.open(world) }
 }
 
-/** Whether nothing but the piece itself is in the way, beside him or above him, and he has room where it ends. */
+/** The low pieces near him that join this one, directly or through each other. To him they are one wall. */
+private fun joined(world: World, piece: Cover): List<Cover> {
+    val low = world.grid.around(world.soldier.pos, COVER_REACH + WIDEST + 2 * BODY_RADIUS).filter { it.kind.height == CoverHeight.LOW }
+    val wall = mutableListOf(piece)
+    var next = 0
+    while (next < wall.size) {
+        val here = wall[next++]
+        for (it in low) if (it !in wall && touching(here.shape, it.shape)) wall += it
+    }
+    return wall
+}
+
+/** Whether nothing high is in the way, he fits under every ceiling, and he has room where it ends. Whatever is low he gets over. */
 private fun Way.open(world: World): Boolean {
-    val (climbed, others) = world.cover.partition { it.id == piece }
+    val near = world.grid.around(between(from, to, 0.5), distance(from, to) / 2 + BODY_RADIUS)
     fun fits(at: Vec2): Boolean {
         val ceiling = world.terrain.ceiling(at) ?: return true
-        val lifted = climbed.firstOrNull { at in it.shape }?.kind?.height?.metres ?: 0.0
+        val lifted = near.maxOfOrNull { if (it.kind.height == CoverHeight.LOW && at in it.shape) it.kind.height.metres else 0.0 } ?: 0.0
         return lifted + CROUCHED <= ceiling + HAIR
     }
     for (step in 1..CLIMB_TICKS) {
         val spot = between(from, to, step.toDouble() / CLIMB_TICKS)
-        if (others.any { it.shape.gap(spot) < min(BODY_RADIUS, it.shape.gap(from)) - HAIR } || !BODY.all { fits(spot + it) }) return false
+        if (near.any { it.kind.height != CoverHeight.LOW && it.shape.gap(spot) < min(BODY_RADIUS, it.shape.gap(from)) - HAIR }) return false
+        if (!BODY.all { fits(spot + it) }) return false
     }
     fun taken(at: Vec2) = distance(to, at) < 2 * BODY_RADIUS - HAIR
-    return world.holds(to) && world.foes.none { it.hp > 0.0 && taken(it.pos) } && world.civilians.none { taken(it.pos) }
+    return world.holds(to) && near.none { it.shape.gap(to) < BODY_RADIUS - HAIR } &&
+        world.foes.none { it.hp > 0.0 && taken(it.pos) } && world.civilians.none { taken(it.pos) }
 }
 
 internal fun moveClimb(world: World) {

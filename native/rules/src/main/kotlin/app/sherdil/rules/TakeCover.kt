@@ -205,7 +205,7 @@ internal fun loseCover(world: World) {
     if (next == null) leaveCover(world, shelter) else soldier.shelter = shelter.copy(cover = next.id)
 }
 
-private fun touching(a: Shape, b: Shape): Boolean = when {
+internal fun touching(a: Shape, b: Shape): Boolean = when {
     a is Shape.Circle -> distance(a.middle, b.nearest(a.middle)) <= a.r + ROUNDING
     b is Shape.Circle -> touching(b, a)
     else -> {

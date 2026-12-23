@@ -22,6 +22,8 @@ class ClimbTest {
 
     private fun assertNear(want: Vec2, got: Vec2, what: String = "") = assertTrue(distance(want, got) < 1e-9, "$what expected $want, got $got")
 
+    private fun Double.rounded() = Math.round(this * 1e6) / 1e6
+
     private fun assertRefused(world: World, why: String) {
         val at = world.soldier.pos
         val stamina = world.soldier.stamina
@@ -139,6 +141,35 @@ class ClimbTest {
         assertEquals(1.0, falls.soldier.raised)
         falls.removeCover(1)
         assertEquals(0.0, falls.play(rest).soldier.raised)
+    }
+
+    @Test
+    fun `Climb · pieces that join are one wall`() {
+        for (width in listOf(0.3, 0.6, 1.0, 2.0)) for (place in 0 until 100) {
+            val row = Array(20) { CoverKind.SANDBAG_WALL to Shape.Box(30.0 - 10 * width + it * width, 28.4, width, 0.6) as Shape }
+            val at = Vec2(30.0 - width + place * width / 50, 29.5)
+            assertNear(Vec2(at.x, 28.05), world(*row, at = at).play(climb).play(rest, ticks = 23).soldier.pos, "Pieces of $width m, from ${at.x}")
+        }
+
+        // The same yard stands in several places, because the game looks pieces up by where they lie on the map.
+        fun ends(vararg more: Pair<CoverKind, Shape>) = (0..12).map { shift ->
+            val by = Vec2(shift * 0.7, shift * 0.7)
+            val yard = arrayOf(bags, *more).map { (kind, shape) -> kind to (shape as Shape.Box).let { it.copy(x = it.x + by.x, y = it.y + by.y) } }
+            val end = world(*yard.toTypedArray(), at = Vec2(30.0, 29.5) + by).play(climb).play(rest, ticks = 23).soldier.pos - by
+            Vec2(end.x.rounded(), end.y.rounded())
+        }.toSet().single()
+        fun assertStays(what: String, vararg more: Pair<CoverKind, Shape>) = assertNear(Vec2(30.0, 29.5), ends(*more), what)
+        fun behind(depth: Double) = CoverKind.SANDBAG_WALL to Shape.Box(26.0, 28.4 - depth, 8.0, depth) as Shape
+        assertNear(Vec2(30.0, 27.45), ends(behind(0.6)), "Two rows are one thick wall")
+        val rows = listOf(28.1, 27.8).map { CoverKind.CRATE to Shape.Box(26.0, it, 8.0, 0.3) as Shape }
+        assertNear(Vec2(30.0, 27.45), ends(*rows.toTypedArray()), "Each row touches only the next")
+        assertNear(Vec2(30.0, 26.65), ends(behind(1.4)), "Two metres in all")
+        assertStays("Too thick together", behind(1.42))
+        assertNear(Vec2(30.0, 27.71), ends(CoverKind.CRATE to Shape.Box(30.2, 28.0, 0.8, 0.4)), "A crate leans on it beside his landing, so he goes past that too")
+        assertStays("Round the crate it is too far", CoverKind.CRATE to Shape.Box(30.2, 26.9, 0.8, 1.5))
+        assertStays("A high piece blocks his shoulder", CoverKind.BRICK_WALL to Shape.Box(30.3, 28.0, 2.0, 0.4))
+        assertStays("A high piece stands in the row", CoverKind.BRICK_WALL to Shape.Box(30.3, 28.4, 2.0, 0.6))
+        assertStays("A crate that does not touch it is something else", CoverKind.CRATE to Shape.Box(29.5, 27.5, 1.0, 0.8))
     }
 
     @Test
