@@ -61,6 +61,7 @@ internal fun withFieldPack(soldier: PatrolMesh, additions: List<PatrolMesh>): Pa
 internal class PatrolAssets(
     val start: PatrolStart,
     val soldier: PatrolMesh, val sentry: PatrolMesh, val weapons: Map<Weapon, PatrolMesh>, val material: ByteBuffer,
+    val shots: ByteBuffer,
 )
 
 internal class SurfaceTexture(
@@ -151,7 +152,7 @@ internal class ValleyData(
             val patrol = if (mission) {
                 val weapons = Weapon.entries.filter { it.firstMode != null }.associateWith { person(it.id) }
                 val hero = withFieldPack(person("soldier"), (1..3).map { person("ruck$it") })
-                PatrolAssets(PatrolStart(), hero, person("sentry"), weapons, read("patrol.filamat"))
+                PatrolAssets(PatrolStart(), hero, person("sentry"), weapons, read("patrol.filamat"), read("shot.filamat"))
             } else null
             val file = if (mission) "pehli" else "chowki7"
             return DataInputStream(assets.open("landscape/$file.bin").buffered()).use { input ->

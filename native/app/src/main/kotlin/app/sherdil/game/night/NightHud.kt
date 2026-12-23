@@ -216,7 +216,6 @@ internal class NightHud(
         canvas.save()
         canvas.scale(scale, scale)
         if (world.status == Status.PLAYING) {
-            effects(canvas)
             canvas.drawRect(0f, 0f, w, 159f, wash)
             navigation(canvas)
             combat(canvas)
@@ -225,55 +224,6 @@ internal class NightHud(
             ending(canvas)
         }
         canvas.restore()
-    }
-
-    /** Reproject the live flash and the original trajectory on each camera turn. */
-    private fun effects(c: Canvas) {
-        for (burst in session.bursts.effects) {
-            val age = burst.age
-            if (age > 1 && burst.kind == BurstKind.FLASH || age > 2 && burst.kind == BurstKind.TRACER) continue
-            val origin = burst.displayOrigin ?: continue
-            val a = camera.project(origin.x, origin.y, origin.z)
-            if (a.depth < .2) continue
-            val x = a.x / scale
-            val y = a.y / scale
-            val size = (72.0 / a.depth).coerceIn(2.5, 13.0).toFloat()
-            when (burst.kind) {
-                BurstKind.FLASH -> {
-                    val r = size * if (age == 0) 1f else .48f
-                    c.drawCircle(x, y, r * 1.72f, ink(0x30ff8a31))
-                    c.drawCircle(x, y, r * .82f, ink(0x9affaf45.toInt()))
-                    c.drawCircle(x, y, r * .42f, ink(0xfffff4c0.toInt()))
-                }
-                BurstKind.TRACER -> {
-                    val end = burst.to
-                    val b = camera.project(end.x, end.y, end.z)
-                    if (b.depth < .2) continue
-                    val dx = b.x / scale - x
-                    val dy = b.y / scale - y
-                    val tail = age * .34f
-                    val head = min(1f, tail + .44f)
-                    val color = Color.argb(212 - 52 * age, 255, 217, 147)
-                    c.drawLine(x + dx * tail, y + dy * tail, x + dx * head, y + dy * head, ink(color, 1.6f))
-                }
-                BurstKind.HIT -> {
-                    val r = 3f + age * 1.1f
-                    val glint = ink(Color.argb(245 - 39 * age, 255, 225, 162), 2f)
-                    for (sx in -1..1 step 2) for (sy in -1..1 step 2) {
-                        c.drawLine(x + sx * r, y + sy * r, x + sx * (r + 4f), y + sy * (r + 4f), glint)
-                    }
-                }
-                BurstKind.MISS -> {
-                    val soft = if (origin.z > 118.5) 0xe2ebee else 0xcbbda6
-                    val dust = ink(((147 - 24 * age) shl 24) or soft)
-                    val r = size * (.31f + .12f * age)
-                    val rise = size * .26f * age
-                    val drift = if (burst.ordinal % 2 == 0) rise * .42f else rise * -.42f
-                    c.drawCircle(x + drift, y - rise, r, dust)
-                    c.drawCircle(x - drift, y - rise * .45f, r * .68f, dust)
-                }
-            }
-        }
     }
 
     private fun navigation(c: Canvas) = with(c) {

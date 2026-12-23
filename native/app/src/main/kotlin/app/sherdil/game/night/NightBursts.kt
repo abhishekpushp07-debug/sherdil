@@ -3,6 +3,7 @@ package app.sherdil.game.night
 import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Body
+import app.sherdil.rules.CoverMaterial
 import app.sherdil.rules.Event
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
@@ -23,6 +24,8 @@ internal class NightBurst(
     val from: Vec3,
     to: Vec3 = from,
     internal val flashSource: Event.Shot? = null,
+    val incoming: Vec3? = null,
+    val material: CoverMaterial? = null,
 ) {
     var to = to
         internal set
@@ -83,9 +86,10 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
                     val source = visibleBody(world, event.who) ?: return@forEachIndexed
                     val target = visibleBody(world, event.target)
                     val start = muzzle(event.who) ?: estimateMuzzle(event, source, target != null)
-                    if (event.flash) active += NightBurst(BurstKind.FLASH, tick, ordinal, start, flashSource = event)
-                    if (target != null) {
-                        val tracer = NightBurst(BurstKind.TRACER, tick, ordinal, start, bodyPoint(event.to, target))
+                    val aim = target?.let { bodyPoint(event.to, it) }
+                    if (event.flash) active += NightBurst(BurstKind.FLASH, tick, ordinal, start, aim ?: start, event)
+                    if (aim != null) {
+                        val tracer = NightBurst(BurstKind.TRACER, tick, ordinal, start, aim)
                         active += tracer
                         pending += Round(event, tracer)
                     }
@@ -93,8 +97,9 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
                 is Event.Hit -> {
                     val target = visibleBody(world, event.target) ?: return@forEachIndexed
                     val end = bodyPoint(event.at, target, event.head)
-                    takeRound(event.who, event.weapon, event.target)?.to = end
-                    active += NightBurst(BurstKind.HIT, tick, ordinal, end)
+                    val tracer = takeRound(event.who, event.weapon, event.target)
+                    tracer?.to = end
+                    active += NightBurst(BurstKind.HIT, tick, ordinal, end, incoming = tracer?.from)
                 }
                 is Event.Miss -> {
                     val target = visibleBody(world, event.target) ?: return@forEachIndexed
@@ -104,10 +109,10 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
                         (target !== world.soldier || distance(target.pos, event.at) > 2.0)
                     ) return@forEachIndexed
                     val impact = world.events.getOrNull(ordinal + 1) as? Event.Impact
-                    val cover = impact?.material != null && impact.at == event.at
-                    val end = missPoint(event.at, tracer, cover)
+                    val material = impact?.takeIf { it.at == event.at }?.material
+                    val end = missPoint(event.at, tracer, material != null)
                     tracer?.to = end
-                    active += NightBurst(BurstKind.MISS, tick, ordinal, end)
+                    active += NightBurst(BurstKind.MISS, tick, ordinal, end, incoming = tracer?.from, material = material)
                 }
                 else -> Unit
             }

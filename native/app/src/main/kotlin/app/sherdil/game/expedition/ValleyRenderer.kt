@@ -47,6 +47,7 @@ internal class ValleyRenderer(data: ValleyData) {
     private var doorAngle = 0.0
     private val doorMatrix = FloatArray(16)
     private var patrol: Patrol? = null
+    private var shots: ShotLayer? = null
     private var output: SwapChain? = null
     private var aspect = 1.0
     private var projection = .0
@@ -78,6 +79,7 @@ internal class ValleyRenderer(data: ValleyData) {
             if (data.mission != null) {
                 patrol = Patrol(data.mission, scene)
                 patrol!!.update(data.mission.start.session.world)
+                shots = ShotLayer(engine, scene, data.mission.shots, ::entity, releases::addFirst)
             } else {
                 // The survey never samples the moving night shadow.
                 instance.setParameter("patrolShade", textures.first(), TextureSampler())
@@ -350,6 +352,7 @@ internal class ValleyRenderer(data: ValleyData) {
             piece.shown = shown
         }
         patrol!!.update(world)
+        shots?.update(session, chase)
         renderer.render(view)
         renderer.endFrame()
         return true

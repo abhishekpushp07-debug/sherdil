@@ -1,0 +1,21 @@
+material {
+    name : Shot,
+    shadingModel : unlit,
+    blending : transparent,
+    depthWrite : false,
+    depthCulling : true,
+    doubleSided : true,
+    requires : [color, uv0],
+    flipUV : false
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec2 p = 2.0 * getUV0() - 1.0;
+        float falloff = max(0.0, 1.0 - dot(p, p));
+        vec4 tint = getColor();
+        float alpha = tint.a * falloff * falloff;
+        material.baseColor = vec4(tint.rgb * alpha, alpha);
+    }
+}
