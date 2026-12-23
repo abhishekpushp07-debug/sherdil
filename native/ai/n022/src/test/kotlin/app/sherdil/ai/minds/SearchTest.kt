@@ -18,6 +18,7 @@ import app.sherdil.rules.headingOf
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
 import app.sherdil.rules.turn
+import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.floor
@@ -78,6 +79,22 @@ class SearchTest {
         val world = ground(crate(33.0, 30.0))
         damageCover(world, world.cover.single().id, 1000.0)
         assertEquals(listOf(last), searchPoints(world, last, searcher))
+    }
+
+    @Test
+    fun `Search · stopping early leaves out no better place`() {
+        for (seed in 1L..50L) {
+            val chance = Random(seed)
+            fun somewhere() = Vec2(5 + 50 * chance.nextDouble(), 5 + 50 * chance.nextDouble())
+            val world = ground(*Array(60) { somewhere().let { crate(it.x, it.y) } })
+            val from = somewhere()
+            // Every place behind a single crate that a body fits, looked for one crate at a time.
+            val all = world.cover.flatMap { piece -> searchPoints(ground(piece.shape), last, from).drop(1) }
+                .filter { fits(it, world.size, world.cover.asSequence().map { piece -> piece.shape }) }.sortedBy { distance(last, it) }
+            val best = mutableListOf(last)
+            for (point in all) if (best.size < 6 && best.all { distance(it, point) >= 1.5 }) best += point
+            assertEquals(best, searchPoints(world, last, from), "Seed $seed")
+        }
     }
 
     @Test

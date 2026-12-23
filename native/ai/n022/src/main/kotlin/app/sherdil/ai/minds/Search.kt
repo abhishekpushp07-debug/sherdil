@@ -46,10 +46,13 @@ private const val SCAN_TICKS = 4 * TICKS_PER_SECOND
 fun searchPoints(world: World, lastKnown: Vec2, searcher: Vec2): List<Vec2> {
     val shapes = world.cover.map { it.shape }
     val behind = shapes.filter { metres(lastKnown, it) <= SEARCH_METRES }.mapNotNull { behind(it, lastKnown, searcher) }
-        .filter { fits(it, world.size, shapes.asSequence()) }
         .sortedBy { distance(lastKnown, it) }
     val points = mutableListOf(lastKnown)
-    for (point in behind) if (points.size < MOST_POINTS && points.all { distance(it, point) >= APART_METRES }) points += point
+    // Whether a body fits is the slow question, and a shot can raise it for 200 men at once. So it comes last.
+    for (point in behind) {
+        if (points.size == MOST_POINTS) break
+        if (points.all { distance(it, point) >= APART_METRES } && fits(point, world.size, shapes.asSequence())) points += point
+    }
     return points
 }
 
