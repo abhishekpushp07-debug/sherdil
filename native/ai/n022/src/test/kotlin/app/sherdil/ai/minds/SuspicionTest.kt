@@ -8,11 +8,15 @@ import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.forward
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -239,5 +243,137 @@ class SuspicionTest {
         var stood = 0
         world.watch(60) { if (world.foes[0].pos == home) stood++ }
         assertTrue(stood in 16..24, "He stood for $stood ticks")
+    }
+
+    @Test
+    fun `Suspicion · a sound that moves on across open ground leads him after it`() {
+        val world = field(Vec2(30.0, 26.0))
+        world.play()
+        world.mind().enter(State.Suspicious(Vec2(30.0, 30.0)))
+        world.play(150)
+        assertTrue(world.mind().there)
+        val steps = world.foes[0].pos + Vec2(0.0, 2.7)
+        repeat(30) {
+            world.sense().hear(world, steps)
+            world.play(20)
+        }
+        assertTrue(distance(world.foes[0].pos, steps) <= 1.6, "He stays ${distance(world.foes[0].pos, steps)} m away")
+    }
+
+    @Test
+    fun `Suspicion · steps that creep away never shake him off or make him flicker`() {
+        for (seed in 1L..30L) for (every in listOf(3, 10, 40)) for (alert in listOf(false, true)) {
+            val case = "Seed $seed, a sound every $every ticks, alert $alert"
+            val world = field(Vec2(30.0, 26.0))
+            world.addCover(CoverKind.CRATE, Shape.Box(32.0, 31.0, 1.0, 1.0))
+            world.play()
+            var spot = Vec2(30.0, 31.0)
+            world.mind().enter(if (alert) State.Alert(spot) else State.Suspicious(spot))
+            val step = forward(seed * 2.4) * (1.0 / 30)
+            var way = 0.0
+            var back = 0
+            var nearest = 99.0
+            repeat(600) { tick ->
+                spot += step
+                if (tick % every == 0) world.sense().hear(world, spot)
+                val before = world.foes[0].heading
+                world.watch(1)
+                val turn = turn(before, world.foes[0].heading)
+                if (abs(turn) > 1e-9) {
+                    if (turn * way < 0) back++
+                    way = turn
+                }
+                if (tick > 300) nearest = min(nearest, distance(world.foes[0].pos, spot))
+            }
+            assertTrue(nearest <= 6.0, "$case: never nearer than $nearest m")
+            assertTrue(every == 3 || back <= 28, "$case: he turns back $back times")
+        }
+    }
+
+    @Test
+    fun `Suspicion · once the sound ends he goes home in time, with a wall in between or not`() {
+        for (alert in listOf(false, true)) for (wall in listOf(false, true)) for (every in listOf(5, 50)) {
+            val world = field(Vec2(30.0, 26.0))
+            if (wall) world.addCover(CoverKind.BRICK_WALL, Shape.Box(5.0, 29.0, 50.0, 0.4))
+            val spot = Vec2(30.0, 32.0)
+            world.play()
+            world.mind().enter(if (alert) State.Alert(spot) else State.Suspicious(spot))
+            repeat(900) {
+                if (it % every == 0) world.sense().hear(world, spot)
+                world.play()
+                assertTrue(world.mind().state != State.Routine, "He gives up while it is loud")
+            }
+            val ticks = (1..3000).first { world.play(); world.mind().state == State.Routine }
+            assertTrue(ticks in (if (alert) 840..1351 else 185..700), "Alert $alert, wall $wall, every $every: $ticks ticks")
+        }
+    }
+
+    @Test
+    fun `Search · soon after the sound ends he looks behind the cover`() {
+        val spot = Vec2(30.0, 31.0)
+        val world = field(Vec2(30.0, 26.0))
+        world.addCover(CoverKind.CRATE, Shape.Box(35.0, 34.0, 1.0, 1.0))
+        world.play()
+        world.mind().enter(State.Alert(spot))
+        val middles = mutableSetOf<Double>()
+        repeat(700) {
+            if (it % 10 == 0) world.sense().hear(world, spot)
+            world.play()
+            if (world.mind().there) middles += world.mind().look
+        }
+        assertEquals(0, world.mind().point)
+        // While it is loud he looks at one quarter after the other.
+        assertTrue(middles.size >= 3 && middles.zipWithNext().all { (one, next) -> abs(turn(one, next) - PI / 2) < 1e-9 }, "$middles")
+        val ticks = (1..900).first { world.play(); world.mind().point > 0 }
+        assertTrue(ticks in 30..165, "$ticks ticks")
+    }
+
+    @Test
+    fun `Search · stopped by a wall he keeps facing the sound behind it`() {
+        for (behind in listOf(0.6, 1.5, 3.0)) {
+            val spot = Vec2(30.0, 29.9 + behind)
+            val world = field(Vec2(30.0, 26.0))
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(5.0, 29.5, 50.0, 0.4))
+            world.play()
+            world.mind().enter(State.Alert(spot))
+            var away = 0
+            repeat(1500) {
+                if (it % 15 == 0) world.sense().hear(world, spot)
+                world.play()
+                if (it >= 300 && abs(turn(headingOf(spot - world.foes[0].pos), world.foes[0].heading)) > PI / 2 + 0.01) away++
+            }
+            assertEquals(0, away, "So many ticks he faces away from a sound $behind m behind the wall")
+            // More sound gives him more time.
+            assertTrue(world.mind().state is State.Alert)
+        }
+    }
+
+    @Test
+    fun `Suspicion · he turns to a sound that moves round him`() {
+        val world = field(Vec2(30.0, 30.0))
+        world.play()
+        world.mind().enter(State.Suspicious(Vec2(30.0, 29.0)))
+        world.play(60)
+        val steps = Vec2(30.0, 31.3)
+        repeat(12) {
+            world.sense().hear(world, steps)
+            world.play(10)
+        }
+        repeat(100) {
+            world.play()
+            assertTrue(abs(turn(headingOf(steps - world.foes[0].pos), world.foes[0].heading)) < 0.9, "He looks away after $it ticks")
+        }
+    }
+
+    @Test
+    fun `Suspicion · a second sound from the middle of a crate leads him to the free ground on his side of it`() {
+        val world = field(home)
+        world.addCover(CoverKind.CRATE, Shape.Box(29.0, 19.0, 2.0, 2.0))
+        world.play()
+        world.noise(Vec2(30.0, 40.0))
+        world.sense().hear(world, Vec2(30.0, 20.0))
+        world.play()
+        val spot = (world.mind().state as State.Suspicious).spot
+        assertTrue(distance(spot, Vec2(30.0, 21.5)) < 0.01, "$spot")
     }
 }

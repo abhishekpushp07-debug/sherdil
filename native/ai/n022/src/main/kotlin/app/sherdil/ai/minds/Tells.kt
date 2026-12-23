@@ -19,9 +19,9 @@ data class Tell(val who: Long, val act: Act, val at: Vec2, val seconds: Double) 
 /** The warning is over and he does it now. */
 data class Acted(val who: Long, val act: Act) : Event
 
-/** An act he has announced. */
-internal data class Pending(val act: Act, val ticksLeft: Int) {
-    fun digest(into: Digest) = with(into) {
+/** An act he has announced, and the ticks until he does it. */
+data class Pending(val act: Act, val ticksLeft: Int) {
+    internal fun digest(into: Digest) = with(into) {
         add(act)
         add(ticksLeft)
     }
@@ -35,7 +35,8 @@ internal data class Pending(val act: Act, val ticksLeft: Int) {
 fun startTell(world: World, foe: Foe, act: Act, seconds: Double): Boolean {
     if (!foe.hostile || Senses.of(world)[foe].far) return false
     val mind = mindOf(world, foe)
-    if (mind.out || mind.pending != null) return false
+    // A man in his bed cannot warn, and neither can one who still gets up.
+    if (mind.out || mind.rise > 0 || mind.pending != null) return false
     mind.pending = Pending(act, (seconds * TICKS_PER_SECOND).roundToInt())
     world.events += Tell(foe.id, act, foe.pos, seconds)
     return true
