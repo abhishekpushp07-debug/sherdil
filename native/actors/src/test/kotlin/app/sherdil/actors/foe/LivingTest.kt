@@ -2,8 +2,11 @@ package app.sherdil.actors.foe
 
 import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.rig.Bone
+import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Socket
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.clamp
+import app.sherdil.actors.rig.foot
 import app.sherdil.actors.rig.solve
 import app.sherdil.actors.walk.Walker
 import app.sherdil.rules.Event
@@ -21,8 +24,11 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.eyes
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
 import kotlin.math.PI
 import kotlin.math.acos
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,6 +36,13 @@ import kotlin.test.assertTrue
 
 private const val WARNING = 15
 private val PLACE = Vec2(30.0, 50.0)
+
+/** A man who stands with his feet to the north. */
+private val WALKING = Walker(1, 0).let { walker ->
+    val world = World(seed = 5, size = Size(60.0, 60.0), soldier = Soldier(0, PLACE, 100.0), nextId = 10, foes = listOf(Foe(1, FoeKind.BANDOOKCHI, Vec2(30.0, 30.0), 100.0, Routine.Stand)))
+    walker.observe(world)
+    walker.sample(1.0)
+}
 
 class LivingTest {
     private val kinds = FoeKind.entries.distinctBy { it.weapon }
@@ -113,6 +126,103 @@ class LivingTest {
         world.play(body, null, Rules.EMPTY.with(Stage.FIRE) { it.events += Event.Shot(1, Weapon.AK, Vec2(30.0, 30.0), aside, 0) })
         val barrel = body.sample(1.0)!!.barrel()
         assertTrue(degrees(barrel, world.line(aside, 1.6)) < 0.6, "$barrel")
+    }
+
+    /** The muzzle's fastest way in half a tick, in metres a second. */
+    private fun List<FoeMoment>.fastest() = map { it.gun!!.frame * SOCKETS.getValue(it.gun!!.weapon).muzzle }.zipWithNext { a, b -> (b - a).length * 60 }.max()
+
+    @Test
+    fun `Living · when the short way round changes sides, neither his hips nor his gun fly to the other side`() {
+        for (deed in listOf(Deed.WATCH, Deed.AIM)) {
+            val world = yard()
+            val foe = world.foe(1)!!
+            val living = Living(1, 0)
+            var before: FoeMoment? = null
+            // His feet point north. What he watches goes round behind him, from one side to the other.
+            for (tick in 0..90) {
+                foe.heading = Math.toRadians(90.0 + 2.0 * tick)
+                Rules.EMPTY.step(world, Input())
+                living.observe(world, foe, if (deed == Deed.AIM) Doing(deed, 0, 1, null, Weapon.AK) else watch())
+                val man = living.sample(1.0, WALKING)
+                before?.let {
+                    val muzzle = SOCKETS.getValue(Weapon.AK).muzzle
+                    assertTrue((man.gun!!.frame * muzzle - it.gun!!.frame * muzzle).length < 0.12, "$deed, tick $tick: the muzzle goes ${(man.gun!!.frame * muzzle - it.gun!!.frame * muzzle).length} m")
+                    assertTrue(man.pose[Bone.PELVIS].degreesTo(it.pose[Bone.PELVIS]) < 6, "$deed, tick $tick: his hips go ${man.pose[Bone.PELVIS].degreesTo(it.pose[Bone.PELVIS])}")
+                }
+                before = man
+            }
+        }
+    }
+
+    @Test
+    fun `Living · no ankle goes past its limit, however he moves while he aims`() {
+        for (way in 0 until 8) for (stance in listOf(Stance.STAND, Stance.CROUCH)) {
+            val world = yard()
+            val body = FoeBody(1)
+            val foe = world.foe(1)!!.also { it.stance = stance }
+            repeat(60) { tick ->
+                foe.heading = PI + 0.5 * sin(tick / 9.0)
+                if (tick in 15..40) foe.pos += Vec2(sin(way * PI / 4), cos(way * PI / 4)) * 0.1
+                world.play(body, warning(5))
+                val pose = body.sample(1.0)!!.pose
+                val held = pose.copy().apply { clamp() }
+                for (side in Side.entries) assertTrue(pose[foot(side)].degreesTo(held[foot(side)]) < 1, "way $way, $stance, tick $tick, $side: ${pose[foot(side)].degreesTo(held[foot(side)])}")
+            }
+        }
+    }
+
+    @Test
+    fun `Living · after a shot the gun rests on its line, also when he has to go on at once`() {
+        for (goesOn in listOf(true, false)) {
+            val aside = Vec2(33.2, 50.0)
+            val world = yard()
+            val body = FoeBody(1)
+            repeat(30) { world.play(body, warning(5)) }
+            world.play(body, warning(5), Rules.EMPTY.with(Stage.FIRE) { it.events += Event.Shot(1, Weapon.AK, Vec2(30.0, 30.0), aside, 0) })
+            repeat(3) {
+                world.play(body, if (goesOn) warning(5) else watch())
+                // The kick itself lifts the barrel a little.
+                assertTrue(degrees(body.sample(1.0)!!.barrel(), world.line(aside, 1.6)) < 2.0, "goes on $goesOn, tick $it: ${degrees(body.sample(1.0)!!.barrel(), world.line(aside, 1.6))}")
+            }
+        }
+    }
+
+    @Test
+    fun `Living · a warning that is broken off and goes on again does not jerk the gun`() {
+        for (gap in 1..12) {
+            val world = yard()
+            val body = FoeBody(1)
+            repeat(40) { world.play(body, warning(5)) }
+            val take = List(40) {
+                world.play(body, if (it < gap) watch() else warning(5))
+                listOf(body.sample(0.5)!!, body.sample(1.0)!!)
+            }.flatten()
+            assertTrue(take.fastest() < 9, "$gap ticks between: ${take.fastest()} m/s")
+        }
+    }
+
+    @Test
+    fun `Living · every man keeps both hands on every gun while he turns, crouches and warns`() {
+        val wrong = ArrayList<String>()
+        for (kind in kinds) for (seed in 1L..40L) for (interrupt in listOf(1, 8, WARNING + 3)) {
+            val world = yard(kind)
+            val body = FoeBody(1, seed)
+            val foe = world.foe(1)!!
+            var worst = 0.0
+            var at = 0
+            repeat(90) { tick ->
+                val since = tick % (interrupt + 9)
+                val began = world.tick + 1 - since
+                // Every man turns and crouches at other moments.
+                foe.heading = PI + 1.6 * sin((tick + seed * 5) / 9.0)
+                foe.stance = if ((tick + seed * 3) / 17 % 2 == 0L) Stance.STAND else Stance.CROUCH
+                world.play(body, if (since < interrupt) warning(began, weapon = kind.weapon) else watch(began, kind.weapon))
+                val off = body.sample(1.0)!!.palms()
+                if (off > worst) { worst = off; at = tick }
+            }
+            if (worst >= 1.0) wrong += "$kind, man $seed, $interrupt: %.1f mm at tick $at".format(worst)
+        }
+        assertTrue(wrong.isEmpty(), "${wrong.size}: " + wrong.take(12).joinToString("; "))
     }
 
     /** He turns as fast as the rules let him, in both directions, standing and crouching, and warns meanwhile. */

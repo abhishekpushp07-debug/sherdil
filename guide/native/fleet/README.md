@@ -167,6 +167,8 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 81. **The two men who come to burn the hut go on after a short look**, whatever noise they hear on the way. Before, the hut was in danger in 3 of 397 held nights. He must see and hear them come. (M19)
 82. **The warning before a shot lasts 1.1, 0.8, 0.65 and 0.6 s** from Rangroot to Sherdil, not 0.5 s for all. Measured before (M16, squads broken of 120): 111 with a reaction of 0.3 s, 45 with 0.4 s, 2 with 0.6 s, because the way down takes 0.17 s of the warning. A person on a phone needs about half a second, and scorecard F4.1 asks for 0.6 s and more. Every test player who obeys warnings reacts after 0.35 to 0.7 s, drawn anew each time. (M13)
 83. **No night without an end.** At zero with an open mark the clock waits while an attacker is left who has not run or given up. When none is left, the post counts as held, with or without the device. At zero one line and a call on the radio say what is missing. Before, ten of ten nights of a beginner who laid only one device never ended. (M19)
+84. **A suppressed shot alarms a man within half of the metres it carries** (pistol 5.6, SMG 6.9, DMR 11.3) and makes him suspicious beyond. The exact place he heard always wins over a place he only guesses. (M11)
+85. **From prone, Aad protects at once and the body still takes its time.** He cannot peek or shoot over the cover before the 18 ticks of getting up are over. Before, one tap had him standing after 7. (M07, M01)
 
 ## From stand-ins to one real enemy
 

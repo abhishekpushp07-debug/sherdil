@@ -159,12 +159,15 @@ class PilotTest {
         for (name in listOf("shelf", "tank")) assertTrue(wins(name) >= 8, "$name wins only ${wins(name)} of 10")
         // Each one loses for its own reason, so a pilot that is stuck does not count as a loss.
         val endings = mapOf(
-            "ignores the hut" to setOf("HUT_BURNT"), "sits in the signal room" to setOf("HUT_BURNT"), "stands in its doorway" to setOf("HUT_BURNT"),
+            "ignores the hut" to setOf("HUT_BURNT", "OUT_SHOT"), "sits in the signal room" to setOf("HUT_BURNT"), "stands in its doorway" to setOf("HUT_BURNT"),
             "charges" to setOf("OPEN_GROUND", "OUT_SHOT", "RELOADING_IN_THE_OPEN"), "no devices" to setOf("NEVER_ENDED"),
         )
         for ((name, expected) in endings) {
             assertEquals(0, wins(name), name)
             assertEquals(emptySet(), built.getValue(name).mapTo(mutableSetOf()) { it.end } - expected, name)
         }
+        // On the long way to the spots he may be shot, but it is the hut that he loses the night by.
+        val burnt = built.getValue("ignores the hut").count { it.end == "HUT_BURNT" }
+        assertTrue(burnt >= 8, "The hut burns only $burnt times when he ignores it")
     }
 }
