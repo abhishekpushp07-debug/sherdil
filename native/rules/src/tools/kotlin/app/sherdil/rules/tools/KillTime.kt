@@ -219,13 +219,14 @@ fun tableProblems(guns: List<GunRow>): List<String> {
     return (GUNS.keys - authored).map { "$it is missing from the table" } + (authored - GUNS.keys).map { "$it is missing from the rules" }
 }
 
-/** What is wrong with these rows. Each gun must have one for each of its distances. */
+/** What is wrong with these rows. Each gun must have one for each of its distances, and there are no others. */
 fun killTimeProblems(guns: List<GunRow>, rows: List<KillTimeRow>): List<String> = guns.flatMap { gun ->
     gun.distances.flatMap { metres ->
         val found = rows.filter { it.weapon == gun.id && it.metres == metres }
         if (found.size == 1) found[0].problems else listOf("${gun.id} at ${tidy(metres)} m: ${found.size} rows, expected 1")
     }
-}
+} + rows.filter { row -> guns.none { it.id == row.weapon && row.metres in it.distances } }
+    .map { "${it.weapon} at ${tidy(it.metres)} m: not asked for" }
 
 /** Three distances for each gun of the table, or for the one named. */
 fun killTimes(tables: Tables, vest: Int, only: String? = null, trials: Int = TRIALS): List<KillTimeRow> {
