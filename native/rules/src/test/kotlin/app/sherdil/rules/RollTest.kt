@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.test.Test
@@ -170,6 +171,42 @@ class RollTest {
 
         assertEquals(Guard.DUCKED, rolled(0.8).soldier.guard)
         assertEquals(Guard.OPEN, rolled(0.81).soldier.guard, "Out of reach")
+    }
+
+    @Test
+    fun `Roll · cover fights replay the same`() {
+        val fight = SCENARIOS.getValue("takecover")()
+        val log = InputLog(fight.id, seed = 7)
+        val live = fight.world(seed = 7)
+        val prints = mutableListOf<String>()
+        repeat(180) {
+            val input = coverDrill(live)
+            log.record(live, input)
+            Rules.BASE.step(live, input)
+            prints += live.fingerprint()
+        }
+        assertEquals(live.fingerprint(), log.play(fight, Rules.BASE).fingerprint())
+        assertEquals(5, log.entries.size, "Every change of his buttons is in the log: ${log.entries}")
+
+        // From the middle of any part a copy plays on alike.
+        for (start in listOf(3, 33, 60, 92, 125, 137)) {
+            val copy = fight.world(seed = 7).also { world -> repeat(start) { Rules.BASE.step(world, coverDrill(world)) } }.copy()
+            for (tick in start until 180) {
+                Rules.BASE.step(copy, coverDrill(copy))
+                assertEquals(prints[tick], copy.fingerprint(), "A copy from $start at tick $tick")
+            }
+        }
+
+        fun changed(ticks: Int, change: (Soldier) -> Unit): Boolean {
+            val world = fight.world(seed = 7).also { world -> repeat(ticks) { Rules.BASE.step(world, coverDrill(world)) } }
+            return world.fingerprint() != world.copy().also { change(it.soldier) }.fingerprint()
+        }
+        assertFalse(changed(60) {})
+        assertTrue(changed(60) { it.shelter = it.shelter?.copy(guard = Guard.DUCKED) })
+        assertTrue(changed(125) { it.action = Action.Roll((it.action as Action.Roll).heading, it.action!!.ticksLeft - 1) })
+        assertTrue(changed(125) { it.action = Action.Roll((it.action as Action.Roll).heading + 0.1, it.action!!.ticksLeft) })
+        assertTrue(changed(137) { it.action = Action.Climb((it.action as Action.Recover).ticksLeft) }, "Getting up is not climbing")
+        assertTrue(changed(137) { it.action = Action.Recover((it.action as Action.Recover).ticksLeft - 1) })
     }
 
     private fun clear(world: World) = world.cover.all { piece -> (0 until 64).all { world.soldier.pos + forward(it * PI / 32) * 0.349 !in piece.shape } }
