@@ -1,10 +1,8 @@
 package app.sherdil.actors.foe
 
-import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Pose
 import app.sherdil.actors.rig.Quat
 import app.sherdil.actors.rig.Vec3
-import app.sherdil.actors.rig.clamp
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Weapon
@@ -123,12 +121,7 @@ internal class Give(jolt: Jolt, aim: Vec3, toModel: Quat, share: Double) {
     /** His head goes further than the trunk. Whatever his hands hold stays where it is. */
     fun nod(pose: Pose) {
         if (nod.length < 1e-6) return
-        val half = toward(nod * 0.5)
-        for (bone in listOf(Bone.NECK, Bone.HEAD)) {
-            val parent = pose.frame(bone.parent!!).turn
-            pose[bone] = parent.inverse() * half * parent * pose[bone]
-            pose.clamp(bone)
-        }
+        pose.turnHead(toward(nod))
     }
 
     /** Tips what stands upright over by so many degrees. */

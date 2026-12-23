@@ -3,16 +3,19 @@ package app.sherdil.actors.foe
 import app.sherdil.actors.hold.AIM_RANGES
 import app.sherdil.actors.hold.hips
 import app.sherdil.actors.hold.hold
+import app.sherdil.actors.hold.smooth
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Pose
 import app.sherdil.actors.rig.Quat
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.foot
+import app.sherdil.actors.rig.mix
 import app.sherdil.actors.rig.reachAnkle
 import app.sherdil.actors.rig.shin
 import app.sherdil.actors.rig.thigh
 import app.sherdil.actors.rig.turnY
+import app.sherdil.actors.walk.Habits
 import app.sherdil.actors.walk.Moment
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -37,6 +40,9 @@ private const val KNEEL = 8
 /** So many ticks before it has to be on the target, the gun shakes off a hit. */
 private const val STEADY = 4
 
+/** So much lower he stands when he aims, in metres. His knees bend for the push and it shows that he means it. */
+private const val SINK_IN = 0.06
+
 /** While he fires the gun goes at most so many degrees in a tick after a man who moves. A shot always has it on the line. */
 private const val QUICKEST = 6.0
 
@@ -53,7 +59,7 @@ private const val PIVOT = 45.0
 private val STANDING = Stance.STAND.row.eyes
 
 /** Draws what a living foe does with his arms, his trunk and his gun. The walk under it stays as it is. */
-internal class Living(private val id: Long) {
+internal class Living(private val id: Long, seed: Long) {
     private var tick = -1L
     private var weapon: Weapon? = null
     private var seen = false
@@ -72,6 +78,11 @@ internal class Living(private val id: Long) {
     /** His hips give way on his feet, but not on his belly. */
     private val upright = Channel(1.0)
     private val jolts = Jolts(id)
+
+    /** From 0 for a man who suspects nothing to 1 for one who knows where to look. */
+    private val alert = Channel(0.0)
+    private val carry = Carry(id, seed)
+    private val habits = Habits(id, seed)
 
     fun observe(world: World, foe: Foe, doing: Doing?) {
         if (seen && world.tick == tick) return
@@ -99,6 +110,7 @@ internal class Living(private val id: Long) {
         val toward = heading.now + short(heading.now, goal)
         val up = if (near) 0.0 else Math.toDegrees(atan2(target!!.y - world.terrain.height(foe.pos) - foe.eyes, away))
         val stands = if (foe.stance == Stance.PRONE) 0.0 else 1.0
+        val knows = if (doing?.target != null || aims) 1.0 else 0.0
         jolts.observe(world, foe, first)
         when {
             first -> {
@@ -108,6 +120,7 @@ internal class Living(private val id: Long) {
                 crouch.reset(down)
                 loose.reset(1.0)
                 upright.reset(stands)
+                alert.reset(knows)
                 return
             }
             shot != null -> {
@@ -131,6 +144,7 @@ internal class Living(private val id: Long) {
         }
         crouch.toward(down, KNEEL)
         upright.toward(stands, KNEEL)
+        alert.toward(knows, KNEEL)
     }
 
     /** What he shot at has the height he believes in, if that is the same place. */
@@ -154,11 +168,20 @@ internal class Living(private val id: Long) {
         val bearing = short(Math.toDegrees(placement.heading) + moment.pose.hips, point)
         // His arms reach only so far round, so his hips go first and his feet stay.
         val over = bearing - bearing.coerceIn(range.least + ROOM, range.most - ROOM)
-        val legs = moment.pose.moved(over.coerceIn(-PIVOT, PIVOT), give)
+        val lift = raised.at(fraction).coerceIn(0.0, 1.0)
+        val lead = 1 - (1 - lift) * (1 - lift) * (1 - lift)
+        // He sinks a little into the shot, unless he is low already.
+        val low = crouch.at(fraction).coerceIn(0.0, 1.0)
+        val sink = SINK_IN * lead * (1 - low) * upright.at(fraction)
+        val legs = moment.pose.moved(over.coerceIn(-PIVOT, PIVOT), give, sink)
         // A tilt turns his hips a little too, and the gun must not follow that.
         val reach = short(Math.toDegrees(placement.heading) + legs.hips, point).coerceIn(range.least + ROOM / 2, range.most - ROOM / 2)
-        val up = pitch.at(fraction) + if (jolt == null) 0.0 else jolt.climb - jolt.dip * loose.at(fraction)
-        val held = low(weapon, legs, crouch.at(fraction), up, reach, raised.at(fraction).coerceIn(0.0, 1.0))
+        val dip = if (jolt == null) 0.0 else jolt.dip * loose.at(fraction)
+        val up = pitch.at(fraction) + (jolt?.climb ?: 0.0) - dip
+        val breath = mix(habits.breath(tick - 1), habits.breath(tick), fraction)
+        val held = carry.draw(weapon, legs, turnY(-(legs.hips + reach)), Carrying(mix(lift, smooth(lift), 0.75), lead, upright.at(fraction).coerceIn(0.0, 1.0), breath, alert.at(fraction), dip)) {
+            hold(weapon, legs, low, up, reach, it)
+        }
         give?.nod(held.pose)
         return FoeMoment(held.pose, placement, Carried(weapon, placement.frame * held.gun))
     }
@@ -168,8 +191,8 @@ internal class Living(private val id: Long) {
 private fun short(from: Double, to: Double) = Math.IEEEremainder(to - from, 360.0)
 
 /** The same feet under hips that are turned clockwise by so many degrees and give way to a jolt. */
-private fun Pose.moved(degrees: Double, give: Give?): Pose {
-    if (abs(degrees) < 1e-6 && give == null) return this
+private fun Pose.moved(degrees: Double, give: Give?, sink: Double = 0.0): Pose {
+    if (abs(degrees) < 1e-6 && give == null && sink < 1e-6) return this
     val legs = copy()
     val turn = turnY(-degrees)
     val feet = Side.entries.map { frame(foot(it)) }
@@ -178,7 +201,7 @@ private fun Pose.moved(degrees: Double, give: Give?): Pose {
         turnY(-degrees / 2) * (frame(shin(side)).at - (hip + feet[side.ordinal].at) * 0.5)
     }
     legs[Bone.PELVIS] = (give?.tilt ?: Quat.IDENTITY) * turn * this[Bone.PELVIS]
-    if (give != null) legs.pelvis = pelvis + give.push
+    legs.pelvis = pelvis + (give?.push ?: Vec3.ZERO) - Vec3.UP * sink
     for (side in Side.entries) {
         val was = feet[side.ordinal]
         legs.reachAnkle(side, was.at, poles[side.ordinal])
