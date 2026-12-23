@@ -12,6 +12,7 @@ object SquadTable {
     /** Whoever leads stays so far behind the average of the line, and with his squad. If the soldier is nearer than the last number he fights like the others. */
     const val COMMAND_BACK_METRES = 5.0
     const val COMMAND_MOST_APART = 20.0
+    const val COMMAND_SIGHT_SPARE_METRES = 2.0
     const val COMMAND_FIGHTS_METRES = 15.0
     const val CALL_TICKS = 8 * TICKS_PER_SECOND
     const val KNEEL_TICKS = 3 * TICKS_PER_SECOND

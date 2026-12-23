@@ -175,7 +175,8 @@ class SpacingTest {
 
     @Test
     fun `Squad · only a flanker may be far from everybody`() {
-        val world = gate(1, 2.5, *six).facing(1)
+        // The soldier is so near that a leader sees him from behind the line.
+        val world = gate(1, 2.5, *six).copy(soldier = Vec2(68.0, 72.0)).facing(1)
         // On this tick it is man 1's turn to look.
         play(world, 404)
         fun orders(job: SquadRole, metres: Double = 14.0) = sent(world) { far ->
