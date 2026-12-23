@@ -3,8 +3,8 @@ package app.sherdil.save
 import app.sherdil.rules.Vec2
 import java.nio.ByteBuffer
 
-/** Reads what SaveWriter wrote. Anything impossible throws, and Records answers for it. */
-class SaveReader internal constructor(bytes: ByteArray) {
+/** Reads what SaveWriter wrote. Anything impossible throws, so the caller must turn that into a result. */
+class SaveReader(bytes: ByteArray) {
     private val from = ByteBuffer.wrap(bytes)
 
     fun flag(): Boolean = when (val byte = from.get().toInt()) {
@@ -34,5 +34,6 @@ class SaveReader internal constructor(bytes: ByteArray) {
     /** Everything takes at least one byte, so a damaged count is caught before it can claim memory. */
     private fun count() = int().also { require(it in 0..from.remaining()) { "A count of $it does not fit" } }
 
-    internal fun finish(what: String) = require(!from.hasRemaining()) { "$what has ${from.remaining()} bytes too many" }
+    /** Call it last. Bytes that nobody read mean that writer and reader do not agree. */
+    fun finish(what: String) = require(!from.hasRemaining()) { "$what has ${from.remaining()} bytes too many" }
 }

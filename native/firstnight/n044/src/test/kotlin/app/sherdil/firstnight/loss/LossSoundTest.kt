@@ -90,6 +90,17 @@ class LossSoundTest {
     }
 
     @Test
+    fun `Loss sound · after a win the last shots sound once, however often the last tick is handed over`() {
+        val mixer = FakeMixer()
+        val sound = BattleSound(mixer)
+        val world = field()
+        repeat(3) { rules { it.status = Status.WON }.step(world, Input()) }
+        repeat(3) { sound.after(world) }
+        assertEquals(listOf("burst"), mixer.told)
+        assertEquals(2, mixer.queued, "What he fired before he won dies away by itself")
+    }
+
+    @Test
     fun `Loss sound · a fight that goes on, or is won, keeps its sound`() {
         for (end in listOf<(World) -> Unit>({}, { it.status = Status.WON })) {
             val mixer = FakeMixer()

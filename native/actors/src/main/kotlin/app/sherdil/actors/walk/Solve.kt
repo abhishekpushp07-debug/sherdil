@@ -34,11 +34,19 @@ import kotlin.math.sqrt
 /** The parts of a boot that can carry weight. */
 enum class Sole { HEEL, BALL, TOE }
 
+/** The parts of him other than his boots that can carry weight. */
+enum class Prop { KNEE, SEAT, BACK, ELBOW, PALM }
+
+/** One such part. The seat and the back have no side. */
+data class Load(val prop: Prop, val side: Side?)
+
 /** One drawable moment: the pose, where it stands and what carries it. A loaded part of a boot does not move over the ground. */
 class Moment internal constructor(
     val pose: Pose, val placement: Placement, private val left: Set<Sole>, private val right: Set<Sole>,
     /** How far a standing boot is from its place because a joint cannot go further, or how far the hips must drop to hold it. A good plan has none. */
-    internal val miss: Double,
+    internal val miss: Double = 0.0,
+    /** What else bears on the ground, and the place in the world under it. That place holds still while it carries. */
+    val props: Map<Load, Vec3> = emptyMap(),
 ) {
     fun loaded(side: Side) = if (side == Side.LEFT) left else right
 }
@@ -203,12 +211,13 @@ private fun Pose.trunk(plan: Plan, model: Quat, pelvis: Quat) {
 
     for (side in Side.entries) {
         // Each arm goes forward with the opposite leg.
-        val swing = -side.sign * plan.arms * stride + 0.06
+        val free = -side.sign * plan.arms * stride + 0.06
+        val swing = free + 0.9 * plan.bow
         val arm = Quat.ofRotationVector(Vec3(swing, 0.0, side.sign * 0.17))
         raiseArm(side, arm)
         // A full chest lifts the shoulders, and the arms hang as before.
         this[clavicle(side)] = turnZ(side.sign * plan.breath) * this[clavicle(side)]
         this[upperArm(side)] = this[clavicle(side)].inverse() * arm
-        bend(forearm(side), flex = Math.toDegrees(plan.elbow + 0.5 * swing), twist = 12.0)
+        bend(forearm(side), flex = Math.toDegrees(plan.elbow + 0.5 * min(swing, max(free, 0.8))), twist = 12.0)
     }
 }

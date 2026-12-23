@@ -133,7 +133,7 @@ private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { own ->
     // Some guns never fall into other hands. Then he leaves the one of his kind, with the rounds he had, as far as they fit.
     val kind = foe.kind.drops
     val gun = if (own.weapon == kind) own else world.newGun(kind, rounds = minOf(own.rounds, kind.magazine))
-    world.addItem(gun.weapon.id, foe.pos, gun = gun)
+    world.addItem(gun.weapon.id, foe.pos, gun = gun, raised = foe.raised)
 }
 
 /** One tick towards a way out. False when he cannot get there. */
