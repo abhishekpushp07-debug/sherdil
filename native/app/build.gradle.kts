@@ -20,6 +20,8 @@ android {
     sourceSets.getByName("main").assets.srcDir(project(":terrain").layout.buildDirectory.dir("baked"))
     sourceSets.getByName("main").java.srcDir("../features/n013/src/main/kotlin")
     sourceSets.getByName("test").java.srcDir("../features/n013/src/test/kotlin")
+    sourceSets.getByName("main").java.srcDir("../features/n038/src/main/kotlin")
+    sourceSets.getByName("test").java.srcDir("../features/n038/src/test/kotlin")
 
     buildTypes {
         getByName("debug") {
