@@ -8,9 +8,9 @@ import java.util.Locale
 data class Sample(val second: Long, val intensity: Double, val fighting: Int, val health: Double)
 
 /** Call it after every step. It answers once a second. */
-fun sample(world: World, below: Below): Sample? {
+fun sample(world: World): Sample? {
     if (world.tick % TICKS_PER_SECOND != 0L) return null
-    return Sample(world.tick / TICKS_PER_SECOND, Director.of(world).intensity, fighting(world, below), world.soldier.hp)
+    return Sample(world.tick / TICKS_PER_SECOND, Director.of(world).intensity, fighting(world), world.soldier.hp)
 }
 
 fun intensityCsv(samples: List<Sample>) = "second,intensity,fighting,health\n" + samples.joinToString("") {

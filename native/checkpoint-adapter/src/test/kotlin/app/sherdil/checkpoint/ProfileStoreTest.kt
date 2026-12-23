@@ -1,14 +1,18 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.save.Claim
 import app.sherdil.save.Language
 import app.sherdil.save.Profile
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 
 class ProfileStoreTest {
@@ -40,7 +44,7 @@ class ProfileStoreTest {
 
         profile.appendText("x")
         assertEquals(14, checkpoints.open().rounds)
-        assertEquals(Profile(), profiles.open())
+        assertEquals(Language.HINDI, profiles.open().language)
     }
 
     @Test
@@ -56,14 +60,14 @@ class ProfileStoreTest {
     }
 
     @Test
-    fun `Profile · saving again and again leaves one file, and opening a strange one moves nothing`() {
+    fun `Profile · saving again and again leaves two files, and opening a strange one moves nothing`() {
         repeat(3) { profiles.save(Profile(Language.HINDI)) }
-        assertEquals(listOf("profile.save"), folder.list()!!.toList())
+        assertEquals(listOf("profile.copy", "profile.save"), folder.list()!!.sorted())
 
         val strange = "from a newer game".toByteArray()
         File(folder, "profile.save").writeBytes(strange)
-        assertEquals(Profile(), profiles.open())
-        assertEquals(listOf("profile.save"), folder.list()!!.toList())
+        assertEquals(Language.HINDI, profiles.open().language)
+        assertEquals(listOf("profile.copy", "profile.save"), folder.list()!!.sorted())
         assertContentEquals(strange, File(folder, "profile.save").readBytes())
     }
 
@@ -90,6 +94,115 @@ class ProfileStoreTest {
     fun `Files · a new profile is on the disk before it takes the old one's place`() {
         val spy = Spy(DiskFiles(folder))
         ProfileStore(spy).save(Profile())
-        assertEquals(listOf("create profile.save.tmp", "write", "sync", "close", "rename profile.save.tmp profile.save"), spy.asked)
+        assertEquals(
+            listOf("profile.save", "profile.copy").flatMap { listOf("create $it.tmp", "write", "sync", "close", "rename $it.tmp $it") }, spy.asked,
+        )
+    }
+
+    private val claim = Claim(attempt = 5, "plant")
+    private fun begun() {
+        profiles.save(Profile(Language.HINDI))
+        profiles.begin(attempt = 5)
+    }
+
+    private fun ProfileStore.pays(claim: Claim) = claim in claim(claim)
+    private fun spoil(vararg names: String) = names.forEach { File(folder, it).writeText("spoilt") }
+
+    @Test
+    fun `Profile · whichever one of its files is spoilt, a paid result is not paid again and the language stays`() {
+        for (name in listOf("profile.save", "profile.copy")) {
+            folder.listFiles()!!.forEach { it.delete() }
+            begun()
+            assertTrue(profiles.pays(claim))
+            spoil(name)
+            assertFalse(profiles.pays(claim), "Paid twice after $name was spoilt")
+            assertEquals(Language.HINDI, profiles.open().language)
+            assertTrue(profiles.pays(claim.copy(result = "defend")), "Another result still pays")
+            // Saving has mended both files, so now the other one may be lost.
+            spoil(if (name == "profile.save") "profile.copy" else "profile.save")
+            assertFalse(profiles.pays(claim.copy(result = "defend")))
+        }
+    }
+
+    @Test
+    fun `Profile · when both files are spoilt, they are kept, and only an attempt that begins afterwards is paid`() {
+        begun()
+        assertTrue(profiles.pays(claim))
+        spoil("profile.save", "profile.copy")
+
+        assertEquals(Profile(), profiles.open())
+        assertFalse(profiles.pays(claim))
+        assertFalse(profiles.pays(claim.copy(result = "defend")), "Nobody can tell whether it was paid before")
+        profiles.begin(attempt = 6)
+        assertTrue(profiles.pays(Claim(attempt = 6, "plant")))
+        for (name in listOf("profile.save.kept1", "profile.copy.kept1")) assertEquals("spoilt", File(folder, name).readText())
+    }
+
+    @Test
+    fun `Profile · nothing is paid until both files have the result, and then it is paid once`() {
+        begun()
+        var broken = true
+        val files = object : Files by DiskFiles(folder) {
+            override fun create(name: String) = if (broken && name.startsWith("profile.copy")) throw IOException("The disk is full") else DiskFiles(folder).create(name)
+        }
+        val store = ProfileStore(files)
+        repeat(2) { assertFailsWith<IOException> { store.claim(claim) } }
+        assertContains(profiles.open().claimed, claim)
+        broken = false
+        assertTrue(profiles.pays(claim), "The game may have been started again in between")
+        assertFalse(profiles.pays(claim))
+    }
+
+    @Test
+    fun `Profile · a profile that was opened before a result was paid does not wipe it out`() {
+        begun()
+        val old = profiles.open()
+        assertTrue(profiles.pays(claim))
+        profiles.save(old.copy(language = Language.ENGLISH))
+        assertFalse(profiles.pays(claim))
+        assertEquals(Language.ENGLISH, profiles.open().language)
+    }
+
+    @Test
+    fun `Profile · a file that did not keep what was written is noticed before anything is paid`() {
+        begun()
+        val files = object : Files by DiskFiles(folder) {
+            override fun rename(from: String, to: String) = DiskFiles(folder).rename(from, to).also { spoil(to) }
+        }
+        assertFailsWith<IOException> { ProfileStore(files).claim(claim) }
+        assertEquals("spoilt", File(folder, "profile.save").readText())
+        assertEquals(setOf(5L), profiles.open().attempts)
+    }
+
+    @Test
+    fun `Profile · a file far too large to be ours is not even read`() {
+        begun()
+        val files = object : Files by DiskFiles(folder) {
+            override fun size(name: String) = if (name == "profile.save") 1L shl 40 else DiskFiles(folder).size(name)
+            override fun read(name: String) = if (name == "profile.save") error("There is no memory for this") else DiskFiles(folder).read(name)
+        }
+        assertEquals(Language.HINDI, ProfileStore(files).open().language)
+    }
+
+    @Test
+    fun `Profile · a result that waited for the second file is paid by whatever save completes it`() {
+        begun()
+        val files = object : Files by DiskFiles(folder) {
+            override fun create(name: String) = if (name.startsWith("profile.copy")) throw IOException("The disk is full") else DiskFiles(folder).create(name)
+        }
+        assertFailsWith<IOException> { ProfileStore(files).claim(claim) }
+        assertEquals(setOf(claim), profiles.save(Profile(Language.ENGLISH)))
+        assertEquals(emptySet(), profiles.claim(claim))
+    }
+
+    @Test
+    fun `Profile · a result is not lost when the second file was missing before the disk failed`() {
+        begun()
+        File(folder, "profile.copy").delete()
+        val files = object : Files by DiskFiles(folder) {
+            override fun create(name: String) = if (name.startsWith("profile.copy")) throw IOException("The disk is full") else DiskFiles(folder).create(name)
+        }
+        assertFailsWith<IOException> { ProfileStore(files).claim(claim) }
+        assertTrue(profiles.pays(claim))
     }
 }

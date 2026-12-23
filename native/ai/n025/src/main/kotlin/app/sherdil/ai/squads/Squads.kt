@@ -91,32 +91,25 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
     /** It has called, and does not call again. */
     internal var called = false
 
-    /** Whether any of its men was above his routine a tick ago. */
-    private var alarmed = false
-
     /** Only a shout or a radio report comes through here. */
     internal fun learn(contact: Contact) {
         if (contact.beats(lastKnown)) lastKnown = contact
     }
 
-    /** The most alarmed man near the fight sets the mood. The squad forgets when its last man is back at his routine. */
-    internal fun settle(mood: Mood, routine: Boolean) {
+    /** The most alarmed man near the fight sets the mood. The squad forgets when it is over for every man. */
+    internal fun settle(mood: Mood, over: Boolean) {
         if (mood == Mood.ENGAGED && state == Mood.ENGAGED) combatTicks++
         state = mood
-        // A man who was told but has not thought yet is still at his routine, so only an alarmed squad can forget.
-        if (routine && alarmed) {
+        if (over) {
             lastKnown = null
             combatTicks = 0
-            for (member in members) member.contact = null
         }
-        alarmed = !routine
     }
 
     internal fun copy() = Squad(id, members.map { it.copy() }).also {
         it.state = state
         it.lastKnown = lastKnown
         it.combatTicks = combatTicks
-        it.alarmed = alarmed
         it.call = call
         it.called = called
     }
@@ -127,7 +120,6 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
         add(state)
         addOptional(lastKnown) { it.digest(this) }
         add(combatTicks)
-        add(alarmed)
         addOptional(call) { it.digest(this) }
         add(called)
     }

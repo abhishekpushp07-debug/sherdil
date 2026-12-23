@@ -2,7 +2,6 @@ package app.sherdil.ai.n026
 
 import app.sherdil.ai.pressure.Exploded
 import app.sherdil.ai.pressure.throwGrenade
-import app.sherdil.ai.pressure.withPressure
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
@@ -22,9 +21,8 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 class IzzatTest {
-    private val below = FakeBelow()
     private var happening = {}
-    private val rules = Rules.BASE.with(Stage.DAMAGE) { happening() }.withMorale(below)
+    private val rules = Rules.BASE.with(Stage.DAMAGE) { happening() }.withMorale()
     private val world = field()
     private val deeds get() = Morale.of(world).deeds
 
@@ -121,7 +119,6 @@ class IzzatTest {
     @Test
     fun `Izzat · a grenade that left before he gave up is no deed`() {
         val man = man(50.0, 40.0, surrendered = false)
-        below.squads = listOf(Roster(1, listOf(man)))
         tick()
         Morale.of(world)[1]!!.morale = 20.0
         explode(Vec2(50.0, 40.0))
@@ -138,7 +135,6 @@ class IzzatTest {
     @Test
     fun `Izzat · a tied man is still protected`() {
         val man = man(50.0, 49.0, surrendered = false)
-        below.squads = listOf(Roster(1, listOf(man)))
         tick()
         Morale.of(world)[1]!!.morale = 20.0
         explode(Vec2(50.0, 49.0))
@@ -188,7 +184,7 @@ class IzzatTest {
     fun `Izzat · the tie prompt shows in reach`() {
         val near = man(50.0, 48.5)
         assertEquals(TiePrompt(Word.TIE_PROMPT, progress = 0.0), tiePrompt(world))
-        assertEquals(emptyMap(), world.parts, "Looking changes nothing")
+        assertEquals(field().parts.keys, world.parts.keys, "Looking changes nothing")
         tick()
         repeat(30) { tick(Input(tie = true)) }
         assertEquals(0.5, tiePrompt(world)?.progress)
@@ -228,10 +224,9 @@ class IzzatTest {
 
     /** The soldier throws a real grenade at a man who gives up now or before. Answers what he did, once it has gone off. */
     private fun grenadeAt(alreadyPrisoner: Boolean): List<Deed> {
-        val rules = Rules.BASE.withPressure().withMorale(below)
+        val rules = Rules.BASE.withMorale()
         val world = field()
         val man = world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 35.0))
-        below.squads = listOf(Roster(1, listOf(man)))
         fun breakHim() {
             Morale.of(world)[1]!!.morale = 100.0
             rules.step(world, Input())
