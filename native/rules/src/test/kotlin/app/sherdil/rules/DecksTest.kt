@@ -7,6 +7,7 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /** A hut with a room, a roof and a stair along its east wall. */
@@ -67,7 +68,7 @@ class DecksTest {
         soldier.pos = me
         soldier.raised = raised
         soldier.stance = mine
-        val foe = foes.firstOrNull() ?: foe(addFoe(FoeKind.PEHREDAR, him))!!
+        val foe = foes.firstOrNull() ?: foe(addFoe(FoeKind.PEHREDAR, hut.soldier))!!
         foe.pos = him
         foe.raised = hisRaised
         foe.stance = his
@@ -242,8 +243,7 @@ class DecksTest {
         for (mine in listOf(87.36, 87.65, 88.0, 88.29)) for (his in listOf(87.36, 87.65, 88.0, 88.29)) for (way in ways) {
             val world = world(Vec2(mine, 93.0), stair.height(Vec2(mine, 93.0)))
             val top = Vec2(his, 96.5)
-            val foe = world.foe(world.addFoe(FoeKind.PEHREDAR, top))!!
-            foe.raised = stair.height(top)
+            val foe = world.addMan(top, stair.height(top))
             repeat(90) {
                 val before = foe.raised
                 val moved = slide(world, foe.pos, Vec2(0.0, -Player.WALK * DT), foe.raised)
@@ -383,6 +383,30 @@ class DecksTest {
     }
 
     @Test
+    fun `Floor · nobody on a hill sees into the room through the roof`() {
+        val hill = Zone(Shape.Box(60.0, 80.0, 18.0, 30.0), Surface.GROUND, 9.0)
+        val world = hut.copy(zones = listOf(hill) + hut.zones).world(1)
+        assertEquals(true, world.open(Vec2(77.0, 96.2), 0.0, Vec2(84.0, 96.0), 3.0), "The man on the roof")
+        assertEquals(false, world.open(Vec2(77.0, 96.2), 0.0, Vec2(84.0, 96.0), 0.0), "The man in the room")
+        assertEquals(false, world.open(Vec2(84.0, 96.0), 0.0, Vec2(77.0, 96.2), 0.0), "The man on the hill")
+    }
+
+    @Test
+    fun `Stair · looking round the corner beside its foot does not cost him his cover`() {
+        val world = world(Vec2(86.5, 92.4))
+        world.addFoe(FoeKind.BANDOOKCHI, Vec2(91.0, 100.0))
+        repeat(20) { Rules.BASE.step(world, Input(aad = true, holdFire = true)) }
+        assertEquals(Guard.DUCKED, world.soldier.guard)
+        Rules.BASE.step(world, Input(aad = true, blind = true, holdFire = true))
+        val blind = blindShooter(world)!!
+        assertTrue(blind.pos.x > 86.5 && !world.onStair(blind.pos, blind.raised), "Nor does he fire blind from the stair, but he is at ${blind.pos}")
+        repeat(20) { Rules.BASE.step(world, Input(holdFire = true)) }
+        assertEquals(Guard.PEEKING, world.soldier.guard, "He looks from ${world.soldier.pos}")
+        repeat(20) { Rules.BASE.step(world, Input(aad = true, holdFire = true)) }
+        assertEquals(Guard.DUCKED, world.soldier.guard, "He stands at ${world.soldier.pos}")
+    }
+
+    @Test
     fun `Deck · a deck far away changes nothing`() {
         for (build in listOf(::takeCover, ::crowd)) for (seed in 1L..6L) {
             val plain = build().world(seed)
@@ -422,5 +446,114 @@ class DecksTest {
         val names = listOf("Soldier starts", "Foe 5 starts", "Civilian 7 starts", "Item 6 lies")
         assertEquals(names.map { "$it inside deck #1" }, problems(stair, full))
         assertEquals(emptyList(), problems(roof, full.copy(soldier = Vec2(84.0, 96.0))), "A room is below a roof")
+    }
+
+    private fun World.addMan(at: Vec2, raised: Double) = foe(addFoe(FoeKind.BANDOOKCHI, hut.soldier))!!.also {
+        it.pos = at
+        it.raised = raised
+    }
+
+    @Test
+    fun `Stair · it leads up in all four directions, and from a foot above the ground`() {
+        for (up in Up.entries) for (foot in listOf(0.0, 0.8)) {
+            val across = up == Up.EAST || up == Up.WEST
+            val slope = Deck.Stair(if (across) Shape.Box(20.0, 20.0, 5.1, 1.3) else Shape.Box(20.0, 20.0, 1.3, 5.1), up, foot, foot + 3.0, 17)
+            val way = when (up) { Up.NORTH -> Vec2(0.0, -1.0); Up.EAST -> Vec2(1.0, 0.0); Up.SOUTH -> Vec2(0.0, 1.0); Up.WEST -> Vec2(-1.0, 0.0) }
+            fun pad(at: Vec2, height: Double) = Deck.Floor(Shape.Box(at.x - 0.65, at.y - 0.65, 1.3, 1.3), height, solid = true)
+            val decks = listOf(slope, pad(slope.headAt + way * 0.65, foot + 3.0)) + if (foot > 0.0) listOf(pad(slope.footAt - way * 0.65, foot)) else emptyList()
+            val world = Scenario("turned", Size(50.0, 50.0), Vec2(5.0, 5.0), decks = decks).world(1)
+            world.soldier.pos = slope.footAt - way * 0.6
+            world.soldier.raised = foot
+            world.hold(Input(mx = way.x, my = way.y, sprint = true), 30)
+            val from = world.soldier.pos
+            world.hold(Input(mx = way.x, my = way.y, sprint = true), 30)
+            assertEquals(foot + slope.height(world.soldier.pos) - slope.foot, world.soldier.raised, 1e-6)
+            assertEquals(Player.WALK, distance(from, world.soldier.pos), 1e-6, "$up")
+            world.hold(Input(mx = way.x, my = way.y, sprint = true), 200)
+            assertEquals(foot + 3.0, world.soldier.raised, "$up from $foot")
+            assertTrue(distance(world.soldier.pos, slope.headAt) <= 1.3 + 1e-6, "$up: he fell off the landing at ${world.soldier.pos}")
+        }
+    }
+
+    @Test
+    fun `Stair · a living man in the middle holds him, and a dead man or one on the ground beside it does not`() {
+        fun climbs(foe: Vec2, raised: Double, dead: Boolean = false, x: Double = 87.65): Double {
+            val world = world(Vec2(x, 93.0), stair.height(Vec2(x, 93.0)))
+            world.addMan(foe, raised).also { if (dead) it.hp = 0.0 }
+            world.hold(south.copy(holdFire = true), 150)
+            return world.soldier.pos.y
+        }
+        val tread = Vec2(87.65, 94.85)
+        assertEquals(tread.y - 2 * BODY_RADIUS, climbs(tread, stair.height(tread)), 0.06)
+        assertTrue(climbs(tread, stair.height(tread), dead = true) > 98.0)
+        assertTrue(climbs(Vec2(88.65, 95.5), 0.0, x = 88.2) > 98.0)
+        val foe = world().addMan(tread, stair.height(tread))
+        assertEquals(Player.WALK, world().pace(foe, 5.0))
+    }
+
+    @Test
+    fun `Deck · a line ends where it meets the deck, and nowhere beside it`() {
+        val world = hut.copy(cover = emptyList()).world(1)
+        fun stop(me: Vec2, raised: Double, him: Vec2, hisRaised: Double): Double? {
+            world.open(me, raised, him, hisRaised)
+            return bulletPath(world, world.soldier, world.foes.single(), penetration = 0).stoppedAt
+        }
+        // His eyes are 1.6 m up, and so high is the slope 2.72 m from its foot.
+        assertEquals((2.3 + 1.6 * 5.1 / 3) / 11, stop(Vec2(87.65, 90.0), 0.0, Vec2(87.65, 101.0), 0.0)!!, 1e-6)
+        assertEquals(1.4 / 3, stop(Vec2(84.0, 96.0), 0.0, Vec2(84.0, 96.5), 3.0)!!, 1e-6)
+        assertEquals(null, stop(Vec2(81.3, 96.0), 0.0, Vec2(74.0, 96.0), 3.0), "The line is outside before it is above the roof")
+        assertEquals(false, world.open(Vec2(87.1, 98.0), 3.0, Vec2(90.0, 98.0), 0.0, Stance.PRONE), "The edge is 1.2 m away, farther than he leans")
+        assertEquals(false, world.open(Vec2(88.65, 98.3), 0.0, Vec2(87.0, 99.5), 0.0), "On the ground he leans over nothing, not even a corner so near")
+    }
+
+    @Test
+    fun `Deck · somebody whom something else has lifted walks on at his height`() {
+        val world = world(Vec2(20.0, 20.0), 3.0)
+        world.hold(east, 60)
+        assertTrue(world.soldier.pos.x > 24.0, "${world.soldier.pos}")
+        assertEquals(3.0, world.soldier.raised)
+    }
+
+    @Test
+    fun `Deck · a roll off a low floor ends on the ground`() {
+        val floor = Deck.Floor(Shape.Box(18.0, 18.0, 4.0, 4.0), 0.15)
+        val world = hut.copy(cover = emptyList(), decks = listOf(stair, floor)).world(1)
+        world.soldier.pos = Vec2(21.0, 20.0)
+        world.soldier.raised = 0.15
+        world.hold(Input(mx = 1.0, roll = true), 1)
+        world.hold(Input(), ROLL_TICKS)
+        assertTrue(world.soldier.pos.x > 22.0, "${world.soldier.pos}")
+        assertEquals(0.0, world.soldier.raised)
+    }
+
+    @Test
+    fun `Deck · who climbs over a wall below a floor as high as the wall comes down below the floor`() {
+        val wall = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(20.5, 18.0, 0.5, 4.0))
+        val floor = Deck.Floor(Shape.Box(20.0, 18.0, 4.0, 4.0), CoverHeight.LOW.metres)
+        val world = Scenario("low", Size(50.0, 50.0), Vec2(20.1, 20.0), listOf(wall), decks = listOf(floor)).world(1)
+        Rules.BASE.step(world, Input(mx = 1.0, climb = true))
+        repeat(CLIMB_TICKS) { Rules.BASE.step(world, Input()) }
+        assertTrue(world.soldier.pos.x > 21.0, "${world.soldier.pos}")
+        assertEquals(0.0, world.soldier.raised)
+    }
+
+    @Test
+    fun `Deck · nobody is put inside masonry while the game runs`() {
+        val world = world()
+        val refusal = assertFailsWith<IllegalArgumentException> { world.addFoe(FoeKind.BANDOOKCHI, Vec2(87.65, 98.0)) }
+        assertEquals("Foe ${world.nextId} starts inside deck #2", refusal.message)
+        assertEquals(emptyList(), world.foes)
+        world.addFoe(FoeKind.BANDOOKCHI, Vec2(84.0, 96.0))
+        assertEquals(1, world.foes.size, "The room below the roof is free")
+    }
+
+    @Test
+    fun `Deck · a rise anywhere below a deck is refused, unless a zone on top of it hides it`() {
+        fun problems(vararg zones: Zone) = hut.copy(zones = zones.toList()).problems()
+        val rise = Zone(Shape.Box(83.0, 95.0, 1.0, 1.0), Surface.GROUND, 1.0)
+        val yard = Zone(Shape.Box(70.0, 80.0, 30.0, 25.0), Surface.GROUND, 4.0)
+        assertEquals(listOf("Deck #3 needs level ground below it"), problems(rise))
+        assertEquals(listOf("Deck #3 needs level ground below it"), problems(rise, yard))
+        assertEquals(emptyList(), problems(yard, rise))
     }
 }

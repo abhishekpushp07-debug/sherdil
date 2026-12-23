@@ -135,7 +135,8 @@ class Moved(val end: Vec2, val metres: Double, val bumped: Boolean, val raised: 
 
 /**
  * Moves a body in short pieces, sliding along whatever it touches. It never enters cover or leaves the map.
- * Someone who starts inside cover can walk out, but never deeper. Raised is how high his feet are, and only decks change it.
+ * Someone who starts inside cover can walk out, but never deeper. Cover holds him on every floor, so on a roof he bumps
+ * into what stands in the room below. Raised is how high his feet are, and only decks change it.
  * A roll passes no stair.
  */
 fun slide(world: World, from: Vec2, by: Vec2, raised: Double = 0.0, stairs: Boolean = true): Moved {

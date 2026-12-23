@@ -126,11 +126,14 @@ fun World.deckAt(at: Vec2, raised: Double): Deck? {
 
 fun World.onStair(at: Vec2, raised: Double) = deckAt(at, raised) is Deck.Stair
 
-/** How high the feet of somebody at about this height are there, or null when there is nothing within one tread of them. */
+/**
+ * How high the feet of somebody at about this height are there, or null when there is nothing within one tread of them.
+ * Below something solid it still gives the ground, because only stepTo keeps people out.
+ */
 fun World.floorAt(at: Vec2, raised: Double): Double? {
     if (decks.isEmpty()) return raised
     deckAt(at, raised)?.let { return it.height(at) }
-    return if (raised <= highestStep + HAIR && decks.none { it.solid && it.covers(at) }) 0.0 else null
+    return if (raised <= highestStep + HAIR) 0.0 else null
 }
 
 /**
@@ -194,15 +197,16 @@ internal fun World.deckStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: 
     for (index in decks.indices) {
         val deck = decks[index]
         if (!deck.solid) {
-            val top = deck.height(from)
-            if (!(fromHeight < top && deck.covers(from) || toHeight < top && deck.covers(to)) || (fromHeight < top) == (toHeight < top)) continue
-            val through = (top - fromHeight) / (toHeight - fromHeight)
+            val middle = Vec2(deck.box.x + deck.box.w / 2, deck.box.y + deck.box.h / 2)
+            val top = terrain.height(middle) + deck.height(middle)
+            if (!(eye < top && deck.covers(from) || target < top && deck.covers(to)) || (eye < top) == (target < top)) continue
+            val through = (top - eye) / (target - eye)
             if (deck.covers(between(from, to, through))) first = min(through, first ?: through)
             continue
         }
         // Within his reach a man leans over the edge of what he stands on.
-        val near = max(if (deck.under(from, fromHeight)) reach else 0.0, deck.box.enter(from, to.x - from.x, to.y - from.y))
-        val far = min(if (deck.under(to, toHeight)) 1 - reach else 1.0, deck.box.leave(from, to.x - from.x, to.y - from.y))
+        val near = max(if (deck.covers(from)) reach else 0.0, deck.box.enter(from, to.x - from.x, to.y - from.y))
+        val far = min(if (deck.covers(to)) 1 - reach else 1.0, deck.box.leave(from, to.x - from.x, to.y - from.y))
         if (far - near <= SLIVER) continue
         // The line and the top are both straight, so the ends tell everything.
         fun room(share: Double) = between(from, to, share).let { eye + (target - eye) * share - terrain.height(it) - deck.height(it) }
@@ -214,5 +218,3 @@ internal fun World.deckStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: 
     }
     return first
 }
-
-private fun Deck.under(at: Vec2, height: Double) = covers(at) && height(at) <= height
