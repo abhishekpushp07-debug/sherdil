@@ -99,6 +99,9 @@ internal class Route {
     /** Where the last step left him. */
     var left: Vec2? = null
 
+    /** For how many ticks somebody has stood in his way. */
+    var crowded = 0
+
     fun copy() = Route().also {
         it.goal = goal
         it.avoid = avoid
@@ -106,6 +109,7 @@ internal class Route {
         it.next = next
         it.stuck = stuck
         it.left = left
+        it.crowded = crowded
     }
 
     fun digest(into: Digest) = with(into) {
@@ -115,6 +119,7 @@ internal class Route {
         add(next)
         add(stuck)
         addOptional(left) { add(it) }
+        add(crowded)
     }
 }
 
