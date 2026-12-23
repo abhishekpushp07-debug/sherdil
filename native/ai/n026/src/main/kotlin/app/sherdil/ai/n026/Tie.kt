@@ -46,7 +46,7 @@ internal fun Morale.tie(world: World) {
     }
     tying = null
     leave(world, man)
-    tied[man.id] = TiedMan(man.pos, man.heading)
+    tied[man.id] = TiedMan(man.pos, man.heading).also { world.tied += it.pos }
     record(Deed(man.id, DeedKind.TIE))
     world.events += Tied(man.id)
     world.events += Intel(man.id, intel[man.id] ?: "remaining", comrades(world, man.id))

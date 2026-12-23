@@ -3,18 +3,23 @@ package app.sherdil.ai.fight
 import app.sherdil.rules.FireMode
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Weapon
 import app.sherdil.save.PartCodec
 import app.sherdil.save.SaveReader
 import app.sherdil.save.SaveWriter
 
-/** Saves every man's fight, his gun and his way. The grid is worked out again, and a search that had begun starts again on the same nodes. */
+/**
+ * Saves every man's fight, his gun and his way, and how far the search has come that is under way. The grid is worked out
+ * again from its pieces, which can be older than the cover of the world.
+ */
 object FightingCodec : PartCodec<Fighting> {
     override val name = PART
-    override val version = 1
+    override val version = 2
 
     override fun write(part: Fighting, to: SaveWriter) = with(to) {
-        optional(part.pieces) { pieces -> list(pieces) { piece(it) } }
+        optional(part.grid) { grid(it) }
         list(part.fighters.entries) { (id, fighter) ->
             long(id)
             fighter(fighter)
@@ -31,20 +36,68 @@ object FightingCodec : PartCodec<Fighting> {
         list(part.requests) { request(it) }
         int(part.owed)
         int(part.spentLastTick)
+        long(part.changed)
+        optional(part.running) { search ->
+            // It keeps the grid it began on when a piece goes.
+            optional(search.grid.takeIf { it !== part.grid }) { grid(it) }
+            progress(search.progress())
+        }
     }
 
     override fun read(from: SaveReader, version: Int) = with(from) {
-        Fighting.loaded(optional { list { piece() } }).also { part ->
-            list { part.fighters[long()] = fighter() }
+        Fighting().also { part ->
+            part.grid = optional { grid() }
+            list { part.fighters[long()] = fighter(version) }
             list { part.guns[long()] = gun() }
             list { part.reloads[long()] = int() }
             part.unarmed += list { long() }
             part.requests += list { request() }
             part.owed = int()
             part.spentLastTick = int()
+            part.changed = long()
+            optional {
+                val on = optional { grid() } ?: checkNotNull(part.grid)
+                part.resume(progress(), on)
+            }
         }
     }
 }
+
+private fun SaveWriter.grid(grid: Grid) {
+    double(grid.size.w)
+    double(grid.size.h)
+    list(grid.pieces) { piece(it) }
+}
+
+private fun SaveReader.grid(): Grid {
+    val size = Size(double(), double())
+    return Grid(list { piece() }, size)
+}
+
+private fun SaveWriter.progress(progress: PathSearch.Progress) {
+    choice(progress.stage)
+    int(progress.longest)
+    int(progress.looked)
+    int(progress.inView)
+    int(progress.spent)
+    optional(progress.path) { path(it) }
+    list(progress.reached) {
+        int(it.cell)
+        int(it.cost)
+        int(it.length)
+        int(it.way)
+        flag(it.waits)
+    }
+}
+
+private fun SaveReader.progress() = PathSearch.Progress(
+    stage = choice(PathSearch.Stage.entries), longest = int(), looked = int(), inView = int(), spent = int(), path = optional { path() },
+    reached = list { PathSearch.Reached(cell = int(), cost = int(), length = int(), way = int(), waits = flag()) },
+)
+
+private fun SaveWriter.path(path: Path) = list(path.points) { point(it) }
+
+private fun SaveReader.path() = Path(list { point() })
 
 private fun SaveWriter.piece(piece: Piece) {
     long(piece.id)
@@ -71,9 +124,14 @@ private fun SaveWriter.fighter(fighter: Fighter) {
     flag(fighter.blind)
     route(fighter.route)
     optional(fighter.plan) { plan(it) }
+    optional(fighter.tried) {
+        long(it.tick)
+        point(it.threat)
+    }
+    optional(fighter.role) { choice(it) }
 }
 
-private fun SaveReader.fighter() = Fighter().also {
+private fun SaveReader.fighter(version: Int) = Fighter().also {
     it.spot = optional { spot() }
     it.holds = flag()
     it.busy = flag()
@@ -81,6 +139,8 @@ private fun SaveReader.fighter() = Fighter().also {
     it.blind = flag()
     it.route = route()
     it.plan = optional { plan() }
+    it.tried = optional { Tried(long(), point()) }
+    if (version >= 2) it.role = optional { choice(SquadRole.entries) }
 }
 
 private fun SaveWriter.spot(spot: Spot) {
@@ -101,7 +161,7 @@ private fun SaveReader.avoid() = Avoid(point(), double())
 private fun SaveWriter.route(route: Route) {
     optional(route.goal) { point(it) }
     optional(route.avoid) { avoid(it) }
-    optional(route.path) { path -> list(path.points) { point(it) } }
+    optional(route.path) { path(it) }
     int(route.next)
     flag(route.stuck)
     optional(route.left) { point(it) }
@@ -110,7 +170,7 @@ private fun SaveWriter.route(route: Route) {
 private fun SaveReader.route() = Route().also {
     it.goal = optional { point() }
     it.avoid = optional { avoid() }
-    it.path = optional { Path(list { point() }) }
+    it.path = optional { path() }
     it.next = int()
     it.stuck = flag()
     it.left = optional { point() }
@@ -120,7 +180,6 @@ private fun SaveWriter.plan(plan: Plan) {
     choice(plan.step)
     optional(plan.spot) { spot(it) }
     int(plan.ticks)
-    flag(plan.waits)
     int(plan.fired)
     flag(plan.blind)
     int(plan.sprayed)
@@ -129,7 +188,7 @@ private fun SaveWriter.plan(plan: Plan) {
 }
 
 private fun SaveReader.plan() = Plan(
-    step = choice(Step.entries), spot = optional { spot() }, ticks = int(), waits = flag(), fired = int(), blind = flag(),
+    step = choice(Step.entries), spot = optional { spot() }, ticks = int(), fired = int(), blind = flag(),
     sprayed = int(), unseen = int(), ready = long(),
 )
 

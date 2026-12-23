@@ -18,6 +18,7 @@ import app.sherdil.rules.Input
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
@@ -31,6 +32,10 @@ import app.sherdil.rules.distance
 import app.sherdil.rules.forward
 import app.sherdil.rules.plus
 import app.sherdil.rules.times
+import kotlin.math.abs
+import app.sherdil.rules.turn
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.minus
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,6 +62,11 @@ class FlankTest {
             for (off in listOf(61.0, -61.0, 180.0)) assertFalse(ahead(off), "$off degrees off $facing")
             assertTrue(inFrontArc(at, facing, at), "Nobody stands behind a man in his own place")
         }
+
+        // Whom this phase sends round, and whom it sends straight in.
+        fun kinds(role: SquadRole) = FoeKind.entries.filter { it.squad == role }
+        assertEquals(listOf(FoeKind.DHAAVA), kinds(SquadRole.FLANK))
+        assertEquals(listOf(FoeKind.BANDOOKCHI), kinds(SquadRole.LINE))
     }
 
     /** Runs the whole game for some ticks and keeps every event with its tick. The act happens in the thinking stage. */
@@ -218,6 +228,15 @@ class FlankTest {
             assertTrue(world.surprises(goal, known, facing), "Seed $seed: $goal")
         }
         assertTrue(found >= 45, "Only $found of 50 layouts had a goal")
+    }
+
+    @Test
+    fun `Flank · two rushers keep an elbow apart`() {
+        val known = Vec2(50.0, 50.0)
+        val from = Vec2(70.0, 45.0)
+        val beside = assertNotNull(flankGoal(field(), from, known, 0.0)) + Vec2(0.0, 1.0)
+        val goal = assertNotNull(flankGoal(field(), from, known, 0.0, listOf(beside)))
+        assertTrue(distance(goal, beside) >= 1.5, "$goal")
     }
 
     @Test
@@ -444,28 +463,51 @@ class FlankTest {
             assertTrue(events.none { it is Event.Hit && it.target == thrower.id }, "Seen for $seen: a grenade of his hits him")
         }
 
-        val beside = grenadiers(Vec2(70.0, 30.0))
-        val watcher = beside.foes[0]
-        assertEquals(1, throwsAt(beside, 200).size)
-        assertEquals(degrees(225.0), (watcher.heading + 2 * PI) % (2 * PI), 1e-6, "He faces the man he throws at")
+        // Just far enough away, he throws his last one and must not go to look before it bursts.
+        val last = grenadiers(Vec2(50.0, 42.3))
+        val near = last.foes[0]
+        Pressure.of(last).used[near.id] = 2
+        val waits = near.pos
+        val bursts = siege(last, 400) { if (Pressure.of(this).grenades.isNotEmpty()) assertEquals(waits, near.pos, "Tick $tick") }.ticks<Exploded>()
+        assertEquals(1, bursts.size)
+        assertNotEquals(waits, near.pos, "Then he goes to look")
     }
 
     @Test
     fun `Flank · with his arm back he neither walks nor fires`() {
         val world = grenadiers(Vec2(55.0, 30.0))
         val man = world.foes[0]
-        var before = man.pos
-        val shots = mutableListOf<Boolean>()
-        val events = siege(world, 900) {
-            // This runs before the tick, and he stands down in the tick after the one in which his arm goes back.
-            val winds = Pressure.of(this).windUp != null
-            if (winds) assertEquals(before, man.pos)
-            shots += events.filterIsInstance<Event.Shot>().filter { it.who == man.id && winds && events.none { event -> event is Tell } }.map { true }
-            shots += events.filterIsInstance<Event.Shot>().filter { it.who == man.id && !winds }.map { false }
-            before = man.pos
+        val rules = Rules.BASE.withPressure()
+        man.heading = PI
+        world.soldier.hp = 1e9
+        // Five ticks after each warning the soldier stands up in his sight, until the grenade has left.
+        var warned: Long? = null
+        var at = man.pos
+        var throws = 0
+        var shots = 0
+        repeat(960) {
+            val up = it < 60 || warned.let { since -> since != null && world.tick > since + 5 }
+            // He looks elsewhere when the warning comes, and turns back to throw.
+            if (warned == null && throws == 0 && it > 60) man.heading = 0.0
+            rules.step(world, Input(aad = !up, holdFire = true))
+            val fires = world.events.count { event -> event is Event.Shot && event.who == man.id }
+            shots += fires
+            if (warned != null) {
+                assertEquals(at, man.pos, "Tick ${world.tick}")
+                assertEquals(0, fires, "Tick ${world.tick}")
+            }
+            if (world.events.any { event -> event is Tell && event.act == Act.THROW }) {
+                warned = world.tick
+                at = man.pos
+            }
+            if (world.events.any { event -> event is Danger }) {
+                assertTrue(abs(turn(man.heading, headingOf(Vec2(50.0, 50.0) - man.pos))) < 1e-6, "He faces the place he throws at")
+                warned = null
+                throws++
+            }
         }
-        assertEquals(3, events.ticks<Danger>().size)
-        assertTrue(shots.isNotEmpty() && true !in shots, "He fires before and after, but not meanwhile")
+        assertEquals(3, throws)
+        assertTrue(shots > 0, "He fires before and after")
     }
 
     @Test

@@ -58,7 +58,7 @@ class LoweringTest {
         println(seen.show())
         assertTrue(seen.any { it.guard == Guard.PEEKING } && seen.count { it.guard == Guard.DUCKED } > 30)
         for ((before, now) in seen.zipWithNext()) {
-            if (before.guard == Guard.DUCKED && now.guard == Guard.PEEKING) assertTrue(before.at > 1.4 && now.at < 1.15, "Tick ${now.tick}: ${seen.show()}")
+            if (before.guard == Guard.DUCKED && now.guard == Guard.PEEKING) assertTrue(before.at > 1.8 && now.at < 1.6, "Tick ${now.tick}: ${seen.show()}")
             if (before.guard == Guard.PEEKING && now.guard == Guard.DUCKED) assertEquals(2.0, now.at)
         }
         // The rules protect him at once when he first ducks. A body needs its time.
