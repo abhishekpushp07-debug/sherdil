@@ -53,3 +53,5 @@ Morale belongs to a squad and starts at 100. These rules are in `native/ai/n026`
 |rearm | Surrendered | for 40 s the soldier is farther than 15 m away or does not see him, and his weapon still lies there | Fighting | His weapon is gone from the ground, and he stands armed and fights again. |
 
 A running man also gives up, if his squad is broken or he finds no way out, once he is near the soldier in the open and sees him. He looks where he runs, so he sees only a soldier who stands in his way. If he finds no way out, he turns towards the place where he believes the soldier is. A Bhaari never gives up. He only runs.
+
+A mission can also call a man off at any morale. He runs for the way out it names first, then for the others, and his leaving costs his squad no morale.
