@@ -1,6 +1,7 @@
 package app.sherdil.game.night
 
 import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Action
 import app.sherdil.rules.Body
@@ -45,6 +46,8 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
     var bloodEnabled = true
     var contact: ((Event.Hit) -> Vec3?)? = null
     var boot: ((Event.Step) -> Vec3?)? = null
+    var receiver: ((Long) -> Frame?)? = null
+    val cases = SpentCases()
     private val active = BurstPool()
     val effects: List<NightBurst> get() = active
 
@@ -52,11 +55,13 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
     private var completed = -1L
 
     fun finishFrame() {
+        cases.finishFrame()
         for (i in active.indices) active[i].age++
         active.trim()
     }
 
     fun clear() {
+        cases.clear()
         active.reset()
         previous = null
         completed = -1L
@@ -70,6 +75,7 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
         completed = world.tick
         if (completed == 0L) return
         val tick = completed - 1
+        receiver?.let { cases.observe(world, it) }
         for (i in active.lastIndex downTo 0) {
             val burst = active[i]
             val age = tick - burst.tick

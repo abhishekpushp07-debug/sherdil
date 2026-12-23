@@ -26,7 +26,8 @@ internal class ShotMesh {
     private var upY = 0.0
     private var upZ = 0.0
 
-    fun write(effects: List<NightBurst>, camera: ChaseCamera, buffer: ByteBuffer, view: NightView? = null): Int {
+    fun write(effects: List<NightBurst>, camera: ChaseCamera, buffer: ByteBuffer, view: NightView? = null,
+              cases: SpentCases? = null): Int {
         out = buffer
         out.clear()
         lens = camera
@@ -55,6 +56,11 @@ internal class ShotMesh {
                 BurstKind.HIT, BurstKind.MISS -> impact(e, p, seed)
                 BurstKind.STEP -> step(e, p, seed)
             }
+        }
+        // Brass spends only spare room after the signal and combat effects.
+        if (cases != null) for (i in cases.size - 1 downTo 0) {
+            if (out.position() + 8 * STRIDE > QUADS * 4 * STRIDE) break
+            brass(cases[i])
         }
         out.flip()
         return out.remaining() / (4 * STRIDE)
@@ -321,6 +327,34 @@ internal class ShotMesh {
         ribbon(p.x + vx * a, p.y + vy * a - 4.905 * a * a, p.z + vz * a,
             p.x + vx * b, p.y + vy * b - 4.905 * b * b, p.z + vz * b,
             width, width * .52, tint, alpha * 2 / 3, alpha)
+    }
+
+    // A case uses two opaque-centred strips: tapered body and a brighter rim.
+    // Both share the same depth test as the patrol, so cover hides the metal.
+    private fun brass(p: Brass) {
+        val ex = lens.eyeX - p.x
+        val ey = lens.eyeY - p.y
+        val ez = lens.eyeZ - p.z
+        if (ex*ex + ey*ey + ez*ez > 24.0 * 24.0) return
+        val nx = p.dy * ez - p.dz * ey
+        val ny = p.dz * ex - p.dx * ez
+        val nz = p.dx * ey - p.dy * ex
+        val span = sqrt(nx*nx + ny*ny + nz*nz)
+        val w = if (span > .00001) .0053 / span else .0
+        val sx = if (w == .0) rightX * .0053 else nx * w
+        val sy = ny * w
+        val sz = if (w == .0) rightZ * .0053 else nz * w
+        fun ring(t: Double, radius: Double, color: Int) {
+            val x = p.x + t * p.dx
+            val y = p.y + t * p.dy
+            val z = p.z + t * p.dz
+            vertex(x - radius*sx, y - radius*sy, z - radius*sz, color, 245, 32767, 32767)
+            vertex(x + radius*sx, y + radius*sy, z + radius*sz, color, 245, 32767, 32767)
+        }
+        ring(-1.0, .78, 0x8d501c)
+        ring(1.0, 1.0, p.shine)
+        ring(.73, 1.13, 0xa25d1e)
+        ring(1.0, 1.13, 0xffedac)
     }
 
     private fun disc(x: Double, y: Double, z: Double, w: Double, h: Double, tint: Int, alpha: Int) {

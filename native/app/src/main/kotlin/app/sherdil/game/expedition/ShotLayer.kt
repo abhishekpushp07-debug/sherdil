@@ -77,9 +77,11 @@ internal class ShotLayer(
 
     fun update(session: NightSession, camera: ChaseCamera) {
         val effects = session.bursts.effects
-        if (session.world.status != Status.PLAYING || (effects.isEmpty() && session.view.flareTicks == 0)) return show(false)
+        val cases = session.bursts.cases
+        if (session.world.status != Status.PLAYING ||
+            (effects.isEmpty() && cases.size == 0 && session.view.flareTicks == 0)) return show(false)
         val upload = uploads.firstOrNull { !it.busy } ?: return show(false)
-        val quads = mesh.write(effects, camera, upload.bytes, session.view)
+        val quads = mesh.write(effects, camera, upload.bytes, session.view, cases)
         if (quads == 0) return show(false)
         upload.busy = true
         vertices.setBufferAt(engine, 0, upload.bytes, 0, upload.bytes.remaining(), handler, upload)

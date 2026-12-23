@@ -57,6 +57,8 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
         session.afterTick = ::observe
         session.bursts.contact = fallen::point
         session.bursts.boot = { step -> pose(step.who).bootContact(session.world, step) }
+        // SpentCases checks visibility and the equipped weapon before requesting a pose.
+        session.bursts.receiver = { id -> pose(id).receiver(session.world) }
         session.muzzle = { id ->
             val now = session.world
             if (id == now.soldier.id || id in now.visible && now.foe(id)?.let { it.hp > 0 } == true)

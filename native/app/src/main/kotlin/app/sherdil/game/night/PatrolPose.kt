@@ -111,11 +111,15 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         (1 - (sinceShot + 1 - FLASH_TICKS) / 7.0).coerceIn(.0, 1.0)
 
     /** The flash and the renderer share one solve, even when a frame covers several ticks. */
+    fun receiver(world: World): Frame? {
+        if (!packed) matrices(world)
+        return weaponFrame
+    }
+
     fun muzzle(world: World): Vec3? {
         val weapon = if (player) world.soldier.gun?.weapon else world.foe(id)?.kind?.weapon
         if (weapon == null) return null
-        if (!packed) matrices(world)
-        return weaponFrame?.times(SOCKETS.getValue(weapon).muzzle)
+        return receiver(world)?.times(SOCKETS.getValue(weapon).muzzle)
     }
 
     fun matrices(world: World): FloatBuffer {

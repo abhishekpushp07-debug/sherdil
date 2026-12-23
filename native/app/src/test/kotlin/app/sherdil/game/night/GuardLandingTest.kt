@@ -65,7 +65,7 @@ class GuardLandingTest {
                     if (frame == deathFrame) println("Impact ${body.impact.zone} style ${body.style} at ${body.contact}")
                 }
                 snapshot(lens, frame)
-                val quads = effects.write(game.bursts.effects, lens, bytes)
+                val quads = effects.write(game.bursts.effects, lens, bytes, cases = game.bursts.cases)
                 tape.writeInt(quads)
                 tape.write(bytes.array(), 0, bytes.remaining())
                 if (quads > 0) active++
