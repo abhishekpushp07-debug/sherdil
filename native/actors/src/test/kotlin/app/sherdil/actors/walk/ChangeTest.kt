@@ -1,0 +1,61 @@
+package app.sherdil.actors.walk
+
+import app.sherdil.actors.walk.Joint.*
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Gait
+import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Vec2
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** From one way of moving to another: faster, slower, sideways, backwards and against a wall. */
+class ChangeTest {
+    private val moving = listOf(Gait.WALK, Gait.RUN, Gait.SPRINT)
+    private fun way(bearing: Int) = (bearing * PI / 180).let { Vec2(sin(it), -cos(it)) }
+    private fun off(degrees: Double, from: Double) = abs((degrees - from + 540).mod(360.0) - 180)
+    private fun P3.bearing() = Math.toDegrees(atan2(x, -z))
+    private fun Figure.faces(left: Joint, right: Joint) = (this[right] - this[left]).let { Math.toDegrees(atan2(it.z, it.x)) }
+    private fun Figure.toes(side: String) = (this[Joint.valueOf("${side}_TOE")] - this[Joint.valueOf("${side}_HEEL")]).bearing()
+    private fun Figure.down(side: String) = loaded.any { it.name.startsWith(side) }
+
+    /** He faces north to a far man and moves on a bearing. */
+    private fun aiming(gait: Gait, bearing: Int, ticks: Int = 90) =
+        film(field(Vec2(50.0, 60.0), listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(50.0, 25.0)))), ticks) {
+            stick(gait, way(bearing)).copy(holdFire = true, tap = if (it == 1) 5 else null)
+        }
+
+    // N019.08
+
+    @Test fun `a foot on the ground finishes its step when he goes faster or slower`() {
+        for (from in listOf(Gait.STILL) + moving) for (to in moving) if (from != to) for (at in 40..52) {
+            val take = film(field(), at + 24) { if (it < at) stick(from) else stick(to) }
+            val phases = take.phases
+            assertTrue((1..phases.lastIndex).all { phases[it] >= phases[it - 1] && phases[it] - phases[it - 1] < 0.35 }, "$from to $to at $at: the phase jumps")
+            val change = (at - 2) * 8
+            for (side in listOf("LEFT", "RIGHT")) if (take.figures[change].down(side)) {
+                val until = (change until take.figures.size).first { !take.figures[it].down(side) }
+                val hold = take.figures.subList(change, until)
+                val toe = Joint.valueOf("${side}_TOE")
+                val moved = hold.maxOf { hypot(it[toe].x - hold[0][toe].x, it[toe].z - hold[0][toe].z) }
+                // While a heel carries, its toe comes down and moves a little.
+                assertTrue(moved < 0.05, "$from to $to at $at: the $side boot moves $moved m on the ground")
+                if (from != Gait.STILL) assertTrue(hold.last()[toe].x < hold.last()[PELVIS].x + 0.05, "$from to $to at $at: the $side boot leaves the ground before he is over it")
+            }
+        }
+    }
+
+    @Test fun `he never hops on one leg when he goes faster or slower`() {
+        val hops = mutableListOf<String>()
+        for (from in moving) for (to in moving) for (then in moving) for (at in 20..31) for (more in listOf(6, 12)) {
+            val take = film(field(), at + 50, 1) { stick(if (it < at) from else if (it < at + more) to else then) }
+            take.contacts.zipWithNext { a, b -> if (a.foot == b.foot) hops += "$from, $to at $at, $then $more later: ${a.foot} at ${a.tick} and ${b.tick}" }
+        }
+        assertTrue(hops.isEmpty(), "${hops.size} hops: ${hops.take(4)}")
+    }
+}

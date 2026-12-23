@@ -39,7 +39,7 @@ private const val PASS = 0.12
 private const val CLEAR = 0.045
 
 /** How hard a leg can drive a boot, in metres and in radians for each tick and tick. */
-private const val DRIVE = 0.50
+private const val DRIVE = 0.48
 private const val TWIST_DRIVE = 0.50
 private const val ROLL_DRIVE = 0.50
 
@@ -224,7 +224,8 @@ internal class Legs(private val course: Course, terrain: Terrain) {
         val foot = leg.foot
         var ticks = wanted
         var at = within(foot, goal.at, ticks)
-        while (ticks < LONGEST_SWING && !carries(at, goal.at, ticks - flown)) {
+        val longest = if (course.goal.stand > 1) LONGEST_SWING else (1 - leg.swing) * LONGEST_SWING
+        while (ticks < longest && !carries(at, goal.at, ticks - flown)) {
             ticks += 0.5
             at = within(foot, goal.at, ticks)
         }
@@ -286,7 +287,7 @@ internal class Legs(private val course: Course, terrain: Terrain) {
         fun Vec2.atMost(most: Double) = if (length > most) this * (most / length) else this
         val coast = foot.speed * (ticks * 2 / 3)
         val way = coast + (goal - foot.at - coast).atMost(DRIVE * ticks * ticks / 6)
-        val fastest = max(7.0, 2.27 * course.moved.length / DT) * DT
+        val fastest = (2.4 * course.moved.length / DT).coerceIn(7.0, 13.0) * DT
         return foot.at + way.atMost(fastest * ticks / 1.5)
     }
 
@@ -311,17 +312,9 @@ internal class Legs(private val course: Course, terrain: Terrain) {
         for (leg in both) if (leg.planted) {
             val hip = hips(plan()).of(leg.side) + Vec3.UP * sink
             fun short() = tooHigh(hip, boot(leg.foot).ankle)
-            // A boot behind him rises on its toes. Backing off, a boot before him rocks back on its heel.
-            val ahead = forward(leg.foot.yaw)
-            val along = ahead dot course.travel
-            val rock = when {
-                (course.root - leg.foot.at) dot ahead > -0.1 && along > -0.5 -> -0.04
-                along < 0 -> 0.04
-                else -> 0.0
-            }
             // With a heel to rise on, his hips stay level.
-            val give = if (abs(along) > 0.8) sink else deepest
-            while (rock != 0.0 && short() > give && leg.foot.pitch in -1.15..0.45) leg.foot = leg.foot.copy(pitch = leg.foot.pitch + rock, roll = leg.foot.roll + rock)
+            val give = if (abs(forward(leg.foot.yaw) dot course.travel) > 0.8) sink else deepest
+            while (short() > give && rock(leg)) Unit
             if (short() <= deepest) most = max(most, short()) else lift(leg)
         }
         sink = max(most, sink - 0.010)
@@ -331,12 +324,30 @@ internal class Legs(private val course: Course, terrain: Terrain) {
             val alone = course.goal.stand > 1 && course.gait != Gait.STILL && !other(leg).planted
             val back = leg.foot.at - course.root
             var pulls = 0
+            // An ankle that bends no further brings the heel up.
+            var rocks = 0
+            while (course.gait != Gait.STILL && rocks++ < 6 && misses() && rock(leg)) Unit
             while (alone && pulls++ < 12 && cling.length < 0.14 && misses()) cling += back * (0.01 / back.length)
             // On the way through the tick he can be out of reach too, when the heel comes up fast.
             if (misses() || now.foot(leg.side).planted && blend(last, now, plan(), 0.5).alone(leg.side).misses(0.006)) lift(leg)
         }
         val next = plan()
         return meet(right, now, next, last).let { meet(left, now, it, last) }
+    }
+
+    /** A boot behind him rises on its toes. Backing off, a boot before him rocks back on its heel. Answers false when it rocks no further. */
+    private fun rock(leg: Leg): Boolean {
+        val foot = leg.foot
+        val ahead = forward(foot.yaw)
+        val along = ahead dot course.travel
+        val by = when {
+            (course.root - foot.at) dot ahead > -0.1 && along > -0.5 -> -0.04
+            along < 0 -> 0.04
+            else -> return false
+        }
+        if (foot.pitch !in -1.15..0.45) return false
+        leg.foot = foot.copy(pitch = foot.pitch + by, roll = foot.roll + by)
+        return true
     }
 
     /** This plan with the other boot off the ground, so that only one can miss its place. */
