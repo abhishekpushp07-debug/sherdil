@@ -5,7 +5,7 @@ Pure Kotlin, package `app.sherdil.firstnight`. `n039` holds the mission, the map
 ## What the host calls
 
 ```kotlin
-val night = Attempt(chowki7(), Rules.BASE.withDirector(), seed, options)  // start kit and mission state included
+val night = Attempt(chowki7(), NIGHT_RULES, seed, options)  // start kit and mission state included
 night.step(input)        // one tick
 night.world              // draw it, and read its events
 night.view()             // step, target, metres, seconds left, hut health, spots, the Uthao button, goals
@@ -30,7 +30,7 @@ izzat = night.settleDeeds(izzat)
 | Which floor is he on? | The mission keeps `Night.floor`. The stairs change it. Below the fire he is on the ground floor, whatever the map distance says. |
 | Who are the fifteen? | Ids 101 to 115 for the whole run. Two guards walk at the armoury. South: 1 pehredar, 3 bandookchi at 0 s. South-east: 1 and 4 at 70 s. West: 1 bandookchi and 3 dhaava enter at 0 s, stand in the saddle while the flare burns, hide behind the ridge in the dark, and advance at 140 s. A man who falls early never comes back. |
 | How do they enter? | At their own entry, only when it is 25 m or more from the soldier and out of his clear sight within 150 m. Otherwise they wait, and after 10 s they try another group's entry. N027 can take this over through `arrive`. |
-| How do foes know where to go? | `Night.of(world).orders[foe]` names a goal. It says nothing about the soldier. |
+| How do foes know where to go? | `Night.of(world).orders[foe]` names a goal. It says nothing about the soldier. `withOrders()`, which is part of `NIGHT_RULES`, runs calm men there. The order is also their post, so they go back to it when they have given up. A man with an order is never far for the director. |
 
 ## What a caller must know
 
@@ -73,7 +73,6 @@ A device kills through `applyHit`, so the rules send `Event.Kill` with the soldi
 
 | Stand-in | Lives in | Replaced by |
 |---|---|---|
-| Foes who walk to their orders, look and shoot | test fixtures of `n039`, never in the game | `Rules.withDirector()`, N027 |
 | The cause of a death | `loss/Loss.kt` of N044. `Night` only adds what it alone knows, such as the burnt hut. | nothing |
 
 ## What Codex needs to provide

@@ -34,7 +34,7 @@ internal fun Night.attack(world: World) {
     }
     if (since == FLARE_TICKS) burnOut(world)
     for (probe in defend.probes) if (since >= probe.enters) send(world, probe, since)
-    hutLoss += world.foes.count { it.hostile && metresFrom(defend.hut.walls, it.pos) <= HUT_METRES }
+    hutLoss += world.foes.count { it.hostile && isAtHut(it.pos) }
     if (hutHealth <= 0.0) {
         world.status = Status.LOST
         world.events += NightEvent.HutBurnt
@@ -82,6 +82,9 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
 /** The director's rule for a fair entry, and a place that nobody stands on. */
 private fun mayEnter(world: World, at: Vec2) =
     fairPoint(world, at) && world.foes.none { it.hp > 0.0 && distance(it.pos, at) < ROOM_TO_STAND }
+
+/** Near enough to do the hut harm. */
+internal fun Night.isAtHut(at: Vec2) = metresFrom(defend.hut.walls, at) <= HUT_METRES
 
 private fun metresFrom(box: Shape.Box, at: Vec2) =
     distance(at, Vec2(at.x.coerceIn(box.x, box.x + box.w), at.y.coerceIn(box.y, box.y + box.h)))
