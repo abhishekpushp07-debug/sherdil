@@ -6,6 +6,9 @@ import app.sherdil.rules.FireMode
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.aimChance
+import app.sherdil.rules.distance
+import app.sherdil.rules.hostile
+import app.sherdil.rules.sightLimit
 import app.sherdil.rules.ready
 import kotlin.math.pow
 
@@ -60,7 +63,8 @@ internal fun World.burstGoesOn(): Boolean {
     if (gun.mode != FireMode.AUTO) return gun.burstShots > 0
     if (gun.rounds == 0 || controls.holdFire || soldier.holding != null || !soldier.ready) return false
     val target = soldier.aim.target?.let(::foe) ?: return false
-    return target.id in visible && aimChance(this, soldier, target, gun.weapon, gun.bloom, range = gun.range) >= gun.weapon.fireAt
+    if (!target.hostile || target.id !in visible || distance(soldier.pos, target.pos) > sightLimit(this, gun.weapon, target.pos)) return false
+    return aimChance(this, soldier, target, gun.weapon, gun.bloom, range = gun.range) >= gun.weapon.fireAt
 }
 
 /**
