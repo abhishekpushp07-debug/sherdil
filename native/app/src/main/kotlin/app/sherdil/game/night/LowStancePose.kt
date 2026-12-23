@@ -55,7 +55,10 @@ internal class LowStancePose {
         tick = world.tick
     }
 
-    fun apply(base: Pose, body: Soldier, heading: Double = body.heading): Pose {
+    fun apply(
+        base: Pose, body: Soldier, heading: Double = body.heading,
+        floor: Double = snowHeight(body.pos.y),
+    ): Pose {
         slope = Quat.IDENTITY
         if (body.hp <= .0 || body.action is Action.Roll || body.action is Action.Climb) return base
         val down = prone
@@ -110,7 +113,9 @@ internal class LowStancePose {
             val kneeY = height(result.frame(shin(side)).at)
             gap = minOf(gap, minOf(heelY, toeY - .025 * high, kneeY - .092))
         }
-        result.pelvis -= Vec3.UP * gap
+        // Walker lowers the root before a downhill step. A crawling soldier
+        // already rests on the sampled snow, so blend out that extra dip.
+        result.pelvis -= Vec3.UP * (gap + (floor - ground) * high)
         return if (body.stance == Stance.CROUCH || body.change?.to == Stance.CROUCH) crouch(result) else result
     }
 

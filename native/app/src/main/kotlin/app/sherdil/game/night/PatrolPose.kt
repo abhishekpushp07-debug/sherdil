@@ -85,7 +85,7 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
             moment.placement.copy(feet = moment.placement.feet + Vec3.UP * body.raised)
         val posture = checkNotNull(lowStance)
         val base = signalClimbPose(moment.pose, place, body)
-        val pose = posture.apply(base, body, place.heading)
+        val pose = posture.apply(base, body, place.heading, moment.placement.feet.y)
         val weapon = body.gun?.weapon ?: return pack(pose, place, null)
         val history = recent!!
         val sinceShot = history.sinceShot
