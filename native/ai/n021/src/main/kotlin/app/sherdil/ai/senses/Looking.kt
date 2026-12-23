@@ -1,5 +1,6 @@
 package app.sherdil.ai.senses
 
+import app.sherdil.rules.Action
 import app.sherdil.rules.DT
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Gait
@@ -37,13 +38,16 @@ fun noticeSeconds(metres: Double, range: Double, stance: Stance, gait: Gait) =
 private fun Soldier.concealed(world: World) =
     stance == Stance.PRONE && gait == Gait.STILL && world.terrain.surface(pos) == Surface.GRASS
 
+/** The rules give a rolling man no gait. He moves faster than a sprint, so he catches the eye at least as much. */
+private val Soldier.seenGait get() = if (action is Action.Roll) Gait.SPRINT else gait
+
 /** Seconds this foe needs to notice the soldier as things are now. It is infinite while he cannot see him. */
 internal fun noticeTime(world: World, foe: Foe, sense: Sense = Senses.of(world)[foe]): Double {
     val soldier = world.soldier
     val metres = distance(foe.pos, soldier.pos)
     val hidden = metres > Detect.CONCEALED_METRES && soldier.concealed(world)
     if (hidden || !canSee(world, foe, soldier)) return Double.POSITIVE_INFINITY
-    val seconds = noticeSeconds(metres, foe.kind.sight, soldier.stance, soldier.gait) * sense.noticeFactor
+    val seconds = noticeSeconds(metres, foe.kind.sight, soldier.stance, soldier.seenGait) * sense.noticeFactor
     return if (metres > Detect.CLOSE_METRES) max(seconds, Detect.FASTEST_SECONDS) else seconds
 }
 
