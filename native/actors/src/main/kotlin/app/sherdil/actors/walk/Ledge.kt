@@ -93,5 +93,7 @@ internal fun Terrain.over(from: Foot, goal: Foot, gone: Double, time: Double): D
     while (at < long) { steepest = max(steepest, (needs(at) - start) / at); at += SPACED }
     steepest = max(steepest, (end - start) / long)
     val way = if (steepest > 0) start + steepest * gone else start + (end - start) * time
-    return max(way, if (gone > 0.02) (0..8).maxOf { needs(gone * it / 8) } else start)
+    if (gone <= 0.02) return max(way, start)
+    // Down over an edge he must not cut its corner within this tick.
+    return max(way, (1..8).maxOf { needs(gone * it / 8).let { need -> if (need < start) start + (need - start) * 8 / it else need } })
 }
