@@ -290,7 +290,7 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
         fun Vec2.atMost(most: Double) = if (length > most) this * (most / length) else this
         val coast = foot.speed * (ticks * 2 / 3)
         val way = coast + (goal - foot.at - coast).atMost(DRIVE * ticks * ticks / 6)
-        val fastest = ((if (course.goal.stand > 1) 3.2 else 2.75) * course.moved.length / DT).coerceIn(7.0, 14 - 1.2 * min(1.0, abs(course.toTurn))) * DT
+        val fastest = ((if (course.goal.stand > 1) 3.2 else 2.75) * course.moved.length / DT).coerceIn(7.0, 14.2 - 1.4 * min(1.0, abs(course.toTurn))) * DT
         return foot.at + way.atMost(fastest * ticks / 1.5)
     }
 
