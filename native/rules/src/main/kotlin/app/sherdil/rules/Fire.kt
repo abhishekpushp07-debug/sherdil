@@ -69,14 +69,18 @@ private fun chooseMode(world: World, gun: Gun) {
     cutBurst(gun)
 }
 
-/** The kind of man he must not shoot at who stands too near this line, or null when it is clear. */
+/**
+ * The kind of man he must not shoot at who stands too near this line, or null when it is clear. A man behind the gun does not
+ * count. Behind begins past a right angle to the line.
+ */
 private fun protectedInLine(world: World, from: Vec2, to: Vec2): Holding? {
     val metres = distance(from, to)
     val end = if (metres == 0.0) to else to + (to - from) * (LINE_BEYOND / metres)
-    fun near(at: Vec2) = distanceToLine(at, from, end) <= PROTECTED_ROOM + HAIR
+    val ahead = to - from
+    fun near(at: Vec2) = ahead.x * (at.x - from.x) + ahead.y * (at.y - from.y) >= 0.0 && distanceToLine(at, from, end) <= PROTECTED_ROOM + HAIR
     return when {
         world.civilians.any { near(it.pos) } -> Holding.CIVILIAN
-        world.foes.any { it.surrendered && it.hp > 0.0 && near(it.pos) } -> Holding.PRISONER
+        world.foes.any { it.surrendered && it.hp > 0.0 && near(it.pos) } || world.tied.any(::near) -> Holding.PRISONER
         else -> null
     }
 }
@@ -88,8 +92,8 @@ internal fun fire(world: World) {
 }
 
 /**
- * One tick of his guns, with the chance he waits for and the farthest target. The range tool asks for other numbers here, so
- * its trials pass every check of the game. Blind fire keeps the numbers of the gun.
+ * One tick of his guns, with the chance he waits for and the farthest target by day. The range tool asks for other numbers
+ * here, so its trials pass every check of the game. Blind fire keeps the numbers of the gun.
  */
 fun fireWhen(world: World, fireAt: Double, limit: Double) {
     val soldier = world.soldier
@@ -101,16 +105,35 @@ fun fireWhen(world: World, fireAt: Double, limit: Double) {
     if (blindFire(world, gun)) return
     val foe = if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.ready) null
     else soldier.aim.target?.let(world::foe)?.takeIf {
-        it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= limit
+        it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= limit * world.clearness(it.pos)
     }
     val aim = if (foe == null) 0.0 else aimChance(world, soldier, foe, gun.weapon, gun.bloom, range = gun.range)
     if (foe == null || aim <= 0.0 || aim < fireAt) {
+        soldier.holding = lostInTheDark(world, gun, fireAt, limit)
         trigger(gun, held = false)
         return
     }
     // The two differ only for a man who peeks, so nobody else is looked at twice.
     val chance = if (foe.posture == Posture.PEEK) hitChance(world, soldier, foe, gun.weapon, gun.bloom, range = gun.range) else aim
     fireOn(world, gun, soldier, foe, chance)
+}
+
+/**
+ * Why he does not shoot at a man whom he sees and would shoot by day, or null when there is none. With a target in the light he
+ * has somebody else to shoot, and a tapped man is the only one he waits for.
+ */
+private fun lostInTheDark(world: World, gun: Gun, fireAt: Double, limit: Double): Holding? {
+    val soldier = world.soldier
+    if (world.weather == Weather.CLEAR || world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
+    val shooter = if (soldier.guard == Guard.DUCKED) blindShooter(world) ?: return null else soldier
+    val target = soldier.aim.target?.let(world::foe)
+    for (foe in if (target != null) listOf(target) else world.foes) {
+        val metres = distance(shooter.pos, foe.pos)
+        if (!foe.hostile || metres > limit || metres <= limit * world.clearness(foe.pos)) continue
+        if (aimChance(world, shooter, foe, gun.weapon, gun.bloom, soldier.gait, gun.range) < fireAt || !canSee(world, shooter, foe)) continue
+        return protectedInLine(world, shooter.pos, foe.pos) ?: Holding.TOO_DARK
+    }
+    return null
 }
 
 /**
@@ -154,8 +177,9 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
     if (wide) {
         val aside = forward(world.rng.next() * 2 * PI)
         end = to + aside * world.rng.between(MISS_NEAR, MISS_FAR)
-        // Civilians and prisoners stand farther from the line to his man than this, so a round that lands so near him misses them.
-        if (shooter is Soldier && protectedInLine(world, from, end) != null) end = to + aside * MISS_NEAR
+        // Such a round lands so near his man that it keeps half a metre from everybody who is not already touching the gun. Close up
+        // it lands nearer still, or it would turn too far aside and reach somebody beside or behind him.
+        if (shooter is Soldier && protectedInLine(world, from, end) != null) end = to + aside * min(MISS_NEAR, distance(from, to) / 2)
     }
     val path = bulletPath(world, shooter, target, weapon.penetration, end)
     // Cover takes the whole round, however far it flew. The path is already known, so even the round that breaks it is slowed.

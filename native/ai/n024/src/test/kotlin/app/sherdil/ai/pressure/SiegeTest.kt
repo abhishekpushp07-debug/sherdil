@@ -36,6 +36,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /** What a man does about a soldier who stays behind his cover, in cases that once slipped through. */
 class SiegeTest {
@@ -197,6 +198,12 @@ class SiegeTest {
         events.toList()
     }
 
+    /** Stays until this happens, and does something after every tick before it. */
+    private fun World.stayUntil(happens: (Event) -> Boolean, each: () -> Unit) {
+        repeat(300) { if (stay(1).any(happens)) return else each() }
+        fail("It never happened")
+    }
+
     private fun World.windUp() {
         up(60)
         stay(190)
@@ -257,6 +264,22 @@ class SiegeTest {
         assertTrue(startTell(world, world.foes[1], Act.THROW, 0.1))
         assertTrue(world.stay(10).none { it is Danger })
         assertTrue(world.stay(30).any { it is Danger })
+    }
+
+    @Test
+    fun `Flank · a man who drops his last grenade does not wait beside it`() {
+        for (x in listOf(42.0, 46.0, 50.0, 54.0)) for (delay in listOf(5, 20, 40)) {
+            val world = fight(Vec2(x, 30.0))
+            val man = world.foes[0]
+            Pressure.of(world).used[man.id] = 2
+            world.up(60)
+            world.stayUntil({ it is Tell && it.act == Act.THROW }) {}
+            world.stay(delay)
+            hitting(man.id).step(world, ducked)
+            assertEquals(1, Pressure.of(world).grenades.size)
+            assertEquals(1, world.stay(150).count { it is Exploded })
+            assertTrue(man.hp > 0, "From $x, hit after $delay ticks: his own grenade kills him")
+        }
     }
 
     @Test
@@ -332,12 +355,12 @@ class SiegeTest {
         world.duck(170)
         fighterOf(world, man).spot = coverSpots(world, man, place).first { it.at.x > 59.0 }
         var before = man.pos
-        while (world.stay(1).none { it is Tell && it.act == Act.THROW }) before = man.pos
+        world.stayUntil({ it is Tell && it.act == Act.THROW }) { before = man.pos }
         val at = man.pos
         assertNotEquals(before, at, "He was on his way")
-        while (world.stay(1).none { it is Danger }) assertEquals(at, man.pos)
+        world.stayUntil({ it is Danger }) { assertEquals(at, man.pos) }
         assertEquals(at, man.pos)
-        world.stay(60)
+        world.stay(200)
         assertNotEquals(at, man.pos)
     }
 

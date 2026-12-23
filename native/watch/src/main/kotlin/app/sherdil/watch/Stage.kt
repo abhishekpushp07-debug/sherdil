@@ -11,9 +11,11 @@ import app.sherdil.actors.rig.tools.block
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverMaterial
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Surface as Ground
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -31,29 +33,53 @@ private fun colourOf(material: CoverMaterial) = when (material) {
 
 fun World.place(at: Vec2) = Vec3(at.x, terrain.height(at), at.y)
 
-/** The ground in squares of one metre. Every fifth line is darker, so that a step can be measured by eye. One item is ten metres deep. */
+/**
+ * The ground of the rules in squares of one metre, so that a step can be measured by eye. Every fifth line is darker.
+ * A square takes its heights from inside itself, and a wall closes the gap to a neighbour who is higher or lower: a slope
+ * stays a slope and a terrace a terrace. One item is ten metres deep.
+ */
 fun ground(world: World): List<Item> = (0 until world.size.h.toInt()).chunked(10).map { rows -> strip(world, rows).at(Frame(Vec3.ZERO)) }
 
+private const val INSIDE = 1e-6
+
 private fun strip(world: World, rows: List<Int>) = MeshBuilder().apply {
-    val pale = colour(0x5d5a50)
+    fun corner(x: Int, y: Int, dx: Int, dy: Int) =
+        Vec3(x + dx.toDouble(), world.terrain.height(Vec2(x + if (dx == 0) INSIDE else 1 - INSIDE, y + if (dy == 0) INSIDE else 1 - INSIDE)), y + dy.toDouble())
+    fun face(a: Vec3, b: Vec3, c: Vec3, d: Vec3, shade: Vec3) {
+        val normal = ((b - a) cross (c - a)).unit()
+        val (i, j, k, l) = listOf(a, b, c, d).map { vertex(it, normal, 0.0, 0.0, shade) }
+        triangle(Surface.RUBBER, i, j, k)
+        triangle(Surface.RUBBER, i, k, l)
+    }
+    /** Between the edges of two squares, seen from the lower side. */
+    fun wall(a: Vec3, b: Vec3, otherA: Vec3, otherB: Vec3, shade: Vec3) {
+        if (abs(a.y - otherA.y) < 0.001 && abs(b.y - otherB.y) < 0.001) return
+        face(a, otherA, otherB, b, shade)
+        face(b, otherB, otherA, a, shade)
+    }
     for (y in rows) for (x in 0 until world.size.w.toInt()) {
-        val shade = pale * (if ((x + y) % 2 == 0) 1.0 else 0.93) * (if (x % 5 == 0 || y % 5 == 0) 0.8 else 1.0)
-        val corners = listOf(0 to 0, 0 to 1, 1 to 1, 1 to 0).map { (dx, dy) -> world.place(Vec2(x + dx.toDouble(), y + dy.toDouble())) }
-        val normal = ((corners[1] - corners[0]) cross (corners[2] - corners[0])).unit()
-        val (a, b, c, d) = corners.map { vertex(it, normal, 0.0, 0.0, shade) }
-        triangle(Surface.RUBBER, a, b, c)
-        triangle(Surface.RUBBER, a, c, d)
+        val shade = colourOf(world.terrain.surface(Vec2(x + 0.5, y + 0.5))) * (if ((x + y) % 2 == 0) 1.0 else 0.93) * (if (x % 5 == 0 || y % 5 == 0) 0.8 else 1.0)
+        face(corner(x, y, 0, 0), corner(x, y, 0, 1), corner(x, y, 1, 1), corner(x, y, 1, 0), shade)
+        if (x + 1 < world.size.w) wall(corner(x, y, 1, 0), corner(x, y, 1, 1), corner(x + 1, y, 0, 0), corner(x + 1, y, 0, 1), shade * 0.8)
+        if (y + 1 < world.size.h) wall(corner(x, y, 0, 1), corner(x, y, 1, 1), corner(x, y + 1, 0, 0), corner(x, y + 1, 1, 0), shade * 0.8)
     }
 }.build()
 
-/** Cover and lamps as plain blocks, each with the height of the ground it stands on. */
-fun blocks(world: World): List<Pair<Item, Double>> =
-    world.cover.map { solid(world, it).at(Frame(Vec3.ZERO)) to world.terrain.height(it.shape.middle) } + world.lamps.flatMap { lamp ->
+private fun colourOf(surface: Ground) = when (surface) {
+    Ground.SNOW -> colour(0xb4bac0)
+    Ground.GROUND -> colour(0x9da1a4)
+    Ground.WOOD -> colour(0x77685a)
+    Ground.GRASS -> colour(0x7e8573)
+}
+
+/** Cover and lamps as plain blocks. */
+fun blocks(world: World): List<Item> =
+    world.cover.map { solid(world, it).at(Frame(Vec3.ZERO)) } + world.lamps.flatMap { lamp ->
         val foot = world.place(lamp) + Vec3(0.6, 0.0, 0.0)
         listOf(
             block(foot + Vec3.UP * 1.5, Vec3(0.06, 3.0, 0.06), colourOf(CoverMaterial.WOOD)),
             block(foot + Vec3.UP * 3.0, Vec3(0.2, 0.2, 0.2), LAMP),
-        ).map { it.at(Frame(Vec3.ZERO)) to foot.y }
+        ).map { it.at(Frame(Vec3.ZERO)) }
     }
 
 private val Shape.middle get() = when (this) {

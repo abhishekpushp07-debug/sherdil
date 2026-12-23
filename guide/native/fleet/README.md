@@ -137,6 +137,16 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 51. **One small table says where a phase stands.** Every machine keeps `evidence/Claude/status/N0xx.csv` with 30 rows, `pocket,state,commit,waits_for`, and changes it in the same commit as the evidence. The states are proved, built, waits and open; `fleet/status.py` says what they mean, checks the table and compiles all of them. A pocket is only proved when somebody who did not write it broke its check and accepted it.
 52. **The dark counts for his gun as well.** The light and weather factor of `design2/senses.json` applies to the sight on his gun: iron sight 80 m by day, 40 m at an unlit man at night, full range at a man beside a lamp or under a flare. He still sees them, only the gun waits and says why. Before, 160 nights passed without one enemy round, because a rifleman sees 22.5 m in the dark and he shot to 80 m. (N008)
 53. **The groups of the first night are squads** with a `SquadPlan`, so they cover each other and can give up. (N039)
+54. **One entry for the whole first night.** `app.sherdil.firstnight.FirstNight` in `n044` holds the mission, the rules of every phase, the codecs and the start of an attempt. Pilots, replays, benches, the film tool and the app play exactly that, so nobody can forget one half of a rule. The armoury door (N041.12) is on. (N044)
+55. **Withdrawn: the camera does not count for a fair entry.** A man the soldier cannot see is never drawn (N029.21), so the camera shows nothing he should not know.
+56. **Open: does his muzzle flash give away the place?** Decision 41 was made when his gun reached 80 m at night. M05 tries it at 40 m: a shot without a suppressor is a light on him for that moment, and whoever looks that way learns the place and nothing more. It comes only if the nights show that careless players then lose and careful ones win.
+57. **One revision number for all rules**, `FirstNight.REVISION`. It stays 1 until the first release. After that it goes up when a saved run would play on differently. Older saves still open, run logs of another number are refused. (N044, N034)
+58. **A gunshot is heard from where the round starts**, at the muzzle and not 0.3 m above the ground. A foe with a clear line to the muzzle knows the place exactly, also over a sandbag. (N021, N008)
+59. **A man who is shot at stops walking**, also before he has seen the shooter. He runs from cover to cover towards the place he heard, 2 to 4 s at a time, while others stay down or fire. Without cover he goes back out of the light. Measured before: none of 259 men got from 40 m to 22 m alive. (N023, N022)
+60. **A flanker who gets the line job stops running round.** N024 puts the flag on the fighter and obeys it, N025 writes it.
+61. **A gun that settles keeps its man.** Nobody who only comes first in the order takes the target while the gun is still settling on a man he may shoot. A tap, a death, hands up, hiding, or a man very near change it at once. (N008)
+62. **When the post is safe, attackers who are not fighting break off and leave.** Those in a fight go on. (N039)
+63. **The first duck protects at once**, though his body needs four ticks: doubt goes to the player. Coming back from a peek he waits the five ticks, and from the tick he goes down he starts no new shot. (N012)
 
 ## From stand-ins to one real enemy
 

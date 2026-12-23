@@ -455,4 +455,79 @@ class ClimbTest {
         val ways = listOf(way, way.copy(piece = 5), way.copy(from = way.to), way.copy(to = way.from), way.copy(then = Stance.CROUCH), way.copy(back = true))
         assertEquals(6, ways.map { each -> world().also { it.soldier.action = Action.Climb(5, each) }.fingerprint() }.toSet().size)
     }
+
+    @Test
+    fun `Climb · shut in on a long wall he does not leap to its end`() {
+        val world = world(CoverKind.SANDBAG_WALL to Shape.Box(20.0, 28.4, 20.0, 0.6)).play(climb).play(rest, ticks = 11)
+        val at = world.soldier.pos
+        world.civilians += Civilian(500, Vec2(35.0, at.y))
+        for (south in listOf(at.y - 0.6, at.y + 0.5)) world.addCover(CoverKind.HUT_WALL, Shape.Box(10.0, south, 40.0, 0.1))
+        world.play(rest)
+        assertNull(world.soldier.action)
+        assertTrue(distance(at, world.soldier.pos) < 3.0, "In one tick he gets from $at to ${world.soldier.pos}, past somebody")
+
+        // The end of a shorter wall is near enough up to 2.7 metres.
+        for ((east, there) in listOf(32.3 to 32.65, 32.45 to 30.0)) {
+            val short = world(CoverKind.SANDBAG_WALL to Shape.Box(20.0, 28.4, east - 20.0, 0.6)).play(climb).play(rest, ticks = 11)
+            for (south in listOf(at.y - 0.6, at.y + 0.5)) short.addCover(CoverKind.HUT_WALL, Shape.Box(10.0, south, 40.0, 0.1))
+            assertEquals(there, short.play(rest, ticks = 5).soldier.pos.x, 0.051, "The wall ends at $east")
+        }
+    }
+
+    @Test
+    fun `Climb · however thin a panel beside him is, he does not end behind it`() {
+        for (thick in listOf(0.01, 0.03, 0.045)) for (side in listOf(-1, 1)) {
+            val world = world().play(climb).play(rest, ticks = 11)
+            val at = world.soldier.pos
+            val panel = Shape.Box(20.0, if (side > 0) at.y + 0.002 else at.y - 0.002 - thick, 20.0, thick)
+            world.addCover(CoverKind.HUT_WALL, panel)
+            world.addCover(CoverKind.HUT_WALL, Shape.Box(20.0, if (side > 0) at.y - 0.45 else at.y + 0.35, 20.0, 0.1))
+            world.play(rest, ticks = 40)
+            assertEquals(at.y > panel.y, world.soldier.pos.y > panel.y, "$thick m thick at ${panel.y}: he goes from $at to ${world.soldier.pos}")
+        }
+    }
+
+    @Test
+    fun `Climb · a mission floor as high as the wall stays his floor`() {
+        val floor = Rules.BASE.with(Stage.MOVE) { if (it.tick > 9) it.soldier.raised = 1.0 }
+        val world = world()
+        for (tick in 1..30) floor.step(world, if (tick == 1) climb else rest).also { if (tick > 11) assertEquals(1.0, world.soldier.raised, "Tick $tick") }
+        // Set once and never again, it stays as well.
+        for (tick in listOf(3, 11, 20, 24)) {
+            val once = Rules.BASE.with(Stage.MOVE) { if (it.tick == tick.toLong()) it.soldier.raised = 3.0 }
+            val man = world()
+            for (later in 0..30) {
+                once.step(man, if (later == 0) climb else rest)
+                if (later > tick) assertEquals(3.0, man.soldier.raised, "Set at $tick, then $later")
+            }
+        }
+    }
+
+    @Test
+    fun `Climb · what lands right on him, how far he steps aside and where he looks`() {
+        // It lands on him while the far side stays free, so he goes on.
+        val under = world().play(climb).play(rest, ticks = 11)
+        under.addCover(CoverKind.HUT_WALL, Shape.Box(29.0, under.soldier.pos.y - 0.1, 2.0, 0.2))
+        assertNear(Vec2(30.0, 28.05), under.play(rest, ticks = 13).soldier.pos)
+
+        // Only what is low lifts him.
+        val inside = world().play(climb).play(rest, ticks = 2)
+        inside.addCover(CoverKind.HUT_WALL, Shape.Box(29.0, inside.soldier.pos.y - 0.1, 2.0, 0.2))
+        assertEquals(0.0, inside.play(rest).soldier.raised)
+
+        // Turned back, he looks where he goes.
+        val back = world().play(climb).play(rest, ticks = 11)
+        back.addCover(CoverKind.CRATE, Shape.Box(29.5, 27.4, 1.0, 0.9))
+        assertEquals(PI, abs(turn(0.0, back.play(rest).soldier.heading)), 1e-9)
+
+        // People stand to both sides of his start for this far, and a high wall behind it.
+        for ((reach, aside) in listOf(0.6 to true, 1.0 to false)) {
+            val world = world().play(climb).play(rest, ticks = 9)
+            world.addCover(CoverKind.CRATE, Shape.Box(29.5, 27.4, 1.0, 0.9))
+            world.addCover(CoverKind.HUT_WALL, Shape.Box(20.0, 29.86, 20.0, 0.4))
+            for (x in listOf(-reach, 0.0, reach)) world.civilians += Civilian(500 + (10 * x).toLong(), Vec2(30.0 + x, 29.5))
+            world.play(rest, ticks = 40)
+            assertEquals(if (aside) 1.3 else 0.0, abs(world.soldier.pos.x - 30.0), 0.051, "People up to $reach m aside: ${world.soldier.pos}")
+        }
+    }
 }
