@@ -37,9 +37,12 @@ private const val DIP = 0.45
 /** How far he leans back when he brakes, in radians for each metre that his hips run on. Two centimetres of it are only a slower walk. */
 private const val BRAKING = 4.0
 
+/** Crouched at rest he sits this much further back, so that the heel of his rear foot stays down. */
+private const val SITS = 0.07
+
 /** Uphill his hips take up this share for the boot behind him, and across a slope they give half the fall between both boots, which are this far apart. */
 private const val DIP_UPHILL = 0.2
-private const val APART = 0.3
+internal const val APART = 0.3
 
 /** Moves one body's limbs by what the finished ticks of the world show. It only reads the world. */
 class Walker internal constructor(val id: Long, seed: Long, private val newFloor: () -> Floor) {
@@ -100,7 +103,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
     private inner class Man(world: World, body: Body, place: Vec2, from: Handover?) {
         private val facing = from?.heading ?: body.heading
         private val course = Course(body, place, facing)
-        private val legs = Legs(course, world.terrain, from)
+        private val legs = Legs(course, if (body is Soldier) Feet() else habits.feet, world.terrain, from)
         private val driftX = Spring(0.0, 12.0)
         private val driftY = Spring(0.0, 12.0)
         private val leanX = Spring(forward(facing).x * course.stride.lean, 9.0)
@@ -115,6 +118,8 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         /** The hips are this much higher than his stride asks for, because the floor left them there. */
         private val rise = Spring(0.0, 12.0)
         private val shift = Spring(0.0, 14.0)
+        /** 1 while he rests and 0 while he walks. */
+        private val rests = Spring(1.0, 14.0)
         private var bob = 0.0
         private var sway = 0.0
 
@@ -179,6 +184,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
             val left = legs.left.planted
             shift.follow(if (still && left != legs.right.planted) (if (left) -0.035 else 0.035) else calm * habits.shift(tick))
             rise.follow(0.0)
+            rests.follow(if (still) 1.0 else 0.0)
             driftX.follow(0.0)
             driftY.follow(0.0)
             val lean = stride.lean * if (course.backwards) -0.3 else 1.0
@@ -202,7 +208,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         }
 
         private fun pose(): Plan {
-            val drift = Vec2(driftX.at, driftY.at) + legs.cling - forward(course.hips.at) * backAt(course.low.at)
+            val drift = Vec2(driftX.at, driftY.at) + legs.cling - forward(course.hips.at) * (backAt(course.low.at) + SITS * rests.at * min(1.0, course.low.at))
             val bow = bowAt(course.low.at)
             val aside = sway + shift.at
             // When he brakes, his hips run on ahead of him and he leans back against it.

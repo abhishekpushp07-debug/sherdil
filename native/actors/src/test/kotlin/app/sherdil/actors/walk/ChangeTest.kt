@@ -16,6 +16,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -116,8 +117,9 @@ class ChangeTest {
             val steps = prints.zipWithNext { a, b -> b.tick to abs(b.at.x - a.at.x) }
             val after = steps.filter { it.first >= at }
             assertTrue(after.isNotEmpty(), "at $at: no step after the release")
+            // The last step puts his feet as he stands, the left one 20 cm ahead.
             (listOf(steps.last { it.first < at }) + after).zipWithNext { a, b ->
-                assertTrue(b.second < a.second + 0.01, "at $at: a step of ${b.second} m follows one of ${a.second} m")
+                assertTrue(b.second < max(a.second, if (b == after.last()) 0.20 else 0.0) + 0.01, "at $at: a step of ${b.second} m follows one of ${a.second} m")
             }
             val man = take.atTick(at + 15)
             for (side in listOf("LEFT", "RIGHT")) {

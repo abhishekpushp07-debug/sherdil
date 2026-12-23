@@ -1,5 +1,6 @@
 package app.sherdil.actors.walk
 
+import app.sherdil.actors.rig.Side
 import app.sherdil.rules.DT
 import kotlin.math.PI
 import kotlin.math.floor
@@ -10,6 +11,9 @@ internal class Habits(private val id: Long, private val seed: Long) {
     private val breathStart = own(2, 0.7321)
     private val glanceTicks = 125 + 60 * own(3, 0.4142)
     private val glanceStart = own(4, 0.3028)
+
+    /** His own way to stand. */
+    val feet = Feet(0.16 + 0.08 * own(5, 0.6180), 0.04 * own(6, 0.7321) - 0.02, 0.09 + 0.25 * own(7, 0.4142), 0.09 + 0.25 * own(8, 0.3028))
 
     /** From 0 to 1. The spread keeps neighbouring ids apart, and a different one for each habit keeps any two men from sharing them all. */
     private fun own(what: Long, spread: Double): Double {
@@ -47,6 +51,16 @@ internal class Habits(private val id: Long, private val seed: Long) {
         val aside = 0.45 + 0.45 * chance(nature + 2)
         return if (chance(nature + 3) < 0.5) -aside * turned else aside * turned
     }
+}
+
+/**
+ * How a man sets his feet at rest. The left one is this far [ahead] of the right one, because he holds a rifle to his right shoulder. Each is [wider] than the stance asks for, in metres, and its toes point out by [left] or [right] radians.
+ */
+internal class Feet(val ahead: Double = 0.20, val wider: Double = 0.0, private val left: Double = 0.12, private val right: Double = 0.12) {
+    fun out(side: Side) = if (side == Side.LEFT) left else right
+
+    /** How far ahead of his middle a foot rests. */
+    fun on(side: Side) = -side.sign * ahead / 2
 }
 
 /** From 0 to 1 with a soft start and a soft end. */
