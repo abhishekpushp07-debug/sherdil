@@ -55,7 +55,8 @@ def audit(path):
         assert not stream.read(1)
         assert {-3, -2, -1, 200, 201, 202, 215, 230, 237, 240, 10303, 10304} <= ids
         assert 10310 not in ids and sum(key >= 10000 for key in ids) == 25
-        assert {0, 85, 155, 176, 205, 216, 219, 232, 255} == layers.keys()
+        assert {0, 85, 153, 155, 176, 205, 216, 219, 232, 255} == layers.keys()
+        assert layers[153] == 1
         assert layers[85] == 24 and layers[232] >= 9
         assert len(apk.read("assets/materials/patrol.filamat")) > 1024
         for name in ("snow_01", "snow_03"):
