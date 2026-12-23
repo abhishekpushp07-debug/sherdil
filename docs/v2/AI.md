@@ -31,6 +31,9 @@ Every enemy is in one of five states. He acts on what he saw, heard or was told,
 - The look begins when he reaches the spot. If he cannot reach it, it begins where he was stopped.
 - Awareness left over from an earlier alarm never starts a new one by itself.
 - A search adds 20 to the awareness he keeps, up to 30. A false alarm adds nothing.
+- A sound that goes on where he already looks keeps him looking. He moves on when it has been quiet for 1.5 s.
+- A sleeper sees nothing and hears half as far. After he wakes he lies there for 1.5 s more.
+- To see all the jobs at once, open the scenario `camp()` in `native/ai/n022`. It brings its duties with it.
 - Time stops for a man who is far away. A sound he heard there counts when he comes near again.
 
 ## When a squad loses its nerve
@@ -45,4 +48,4 @@ Morale belongs to a squad and starts at 100. These rules are in `native/ai/n026`
 |tie | Surrendered | the soldier holds the button for 2 s within reach of him | Tied | His hands are bound and he stays where he is. The soldier no longer aims at him. |
 |rearm | Surrendered | for 40 s the soldier is farther than 15 m away or does not see him, and his weapon still lies there | Fighting | His weapon is gone from the ground, and he stands armed and fights again. |
 
-A running man also gives up, if his squad is broken or he finds no way out, once he is near the soldier in the open and sees him. He looks where he runs, so he sees only a soldier who stands in his way. A Bhaari never gives up. He only runs.
+A running man also gives up, if his squad is broken or he finds no way out, once he is near the soldier in the open and sees him. He looks where he runs, so he sees only a soldier who stands in his way. If he finds no way out, he turns towards the place where he believes the soldier is. A Bhaari never gives up. He only runs.

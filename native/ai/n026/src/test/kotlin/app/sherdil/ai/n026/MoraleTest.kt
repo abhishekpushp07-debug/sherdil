@@ -174,11 +174,11 @@ class MoraleTest {
         }
         assertEquals(listOf<Double?>(60.0, 90.0), listOf(morale(1), morale(2)))
 
-        // These have noticed nothing yet, so the tick also gives them a breath of calm.
+        // These have noticed nothing yet, and still a death leaves them no breath of calm.
         val fresh = world.bringIn(*Array(4) { FoeKind.BANDOOKCHI to Vec2(40.0 + it, 20.0) })
         tick { kill(fresh[0]) }
         assertEquals(4, Morale.of(world)[3]?.size)
-        assertEquals(80.0 + 1.0 / 30, morale(3)!!, 1e-9, "He counts even when he falls on the first tick")
+        assertEquals(80.0, morale(3), "He counts even when he falls on the first tick")
 
         Morale.of(world)[1]!!.morale = 5.0
         tick { kill(four[2]) }
@@ -361,6 +361,9 @@ class MoraleTest {
 
         Morale.of(world)[1]!!.morale = 70.0
         tick { kill(men[1]) }
+        repeat(300) { tick() }
+        assertEquals(30.0, morale(1), "No calm for ten seconds after a death")
+        tick()
         assertEquals(30.0 + 1.0 / 30, morale(1)!!, 1e-9)
     }
 
@@ -443,12 +446,12 @@ class MoraleTest {
         tick()
         assertEquals(emptyList(), nerve())
 
-        // Calm is slower than help, and just as late.
+        // Calm does not come at all in the tick of a loss.
         calmDown()
         Morale.of(world)[1]!!.morale = 40.0
         tick { world.events += listOf(blast(world.foe(men[1])!!.pos)) }
         assertEquals(listOf(shaken), nerve())
-        assertEquals(30.0 + 1.0 / 30, morale(1)!!, 1e-9)
+        assertEquals(30.0, morale(1))
     }
 
     /** The soldier's blast at the first man brings his squad to exactly this. */
@@ -554,6 +557,27 @@ class MoraleTest {
         // Thirteen metres to the end of the wall and thirteen more to the door take 200 ticks, and he turns and searches first.
         val gone = ticksUntil(280) { Escaped(runner) in world.events }
         assertEquals(true, gone > 180, "He cannot walk through it in $gone ticks")
+    }
+
+    @Test
+    fun `Morale · a squad that an escape breaks stays broken for ten seconds`() {
+        world = field(Vec2(50.0, 0.0))
+        // They look away and know of nobody, so nothing but the loss itself keeps them from calming down.
+        val (runner) = world.bringIn(*listOf(1.5, 20.0, 21.0, 22.0).map { FoeKind.BANDOOKCHI to Vec2(50.0, it) }.toTypedArray())
+        tick()
+        Morale.of(world)[1]!!.morale = 30.0
+        tick()
+        assertEquals(true, out(runner))
+        // The half share of ten takes them from here to exactly fifteen.
+        (1..60).first {
+            Morale.of(world)[1]!!.morale = 25.0
+            tick()
+            Escaped(runner) in world.events
+        }
+        assertEquals(listOf(NerveLevel.BROKEN), nerve().map { it.level })
+        assertEquals(15.0, morale(1))
+        assertEquals(true, Morale.of(world).fleeing.isNotEmpty())
+        assertEquals(true, Morale.of(world).fleeing.keys.all(Morale.of(world)::isBroken), "They are still broken men")
     }
 
     @Test
@@ -803,7 +827,7 @@ class MoraleTest {
             shootThrough(men[0])
         }
         val left = morale(1)!!
-        assertEquals(80.0 + 1.0 / 30, left, 1e-9, "They hear the shot only at the end of its tick")
+        assertEquals(80.0, left)
         // One of them has to live through three more.
         world.foe(men[1])!!.hp = 1000.0
         for (second in 1..3) {
@@ -1073,12 +1097,12 @@ class MoraleTest {
 
     @Test
     fun `Morale · tying yields intel once`() {
-        val men = squad(1, size = 6)
-        val (knows, silent, running, dead, tiedBefore) = men
-        squad(2, size = 3)
+        val foes = List(9) { ScenarioFoe(it + 1L, FoeKind.BANDOOKCHI, Vec2(40.0 + it, 30.0)) }
+        val squads = SquadPlan(listOf(PlannedSquad(1, (1L..6L).toList()), PlannedSquad(2, (7L..9L).toList())))
+        val (knows, silent, running, dead, tiedBefore) = foes.map { it.id }
+        world = Scenario("intel", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = foes, setups = listOf(squads, Knowledge(mapOf(knows to "bridge")))).world(7)
         // Behind a long wall nobody can hit the soldier, which would undo his knots.
         world.addCover(CoverKind.BRICK_WALL, Shape.Box(0.0, 40.0, 100.0, 1.0))
-        Morale.of(world).intel[knows] = "bridge"
         for (man in listOf(knows, silent, tiedBefore)) {
             world.foe(man)!!.surrendered = true
             world.foe(man)!!.pos = Vec2(50.0, 49.0)
@@ -1293,11 +1317,49 @@ class MoraleTest {
         // Without a way he waits where he is, and the walk is over once he is gone.
         free(world, civilian = 81, shelter = Vec2(90.0, 90.0))
         fence(other.pos)
-        repeat(30) { tick() }
+        fun next() = Morale.of(world).freed[81]!!.nextTry
+        tick()
+        // He waits a second after the first look, then two, four and eight, and never longer.
+        for (seconds in listOf(1, 2, 4, 8, 8)) {
+            val before = next()
+            repeat(30 * seconds - 1) {
+                tick()
+                assertEquals(before, next(), "He looks again before $seconds seconds are over")
+            }
+            tick()
+            assertEquals(false, before == next(), "$seconds seconds later he looks again")
+        }
+        free(world, civilian = 81, shelter = Vec2(90.0, 80.0))
+        tick()
+        assertEquals(world.tick - 1 + 30, next(), "A new shelter is a new start")
         assertEquals(Vec2(22.0, 20.0), other.pos)
         world.civilians -= other
         tick()
         assertEquals(emptyMap(), Morale.of(world).freed)
+    }
+
+    @Test
+    fun `Morale · two freed in one tick look for their ways one after the other`() {
+        world.civilians += listOf(Civilian(81, Vec2(22.0, 20.0)), Civilian(80, Vec2(20.0, 20.0)))
+        for (person in listOf(81L, 80L)) free(world, person, shelter = Vec2(20.0 + person - 80, 30.0))
+        fun looked() = Morale.of(world).freed.filterValues { it.corners.isNotEmpty() }.keys.toList()
+        tick()
+        assertEquals(listOf(80L), looked(), "The lowest number first")
+        tick()
+        assertEquals(listOf(80L, 81L), looked())
+        val arrived = (1..90).flatMap {
+            tick()
+            world.events.filterIsInstance<Sheltered>().map { it.who }
+        }
+        assertEquals(listOf(80L, 81L), arrived)
+    }
+
+    @Test
+    fun `Morale · a shelter close beside a wall is reached`() {
+        world.civilians += Civilian(80, Vec2(20.0, 20.0))
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(10.0, 30.1, 20.0, 1.0))
+        free(world, civilian = 80, shelter = Vec2(20.0, 30.0))
+        assertEquals(true, ticksUntil(90) { Sheltered(80) in world.events } > 0)
     }
 
     @Test
@@ -1510,7 +1572,7 @@ class MoraleTest {
             kill(men[0])
             world.foes -= world.foe(men[0])!!
         }
-        assertEquals(80.0 + 1.0 / 30, morale(1)!!, 1e-9, "The others have noticed nothing yet")
+        assertEquals(80.0, morale(1))
     }
 
     @Test
