@@ -8,6 +8,7 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Stage
 import app.sherdil.rules.addToBag
 import app.sherdil.rules.applyHit
@@ -22,7 +23,7 @@ class InjuryTest {
     private val records = Records(RULES, { Place(range()) })
 
     /** He was hit through his vest, has three bandages and begins to use one. */
-    private fun bandaging() = range().copy(foes = emptyList()).world(seed = 7).also { world ->
+    private fun bandaging(foes: List<ScenarioFoe> = emptyList()) = range().copy(foes = foes).world(seed = 7).also { world ->
         val soldier = world.soldier
         addToBag(soldier, "bandage", 3)
         soldier.vest = Armour(ArmourLevel.ONE, left = 100.0)
@@ -54,13 +55,20 @@ class InjuryTest {
     }
 
     @Test
-    fun `Injury · a hit after loading breaks the bandage off as it would have before`() {
-        val live = bandaging()
-        repeat(60) { Rules.BASE.step(live, Input()) }
-        val loaded = records.opened(records.save(live)).world
-        val rules = Rules.BASE.with(Stage.DAMAGE) { applyHit(it, Hit(it.soldier.id, damage = 5.0, Cause.FALL, it.soldier.pos, by = null)) }
-        for (world in listOf(live, loaded)) rules.step(world, Input())
-        assertSameWorld(live, loaded)
-        assertEquals(listOf<Event>(Event.HealEnded("bandage", done = false)), loaded.events.filter { it is Event.HealEnded })
+    fun `Injury · a hit, a sprint or a tap after loading breaks the bandage off as it would have without the save`() {
+        val hit = Rules.BASE.with(Stage.DAMAGE) { applyHit(it, Hit(it.soldier.id, damage = 5.0, Cause.FALL, it.soldier.pos, by = null)) }
+        val foe = range().world(seed = 7).foes.first().id
+        for ((name, rules, input) in listOf(
+            Triple("hit", hit, Input()), Triple("sprint", Rules.BASE, Input(mx = 1.0, sprint = true)), Triple("tap", Rules.BASE, Input(tap = foe)),
+        )) {
+            val live = bandaging(foes = range().foes)
+            repeat(60) { Rules.BASE.step(live, Input(holdFire = true)) }
+            val loaded = records.opened(records.save(live)).world
+            for (world in listOf(live, loaded)) rules.step(world, input.copy(holdFire = true))
+            assertEquals(listOf<Event>(Event.HealEnded("bandage", done = false)), loaded.events.filter { it is Event.HealEnded }, name)
+            repeat(100) { for (world in listOf(live, loaded)) Rules.BASE.step(world, Input(holdFire = true)) }
+            assertSameWorld(live, loaded)
+            assertEquals(2, loaded.soldier.bag.single().count, name)
+        }
     }
 }
