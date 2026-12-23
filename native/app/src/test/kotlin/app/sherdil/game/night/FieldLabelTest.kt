@@ -74,11 +74,15 @@ class FieldLabelTest {
         assertTrue(8f + 5f * prompt < 94f / 2 - 15f)
     }
 
-    @Test fun theCrouchIconLeavesRoomForTheMinimumCaptionAt640By320() {
+    @Test fun bothStanceActionsClearTheCaptionAndStayInsideTheButtonEvenAt640By320() = with(StanceAction) {
         val top = FieldLabel.buttonBaseline - 18f * maxOf(24f, FieldLabel.buttonSize) / 24f
-        val knee = FieldLabel.symbolY + 17f + 3f // Half of the 6-unit leg stroke
+        val knee = FieldLabel.symbolY + symbolTop + StatusHeader.iconSize
         assertTrue((top - knee) * 320f / 720f >= 1f)
-        assertTrue(FieldLabel.symbolY - 28f > -56f) // Head
+        val limit = FieldControls(1440f, 720f).crouch.radius - 2f
+        assertTrue(hypot(symbolLeft, FieldLabel.symbolY + symbolTop) < limit)
+        assertTrue(symbolLeft + StatusHeader.iconSize < arrowX - wing - stroke / 2)
+        assertTrue(hypot(arrowX + wing, FieldLabel.symbolY + arrowTop) + stroke / 2 < limit)
+        assertTrue(FieldLabel.symbolY + arrowBottom + stroke / 2 < top)
     }
 
     @Test fun theOpeningDistanceDoesNotCoverTheHelmetOnAFold() {

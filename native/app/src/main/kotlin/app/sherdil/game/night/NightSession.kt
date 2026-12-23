@@ -200,9 +200,16 @@ internal class NightSession(private val attempt: Attempt) {
         // Leave that request pending until the tick consumes it.
     }
 
+    /** A second tap can reverse a stance change before the silhouette has settled. */
+    val stanceAction: StanceAction
+        get() = when (stance ?: world.soldier.change?.to ?: world.soldier.stance) {
+            Stance.STAND -> StanceAction.LOWER
+            Stance.CROUCH -> StanceAction.STAND
+            Stance.PRONE -> StanceAction.RISE
+        }
+
     fun toggleCrouch() {
-        val current = stance ?: world.soldier.change?.to ?: world.soldier.stance
-        stance = if (current == Stance.CROUCH) Stance.STAND else Stance.CROUCH
+        stance = stanceAction.target
         sprinting = false
     }
 

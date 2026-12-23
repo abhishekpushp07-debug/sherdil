@@ -16,7 +16,6 @@ import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.ArmourPiece
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Player
-import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.hostile
@@ -363,7 +362,15 @@ internal class NightHud(
     private fun Canvas.stance(icon: StanceIcon, barX: Float) {
         save()
         translate(barX + StatusHeader.iconLeft, StatusHeader.iconTop)
-        val limb = ink(cream, 4f)
+        val pad = StatusHeader.iconPad
+        val end = StatusHeader.iconSize + pad
+        drawRoundRect(-pad, -pad, end, end, 8f, 8f, ink(StatusHeader.iconBacking))
+        silhouette(icon, cream)
+        restore()
+    }
+
+    private fun Canvas.silhouette(icon: StanceIcon, color: Int) {
+        val limb = ink(color, 4f)
         when (icon) {
             StanceIcon.STANDING -> {
                 drawLine(20f, 13f, 17f, 25f, limb)
@@ -372,7 +379,7 @@ internal class NightHud(
                 drawLine(26f, 21f, 34f, 18f, limb)
                 drawLine(17f, 25f, 10f, 38f, limb)
                 drawLine(17f, 25f, 29f, 38f, limb)
-                drawCircle(22f, 6f, 5f, ink(cream))
+                drawCircle(22f, 6f, 5f, ink(color))
             }
             StanceIcon.CROUCHED -> {
                 drawLine(22f, 18f, 12f, 28f, limb)
@@ -381,35 +388,34 @@ internal class NightHud(
                 drawLine(29f, 28f, 32f, 37f, limb)
                 drawLine(12f, 28f, 16f, 36f, limb)
                 drawLine(5f, 36f, 16f, 36f, limb)
-                drawCircle(25f, 11f, 5f, ink(cream))
+                drawCircle(25f, 11f, 5f, ink(color))
             }
             StanceIcon.PRONE -> {
                 drawLine(3f, 32f, 15f, 29f, limb)
                 drawLine(15f, 29f, 26f, 26f, limb)
                 drawLine(26f, 26f, 31f, 32f, limb)
                 drawLine(31f, 32f, 38f, 32f, limb)
-                drawCircle(31f, 20f, 5f, ink(cream))
+                drawCircle(31f, 20f, 5f, ink(color))
             }
             StanceIcon.ROLLING -> {
                 drawArc(3f, 3f, 38f, 38f, -34f, 270f, false, limb)
                 drawLine(4f, 6f, 12f, 6f, limb)
                 drawLine(12f, 6f, 12f, 14f, limb)
                 drawArc(13f, 15f, 28f, 29f, 10f, 245f, false, limb)
-                drawCircle(26f, 16f, 4f, ink(cream))
+                drawCircle(26f, 16f, 4f, ink(color))
             }
             StanceIcon.DUCKED, StanceIcon.PEEKING -> {
                 if (icon == StanceIcon.PEEKING) {
                     drawLine(23f, 13f, 16f, 26f, limb)
                     drawLine(21f, 17f, 36f, 17f, limb)
-                    drawCircle(26f, 6f, 5f, ink(cream))
+                    drawCircle(26f, 6f, 5f, ink(color))
                 } else {
-                    drawCircle(18f, 19f, 5f, ink(cream))
+                    drawCircle(18f, 19f, 5f, ink(color))
                 }
-                drawRoundRect(2f, 25f, 39f, 39f, 3f, 3f, ink(cream))
+                drawRoundRect(2f, 25f, 39f, 39f, 3f, 3f, ink(color))
                 drawLine(8f, 32f, 32f, 32f, ink(dark, 2f))
             }
         }
-        restore()
     }
 
     private fun Canvas.armour(badge: ArmourPanel) {
@@ -546,7 +552,6 @@ internal class NightHud(
                 drawLine(17f, 6f + 14f * i, 0f, -6f + 14f * i, ink(it, 5f))
             }
         }
-        val low = man.stance == Stance.CROUCH
         val cover = session.coverCue(active(Control.COVER) != null)
         if (cover != null) {
             val shelter = buttons.shelter
@@ -566,12 +571,19 @@ internal class NightHud(
                 fieldLabel("Release to peek", hintX, shelter.top - 16f, FieldLabel.buttonSize)
             }
         }
-        control(buttons.crouch, if (low) "Stand" else "Crouch", low) { color ->
-            drawCircle(10f, -21f, 7f, ink(color))
-            drawLine(4f, -10f, -12f, 6f, ink(color, 8f))
-            drawLine(-12f, 6f, 11f, 6f, ink(color, 6f))
-            drawLine(11f, 6f, 13f, 17f, ink(color, 6f))
-            drawLine(2f, -5f, 20f, -5f, ink(color, 5f))
+        val action = session.stanceAction
+        control(buttons.crouch, action.title, active(Control.STANCE) != null) { color ->
+            save()
+            translate(StanceAction.symbolLeft, StanceAction.symbolTop)
+            silhouette(action.symbol, color)
+            restore()
+            val arrow = ink(color, StanceAction.stroke)
+            val tip = if (action.rises) StanceAction.arrowTop else StanceAction.arrowBottom
+            val wingY = tip + if (action.rises) StanceAction.wing else -StanceAction.wing
+            val stem = StanceAction.arrowX
+            drawLine(stem, StanceAction.arrowTop, stem, StanceAction.arrowBottom, arrow)
+            drawLine(stem - StanceAction.wing, wingY, stem, tip, arrow)
+            drawLine(stem + StanceAction.wing, wingY, stem, tip, arrow)
         }
         val loading = man.action is Action.Reload
         control(buttons.reload, if (loading) "Loading" else "Reload", loading) {
