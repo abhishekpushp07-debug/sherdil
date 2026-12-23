@@ -38,6 +38,7 @@ game around it, so these rules are the host's.
 - Call it when the result screen appears, and not on the tick in which he wins. It also marks the night as over. A game that is closed
   during the ending then still offers the night from its last checkpoint, and he sees the ending after all.
 - If `win` throws, call it again until it answers. If he leaves before that, the night is still on offer, so he can win it again.
+  On Sherdil there is no save, so there that night is lost.
 - Use `claim` only for a result that he gets while the mission goes on. Do not call `win` after a death or when he leaves, because
   the same attempt goes on from its checkpoint.
 
@@ -47,7 +48,7 @@ game around it, so these rules are the host's.
   then give an old number again.
 - Call `begin(attempt)` once, before the first tick. If it throws, try again before the run starts. Without it the attempt
   is never paid.
-- When `begin` keeps failing, do not stop him from playing. Tell him that this night cannot be saved, and give no capture of it to the
+- When `begin` keeps failing, do not stop him from playing. Show `NIGHT_NOT_SAVED`, and give no capture of it to the
   worker. Never call `begin` for it once a tick was played: nobody can tell then what it was paid.
 - Do not call `begin` when a run is resumed. After a lost profile that would pay its results again. Call `resume(attempt)`, which makes
   that run the one that began last. If it throws, let him go on. He is then only asked once more the next time.
@@ -122,7 +123,9 @@ game around it, so these rules are the host's.
   save from before is still whole. The reason beside the notice is for developers and is never shown.
 - When the game starts, ask `ProfileStore.notice()` before anything is written, and show what it answers. A newer game's profile is
   kept aside by the first write.
-- When `ProfileStore.open()` throws, nothing was being saved. Try again and show `COULD_NOT_READ`. When it lasts, or when `begin` keeps
+- When a call of `ProfileStore` throws, show the notice that `noticeOf(problem)` answers. It knows by itself whether a file did not
+  answer or saving failed.
+- When `ProfileStore.open()` throws, try again first. When it lasts, or when `begin` keeps
   failing although there is room, ask him whether to go on without the file that does not answer, and only then call
-  `ProfileStore.clearTheWay()`. When both files are silent he loses his rewards and settings, so say that. When another call throws, show
-  `noticeOf(problem)` as for a failed save.
+  `ProfileStore.clearTheWay()`. While `open()` throws, that loses his rewards and settings, so say it. When `open()` answers, it loses
+  nothing.

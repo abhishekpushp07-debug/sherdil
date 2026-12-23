@@ -89,9 +89,14 @@ enum class Notice(private val hinglish: String, private val hindi: String, priva
         "This save is from a newer version. Update the game, or put this save aside and go on.",
     ),
     PROFILE_TOO_NEW(
-        "Aapke inaam aur settings naye version ke hain. Woh rakhe rahenge. Update tak yahan nayi shuruaat hai.",
-        "आपके इनाम और सेटिंग नए वर्ज़न के हैं। वे रखे रहेंगे। अपडेट तक यहाँ नई शुरुआत है।",
-        "Your rewards and settings are from a newer version and will be kept. Until you update, you start fresh here.",
+        "Naye version ke inaam aur settings rakhe hain, unhe chheda nahi gaya. Yeh game nayi shuruaat karta hai.",
+        "नए वर्ज़न के इनाम और सेटिंग रखे हैं, उन्हें छेड़ा नहीं गया। यह गेम नई शुरुआत करता है।",
+        "The rewards and settings of the newer version are kept and untouched. This game starts fresh.",
+    ),
+    NIGHT_NOT_SAVED(
+        "Yeh raat save nahi ho payegi. Aap phir bhi khel sakte hain.",
+        "यह रात सेव नहीं हो पाएगी। आप फिर भी खेल सकते हैं।",
+        "This night cannot be saved. You can still play it.",
     ),
     SAVES_UNUSABLE(
         "Purana save khul nahi paya. Aap nayi shuruaat kar sakte hain. Purani files rakhi rahengi.",
@@ -111,8 +116,15 @@ enum class Notice(private val hinglish: String, private val hindi: String, priva
     }
 }
 
-/** What to tell the player when saving failed. Java has no type of its own for a full disk, so only the system's words tell. */
+/** The disk did not give this file of the profile when it was asked, before anything was written. */
+private class NoAnswer(name: String, cause: IOException) : IOException("$name does not answer", cause)
+
+/**
+ * What to tell the player when a call of this module threw. Java has no type of its own for a full disk, so only the system's
+ * words tell.
+ */
 fun noticeOf(problem: Throwable): Notice {
+    if (problem is NoAnswer) return Notice.COULD_NOT_READ
     val full = generateSequence(problem) { it.cause }.take(DEEPEST_CAUSE).any { cause -> FULL.any { it in cause.message.orEmpty() } }
     return if (full) Notice.STORAGE_FULL else Notice.SAVE_FAILED
 }
@@ -300,9 +312,14 @@ class ProfileStore(private val files: Files) {
      * begins with a new one. Null when there is nothing to tell. The first write keeps the newer one aside.
      */
     fun notice(): Notice? {
-        val there = NAMES.filter { files.size(it) != null }
-        val tooNew = there.all { read(it) == null } && there.any { (files.size(it) ?: 0) <= Records.MAX_BYTES && Profile.isNewer(files.read(it)) }
-        return if (tooNew) Notice.PROFILE_TOO_NEW else null
+        if (NAMES.any { read(it) != null }) return null
+        return if (NAMES.any(::isNewer)) Notice.PROFILE_TOO_NEW else null
+    }
+
+    private fun isNewer(name: String): Boolean = try {
+        files.size(name).let { it != null && it <= Records.MAX_BYTES } && Profile.isNewer(files.read(name))
+    } catch (problem: IOException) {
+        throw NoAnswer(name, problem)
     }
 
     /**
@@ -410,10 +427,16 @@ class ProfileStore(private val files: Files) {
     private fun write(name: String, profile: Profile) {
         if (files.size(name) != null && read(name) == null) files.setAside(name)
         files.replace(name, profile.write())
-        if (read(name) != profile) throw IOException("$name did not keep what was written")
+        if (readNow(name) != profile) throw IOException("$name did not keep what was written")
     }
 
-    private fun read(name: String): Profile? {
+    private fun read(name: String): Profile? = try {
+        readNow(name)
+    } catch (problem: IOException) {
+        throw NoAnswer(name, problem)
+    }
+
+    private fun readNow(name: String): Profile? {
         val size = files.size(name)
         return if (size == null || size > Records.MAX_BYTES) null else Profile.read(files.read(name))
     }
