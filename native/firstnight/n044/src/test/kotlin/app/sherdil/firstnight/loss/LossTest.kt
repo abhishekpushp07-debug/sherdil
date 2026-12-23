@@ -810,67 +810,13 @@ class LossTest {
     /** A yard with a wall behind him that stops nothing, so he is never in the open. */
     private fun walledYard() = yard().also { it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(2.0, 33.0, 50.0, 0.6)) }
 
-    /** Rounds from these men pass him on these ticks, and one of the west man kills him on tick 200. */
-    private fun underFire(
-        shots: Map<Long, Long> = (80L..<200L step 30).associateWith { WEST },
-        world: World = walledYard(),
-        input: (Long) -> Input = { Input() },
-    ): Reason? {
-        val rules = rules {}.with(Stage.AI) { now ->
-            shots[now.tick]?.let { now.shootSoldier(it, chance = 0.0) }
-            if (now.tick == 200L) { now.soldier.hp = LAST_POINT; now.shootSoldier(WEST) }
-        }
-        while (world.status == Status.PLAYING && world.tick <= 200) rules.step(world, input(world.tick).copy(holdFire = true))
-        return world.fall.reason
-    }
-
-    @Test
-    fun `Loss · a man who stays where the rounds land for three seconds stood under fire`() = assertEquals(Reason.STOOD_UNDER_FIRE, underFire())
-
-    @Test
-    fun `Loss · rounds must come for three seconds before he stood under fire`() {
-        assertEquals(Reason.STOOD_UNDER_FIRE, underFire(mapOf(110L to WEST)))
-        assertNull(underFire(mapOf(111L to WEST)))
-        assertNull(underFire(emptyMap()))
-        assertNull(underFire(mapOf(20L to WEST)), "That fire had long ended")
-        assertEquals(Reason.STOOD_UNDER_FIRE, underFire(mapOf(20L to WEST, 110L to WEST)))
-    }
-
-    @Test
-    fun `Loss · a man who moved more than a metre in the last three seconds did not stand under fire`() {
-        assertNull(underFire { if (it in 130L..<160L) Input(mx = 1.0) else Input() })
-        // He goes out and comes back to the same spot.
-        assertNull(underFire { Input(mx = if (it in 130L..<150L) 1.0 else if (it in 150L..<170L) -1.0 else 0.0) })
-        assertEquals(Reason.STOOD_UNDER_FIRE, underFire { if (it in 130L..<134L) Input(mx = 0.5) else Input() }, "Half a step")
-        assertEquals(Reason.STOOD_UNDER_FIRE, underFire { if (it in 20L..<60L) Input(mx = 1.0) else Input() }, "He came to a stop long before")
-    }
-
-    @Test
-    fun `Loss · a man who used his cover in the last three seconds did not just stand under fire`() {
-        fun duckedUntil(tick: Long, thenLeaves: Boolean) = underFire(world = walledYard().duckBehind()) {
-            Input(aad = it in 20L..<tick, my = if (thenLeaves && it in tick..<tick + 15) 0.3 else 0.0)
-        }
-        assertNull(duckedUntil(150, thenLeaves = true), "He left it only a moment ago, half a metre away")
-        assertNull(duckedUntil(90, thenLeaves = false), "He still looks over it")
-        assertEquals(Reason.STOOD_UNDER_FIRE, duckedUntil(80, thenLeaves = true))
-    }
-
-    @Test
-    fun `Loss · fire from hidden men alone says nothing, and one man he saw is enough`() {
-        fun hiddenWest() = walledYard().also { it.addCover(CoverKind.HUT_WALL, Shape.Box(20.0, 25.0, 0.3, 7.0)) }
-        val fire = (80L..<200L step 30).associateWith { WEST }
-        assertNull(underFire(fire, hiddenWest()))
-        assertEquals(Reason.STOOD_UNDER_FIRE, underFire(fire + (140L to NORTH), hiddenWest()))
-        assertNull(underFire(fire + (95L to NORTH), hiddenWest()), "The man he saw had stopped long before")
-    }
-
     /**
      * He runs west until the fatal round, which comes at this distance from the west man, who walks towards him at this
      * speed in metres a tick. Nobody moves before the wait is over.
      */
     private fun runAt(
         world: World = walledYard(), until: Double = 4.8, walks: Double = 0.0, runs: Boolean = true, wait: Int = 90, shooter: Long = WEST,
-        cause: Cause = Cause.BULLET, change: (World) -> Unit = {},
+        cause: Cause = Cause.BULLET, copies: Boolean = false, change: (World) -> Unit = {},
     ): Reason? {
         world.foe(WEST)?.pos = Vec2(3.0, 30.0)
         var over = false
@@ -883,8 +829,10 @@ class LossTest {
                 now.kill(cause, shooter, Weapon.AK, now.foe(shooter)!!.pos)
             }
         }
+        var world = world
         while (world.status == Status.PLAYING) {
             check(world.tick < 600) { "They never met" }
+            if (copies) world = world.copy()
             rules.step(world, Input(mx = if (runs && world.tick >= wait) -1.0 else 0.0, sprint = true, holdFire = true))
         }
         return world.fall.reason
@@ -926,70 +874,18 @@ class LossTest {
     }
 
     @Test
-    fun `Loss · on the same tick the older reasons come before the two about closeness and standing still`() {
-        assertEquals(Reason.OPEN_GROUND, underFire(world = yard()))
-        assertEquals(Reason.OPEN_GROUND, runAt(yard()))
-        val reloading = yard()
-        reloading.soldier[Slot.LONG0] = reloading.newGun(Weapon.LMG, rounds = 1)
-        reloading.soldier.ammo.add(Calibre.MM762, 100)
-        assertEquals(Reason.RELOADING_IN_THE_OPEN, underFire(world = reloading) { Input(reload = it >= 100) })
-    }
+    fun `Loss · open ground comes before going too close`() = assertEquals(Reason.OPEN_GROUND, runAt(yard()))
 
     @Test
-    fun `Loss · the last three seconds survive a copy`() {
-        fun fire(world: World): World {
-            val rules = rules {}.with(Stage.AI) {
-                if (it.tick == 50L) it.shootSoldier(WEST, chance = 0.0)
-                if (it.tick == 140L) { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
-            }
-            var now = world
-            while (now.status == Status.PLAYING && now.tick < 200) {
-                if (now.tick % 20 == 0L) now = now.copy()
-                rules.step(now, Input(holdFire = true))
-            }
-            return now
-        }
-        assertEquals(Reason.STOOD_UNDER_FIRE, fire(walledYard()).fall.reason)
-    }
+    fun `Loss · where he was three seconds before survives a copy and counts in the fingerprint`() {
+        assertEquals(Reason.WENT_TOO_CLOSE, runAt(copies = true))
 
-    @Test
-    fun `Loss · where he stood and when the fire began count in the fingerprint`() {
-        /** The fingerprint of one and the same world after five seconds, with the memory of another way to get there. */
-        fun print(shots: List<Long>, input: (Long) -> Input = { Input() }): String {
-            val rules = rules {}.with(Stage.AI) { if (it.tick in shots) it.shootSoldier(WEST, chance = 0.0) }
-            val world = walledYard()
-            repeat(150) { rules.step(world, input(world.tick).copy(holdFire = true)) }
-            val plain = walledYard().also { repeat(150) { _ -> rules {}.step(it, Input(holdFire = true)) } }
+        /** The fingerprint of one and the same world after 20 ticks, with the memory of another way to get there. */
+        fun print(input: Input): String {
+            val world = walledYard().also { repeat(20) { _ -> rules {}.step(it, input.copy(holdFire = true)) } }
+            val plain = walledYard().also { repeat(20) { _ -> rules {}.step(it, Input(holdFire = true)) } }
             return plain.also { it.parts["n044"] = world.parts["n044"]!! }.fingerprint()
         }
-        assertNotEquals(print(listOf(40, 100)), print(listOf(50, 100)))
-        assertNotEquals(print(emptyList()), print(emptyList()) { Input(mx = if (it in 80L..<100L) 1.0 else 0.0) })
-    }
-
-    @Test
-    fun `Loss · rounds at somebody else are no fire at him`() {
-        val rules = rules {}.with(Stage.AI) {
-            if (it.tick % 30 == 0L) shootAt(it, it.foe(WEST)!!, Weapon.AK, it.foe(NORTH)!!, chance = 0.0)
-            if (it.tick == 200L) { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
-        }
-        val world = walledYard()
-        while (world.status == Status.PLAYING && world.tick <= 200) rules.step(world, Input(holdFire = true))
-        assertNull(world.fall.reason)
-    }
-
-    @Test
-    fun `Loss · a man shot through the cover he ducks behind on that very tick did not just stand there`() {
-        fun duckAtLast(duck: Boolean): Reason? {
-            val rules = rules {}.with(Stage.AI) {
-                if (it.tick == 100L) it.shootSoldier(NORTH, chance = 0.0)
-                if (it.tick == 200L) it.kill(Cause.BULLET, NORTH, Weapon.AK, it.foe(NORTH)!!.pos)
-                if (it.tick in 101L..<200L && it.tick % 30 == 0L) it.shootSoldier(NORTH, chance = 0.0)
-            }
-            val world = walledYard().duckBehind()
-            while (world.status == Status.PLAYING && world.tick <= 200) rules.step(world, Input(holdFire = true, aad = duck && world.tick == 200L))
-            return world.fall.reason
-        }
-        assertNull(duckAtLast(duck = true))
-        assertEquals(Reason.STOOD_UNDER_FIRE, duckAtLast(duck = false))
+        assertNotEquals(print(Input()), print(Input(mx = 1.0)))
     }
 }

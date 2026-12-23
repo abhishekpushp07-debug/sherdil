@@ -58,7 +58,6 @@ class LossTextTest {
             Reason.RELOADING_IN_THE_OPEN to "Reload in the open: use cover.",
             Reason.OPEN_GROUND to "In the open: get to cover.",
             Reason.WENT_TOO_CLOSE to "Went too close: keep away.",
-            Reason.STOOD_UNDER_FIRE to "Stayed put under fire: move.",
         )
         for (reason in Reason.entries) {
             val text = fallen(FoeKind.BANDOOKCHI, Cause.BULLET, 20.4, reason).text(Language.ENGLISH)

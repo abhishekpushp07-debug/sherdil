@@ -8,6 +8,7 @@ import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.devices
+import app.sherdil.firstnight.hutHealth
 import app.sherdil.rules.Action
 import app.sherdil.rules.COVER_REACH
 import app.sherdil.rules.Calibre
@@ -72,10 +73,16 @@ class LossEnemyTest {
             val player = Player()
             for (goal in listOf("reach", "plant", "defend", "collect", "mark")) {
                 while (Night.of(attempt.world).step?.id != "chowki7_$goal") {
-                    attempt.step(player.work(attempt.world))
-                    assertEquals(Status.PLAYING, attempt.world.status, "Seed $seed on the way to $goal")
+                    // He is no good fighter and would die at the hut, so on his way to the boundary he is healed and never runs out of rounds.
+                    attempt.world.soldier.hp = 100.0
+                    if (attempt.world.soldier.ammo[Calibre.MM556] == 0) attempt.world.soldier.ammo.add(Calibre.MM556, 20)
+                    val men = attempt.world.foes.any { it.hp > 0 && !it.surrendered }
+                    attempt.step(if (goal == "collect" && men) player.hunt(attempt.world) else player.work(attempt.world))
+                    assertEquals(Status.PLAYING, attempt.world.status, "Seed $seed on the way to $goal: ${attempt.world.loss}")
                 }
                 val boundary = attempt.world.facts()
+                val men = attempt.world.foes.count { it.hp > 0 && !it.surrendered }
+                assertTrue(men > 0 || goal in listOf("collect", "mark"), "Nobody was left for $goal")
                 // He goes for the nearest man until somebody decides something, and five seconds longer.
                 val hunter = Player()
                 val inputs = mutableListOf<Input>()
@@ -87,7 +94,8 @@ class LossEnemyTest {
                     first += attempt.world.facts()
                     if (left > MORE_TICKS && attempt.world.decisions().isNotEmpty()) left = MORE_TICKS
                 }
-                assertTrue(first.any { "decided []" !in it }, "Nobody decided anything after $goal")
+                // Once the attack is over there may be nobody left to decide anything.
+                assertTrue(men == 0 || first.any { "decided []" !in it }, "Nobody decided anything after $goal")
 
                 repeat(2) { retry ->
                     attempt.loseAndRetry()
@@ -114,15 +122,12 @@ class LossEnemyTest {
     }
 
     /** What a careless player does once he is shot at. */
-    private enum class Mistake { FREEZES, RELOADS, DUCKS, RUNS, WANDERS }
+    private enum class Mistake { FREEZES, RELOADS, DUCKS, RUNS, WANDERS, HIDES }
 
-    /** Where everyone was at the end of a tick, and who shot at him in it. */
+    /** Where he and every armed man was at the end of a tick. */
     private class Tick(world: World) {
         val at = world.soldier.pos
-        val open = world.soldier.guard == Guard.OPEN
         val armed = world.foes.filter { it.hp > 0 && !it.surrendered }.map { it.id to it.pos }
-        val shooters = world.events.filter { it is Event.Shot && it.target == 0L }.map { (it as Event.Shot).who }
-        val seen = shooters.any { it in world.visible }
     }
 
     /** One lost night, with what the test itself saw of it. */
@@ -143,16 +148,18 @@ class LossEnemyTest {
         var there = false
         var openTicks = 0
         val ticks = mutableListOf<Tick>()
-        while (attempt.world.tick < 4500) {
+        while (attempt.world.tick < if (mistake == Mistake.HIDES) 9000 else 4500) {
             val world = attempt.world
             val attacked = Night.of(world).step?.id.let { it != "chowki7_reach" && it != "chowki7_plant" }
             val ready = attacked || !fromTheAttack
-            if (ready && world.events.any { it is Event.Shot && it.target == world.soldier.id }) shotAt = true
+            if (mistake == Mistake.HIDES && attacked || ready && world.events.any { it is Event.Shot && it.target == world.soldier.id }) shotAt = true
             if (world.tick % 60 == 0L) astray = random.nextDouble(2 * PI).let { Input(mx = sin(it), my = -cos(it), holdFire = true) }
             val input = when {
                 !ready -> player.work(world)
                 !shotAt && !there -> player.walk(world, detour).also { there = it == Input() }
                 !shotAt -> player.hunt(world)
+                // Far from the hut, so nobody defends it.
+                mistake == Mistake.HIDES -> player.walk(world, Vec2(150.0, 200.0))
                 mistake == Mistake.FREEZES -> Input(holdFire = true)
                 mistake == Mistake.RELOADS -> Input(reload = world.tick % 20 == 0L, holdFire = world.tick % 100 > 10)
                 mistake == Mistake.DUCKS -> duck(world)
@@ -185,7 +192,7 @@ class LossEnemyTest {
 
     private fun gap(shape: Shape, at: Vec2) = distance(nearest(shape, at), at) - if (shape is Shape.Circle) shape.r else 0.0
 
-    /** The reason as the rules of N044.06 to .11 give it, from the event and what the test saw. */
+    /** The reason as the rules of N044.06 to .11 and .28 give it, from the event and what the test saw. */
     private fun Lost.reason(kill: Event.Kill): Reason? {
         if (kill.cause == Cause.BLAST) return Reason.BLAST
         if (kill.cause != Cause.BULLET) return null
@@ -201,12 +208,10 @@ class LossEnemyTest {
         val open = standing.all { gap(it.shape, kill.at) > 4.0 }
         val ducked = soldier.guard == Guard.DUCKED && standing.any { it.id == soldier.shelter?.cover && gap(it.shape, kill.at) <= COVER_REACH }
         return when {
-            stopped -> null
-            ducked && !insideArc(world, soldier, kill.from) -> Reason.EXPOSED_SIDE
-            open && soldier.action is Action.Reload -> Reason.RELOADING_IN_THE_OPEN
-            open && openTicks > 3 * TICKS_PER_SECOND -> Reason.OPEN_GROUND
+            !stopped && ducked && !insideArc(world, soldier, kill.from) -> Reason.EXPOSED_SIDE
+            !stopped && open && soldier.action is Action.Reload -> Reason.RELOADING_IN_THE_OPEN
+            !stopped && open && openTicks > 3 * TICKS_PER_SECOND -> Reason.OPEN_GROUND
             tooClose(kill) -> Reason.WENT_TOO_CLOSE
-            stood(kill) -> Reason.STOOD_UNDER_FIRE
             else -> null
         }
     }
@@ -219,12 +224,11 @@ class LossEnemyTest {
         return kill.who in world.visible && distance(kill.from, kill.at) <= 5 && before.armed.all { distance(it.second, before.at) > 10 } && his > theirs
     }
 
-    private fun Lost.stood(kill: Event.Kill): Boolean {
-        val last = ticks.takeLast(91)
-        // Backwards from the end, for as long as no three seconds go by without a round.
-        val rounds = ticks.indices.filter { ticks[it].shooters.isNotEmpty() }.reversed()
-        val first = rounds.zipWithNext().takeWhile { (late, early) -> late - early <= 90 }.lastOrNull()?.second ?: return false
-        return ticks.lastIndex - first >= 90 && last.any { it.seen } && last.all { it.open && distance(it.at, kill.at) <= 1 }
+    /** The night itself is recorded too. Played again it ends in the same loss. */
+    private fun assertPlaysAgain(lost: Lost) {
+        val again = chowki7().replay(lost.log, enemies)
+        assertEquals(lost.world.loss, again.loss, lost.name)
+        assertEquals(lost.world.fingerprint(), again.fingerprint(), lost.name)
     }
 
     /** What a player who gets no advice had around him. */
@@ -241,7 +245,8 @@ class LossEnemyTest {
     @Test
     fun `Loss enemy · in a sample of real defeats every cause is a recorded event and every bearing fits the last view`() {
         val sample = Mistake.entries.flatMap { mistake ->
-            listOf(false, true).flatMap { late ->
+            // A man who hides does it when the attack begins, and the hut takes a while to burn.
+            (if (mistake == Mistake.HIDES) listOf(true) else listOf(false, true)).flatMap { late ->
                 listOf(Difficulty.JAWAN, Difficulty.COMMANDO, Difficulty.SHERDIL).flatMap { level ->
                     (1L..6L).mapNotNull { lose(mistake, late, level, seed = it) }
                 }
@@ -249,9 +254,19 @@ class LossEnemyTest {
         }
         for (lost in sample) {
             val world = lost.world
+            assertEquals(world.keyedEvents().first().key.tick, world.loss?.tick, lost.name)
+            val post = world.loss?.primary as? LossCause.PostFell
+            if (post != null) {
+                // The hut burned on this tick, with an armed man close to it and the soldier alive.
+                assertEquals(listOf(post.post), world.events.filterIsInstance<PostLost>().map { it.post }, lost.name)
+                assertEquals(0.0, Night.of(world).hutHealth, lost.name)
+                val walls = Night.of(world).defend.hut.walls
+                assertTrue(world.soldier.hp > 0 && world.foes.any { it.hp > 0 && !it.surrendered && gap(walls, it.pos) <= 4.0 }, lost.name)
+                assertPlaysAgain(lost)
+                continue
+            }
             val kill = world.events.filterIsInstance<Event.Kill>().single { it.target == world.soldier.id }
             val fall = assertNotNull(world.loss?.causes?.single() as? LossCause.SoldierFell, lost.name)
-            assertEquals(world.keyedEvents().first().key.tick, world.loss?.tick, lost.name)
 
             // Somebody who is really there fired this round on this tick, and it hit.
             val killer = assertNotNull(world.foes.find { it.id == kill.who }, lost.name)
@@ -278,16 +293,14 @@ class LossEnemyTest {
                 }
             }
 
-            // The night itself is recorded too. Played again it ends in the same loss.
-            val again = chowki7().replay(lost.log, enemies)
-            assertEquals(world.loss, again.loss, lost.name)
-            assertEquals(world.fingerprint(), again.fingerprint(), lost.name)
+            assertPlaysAgain(lost)
         }
         // The evidence quotes these two lines.
-        val reasons = sample.groupingBy { it.fall.reason }.eachCount()
-        println("SAMPLE ${sample.size} defeats: $reasons")
-        println("WITHOUT ADVICE ${sample.filter { it.fall.reason == null }.groupingBy { it.unadvised() }.eachCount()}")
-        assertTrue(sample.size >= 60 && reasons.size >= 3, "$reasons")
+        val (posts, falls) = sample.partition { it.world.loss?.primary is LossCause.PostFell }
+        val reasons = falls.groupingBy { it.fall.reason }.eachCount()
+        println("SAMPLE ${sample.size} defeats: the hut ${posts.size}, $reasons")
+        println("WITHOUT ADVICE ${falls.filter { it.fall.reason == null }.groupingBy { it.unadvised() }.eachCount()}")
+        assertTrue(sample.size >= 60 && posts.isNotEmpty() && reasons.size >= 3, "${posts.size} $reasons")
     }
 }
 

@@ -64,7 +64,7 @@ data class FatalHit(
 }
 
 /** What he could do differently. When several apply, the first one here is given. */
-enum class Reason { BLAST, EXPOSED_SIDE, RELOADING_IN_THE_OPEN, OPEN_GROUND, WENT_TOO_CLOSE, STOOD_UNDER_FIRE }
+enum class Reason { BLAST, EXPOSED_SIDE, RELOADING_IN_THE_OPEN, OPEN_GROUND, WENT_TOO_CLOSE }
 
 /** Everything that lost the run on its last tick, the most important first. It never changes. */
 data class Loss(val tick: Long, val causes: List<LossCause>) {
@@ -93,7 +93,8 @@ fun Rules.withLossRecord(post: (World) -> Post?): Rules = this
     .with(Stage.SENSES) { it.watch.look(it) }
     .with(Stage.END) { world ->
         val causes = if (world.status == Status.LOST) causesOf(world, post(world)) else emptyList()
-        world.watch.remember(world)
+        val armed = world.foes.filter { it.hostile }.associate { it.id to it.pos }
+        world.watch.recent = world.watch.recent.takeLast(RECENT_TICKS - 1) + Moment(world.soldier.pos, armed)
         if (causes.isNotEmpty()) world.watch.loss = Loss(world.tick, causes)
         for (cause in causes) if (cause is LossCause.PostFell) world.events += PostLost(cause.post)
     }
@@ -103,19 +104,16 @@ private const val PART = "n044"
 /** He may cross open ground for this long before it becomes the reason, from S021.16. */
 private const val OPEN_TICKS = 3 * TICKS_PER_SECOND
 
-/** How far back the last two reasons look. */
+/** How far back the question whether he went too close looks. */
 private const val RECENT_TICKS = 3 * TICKS_PER_SECOND
 
 private val World.watch get() = parts.getOrPut(PART) { LossWatch() } as LossWatch
 
-/** The end of one tick. Men who gave up are left out, and so is every shot at somebody else. */
-private class Moment(val at: Vec2, val usedCover: Boolean, val armed: Map<Long, Vec2>, val shotAt: Boolean, val bySomeoneSeen: Boolean) {
+/** Where he and every armed man stood at the end of one tick. */
+private class Moment(val at: Vec2, val armed: Map<Long, Vec2>) {
     fun digest(into: Digest) = with(into) {
         add(at)
-        add(usedCover)
         addAll(armed.entries) { (id, pos) -> add(id); add(pos) }
-        add(shotAt)
-        add(bySomeoneSeen)
     }
 }
 
@@ -128,9 +126,6 @@ private class LossWatch : Part {
 
     /** The ends of the ticks before this one, the oldest first. */
     var recent = emptyList<Moment>()
-
-    /** The tick of the first round in this stretch of fire at him. It ends when none has come for three seconds. */
-    var underFireSince: Long? = null
 
     // These three are taken again on every tick before anyone fires, because cover can break and men can fall or leave
     // later in it. Copies and fingerprints leave out everything that lasts one tick.
@@ -149,31 +144,15 @@ private class LossWatch : Part {
         openTicks = if (isOpen(world.soldier.pos, cover)) openTicks + 1 else 0
     }
 
-    fun now(world: World): Moment {
-        val soldier = world.soldier
-        val shooters = world.events.filterIsInstance<Event.Shot>().filter { it.target == soldier.id }.map { it.who }
-        return Moment(
-            soldier.pos, soldier.guard != Guard.OPEN, world.foes.filter { it.hostile }.associate { it.id to it.pos },
-            shotAt = shooters.isNotEmpty(), bySomeoneSeen = shooters.any { it in visible },
-        )
-    }
-
-    fun remember(world: World) {
-        recent = recent.takeLast(RECENT_TICKS - 1) + now(world)
-        underFireSince = if (recent.any { it.shotAt }) underFireSince ?: world.tick else null
-    }
-
     override fun copy() = LossWatch().also {
         it.loss = loss
         it.openTicks = openTicks
         it.recent = recent
-        it.underFireSince = underFireSince
     }
 
     override fun digest(into: Digest) = with(into) {
         add(openTicks)
         addAll(recent) { it.digest(this) }
-        addOptional(underFireSince) { add(it) }
         addOptional(loss) { it.digest(this) }
     }
 }
@@ -239,7 +218,6 @@ private fun bulletReason(world: World, kill: Event.Kill): Reason? {
         inTheOpen && man.action is Action.Reload -> Reason.RELOADING_IN_THE_OPEN
         inTheOpen && world.watch.openTicks > OPEN_TICKS -> Reason.OPEN_GROUND
         wentTooClose(world.watch, kill) -> Reason.WENT_TOO_CLOSE
-        stoodUnderFire(world, kill) -> Reason.STOOD_UNDER_FIRE
         else -> null
     }
 }
@@ -255,16 +233,4 @@ private fun wentTooClose(watch: LossWatch, kill: Event.Kill): Boolean {
         before.armed.values.none { distance(it, before.at) <= AWAY_METRES } &&
         // The less that is left of the way after the steps of one of them alone, the more he covered.
         distance(kill.at, shooter) < distance(before.at, kill.from)
-}
-
-private const val STOOD_METRES = 1.0
-
-/** Rounds came for three seconds and he neither moved away nor used cover. Fire from hidden men alone must not be told. */
-private fun stoodUnderFire(world: World, kill: Event.Kill): Boolean {
-    val since = world.watch.underFireSince ?: return false
-    val recent = world.watch.recent
-    val now = world.watch.now(world)
-    return world.tick - since >= RECENT_TICKS && (recent + now).any { it.bySomeoneSeen } &&
-        // Where his body lies now says nothing, because it can be moved later in the tick.
-        !now.usedCover && recent.none { it.usedCover || distance(it.at, kill.at) > STOOD_METRES }
 }
