@@ -144,7 +144,7 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
     if (path.stoppedAt != null) {
         val at = between(from, to, path.stoppedAt)
         world.events += Event.Miss(shooter.id, weapon, target.id, at)
-        world.events += Event.Impact(at, path.crossed.last().kind.material)
+        world.events += Event.Impact(at, path.stoppedBy?.kind?.material)
         return
     }
     val head = world.rng.next() < headChance(shooter, weapon)
