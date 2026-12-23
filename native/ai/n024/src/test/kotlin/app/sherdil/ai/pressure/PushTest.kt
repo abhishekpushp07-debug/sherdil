@@ -197,8 +197,8 @@ class PushTest {
         world.foes.removeAll { grenadesLeft(world, it) == 0 }
         var most = 0
         repeat(500) {
-            // At first a building stands between them and the soldier, so they cannot throw.
-            if (it == 62) world.piece(CoverKind.BRICK_WALL, 40.0, 30.0, 60.0, 30.4)
+            // At first a building stands between them and the soldier, so they cannot throw. It is too far off to be cover for them.
+            if (it == 62) world.piece(CoverKind.BRICK_WALL, 40.0, 33.0, 60.0, 33.4)
             val pushed = world.pushers().size
             rules.step(world, Input(aad = it >= 60, holdFire = true))
             most = maxOf(most, pushed)
