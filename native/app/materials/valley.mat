@@ -525,7 +525,27 @@ fragment {
                     col *= (.62 + .34*course + .15*key) * (.78 + .27*bulge + .64*soil + .67*weave.r + .71*ripple);
                     highp float bed = pos.y - 4.999 + .082*bulge + .215*soil + .078*weave.g + .16*ripple;
                     float frost = smoothstep(.024,.084,bed);
-                    col = mix(col,vec3(.82,.88,.94) + .41*ripple + .26*weave.r, frost*(.77 + .17*bulge));
+                    vec2 span = fwidth(wall) * vec2(91.,126.);
+                    if (dist < 7.2) {
+                        // Slubby jute yarn catches the light at shoulder distance.
+                        // Filter the interlace before it aliases into the distant finish.
+                        float close = 1. - smoothstep(3.2,7.2,dist);
+                        highp vec2 thread = wall * vec2(91.,126.) + .27*weave;
+                        vec2 phase = abs(fract(thread) - .5);
+                        vec2 strand = 1. - smoothstep(vec2(.10),vec2(.34) + .24*span, phase);
+                        float checker = mod(floor(thread.x) + floor(thread.y),2.);
+                        float yarn = mix(strand.x * (.79 + .21*strand.y), strand.y * (.79 + .21*strand.x),checker);
+                        float textile = (yarn - .56) * (1. - smoothstep(.44,1.14,max(span.x,span.y)));
+                        float broken = smoothstep(-.18,.14,weave.r + .44*weave.g + .37*ripple);
+                        vec3 hemp = col * vec3(1.09,1.024,.905) * (.85 + .26*broken + .24*textile);
+                        hemp += vec3(.115,.088,.053) * (textile + .24*bulge) * (.44 + .56*key);
+                        col = mix(col, hemp, close);
+                        // Wet fibres show where the drift thins at the lip; the
+                        // crown remains snow and shares the original sack folds.
+                        frost = mix(frost, smoothstep(.010,.084,bed + .015*soil - .019*ripple),close);
+                    }
+                    vec3 snowCloth = vec3(.82,.88,.94) + .41*ripple + .26*weave.r;
+                    col = mix(col,snowCloth,frost*(.77 + .17*bulge));
                 } else if (finish < .65) {
                     float weather = variation(pos.xz * vec2(2.2,.24));
                     float patina = variation(pos.xz * .31);
