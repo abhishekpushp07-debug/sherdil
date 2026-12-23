@@ -129,7 +129,7 @@ private fun suspect(world: World, foe: Foe, mind: Mind, state: State.Suspicious,
         mind.enter(suspicion(sense, spot))
         return null
     }
-    if (!mind.there && distance(foe.pos, state.spot) <= max(LOOK_METRES, state.blur)) mind.lookRound(towards(foe, state.spot))
+    if (!mind.there && distance(foe.pos, state.spot) <= max(LOOK_METRES, state.blur)) mind.lookRound(foe.heading, towards(foe, state.spot))
     if (!mind.there || mind.waits { world.ticks(LOOK_LEAST, LOOK_MOST) }) return null
     return Changed(foe.id, state, State.Routine, Why.NOTHING_THERE)
 }
