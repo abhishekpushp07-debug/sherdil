@@ -8,6 +8,7 @@ import app.sherdil.rules.tools.expect
 import app.sherdil.rules.tools.killTimeProblems
 import app.sherdil.rules.tools.killTimes
 import app.sherdil.rules.tools.measure
+import app.sherdil.rules.tools.tableProblems
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -66,5 +67,14 @@ class KillTimeTest {
         val quick = said.copy(seconds = 0.1)
         fun off(by: Double) = KillTimeRow("dmr", 90.0, vest = 0, quick.copy(seconds = 0.1 + by), quick).problems.size
         assertEquals(0 to 1, off(0.033) to off(0.034))
+    }
+
+    @Test
+    fun `Range2 · a gun missing from the table or from the rules is named`() {
+        assertEquals(9, tables.guns.size)
+        assertEquals(emptyList(), tableProblems(tables.guns))
+        assertEquals(listOf("ak is missing from the table"), tableProblems(tables.guns.filter { it.id != "ak" }))
+        val stray = gun("ak").copy(id = "musket")
+        assertEquals(listOf("musket is missing from the rules"), tableProblems(tables.guns + stray))
     }
 }

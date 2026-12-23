@@ -155,6 +155,21 @@ class Grid private constructor(
         return cellsAround(at) { to -> beside.none { it.touches(at, to) } && inside.none { it.isCrossed(at, to) } }
     }
 
+    internal fun cellsNear(from: Vec2) = cellsAround(from).ifEmpty { cellsOut(from) }
+
+    /** His own cell if it will do, or else its neighbours. */
+    internal fun ends(at: Vec2, cells: List<Int>) = cellAt(at).let { own -> if (own in cells) listOf(own) else cells }
+
+    internal fun startsAt(from: Vec2) = ends(from, cellsNear(from))
+
+    internal fun endsAt(to: Vec2) = ends(to, cellsAround(to))
+
+    /** Whether there is any way at all between two places. */
+    internal fun joins(from: Vec2, to: Vec2): Boolean {
+        val far = cellsAround(to)
+        return clear(from, to) || cellsNear(from).any { cell -> far.any { area(it) == area(cell) } }
+    }
+
     private inline fun cellsAround(at: Vec2, isFree: (Vec2) -> Boolean): List<Int> = buildList {
         val middle = cellAt(at)
         for (row in middle / columns - 1..middle / columns + 1) for (column in middle % columns - 1..middle % columns + 1) {

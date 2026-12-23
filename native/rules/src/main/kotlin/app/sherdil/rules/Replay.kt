@@ -34,8 +34,16 @@ class InputLog(
 
     fun play(scenario: Scenario, rules: Rules): World {
         require(scenario.id == this.scenario) { "This log is for ${this.scenario}, not ${scenario.id}" }
-        val world = scenario.world(seed, options)
-        require(start == null || start == world.startFingerprint()) { "This log began in another start of ${scenario.id}, with other people, items or cover" }
+        return play(scenario.world(seed, options), rules)
+    }
+
+    /** Plays on in this world, which must be just as it was before the first recorded tick. A mission that prepares its own world starts here. */
+    fun play(world: World, rules: Rules): World {
+        require(world.scenarioId == scenario && world.seed == seed && world.options == options) {
+            "This log is for $scenario with seed $seed and $options, not ${world.scenarioId} with ${world.seed} and ${world.options}"
+        }
+        require(world.tick == 0L) { "A log starts at tick 0, not ${world.tick}" }
+        require(start == null || start == world.startFingerprint()) { "This log began in another start of $scenario, with other people, items, cover or setups" }
         val pilot = script(*changes.toTypedArray())
         while (world.tick < end && world.status == Status.PLAYING) rules.step(world, pilot(world))
         return world

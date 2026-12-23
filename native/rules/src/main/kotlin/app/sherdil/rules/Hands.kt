@@ -89,6 +89,16 @@ internal fun advanceReload(world: World) {
     world.events += Event.ReloadDone(gun.weapon)
 }
 
+/** His last rounds can fall when he takes a smaller pack. Then he has nothing left to load, so even a belt past its middle ends here. */
+internal fun endEmptyReload(world: World) {
+    val soldier = world.soldier
+    val reload = soldier.action as? Action.Reload ?: return
+    val weapon = soldier.gun?.takeIf { it.serial == reload.gun }?.weapon ?: return
+    if (weapon.calibre?.let { soldier.ammo[it] } != 0) return
+    soldier.action = null
+    world.events += Event.ReloadCancelled(weapon)
+}
+
 // Changing guns
 
 /** How long it takes to draw this weapon. The lightest gun takes the shortest time and the heaviest the longest. */

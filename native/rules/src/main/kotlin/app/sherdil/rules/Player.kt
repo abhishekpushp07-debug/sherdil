@@ -25,7 +25,8 @@ object Player {
 
     const val ROLL_METRES = 3.5
     const val ROLL_SECONDS = 0.5
-    const val ROLL_PAUSE_SECONDS = 0.7
+    /** The share of bullets that miss him while he rolls. */
+    const val ROLL_DODGE = 0.7
 
     const val SWAP_FASTEST_SECONDS = 0.4
     const val SWAP_SLOWEST_SECONDS = 0.9

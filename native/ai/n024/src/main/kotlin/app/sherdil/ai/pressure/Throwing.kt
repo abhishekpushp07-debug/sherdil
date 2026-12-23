@@ -1,10 +1,11 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Acted
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
-import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.minds.cancelTell
 import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Event
@@ -55,11 +56,14 @@ fun grenadesLeft(world: World, foe: Foe): Int {
  * something, gave up or is far away.
  */
 internal fun quarry(world: World, foe: Foe): Vec2? {
-    val sense = Senses.of(world)[foe]
-    if (!foe.hostile || sense.far) return null
     val state = Minds.of(world)[foe].state
-    return if (state is State.Combat || state is State.Lost || state is State.Alert) sense.lastSeen else null
+    if (!takesPart(world, foe) || state is State.Routine || state is State.Suspicious) return null
+    // A noise somewhere else can alarm a man who only glimpsed the soldier.
+    return Senses.of(world)[foe].lastSeen?.takeIf { state !is State.Alert || distance(it, state.lastKnown) <= SAME_PLACE }
 }
+
+/** A man who is dead, gave up, runs for an exit or is far away has no part in the fight. */
+private fun takesPart(world: World, foe: Foe) = foe.hostile && !Senses.of(world)[foe].far && !Minds.of(world)[foe].out
 
 /**
  * The place at which he can throw: where he remembers the soldier, when that is where he ducked. A man who saw him
@@ -88,26 +92,21 @@ internal fun flushOut(world: World) {
     }
 }
 
-/**
- * A man whose arm is back stands still. So does one who lost sight of the soldier but could throw, because walking up
- * would bring him into his own blast.
- */
-internal fun standBack(world: World) {
-    val pressure = Pressure.of(world)
-    for (foe in world.foes) {
-        val waits = pressure.spell?.let { grenadesLeft(world, foe) > 0 && throwTarget(world, foe, it) != null } == true &&
-            Minds.of(world)[foe].state !is State.Combat
-        if (waits || pressure.windUp?.by == foe.id) mindOf(world, foe).taken = true
-    }
+/** A man whose arm is back stands still and does not fire. */
+internal fun standStill(world: World) {
+    val foe = Pressure.of(world).windUp?.let { world.foe(it.by) } ?: return
+    fighterOf(world, foe).busy = true
 }
 
 /** The grenade leaves his hand when the warning is over. A man who gives up, or is left far behind, keeps it. */
 internal fun letGo(world: World) {
     val pressure = Pressure.of(world)
     val windUp = pressure.windUp ?: return
-    val foe = world.foe(windUp.by)?.takeIf { it.hostile && !Senses.of(world)[it].far }
-    if (foe == null) pressure.windUp = null
-    else if (Acted(foe.id, Act.THROW) in world.events) {
+    val foe = world.foe(windUp.by)
+    if (foe == null || !takesPart(world, foe)) {
+        pressure.windUp = null
+        foe?.let { cancelTell(world, it) }
+    } else if (Acted(foe.id, Act.THROW) in world.events) {
         throwGrenade(world, foe.id, foe.pos, windUp.target)
         spend(pressure, foe.id)
     }
@@ -118,6 +117,7 @@ internal fun fumble(world: World) {
     val pressure = Pressure.of(world)
     val foe = pressure.windUp?.let { world.foe(it.by) } ?: return
     if (world.events.none { it is Event.Hit && it.target == foe.id }) return
+    cancelTell(world, foe)
     dropGrenade(world, foe.id, foe.pos)
     spend(pressure, foe.id)
 }

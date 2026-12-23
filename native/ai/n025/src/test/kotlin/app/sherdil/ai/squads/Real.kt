@@ -20,6 +20,8 @@ import app.sherdil.rules.applyHit
 
 val real = Rules.BASE.withSquads()
 
+fun Scenario.with(plan: SquadPlan) = copy(setups = listOf(plan))
+
 /** A high wall hides the soldier from everyone east of x = 60. The men face north. */
 fun walled(id: String, vararg men: ScenarioFoe) = Scenario(
     id, Size(200.0, 200.0), soldier = Vec2(50.0, 40.0),

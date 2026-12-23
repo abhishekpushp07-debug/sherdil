@@ -5,6 +5,7 @@ import app.sherdil.rules.Cover
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.between
 import app.sherdil.rules.distance
 import java.util.PriorityQueue
 
@@ -16,6 +17,17 @@ fun metresTo(shape: Shape, at: Vec2) = when (shape) {
 }
 
 fun List<Vec2>.metres() = zipWithNext { a, b -> distance(a, b) }.sum()
+
+/** The place so many metres along the way, or its end. */
+fun List<Vec2>.along(metres: Double): Vec2 {
+    var left = metres
+    for ((from, to) in zipWithNext()) {
+        val length = distance(from, to)
+        if (left < length) return between(from, to, left / length)
+        left -= length
+    }
+    return last()
+}
 
 /** The shortest walks for a body of real width on a fine grid. It shares nothing with the game's own path finding. */
 class Walks(size: Size, cover: List<Cover>) {
