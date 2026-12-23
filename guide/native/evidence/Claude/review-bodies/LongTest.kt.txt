@@ -1,0 +1,274 @@
+package app.sherdil.watch
+
+import app.sherdil.actors.cues.Cues
+import app.sherdil.actors.foe.*
+import app.sherdil.actors.hold.*
+import app.sherdil.actors.rig.*
+import app.sherdil.actors.walk.*
+import app.sherdil.ai.n027.withDirector
+import app.sherdil.ai.squads.*
+import app.sherdil.rules.*
+import java.io.File
+import java.util.*
+import kotlin.math.*
+import kotlin.test.*
+
+/** Even slopes in both directions with a ridge, or flat ground. */
+class Hills(private val steep: Double) : Terrain {
+    override fun height(at: Vec2) = steep * (6 * sin(at.x / 8) + 6 * cos(at.y / 9))
+    override fun surface(at: Vec2) = app.sherdil.rules.Surface.SNOW
+}
+
+fun field(seed: Long): World {
+    val r = Random(seed)
+    val hold = Vec2(60.0, 60.0)
+    fun free(at: Vec2, cover: List<ScenarioCover>) = distance(at, hold) > 14 && cover.none { c -> (c.shape as? Shape.Box)?.let { at.x in it.x - 1..it.x + it.w + 1 && at.y in it.y - 1..it.y + it.h + 1 } ?: (c.shape as Shape.Circle).let { distance(at, Vec2(it.x, it.y)) < it.r + 1 } }
+    val kinds = listOf(CoverKind.SANDBAG_WALL, CoverKind.STONE_WALL_HIGH, CoverKind.CRATE, CoverKind.HUT_WALL, CoverKind.STONE_WALL_LOW, CoverKind.TREE, CoverKind.FENCE)
+    val cover = ArrayList<ScenarioCover>()
+    repeat(34) {
+        val at = Vec2(8 + r.nextDouble() * 100, 8 + r.nextDouble() * 100)
+        val kind = kinds[r.nextInt(kinds.size)]
+        val shape = if (kind == CoverKind.TREE) Shape.Circle(at.x, at.y, 0.3) else if (r.nextBoolean()) Shape.Box(at.x, at.y, 2 + r.nextDouble() * 5, 0.5) else Shape.Box(at.x, at.y, 0.5, 2 + r.nextDouble() * 5)
+        val box = shape as? Shape.Box
+        if (box == null || !(hold.x in box.x - 1..box.x + box.w + 1 && hold.y in box.y - 1..box.y + box.h + 1)) cover += ScenarioCover(kind, shape)
+    }
+    val foes = ArrayList<ScenarioFoe>()
+    var id = 1L
+    while (foes.size < 15) {
+        val at = Vec2(5 + r.nextDouble() * 110, 5 + r.nextDouble() * 110)
+        if (!free(at, cover)) continue
+        val beat = Vec2((at.x + r.nextDouble() * 20 - 10).coerceIn(3.0, 117.0), (at.y + r.nextDouble() * 20 - 10).coerceIn(3.0, 117.0))
+        foes += ScenarioFoe(id, FoeKind.entries[((id + seed) % FoeKind.entries.size).toInt()], at, if (r.nextInt(3) == 0) Routine.Patrol(listOf(at, beat)) else Routine.Stand)
+        id++
+    }
+    val doors = listOf(EntryPoint(1, Vec2(2.0, 2.0), EntryKind.EDGE), EntryPoint(2, Vec2(118.0, 118.0), EntryKind.EDGE), EntryPoint(3, Vec2(118.0, 2.0), EntryKind.EDGE))
+    val squads = foes.map { it.id }.chunked(5).mapIndexed { i, men -> PlannedSquad(i + 1L, men) }
+    val help = Reinforcements(List(40) { List(4) { FoeKind.entries[r.nextInt(FoeKind.entries.size)] } }, cap = 40, optional = false)
+    val world = Scenario("field", Size(120.0, 120.0), hold, cover = cover, foes = foes, setups = listOf(SquadPlan(squads, doors, help))).world(seed)
+    val steep = listOf(0.0, 0.2, 0.3)[(seed % 3).toInt()]
+    if (steep > 0) World::class.java.getDeclaredField("terrain").also { it.isAccessible = true }.set(world, Hills(steep))
+    return world
+}
+
+/** Fingers that go down and up at random, long and short. */
+class Fingers(seed: Long) {
+    private val r = Random(seed * 31 + 7)
+    private var until = 0L
+    private var held = Input()
+    fun next(world: World): Input {
+        if (world.tick >= until) {
+            until = world.tick + 1 + (if (r.nextInt(4) == 0) r.nextInt(6) else r.nextInt(70))
+            val way = r.nextDouble() * 2 * PI
+            val push = listOf(0.0, 0.0, 0.3, 0.6, 1.0, 1.0)[r.nextInt(6)]
+            held = Input(
+                mx = sin(way) * push, my = cos(way) * push, sprint = r.nextInt(5) == 0, holdFire = r.nextInt(6) == 0,
+                aad = r.nextInt(4) == 0, blind = r.nextInt(12) == 0,
+            )
+        }
+        return held.copy(
+            stance = if (r.nextInt(90) == 0) Stance.entries[if (PRONE) r.nextInt(3) else r.nextInt(2)] else null,
+            reload = r.nextInt(70) == 0, roll = ROLL && r.nextInt(120) == 0, climb = CLIMB && r.nextInt(60) == 0,
+            swap = if (r.nextInt(150) == 0) Slot.entries[r.nextInt(3)] else null, tie = world.tick % 200 < 60,
+        )
+    }
+    companion object { val ROLL = System.getenv("ROLL") != "0"
+        val CLIMB = System.getenv("CLIMB") == "1"
+        val PRONE = System.getenv("PRONE") != "0" }
+}
+
+class Seen(val limit: Double) { var count = 0L; var frames = 0L; var worst = 0.0; var where = ""; val seeds = TreeSet<Long>()
+    fun add(value: Double, where: () -> String, seed: Long) { count++; seeds += seed; if (value > worst) { worst = value; this.where = where() } } }
+
+class Judge(val seed: Long) {
+    val finds = TreeMap<String, Seen>()
+    fun note(what: String, value: Double, limit: Double, where: () -> String) {
+        if (value.isNaN() || value > limit) finds.getOrPut((if (seed % 3 == 0L) "FLAT " else "HILL ") + what) { Seen(limit) }.add(if (value.isNaN()) 1e9 else value, where, seed)
+    }
+    private val last = HashMap<Long, Array<Vec3>>()
+    private val lastPoint = HashMap<Long, Double>()
+    private fun turn(a: Double, b: Double) = Math.IEEEremainder(b - a, 2 * PI)
+    private val lastRoot = HashMap<Long, Vec3>()
+    private val lastEnd = HashMap<Long, Pair<Long, Array<Vec3>>>()
+
+    fun joints(man: Solved) = Array(Bone.entries.size) { man[Bone.entries[it]].at }
+
+    fun look(world: World, id: Long, who: String, context: String, pose: Pose, placement: Placement, fraction: Double, gun: Carried?, first: Boolean, dt: Double) {
+        val where = { "seed $seed tick ${world.tick} f$fraction man $id $context" }
+        val man = solve(pose, placement)
+        val at = joints(man)
+        if (at.any { !it.length.isFinite() } || Bone.entries.any { !pose[it].let { q -> q.x + q.y + q.z + q.w }.isFinite() }) { note("$who NaN", 1.0, 0.0, where); return }
+        val held = pose.copy().apply { clamp() }
+        for (bone in Bone.entries) {
+            val past = pose[bone].degreesTo(held[bone])
+            if (past > 1.0) note("$who limit ${bone.name.removeSuffix("_R").removeSuffix("_L")} $context", past, 1.0, where)
+        }
+        for (socket in listOf(Socket.HEEL_R, Socket.HEEL_L, Socket.TOE_R, Socket.TOE_L)) man[socket].at.let {
+            note("$who sunk ${socket.name.take(4)} $context", (world.terrain.height(Vec2(it.x, it.z)) + raised(world, id) - it.y) * 1000, 25.0, where)
+        }
+        for (bone in listOf(Bone.PELVIS, Bone.HEAD, Bone.SHIN_R, Bone.SHIN_L, Bone.HAND_R, Bone.HAND_L)) at[bone.ordinal].let {
+            note("$who sunk ${bone.name} $context", (world.terrain.height(Vec2(it.x, it.z)) + raised(world, id) - it.y) * 1000, 10.0, where)
+        }
+        if (gun != null && !context.startsWith("DEAD") && gun.weapon != Weapon.KHUKRI) {
+            val sockets = SOCKETS.getValue(gun.weapon)
+            note("$who right hand off ${gun.weapon} $context", (man[Socket.PALM_R].at - gun.frame * sockets.grip.at).length * 1000, 10.0, where)
+            note("$who left hand off ${gun.weapon} $context", (man[Socket.PALM_L].at - gun.frame * sockets.support!!.at).length * 1000, 10.0, where)
+        }
+        val before = last[id]
+        val root = placement.feet
+        val body = if (id == 0L) world.soldier else world.foe(id)!!
+        val hip = at[Bone.PELVIS.ordinal]
+        if (!context.startsWith("DEAD")) note("$who away $context", distance(Vec2(hip.x, hip.z), body.pos), 0.6, where)
+        val points = (man[Bone.PELVIS].turn * Vec3.RIGHT).let { headingOf(Vec2(it.x, it.z)) }
+        if (!first && dt > 0) lastPoint[id]?.let { note("$who flips $context", abs(Math.toDegrees(turn(it, points))), 30.0, where) }
+        lastPoint[id] = points
+        if (before != null && !first && dt > 0) {
+            val by = root - lastRoot.getValue(id)
+            for (bone in Bone.entries) if (bone.digit == null) {
+                val metres = (at[bone.ordinal] - before[bone.ordinal] - by).length
+                note("$who fast ${group(bone)} $context", metres / dt, if (group(bone) == "LEG") 14.0 else 9.0, where)
+            }
+        }
+        last[id] = at
+        lastRoot[id] = root
+        if (fraction == 0.0) lastEnd[id]?.let { (tick, was) -> if (tick == world.tick - 1 && !first) note("$who seam $context", Bone.entries.maxOf { (at[it.ordinal] - was[it.ordinal]).length } * 1000, 1.0, where) }
+        if (fraction == 1.0) lastEnd[id] = world.tick to at
+    }
+    private fun group(bone: Bone) = when {
+        bone.name.startsWith("THIGH") || bone.name.startsWith("SHIN") || bone.name.startsWith("FOOT") || bone.name.startsWith("TOE") -> "LEG"
+        bone.name.startsWith("HAND") || bone.name.startsWith("FOREARM") || bone.name.startsWith("UPPER") || bone.name.startsWith("CLAV") -> "ARM"
+        else -> "TRUNK"
+    }
+    private fun raised(world: World, id: Long) = (if (id == world.soldier.id) world.soldier else world.foe(id))?.raised ?: 0.0
+}
+
+private val KILLS = (System.getenv("KILLS") ?: "300").toLong()
+
+/** A real killing round from the soldier's side at whoever's turn it is. */
+fun reap(world: World, seed: Long) {
+    if (KILLS == 0L || world.tick % KILLS != KILLS / 2) return
+    val alive = world.foes.filter { it.hp > 0 && !it.surrendered }
+    if (alive.isEmpty()) return
+    val foe = alive[((seed * 7 + world.tick / KILLS * 5) % alive.size).toInt()]
+    applyHit(world, Hit(foe.id, 1e4, Cause.BULLET, world.soldier.pos, world.soldier.id, Weapon.INSAS))
+}
+
+/** What the app does each frame with the finished ticks. */
+class Bodies(private val judge: Judge?) {
+    val cues = Cues()
+    val foes = HashMap<Long, FoeBody>()
+    private val fresh = HashSet<Long>()
+    private var walker = Walker(0)
+    private var recent = Recent(0)
+    private var jumped = false
+    private val stances = HashMap<Long, Pair<Stance, Long>>()
+    private fun changed(world: World, foe: Foe): Long {
+        val was = stances[foe.id]
+        if (was == null) stances[foe.id] = foe.stance to -100L else if (was.first != foe.stance) stances[foe.id] = foe.stance to world.tick
+        return world.tick - stances.getValue(foe.id).second
+    }
+    private val deaths = HashMap<Long, Long>()
+    private fun deathOf(world: World, id: Long) = world.tick - deaths.getOrPut(id) { world.tick }
+    private var was = Vec2(0.0, 0.0)
+    fun observe(world: World) {
+        jumped = world.tick > 1 && distance(was, world.soldier.pos) > 0.35
+        was = world.soldier.pos
+        cues.observe(world)
+        for (foe in world.foes) {
+            if (foe.id !in foes) { foes[foe.id] = FoeBody(foe.id); fresh += foe.id } else fresh -= foe.id
+            foes.getValue(foe.id).observe(world, cues[foe.id])
+        }
+        foes.keys.retainAll(world.foes.map { it.id }.toSet())
+        walker.observe(world)
+        recent.observe(world)
+    }
+    fun look(world: World, fraction: Double, dt: Double, digest: Digest?) {
+        fun eat(pose: Pose, placement: Placement) = digest?.run {
+            for (bone in Bone.entries) { add(pose[bone].x); add(pose[bone].y); add(pose[bone].z); add(pose[bone].w) }
+            add(pose.pelvis.x); add(pose.pelvis.y); add(pose.pelvis.z); add(placement.feet.x); add(placement.feet.y); add(placement.feet.z); add(placement.heading)
+        }
+        for (foe in world.foes) {
+            val moment = foes.getValue(foe.id).sample(fraction)!!
+            eat(moment.pose, moment.placement)
+            val deed = cues[foe.id]?.deed
+            if (foe.hp > 0) deaths.remove(foe.id)
+            val context = if (foe.hp <= 0) "DEAD ${if (deathOf(world, foe.id) < 90) "falls" else "lies"}" else if (foe.surrendered) "GAVEUP" else "${foe.stance}"
+            judge?.look(world, foe.id, "FOE", if (foe.hp <= 0) context else "$context${if (changed(world, foe) < 25) " changing" else ""}", moment.pose, moment.placement, fraction, moment.gun, foe.id in fresh, dt)
+        }
+        val man = walker.sample(fraction)
+        val soldier = world.soldier
+        val weapon = soldier.gun?.weapon
+        val stance = "${soldier.stance}${soldier.change?.let { ">${it.to}" } ?: ""} ${soldier.guard} ${soldier.action?.let { it::class.simpleName } ?: "-"}"
+        judge?.look(world, 0, "HIM", stance, man.pose, man.placement, fraction, null, jumped, dt)
+        eat(man.pose, man.placement)
+        if (weapon != null) {
+            val aim = recent.aim(fraction)!!
+            val bearing = Math.IEEEremainder(aim.heading - Math.toDegrees(man.placement.heading) - man.pose.hips, 360.0)
+            val flat = soldier.stance == Stance.PRONE && soldier.change == null && SOCKETS.getValue(weapon).butt != null
+            val up = recent.raised(fraction)
+            val held = if (flat) prone(weapon, man.pose, aim.pitch, up, recent.dip(fraction), recent.kick(fraction))
+            else hold(weapon, man.pose, if (soldier.stance == Stance.STAND) 0.0 else 1.0, aim.pitch, bearing, up, recent.dip(fraction), recent.kick(fraction))
+            val hands = recent.hands(held.pouch, fraction)
+            val whole = if (hands == null) held else held.with(weapon, hands)
+            if (!flat && bearing !in AIM_RANGES.getValue(weapon)) judge?.note("HIM bearing beyond range $stance", abs(bearing), 0.0) { "seed ${judge.seed} tick ${world.tick} f$fraction $weapon $bearing" }
+            else judge?.note("HIM hands ${if (hands != null && hands.grasp > 0) "loading" else "holding"} $stance", whole.palmGap * 1000, 10.0) { "seed ${judge.seed} tick ${world.tick} f$fraction $weapon bearing $bearing pitch ${aim.pitch}" }
+            val clamped = whole.pose.copy().apply { clamp() }
+            for (bone in Bone.entries) whole.pose[bone].degreesTo(clamped[bone]).let { if (!(it <= 1.0)) judge?.note("HIM armed limit ${bone.name} $stance", it, 1.0) { "seed ${judge.seed} tick ${world.tick} f$fraction $weapon" } }
+            eat(whole.pose, man.placement)
+        }
+    }
+}
+
+val RULES = Rules.BASE.withDirector()
+
+fun care(world: World) {
+    val s = world.soldier
+    if (System.getenv("MORTAL") == null) s.hp = 1e6
+    for (c in Calibre.entries) if (s.ammo[c] < 30) s.ammo.add(c, 60)
+}
+
+fun arm(world: World, seed: Long) {
+    val long = Weapon.entries.filter { it.type != WeaponClass.PISTOL && it.type != WeaponClass.MELEE && it != Weapon.UBGL && it != Weapon.ROCKET }
+    world.soldier[Slot.LONG0] = Gun(900_001, long[(seed % long.size).toInt()])
+    world.soldier[Slot.LONG1] = Gun(900_002, long[((seed * 3 + 1) % long.size).toInt()])
+    World::class.java.getDeclaredField("nextId").also { it.isAccessible = true }.setLong(world, 900_010)
+}
+
+class LongTest {
+    private val seeds = (System.getenv("SEEDS") ?: "1-3").split("-").let { it[0].toLong()..it.last().toLong() }
+    private val minutes = (System.getenv("MINUTES") ?: "2").toDouble()
+
+    @Test
+    fun `Long play`() {
+        val all = TreeMap<String, Seen>()
+        val out = File(System.getenv("OUT") ?: "build/long.txt")
+        out.parentFile.mkdirs()
+        val said = StringBuilder()
+        for (seed in seeds) {
+            val world = field(seed)
+            arm(world, seed)
+            val fingers = Fingers(seed)
+            val judge = Judge(seed)
+            val bodies = Bodies(judge)
+            var dead = 0; var gone = 0; var up = 0; var tied = 0
+            try {
+                while (world.tick < minutes * 60 * TICKS_PER_SECOND && world.status == Status.PLAYING) {
+                    care(world)
+                    RULES.step(world, fingers.next(world)); reap(world, seed)
+                    dead += world.events.count { it is Event.Kill }
+                    up += world.foes.count { it.surrendered }.coerceAtMost(1)
+                    tied = world.tied.size
+                    bodies.observe(world)
+                    bodies.look(world, 0.0, 0.0, null)
+                    bodies.look(world, 0.5, 1 / 60.0, null)
+                    bodies.look(world, 1.0, 1 / 60.0, null)
+                }
+            } catch (problem: Throwable) {
+                judge.note("THROWS ${problem::class.simpleName} ${problem.message?.take(90)} ${problem.stackTrace.first { "sherdil" in it.className && "watch" !in it.className }}", 1.0, 0.0) { "seed $seed tick ${world.tick}" }
+            }
+            said.appendLine("seed $seed ticks ${world.tick} ${world.status} kills $dead gaveupticks $up tied $tied foes ${world.foes.size}")
+            for ((what, it) in judge.finds) all.getOrPut(what) { Seen(it.limit) }.let { sum -> sum.count += it.count; sum.seeds += it.seeds; if (it.worst > sum.worst) { sum.worst = it.worst; sum.where = it.where } }
+        }
+        for ((what, it) in all.entries.sortedByDescending { it.value.count }) said.appendLine("%8d  worst %9.1f  seeds %-3d %s  | %s".format(it.count, it.worst, it.seeds.size, what, it.where))
+        out.writeText(said.toString())
+    }
+}
