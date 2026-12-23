@@ -9,6 +9,8 @@ import android.view.SurfaceView
 import android.widget.FrameLayout
 import app.sherdil.game.TitleView
 import app.sherdil.game.night.ChaseCamera
+import app.sherdil.game.night.FieldAudio
+import app.sherdil.game.night.FieldMix
 import app.sherdil.game.night.NightHud
 import app.sherdil.game.night.NightFrames
 import app.sherdil.rules.Status
@@ -35,6 +37,7 @@ internal class ExpeditionView(
     private val overlay = SurveyOverlay(context, walk)
     private val frames = Choreographer.getInstance()
     private val renderer: ValleyRenderer
+    private val audio: FieldAudio?
     private var resumed = false
     private var ready = false
     private var failed = false
@@ -57,6 +60,12 @@ internal class ExpeditionView(
         addView(overlay)
         isClickable = true
         renderer = ValleyRenderer(data)
+        audio = if (session == null) null else {
+            val mix = FieldMix()
+            val lens = checkNotNull(chase)
+            session.sound = { now -> mix.observe(now.world, lens.yawDegrees, now.warnings) }
+            FieldAudio(context, mix)
+        }
     }
 
     fun keepTitleUntilReady(title: TitleView) {
@@ -72,6 +81,7 @@ internal class ExpeditionView(
     }
 
     private fun halt() {
+        audio?.pause()
         patrol?.pauseLanding()
         if (queued) frames.removeFrameCallback(this)
         queued = false
@@ -90,6 +100,7 @@ internal class ExpeditionView(
     fun resume() {
         chase?.assistance?.reducedMotion = !android.animation.ValueAnimator.areAnimatorsEnabled()
         resumed = true
+        if (ready && !upright) audio?.resume()
         priming = 3
         requestFrame()
     }
@@ -123,6 +134,7 @@ internal class ExpeditionView(
         if (upright) return halt()
         pictures.reset()
         renderer.resize(width, height, chase)
+        if (resumed) audio?.resume()
         priming = 3
         requestFrame()
     }
@@ -222,6 +234,8 @@ internal class ExpeditionView(
 
     fun release() {
         pause()
+        session?.sound = null
+        audio?.close()
         surface.holder.removeCallback(this)
         renderer.destroy()
     }

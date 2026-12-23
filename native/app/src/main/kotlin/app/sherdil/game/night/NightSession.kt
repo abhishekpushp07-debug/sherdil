@@ -56,6 +56,7 @@ internal class NightSession private constructor(private val attempt: Attempt, pr
 
     /** Observe each resolved tick before the rules recycle its events. Copy any data kept past this call. */
     var afterTick: ((World) -> Unit)? = null
+    var sound: ((NightSession) -> Unit)? = null
     var muzzle: ((Long) -> Vec3?)? = null
     val bursts = NightBursts { id -> muzzle?.invoke(id) }
     var autoFire = true
@@ -310,6 +311,7 @@ internal class NightSession private constructor(private val attempt: Attempt, pr
             if (world.status != Status.PLAYING) result = attempt.result()
             afterTick?.invoke(world)
             bursts.observe(world)
+            sound?.invoke(this)
         }
         owed %= SECOND
         return steps
