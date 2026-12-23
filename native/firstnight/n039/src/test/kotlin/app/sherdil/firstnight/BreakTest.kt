@@ -202,4 +202,37 @@ class BreakTest {
         assertEquals(Floor.ROOF, Night.of(world).floor)
         assertEquals(0.0, world.soldier.velocity.length, 1e-9)
     }
+
+    @Test
+    fun `Break · two men whose way is blocked come by another group's two places together`() {
+        val defend = pair.steps[2] as Step.Defend
+        val second = listOf(11L to 99.0, 14L to 96.0).map { (id, x) -> ScenarioFoe(id, FoeKind.BANDOOKCHI, Vec2(x, 99.0)) }
+        val probes = listOf(defend.probes[0], defend.probes[1].copy(men = second), defend.probes[2])
+        val world = attacked(Mission(Yard.SCENARIO, pair.steps.map { if (it is Step.Defend) it.copy(probes = probes) else it })) {
+            for ((id, x) in listOf(90L to 50.0, 91L to 52.0)) foes += Foe(id, FoeKind.BANDOOKCHI, Vec2(x, 99.0), hp = 100.0, Routine.Stand)
+        }
+        world.play(300, quiet)
+        assertEquals(null, world.foe(10) ?: world.foe(13))
+        world.play(1, quiet)
+        assertEquals(second.map { it.pos }, listOf(world.foe(10)?.pos, world.foe(13)?.pos))
+    }
+
+    @Test
+    fun `Break · the later groups come although the hut has been hurt`() {
+        val world = attacked { it.hutLoss = 100 }
+        world.play(ticks(70) + 1, quiet)
+        assertTrue(world.foe(11) != null)
+    }
+
+    @Test
+    fun `Break · whom the light adds is listed in order with those he saw before`() {
+        val world = attacked { soldier.pos = Vec2(20.0, 45.0); it.floor = Floor.OUTSIDE }
+        world.play(1, quiet)
+        world.foes.clear()
+        world.foes += Foe(91, FoeKind.BANDOOKCHI, Vec2(20.0, 70.0), hp = 100.0, Routine.Stand)
+        world.foes += Foe(92, FoeKind.BANDOOKCHI, Vec2(22.0, 47.0), hp = 100.0, Routine.Stand)
+        val blinded = Rules.BASE.with(Stage.SENSES) { it.visible -= 91L }.withMission()
+        blinded.step(world, quiet)
+        assertEquals(listOf(91L, 92L), world.visible.toList())
+    }
 }

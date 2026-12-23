@@ -60,7 +60,6 @@ fun shownByFlare(world: World) = world.foes.filter { it.hostile && litByFlare(wo
 
 /** In the light he sees as far as his line is clear, whatever the night hides. */
 internal fun lookByFlare(world: World) {
-    if (!Night.of(world).flareBurning) return
     val soldier = world.soldier
     for (foe in world.foes) {
         if (foe.id in world.visible || !litByFlare(world, foe.pos)) continue

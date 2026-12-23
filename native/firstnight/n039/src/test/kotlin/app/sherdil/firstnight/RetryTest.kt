@@ -33,7 +33,7 @@ class RetryTest {
         repeat(40) { step(Input(mx = 1.0, holdFire = true)) }
         world.rng.next()
         world.foes[0].pos = Vec2(50.0, 57.0)
-        while (world.status == Status.PLAYING) step(Input(holdFire = true))
+        repeat(1500) { step(Input(holdFire = true)) }
         assertEquals(Status.LOST, world.status)
     }
 
