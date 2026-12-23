@@ -2,12 +2,14 @@ package app.sherdil.checkpoint
 
 import app.sherdil.save.Claim
 import app.sherdil.save.Language
+import app.sherdil.save.MOST_IZZAT
 import app.sherdil.save.Profile
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.zip.CRC32
 import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** The game is killed here. */
@@ -79,7 +81,7 @@ class ProfileChainTest {
         var retry: Long? = null
         repeat(80) {
             disk.start(if (chance.nextInt(3) == 0) chance.nextInt(45) else Int.MAX_VALUE)
-            val call: Pair<String, ProfileStore.() -> Set<Claim>> = when (chance.nextInt(8)) {
+            val call: Pair<String, ProfileStore.() -> Set<Claim>> = when (chance.nextInt(9)) {
                 0 -> (retry ?: next++.also { open += it }).let { "begin $it" to { begin(it) } }
                 1 -> Language.entries.random(chance).let { "save $it" to { save(Profile(it)) } }
                 2 -> names.random(chance).let { name ->
@@ -93,12 +95,16 @@ class ProfileChainTest {
                     }
                     "spoilt $name" to { emptySet() }
                 }
+                3 -> chance.nextLong(1, next + 1).let { "izzat $it" to { countIzzat(it) { izzat -> izzat - 1 }.pay } }
                 else -> if (retry != null || open.isEmpty()) "nothing" to { emptySet() } else Claim(open.random(chance), "abc".random(chance).toString()).let { "$it" to { claim(it) } }
             }
             val pays = try { ProfileStore(disk).(call.second)() } catch (_: IOException) { null } catch (_: Killed) { null }
             if (call.first.startsWith("begin")) retry = if (pays == null) open.last() else null
             if (disk.trouble != "") faults++
             story += "${call.first} ${disk.trouble} -> $pays"
+            disk.start(Int.MAX_VALUE)
+            val profile = ProfileStore(disk).open()
+            assertEquals(MOST_IZZAT - profile.counted.size, profile.izzat, "Seed $seed: izzat and its count do not fit\n${story.takeLast(25).joinToString("\n")}")
             for (claim in pays.orEmpty()) assertTrue(paid.add(claim), "Seed $seed paid twice: $claim\n${story.takeLast(25).joinToString("\n")}")
         }
         return paid.size to faults
