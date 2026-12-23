@@ -36,7 +36,10 @@ internal data class Foot(
     val spin: Double = 0.0,
     val roll: Double = 0.0,
     val climb: Double = 0.0,
-)
+) {
+    /** How far the ground lifts his toes above his heel, in radians. */
+    val slope get() = StrictMath.asin(((ballY - heelY) / SOLE).coerceIn(-0.9, 0.9))
+}
 
 /** A boot flat on the ground, with heel and ball each at the height of the terrain under it. */
 internal fun print(terrain: Terrain, at: Vec2, yaw: Double): Foot {

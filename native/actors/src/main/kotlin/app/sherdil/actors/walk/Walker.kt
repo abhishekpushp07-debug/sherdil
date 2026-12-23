@@ -17,6 +17,7 @@ import app.sherdil.rules.plus
 import app.sherdil.rules.times
 import app.sherdil.rules.turn
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -30,11 +31,15 @@ private const val LONGEST_MOVE = 0.35
 private const val LEAD_TICKS = 2 / (14 * DT)
 
 /** A foot lands about this far ahead, and his hips take up this share of the way down between both feet. */
-private const val STEP_AHEAD = 0.3
+internal const val STEP_AHEAD = 0.3
 private const val DIP = 0.45
 
 /** How far he leans back when he brakes, in radians for each metre that his hips run on. Two centimetres of it are only a slower walk. */
 private const val BRAKING = 4.0
+
+/** Uphill his hips take up this share for the boot behind him, and across a slope they give half the fall between both boots, which are this far apart. */
+private const val DIP_UPHILL = 0.2
+private const val APART = 0.3
 
 /** Moves one body's limbs by what the finished ticks of the world show. It only reads the world. */
 class Walker internal constructor(val id: Long, seed: Long, private val newFloor: () -> Floor) {
@@ -104,6 +109,9 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         private val head = Spring(facing, 18.0)
         private val ground = Spring(world.terrain.height(place), 14.0)
 
+        /** On a slope his hips are this much lower than on level ground, for the boot that stands lowest. */
+        private val dip = Spring(0.0, 11.0)
+
         /** The hips are this much higher than his stride asks for, because the floor left them there. */
         private val rise = Spring(0.0, 12.0)
         private val shift = Spring(0.0, 14.0)
@@ -158,9 +166,12 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
             // His hips follow the ground that he is about to reach, or they would trail behind every slope.
             val soon = course.root + course.moved * LEAD_TICKS
             val step = course.travel * STEP_AHEAD
-            // Downhill the next foot lands lower, and his hips go down for it.
-            val fall = if (still) 0.0 else max(0.0, world.terrain.height(soon - step) - world.terrain.height(soon + step))
-            ground.follow(world.terrain.height(soon) - DIP * fall)
+            // His hips go down for the lower foot: the next one downhill, the one behind him uphill, and the one on the low side.
+            val fall = if (still) 0.0 else world.terrain.height(soon - step) - world.terrain.height(soon + step)
+            val out = right(course.hips.at) * (APART / 2)
+            val tilt = abs(world.terrain.height(soon - out) - world.terrain.height(soon + out))
+            ground.follow(world.terrain.height(soon))
+            dip.follow(max(DIP * fall, -DIP_UPHILL * fall) + 0.5 * tilt)
             val beat = 2 * PI * (legs.left.cycle + 0.05)
             bob += (stride.bob * StrictMath.cos(beat) + stride.bobLate * StrictMath.sin(beat) - bob) * 0.7
             // Over the foot that has just landed, and there before the other one lifts.
@@ -199,7 +210,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
             // The shoulders stay behind when the hips run on, and go first when he sets off. They take up some of the sway too.
             val lean = Vec2(leanX.at, leanY.at) - Vec2(driftX.at, driftY.at) * 1.1 - brakes - legs.cling * 1.1 - right(course.hips.at) * (aside * 1.2) + forward(course.hips.at) * bow
             return Plan(
-                course.root, ground.at, drift, aside, ground.at + course.stride.hips + rise.at + bob - legs.sink, course.hips.at, chest.at, head.at, lean, bow,
+                course.root, ground.at, drift, aside, ground.at - dip.at + course.stride.hips + rise.at + bob - legs.sink, course.hips.at, chest.at, head.at, lean, bow,
                 habits.breath(tick) * 3.0, course.stride.arms, course.stride.elbow, legs.left.foot, legs.right.foot,
             )
         }

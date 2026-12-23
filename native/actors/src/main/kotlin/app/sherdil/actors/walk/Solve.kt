@@ -158,10 +158,12 @@ internal fun solve(plan: Plan): Moment {
         if (foot.planted) miss = max(miss, gap)
         else {
             // An ankle that bends no further lets the heel or the toes hang, so the whole boot goes up by as much.
-            fun sunk() = min(foot.heelY, foot.ballY) + foot.lift * 0.7 - listOf(heel(side), toeTip(side)).minOf { (placement.frame * (pose.frame(it.bone) * it.local.at)).y }
+            // Each end is measured from the ground under it, because on a slope one of them is lower.
+            val tipY = foot.ballY + (foot.ballY - foot.heelY) * ((TIP_AHEAD - BALL_AHEAD) / SOLE)
+            fun sunk() = listOf(heel(side) to foot.heelY, toeTip(side) to tipY).maxOf { (end, ground) -> ground + foot.lift * 0.7 - (placement.frame * (pose.frame(end.bone) * end.local.at)).y }
             var up = 0.0
             var tries = 0
-            while (gap > 1e-3 && sunk() > 5e-4 && tries++ < 6) {
+            while (gap > 1e-3 && sunk() > 5e-4 && tries++ < 6 && up < 0.10) {
                 up += sunk()
                 pose.plantFoot(side, model * sole.copy(at = sole.at + Vec3.UP * up), pole = model.turn * knee)
             }
