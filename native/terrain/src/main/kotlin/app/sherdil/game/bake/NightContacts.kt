@@ -13,9 +13,13 @@ private const val WIDTH = 768
 private const val HEIGHT = 1152
 private const val SX = WIDTH / 160.0
 private const val SZ = HEIGHT / 220.0
+private const val CAST_X = .88 / .43
+private const val CAST_Z = .20 / .43
 
 /** Ground visibility for the entire first-night map. R8, white in the open, row zero at north. */
-internal fun nightContacts(world: World, posts: Map<Long, Geometry>): ByteArray {
+internal fun nightContacts(
+    world: World, posts: Map<Long, Geometry>, grass: List<Geometry> = emptyList(), chips: Geometry? = null,
+): ByteArray {
     val map = ContactMap(listOf(
         Receiver(0.0, 118.5), Receiver(118.5, 142.5), Receiver(142.5, world.size.h),
     ))
@@ -29,6 +33,8 @@ internal fun nightContacts(world: World, posts: Map<Long, Geometry>): ByteArray 
         } else if (id !in -3L..-1L) continue
         map.cast(mesh)
     }
+    for (mesh in grass) if (mesh.size > 0) map.sedge(mesh)
+    if (chips != null && chips.size > 0) map.cast(chips)
     return map.visibility()
 }
 
@@ -42,6 +48,41 @@ private class Receiver(val north: Double, val south: Double) {
 private class ContactMap(private val planes: List<Receiver>) {
     private val hits = IntArray(WIDTH * HEIGHT)
     private val contact = FloatArray(hits.size)
+
+    // NightGrass writes two tips then two roots per card. Shade the root, never the
+    // opaque rectangle of the atlas. A short tail follows the same sun as the stone.
+    fun sedge(mesh: Geometry) {
+        val data = ByteBuffer.wrap(mesh.encode()).order(ByteOrder.LITTLE_ENDIAN)
+        require(mesh.size % 4 == 0)
+        val cast = hypot(CAST_X, CAST_Z)
+        repeat(mesh.size / 4) { card ->
+            val start = 8 + card * 80
+            fun at(offset: Int) = data.getFloat(start + offset).toDouble()
+            val x = (at(40) + at(60)) * .5
+            val z = (at(48) + at(68)) * .5
+            val height = ((at(4) + at(24)) * .5 - nightLevel(z)).coerceIn(0.0, .3)
+            val halfWidth = hypot(at(40) - x, at(48) - z)
+            // One texel is about 20 cm. Filter over at least this width, including
+            // for narrow seed heads, and keep overlapping stamps from adding up.
+            val radius = .224 + .38 * minOf(.25, halfWidth)
+            val reach = radius + minOf(.29, height * cast * .60)
+            val west = maxOf(0, ((x - radius) * SX).toInt())
+            val east = minOf(WIDTH - 1, ((x + reach) * SX).toInt())
+            val north = maxOf(0, ((z - reach) * SZ).toInt())
+            val south = minOf(HEIGHT - 1, ((z + reach) * SZ).toInt())
+            for (row in north..south) for (col in west..east) {
+                val dx = (col + .5) / SX - x
+                val dz = (row + .5) / SZ - z
+                val along = (dx * CAST_X + dz * CAST_Z) / cast
+                val u = along / if (along > 0) reach else radius
+                val v = (dz * CAST_X - dx * CAST_Z) / (cast * radius)
+                val weight = 1 - u * u - v * v
+                if (weight <= 0) continue
+                val i = row * WIDTH + col
+                contact[i] = maxOf(contact[i], ((.15 + .27 * height) * weight * weight).toFloat())
+            }
+        }
+    }
 
     fun footprint(shape: Shape) {
         val bounds = when (shape) {
@@ -92,8 +133,8 @@ private class ContactMap(private val planes: List<Receiver>) {
             for (sample in 0..3) {
                 val a = if (sample and 1 == 0) -1 else 1
                 val b = if (sample and 2 == 0) -1 else 1
-                val dx = .88 / .43 + .06 * a
-                val dz = .20 / .43 + .035 * b
+                val dx = CAST_X + .06 * a
+                val dz = CAST_Z + .035 * b
                 for (i in p.indices step 3) {
                     // Intersect the light ray with the inclined receiver, also for vertices
                     // crossing into this plane from a different part of the hillside.
