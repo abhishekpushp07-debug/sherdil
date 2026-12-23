@@ -45,17 +45,24 @@ class DiskFiles(private val folder: File) : Files {
     }
 }
 
-/** A reader finds the old bytes or all of the new ones, whenever this stops. */
-internal fun Files.replace(name: String, bytes: ByteArray) {
-    val waiting = "$name.tmp"
-    val out = create(waiting)
+/** Where the next content of a file waits until it is whole. */
+internal fun waiting(name: String) = "$name.tmp"
+
+/** Returns only when the disk has all of it. The file it will replace is untouched. */
+internal fun Files.writeWaiting(name: String, bytes: ByteArray) {
+    val out = create(waiting(name))
     try {
         out.write(bytes)
         out.sync()
     } finally {
         out.close()
     }
-    rename(waiting, name)
+}
+
+/** A reader finds the old bytes or all of the new ones, whenever this stops. */
+internal fun Files.replace(name: String, bytes: ByteArray) {
+    writeWaiting(name, bytes)
+    rename(waiting(name), name)
 }
 
 /** Moves a file out of the way under a name that no other file has. */

@@ -47,20 +47,49 @@ enum class Notice {
 /** The latest and the previous checkpoint in one folder. Only one thread may use it at a time. */
 class CheckpointStore(private val files: Files, private val records: Records) {
     fun open(): Found = try {
-        if (files.size(LATEST) == null) Found.Nothing
-        else when (val reading = records.read(files.read(LATEST))) {
-            is Reading.Opened -> Found.Game(reading.header, reading.world, Generation.LATEST)
+        when (val latest = look(LATEST)) {
+            is Reading.Opened -> Found.Game(latest.header, latest.world, Generation.LATEST)
             is Reading.TooNew -> Found.TooNew
-            else -> Found.Unusable
+            else -> when (val previous = look(PREVIOUS)) {
+                is Reading.Opened -> Found.Game(previous.header, previous.world, Generation.PREVIOUS)
+                is Reading.TooNew -> Found.TooNew
+                else -> if (latest == null && previous == null) Found.Nothing else Found.Unusable
+            }
         }
     } catch (problem: IOException) {
         Found.CouldNotRead(problem.toString())
     }
 
-    fun save(capture: Capture): Saved {
-        // The previous generation, the read-back and every failure come with N034.22 to N034.26.
-        files.replace(LATEST, records.write(capture))
-        return Saved.Done
+    /** At every moment the old save or the new one is whole on the disk, under a name that open() looks at. */
+    fun save(capture: Capture): Saved = try {
+        val latest = look(LATEST)
+        val previous = look(PREVIOUS)
+        if (latest is Reading.TooNew || previous is Reading.TooNew) Saved.BlockedByNewer
+        else {
+            files.writeWaiting(LATEST, records.write(capture))
+            val written = look(waiting(LATEST))
+            if (written !is Reading.Opened) throw IOException("The new save cannot be read again: $written")
+            if (latest != null) makeRoom(latest, previous)
+            files.rename(waiting(LATEST), LATEST)
+            Saved.Done
+        }
+    } catch (problem: Throwable) {
+        // Also what a codec throws. A save that fails must not end the game.
+        Saved.Failed(Notice.SAVE_FAILED, problem.toString())
+    }
+
+    /** Moves the latest save out of the way. A file that cannot be opened is never written over, and a whole one is never lost to it. */
+    private fun makeRoom(latest: Reading, previous: Reading?) {
+        if (latest !is Reading.Opened && previous != null) return files.setAside(LATEST)
+        if (previous != null && previous !is Reading.Opened) files.setAside(PREVIOUS)
+        files.rename(LATEST, PREVIOUS)
+    }
+
+    /** Null when there is no such file. It throws when the disk or the host does not answer, because that says nothing about the save. */
+    private fun look(name: String): Reading? {
+        val size = files.size(name) ?: return null
+        if (size > Records.MAX_BYTES) return Reading.Damaged("$name is too large to be ours")
+        return records.read(files.read(name)).also { if (it is Reading.CouldNotLook) throw IOException(it.reason) }
     }
 
     /** The player chose to begin again. The saves that were in the way are moved aside and kept. */
@@ -68,6 +97,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
 
     private companion object {
         const val LATEST = "checkpoint.save"
+        const val PREVIOUS = "checkpoint.previous"
     }
 }
 
@@ -85,7 +115,13 @@ class ProfileStore(private val files: Files) {
     /** The host calls this before the first tick of a new attempt. Without it the attempt is never paid. */
     fun begin(attempt: Long): Set<Claim> = update { it.copy(attempts = it.attempts + attempt) }
 
-    /** Records a result. Nobody can tell what an attempt that this profile does not know was paid, so it gets nothing. */
+    /**
+     * Records a result and answers with what the host must pay now. An attempt that this profile does not know gets
+     * nothing, because nobody can tell what it was paid.
+     *
+     * A result is never paid twice, and in two rare cases it is never paid. One file is lost while only the other one had
+     * the new result. Or the game ends after this answer and before the host has paid, so pay at once and save it.
+     */
     fun claim(claim: Claim): Set<Claim> {
         // With two sound files, a failure between them shows later that the result was not paid.
         if (NAMES.any { read(it) == null }) update { it }
