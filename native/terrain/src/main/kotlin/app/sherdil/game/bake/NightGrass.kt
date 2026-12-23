@@ -61,19 +61,19 @@ internal fun nightGrass(): List<Geometry> {
     return listOf(cover.mesh)
 }
 
+/** Matches the snowy footpath in valley.mat before its fork. */
+internal fun nightRoute(z: Double): Double {
+    fun blend(a: Double, b: Double): Double {
+        val t = ((z - a) / (b - a)).coerceIn(0.0, 1.0)
+        return t * t * (3.0 - 2.0 * t)
+    }
+    return 78.65 + 1.86 * blend(116.0, 130.0) +
+        1.43 * sin((z - 136.0) * .132) * blend(136.0, 146.0) - .95 * (1.0 - blend(102.0, 115.0))
+}
+
 private class WinterBank {
     val mesh = Geometry(176)
     private val obstacles = chowki7().withArmouryDoor().scenario.cover.map { it.shape }
-
-    /** Matches the snowy footpath in valley.mat, including its detour to the armoury. */
-    private fun route(z: Double): Double {
-        fun blend(a: Double, b: Double): Double {
-            val t = ((z - a) / (b - a)).coerceIn(0.0, 1.0)
-            return t * t * (3.0 - 2.0 * t)
-        }
-        return 78.65 + 1.86 * blend(116.0, 130.0) +
-            1.43 * sin((z - 136.0) * .132) * blend(136.0, 146.0) - .95 * (1.0 - blend(102.0, 115.0))
-    }
 
     fun drift(count: Int, low: Double, high: Double, width: Double) {
         val random = Random(41617L * low.toLong() + count)
@@ -81,16 +81,16 @@ private class WinterBank {
             val z = low + (high - low) * random.nextDouble()
             val side = if (i % 2 == 0) -1.0 else 1.0
             val offset = 1.73 + width * random.nextDouble() * random.nextDouble()
-            patch(route(z) + side * offset, z, .47 + random.nextDouble() * .87, 7 + random.nextInt(13))
+            patch(nightRoute(z) + side * offset, z, .47 + random.nextDouble() * .87, 7 + random.nextInt(13))
         }
     }
 
     private fun open(x: Double, z: Double): Boolean {
-        if (abs(x - route(z)) < 1.31 || hypot(x - x.coerceIn(54.0, 84.0), z - 90.55) < 1.34) return false
+        if (abs(x - nightRoute(z)) < 1.31 || hypot(x - x.coerceIn(54.0, 84.0), z - 90.55) < 1.34) return false
         if (hypot(x - x.coerceIn(59.9, 77.7), z - 101.45) < 1.34 ||
             hypot(x - 59.9, z - z.coerceIn(90.55, 101.45)) < 1.34) return false
         if (hypot(x - 80, z - 138) < 1.28 || hypot(x - 83.35, z - 143.4) < 1.16) return false
-        if (z in 123.4..125.6 && abs(x - route(z)) < 3.6) return false
+        if (z in 123.4..125.6 && abs(x - nightRoute(z)) < 3.6) return false
         if (x in 48.5..59.5 && z in 91.0..101.0 || x in 80.0..88.5 && z in 92.0..100.0) return false
         return true
     }

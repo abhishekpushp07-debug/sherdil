@@ -117,7 +117,7 @@ fun main(args: Array<String>) {
         val night = nightLandscape(world)
         val posts = nightPosts(world)
         require(posts.isNotEmpty() && 0L !in posts)
-        writeScene(File(args[1]), night.ground, listOf(night.land) + ridges + night.forest + nightGrass() + skyLine,
+        writeScene(File(args[1]), night.ground, listOf(night.land) + ridges + night.forest + nightGrass() + trailFragments(world) + skyLine,
             canopyLight(night.ground, night.forest), nightContacts(world, posts),
             posts + nightLoot(world).mapKeys { (id, _) -> 10_000L + id })
     }
