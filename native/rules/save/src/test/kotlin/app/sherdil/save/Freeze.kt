@@ -7,11 +7,11 @@ import java.io.File
  * From then on a new layout needs a step in MIGRATIONS and one more record beside the old ones.
  */
 fun main(folder: Array<String>) {
-    val today = records().save(fullWorld(SAMPLE_OPTIONS.copy(autoSidearm = false)))
+    val today = records().saveFull(fullWorld(SAMPLE_OPTIONS.copy(autoSidearm = false)))
     // Format 1 had no byte for the sidearm, which is the second of the payload.
     val at = HEADER_AT + today.intAt(HEADER_SIZE_AT) + 1
     val first = (today.copyOfRange(0, at) + today.copyOfRange(at + 1, today.size))
         .withInt(FORMAT_AT, 1).withInt(PAYLOAD_SIZE_AT, today.intAt(PAYLOAD_SIZE_AT) - 1).resealed()
     File(folder.single(), "format1.save").writeBytes(first)
-    File(folder.single(), "format2.save").writeBytes(records().save(fullWorld()))
+    File(folder.single(), "format2.save").writeBytes(records().saveFull(fullWorld()))
 }

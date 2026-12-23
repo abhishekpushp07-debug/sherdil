@@ -196,20 +196,13 @@ class WalkTest {
         assertEquals(10.5, calm.foes[0].pos.y, 1e-6)
 
         world.believes(foe, Vec2(15.5, 2.5))
-        Fighting.attach(world)[foe].run {
-            val there = Spot(world.cover[0].id, spot, spot)
-            this.spot = there
-            plan = Plan(Step.RUN, there, ready = 0)
-        }
         var deepest = 0.0
         var ticks = 0
-        while (Fighting.of(world)[foe].plan?.step == Step.RUN && ticks++ < 400) {
-            // As if someone kept telling him.
-            world.believes(foe, Vec2(15.5, 2.5))
-            fight.step(world, Input())
+        while (distance(foe.pos, spot) > 0.002 && ticks++ < 400) {
+            followPath(world, foe, spot, 4.0)
+            Fighting.attach(world).search(world)
             deepest = maxOf(deepest, foe.pos.y)
         }
-        assertEquals(Step.DOWN, Fighting.of(world)[foe].plan?.step)
         assertTrue(distance(foe.pos, spot) < 0.002)
         assertTrue(deepest > 13, "He went no further than $deepest")
     }

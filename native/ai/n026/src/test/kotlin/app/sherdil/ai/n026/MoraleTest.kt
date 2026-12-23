@@ -433,6 +433,20 @@ class MoraleTest {
     }
 
     @Test
+    fun `Morale · a squad that searches does not recover`() {
+        val men = squad(1, size = 3)
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(0.0, 40.0, 100.0, 1.0))
+        fun searches() = men.all { Minds.of(world)[world.foe(it)!!].state is State.Alert }
+        ticksUntil(600) { searches() }
+        Morale.of(world)[1]!!.morale = 50.0
+        repeat(30) {
+            tick()
+            assertEquals(true, searches())
+        }
+        assertEquals(50.0, morale(1))
+    }
+
+    @Test
     fun `Morale · help in the same tick comes too late to hide a break`() {
         val men = squad(1, size = 2)
         val shaken = NerveLost(1, NerveLevel.SHAKEN)
@@ -1004,7 +1018,8 @@ class MoraleTest {
     fun `Morale · a man with his hands up or no way out stands still`() {
         val still = Vec2(0.0, 0.0)
         world = field(Vec2(50.0, 1.0))
-        val men = squadAt(1, *listOf(Vec2(50.0, 40.0), Vec2(41.0, 30.0), Vec2(42.0, 30.0), Vec2(43.0, 30.0)).map { FoeKind.BANDOOKCHI to it }.toTypedArray())
+        // The fences stand too far from the first man to give him cover.
+        val men = squadAt(1, *listOf(Vec2(50.0, 40.0), Vec2(31.0, 30.0), Vec2(32.0, 30.0), Vec2(33.0, 30.0)).map { FoeKind.BANDOOKCHI to it }.toTypedArray())
         val (near, stuck, third) = men
         world.foe(third)!!.hp = 90.0
         world.foe(stuck)!!.hp = 10.0
@@ -1097,7 +1112,7 @@ class MoraleTest {
 
     @Test
     fun `Morale · tying yields intel once`() {
-        val foes = List(9) { ScenarioFoe(it + 1L, FoeKind.BANDOOKCHI, Vec2(40.0 + it, 30.0)) }
+        val foes = List(9) { ScenarioFoe(it + 1L, FoeKind.BANDOOKCHI, Vec2(40.0 + it, 30.0), always = it == 0) }
         val squads = SquadPlan(listOf(PlannedSquad(1, (1L..6L).toList()), PlannedSquad(2, (7L..9L).toList())))
         val (knows, silent, running, dead, tiedBefore) = foes.map { it.id }
         world = Scenario("intel", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = foes, setups = listOf(squads, Knowledge(mapOf(knows to "bridge")))).world(7)
@@ -1363,10 +1378,48 @@ class MoraleTest {
     }
 
     @Test
+    fun `Morale · a shelter just behind a wall is reached on its own side`() {
+        // He comes from its side, and then from behind the wall, where the nearest free place is the wrong one.
+        for ((from, seconds) in listOf(45.0 to 4, 20.0 to 8)) {
+            world = field()
+            world.civilians += Civilian(80, Vec2(20.0, from))
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(10.0, 29.86, 20.0, 0.1))
+            free(world, civilian = 80, shelter = Vec2(20.0, 30.0))
+            assertEquals(true, ticksUntil(30 * seconds) { Sheltered(80) in world.events } > 0)
+            assertEquals(true, world.civilians[0].pos.y > 29.96)
+        }
+    }
+
+    @Test
+    fun `Morale · a way out in a narrow gap works from both sides`() {
+        for (from in listOf(20.0, 40.0)) {
+            // Nobody fits through forty centimetres.
+            val gap = Vec2(20.0, 30.0)
+            world = field(gap)
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(0.0, 29.7, 19.8, 0.6))
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(20.2, 29.7, 79.8, 0.6))
+            world.soldier.pos = Vec2(90.0, 90.0)
+            world.civilians += Civilian(80, Vec2(22.0, from))
+            free(world, civilian = 80, shelter = gap)
+            val (man) = world.bringIn(FoeKind.BANDOOKCHI to Vec2(18.0, from))
+            tick()
+            Morale.of(world)[1]!!.morale = 10.0
+            val events = (1..150).flatMap {
+                tick()
+                world.events.toList()
+            }
+            assertEquals(true, Sheltered(80) in events && Escaped(man) in events, "From $from")
+        }
+    }
+
+    @Test
     fun `Morale · a freed person takes no cover from the enemy`() {
         val (man) = squadAt(1, FoeKind.BANDOOKCHI to Vec2(30.0, 25.0))
         world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(22.0, 24.0, 3.0, 0.6))
-        fun places(of: World) = coverSpots(of, of.foe(man)!!, threat = Vec2(22.0, 60.0)).map { it.at }
+        // He takes cover himself meanwhile, so the question is always asked from where he began.
+        fun places(of: World) = of.copy().let { copy ->
+            coverSpots(copy, copy.foe(man)!!.also { it.pos = Vec2(30.0, 25.0) }, threat = Vec2(22.0, 60.0)).map { it.at }
+        }
         val place = places(world).first()
         world.civilians += Civilian(80, place)
         free(world, civilian = 80, shelter = place + Vec2(-12.0, 0.0))
@@ -1686,6 +1739,8 @@ class MoraleTest {
             "his ways" to { fleeing[1] = Flight(listOf(b, a)) },
             "his way" to { fleeing[1] = Flight(listOf(a, b), way = 1) },
             "his next try" to { fleeing[1] = Flight(listOf(a, b), nextTry = 9) },
+            "his place" to { fleeing[1] = Flight(listOf(a, b), place = a) },
+            "another place" to { fleeing[1] = Flight(listOf(a, b), place = b) },
             "a prisoner" to { prisoners[1] = Prisoner(5, 2) },
             "which prisoner" to { prisoners[2] = Prisoner(5, 2) },
             "since when" to { prisoners[1] = Prisoner(6, 2) },
