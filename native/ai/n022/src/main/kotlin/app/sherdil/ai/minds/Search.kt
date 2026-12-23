@@ -74,7 +74,9 @@ fun searchPoints(world: World, lastKnown: Vec2, searcher: Vec2): List<Vec2> {
  * nearest spot with room for a body, on his side when there are several. Without any it is the place itself.
  */
 internal fun ground(world: World, foe: Foe, at: Vec2): Vec2 {
-    fun free(spot: Vec2) = fits(spot, world.size, world.cover.asSequence().map { it.shape })
+    val reach = GROUND_RINGS * GROUND_RING_METRES + 2 * BODY_RADIUS
+    val near = world.cover.map { it.shape }.filter { metres(at, it) < reach }
+    fun free(spot: Vec2) = fits(spot, world.size, near.asSequence())
     if (free(at)) return at
     return (1..GROUND_RINGS).firstNotNullOfOrNull { ring ->
         (0 until GROUND_SPOTS).map { at + forward(it * 2 * PI / GROUND_SPOTS) * (ring * GROUND_RING_METRES) }.filter(::free).minByOrNull { distance(foe.pos, it) }

@@ -108,12 +108,11 @@ private fun rise(world: World, foe: Foe, from: State, sense: Sense, news: Boolea
 
     // What is left of his awareness after a search is not a reason to begin another.
     if (from == State.Routine && !news) return null
+    val alert = aware >= Notice.ALERT.aware
+    // Asked last, because a look for free ground is slow and most men are already as wary as this makes them.
+    if (from is State.Alert || from is State.Suspicious && !alert) return null
     val spot = ground(world, foe, sense.clue ?: return null)
-    val to = when {
-        aware >= Notice.ALERT.aware && from !is State.Alert -> State.Alert(spot)
-        from == State.Routine -> suspicion(sense, spot)
-        else -> return null
-    }
+    val to = if (alert) State.Alert(spot) else suspicion(sense, spot)
     return Changed(foe.id, from, to, if (sense.byEar) Why.HEARD else Why.SAW)
 }
 

@@ -18,6 +18,7 @@ import app.sherdil.rules.headingOf
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
 import app.sherdil.rules.turn
+import java.lang.management.ManagementFactory
 import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
@@ -469,5 +470,37 @@ class SearchTest {
         world.sense().hear(world, Vec2(30.0, 35.0))
         world.play()
         assertEquals(Vec2(30.0, 35.0), (world.mind().state as State.Alert).lastKnown)
+    }
+
+    @Test
+    fun `Search · without news nobody looks for free ground again`() {
+        // No spot near the place is free, so a look for one is as long as it can be. It leaves a lot of memory behind.
+        val memory = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        fun used(aware: Double): Long {
+            val world = field(Vec2(30.0, 5.0))
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(15.0, 20.0, 30.0, 30.0))
+            world.play()
+            world.mind().enter(State.Alert(Vec2(30.0, 35.0)))
+            world.sense().hear(world, Vec2(30.0, 35.0))
+            world.play(30)
+            return (1..20).minOf {
+                world.sense().aware = aware
+                val before = memory.currentThreadAllocatedBytes
+                world.play()
+                memory.currentThreadAllocatedBytes - before
+            }
+        }
+        used(0.0)
+        val (calm, wary) = used(0.0) to used(90.0)
+        assertTrue(wary < calm + 2000, "A tick takes $wary bytes instead of $calm")
+    }
+
+    @Test
+    fun `Search · the free ground beside a large piece is not in the next piece`() {
+        val world = field(Vec2(31.0, 45.0))
+        world.addCover(CoverKind.CRATE, Shape.Box(25.0, 25.0, 10.0, 10.0))
+        world.addCover(CoverKind.CRATE, Shape.Box(29.0, 35.4, 2.0, 1.6))
+        val place = ground(world, world.foes[0], Vec2(30.0, 30.0))
+        assertTrue(distance(place, Vec2(35.5, 30.0)) < 0.01, "$place")
     }
 }
