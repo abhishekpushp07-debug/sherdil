@@ -196,12 +196,12 @@ class TapeTest {
         assertTrue("-1" in reason(emptyList(), end = -1))
         assertTrue("long" in reason(emptyList(), end = LONGEST_TICKS + 1))
         assertTrue("start" in reason(emptyList(), start = null))
+        assertTrue("start" in reason(emptyList(), end = 0, start = null), "An empty log")
 
         // The longest night, the last tick and the highest id are all legal.
         val edge = Tape(InputLog("chowki7", 7, listOf(0L to quiet, 59L to quiet.copy(take = Long.MAX_VALUE, tap = 0)), 60, start = start), RULES, 3, BUILD)
         assertEquals(60, assertIs<Playback.Played>(chowki7().play(edge, wanted, Rules.BASE)).world.tick)
         assertEquals(null, InputLog("chowki7", 7, end = LONGEST_TICKS, start = start).problem())
-        assertEquals(null, InputLog("chowki7", 7).problem())
     }
 
     @Test
