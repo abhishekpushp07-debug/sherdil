@@ -88,6 +88,21 @@ fun pivots(): File {
     return sheet("pivots", 2, cells)
 }
 
+/** The right boot from outside, flat and rolling over its toes, with the contact sockets marked. */
+fun toes(): File = sheet("toes", 3, listOf(0.0, 25.0, 50.0).map { up ->
+    val pose = Pose().apply { pelvis = Vec3(0.0, -0.05, 0.0); plantFoot(Side.RIGHT, Frame(Vec3(0.09, 0.0, 0.0)), heelUp = up) }
+    val man = solve(pose)
+    val boot = listOf(PARTS.getValue("boot right"), PARTS.getValue("trousers"))
+    plans(boot, pose, Vec3(0.09, 0.15, -0.05), 0.54, listOf("Heel up %.0f°".format(up) to 90.0)) { pen, _ ->
+        pen.colour(Color(255, 255, 255, 150))
+        pen.line(Vec3(0.09, 0.0, -0.25), Vec3(0.09, 0.0, 0.17))
+        pen.colour(Color(255, 210, 60))
+        pen.dot("heel", man[Socket.HEEL_R].at)
+        pen.dot("toe", man[Socket.TOE_R].at)
+        pen.dot("ball", man[Bone.TOE_R].at)
+    }.single()
+})
+
 /** Draws over a picture at places in the scene. */
 private class Overlay(private val pen: Graphics2D, private val camera: Camera, private val image: BufferedImage) {
     val right = camera.right
@@ -99,7 +114,7 @@ private class Overlay(private val pen: Graphics2D, private val camera: Camera, p
 }
 
 /** He or a part of him from the front and from his right without perspective, each with something drawn over him. */
-private fun plans(meshes: List<Mesh>, pose: Pose, target: Vec3, height: Double, over: (Overlay, Double) -> Unit) = listOf("Front" to 0.0, "Profile" to 90.0).map { (name, from) ->
+private fun plans(meshes: List<Mesh>, pose: Pose, target: Vec3, height: Double, views: List<Pair<String, Double>> = listOf("Front" to 0.0, "Profile" to 90.0), over: (Overlay, Double) -> Unit) = views.map { (name, from) ->
     val camera = Camera.around(target, from, height, 0.0, flat = true)
     val image = draw(meshes.posed(pose), camera, 640, 1000)
     val pen = image.createGraphics()

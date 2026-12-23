@@ -26,6 +26,8 @@ import app.sherdil.save.Place
 import app.sherdil.save.Reading
 import app.sherdil.save.Records
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -158,5 +160,23 @@ class DoorsTest {
             shut.play(doors, 10, KICK)
             assertEquals(shut.fingerprint(), open.fingerprint())
         }
+    }
+
+    @Test
+    fun `Door · running along the wall leaves it shut until he turns more than 45 degrees into it`() {
+        fun opens(degrees: Double): Boolean {
+            val world = start().also { it.soldier.pos = Vec2(19.4, 20.65) }
+            val into = Math.toRadians(degrees)
+            world.play(doors, 15, Input(mx = cos(into), my = -sin(into), holdFire = true))
+            return !world.closed()
+        }
+        assertEquals(listOf(false, false, true, true), listOf(0.0, 40.0, 50.0, 90.0).map(::opens))
+    }
+
+    @Test
+    fun `Door · a man who has fallen opens nothing`() {
+        val world = start().also { it.soldier.hp = 0.0 }
+        assertTrue(world.play(doors, 30, KICK).none { it is DoorOpened })
+        assertTrue(world.closed())
     }
 }

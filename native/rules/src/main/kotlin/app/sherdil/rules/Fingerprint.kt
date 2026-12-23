@@ -64,6 +64,7 @@ private fun World.print(parts: Collection<Map.Entry<String, Part>>): String {
             add(it.radius)
             add(it.until)
         }
+        addAll(tied) { add(it) }
         add(seed)
         add(tick)
         add(status)

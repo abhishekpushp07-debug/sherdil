@@ -8,10 +8,11 @@ import app.sherdil.rules.Shape
 const val ARMOURY_DOOR = 240L
 
 /**
- * Closes the gap in the north wall of the armoury with a door. The map comes without it, because only a host that also
- * adds [withArmouryDoor] to its rules can let anyone in. Use both or neither.
+ * The first night with a door in the north wall of the armoury: its map and its rules, for an attempt and for a replay.
+ * They come as one, because on this map with any other rules nobody could ever go in.
  */
-fun Mission.withArmouryDoor() =
-    copy(scenario = scenario.copy(cover = scenario.cover + ScenarioCover(CoverKind.HUT_WALL, Shape.Box(53.5, 92.0, 1.6, 0.3), ARMOURY_DOOR)))
-
-fun Rules.withArmouryDoor() = withDoors(ARMOURY_DOOR)
+fun nightWithDoor(): Pair<Mission, Rules> {
+    val night = chowki7()
+    val door = ScenarioCover(CoverKind.HUT_WALL, Shape.Box(53.5, 92.0, 1.6, 0.3), ARMOURY_DOOR)
+    return night.copy(scenario = night.scenario.copy(cover = night.scenario.cover + door)) to NIGHT_RULES.withDoors(ARMOURY_DOOR)
+}

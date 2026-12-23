@@ -103,7 +103,7 @@ fun MeshBuilder.bootTrim(side: Side) {
     val rows = 8
     fun eyelet(row: Int, way: Double) = (row / (rows - 1.0)).let { Vec3(0.09 + way * 0.0205, 0.088 + 0.112 * it, -0.075 + 0.050 * smooth(0.0, 0.55, it)) }
     for (row in 0 until rows - 1) for (way in listOf(-1.0, 1.0)) {
-        val (path, out) = field.drape(through(listOf(place(eyelet(row, way)), place(eyelet(row + 1, -way))), 2), 0.0012 + 0.0006 * way)
+        val (path, out) = field.drape(through(listOf(place(eyelet(row, way)), place(eyelet(row + 1, -way))), 2), -0.0004 + 0.0007 * way)
         cord(lace, path, out, 0.0021, 3)
     }
 }

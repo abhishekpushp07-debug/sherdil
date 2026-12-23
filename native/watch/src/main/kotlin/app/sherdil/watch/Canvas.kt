@@ -53,17 +53,23 @@ class Canvas(private val camera: Camera, private val width: Int, private val hei
         bands { from, to -> for (face in faces) fill(face, from, to, null) }
     }
 
-    /** Darkens the ground of height [ground] where the sun does not reach it past the item. */
-    fun shade(items: List<Pair<Item, Double>>) {
+    /** Darkens the ground where the sun does not reach it past the items. [ground] gives its height at an x and a z. */
+    fun shade(items: List<Item>, ground: (Double, Double) -> Double) {
         val shadows = parallel(items.size) { i ->
-            val (item, ground) = items[i]
-            val shape = lit(item)
+            val shape = lit(items[i])
             val flat = FloatArray(shape.places.size)
             for (o in flat.indices step 3) {
-                val drop = max(0.0, shape.places[o + 1] - ground) / light.sun.y
-                flat[o] = (shape.places[o] - light.sun.x * drop).toFloat()
-                flat[o + 1] = (ground + 0.01).toFloat()
-                flat[o + 2] = (shape.places[o + 2] - light.sun.z * drop).toFloat()
+                var x = shape.places[o].toDouble()
+                var z = shape.places[o + 2].toDouble()
+                // On a slope the shadow lands higher or lower than right below him, so the landing is looked up a few times.
+                repeat(3) {
+                    val drop = max(0.0, shape.places[o + 1] - ground(x, z)) / light.sun.y
+                    x = shape.places[o] - light.sun.x * drop
+                    z = shape.places[o + 2] - light.sun.z * drop
+                }
+                flat[o] = x.toFloat()
+                flat[o + 1] = (ground(x, z) + 0.01).toFloat()
+                flat[o + 2] = z.toFloat()
             }
             faces(shape, flat, culled = false)
         }

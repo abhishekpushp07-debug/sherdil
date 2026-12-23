@@ -17,26 +17,37 @@ private const val ERRAND = 20.0
 /** A corner this near is behind him already. */
 private const val AT_CORNER = 0.2
 
+/** A prisoner the pilot has set out for, and where he last saw him. */
+private data class Sighting(val who: Long, val at: Vec2)
+
 /**
- * Walks to every prisoner he sees nearby and ties him, while no enemy is in sight. Otherwise the other pilot plays. He remembers the
- * one he set out for, even when a wall hides him on the way.
+ * Walks to every prisoner he sees nearby and ties him, while no enemy is in sight. Otherwise the other pilot plays. When a wall hides
+ * the one he set out for, he walks on to where he last saw him, and gives him up if he is not there. A new run finds him without a memory.
  */
 fun tyingPilot(base: Pilot): Pilot {
-    var goal: Long? = null
-    return { world -> errand(world, goal) { goal = it } ?: base(world).copy(tie = false) }
-}
-
-private fun errand(world: World, goal: Long?, setOutFor: (Long?) -> Unit): Input? {
-    val seen = world.visible.mapNotNull(world::foe)
-    if (seen.any { it.hostile }) return null
-    if (inReach(world) != null) return Input(tie = true)
-    val here = world.soldier.pos
-    val near = seen.filter { distance(it.pos, here) <= ERRAND }.sortedBy { distance(it.pos, here) }
-    val (man, corner) = (listOfNotNull(goal?.let(world::foe)) + near).filter { it.surrendered && it.hp > 0.0 }
-        .firstNotNullOfOrNull { man -> nextCorner(world, here, man.pos)?.let { man to it } } ?: return null.also { setOutFor(null) }
-    setOutFor(man.id)
-    val way = (corner - here) * (1 / distance(corner, here))
-    return Input(mx = way.x, my = way.y, tie = true)
+    var goal: Sighting? = null
+    var last = 0L
+    return { world ->
+        if (world.tick < last || goal?.let { Tied(it.who) in world.events } == true) goal = null
+        last = world.tick
+        val seen = world.visible.mapNotNull(world::foe)
+        when {
+            seen.any { it.hostile } -> null
+            inReach(world) != null -> Input(tie = true)
+            else -> {
+                val here = world.soldier.pos
+                val prisoners = seen.filter { it.surrendered && it.hp > 0.0 }.map { Sighting(it.id, it.pos) }
+                val near = prisoners.filter { distance(it.at, here) <= ERRAND }.sortedBy { distance(it.at, here) }
+                val own = goal?.let { old -> if (seen.any { it.id == old.who }) prisoners.find { it.who == old.who } else old }
+                val way = (listOfNotNull(own) + near).firstNotNullOfOrNull { man -> nextCorner(world, here, man.at)?.let { man to it } }
+                goal = way?.first
+                way?.let { (_, corner) ->
+                    val step = (corner - here) * (1 / distance(corner, here))
+                    Input(mx = step.x, my = step.y, tie = true)
+                }
+            }
+        } ?: base(world).copy(tie = false)
+    }
 }
 
 /** The next point to walk straight to, or null when no path leads there. */

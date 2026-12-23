@@ -57,6 +57,8 @@ fun Mesh.at(frame: Frame) = Item(this, FloatArray(JOINT_FLOATS).also { out ->
     out[15] = 1f
 })
 
+val RIGID = listOf(0 to 1.0)
+
 /** Collects triangles. Surfaces and colours may change from corner to corner. */
 class MeshBuilder {
     private val places = Floats()
@@ -99,10 +101,6 @@ class MeshBuilder {
             data[size++] = x.toFloat()
         }
         fun toArray() = data.copyOf(size)
-    }
-
-    private companion object {
-        val RIGID = listOf(0 to 1.0)
     }
 }
 
