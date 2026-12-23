@@ -136,7 +136,7 @@ class CrouchTest {
             val before = shots[seen.tick - 1]
             println("$name ${seen.tick} ${seen.soldier.shelter} ${shots.heads()}")
             assertEquals(20 + PEEK_TICKS, seen.tick, name)
-            assertTrue(before.head < 1.0 && seen.head > 1.05, "$name: ${shots.heads()}")
+            if (side == 0) assertTrue(before.helmet < 1.005 && seen.helmet > 1.06, "$name: ${before.helmet} ${seen.helmet}") else assertTrue(before.head < 1.0 && seen.head > 1.05, "$name: ${shots.heads()}")
             assertTrue(shots.last().head - shots[20].head > 0.3, name)
             val aside = shots.last().end[Bone.HEAD].at.x - shots[20].end[Bone.HEAD].at.x
             if (side == 0) assertTrue(abs(aside) < 0.05, "$name: $aside") else assertTrue(aside * side > 0.45, "$name: $aside")
