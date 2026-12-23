@@ -33,6 +33,15 @@ android {
         getByName("release") {
             ndk.abiFilters += "arm64-v8a"
         }
+        create("localRelease") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".local"
+            ndk.abiFilters += "x86_64"
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
     }
 
     compileOptions {
