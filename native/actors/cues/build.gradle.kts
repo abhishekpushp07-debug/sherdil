@@ -40,7 +40,7 @@ tasks.test {
     testLogging.events("passed", "failed", "skipped")
 }
 
-tasks.register<JavaExec>("lookFoe") {
+tasks.register<JavaExec>("lookRealFoe") {
     group = "sherdil"
     description = "Draws foes as the real rules move them: --args=\"warn-front warn-side\""
     classpath = tools.runtimeClasspath

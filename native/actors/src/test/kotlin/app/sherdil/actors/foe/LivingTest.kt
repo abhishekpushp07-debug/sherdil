@@ -179,6 +179,22 @@ class LivingTest {
     }
 
     @Test
+    fun `Living · raising and lowering the gun passes the common measures`() {
+        for (kind in kinds) {
+            val world = yard(kind)
+            val body = FoeBody(1)
+            val take = List(80) { tick ->
+                world.play(body, if (tick in 20..44) warning(21, weapon = kind.weapon) else watch(0, kind.weapon))
+                listOf(body.sample(0.5)!!, body.sample(1.0)!!)
+            }.flatten()
+            val measure = Measure(take)
+            for ((worst, most) in listOf(measure.pastLimits() to 0.1, measure.sunk() to 1.0, measure.slide() to 1.0, measure.kick() to 1.5, measure.twitch() to 3.0)) {
+                assertTrue(worst.value <= most, "$kind: $worst, at most $most")
+            }
+        }
+    }
+
+    @Test
     fun `Living · looking leaves the world as it was`() {
         val (seen, alone) = yard() to yard()
         val body = FoeBody(1)
