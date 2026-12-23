@@ -44,9 +44,7 @@ data class Spot(val id: Long, val at: Vec2, val heading: Double)
 data class Probe(val men: List<ScenarioFoe>, val enters: Int, val wait: Vec2, val advances: Int, val goal: Vec2, val hide: Vec2 = wait)
 
 /** A hut with two floors in one outline. The stair is a gap in the walls that leads only to the roof, and its foot is outside. */
-data class Hut(val walls: Shape.Box, val floor: Shape.Box, val stair: Shape.Box, val foot: Vec2) {
-    val middle = Vec2(walls.x + walls.w / 2, walls.y + walls.h / 2)
-}
+data class Hut(val walls: Shape.Box, val floor: Shape.Box, val stair: Shape.Box, val foot: Vec2)
 
 /** One thing to do. The id is the key of its words. */
 sealed interface Step {
