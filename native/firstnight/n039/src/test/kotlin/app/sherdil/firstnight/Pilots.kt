@@ -13,6 +13,7 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.contains
 import app.sherdil.rules.coverInReach
+import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
 import app.sherdil.rules.gap
 import app.sherdil.rules.hostile
@@ -71,9 +72,22 @@ class Player(private val attempt: Attempt) {
         is Shape.Box -> listOf(shape.nearestTo(at), Vec2(shape.x + shape.w / 2, shape.y + shape.h / 2))
     }.mapNotNull { inside -> (0..100).map { inside + towards(from, inside) * (it * 0.1) }.find { shape.gap(it) >= 0.5 } }
 
-    /** The corners on the way there. */
-    fun way(to: Vec2) = findPath(grid, at, to)?.points.orEmpty().drop(1) + to
+    /** The corners on the way there. The path finder does not know the stair yet, so he goes round its corners himself. */
+    fun way(to: Vec2): List<Vec2> {
+        fun path(places: List<Vec2>) = places.zipWithNext { from, next -> findPath(grid, from, next)?.points.orEmpty().drop(1) + next }.flatten()
+        fun legs(way: List<Vec2>) = (listOf(at) + way).zipWithNext()
+        fun free(way: List<Vec2>) = legs(way).none { (from, next) -> crossing(from, next, MASONRY) != null }
+        val straight = path(listOf(at, to))
+        if (at in MASONRY || to in MASONRY || free(straight)) return straight
+        return listOf(listOf(SOUTH_EAST), listOf(NORTH_EAST), listOf(SOUTH_EAST, NORTH_EAST), listOf(NORTH_EAST, SOUTH_EAST))
+            .map { path(listOf(at) + it + to) }.filter(::free).minByOrNull { way -> legs(way).sumOf { (from, next) -> distance(from, next) } } ?: straight
+    }
 }
+
+/** The stair with its landing and half a man around it, and the places from which he walks past its two free corners. */
+private val MASONRY = Shape.Box(86.7, 92.0, 1.94, 7.0)
+private val NORTH_EAST = Vec2(89.0, 91.6)
+private val SOUTH_EAST = Vec2(89.0, 99.4)
 
 private fun Shape.nearestTo(at: Vec2) = when (this) {
     is Shape.Box -> Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h))
@@ -138,6 +152,7 @@ suspend fun SequenceScope<Input>.finish(me: Player) {
         yield(Input())
     }
     go(me, STAIR_FOOT)
+    go(me, LANDING)
     go(me, Vec2(85.5, 98.0))
     go(me, Vec2(84.0, 95.8))
     work(me, ChowkiId.FIRE) { !me.playing }

@@ -50,6 +50,7 @@ class BreakTest {
         it.radioHeld = true
         it.floor = Floor.ROOF
         soldier.pos = Yard.FIRE_AT
+        soldier.raised = ROOF_METRES
         change(it)
     }
 

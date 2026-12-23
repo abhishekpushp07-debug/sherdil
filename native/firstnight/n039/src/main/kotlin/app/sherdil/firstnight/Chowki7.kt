@@ -3,6 +3,7 @@ package app.sherdil.firstnight
 import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Deck
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Scenario
@@ -12,6 +13,7 @@ import app.sherdil.rules.ScenarioItem
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Surface
+import app.sherdil.rules.Up
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weather
 import app.sherdil.rules.Zone
@@ -31,19 +33,27 @@ object ChowkiId {
     const val CACHE = 209L
 }
 
-/** The marker inside the armoury, and the foot of the stair to the signal roof. */
+/** The marker inside the armoury, and the foot and the landing of the stair to the signal roof. */
 val ARMOURY = Vec2(54.0, 96.0)
-val STAIR_FOOT = Vec2(88.2, 98.05)
+val STAIR_FOOT = Vec2(87.65, 91.9)
+val LANDING = Vec2(87.65, 98.0)
 
 private const val WALL = 0.3
 private val SIZE = Size(160.0, 220.0)
 
-/** The door is at the west end of the north wall. The stair is at the south end of the east wall. */
+/** The door is at the west end of the north wall. The gap that leads to the roof is at the south end of the east wall. */
 private val SIGNAL_HUT = Hut(
     walls = Shape.Box(81.0, 93.0, 6.0, 6.0),
     floor = Shape.Box(81.3, 93.3, 5.4, 5.4),
     stair = Shape.Box(86.7, 97.4, WALL, 1.3),
     foot = STAIR_FOOT,
+)
+
+/** The stair goes up from north to south outside the east wall. From its landing he goes west through the gap onto the roof. */
+private val DECKS = listOf(
+    Deck.Stair(Shape.Box(87.0, 92.3, 1.3, 5.1), Up.SOUTH, foot = 0.0, head = ROOF_METRES, treads = 17),
+    Deck.Floor(Shape.Box(87.0, 97.4, 1.3, 1.3), ROOF_METRES, solid = true),
+    Deck.Floor(SIGNAL_HUT.walls, ROOF_METRES),
 )
 
 private val WALLS = listOf(
@@ -184,6 +194,7 @@ fun chowki7() = Mission(
         items = LOOT,
         foes = GUARDS,
         zones = ZONES,
+        decks = DECKS,
         weather = Weather.NIGHT,
         lamps = listOf(Vec2(60.0, 93.0), Vec2(84.0, 91.5)),
         // The guards help each other. Nobody calls for more men, because the night sends everyone it has.

@@ -105,6 +105,7 @@ class LastStepsTest {
         assertEquals(STAIR_FOOT, attempt.view().target)
 
         world.soldier.pos = STAIR_FOOT
+        walk(LANDING)
         walk(Vec2(85.5, 98.0))
         walk(night.mark.at)
         assertEquals(Floor.ROOF, night.floor)

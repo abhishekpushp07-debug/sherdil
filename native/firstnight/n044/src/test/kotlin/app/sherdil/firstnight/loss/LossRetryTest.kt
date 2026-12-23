@@ -13,6 +13,7 @@ import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Goals
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.NightEvent
+import app.sherdil.firstnight.ROOF_METRES
 import app.sherdil.firstnight.SaveSlot
 import app.sherdil.firstnight.Shelf
 import app.sherdil.firstnight.SpotState
@@ -105,9 +106,8 @@ private fun Attempt.playTo(goal: String) {
 /** Plays the rest of the night and lights the fire on the roof. */
 private fun Attempt.win() {
     playTo("mark")
-    world.soldier.pos = Vec2(86.85, 98.05) // On the stair, which leads to the roof.
-    step(quiet)
     world.soldier.pos = night.mark.at
+    world.soldier.raised = ROOF_METRES
     while (world.status == Status.PLAYING) step(quiet.copy(take = ChowkiId.FIRE))
     assertEquals(Status.WON, world.status)
 }

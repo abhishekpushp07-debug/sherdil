@@ -37,6 +37,7 @@ class HomeTest {
                 radioHeld = true
                 floor = Floor.ROOF
                 attempt.world.soldier.pos = mark.at
+                attempt.world.soldier.raised = ROOF_METRES
             }
             repeat(90) { attempt.step(Input(take = ChowkiId.FIRE, holdFire = true)) }
             assertEquals(Status.WON, attempt.world.status)

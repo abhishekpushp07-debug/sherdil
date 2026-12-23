@@ -218,7 +218,7 @@ class HostTest {
             fall()
         }
         night.stand(STAIR_FOOT)
-        night.walk(night.night.defend.hut.stair.run { Vec2(x - 1.0, y + h / 2) }, night.night.mark.at)
+        night.walk(LANDING, night.night.defend.hut.stair.run { Vec2(x - 1.0, y + h / 2) }, night.night.mark.at)
         ticks(chance.nextInt(200))
         ticks(90, ChowkiId.FIRE)
         assertEquals(Status.WON, night.world.status)
