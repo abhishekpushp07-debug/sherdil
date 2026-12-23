@@ -17,6 +17,10 @@ android {
         versionName = "0.1.0"
     }
 
+    sourceSets.getByName("main").assets.srcDir(project(":terrain").layout.buildDirectory.dir("baked"))
+    sourceSets.getByName("main").java.srcDir("../features/n013/src/main/kotlin")
+    sourceSets.getByName("test").java.srcDir("../features/n013/src/test/kotlin")
+
     buildTypes {
         getByName("debug") {
             ndk.abiFilters += setOf("arm64-v8a", "x86_64")
@@ -99,3 +103,6 @@ tasks.register("reportNativeToolchain") {
         logger.lifecycle(result)
     }
 }
+
+// Bake once per changed terrain revision, shared by both Android variants.
+tasks.named("preBuild") { dependsOn(":terrain:bakeValley") }
