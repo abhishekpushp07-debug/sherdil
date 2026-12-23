@@ -135,7 +135,7 @@ class LossHostTest {
     private fun World.lacks(item: Long) = items.none { it.id == item }
 
     /** The touch part of a host. Each press on a control is sent once, on the next tick, and those from before a retry never. */
-    private class Glass(private val attempt: Attempt) {
+    private class Glass(var attempt: Attempt) {
         private val pressed = mutableMapOf<Int, Button>()
         private var fingers = attempt.world.forgetFingers()
 
@@ -149,6 +149,15 @@ class LossHostTest {
 
         fun retry() {
             attempt.retry()
+            begin()
+        }
+
+        fun startOver() {
+            attempt = Attempt(chowki7(), Rules.BASE, seed = 7)
+            begin()
+        }
+
+        private fun begin() {
             fingers = attempt.world.forgetFingers()
             pressed.clear()
         }
@@ -209,6 +218,20 @@ class LossHostTest {
         glass.down(1, drop)
         glass.play(60)
         assertEquals(before + 1, attempt.world.items.size)
+    }
+
+    @Test
+    fun `Loss host · a finger that stayed down while he starts over does nothing in the new night`() {
+        val glass = Glass(inTheArmoury())
+        glass.attempt.fall()
+        glass.down(1, drop)
+        glass.startOver()
+        glass.play(20)
+        assertFalse(drop.worked(glass.attempt.world))
+        glass.up(1)
+        glass.down(1, drop)
+        glass.play(20)
+        assertTrue(drop.worked(glass.attempt.world))
     }
 
     @Test
