@@ -51,7 +51,7 @@ internal class LedgeGrenade {
         private const val RECOVERY = 104
         private const val FLASH_TICKS = 12
         private const val DAMAGE = 28
-        private const val RADIUS = 3.65
+        const val RADIUS = 3.65
         private const val HAND_HEIGHT = Rockslide.LEDGE + 1.05
         private val COVER = Shape.Circle(-5.45, 34.75, .98)
 

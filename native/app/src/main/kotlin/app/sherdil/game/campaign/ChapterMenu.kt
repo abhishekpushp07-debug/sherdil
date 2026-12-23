@@ -97,7 +97,7 @@ internal class ChapterMenu(
             }
             column.addView(button, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
         }
-        column.addView(line("Radio subtitles · Chapter 03 only", 12f, sand, true).apply {
+        column.addView(line("Radio subtitles · Chapters 02–04", 12f, sand, true).apply {
             setPadding(dp(5), dp(12), 0, 0)
         })
         column.addView(radioChoices(radioLanguage, chooseLanguage))

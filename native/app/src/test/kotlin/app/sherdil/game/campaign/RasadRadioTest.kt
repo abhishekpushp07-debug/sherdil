@@ -81,8 +81,8 @@ class RasadRadioTest {
         val printed = mutableSetOf<String>()
 
         init {
-            assertNull(Gaon().subtitle(GameLanguage.HINDI))
-            assertNull(Baaz().subtitle(GameLanguage.ENGLISH))
+            assertEquals(GaonRadio.FAIR[GameLanguage.HINDI], Gaon().subtitle(GameLanguage.HINDI))
+            assertNotNull(Baaz().subtitle(GameLanguage.ENGLISH))
             capture()
         }
 

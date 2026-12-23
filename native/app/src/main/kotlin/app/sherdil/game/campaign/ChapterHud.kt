@@ -171,6 +171,8 @@ internal class ChapterControls(var layout: ChapterLayout) {
 
 /** Keep the urgent channel clear. The localized fuse command is itself the warning. */
 internal fun Chapter.subtitle(language: GameLanguage): String? {
+    if (this is Gaon) return if (risk > 0f) null else radio?.get(language)
+    if (this is Baaz) return radio?.get(language)
     if (this !is Rasad) return null
     val message = radio ?: return null
     if (canMarkRush || risk > 0f && message != RasadRadio.FUSE) return null
@@ -259,8 +261,11 @@ internal class ChapterHud(
         val chapter = run.chapter
         if (chapter.result != Result.LIVE) return
         updateAvailability()
-        chapter.scene { kind, x, y, scale -> marker(canvas, kind, x, y, scale) }
-        goal(canvas, chapter)
+        if (chapter !is Baaz || !chapter.crossingInView) {
+            chapter.scene { kind, x, y, scale -> marker(canvas, kind, x, y, scale) }
+            if (chapter is Rasad && chapter.grenadeIn > 0) throwWarning(canvas, chapter)
+            else goal(canvas, chapter)
+        }
         controls.aimMark?.let { aimMarker(canvas, it) }
         header(canvas, chapter)
         thumbs(canvas, chapter.action)
@@ -386,8 +391,41 @@ internal class ChapterHud(
         }
     }
 
+    private fun throwWarning(canvas: Canvas, game: Rasad) {
+        val u = unit
+        val tenths = (game.grenadeIn + 2) / 3
+        val inside = hypot(game.x - game.grenadeX, game.y - game.grenadeY) < LedgeGrenade.RADIUS
+        val label = if (inside) "MOVE" else "CLEAR"
+        val color = if (inside) RED else GREEN
+        panel(canvas, 12f * u, 114f * u, 107f * u, 137f * u)
+        text(canvas, label, 20f * u, 130f * u, 11f, color)
+        text(canvas, "${tenths / 10}.${tenths % 10}s", 98f * u, 130f * u, 11f, CREAM, Paint.Align.RIGHT)
+    }
+
+    /** Project the physical radius on the ground, even if the player has run
+     * past the centre. A screen-space ellipse would overstate the safe area. */
+    private fun landing(canvas: Canvas, east: Double, north: Double, radius: Double) {
+        val lens = run.lens
+        if (north + radius < lens.groundY(layout.height)) return
+        path.reset()
+        for (i in ringX.indices) {
+            val y = north + radius * ringY[i]
+            val x = lens.screenX(east + radius * ringX[i], y)
+            val py = lens.screenY(y)
+            if (i == 0) path.moveTo(x, py) else path.lineTo(x, py)
+        }
+        path.close()
+        ink(0x26f04727)
+        canvas.drawPath(path, pen)
+        ink(0xd75b2216.toInt(), 3.6f * unit)
+        canvas.drawPath(path, pen)
+        ink(0xffff9d60.toInt(), 1.65f * unit)
+        canvas.drawPath(path, pen)
+    }
+
     private fun marker(canvas: Canvas, kind: Feature, worldX: Double, worldY: Double, scale: Double) {
         val lens = run.lens
+        if (kind == Feature.LANDING) return landing(canvas, worldX, worldY, scale)
         if (!lens.visible(worldY)) return
         val x = lens.screenX(worldX, worldY)
         val y = lens.screenY(worldY)
@@ -411,6 +449,7 @@ internal class ChapterHud(
                 circle(canvas, x, y, 2f * u, CREAM)
             }
             Feature.BLAST -> {
+                if (run.chapter is Rasad && scale == 2.15) return
                 circle(canvas, x, y, 15f * u, ALERT_WASH)
                 circle(canvas, x, y, 12f * u, RED, stroke = 2f * u)
                 circle(canvas, x, y, 4f * u, GOLD)
@@ -504,6 +543,8 @@ internal class ChapterHud(
     }
 
     private companion object {
+        val ringX = DoubleArray(48) { kotlin.math.cos(it * Math.PI / 24) }
+        val ringY = DoubleArray(48) { kotlin.math.sin(it * Math.PI / 24) }
         const val CREAM = 0xfff5f0df.toInt()
         const val MUTED = 0xffc5ccbf.toInt()
         const val GOLD = 0xffe8c17b.toInt()

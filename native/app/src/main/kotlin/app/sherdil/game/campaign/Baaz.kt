@@ -1,5 +1,6 @@
 package app.sherdil.game.campaign
 
+import app.sherdil.game.words.Words
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -69,6 +70,14 @@ internal class Baaz : Chapter {
     private var foundHide = false
     private var hitByBaaz = false
     private var longFinish = false
+    private var line = BaazRadio.RIDGE
+    private var lineTicks = 108
+    val radio: Words?
+        get() = line.takeIf { result == Result.LIVE && lineTicks > 0 && boltTicks == 0 && risk == 0f }
+    private fun transmit(message: Words, duration: Int = 108) {
+        line = message
+        lineTicks = duration
+    }
     private var notice = "Watch for the scope glint."
     private var noticeTicks = 55
     var bridgeTick = -1
@@ -96,7 +105,7 @@ internal class Baaz : Chapter {
         0 -> "Reach the observation rock"
         1 -> "Take the Nishanchi and doorbeen"
         2 -> "Mark Baaz's nests ($marked/3)"
-        3 -> "Down for glint. Fire after the shot."
+        3 -> if (crossingInView) "Stay clear of the crossing" else "Down for glint. Fire after the shot."
         else -> if (hasLogbook) "Take the ridge path out" else "Recover the logbook at the nest"
     }
     override val action get() = when {
@@ -127,11 +136,18 @@ internal class Baaz : Chapter {
 
     override fun tick(input: Orders) {
         if (result != Result.LIVE) return
+        if (lineTicks > 0) lineTicks--
         crouched = input.low
         if (bridgeTick >= 0) {
             bridgeTick++
-            if (lampHit) say("Lamp shot out. Stay off the bridge!")
-            if (ropeHit) say("Rope cut. Go around the banks.")
+            if (lampHit) {
+                transmit(BaazRadio.DARK)
+                say("Lamp shot out. Stay off the bridge!")
+            }
+            if (ropeHit) {
+                transmit(BaazRadio.BANKS, 47)
+                say("Rope cut. Go around the banks.")
+            }
         }
         move(input)
         if (noticeTicks > 0) noticeTicks--
@@ -147,6 +163,7 @@ internal class Baaz : Chapter {
             smokes--
             smokeAt = Point(x, y)
             smokeTicks = 125
+            if (!crossingInView) transmit(BaazRadio.SMOKE)
             say("Smoke is up. Move to the next rock.")
         }
         smokeHeld = smokeOrder
@@ -156,6 +173,7 @@ internal class Baaz : Chapter {
         val act = input.act && !smokeOrder
         if (!foundHide && step in 1..3 && secondHide.distance(x, y) <= 2.8) {
             foundHide = true
+            if (!crossingInView) transmit(BaazRadio.SECOND)
             say("Second hide found.")
         }
         when (step) {
@@ -166,6 +184,7 @@ internal class Baaz : Chapter {
             4 -> {
                 if (!hasLogbook && act && goal.distance(x, y) <= 3.0) {
                     hasLogbook = true
+                    transmit(BaazRadio.EXIT)
                     say("Logbook secured. Take the path out.")
                 }
                 if (hasLogbook && exit.distance(x, y) <= 3.0) result = Result.WON
@@ -198,7 +217,10 @@ internal class Baaz : Chapter {
             decoyTicks = 66
             activeNest = (activeNest + 1) % nests.size
             nestShots = 0
-            if (step == 3) say("Baaz moved. The old glint is a decoy.")
+            if (step == 3) {
+                transmit(BaazRadio.DECOY, 42)
+                say("Baaz moved. The old glint is a decoy.")
+            }
         }
         if (--shotIn > 0) return
         val wounded = step == 3 && bossHp <= 90
@@ -275,6 +297,7 @@ internal class Baaz : Chapter {
 
     private fun go(next: Int, line: String) {
         step = next
+        transmit(BaazRadio.STEPS[next])
         say(line)
     }
 
