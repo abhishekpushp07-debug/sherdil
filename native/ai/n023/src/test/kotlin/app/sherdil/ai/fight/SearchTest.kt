@@ -64,6 +64,23 @@ class SearchTest {
     }
 
     @Test
+    fun `Nav · what the last tick spent belongs in the fingerprint`() {
+        val world = largeMap(foes = 1)
+        val foe = world.foes[0]
+        val fighting = searching(world)
+        fighting.search(world)
+        val rested = world.fingerprint()
+        assertEquals(0, fighting.spentLastTick)
+        // He asks and takes it back while the search runs, so only the nodes it spent are left of it.
+        fighting.ask(foe, corner)
+        assertTrue(fighting.search(world) > 0)
+        fighting.keepOnly(world, emptySet())
+        assertFalse(fighting.waits(foe))
+        assertTrue(fighting.spentLastTick > 0)
+        assertNotEquals(rested, world.fingerprint())
+    }
+
+    @Test
     fun `Nav · he keeps his old path until the new one comes`() {
         val world = largeMap(foes = 1)
         val foe = world.foes[0]

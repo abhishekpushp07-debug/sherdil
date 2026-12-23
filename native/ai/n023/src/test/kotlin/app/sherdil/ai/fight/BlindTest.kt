@@ -13,11 +13,13 @@ import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.Zone
+import app.sherdil.rules.bulletPath
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.hitChance
@@ -246,7 +248,7 @@ class BlindTest {
                 return seen
             }
             val gun = duel(7).newGun(FoeKind.BANDOOKCHI.weapon)
-            val usual = outcomes { shootAt(it, it.foes[0], gun.weapon, it.soldier, chance = 0.05, gun = gun.serial) }
+            val usual = outcomes { shootAt(it, it.foes[0], gun.weapon, it.soldier, chance = 0.05, gun = gun) }
             assertEquals(2, usual.size, "One for the body and one for the head")
             assertEquals(usual, outcomes { blindRound(it, it.foes[0], gun, old) })
         }
@@ -315,5 +317,26 @@ class BlindTest {
             }
             assertTrue(aimed > 50, "$kind $seed: $aimed ticks")
         }
+    }
+
+    @Test
+    fun `Combat · a blind round that goes wide ends on the wall it meets`() {
+        val old = Vec2(30.0, 10.0)
+        var wide = 0
+        val through = (1L..400L).count { seed ->
+            // The wall stands just beside the line.
+            val world = Scenario(
+                "wide", Size(60.0, 60.0), old, listOf(ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(30.6, 10.7, 4.0, 0.6))),
+                foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, Vec2(30.0, 37.0))),
+            ).world(seed)
+            val foe = world.foes[0]
+            blindRound(world, foe, world.newGun(foe.kind.weapon), old)
+            val at = world.events.filterIsInstance<Event.Impact>().singleOrNull()?.at ?: return@count false
+            wide++
+            val stop = bulletPath(world, foe, Soldier(0, old, 100.0), foe.kind.weapon.penetration, at).stoppedAt
+            stop != null && stop < 1 - 1e-6
+        }
+        assertEquals(0, through, "of $wide")
+        assertTrue(wide > 200)
     }
 }

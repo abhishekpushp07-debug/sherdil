@@ -27,17 +27,30 @@ interface Output {
 }
 
 /**
- * Files inside one private folder of the game. Java alone cannot sync a folder, so the host says how. On Android it opens the
+ * Files inside one private folder of the game. It makes the folder, but the one above must exist. Java alone cannot sync a folder, so the host says how. On Android it opens the
  * folder, calls fsync on it and closes it. The function throws IOException when that fails.
  */
 class DiskFiles(private val folder: File, private val sync: (File) -> Unit) : Files {
     private fun file(name: String) = File(folder, name)
 
+    private var folderIsSafe = false
+
+    /**
+     * After a power cut a new folder may be gone with everything in it, unless the folder above has been synced. A start that
+     * was killed may have made it without doing that, so every start does it once.
+     */
+    private fun makeFolder() {
+        if (folderIsSafe) return
+        folder.mkdir()
+        sync(folder.absoluteFile.parentFile)
+        folderIsSafe = true
+    }
+
     override fun size(name: String): Long? = file(name).takeIf { it.exists() }?.length()
     override fun read(name: String): ByteArray = file(name).readBytes()
 
     override fun create(name: String): Output {
-        folder.mkdirs()
+        makeFolder()
         val out = FileOutputStream(file(name))
         return object : Output {
             override fun write(bytes: ByteArray) = out.write(bytes)

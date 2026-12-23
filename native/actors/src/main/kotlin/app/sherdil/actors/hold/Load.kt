@@ -2,11 +2,13 @@ package app.sherdil.actors.hold
 
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Digit
+import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.knuckle
 import app.sherdil.actors.rig.reachHand
 import app.sherdil.actors.rig.slerp
+import app.sherdil.rules.Weapon
 
 /** Where his palm is when it takes a box from the pouch, on the chest bone: before the left side of his belly. */
 val POUCH_ON_CHEST = Vec3(-0.11, -0.10, -0.185)
@@ -14,13 +16,15 @@ val POUCH_ON_CHEST = Vec3(-0.11, -0.10, -0.185)
 /** The pouch as Recent.hands wants it, seen from the gun. It rides the chest, so it follows every lean and crouch. */
 val Hold.pouch get() = gun.inverse() * (pose.frame(Bone.CHEST) * POUCH_ON_CHEST)
 
-/** The same man with his left hand where the work on the gun has it. The right hand stays on the grip. */
-fun Hold.with(hands: Handling): Hold {
-    if (hands.grasp == 0.0) return this
+/** The same man with both hands where the work on the gun has them. */
+fun Hold.with(weapon: Weapon, hands: Handling): Hold {
+    val sockets = SOCKETS.getValue(weapon)
+    if (hands.grasp == 0.0 && hands.right == sockets.grip.at) return this
     val pose = pose.copy()
     val aim = gun.turn
     // The elbow comes down and out, so the arm stays clear of his ribs.
-    val left = pose.reachHand(Side.LEFT, gun * hands.left, aim * Vec3(-0.6, -1.0, 0.1))
+    val left = if (hands.grasp == 0.0) left else pose.reachHand(Side.LEFT, gun * hands.left, aim * Vec3(-0.6, -1.0, 0.1))
+    val right = if (hands.right == sockets.grip.at) right else pose.reachHand(Side.RIGHT, gun * Frame(hands.right, sockets.grip.turn), aim * Vec3(1.0, -0.6, 0.2))
     // The fingers go over from the gun to the box.
     val held = this.pose
     for ((digit, bends) in CLUTCH) {

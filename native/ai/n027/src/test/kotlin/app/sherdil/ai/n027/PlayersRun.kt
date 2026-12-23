@@ -54,27 +54,27 @@ import kotlin.test.assertTrue
 private const val NORTH = 0.0
 
 /** Cover protects this far to either side of its front. */
-private const val FRONT = PI / 3
+internal const val FRONT = PI / 3
 
 /** The south side of the sandbags west of where he begins. */
 private val GOOD_COVER = Vec2(51.5, 109.1)
 
-private fun off(front: Double, from: Vec2, to: Vec2) = if (from == to) 0.0 else abs(turn(front, headingOf(to - from)))
+internal fun off(front: Double, from: Vec2, to: Vec2) = if (from == to) 0.0 else abs(turn(front, headingOf(to - from)))
 
 /** What every player here does with his gun: he changes an empty magazine, and draws the pistol when the rifle has nothing left. */
-private fun hands(world: World): Input {
+internal fun hands(world: World): Input {
     val soldier = world.soldier
     val gun = soldier.gun ?: return Input()
     val spent = gun.rounds == 0 && gun.weapon.calibre?.let { soldier.ammo[it] } == 0
     return Input(reload = gun.rounds == 0 && !spent, swap = if (spent) Slot.SIDE else null)
 }
 
-private fun reloads(world: World) = world.soldier.gun?.rounds == 0 || world.soldier.action is Action.Reload
+internal fun reloads(world: World) = world.soldier.gun?.rounds == 0 || world.soldier.action is Action.Reload
 
-private fun seen(world: World) = world.visible.mapNotNull(world::foe).filter { it.hostile }
+internal fun seen(world: World) = world.visible.mapNotNull(world::foe).filter { it.hostile }
 
 /** One tick of running towards a place, round whatever the map shows in between. Null when he is there or no way leads there. */
-private fun towards(world: World, to: Vec2): Vec2? {
+internal fun towards(world: World, to: Vec2): Vec2? {
     val here = world.soldier.pos
     if (distance(here, to) <= 0.12) return null
     val grid = gridOf(world)
@@ -84,13 +84,13 @@ private fun towards(world: World, to: Vec2): Vec2? {
 }
 
 /** B. He stays where he begins, upright in the open, and fires. */
-private fun stander(): Pilot = ::hands
+internal fun stander(): Pilot = ::hands
 
 /**
  * C. He walks 8 m to the sandbags first and never leaves them. He ducks while he reloads and for a second and a half
  * after each hit he takes, and is up otherwise.
  */
-private fun sitter(): Pilot {
+internal fun sitter(rest: Int = TICKS_PER_SECOND * 3 / 2): Pilot {
     var arrived = false
     var down = 0L
     return { world ->
@@ -99,7 +99,7 @@ private fun sitter(): Pilot {
         else {
             if (!arrived) down = world.tick + TICKS_PER_SECOND / 2
             arrived = true
-            if (world.events.any { it is Event.Hit && it.target == world.soldier.id }) down = world.tick + TICKS_PER_SECOND * 3 / 2
+            if (world.events.any { it is Event.Hit && it.target == world.soldier.id }) down = world.tick + rest
             hands(world).copy(aad = world.tick < down || reloads(world))
         }
     }
@@ -110,7 +110,7 @@ private fun sitter(): Pilot {
  * was due. Otherwise he fights from cover: he takes a new place when someone stands beside his front, goes looking when he
  * has seen nobody for ten seconds, and runs out of the circle of a grenade.
  */
-private class Ducker(
+internal class Ducker(
     /** Added after the first results: he takes a new place only when it has more of the men he sees in front of it. */
     private val weighs: Boolean = false,
     /** Added after the first results: he never leaves the first sandbags, so only the ducking differs from the sitter. */
@@ -227,7 +227,7 @@ class PlayersRun {
     private fun patrol(id: Long, kind: FoeKind, from: Vec2, to: Vec2) = ScenarioFoe(id, kind, from, Routine.Patrol(listOf(from, to)))
 
     /** Eight men 25 to 50 m north of him, cover among them and on both sides of him. */
-    private fun field(weather: Weather, kit: Kit = Kit()) = Scenario(
+    internal fun field(weather: Weather, kit: Kit = Kit()) = Scenario(
         "players", Size(120.0, 140.0), soldier = Vec2(60.0, 110.0),
         cover = listOf(
             CoverKind.SANDBAG_WALL to Shape.Box(49.0, 108.0, 5.0, 0.6),
