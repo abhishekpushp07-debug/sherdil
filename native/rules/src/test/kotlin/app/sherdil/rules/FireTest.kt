@@ -156,6 +156,56 @@ class FireTest {
     }
 
     @Test
+    fun `Fire · seeded dice hit, miss and kill`() {
+        val world = lane()
+        val foe = world.foes[0]
+        val landed = mutableListOf<Double>()
+        repeat(2000) { round ->
+            // A copy of the dice shows what each draw must be, and how many a round takes.
+            val dice = Rng(world.rng.state.toLong())
+            world.events.clear()
+            val before = foe.hp
+            shootAt(world, world.soldier, Weapon.INSAS, foe, chance = 0.3)
+            val hit = dice.next() < 0.3
+            repeat(if (hit) 1 else 2) { dice.next() }
+            assertEquals(dice.state, world.rng.state, "Draws of round $round")
+            assertEquals(hit, foe.hp < before, "Round $round")
+            assertEquals(if (hit) 0 else 1, world.events.count { it is Event.Miss })
+            world.events.filterIsInstance<Event.Miss>().forEach {
+                landed += distance(it.at, foe.pos)
+                assertEquals(it.at, world.events.filterIsInstance<Event.Impact>().single().at)
+            }
+        }
+        assertTrue(landed.min() in 0.5..0.55 && landed.max() in 1.95..2.0, "${landed.min()} to ${landed.max()}")
+
+        fun fight(seed: Long) = lane(metres = 30.0, seed = seed).let { fight ->
+            fight.foes[0].hp = 100.0
+            val events = (1..300).flatMap { tick -> Rules.BASE.step(fight, Input()); fight.events.map { tick to it } }
+            assertEquals(0.0, fight.foes[0].hp)
+            val death = events.single { it.second is Event.Kill }.first
+            assertEquals(death, events.last { it.second is Event.Shot }.first, "No round after his death")
+            assertEquals(null, fight.soldier.aim.target)
+            events
+        }
+        assertEquals(fight(7), fight(7), "The same dice, the same fight")
+        assertTrue((1L..5L).map(::fight).distinct().size > 1)
+
+        val late = lane().also { it.foes[0].hp = 0.0 }
+        shootAt(late, late.soldier, Weapon.INSAS, late.foes[0], chance = 1.0)
+        assertEquals(emptyList(), late.events.filter { it is Event.Hit || it is Event.Kill }, "Nobody dies twice")
+    }
+
+    @Test
+    fun `Fire · a launcher round is a blast and every other round a bullet`() {
+        for (weapon in Weapon.entries.filter { it != Weapon.KHUKRI }) {
+            val world = lane()
+            shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            val cause = if (weapon == Weapon.UBGL || weapon == Weapon.ROCKET) Cause.BLAST else Cause.BULLET
+            assertEquals(cause, world.events.filterIsInstance<Event.Hit>().single().cause, weapon.id)
+        }
+    }
+
+    @Test
     fun `Fire · bloom grows while firing and recovers after`() {
         val ak = gun(Weapon.AK, FireMode.AUTO)
         for (shot in 1..10) {
