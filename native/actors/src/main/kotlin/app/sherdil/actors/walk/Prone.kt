@@ -80,10 +80,10 @@ internal class Prone : Floor() {
         val left = ticksLeft(body, abs(goal - before.down))
         val axis = before.axis + turn(before.axis, body.heading).coerceIn(-FASTEST_TURN, FASTEST_TURN)
         val down = goal + (before.down - goal) * left / (left + 1)
-        val way = if (goal == 0.0) before.way.toward(top(stance), 1.0 / (left + 1), before.down) else before.way
+        val way = if (goal == 0.0) before.way.toward(top(stance), 1.0 / (left + 1), down) else before.way
         val end = Placement(root + step(body) * left.toDouble(), axis).frame
         // Once a boot or a knee stands in the new place, he goes there and nowhere else.
-        val low = if (goal > 0 && !way.kneels(down)) way.near(before.high, end) else before.low
+        val low = if (goal > 0 && !way.kneels(down)) way.near(before.high, end, landed = before.anchors.getValue(way.standing).takeIf { way.at(before.down).holds(way.standing) }) else before.low
         val high = if (goal == 0.0 && !way.stands(down)) way.near(before.low, end) else before.high
         val place = if (goal > 0) low else high
         val trunk = before.body.toward(place, way.trunkShare(before.down, down))
@@ -171,6 +171,9 @@ private class Way(val top: Low, private val first: Side) {
     /** The hips of a standing man fall further, so everything else waits for them. */
     private val tall = tallness(top)
 
+    /** The leg that carries him while the other one goes back. */
+    val standing = ArmOrLeg(first.other, arm = false)
+
     /** One boot stands where it stood. */
     fun stands(down: Double) = time(down) <= STANDS
 
@@ -179,13 +182,13 @@ private class Way(val top: Low, private val first: Side) {
 
     /**
      * The place nearest to [wish] where he can go from [here]. One boot is still up, and it can stand only just behind the place he lies down in.
-     * It also lets him turn only a little.
+     * It also lets him turn only a little. A boot that was in the air can still land anywhere before him, until it has [landed].
      */
-    fun near(here: Frame, wish: Frame): Frame {
+    fun near(start: Frame, wish: Frame, landed: Frame? = null): Frame {
+        val boot = top.legs.getValue(standing.side)
+        val here = if (held(boot.toeHeld)) start else landed ?: start
         val way = here.inverse() * wish.at
-        val boot = top.legs.getValue(first.other)
-        // A boot in the air can still land anywhere before him.
-        val ahead = if (held(boot.toeHeld)) boot.print.z - 0.05..boot.print.z else -0.35..0.0
+        val ahead = if (held(boot.toeHeld)) boot.print.z - 0.05..boot.print.z else if (landed != null) -0.12..0.0 else -0.35..0.0
         val angle = (here.turn.inverse() * wish.turn).toRotationVector().length
         return Frame(here * Vec3(0.0, way.y, way.z.coerceIn(ahead)), slerp(here.turn, wish.turn, MOST_TURN / max(MOST_TURN, angle)))
     }
@@ -197,7 +200,7 @@ private class Way(val top: Low, private val first: Side) {
         return if (before <= 0) 1.0 else if (before > 1) 0.0 else 1 - (max(0.0, left(to)) / before).let { it * it }
     }
 
-    private fun time(down: Double) = (down / DOWN).let { DOWN * (it - 0.55 * tall * it * (1 - it)) }
+    private fun time(down: Double) = (down / DOWN).let { DOWN * (it - 0.4 * tall * it * (1 - it)) }
 
     /** The way that begins nearer to another [goal] by that share. A boot that stands at [down] stays where it is. */
     fun toward(goal: Low, share: Double, down: Double? = null): Way {

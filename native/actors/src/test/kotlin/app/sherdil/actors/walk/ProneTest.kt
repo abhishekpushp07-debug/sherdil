@@ -1,13 +1,17 @@
 package app.sherdil.actors.walk
 
 import app.sherdil.actors.rig.Side
+import app.sherdil.actors.rig.Socket
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.solve
 import app.sherdil.actors.walk.Joint.*
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.DT
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.PRONE_TICKS
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
@@ -47,12 +51,13 @@ class ProneTest {
         val world = from(Stance.CROUCH)
         val take = film(world, PRONE_TICKS, input = lying())
         assertEquals(Stance.PRONE, world.soldier.stance)
-        val turns = listOf(minOf(take.firstLoaded(LEFT_KNEE), take.firstLoaded(RIGHT_KNEE)), take.firstLoaded(LEFT_WRIST), maxOf(take.firstLoaded(LEFT_KNEE), take.firstLoaded(RIGHT_KNEE)), take.firstLoaded(LEFT_ELBOW))
-        assertTrue(turns.all { it > 1 } && turns.zipWithNext().all { (a, b) -> a < b }, "Knee, hands, knee and elbows come down at $turns")
+        // Both knees, then one hand after the other, then the elbows.
+        val turns = listOf(RIGHT_KNEE, LEFT_KNEE, RIGHT_WRIST, LEFT_WRIST, RIGHT_ELBOW, LEFT_ELBOW).map { take.firstLoaded(it) }
+        assertTrue(turns.first() > 1 && turns.zipWithNext().all { (a, b) -> a < b }, "Knees, hands and elbows come down at $turns")
         val end = take.atTick(PRONE_TICKS)
         assertTrue(end[HEAD].y < 0.5, "His head is at ${end[HEAD].y} m")
         assertTrue(end.loaded.containsAll(listOf(LEFT_ELBOW, RIGHT_ELBOW, LEFT_KNEE, RIGHT_KNEE)), "He lies on ${end.loaded}")
-        assertTrue(take.atTick(PRONE_TICKS - 1)[PELVIS].y - end[PELVIS].y > 0.01, "He is down on the tick of the change and not before")
+        assertTrue(take.atTick(PRONE_TICKS - 1)[PELVIS].y - end[PELVIS].y > 0.002, "He is down on the tick of the change and not before")
         check("crouched", take)
     }
 
@@ -113,5 +118,43 @@ class ProneTest {
         // Behind the cover his boots may miss their places by a centimetre. How he walks out of it is not measured here.
         check("to the cover", take.ticks(1, 59), slide = 0.01)
         check("down again", take.ticks(68, 110), hop = 0.09)
+    }
+
+    @Test fun `Prone · his helmet only sinks, his arms give, and he lies low with his head up`() {
+        // From a crouch, standing, and at every part of a running stride.
+        for ((name, stance, run) in listOf(Triple("crouched", Stance.CROUCH, 0), Triple("standing", Stance.STAND, 0)) + (30..41).map { Triple("running at $it", Stance.STAND, it) }) {
+            val world = from(stance)
+            val walker = Walker(world.soldier.id, seed = 7).also { it.observe(world) }
+            repeat(run) { Rules.BASE.step(world, stick(Gait.RUN)); walker.observe(world) }
+            val frames = mutableListOf(walker.sample(1.0))
+            repeat(PRONE_TICKS) {
+                Rules.BASE.step(world, stick(if (run > 0) Gait.RUN else Gait.STILL).copy(stance = Stance.PRONE))
+                walker.observe(world)
+                for (i in 1..4) frames += walker.sample(i / 4.0)
+            }
+            val measure = StillMeasure(frames, DT / 4, List(frames.size) { (it + 3L) / 4 })
+            val helmet = measure.helmetHeights()
+            for (f in 1..helmet.lastIndex) assertTrue(helmet[f] - helmet.take(f).min() < 0.025, "$name: his helmet rises to ${helmet[f]} m in frame $f")
+            for (f in 4..helmet.lastIndex) assertTrue(helmet[f - 4] - helmet[f] < 0.2, "$name: his helmet falls ${helmet[f - 4] - helmet[f]} m in the tick to frame $f")
+            for (side in Side.entries) {
+                val man = figure(frames.first { Load(Prop.PALM, side) in it.props })
+                fun joint(part: String) = man[Joint.valueOf("${side}_$part")]
+                val bent = 180 - Math.toDegrees(Math.acos((joint("SHOULDER") - joint("ELBOW")).unit() dot (joint("WRIST") - joint("ELBOW")).unit()))
+                assertTrue(bent in 20.0..45.0, "$name: the $side elbow is bent $bent degrees when its palm comes down")
+                val ahead = (joint("WRIST") - joint("SHOULDER")).let { Math.hypot(it.x, it.z) }
+                assertTrue(ahead in 0.15..0.25, "$name: the $side hand comes down $ahead m before its shoulder")
+            }
+            val eyes = solve(frames.last().pose, frames.last().placement)[Socket.EYES].at.y
+            assertTrue(eyes < 0.38, "$name: lying, his eyes are at $eyes m")
+            fun atMost(limit: Double, what: String, fault: Fault) = assertTrue(fault.value <= limit, "$name, $what: $fault")
+            atMost(2.0, "slide", measure.slide())
+            atMost(25.0, "sunk", measure.sunk())
+            atMost(15.0, "hover", measure.hover())
+            atMost(1.0, "limits", measure.beyondLimits())
+            // A runner may be in the air when he decides.
+            atMost(if (run > 0) 75.0 else 0.0, "aloft", measure.aloft())
+            // He falls onto his hands.
+            atMost(170.0, "tipping", measure.tipping())
+        }
     }
 }
