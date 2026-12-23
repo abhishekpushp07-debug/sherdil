@@ -29,8 +29,9 @@ private const val BETTER_METRES = 0.5
 private const val EVERY_TICKS = TICKS_PER_SECOND / 2
 private const val COMPARED = 8
 
-/** A man who runs in a fight waits at most so long for the one ahead. */
+/** So long a man waits at most for a mate in his way: in a fight, and while he searches. */
 private const val PATIENCE_TICKS = TICKS_PER_SECOND
+private const val SEARCHER_PATIENCE_TICKS = 10 * TICKS_PER_SECOND
 
 /** He passes someone who stands still at this distance, and stops this far behind him. */
 private const val PASSING_METRES = 2.0
@@ -46,7 +47,7 @@ internal fun foughtPlace(world: World, foe: Foe) = when (val state = mindOf(worl
 /** Where he is, or where he will be once he has reached the cover he runs to. */
 internal fun placeOf(world: World, foe: Foe) = fighterOf(world, foe).spot?.at ?: foe.pos
 
-/** Men who fight take cover four to eight metres from the nearest of their mates. One man in a tick chooses. */
+/** Men who fight take cover four to eight metres from the nearest of their mates. One man of a squad chooses in a tick. */
 internal fun Squads.spread(world: World) {
     val present = presentFoes(world)
     val active = activeFoes(world)
@@ -69,7 +70,7 @@ internal fun Squads.spread(world: World) {
                 // Nobody stands there, and nobody is on his way there.
                 others.none { passes(foe.pos, at, it.pos) || passes(foe.pos, at, placeOf(world, it)) }
             }
-            return
+            break
         }
     }
 }
@@ -127,7 +128,7 @@ internal fun Squads.keepBehind(world: World) {
                 member.waited = 0
                 continue
             }
-            if (walker.fights && member.waited == PATIENCE_TICKS) continue
+            if (member.waited >= if (walker.fights) PATIENCE_TICKS else SEARCHER_PATIENCE_TICKS) continue
             member.waited++
             walker.foe.velocity = Vec2(0.0, 0.0)
             mindOf(world, walker.foe).taken = true
