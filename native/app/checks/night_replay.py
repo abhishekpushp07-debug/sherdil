@@ -134,9 +134,14 @@ def bank_depth(target, bank, poses, joints, meshes, frame):
 
 
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
-           bank=False, rail=False):
-    route = bunker or ascent or armoury or bank or rail
+           bank=False, rail=False, sights=False):
+    route = bunker or ascent or armoury or bank or rail or sights
     width, height = (vista or trench, 720) if (vista or trench) else (640, 360) if bank else (960, 540)
+    if sights:
+        if trace.name != "sights.bin":
+            raise ValueError("Use the three landmark views from BunkerEntryTest")
+        limit = 3
+        output.mkdir(parents=True, exist_ok=True)
     if bank:
         if trace.name != "bank.bin":
             raise ValueError("Expected the full crouched walk from ArmouryPassageTest")
@@ -202,7 +207,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
     joints.filter = (gl.NEAREST, gl.NEAREST)
     joints.use(len(textures))
     actors["materialParams_joints"].value = len(textures)
-    writer = nullcontext(None) if vista or trench else subprocess.Popen([
+    writer = nullcontext(None) if vista or trench or sights else subprocess.Popen([
         "ffmpeg", "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{width}x{height}", "-r", "30", "-i", "-", "-vf", "vflip", "-c:v", "libx264",
         "-threads", "2", "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags",
@@ -221,7 +226,11 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         for frame in range(1, limit + 1):
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
             assert tick == frame and 1 <= people <= 3
-            rise = read(tape, ">f")[0] if ascent or rail else 0.0
+            rise = read(tape, ">f")[0] if ascent or rail or sights else 0.0
+            if sights:
+                focus = 201 if frame == 1 else 208
+                if rise != (3. if frame == 3 else 0.):
+                    raise ValueError("Expected the final landmark view on the roof")
             if rail and (rise != 1.5 or abs(yaw - 252 - frame) > .01 or abs(pitch + 25) > .01):
                 raise ValueError(f"Unexpected rail view at frame {frame}")
             door = door_transform(tape) if armoury else None
@@ -261,7 +270,9 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                     rot = door[:3, :3]
                     box = np.r_[rot @ box[:3] + door[:3, 3], np.abs(rot) @ box[3:]]
                 if not np.any(planes[:, :3] @ box[:3] + planes[:, 3] + np.abs(planes[:, :3]) @ box[3:] < 0):
-                    if trench and (key in (-3, -2, 240) or 230 <= key <= 238):
+                    if sights and key == focus:
+                        deferred.append((key, vao))
+                    elif trench and (key in (-3, -2, 240) or 230 <= key <= 238):
                         deferred.append((key, vao))
                     elif key == 240 and door is not None:
                         render_leaf(ground, vao, door)
@@ -283,6 +294,27 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             if trench:
                 subject = ("armoury", "signal")[frame - 1] if limit == 2 else None
                 inspect_trench(target, deferred, width, height, subject)
+            if sights:
+                # Add the landmark last. Retain only pixels that survived the
+                # depth of trees, sandbags, the other buildings and the patrol.
+                (_, target_mesh), = deferred
+                before = np.frombuffer(target.read(components=3, alignment=1), np.uint8)
+                target_mesh.render()
+                pixels = target.read(components=3, alignment=1)
+                rgb = np.frombuffer(pixels, np.uint8)
+                visible = np.any((rgb != before).reshape(height, width, 3), axis=2)
+                rows, cols = np.nonzero(visible)
+                name = ("south", "east", "roof")[frame-1]
+                if len(rows) < 800:
+                    raise ValueError(f"{name}: only {len(rows)} visible pixels")
+                margin = min(rows.min(), height-1-rows.max(), cols.min(), width-1-cols.max())
+                luma = rgb.reshape(height, width, 3)[visible] @ [.2126, .7152, .0722]
+                contrast = np.ptp(np.percentile(luma, [10, 90]))
+                print(name, "visible pixels", len(rows), "margin", margin, "p90-p10", round(contrast, 1))
+                Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1).save(output / f"{name}.png")
+                if margin < 20 or contrast < 18:
+                    raise ValueError(f"{name}: clipped or low contrast landmark")
+                continue
             pixels = target.read(components=3, alignment=1)
             if bank:
                 probes.append(bank_depth(target, snow, poses, joints, equipment, frame))
@@ -309,7 +341,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
                 still.save(output.with_name(f"{output.stem}-{frame}.png"))
             encoder.stdin.write(pixels)
-        if vista or trench:
+        if vista or trench or sights:
             if tape.read(1):
                 raise RuntimeError("Unexpected view count")
             return
@@ -348,10 +380,11 @@ if __name__ == "__main__":
                       help="Replay the 135-tick continuous stair take recorded after leaving the signal room")
     mode.add_argument("--rail", action="store_true",
                       help="Inspect the paused turn around the sixth tread recorded by RailTurnTest")
+    mode.add_argument("--sights", action="store_true", help="Check the southern trench and two tank views")
     mode.add_argument("--trench", type=int, choices=[1280, 864],
                       help="Save a still from cover, or both ends of the west square-screen pan")
     mode.add_argument("--vista", type=int, choices=[1280, 864],
                         help="Draw the four 720-unit NightVistaTest stills into the output directory")
     opts = parser.parse_args()
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
-           opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail)
+           opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights)

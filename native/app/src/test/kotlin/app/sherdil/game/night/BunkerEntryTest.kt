@@ -1,6 +1,7 @@
 package app.sherdil.game.night
 
 import app.sherdil.firstnight.Floor
+import app.sherdil.firstnight.ChowkiId
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.STAIR_FOOT
 import app.sherdil.rules.BODY_RADIUS
@@ -91,6 +92,53 @@ class BunkerEntryTest {
 
     @Test fun westTrenchAlsoReachesTheSignalDoor() = flank(200L, 74.0, 78.65, 1.0)
     @Test fun eastTrenchSkirtsTheStairAndReachesTheSameDoor() = flank(202L, 95.0, 89.3, -1.0)
+
+    @Test fun southernLipAndTankFromTheEastTrenchAndRoof() {
+        // Three independent stills during one continuous walk. Turning the
+        // inspection lens leaves movement and the gameplay camera untouched.
+        val file = File(report.parentFile, "sights.bin")
+        requireNotNull(file.parentFile).mkdirs()
+        session.frame(0)
+        DataOutputStream(file.outputStream().buffered()).use { out ->
+            fun look(index: Int, bearing: Double, up: Double) {
+                val lens = ChaseCamera().apply {
+                    resize(960, 540)
+                    turn(bearing - yawDegrees, up)
+                    follow(world)
+                }
+                if (index == 1) {
+                    assertTrue(lens.showPiece(201L, world))
+                    val lip = lens.project(84.0, 4.8, 115.4)
+                    assertTrue("Trench outside the central view: $lip",
+                        lip.depth > 0 && lip.x in 250f..710f && lip.y in 90f..450f)
+                } else {
+                    assertTrue(lens.showPiece(ChowkiId.TANK, world))
+                    val tank = lens.project(110.0, 5.2, 117.0)
+                    assertTrue("Tank behind player or out of frame: $tank",
+                        tank.depth > 0 && tank.x in 565f..838f && tank.y in 95f..430f)
+                }
+                recorder.write(out, lens, index, climbing = true)
+            }
+            runTo(81.0, 127.0)
+            look(1, 359.0, -2.0)
+            runTo(84.0, 116.5)
+            runTo(95.0, 116.5)
+            session.move(0.0, 0.0, 0.0)
+            session.cover(true)
+            repeat(6) { tick() }
+            assertEquals(202L, man.shelter?.cover)
+            assertEquals(Guard.DUCKED, man.guard)
+            look(2, 78.0, .0)
+            session.cover(false)
+            repeat(PEEK_TICKS) { tick() }
+            runTo(89.3, 116.5)
+            runTo(89.3, STAIR_FOOT.y)
+            climbing = true
+            runTo(84.0, STAIR_FOOT.y, climbAllowance = 60)
+            assertEquals(Floor.ROOF, floor)
+            look(3, 113.0, -2.0)
+        }
+    }
 
     private fun flank(cover: Long, x: Double, gap: Double, pan: Double) {
         session.frame(0)
