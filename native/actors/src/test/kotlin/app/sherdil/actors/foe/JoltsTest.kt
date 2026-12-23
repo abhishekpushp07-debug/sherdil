@@ -1,0 +1,163 @@
+package app.sherdil.actors.foe
+
+import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.rig.Bone
+import app.sherdil.actors.rig.Socket
+import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.solve
+import app.sherdil.rules.Cause
+import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.Routine
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Size
+import app.sherdil.rules.Soldier
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
+import app.sherdil.rules.World
+import kotlin.math.PI
+import kotlin.math.acos
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class JoltsTest {
+    private val here = Vec2(30.0, 30.0)
+    private val there = Vec2(30.0, 50.0)
+    private val sides = mapOf("front" to there, "back" to Vec2(30.0, 10.0), "his left" to Vec2(50.0, 30.0), "his right" to Vec2(10.0, 30.0))
+
+    private fun yard(kind: FoeKind = FoeKind.BANDOOKCHI) = World(
+        seed = 5, size = Size(60.0, 60.0), soldier = Soldier(0, there, 100.0), nextId = 10,
+        foes = listOf(Foe(1, kind, here, 100.0, Routine.Stand).also { it.heading = PI }),
+    )
+
+    private fun shot(weapon: Weapon) = Event.Shot(1, weapon, here, there, 0)
+    private fun hit(from: Vec2, damage: Double = 34.0, head: Boolean = false) = Event.Hit(0, 1, here, damage, Cause.BULLET, from, Weapon.INSAS, null, head)
+
+    /** Every half tick of a man, with what happens to him on some ticks. The first moment is the end of tick 1. */
+    private fun play(
+        world: World, ticks: Int, deed: Deed = Deed.AIM, weapon: Weapon = world.foe(1)!!.kind.weapon, each: (Int) -> Unit = {}, events: (Int) -> List<Event>,
+    ): List<FoeMoment> {
+        val body = FoeBody(1)
+        return (1..ticks).flatMap { tick ->
+            each(tick)
+            Rules.EMPTY.with(Stage.FIRE) { it.events += events(tick) }.step(world, Input())
+            body.observe(world, Doing(deed, 1, if (deed == Deed.AIM) 1 else null, Vec3(there.x, 1.6, there.y), weapon))
+            listOf(body.sample(0.5)!!, body.sample(1.0)!!)
+        }.drop(1)
+    }
+
+    private fun List<FoeMoment>.end(tick: Int) = this[(tick - 1) * 2]
+    private fun FoeMoment.barrel() = gun!!.frame.turn * Vec3.FORWARD
+    private fun degrees(a: Vec3, b: Vec3) = Math.toDegrees(acos((a.unit() dot b.unit()).coerceIn(-1.0, 1.0)))
+    private fun FoeMoment.at(bone: Bone) = solve(pose, placement)[bone].at
+    private fun FoeMoment.palms(): Double {
+        val man = solve(pose, placement)
+        val sockets = SOCKETS.getValue(gun!!.weapon)
+        return maxOf((man[Socket.PALM_R].at - gun!!.frame * sockets.grip.at).length, (man[Socket.PALM_L].at - gun!!.frame * sockets.support!!.at).length) * 1000
+    }
+
+    @Test
+    fun `Jolts · every round pushes him once, and in a burst each still leaves on the line`() {
+        val pushes = mapOf(Weapon.AK to 3, Weapon.LMG to 3, Weapon.SMG to 2, Weapon.PISTOL to 6, Weapon.SNIPER to 50).mapValues { (weapon, pause) ->
+            val still = play(yard(), 60, weapon = weapon) { emptyList() }
+            val shots = List(if (pause > 20) 1 else 5) { 10 + it * pause }
+            val fired = play(yard(), 60, weapon = weapon) { if (it in shots) listOf(shot(weapon)) else emptyList() }
+            val line = still.end(10).barrel()
+            for (tick in shots) assertTrue(degrees(fired.end(tick).barrel(), line) < 1.2, "$weapon at $tick: ${degrees(fired.end(tick).barrel(), line)}")
+            assertTrue(degrees(fired.end(shots[0]).barrel(), line) < 0.01, "$weapon")
+            assertTrue(degrees(fired.last().barrel(), line) < 0.01, "$weapon comes back")
+            assertTrue(fired.drop(20).take(6).maxOf { it.barrel().y } > line.y + 0.008, "$weapon climbs")
+            assertTrue(fired.all { it.palms() < 1.0 }, "$weapon stays in his hands")
+            // He faces south, so a push goes north.
+            fired.indices.maxOf { still[it].gun!!.frame.at.z - fired[it].gun!!.frame.at.z }
+        }
+        assertTrue(pushes.getValue(Weapon.AK) in 0.008..0.04, "$pushes")
+        assertTrue(pushes.getValue(Weapon.LMG) > 1.3 * pushes.getValue(Weapon.AK) && pushes.getValue(Weapon.SNIPER) > 2 * pushes.getValue(Weapon.AK), "$pushes")
+    }
+
+    @Test
+    fun `Jolts · a hit throws trunk and head away from where it came from, and his feet stay`() {
+        for ((side, from) in sides) for (stance in listOf(Stance.STAND, Stance.CROUCH)) for (deed in listOf(Deed.WATCH, Deed.AIM, Deed.SURRENDER)) {
+            val weapon = if (deed == Deed.SURRENDER) null else Weapon.AK
+            fun run(events: (Int) -> List<Event>): List<FoeMoment> {
+                val body = FoeBody(1)
+                val world = yard()
+                return (1..50).flatMap { tick ->
+                    world.foe(1)!!.stance = stance
+                    Rules.EMPTY.with(Stage.FIRE) { it.events += events(tick) }.step(world, Input())
+                    body.observe(world, Doing(deed, 1, null, null, weapon))
+                    listOf(body.sample(0.5)!!, body.sample(1.0)!!)
+                }
+            }
+            val still = run { emptyList() }
+            val struck = run { if (it == 20) listOf(hit(from)) else emptyList() }
+            val away = Vec3(here.x - from.x, 0.0, here.y - from.y).unit()
+            fun moved(bone: Bone, index: Int) = (struck[index].at(bone) - still[index].at(bone)) dot away
+            val name = "$side, $stance, $deed"
+            assertTrue((38..46).maxOf { moved(Bone.CHEST, it) } in 0.05..0.16, "$name: chest ${(38..46).map { moved(Bone.CHEST, it) }}")
+            fun FoeMoment.eyes() = solve(pose, placement)[Socket.EYES].at
+            assertTrue((38..46).maxOf { (struck[it].eyes() - still[it].eyes()) dot away } > 0.06, "$name: head ${(38..46).map { (struck[it].eyes() - still[it].eyes()) dot away }}")
+            for (index in struck.indices) for (bone in listOf(Bone.FOOT_L, Bone.FOOT_R)) {
+                assertTrue((struck[index].at(bone) - still[index].at(bone)).length < 0.004, "$name: $bone at $index")
+            }
+            assertTrue((struck.last().at(Bone.HEAD) - still.last().at(Bone.HEAD)).length < 0.001, "$name: he stands again as before")
+            if (weapon == null) continue
+            assertTrue(struck.all { it.palms() < 1.0 }, "$name: hands ${struck.maxOf { it.palms() }}")
+            assertTrue(struck.indices.maxOf { still[it].barrel().y - struck[it].barrel().y } > 0.06, "$name: the gun dips")
+        }
+    }
+
+    @Test
+    fun `Jolts · hits from every side at once stay one stagger and no dance`() {
+        val world = yard()
+        val all = sides.values.toList()
+        val take = play(world, 90, Deed.WATCH) { if (it in 15..60 && it % 2 == 0) listOf(hit(all[it / 2 % 4], 90.0, it % 3 == 0)) else emptyList() }
+        val from = take[20]
+        assertTrue(take.maxOf { (it.at(Bone.CHEST) - from.at(Bone.CHEST)).length } < 0.2, "${take.maxOf { (it.at(Bone.CHEST) - from.at(Bone.CHEST)).length }}")
+        // One direction holds him bent back, without swinging up and down between the rounds.
+        val burst = play(yard(), 60, Deed.WATCH) { if (it in 15..45 && it % 3 == 0) listOf(hit(there)) else emptyList() }
+        val bent = (28 * 2..44 * 2).map { burst[it].at(Bone.CHEST).z }
+        assertTrue(bent.max() - bent.min() < 0.02, "${bent.max() - bent.min()}")
+    }
+
+    @Test
+    fun `Jolts · a round leaves on the line even while he is hit`() {
+        val still = play(yard(), 40) { emptyList() }
+        val both = play(yard(), 40) { tick -> buildList { if (tick in 15..30) add(hit(sides.values.elementAt(tick % 4))); if (tick == 24) add(shot(Weapon.AK)) } }
+        assertTrue(degrees(both.end(24).barrel(), still.end(24).barrel()) < 0.1, "${degrees(both.end(24).barrel(), still.end(24).barrel())}")
+        assertTrue(both.all { it.palms() < 1.0 })
+    }
+
+    @Test
+    fun `Jolts · kicks and hits pass the common measures while he turns, for every gun`() {
+        for (kind in FoeKind.entries.distinctBy { it.weapon }) {
+            val world = yard(kind)
+            val take = play(world, 70, each = { world.foe(1)!!.heading = PI + 0.08 * sin(it / 5.0) }) { tick ->
+                buildList { if (tick % 7 == 3) add(hit(sides.values.elementAt(tick / 7 % 4))); if (tick in 30..42 && tick % 3 == 0) add(shot(kind.weapon)) }
+            }
+            assertTrue(take.all { it.gun!!.weapon == Weapon.KHUKRI || it.palms() < 1.0 }, "$kind lets go")
+            val measure = Measure(take)
+            for ((worst, most) in listOf(measure.pastLimits() to 0.1, measure.sunk() to 1.0, measure.slide() to 1.0, measure.kick() to 6.0, measure.twitch() to 10.0)) {
+                assertTrue(worst.value <= most, "$kind: $worst, at most $most")
+            }
+        }
+    }
+
+    @Test
+    fun `Jolts · the same tick again changes nothing`() {
+        val world = yard()
+        val body = FoeBody(1)
+        body.observe(world.also { Rules.EMPTY.step(it, Input()) })
+        Rules.EMPTY.with(Stage.FIRE) { it.events += hit(there) }.step(world, Input())
+        body.observe(world)
+        val once = body.sample(0.8)!!.gun!!.frame
+        body.observe(world)
+        assertEquals(once, body.sample(0.8)!!.gun!!.frame)
+    }
+}

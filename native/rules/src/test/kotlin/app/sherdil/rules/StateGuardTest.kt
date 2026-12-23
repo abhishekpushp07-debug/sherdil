@@ -72,6 +72,20 @@ class StateGuardTest {
         assertEquals(listOf(Light(Vec2(3.0, 4.0), radius = 5.0, until = 6)), copy.lights)
     }
 
+    @Test
+    fun `State · the place of a tied man is copied and fingerprinted`() {
+        val world = world()
+        val before = world.fingerprint()
+        world.tied += Vec2(3.0, 4.0)
+        assertNotEquals(before, world.fingerprint())
+        val copy = world.copy()
+        assertEquals(world.fingerprint(), copy.fingerprint())
+        world.tied.clear()
+        assertEquals(listOf(Vec2(3.0, 4.0)), copy.tied)
+        world.tied += Vec2(-1.0, 4.0)
+        assertEquals("A tied man is outside the map", world.problem())
+    }
+
     private fun world() = SCENARIOS.getValue("range")().world(seed = 7).also {
         it.civilians += Civilian(90, Vec2(1.0, 1.0))
         it.soldier.bag += Stack("frag", 2)

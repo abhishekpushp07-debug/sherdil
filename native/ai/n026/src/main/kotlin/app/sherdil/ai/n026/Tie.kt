@@ -39,14 +39,14 @@ internal fun Morale.tie(world: World) {
         tying = null
         return
     }
-    val ticks = 1 + (tying?.takeIf { it.who == man.id }?.ticks ?: 0)
+    val ticks = 1 + (tying?.takeIf { it.who == man.id && world.lastControls.tie }?.ticks ?: 0)
     if (ticks < TIE_TICKS) {
         tying = Tying(man.id, ticks)
         return
     }
     tying = null
     leave(world, man)
-    tied[man.id] = TiedMan(man.pos, man.heading)
+    tied[man.id] = TiedMan(man.pos, man.heading).also { world.tied += it.pos }
     record(Deed(man.id, DeedKind.TIE))
     world.events += Tied(man.id)
     world.events += Intel(man.id, intel[man.id] ?: "remaining", comrades(world, man.id))
