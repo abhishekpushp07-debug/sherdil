@@ -25,6 +25,8 @@ class Fighter {
     /** Whose front he keeps out of while he walks, as he last saw him. */
     var avoid: Avoid? = null
 
+    /** His squad wants one blind burst from him. */
+    internal var blind = false
     internal var route = Route()
     internal var plan: Plan? = null
 
@@ -34,6 +36,7 @@ class Fighter {
         it.avoid = avoid
         it.route = route.copy()
         it.plan = plan
+        it.blind = blind
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -42,6 +45,7 @@ class Fighter {
         addOptional(avoid) { it.digest(this) }
         route.digest(this)
         addOptional(plan) { it.digest(this) }
+        add(blind)
     }
 }
 
@@ -155,6 +159,7 @@ class Fighting private constructor() : Part {
         if (fighter.plan == null) return
         fighter.plan = null
         fighter.spot = null
+        fighter.blind = false
         forget(foe)
         foe.posture = Posture.OPEN
         foe.aiming = false
