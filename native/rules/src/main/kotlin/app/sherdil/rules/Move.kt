@@ -20,7 +20,7 @@ object Stick {
 }
 
 /** No thinner wall can be jumped when every piece of a move is this short. */
-private const val LONGEST_PIECE = 0.1
+internal const val LONGEST_PIECE = 0.1
 
 /** One push for each side of a corner and a last look that he is clear. */
 private const val LOOKS = 3
@@ -72,11 +72,12 @@ internal fun moveSoldier(world: World) {
     val stick = Vec2(world.controls.mx, world.controls.my)
     val push = stick.length
     val speed = chooseGait(world, push)
-    val moved = slide(world, soldier.pos, if (speed == 0.0) Vec2(0.0, 0.0) else stick * (speed * DT / push))
+    val moved = slide(world, soldier.pos, if (speed == 0.0) Vec2(0.0, 0.0) else stick * (speed * DT / push), soldier.raised)
     // Foes look before he aims again, so he keeps facing a man he aims at or watches.
     if (soldier.aim.target == null && soldier.aim.watched == null || soldier.gait == Gait.SPRINT) faceStick(world)
     val change = moved.end - soldier.pos
     soldier.pos = moved.end
+    soldier.raised = moved.raised
     soldier.velocity = change * TICKS_PER_SECOND.toDouble()
     soldier.bumped = moved.bumped
     if (change.length < STILL_METRES) soldier.gait = Gait.STILL
@@ -114,7 +115,7 @@ private fun chooseGait(world: World, push: Double): Double {
     val sprint = canSprint && (world.controls.sprint || full && soldier.sprintArmed)
     soldier.gait = when {
         push < Stick.WALK -> Gait.STILL
-        !upright || push < Stick.RUN -> Gait.WALK
+        !upright || push < Stick.RUN || world.onStair(soldier.pos, soldier.raised) -> Gait.WALK
         sprint -> Gait.SPRINT
         else -> Gait.RUN
     }
@@ -129,16 +130,17 @@ private fun chooseGait(world: World, push: Double): Double {
     }
 }
 
-/** Where a move ended, how much ground it covered and whether anything stood in the way. */
-class Moved(val end: Vec2, val metres: Double, val bumped: Boolean)
+/** Where a move ended, how much ground it covered, whether anything stood in the way, and how high his feet are now. */
+class Moved(val end: Vec2, val metres: Double, val bumped: Boolean, val raised: Double)
 
 /**
  * Moves a body in short pieces, sliding along whatever it touches. It never enters cover or leaves the map.
- * Someone who starts inside cover can walk out, but never deeper.
+ * Someone who starts inside cover can walk out, but never deeper. Raised is how high his feet are, and only decks change it.
+ * A roll passes no stair.
  */
-fun slide(world: World, from: Vec2, by: Vec2): Moved {
+fun slide(world: World, from: Vec2, by: Vec2, raised: Double = 0.0, stairs: Boolean = true): Moved {
     val distance = by.length
-    if (distance == 0.0) return Moved(from, 0.0, bumped = false)
+    if (distance == 0.0) return Moved(from, 0.0, bumped = false, raised)
     // Being pushed round a corner can carry him farther than he asked, but never twice as far.
     val near = world.grid.around(from, 2 * distance + BODY_RADIUS)
     val pieces = max(1, ceil(distance / LONGEST_PIECE).toInt())
@@ -146,20 +148,31 @@ fun slide(world: World, from: Vec2, by: Vec2): Moved {
     var at = from
     var metres = 0.0
     var bumped = false
+    var height = raised
+    // Whoever something else has put in the air moves as he did before there were decks, or he would hang there for ever.
+    val onDecks = world.decks.isNotEmpty() && world.floorAt(from, raised) != null
+    // Every piece is measured from where the tick began, so small steps never add up to more than one tread.
+    fun footing(start: Vec2, next: Vec2) = world.stepTo(start, next, raised, stairs)?.takeIf { !world.meets(from, start, next, it) }
     repeat(pieces) {
         val start = at
         val aim = keepOnMap(start + piece, world.size)
-        val next = keepClear(near, start, aim, world.size)
+        var next = keepClear(near, start, aim, world.size)
+        if (onDecks && footing(start, next) == null) {
+            // Along the edge that stops him only one of the two directions is left.
+            next = listOf(Vec2(next.x, start.y), Vec2(start.x, next.y))
+                .find { it != start && keepClear(near, start, it, world.size) == it && footing(start, it) != null } ?: start
+        }
         if (next != aim) {
             bumped = true
             val step = next - start
             // Nothing may push him back against his own direction.
-            if (step.x * piece.x + step.y * piece.y <= 0.0) return Moved(start, metres, bumped)
+            if (step.x * piece.x + step.y * piece.y <= 0.0) return Moved(start, metres, bumped, height)
         }
         metres += distance(start, next)
         at = next
+        if (onDecks) height = footing(start, next) ?: height
     }
-    return Moved(at, metres, bumped)
+    return Moved(at, metres, bumped, height)
 }
 
 /** Leaves the deepest piece first, so the seam between two walls has no corner to catch on. Without room he stays at the start. */

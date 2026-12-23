@@ -15,6 +15,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
+import app.sherdil.rules.pace
 import app.sherdil.rules.slide
 import app.sherdil.rules.times
 import app.sherdil.rules.turn
@@ -70,7 +71,7 @@ fun followPath(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
     if (fighter.route.left.let { it != null && it != foe.pos }) fighting.forget(foe)
     val route = fighter.route
     if (route.goal != to || route.avoid != fighter.avoid) fighting.ask(foe, to, threatTo(world, foe))
-    val walk = if (route.stuck) Walk.STUCK else step(world, foe, fighting, to, speed)
+    val walk = if (route.stuck) Walk.STUCK else step(world, foe, fighting, to, world.pace(foe, speed))
     route.left = foe.pos
     return walk
 }
@@ -111,7 +112,9 @@ private fun step(world: World, foe: Foe, fighting: Fighting, to: Vec2, speed: Do
 /** Moves him this share of the way to a corner. False if something holds him. */
 internal fun sidestep(world: World, foe: Foe, corner: Vec2, share: Double): Boolean {
     val from = foe.pos
-    foe.pos = slide(world, from, (corner - from) * share).end
+    val moved = slide(world, from, (corner - from) * share, foe.raised)
+    foe.pos = moved.end
+    foe.raised = moved.raised
     foe.velocity = (foe.pos - from) * TICKS_PER_SECOND.toDouble()
     return foe.pos != from
 }
