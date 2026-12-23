@@ -17,7 +17,8 @@ internal class TrialRenderer(
     traceDirectory: File? = null,
 ) {
     private val renderer = engine.createRenderer()
-    private val scene = content.open(engine, assets)
+    private val buffers = TrialBuffers(engine)
+    private val scene = content.open(engine, assets, buffers)
     private val cameraId = engine.entityManager.create()
     private val camera = engine.createCamera(cameraId)
     private val view = engine.createView()
@@ -99,6 +100,7 @@ internal class TrialRenderer(
         Log.i("SherdilTrial", "scene=${content.id} close updates=$updates draws=$draws")
         engine.destroyCameraComponent(cameraId)
         engine.entityManager.destroy(cameraId)
+        buffers.finish(content.id)
         trace?.export()
     }
 }

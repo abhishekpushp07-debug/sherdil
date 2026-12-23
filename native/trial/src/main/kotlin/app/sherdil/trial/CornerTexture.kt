@@ -17,7 +17,12 @@ import com.google.android.filament.VertexBuffer.VertexAttribute
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-internal class CornerTexture(private val engine: Engine, private val scene: Scene, assets: TrialAssets) {
+internal class CornerTexture(
+    private val engine: Engine,
+    private val scene: Scene,
+    assets: TrialAssets,
+    private val buffers: TrialBuffers,
+) {
     private companion object {
         const val STRIDE = 20
     }
@@ -44,6 +49,7 @@ internal class CornerTexture(private val engine: Engine, private val scene: Scen
     private val entity = engine.entityManager.create()
 
     init {
+        buffers.register(vertices, indices)
         val pixels = assets.pixels.uploadBuffer()
         val count = pixels.remaining()
         val upload = Texture.PixelBufferDescriptor(pixels, Texture.Format.RGBA, Texture.Type.UBYTE)
@@ -86,8 +92,7 @@ internal class CornerTexture(private val engine: Engine, private val scene: Scen
         scene.removeEntity(entity)
         engine.destroyEntity(entity)
         engine.entityManager.destroy(entity)
-        engine.destroyIndexBuffer(indices)
-        engine.destroyVertexBuffer(vertices)
+        buffers.release(vertices, indices)
         engine.destroyMaterialInstance(instance)
         engine.destroyTexture(texture)
         engine.destroyMaterial(material)

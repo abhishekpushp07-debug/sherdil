@@ -12,7 +12,12 @@ import com.google.android.filament.VertexBuffer
 import com.google.android.filament.VertexBuffer.AttributeType
 import com.google.android.filament.VertexBuffer.VertexAttribute
 
-internal class Triangle(private val engine: Engine, private val scene: Scene, assets: TrialAssets) {
+internal class Triangle(
+    private val engine: Engine,
+    private val scene: Scene,
+    assets: TrialAssets,
+    private val buffers: TrialBuffers,
+) {
     private companion object {
         // tools/pack_triangle.py writes the vertex block followed by unsigned short indices.
         const val VERTEX_COUNT = 387
@@ -43,6 +48,7 @@ internal class Triangle(private val engine: Engine, private val scene: Scene, as
     private val model = FloatArray(16)
 
     init {
+        buffers.register(vertices, indices)
         val mesh = assets.mesh
         Log.i("SherdilTrial", "mesh ${TrialAssets.MESH} bytes=${mesh.size}")
         vertices.setBufferAt(engine, 0, mesh.uploadBuffer(0, VERTEX_BYTES))
@@ -77,8 +83,7 @@ internal class Triangle(private val engine: Engine, private val scene: Scene, as
     fun destroy() {
         removeGeometry(ring)
         removeGeometry(entity)
-        engine.destroyIndexBuffer(indices)
-        engine.destroyVertexBuffer(vertices)
+        buffers.release(vertices, indices)
         engine.destroyMaterialInstance(instance)
         engine.destroyMaterial(material)
     }

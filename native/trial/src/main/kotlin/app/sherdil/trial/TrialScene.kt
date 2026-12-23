@@ -8,7 +8,7 @@ import com.google.android.filament.View
 
 internal interface TrialScene : TrialTouch.Sink {
     val id: String
-    fun open(engine: Engine, assets: TrialAssets): Scene = engine.createScene()
+    fun open(engine: Engine, assets: TrialAssets, buffers: TrialBuffers): Scene = engine.createScene()
     override fun touch(action: TrialTouch.Action, pointerId: Int, x: Int, y: Int) {
         if (action == TrialTouch.Action.DOWN) {
             Log.i("SherdilTrial", "scene=$id touch down pointer=$pointerId x=$x y=$y")
@@ -33,10 +33,10 @@ internal class TriangleScene : TrialScene {
     private lateinit var corners: CornerTexture
     private var previousNanos = 0L
 
-    override fun open(engine: Engine, assets: TrialAssets): Scene {
+    override fun open(engine: Engine, assets: TrialAssets, buffers: TrialBuffers): Scene {
         val scene = engine.createScene()
-        triangle = Triangle(engine, scene, assets)
-        corners = CornerTexture(engine, scene, assets)
+        triangle = Triangle(engine, scene, assets, buffers)
+        corners = CornerTexture(engine, scene, assets, buffers)
         return scene
     }
 
