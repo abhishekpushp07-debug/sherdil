@@ -66,6 +66,9 @@ Judged twice: at `c24de689`, and at `0972334e` with M02's raise (`ab622492`) and
 | M26 | reload, ticks 88 to 101 | The hand does not freeze, but it creeps the new magazine home, 10 cm in 14 ticks, without a knock at the end | Timing of the hand | M10 | Open, small (`WATCH-reload-hands0.jpg`) |
 | M27 | reload | The gun was empty, and nobody pulls the bolt afterwards | `changeBox()` in `Handling.kt` has no such step; it needs time from the rules | M10 | Decision 75: fitted into the present time of the reload |
 | M28 | not filmed, found by M10's own reviewer at `e0647a33` | Reloading while ducked, his hands miss gun and pouch by up to 12 cm; with the sniper rifle the right hand hangs in the air. The rocket's tube goes into his neck | The new carry close to the chest | M10 | Being repaired. At `dc4fe613` it was right for most weapons |
+| M29 | kinds, [gear](WATCH-kinds-gear.jpg) | In a crouch the shield stands 47 cm in the ground; radio and tube stand off the bent back. On the dead the lantern stands in the air and burns, and the shield vanishes in one tick | Kit hangs stiffly from hand, hip or back | M08, M02 | Judged at `a89b9631`; M08 has repaired since, the judge repeats it on `claude/sherdil-next` |
+| M30 | kinds, [outline](WATCH-kinds-outline.jpg) | At 20 m Bandookchi, Dhaava and Dronewala have the same outline, though the rusher must be answered at once. Bandookchi and Radiowala have nearly our soldier's colour | Same body, small kit | M08 | As M29 |
+| M31 | [kinds](WATCH-kinds.jpg) | No religious, national or unit mark on any of the 12. From behind, the Nishanchi's cloak can be read as a robe and the Pehredar as a village watchman | Long plain cloth, no gun in sight | M08 | As M29 |
 
 Pictures of M1, M5, M9 and M6, from top to bottom: [WATCH-faults-soldier.jpg](WATCH-faults-soldier.jpg). Pictures of M13, M5, M10 with M12, and M9 at `0972334e`: [WATCH-faults-soldier2.jpg](WATCH-faults-soldier2.jpg).
 
