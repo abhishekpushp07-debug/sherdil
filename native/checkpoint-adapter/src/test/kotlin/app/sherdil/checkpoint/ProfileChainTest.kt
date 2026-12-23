@@ -71,6 +71,9 @@ class ProfileChainTest {
     }
     private val names = listOf("profile.save", "profile.copy")
 
+    /** There are two missions, so most attempts play one that was won before. */
+    private fun mission(attempt: Long) = if (attempt % 2 == 0L) "camp" else "ridge"
+
     /** Every call is made on a new store, as after a restart. Numbers of attempts are never used twice. */
     private fun chain(seed: Long, hides: Boolean = false): Pair<Int, Int> {
         val chance = Random(seed)
@@ -90,7 +93,7 @@ class ProfileChainTest {
         repeat(80) {
             disk.start(if (chance.nextInt(3) == 0) chance.nextInt(45) else Int.MAX_VALUE)
             var told: Enum<*>? = null
-            var won: Best? = null
+            var won: Pair<String, Best>? = null
             val call: Pair<String, ProfileStore.() -> Set<Claim>> = when (chance.nextInt(10)) {
                 0 -> (retry ?: next++.also { open += it }).let { "begin $it" to { begin(it) } }
                 1 -> if (chance.nextBoolean()) Language.entries.random(chance).let { "choose $it" to { chooseLanguage(it.also { told = it }) } }
@@ -106,8 +109,10 @@ class ProfileChainTest {
                     }
                     "spoilt $name" to { emptySet() }
                 }
-                3 -> chance.nextLong(1, next + 1).let { "izzat $it" to { countIzzat(it) { izzat -> izzat - 1 }.pay } }
-                4 -> Best(chance.nextLong(1, 99), 0).let { "win $it" to { recordWin("camp", it.also { win -> won = win }) } }
+                3, 4 -> if (retry != null) "nothing" to { emptySet() } else chance.nextLong(1, next + 1).let { attempt ->
+                    val best = Best(chance.nextLong(1, 99), 0)
+                    "win $attempt $best" to { win(attempt, mission(attempt), best.also { won = mission(attempt) to it }) { izzat -> izzat - 1 }.pay }
+                }
                 else -> if (retry != null || open.isEmpty()) "nothing" to { emptySet() } else Claim(open.random(chance), "abc".random(chance).toString()).let { "$it" to { claim(it) } }
             }
             val pays = try { ProfileStore(disk).(call.second)() } catch (_: IOException) { null } catch (_: Killed) { null }
@@ -116,15 +121,16 @@ class ProfileChainTest {
             story += "${call.first} ${disk.trouble} -> $pays"
             disk.start(Int.MAX_VALUE)
             val profile = ProfileStore(disk).open()
-            assertEquals(MOST_IZZAT - profile.counted.size, profile.izzat, "Seed $seed: izzat and its count do not fit\n${story.takeLast(25).joinToString("\n")}")
+            assertEquals(MOST_IZZAT - profile.claimed.count { "_won" in it.result }, profile.izzat, "Seed $seed: izzat and the missions won do not fit\n${story.takeLast(25).joinToString("\n")}")
+            for (attempt in profile.counted) assertTrue(profile.claimed.any { it.result == mission(attempt) + "_won" }, "Seed $seed: attempt $attempt is over and was never paid")
             if (call.first.startsWith("spoilt")) levels = LevelBook()
             if (pays == null || call.first.startsWith("spoilt")) choices.clear()
             if (pays != null) {
                 told?.let { choices[it.javaClass] = it }
-                won?.let { levels = levels.record("camp", it) }
+                won?.let { (mission, best) -> levels = levels.record(mission, best) }
             }
             for (kept in choices.values) assertContains(listOf<Any>(profile.language, profile.levels.chosen), kept, "Seed $seed: a choice is lost")
-            levels.best["camp"]?.let { assertEquals(profile.levels, profile.levels.record("camp", it), "Seed $seed: a win is lost") }
+            for ((mission, best) in levels.best) assertEquals(profile.levels, profile.levels.record(mission, best), "Seed $seed: a win is lost")
             for (claim in pays.orEmpty()) assertTrue(paid.add(claim), "Seed $seed paid twice: $claim\n${story.takeLast(25).joinToString("\n")}")
         }
         return paid.size to faults

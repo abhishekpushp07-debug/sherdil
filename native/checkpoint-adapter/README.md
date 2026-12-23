@@ -12,11 +12,14 @@ game around it, so these rules are the host's.
 
 ## Paying results
 
-- The safest way is to work totals out from `profile.claimed` whenever they are needed, and to pay nothing one by one. Then a
-  game that ends at a bad moment loses nothing. A host that pays one by one follows the rest of this list.
+- Totals always come from `profile.claimed`, worked out again whenever they are needed. Never add up what a call answered or threw.
+  Then a game that ends at a bad moment loses nothing and pays nothing twice.
+- What a call answers with is news: show each result once. A host that stores payments somewhere else pays exactly these, and follows
+  the rest of this list.
 - Make one `ProfileStore` for the folder and keep it. Two stores do not wait for each other.
-- `chooseLanguage`, `chooseLevel`, `begin`, `claim`, `countIzzat` and `recordWin` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
-  same place, and store the payment at once. Even the choice of a language may return a result, when an earlier try had failed half way.
+- `chooseLanguage`, `chooseLevel`, `begin`, `resume`, `claim` and `win` each answer with the results to pay now. **Pay whatever any of them
+  returns**, always in
+  the same place, and store the payment at once. Even the choice of a language may return a result, when an earlier try had failed half way.
 - When a call throws, nothing is to be paid yet. Keep the result, and ask `claim` again for the same one until it answers.
   It may have reached no file at all, and then no other call can return it.
 - A result is never paid twice. In two rare cases it is never paid:
@@ -25,11 +28,14 @@ game around it, so these rules are the host's.
 - A phone backup must hold both profile files or neither of them. One old file beside a new one looks like a save that
   stopped half way, and that pays again. Payments that you store
   somewhere else belong in the same backup.
-- When a mission is completed, call `countIzzat(attempt)` with the rule that turns the old izzat into the new one. The first
-  completed ending of an attempt counts. Do not call it after a death or when the player leaves, because the same attempt
-  goes on from its checkpoint and must still count later. If it throws, call it again until it answers, and pay its `pay` too.
-- After a win also call `recordWin(scenario, win)`. It keeps the better win. If it throws, call it again until it answers. The same
-  win twice changes nothing.
+- Every start of a mission is an attempt of its own, because the profile keeps which attempts are won.
+- After a won night make this one call: `win(attempt, scenario, best) { izzat -> ... }`. One write keeps the reward for completing the
+  mission, its izzat, the better win, and that this attempt is over. Only the first won night of a mission is paid and changes the izzat.
+  The store decides that, so do not ask the profile yourself. `Won.counted` says whether this night is the one, also when you ask again
+  or after a new start. Lost nights and nights that he leaves need no call.
+- If `win` throws, call it again until it answers. If he leaves before that, the night is still on offer, so he can win it again.
+- Use `claim` only for a result that he gets while the mission goes on. Do not call `win` after a death or when he leaves, because
+  the same attempt goes on from its checkpoint.
 
 ## Attempts
 
@@ -37,7 +43,10 @@ game around it, so these rules are the host's.
   then give an old number again.
 - Call `begin(attempt)` once, before the first tick. If it throws, try again before the run starts. Without it the attempt
   is never paid.
-- Do not call `begin` when a run is resumed. After a lost profile that would pay its results again.
+- When `begin` keeps failing, do not stop him from playing. Tell him that this night cannot be saved, and give no capture of it to the
+  worker. Never call `begin` for it once a tick was played: nobody can tell then what it was paid.
+- Do not call `begin` when a run is resumed. After a lost profile that would pay its results again. Call `resume(attempt)`, which makes
+  that run the one that began last. If it throws, let him go on. He is then only asked once more the next time.
 
 ## Saving and going on
 
@@ -54,19 +63,26 @@ game around it, so these rules are the host's.
 - Make one `StepSaves` for each run that starts: `StepSaves(records, mode, attempt, step)` for a new attempt, with the step it begins
   with, and `StepSaves(records, mode, found.header)` for a save that the player goes on with. The opened save then counts as this
   run's checkpoint.
-- Keep a `world.copy()` of the checkpoint in memory, with its step: of `found.world` before the first tick, and of the world at every
+- Keep a `world.copy()` of the checkpoint in memory, with its step: of `found.world` before `forgetFingers()`, and of the world at every
   tick for which `afterTick` answered with a capture. When he tries again, go on from a copy of it, and before `forgetFingers()` call
   `afterRetry(checkpoint, step, sitting)`. Offer the capture. Then ending the game does not undo a loss. When the answer is null, this
-  run has no checkpoint of its own, so begin the mission again. The save on the disk may be of another run. On levels and in modes
-  without checkpoints it is always null.
+  run has no checkpoint of its own, so begin the mission again. Before the first checkpoint there is also no copy to go on from. The
+  save on the disk may be of another run. On levels and in modes without checkpoints it is always null.
 - A retry turns the tick back, so it begins a new run log: `goOn(records.write(capture), world)` with the capture and the world he goes
   on from, then `forgetFingers` of the recorder. When the mission begins again, call `begin`.
   What he did after the last save is still lost when the game ends before he tries again.
+- While a run is logged, call the `forgetFingers` of its `Recorder` and never the world's, or the log plays differently.
+  A log whose input changes at every tick reaches the 4 MB of `Records.MAX_BYTES` after 75,000 to 107,000 ticks. So begin a new log
+  at each checkpoint.
 - After a failed save you may offer the same capture again to the same worker. There it never pushes out a newer one. Wait a few
   seconds first, because a full disk stays full. What `onSaved` throws comes out of
   `close()`.
+- Make the store as `CheckpointStore(files, records, profiles::open)`. Then a won mission is not offered, the run before it that he
+  did not finish is, and saving pushes no unfinished run out for a won one. A run that he left before its first save does not
+  bring the run before it back as if it were the latest: that one is `ANOTHER_RUN`.
 - Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, call
   it an older save, and never open it without asking him. Only one older run has a place.
+  Show `header.difficulty` beside every offer, because a run keeps its level when he has chosen another one since.
   When a player goes from run B back to run A, the first new step of A puts B's save there, and the older save of A is gone.
 - When the player goes on, after opening a game or after coming back from another app, call `world.forgetFingers()` once before
   the first tick. Do the same for a new run, at tick 0. Take the controls of every tick from its answer with `fingers.input(touch)`, until he leaves again. He
@@ -85,7 +101,7 @@ game around it, so these rules are the host's.
   saves of it then do not open. `Found.Unusable.changed` names the run, so offer to begin the same mission again.
   When an earlier run opens in its place, `Found.Game.changed` names it, so show `MISSION_CHANGED` as well.
 - When `Found` is `Unusable`, show its `notice`, and for `TooNew` show `SAVE_TOO_NEW`. Ask the player what to do. `CouldNotRead` may pass,
-  so try again first. When it lasts and names files in `silent`, ask him too.
+  so try again first and show its `notice`. When it lasts and names files in `silent`, ask him too.
 - Ask him also during a run, when the game he plays opened well and no save succeeds. That is `BlockedByNewer`, or a `Failed`
   that keeps naming files in `silent`. The save he plays from stays, unless its own file is one of those in `silent`. Then
   that one is moved aside too. So offer the newest capture again to the new worker straight after `clearTheWay`.
@@ -99,4 +115,9 @@ game around it, so these rules are the host's.
 
 - When a save fails, also with `BlockedByNewer`, show `notice.text(language)` once, with the language of the profile, and let him play on. The newest
   save from before is still whole. The reason beside the notice is for developers and is never shown.
-- When `ProfileStore` throws, show `noticeOf(problem)` in the same way.
+- When the game starts, ask `ProfileStore.notice()` before anything is written, and show what it answers. A newer game's profile is
+  kept aside by the first write.
+- When `ProfileStore.open()` throws, nothing was being saved. Try again and show `COULD_NOT_READ`. When it lasts, or when `begin` keeps
+  failing although there is room, ask him whether to go on without the file that does not answer, and only then call
+  `ProfileStore.clearTheWay()`. When both files are silent he loses his rewards and settings, so say that. When another call throws, show
+  `noticeOf(problem)` as for a failed save.
