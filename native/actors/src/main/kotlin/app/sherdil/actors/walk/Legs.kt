@@ -450,7 +450,7 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
     /** The first moment of a man who was not there before. On a hill his boots tip as his ankles need. */
     fun stand(plan: () -> Plan): Plan {
         for (leg in both) {
-            fun misses() = plan().alone(leg.side).misses()
+            fun misses() = plan().misses(leg.side)
             if (leg.foot.slope != 0.0 && misses()) tip(leg) { !misses() }
         }
         return plan()
