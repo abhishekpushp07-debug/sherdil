@@ -19,7 +19,6 @@ import app.sherdil.firstnight.NightView
 import app.sherdil.firstnight.SpotState
 import app.sherdil.firstnight.Step
 import app.sherdil.rules.Action
-import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Guard
 import app.sherdil.rules.Item
@@ -336,7 +335,7 @@ internal class NightHud(
             val seen = foe.id in world.visible
             val warns = foe.id in session.warnings
             if (!seen && !warns) continue
-            val point = project(foe)
+            val point = camera.projectFigure(foe)
             val x = point.x / scale
             val y = point.y / scale
             val onScreen = seen && point.depth > 0 && x in 24f..w - 24f && y in 94f..h - 84f
@@ -373,10 +372,6 @@ internal class NightHud(
             c.restore()
         }
     }
-
-    private fun project(foe: Foe) = camera.project(
-        foe.pos.x, snowHeight(foe.pos.y) + foe.raised + if (foe.stance == Stance.STAND) 1.0 else .58, foe.pos.y,
-    )
 
     private fun controls(c: Canvas) = with(c) {
         val held = active(Control.MOVE)
@@ -572,7 +567,7 @@ internal class NightHud(
                     }
                     Control.MOVE, Control.LOOK, Control.WARNING -> if (!touch.dragged && hypot(x - touch.x, y - touch.y) <= 12f) {
                         if (touch.warning != null) session.faceWarning(touch.warning, camera)
-                        else select(x, y)
+                        else session.selectFigure(camera, scale, x, y)
                     }
                     Control.USE, Control.COVER -> Unit
                 }
@@ -581,25 +576,6 @@ internal class NightHud(
         }
         invalidate()
         return true
-    }
-
-    private fun select(x: Float, y: Float) {
-        var selected: Foe? = null
-        var closest = 49f
-        for (id in world.visible) {
-            val foe = world.foe(id) ?: continue
-            if (!foe.hostile) continue
-            val p = project(foe)
-            val d = hypot(x - p.x / scale, y - p.y / scale)
-            if (p.depth > 0 && d < closest) {
-                selected = foe
-                closest = d
-            }
-        }
-        selected?.let {
-            camera.face(it.pos.x, it.pos.y)
-            session.target(it.id)
-        }
     }
 
     private companion object {
