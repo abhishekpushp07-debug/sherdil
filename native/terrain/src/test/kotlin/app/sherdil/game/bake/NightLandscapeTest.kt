@@ -160,6 +160,35 @@ class NightLandscapeTest {
         for (z in 88..96 step 2) assertTrue(rows.getValue(z).all { it < -18 })
     }
 
+    @Test fun westernSnowTongueMeandersFromTheMoraineAndSplitsAroundDampTill() {
+        val land = ByteBuffer.wrap(night.land.encode()).order(ByteOrder.LITTLE_ENDIAN)
+        val ice = mutableMapOf<Int, MutableList<Int>>()
+        val till = mutableMapOf<Int, MutableList<Int>>()
+        repeat(land.getInt(0)) { i ->
+            val start = 8 + i * 20
+            val x = land.getFloat(start).toInt()
+            val z = land.getFloat(start + 8).toInt()
+            if (x !in 24..52 || z !in -12..84) return@repeat
+            val red = land.get(start + 12).toInt() and 255
+            val green = land.get(start + 13).toInt() and 255
+            val blue = land.get(start + 14).toInt() and 255
+            if (blue - red > 48) ice.getOrPut(z) { mutableListOf() }.add(x)
+            if (blue - red < -16 && green < 87) till.getOrPut(z) { mutableListOf() }.add(x)
+        }
+        val bends = (-10..40 step 2).map { z ->
+            val bank = ice[z].orEmpty()
+            assertTrue("Missing or solid sheet at z=$z", bank.size in 2..8)
+            bank.average()
+        }
+        assertTrue("Straight edge", bends.max() - bends.min() > 6)
+        val bars = (44..60 step 2).count { z ->
+            val bank = ice[z].orEmpty()
+            bank.size >= 2 && till[z].orEmpty().any { it > bank.first() && it < bank.last() }
+        }
+        assertTrue("Only $bars split bars with a wet channel", bars >= 5)
+        assertTrue("Snow reached the yard", ice.keys.none { it >= 76 })
+    }
+
     @Test fun thePassHasTwoRaisedShouldersAndEveryPlayableTrunkMatchesLiveCover() {
         var west = 0.0
         var east = 0.0

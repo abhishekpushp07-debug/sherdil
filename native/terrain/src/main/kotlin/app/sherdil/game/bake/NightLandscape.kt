@@ -134,14 +134,28 @@ private fun relief(x: Double, z: Double): Double {
 private fun diffuse(x: Double, z: Double, n: TerrainPoint): Int {
     val light = .60 + .78 * maxOf(0.0, -.88 * n.east + .43 * n.up - .20 * n.south)
     val fleck = 9 * sin(x * .21 + cos(z * .35)) + 6 * cos(z * .52 + .16 * x)
+    // Old snow below the west spur breaks into two unequal bars. A shallow
+    // runnel of wet till shows through where the smaller bar thaws first.
+    var drift = 0.0
+    var damp = 0.0
+    if (x in 16.0..56.0 && z in -22.0..76.0) {
+        val reach = smooth((z + 22) / 14) * smooth((76 - z) / 20)
+        val axis = 37.3 + 4 * sin(.156 * z + .63) + 1.18 * cos(.294 * z - .7)
+        val u = x - axis + .88 * sin(.33 * x + .44 * z) + .72 * cos(.65 * x - .19 * z)
+        val fork = smooth((z - 32) / 17)
+        val tongue = smooth((5.7 + 1.3 * sin(.39 * z) - 1.6 * fork - abs(u + 6.4 * fork)) / 3)
+        val bar = smooth((4.5 + .91 * cos(.33 * z) - abs(u - 4.9 * fork)) / 2.7)
+        drift = reach * maxOf(tongue, bar * fork * smooth((69 - z) / 14))
+        damp = reach * smooth((9 + 3 * fork - abs(u + .9)) / 4) * (1 - drift)
+    }
     if (z < -8) {
         // The ground material reads brightness from green and frost from blue minus red.
         // Snow lodges in the shaded gullies while the rough, exposed faces stay dark.
         val north = -z - 8
         val cut = 1 - smooth((abs(x - drainage(north)) - 4) / 9)
         val flutes = .27 * sin(.37 * x + .21 * z) + .18 * sin(.19 * x - .49 * z)
-        val snow = smooth(north / 10) * smooth(.12 + cut + .43 * n.east + .39 * n.up + flutes)
-        val gravel = (90 + fleck) * light
+        val snow = maxOf(drift, smooth(north / 10) * smooth(.12 + cut + .43 * n.east + .39 * n.up + flutes))
+        val gravel = (90 + fleck - 24 * damp) * light
         val red = (gravel - 14 * snow).roundToInt().coerceIn(0, 255)
         val green = (gravel - 11 + 66 * snow).roundToInt().coerceIn(0, 255)
         val blue = (gravel - 34 + 118 * snow).roundToInt().coerceIn(0, 255)
@@ -152,7 +166,7 @@ private fun diffuse(x: Double, z: Double, n: TerrainPoint): Int {
     // Follow the gap between the two moraines down to the clearing. A dark
     // gravel bed splits the drift into unequal banks that rejoin on gravel bars.
     // Encode it in the existing frost and light channels, keeping the route dry.
-    if (z < 86 && x in 25.0..142.0) {
+    if (z < 86 && x in 16.0..142.0) {
         val fan = smooth((z + 8) / 8) * smooth((86 - z) / 15)
         val bend = 84 + 10 * sin(.105 * z) - 4 * sin(.177 * z)
         val across = x - bend + 1.6 * sin(.43 * z + .32 * x) + .9 * cos(.71 * z - .52 * x)
@@ -161,8 +175,8 @@ private fun diffuse(x: Double, z: Double, n: TerrainPoint): Int {
         val left = bank(-split, 6.6 + 1.5 * sin(.19 * z))
         val right = bank(split, 6.8 + 2 * cos(.24 * z + .3))
         val shoal = bank(-20 + 6 * sin(.09 * z), 5.8) * smooth(.39 + .71 * sin(.25 * z))
-        val ice = fan * maxOf(left, right, shoal)
-        val shadow = fan * smooth((split + 1 - abs(across)) / 3.6) * (1 - ice)
+        val ice = maxOf(drift, fan * maxOf(left, right, shoal))
+        val shadow = maxOf(damp, fan * smooth((split + 1 - abs(across)) / 3.6) * (1 - ice))
         val bed = fleck - 24 * shadow
         if (ice > 0 || shadow > 0) {
             val r = (106 + bed - 12 * ice).roundToInt()
