@@ -496,6 +496,7 @@ class DirectorTest {
         for ((id, row) in Design.rows("difficulty")) {
             val level = Difficulty.valueOf(id.uppercase())
             assertEquals("eases off" in row.get("note").asString, level.row.eases, "$level against the note in the table")
+            assertEquals(row.get("numbers").asDouble, level.row.numbers, "$level against the numbers in the table")
         }
 
         // Afterwards only the memory of the ease tells the two worlds apart.

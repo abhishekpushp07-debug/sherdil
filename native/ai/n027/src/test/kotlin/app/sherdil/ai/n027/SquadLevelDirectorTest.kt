@@ -33,7 +33,8 @@ class SquadLevelDirectorTest {
             assertEquals(scenario.copy(setups = emptyList()).atLevel(seed, level).foes, scaled.foes, "The squads never change who is there")
             assertEquals(emptyList(), scaled.problems(), "Seed $seed on $level")
             val world = scaled.world(seed, Options(level))
-            assertEquals(squads.squads.map { it.id }, Squads.of(world).all.map { it.id }, "The world knows every squad")
+            // Whoever has no squad gets one of his own.
+            assertTrue(Squads.of(world).all.map { it.id }.containsAll(squads.squads.map { it.id }), "The world knows every squad")
 
             val before = scenario.foes.associateBy { it.id }
             val now = scaled.foes.associateBy { it.id }
