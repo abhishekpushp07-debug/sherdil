@@ -98,6 +98,9 @@ class Aim {
     var tapped: Long? = null
     var tappedHiddenTicks = 0
 
+    /** Where the soldier last saw him. */
+    var tappedAt: Vec2? = null
+
     /** The next target or gun must settle from the beginning. */
     fun unsettle() {
         settle = 0
@@ -112,6 +115,7 @@ class Aim {
         it.settledGun = settledGun
         it.tapped = tapped
         it.tappedHiddenTicks = tappedHiddenTicks
+        it.tappedAt = tappedAt
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -121,6 +125,7 @@ class Aim {
         addOptional(settledGun) { add(it) }
         addOptional(tapped) { add(it) }
         add(tappedHiddenTicks)
+        addOptional(tappedAt) { add(it) }
     }
 }
 
