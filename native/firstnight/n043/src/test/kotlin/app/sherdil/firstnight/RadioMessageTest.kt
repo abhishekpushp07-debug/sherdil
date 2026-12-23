@@ -69,7 +69,7 @@ class RadioMessageTest {
         val message = RadioMessage(night.attempt)
         night.take(ChowkiId.RADIO)
         message.step(night.attempt)
-        assertEquals(listOf(Phrase.TRENCH), night.listen(message, Phrase.POST.ticks + 5).map { it.second })
+        assertEquals(listOf(Phrase.MEN), night.listen(message, Phrase.POST.ticks + 5).map { it.second })
 
         night.man.hp = 0.0
         assertEquals(emptyList(), night.listen(message, 1))
@@ -77,7 +77,7 @@ class RadioMessageTest {
         assertNull(message.phrase, "A lost night is silent")
         night.attempt.retry()
         assertTrue(night.night.radioHeld)
-        assertEquals(listOf(Phrase.TRENCH, Phrase.SIGNAL, Phrase.INSIDE), night.listen(message, whole).map { it.second })
+        assertEquals(listOf(Phrase.MEN, Phrase.INSIDE), night.listen(message, whole).map { it.second })
     }
 
     @Test
@@ -106,6 +106,18 @@ class RadioMessageTest {
             assertEquals(night.world.status == Status.PLAYING, message.phrase != null)
         }
         assertEquals(Status.WON, night.world.status)
+    }
+
+    @Test
+    fun `Radio message · a man who goes straight to the fire still hears the last word`() {
+        val night = collecting()
+        night.take(ChowkiId.RADIO)
+        val before = night.world.tick
+        night.toTheFire()
+        night.hold(ChowkiId.FIRE, 90)
+        assertEquals(Status.WON, night.world.status)
+        val ticks = night.world.tick - before
+        assertTrue(whole < ticks, "The message takes $whole ticks and the way to the fire $ticks")
     }
 
     @Test
@@ -142,7 +154,7 @@ class RadioMessageTest {
             assertTrue(line.english.isNotBlank() && line.english.all { it.code < 128 }, "$line")
             assertTrue(line.hindi.any { it in '\u0900'..'\u097F' } && line.hindi.none { it in 'a'..'z' || it in 'A'..'Z' }, "$line")
         }
-        val names = Phrase.entries.map { it.line.english }.filter { ':' in it }.map { it.substringAfter(": ").removeSuffix(".") }
+        val names = Phrase.entries.flatMap { Regex(": (\\w+)").findAll(it.line.english) }.map { it.groupValues[1] }
         assertEquals(listOf("Bhola", "Toofan"), names)
     }
 

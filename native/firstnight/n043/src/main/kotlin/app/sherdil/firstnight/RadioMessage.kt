@@ -10,14 +10,13 @@ val LEADER = Line("Mukhiya", "मुखिया", "Leader")
 
 /**
  * What the leader reads out on the captured radio: tonight's duty list of the player's own post, and how he got it.
- * A phrase stays on the screen for [ticks], long enough to say it slowly and to read it.
+ * A man who goes straight from the scout to the fire still hears it all. A phrase stays on the screen for [ticks], long enough to say it slowly and to read it.
  * [static] is the loudness of the hiss under the voice, where the voice is 1. It drops for the words that matter most.
  */
 enum class Phrase(val key: String, val line: Line, val ticks: Int, val static: Double) {
-    POST("radio.post", Line("Chowki Saat. Aaj raat ki duty.", "चौकी सात। आज रात की ड्यूटी।", "Post Seven. Tonight's duty."), 100, 0.35),
-    TRENCH("radio.trench", Line("Khandak, aath se barah: Bhola.", "खंदक, आठ से बारह: भोला।", "Trench, eight to twelve: Bhola."), 100, 0.35),
-    SIGNAL("radio.signal", Line("Signal kamra, barah se chaar: Toofan.", "सिग्नल कमरा, बारह से चार: तूफ़ान।", "Signal hut, twelve to four: Toofan."), 110, 0.35),
-    INSIDE("radio.inside", Line("Yeh list humein andar ke ek aadmi ne di hai.", "यह लिस्ट हमें अंदर के एक आदमी ने दी है।", "A man inside your post gave us this list."), 160, 0.15),
+    POST("radio.post", Line("Chowki Saat, raat ki duty.", "चौकी सात, रात की ड्यूटी।", "Post Seven, night duty."), 70, 0.35),
+    MEN("radio.men", Line("Khandak: Bhola. Signal kamra: Toofan.", "खंदक: भोला। सिग्नल कमरा: तूफ़ान।", "Trench: Bhola. Signal hut: Toofan."), 80, 0.35),
+    INSIDE("radio.inside", Line("Yeh list andar ke aadmi ne di.", "यह लिस्ट अंदर के आदमी ने दी।", "A man inside gave us this list."), 110, 0.15),
 }
 
 /**

@@ -26,7 +26,7 @@ class RadioInterruptedTest {
     @Test
     fun `Interrupted · on any tick it falls silent, and the phrase that was cut comes back once from its beginning`() {
         // Around the end of the first phrase, and on the first and last tick of the message.
-        for (cut in listOf(0, 1, 50, 98, 99, 100, 101, whole - 1)) {
+        for (cut in listOf(0, 1, 68, 69, 70, 71, whole - 1)) {
             val (night, message) = begun()
             val before = listOf(Phrase.POST) + night.listen(message, cut)
             val current = before.last()
@@ -51,7 +51,7 @@ class RadioInterruptedTest {
         message.resume()
         assertEquals(listOf(Phrase.POST), night.listen(message, 1))
         assertEquals(emptyList(), night.listen(message, Phrase.POST.ticks - 1))
-        assertEquals(listOf(Phrase.TRENCH), night.listen(message, 1))
+        assertEquals(listOf(Phrase.MEN), night.listen(message, 1))
     }
 
     @Test
@@ -72,11 +72,11 @@ class RadioInterruptedTest {
     fun `Interrupted · a saved message goes on where it was cut, and one heard to the end stays silent`() {
         val (night, message) = begun()
         assertEquals(0, message.heard)
-        // The phone closes the game in the middle of the first phrase, then of the third.
+        // The phone closes the game in the middle of the first phrase, then of the last.
         val second = RadioMessage(night.attempt, message.heard)
-        assertEquals(listOf(Phrase.POST, Phrase.TRENCH, Phrase.SIGNAL), night.listen(second, Phrase.POST.ticks + Phrase.TRENCH.ticks + 5))
+        assertEquals(Phrase.entries.toList(), night.listen(second, whole - 5))
         val third = RadioMessage(night.attempt, second.heard)
-        assertEquals(listOf(Phrase.SIGNAL, Phrase.INSIDE), night.listen(third, whole))
+        assertEquals(listOf(Phrase.INSIDE), night.listen(third, whole))
         assertEquals(emptyList(), night.listen(RadioMessage(night.attempt, third.heard), whole))
     }
 }
