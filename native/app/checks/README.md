@@ -1045,3 +1045,30 @@ geometry audits passed. SHA-256 is
 ./gradlew --offline :app:testDebugUnitTest --tests '*FieldTargetTest' --tests '*AssistedYawTest' --tests '*ReloadPauseTest' --tests '*FreshStanceTest' --tests '*BracedTurnTest' --tests '*LowTrailTest'
 python3 -B app/checks/night_yard.py "$apk" app/build/reports/low-trail.bin
 ```
+
+### Steering and the middle sandbags
+
+Build 48 at `ef237f336` passed all 80 targeted cases, both geometry
+checks, the offline audit and the debug signature check. Its 34 assets and
+the 330-frame low-trail tape are byte-identical to build 47. The 47 replay
+therefore still shows this route. The debug APK SHA-256 is
+`23680489ccee62fd28087761dbcdf3ad5aeeb8ec1a780e0594c0eb3f20aff3e1`.
+
+* SteeringTest checks the stick through an assist, including a pause at
+  the centre, a thumb lift, a posture change and interruption. The stick
+  adopts the new heading on arrival. The old heading previously survived
+  a completed turn, while crossing the centre prematurely changed it.
+* CloseHoldTest exercises oblique turns at 3 m. In the largest prior
+  miss the support palm was 103.39 mm off the grip line. It can now slide
+  24 mm along the straight handguard. All three cases check for less than
+  1 mm of error against this bounded segment and the fixed trigger grip.
+  This is a joint measurement. Pistol turns remain a separate case.
+* YardShelterTest runs the same climb with and without a final peek.
+  At tick 300 it tests a direct shot from each of the two guard positions
+  on separate copies. Both strike the sandbags with zero damage when low.
+  Standing or removing the wall costs 9.24 and 10.17 health respectively.
+  The guards did not fire naturally in that interval.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*SteeringTest' --tests '*CloseHoldTest' --tests '*YardShelterTest' --tests '*LowTrailTest'
+```
