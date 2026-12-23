@@ -9,7 +9,9 @@ import app.sherdil.rules.Input
 import app.sherdil.save.forgetFingers
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The mission is the real one, and only its codec stands in. */
 class FingersTest {
@@ -23,9 +25,8 @@ class FingersTest {
         assertEquals(2, resumed.soldier.devices)
     }
 
-    /** The mission itself still takes that lost finger for one that let go. That example is in the evidence, for N039. */
     @Test
-    fun `Fingers · the finger on the radio is gone after loading, and the mission can see that`() {
+    fun `Fingers · a finger that was on the radio does not take it after loading, and a new press does`() {
         val live = SmallNight.start()
         for (spot in listOf(SmallNight.SPOT, SmallNight.OTHER_SPOT)) live.place(spot)
         live.play(200)
@@ -36,5 +37,10 @@ class FingersTest {
         assertEquals(SmallNight.RADIO, resumed.lastControls.take)
         resumed.forgetFingers()
         assertNull(resumed.lastControls.take)
+        resumed.play(5)
+        assertFalse(Night.of(resumed).radioHeld)
+        resumed.play(1, Input(take = SmallNight.RADIO))
+        resumed.play(1)
+        assertTrue(Night.of(resumed).radioHeld)
     }
 }
