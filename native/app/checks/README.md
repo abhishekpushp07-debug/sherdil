@@ -227,3 +227,19 @@ The following are submissions from the host replay of the mission geometry.
 
 The measurements above are software checks. Physical frame pacing, temperature,
 input, owner judgement and quality ratings remain pending.
+
+To replay the architecture checks in motion, use separate output names for the
+gameplay trace and the three exterior camera moves. Both use the same APK.
+
+```sh
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/approach.bin /tmp/chowki-patrol.mp4
+python3 -B app/checks/night_tour.py "$apk" /tmp/chowki-post.mp4
+```
+
+The first clip draws 210 frames from the tested Kotlin walk to cover. The second
+draws 81 frames per shot around the sandbags, radio mast and armoury, using the same
+3D positions and lens as the static probes. This inspection camera omits soldiers.
+The encoded frame rate is set by the exporter. It gives no information about runtime
+speed. On the earlier package the additional asset check rejected wall 230 because
+it lacked the new finishes. The current package has the expected finishes on every
+required piece with a single material code per triangle.
