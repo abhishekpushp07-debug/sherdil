@@ -166,14 +166,18 @@ internal fun solve(plan: Plan): Moment {
             // Each end is measured from the ground under it, because on a slope one of them is lower.
             val tipY = foot.ballY + (foot.ballY - foot.heelY) * ((TIP_AHEAD - BALL_AHEAD) / SOLE)
             fun sunk() = listOf(heel(side) to foot.heelY, toeTip(side) to tipY).maxOf { (end, ground) -> ground + foot.lift * 0.7 - (placement.frame * (pose.frame(end.bone) * end.local.at)).y }
-            // On a steep hill it can be a long way.
-            val most = if (foot.slope != 0.0) 16 else 6
+            // On a steep hill it can be a long way. A leg folded up as far as it goes only gets worse by it, so there the best height counts.
+            val highest = if (foot.slope != 0.0) 0.27 else 0.10
+            fun lift(by: Double) = pose.plantFoot(side, model * sole.copy(at = sole.at + Vec3.UP * by), pole = model.turn * knee)
             var up = 0.0
+            var best = 0.0 to sunk()
             var tries = 0
-            while (gap > 1e-3 && sunk() > 5e-4 && tries++ < most && up < most * 0.0167) {
-                up = min(most * 0.0167 + 0.01, up + sunk())
-                pose.plantFoot(side, model * sole.copy(at = sole.at + Vec3.UP * up), pole = model.turn * knee)
+            while (gap > 1e-3 && sunk() > 5e-4 && tries++ < highest * 60 && up < highest) {
+                up = min(highest + 0.01, up + sunk())
+                lift(up)
+                if (sunk() < best.second) best = up to sunk()
             }
+            if (up != best.first) lift(best.first)
         }
         pose.bend(toe(side), flex = Math.toDegrees(boot.bend))
     }
