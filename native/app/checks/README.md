@@ -442,3 +442,59 @@ startup skipped frames. The subsequent entry build passed the signature,
 offline, mesh and camera checks on the host. Both APKs contain the same 30
 assets. Repeating the bunker and climb runs after this camera change produced
 byte-identical recordings. These checks leave phone speed and play quality open.
+
+### Hinged entrance and interior supply check
+
+The immediate disappearance described in the preceding takes was replaced
+in `c1d4bff6d`. The mission still owns collision, noise, destruction and
+checkpoint state. The visible leaf uses one transform at the pintle. A kick
+takes 12 simulation ticks and a quiet push takes 23. The clearance guard
+can advance a quiet swing for an approaching body. The full angle is 180°.
+
+Run from `native/` with the matching trimmed debug package as `$apk`.
+Use the host dependencies listed above.
+
+```sh
+./gradlew --offline :terrain:test --tests '*NightPostsTest' --tests '*NightLootTest' --tests '*NightRoofTest'
+./gradlew --offline :app:testDebugUnitTest --tests '*ArmouryHingeTest' --tests '*ArmouryPassageTest' --tests '*SurfaceTextureTest'
+reports=app/build/reports
+python3 -B app/checks/night_clearance.py "$apk" "$reports/armoury.bin" --armoury
+python3 -B app/checks/night_replay.py "$apk" "$reports/armoury.bin" "$reports/entry.mp4" --armoury
+python3 -B app/checks/night_supplies.py "$apk" "$reports/supplies.bin" "$reports/stores"
+```
+
+The trimmed debug build at `32c81314f` produced a 20,226,620-byte debug APK with SHA-256
+`7fbe2fe4f42297853c4827052f785d8fac58bda4465761b48c3c9ad7eec87c88`.
+Signature and offline checks passed. The only changed mission meshes since
+`e68c1c4a2` were the door and pickup batches. The 102 mission batches contain 277,258
+triangles, including 500 on the door and 2,924 across loot. The survey,
+mission height samples and two terrain light fields matched the old package.
+The new 256 × 256 byte mask shares the existing foliage texture's alpha channel.
+
+In `3152c462b`, the eight-second recording was extended to twelve seconds,
+retaining the first 240 poses exactly. The panel starts moving at frame
+199 (6.60 s) and lies against the jamb at 210 (6.97 s). Frame 198 had the
+smallest sampled clearance of 0.315 m beyond the body cylinder. This checks
+the recorded positions, not every limb or an arbitrary continuous path.
+At 384 × 216 the largest foreground overlap across 360 poses was 0.38%
+at 314. All five wall sections and the gable are retained during the final
+turn. The replay uses host GL and recorded poses. It does not time Android.
+
+The vest, helmet, matching ammunition and two mission cases are separate
+and reachable on foot. Reserve increased by 24 and the mission count by two.
+At the 960 × 540 doorway bearings of 225° and 231° each object changed
+at least 432 visible pixels above 2 cm of relief, excluding the ground
+contacts. The previous box models had no amber panel pixels. The new
+cases each showed at least 68 across these two views. The camera can
+hide the near jamb from this position. At 232° farther inside, with
+the walls present, the dimmer west pane's floor reflection measured 149
+red versus 86 under the mullion and 68 on the shaded boards. The previous
+unlit deck measured 77, 71 and 74. No recognition or phone score is implied.
+
+The first 240 frames also decoded at 960 × 540 with a peak mean luma
+change of 4.04 levels out of 255 at frame 225. A separate 864 × 720
+projection of the same doorway bearings put the second case outside
+the picture at 225° and 231°. The square view needs its own turn check.
+The hinged-door build reached the Android mission on the software
+emulator before the lighting, contact and runner changes. That launch
+does not verify the updated package or performance on a physical phone.
