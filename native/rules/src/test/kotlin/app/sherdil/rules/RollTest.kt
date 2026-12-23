@@ -373,6 +373,7 @@ class RollTest {
                     repeat(30) { tick ->
                         if (tick == stays) world.removeCover(id)
                         world.play(Input())
+                        assertEquals(added + tick + 1 < 15, world.soldier.action is Action.Roll, "A panel at $added does not change how long he rolls")
                         assertTrue(clear(world), "A panel at $added, $degrees degrees: he is at ${world.soldier.pos} in $panel after $tick")
                     }
                     if (distance(world.soldier.pos, open.soldier.pos) > 0.05) pushed++
