@@ -4,11 +4,9 @@ import app.sherdil.rules.Body
 import app.sherdil.rules.DT
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Player
-import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Steps
 import app.sherdil.rules.Vec2
-import app.sherdil.rules.World
 import app.sherdil.rules.forward
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.length
@@ -64,7 +62,7 @@ internal class Course(body: Body) {
     val toTurn get() = turn(hips.at, aim + 0.62 * twist).let { if (it * about < 0) it + about * 2 * PI else it }
 
     /** Takes in one tick. Answers whether he has just set off. */
-    fun follow(world: World, body: Body): Boolean {
+    fun follow(body: Body): Boolean {
         moved = body.pos - root
         root = body.pos
         val metres = moved.length
@@ -82,7 +80,7 @@ internal class Course(body: Body) {
         goal = strideOf(body.stance, gait)
         stride = stride.toward(goal, 0.3)
 
-        aim = aimOf(world, body)
+        aim = body.heading
         val off = turn(aim, headingOf(travel))
         backwards = gait != Gait.STILL && abs(off) > if (backwards) 1.6 else 1.85
         twist = if (gait == Gait.STILL) 0.0 else if (backwards) turn(PI, off) else off
@@ -100,11 +98,6 @@ internal class Course(body: Body) {
             val over = turn(boot.yaw, hips.at)
             if (abs(over) > HIP_TURN) hips.hold(hips.at - over + over.coerceIn(-HIP_TURN, HIP_TURN))
         }
-    }
-
-    private fun aimOf(world: World, body: Body): Double {
-        val target = (body as? Soldier)?.aim?.target?.let(world::foe) ?: return body.heading
-        return if (target.pos == body.pos) body.heading else headingOf(target.pos - body.pos)
     }
 }
 

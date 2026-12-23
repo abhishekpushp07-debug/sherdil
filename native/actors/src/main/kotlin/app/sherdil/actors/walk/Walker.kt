@@ -88,7 +88,7 @@ class Walker(val id: Long, seed: Long = 0) {
         /** Follows the body through one tick and answers with the steps it covered. */
         fun move(world: World, body: Body): Double {
             val speed = course.moved
-            val setsOff = course.follow(world, body)
+            val setsOff = course.follow(body)
             // The hips keep some of their old speed for a moment. That is his weight.
             val change = (course.moved - speed) * (0.8 / DT)
             val push = Vec2(driftX.speed, driftY.speed) - change
