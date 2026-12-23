@@ -162,6 +162,7 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 76. **Height follows a change of stance over its ticks** in the rules, for him and for the men, instead of jumping at one end. One change with one new golden. (M07 with M01 and M03)
 77. **Only a won night writes izzat, in both directions.** A lost or practice night writes nothing, because he plays the same night again; the loss screen still shows the counts and the grade. This settles "won or lost" on the card of N039.19. (M19)
 78. **A man who has begun a run to cover finishes it**, also when he comes within his own sight of the soldier. Before, he dropped it in the open and walked on under fire. It makes the fight harder; that is balanced by how many men fight at once and by the pace of the waves, never by worse men. For the simple test player the goal over at least 120 seeds is: Rangroot 70 % and more, Jawan about half, Commando a quarter, Sherdil a tenth. (M13, balance M17 and M19)
+79. **On the stair everybody walks at most 1.5 m/s**, up and down. At the 2.2 m/s of a walk he would take seven steps a second on treads of 0.30 m. (M07, M09)
 
 ## From stand-ins to one real enemy
 
