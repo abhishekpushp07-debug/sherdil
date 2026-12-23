@@ -58,7 +58,8 @@ fun grenadesLeft(world: World, foe: Foe): Int {
 internal fun quarry(world: World, foe: Foe): Vec2? {
     val state = Minds.of(world)[foe].state
     if (!takesPart(world, foe) || state is State.Routine || state is State.Suspicious) return null
-    return Senses.of(world)[foe].lastSeen
+    // A noise somewhere else can alarm a man who only glimpsed the soldier.
+    return Senses.of(world)[foe].lastSeen?.takeIf { state !is State.Alert || distance(it, state.lastKnown) <= SAME_PLACE }
 }
 
 /** A man who is dead, gave up, runs for an exit or is far away has no part in the fight. */
