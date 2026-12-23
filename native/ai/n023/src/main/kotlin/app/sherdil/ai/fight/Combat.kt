@@ -106,8 +106,10 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     }
     val old = fighter.plan
     val again = old == null || old.step !in UP && (old.spot != fighter.spot || old.waits && fighting.canChoose)
-    val plan = if (again) begin(world, fighting, foe, threat) else checkNotNull(old)
     val gun = fighting.gunOf(world, foe)
+    val plan = (if (again) begin(world, fighting, foe, threat) else checkNotNull(old))
+        // Once he sees the soldier, whatever he meant to fire blind is an ordinary burst.
+        .let { if (it.blind && shotChance(world, foe, gun) > 0.0) it.copy(blind = false, sprayed = 0) else it }
     if (plan.step != Step.FIRE) trigger(gun, held = false)
     if (plan.step != Step.RUN && threat != foe.pos) face(foe, headingOf(threat - foe.pos))
     fighter.plan = when (plan.step) {
@@ -214,8 +216,6 @@ private fun look(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
 private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun, threat: Vec2): Plan {
     val chance = shotChance(world, foe, gun)
     var left = gun.weapon.burstRounds - plan.fired
-    // Once he sees the soldier the rest of the burst is an ordinary one.
-    if (chance > 0.0 && plan.blind) return fire(world, foe, fighter, plan.copy(blind = false, sprayed = 0), gun, threat)
     val blind = plan.blind && chance <= 0.0 && blindChance(world, foe, gun, threat) > 0.0
     if (left == 0 || chance <= 0.0 && !blind || gun.rounds == 0) {
         trigger(gun, held = false)
