@@ -14,6 +14,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Size
+import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
 import kotlin.test.Test
@@ -43,7 +44,7 @@ class RealTest {
         var brokenAt = 0L
         var engagedTicks = 0
         var before = 100.0
-        while (world.tick < 60 * 30 && log.none { it is Escaped }) {
+        while (world.status == Status.PLAYING && world.tick < 60 * 30 && log.none { it is Escaped }) {
             rules.step(world, Input(tap = order.find { world.foe(it)!!.hp > 0.0 }, holdFire = broken))
             log += world.events
             val breaks = NerveLost(1, NerveLevel.BROKEN) in world.events
@@ -59,6 +60,7 @@ class RealTest {
             broken = broken || breaks
         }
 
+        assertEquals(Status.PLAYING, world.status, "The soldier lives, at ${world.tick}")
         assertEquals(order, log.filterIsInstance<Event.Kill>().map { it.target })
         assertEquals(listOf(NerveLevel.SHAKEN, NerveLevel.BROKEN), log.filterIsInstance<NerveLost>().map { it.level })
         assertEquals(true, engagedTicks > 30, "They saw him and fought for $engagedTicks ticks")

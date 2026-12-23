@@ -1,5 +1,6 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.fight.coverSpots
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.State
@@ -10,9 +11,11 @@ import app.sherdil.ai.senses.Noticed
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.Radio
+import app.sherdil.ai.squads.RadioStage
 import app.sherdil.ai.squads.Shout
 import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.ai.squads.Squads
+import app.sherdil.ai.squads.Told
 import app.sherdil.ai.squads.world
 import app.sherdil.rules.Body
 import app.sherdil.rules.Calibre
@@ -736,7 +739,7 @@ class MoraleTest {
     }
 
     /**
-     * N023's men cannot shoot yet, so one rule here shoots for whoever has not laid down his weapon. This proves that a
+     * N023's fight is not part of these rules yet, so one rule here shoots for whoever has not laid down his weapon. This proves that a
      * prisoner has, and that nothing below moves him or lets him speak.
      */
     @Test
@@ -782,6 +785,25 @@ class MoraleTest {
         val states = men.drop(1).map { Minds.of(world)[world.foe(it)!!].state }
         assertEquals(true, states.all { it is State.Alert }, "$states")
         assertEquals(left, morale(1))
+    }
+
+    /** His squad breaks in this very tick. He is too far away to give up, so he runs. */
+    private fun breakHim(man: Long) {
+        tick { Morale.of(world)[world.squadOf(man)]!!.morale = 10.0 }
+        assertEquals(true, out(man) && !world.foe(man)!!.surrendered)
+    }
+
+    @Test
+    fun `Morale · a radio man who runs never finishes his report`() {
+        val (man) = squadAt(1, FoeKind.RADIOWALA to Vec2(50.0, 20.0))
+        world.bringIn(FoeKind.SARDAR to Vec2(5.0, 95.0))
+        assertEquals(true, world.events.none { it is Radio && it.stage == RadioStage.DONE })
+        breakHim(man)
+        repeat(300) {
+            tick()
+            val said = world.events.filter { it is Radio && it.sender == man || it is Shout && it.who == man || it is Told && it.sender == man }
+            assertEquals(emptyList(), said, "Tick $it")
+        }
     }
 
     @Test
@@ -1189,6 +1211,22 @@ class MoraleTest {
         assertEquals(Vec2(22.0, 20.0), other.pos)
         world.civilians -= other
         tick()
+        assertEquals(emptyMap(), Morale.of(world).freed)
+    }
+
+    @Test
+    fun `Morale · a freed person takes no cover from the enemy`() {
+        val (man) = squadAt(1, FoeKind.BANDOOKCHI to Vec2(30.0, 25.0))
+        world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(22.0, 24.0, 3.0, 0.6))
+        fun places(of: World) = coverSpots(of, of.foe(man)!!, threat = Vec2(22.0, 60.0)).map { it.at }
+        val place = places(world).first()
+        world.civilians += Civilian(80, place)
+        free(world, civilian = 80, shelter = place + Vec2(-12.0, 0.0))
+        // Twelve metres take seventy ticks at his pace.
+        repeat(75) {
+            assertEquals(true, place in places(world), "His place is still free for the enemy")
+            tick()
+        }
         assertEquals(emptyMap(), Morale.of(world).freed)
     }
 
