@@ -12,6 +12,29 @@ class EdgeWarningsTest {
     private fun foe(id: Long, x: Double, y: Double) =
         Foe(id, FoeKind.PEHREDAR, Vec2(x, y), 80.0, Routine.Stand)
 
+    @Test fun warningTextFitsAtTheMinimumSizeWithoutShrinkingTheTapTarget() {
+        assertTrue(EdgeWarnings.TEXT_SIZE >= 24f)
+        // Roboto Medium at 24 units, rounded up. The live HUD measures the installed font.
+        val range = 68f // 888 m
+        val edges = EdgeWarnings()
+        for (name in listOf(70f, 133f)) for (side in listOf(1.0, -1.0)) {
+            val span = EdgeWarnings.halfWidth(name, range)
+            edges.clear()
+            edges.offer(foe(101L, side, 0.0), origin, span)
+            for (width in listOf(720f, 864f, 1440f)) {
+                edges.place(origin, 0.0, width, 720f)
+                val mark = edges[0]
+                val left = side < 0
+                assertTrue(mark.rangeX(left) - range >= mark.nameX(left) + name + 8f)
+                assertTrue(mark.halfWidth >= 106f)
+                assertTrue(abs(mark.x - width / 2) - mark.halfWidth >= 72f)
+                val oldInnerEdge = if (left) 223f else width - 223f
+                assertEquals(101L, edges.idAt(oldInnerEdge, mark.y))
+                assertEquals(101L, edges.idAt(mark.x + mark.rangeX(left) - range / 2, mark.y))
+            }
+        }
+    }
+
     @Test fun theNearestSixKeepDistanceOrderAndIdTiesOnBothSidesOfTheCamera() {
         val men = listOf(
             foe(8, -24.0, -7.0), foe(7, 24.0, -7.0), foe(6, 24.0, 7.0), foe(5, -24.0, 7.0),

@@ -5,15 +5,22 @@ import org.junit.Test
 import kotlin.math.pow
 
 class FieldLabelTest {
-    private fun contrast(ground: Int, backing: Int): Double {
+    private fun contrast(ground: Int, backing: Int, foreground: Int = FieldLabel.text): Double {
         val opacity = backing.ushr(24) / 255.0
         fun channel(rgb: Int, shift: Int) = (rgb.ushr(shift) and 255) / 255.0
         fun linear(s: Double) = if (s <= .04045) s / 12.92 else ((s + .055) / 1.055).pow(2.4)
         fun light(sample: (Int) -> Double) =
             .2126 * linear(sample(16)) + .7152 * linear(sample(8)) + .0722 * linear(sample(0))
-        val text = light { channel(FieldLabel.text, it) }
+        val text = light { channel(foreground, it) }
         val panel = light { channel(backing, it) * opacity + channel(ground, it) * (1.0 - opacity) }
         return (maxOf(text, panel) + .05) / (minOf(text, panel) + .05)
+    }
+
+    @Test fun anUrgentRangeStaysReadableAcrossSnowAndShadow() {
+        assertTrue(contrast(0xffffff, FieldLabel.backing, 0xffff806c.toInt()) < 4.5)
+        for (ground in listOf(0x000000, 0xffffff)) {
+            assertTrue(contrast(ground, FieldLabel.backing, EdgeWarnings.rangeInk) >= 4.5)
+        }
     }
 
     @Test fun bothHintsReadAgainstSnowAndShadow() {

@@ -19,8 +19,18 @@ internal class EdgeWarnings {
         var angle = 0f
         var x = 0f
         var y = 0f
-        val halfWidth = 106f
+        var halfWidth = 106f
+        val arrowOffset get() = halfWidth - 19f
+        fun nameX(left: Boolean) = -halfWidth + if (left) 39f else 8f
+        fun rangeX(left: Boolean) = halfWidth - if (left) 8f else 39f
         var halfHeight = 0f
+    }
+
+    companion object {
+        const val TEXT_SIZE = 24f
+        val rangeInk = 0xffffbba9.toInt()
+        // Outer chevron and inset, inner padding, then the space between name and range.
+        fun halfWidth(name: Float, range: Float) = maxOf(106f, (39f + name + 10f + range + 8f) / 2)
     }
 
     private val marks = Array(6) { Mark() }
@@ -39,7 +49,7 @@ internal class EdgeWarnings {
         return null
     }
 
-    fun offer(foe: Foe, origin: Vec2) {
+    fun offer(foe: Foe, origin: Vec2, halfWidth: Float = 106f) {
         val metres = distance(origin, foe.pos)
         var i = 0
         while (i < size) {
@@ -54,6 +64,7 @@ internal class EdgeWarnings {
         marks[i] = entry
         entry.foe = foe
         entry.metres = metres
+        entry.halfWidth = halfWidth
     }
 
     fun place(origin: Vec2, yaw: Double, width: Float, height: Float) {

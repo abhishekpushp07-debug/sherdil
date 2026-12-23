@@ -118,6 +118,11 @@ internal class NightHud(
     private val headings = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
     private val edges = EdgeWarnings()
     private val kinds = FoeKind.entries.map { it.id.replaceFirstChar(Char::uppercaseChar) }
+    private val warningSpan = with(lettering) {
+        textSize = EdgeWarnings.TEXT_SIZE
+        val range = measureText("888 m")
+        FloatArray(kinds.size) { EdgeWarnings.halfWidth(measureText(kinds[it]), range) }
+    }
     private val world get() = session.world
     private val man get() = world.soldier
     private val mission get() = session.view
@@ -356,14 +361,14 @@ internal class NightHud(
                 c.drawLine(x + 10f, y - 31f, x, y - 24f, ink(color, 4f))
                 if (mark == ThreatMark.RING || selected) c.drawCircle(x, y, 19f, ink(color, 2.5f))
             } else if (mark == ThreatMark.EDGE) {
-                edges.offer(foe, man.pos)
+                edges.offer(foe, man.pos, warningSpan[foe.kind.ordinal])
             }
         }
         edges.place(man.pos, camera.yawDegrees, w, h)
         for (i in 0 until edges.size) {
             val mark = edges[i]
             val left = mark.x < w / 2
-            val arrow = if (left) -87f else 87f
+            val arrow = if (left) -mark.arrowOffset else mark.arrowOffset
             c.save()
             c.translate(mark.x, mark.y)
             c.drawRoundRect(-mark.halfWidth, -mark.halfHeight, mark.halfWidth, mark.halfHeight, 10f, 10f, ink(panel))
@@ -374,10 +379,9 @@ internal class NightHud(
             c.drawLine(8f, 5f, 0f, -7f, ink(danger, 4f))
             c.restore()
             val name = kinds[mark.foe.kind.ordinal]
-            lettering.textSize = 20f
-            val fit = (20f * 105f / lettering.measureText(name)).coerceAtMost(20f)
-            c.label(name, if (left) -67f else -98f, 7f, fit, cream, Paint.Align.LEFT)
-            c.label("${mark.metres.roundToInt()} m", if (left) 98f else 67f, 7f, 20f, danger, Paint.Align.RIGHT)
+            c.label(name, mark.nameX(left), 7f, EdgeWarnings.TEXT_SIZE, cream, Paint.Align.LEFT)
+            c.label("${mark.metres.roundToInt()} m", mark.rangeX(left), 7f,
+                EdgeWarnings.TEXT_SIZE, EdgeWarnings.rangeInk, Paint.Align.RIGHT)
             c.restore()
         }
     }
