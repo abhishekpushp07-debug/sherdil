@@ -95,7 +95,11 @@ class Gloves(hold: Hold) {
     val fingersDeep = -fingers.minOf { it.first }
     val fingersTouching = fingers.near()
 
-    private fun List<Pair<Double, Double>>.near() = filter { it.first < 5.0 }.sumOf { it.second } / sumOf { it.second }
+    /** The share of the left fingers inside the right glove. Depth says little about them: no way out of a finger is long. */
+    val fingersInside = fingers.within(0.0)
+
+    private fun List<Pair<Double, Double>>.near() = within(5.0)
+    private fun List<Pair<Double, Double>>.within(gap: Double) = filter { it.first < gap }.sumOf { it.second } / sumOf { it.second }
 
     /** The distance to the nearest piece of the right glove. It suits fingers, which lie along the glove. */
     private fun gap(skin: SkinPoint): Double {
@@ -109,10 +113,10 @@ class Gloves(hold: Hold) {
         return if (gap >= 0) gap else -(right.mapNotNull { it.along(skin.at, -skin.out) }.minOrNull() ?: 0.0) * 1000
     }
 
-    override fun toString() = "%.0f%% of the palm and %.0f%% of the fingers touch, at most %.1f and %.1f mm deep".format(touching * 100, fingersTouching * 100, palmDeep, fingersDeep)
+    override fun toString() = "%.0f%% of the palm and %.0f%% of the fingers touch, at most %.1f and %.1f mm deep, %.0f%% of the fingers inside".format(touching * 100, fingersTouching * 100, palmDeep, fingersDeep, fingersInside * 100)
 }
 
-private fun gloveOf(side: Side) = setOf(hand(side)) + Digit.entries.flatMap { digit -> (1..3).map { knuckle(side, digit, it) } }
+fun gloveOf(side: Side) = setOf(hand(side)) + Digit.entries.flatMap { digit -> (1..3).map { knuckle(side, digit, it) } }
 
 /** The way the left palm faces. */
 private fun palmOut(pose: Pose) = solve(pose)[Bone.HAND_L].turn * Vec3.RIGHT
