@@ -88,7 +88,7 @@ class LootReplayTest {
     @Test
     fun `Loot · two runs agree on every tick`() {
         val worlds = listOf(loot().world(seed = 1), loot().world(seed = 1))
-            repeat(900) {
+        repeat(900) {
             for (world in worlds) rules.step(world, lootPilot(world))
             assertEquals(worlds[0].fingerprint(), worlds[1].fingerprint(), "tick ${worlds[0].tick}")
         }

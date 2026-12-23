@@ -793,4 +793,197 @@ class LootTest {
             assertEquals(if (goesOn) 0 else 1, world.events.count { it == Event.ReloadCancelled(weapon) })
         }
     }
+
+    @Test
+    fun `Loot · a thing that vanishes under his finger never turns the press to its neighbour`() {
+        val things = arrayOf(
+            lying(3, "bandage", 0.5), lying(4, "medkit", 0.6), lying(5, "ak", 0.7), lying(6, "vest1", 0.8), lying(7, "pack1", 0.9), lying(8, "ammo_7.62_ball", 1.0, 20),
+        )
+        for (gone in things.map { it.id }) for (tick in 0..2) {
+            val world = world(*things)
+            val left = things.map { it.id } - gone
+            val twin = world.copy()
+            repeat(6) {
+                // Somebody else takes it just before the press, on the next tick or on the one after.
+                if (it == tick) world.items.removeAll { item -> item.id == gone }
+                rules.step(world, Input(take = gone.takeIf { _ -> it >= tick }))
+                rules.step(twin, Input())
+                assertEquals(emptyList(), world.trades(), "Item $gone, tick $it")
+            }
+            assertEquals(left, world.items.map { it.id })
+            assertEquals(twin.stacks() to twin.soldier.pack, world.stacks() to world.soldier.pack)
+        }
+    }
+
+    @Test
+    fun `Loot · a button that follows the offer takes one thing until he lets go`() {
+        val ids = listOf("bandage", "ak", "vest1", "pack1", "ammo_.338_ball", "intel")
+        for (first in ids) {
+            val rest = ids - first
+            val world = world(lying(3, first, 0.3), *rest.mapIndexed { index, id -> lying(4L + index, id, 0.5 + index * 0.1) }.toTypedArray())
+            val trades = mutableListOf<Event>()
+            fun hold(ticks: Int) = repeat(ticks) {
+                rules.step(world, Input(take = offeredItem(world)?.id))
+                trades += world.trades()
+            }
+            hold(10)
+            assertEquals(listOf<Event>(Event.Picked(first, 1)), trades, "Holding on after $first")
+            rules.step(world, Input())
+            hold(10)
+            assertEquals(2, trades.size, "A new press takes one more after $first")
+        }
+    }
+
+    @Test
+    fun `Loot · what he drops never gets the number of a thing that is gone`() {
+        val world = world(lying(3, "bandage", 0.5))
+        rules.step(world, Input(take = 3))
+        rules.step(world, Input(take = 3, dropPack = DropPack("bandage", 1)))
+        assertEquals(listOf("bandage" to 1), world.items.map { it.itemId to it.count })
+        assertTrue(world.items.single().id > 3)
+        repeat(5) { rules.step(world, Input(take = 3)) }
+        assertEquals(1, world.items.size)
+    }
+
+    /** Fills him with painkillers of 1 point each until only this many more fit. */
+    private fun World.leaveRoomFor(units: Int) {
+        soldier.bag.clear()
+        soldier.bag += Stack("painkiller", soldier.room(itemRow("painkiller")!!) - units)
+    }
+
+    @Test
+    fun `Loot · a box he emptied in part offers exactly the rest on the next visit`() {
+        val world = world(lying(3, "heatpack", 0.5, 20))
+        val at = world.items[0].pos
+        fun visit(room: Int): List<Event> {
+            world.leaveRoomFor(room)
+            // He goes away between two visits, which also lets the button go.
+            for (metres in listOf(5.0, 0.0)) {
+                world.soldier.pos = Vec2(30.0 + metres, 110.0)
+                rules.step(world, Input())
+            }
+            assertEquals(3, offeredItem(world)?.id)
+            rules.step(world, Input(take = 3))
+            return world.events.filter { it is Event.Picked || it is Event.PackRefused }
+        }
+        fun lies(count: Int) = assertEquals(listOf(listOf<Any>(3L, "heatpack", at, count, false)), world.items.map { listOf<Any>(it.id, it.itemId, it.pos, it.count, it.held) })
+
+        assertEquals(listOf<Event>(Event.Picked("heatpack", 10)), visit(room = 10))
+        lies(10)
+        val copy = world.copy()
+        assertEquals(listOf<Event>(Event.PackRefused("heatpack", Refusal.HEAVY)), visit(room = 0))
+        lies(10)
+        assertEquals(listOf<Event>(Event.Picked("heatpack", 3)), visit(room = 3))
+        lies(7)
+        assertEquals(10, copy.items.single().count, "The copy has its own box")
+        assertEquals(listOf<Event>(Event.Picked("heatpack", 7)), visit(room = 7))
+        assertEquals(0, world.items.size, "An empty box is gone")
+    }
+
+    @Test
+    fun `Loot · rounds he walked over in part leave exactly the rest, by weight and by the limit`() {
+        val world = world(lying(3, "ammo_5.56_ball", 5.0, 200))
+        val soldier = world.soldier
+        fun pass(): Int {
+            for (metres in listOf(5.0, 0.0)) {
+                soldier.pos = Vec2(30.0 + metres, 110.0)
+                rules.step(world, Input())
+            }
+            return world.items.single { it.id == 3L }.count
+        }
+        world.leaveRoomFor(10)
+        assertEquals(180, pass(), "10 points are 20 rounds")
+        assertEquals(180, pass())
+        soldier.pack = 3
+        assertEquals(140, pass(), "110 rounds become the limit of 150")
+        soldier.ammo.take(Calibre.MM556, 30)
+        assertEquals(110, pass())
+        soldier.ammo.take(Calibre.MM556, 150)
+        soldier.pos = Vec2(35.0, 110.0)
+        rules.step(world, Input())
+        assertEquals(0, world.items.size)
+        assertEquals(110, soldier.ammo[Calibre.MM556])
+    }
+
+    @Test
+    fun `Loot · what an exchange leaves lying is offered back exactly`() {
+        val world = world(lying(3, "radio", 0.5))
+        world.leaveRoomFor(0)
+        val drop = checkNotNull(roomFor(world.soldier, "radio")).single()
+        assertEquals(DropPack("ammo_9mm_ball", 6), drop, "1.8 points are missing, and these weigh no more")
+        rules.step(world, Input(dropPack = drop))
+        rules.step(world, Input(take = 3))
+        val pile = world.items.single()
+        assertEquals("ammo_9mm_ball" to 6, pile.itemId to pile.count)
+
+        world.soldier.bag.first { it.itemId == "painkiller" }.count -= 1
+        rules.step(world, Input())
+        assertEquals(pile.id, offeredItem(world)?.id)
+        rules.step(world, Input(take = pile.id))
+        assertEquals(listOf<Event>(Event.Picked("ammo_9mm_ball", 3)), world.trades(), "One point holds three of them")
+        assertEquals(listOf(pile.id to 3), world.items.map { it.id to it.count })
+        world.soldier.bag.first { it.itemId == "painkiller" }.count -= 1
+        rules.step(world, Input())
+        rules.step(world, Input(take = pile.id))
+        assertEquals(0, world.items.size)
+
+        // Ten rounds down, and room for four of them again.
+        world.soldier.bag.clear()
+        rules.step(world, Input())
+        rules.step(world, Input(dropPack = DropPack("ammo_5.56_ball", 10)))
+        val rounds = world.items.single()
+        world.soldier.ammo.add(Calibre.MM556, 6)
+        world.soldier.bag += Stack("painkiller", world.soldier.room(itemRow("painkiller")!!) - 2)
+        rules.step(world, Input(take = rounds.id))
+        assertEquals(listOf(rounds.id to 6), world.items.map { it.id to it.count })
+        assertTrue(rounds.held, "He put it down, so walking still leaves it")
+    }
+
+    /** The game keeps nothing while he chooses how much to put down. So a cancelled split is only a drop that never comes, or one that says nothing. */
+    @Test
+    fun `Loot · a cancelled split leaves him as a man who did nothing`() {
+        val wrong = listOf(
+            null, DropPack("bandage", 0), DropPack("bandage", -1), DropPack("bandage", Int.MIN_VALUE), DropPack("ammo_5.56_ball", 0), DropPack("ammo_5.56_ball", -30),
+            DropPack("banana", 2), DropPack("", 1), DropPack("medkit", 1), DropPack("ammo_5.56_ap", 5), DropPack("ammo_7.62_ball", 5),
+            DropPack("insas", 1), DropPack("vest1", 1), DropPack("pack1", 1),
+        )
+        fun start() = world(lying(3, "bandage", 0.5, 2)).also {
+            it.soldier.bag += listOf(Stack("bandage", 5), Stack("bandage", 2), Stack("frag", 1))
+            it.soldier.vest = Armour(ArmourLevel.ONE, 50.0)
+            it.soldier.pack = 1
+            it.soldier.gun!!.rounds = 5
+        }
+        for (reloading in listOf(false, true)) for (split in wrong) {
+            val world = start()
+            val twin = world.copy()
+            for (each in listOf(world, twin)) rules.step(each, Input(reload = reloading))
+            repeat(3) {
+                rules.step(world, Input(dropPack = split))
+                assertEquals(emptyList(), world.trades(), "$split")
+                rules.step(twin, Input())
+                // The button is up again, so nothing but a trace of the split could tell the two apart.
+                for (each in listOf(world, twin)) rules.step(each, Input())
+                assertEquals(twin.fingerprint(), world.fingerprint(), "$split, reloading: $reloading")
+            }
+            val weight = world.soldier.carriedWeight
+            rules.step(world, drop("bandage", 3))
+            assertEquals(listOf("bandage" to 4, "frag" to 1), world.stacks(), "A real split still works after $split")
+            assertEquals(weight - 6.0, world.soldier.carriedWeight, 1e-9)
+        }
+    }
+
+    @Test
+    fun `Loot · a man who dies while he chooses puts nothing down`() {
+        val world = world()
+        world.soldier.bag += Stack("bandage", 5)
+        rules.step(world, Input())
+        world.soldier.hp = 0.0
+        val twin = world.copy()
+        for (each in listOf(world, twin)) repeat(3) { rules.step(each, if (each === world) drop("bandage", 2) else Input()) }
+        assertEquals(emptyList(), world.items.toList())
+        assertEquals(listOf("bandage" to 5), world.stacks())
+        world.lastControls = twin.lastControls
+        world.controls = twin.controls
+        assertEquals(twin.fingerprint(), world.fingerprint())
+    }
 }

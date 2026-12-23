@@ -110,4 +110,68 @@ class UnitsTest {
             assertEquals(rifle, world.items.single { it.itemId == "insas" }.gun?.serial)
         }
     }
+
+    /** Everything the trade screen can ask: what is offered, what each thing would cost him, and what there is. */
+    private fun World.trades() = listOf(
+        offeredItem(this)?.id, soldier.carriedWeight, units(), serials(), nextId,
+        (ITEM_ROWS.map { it.id } + "intel" + "key").map { id -> listOf(1, 2, 5).map { roomFor(soldier, id, it) } },
+    )
+
+    @Test
+    fun `Loot · a full load of 270 comes back the same from a copy and from the controls`() {
+        val things = listOf(
+            "pack3" to 1, "vest2" to 1, "helmet3" to 1, "ak" to 1, "ammo_9mm_ball" to 200, "ammo_7.62_ball" to 200, "ammo_5.56_ball" to 200,
+            "claymore" to 2, "medkit" to 2, "radio" to 1, "bandage" to 5, "frag" to 1, "att_reddot" to 1, "cutter" to 1, "painkiller" to 3,
+            "intel" to 1, "key" to 1, "decoy" to 1, "vest1" to 1, "stone" to 5,
+        )
+        val scenario = SCENARIOS.getValue("range")().copy(
+            id = "full", foes = emptyList(),
+            items = things.mapIndexed { index, (id, count) -> lying(3L + index, id, 0.02 * index, count) },
+        )
+        val presses = things.indices.filter { things[it].first !in listOf("decoy", "vest1") }.map { Input(take = 3L + it) } +
+            DropPack("painkiller", 2).let { Input(dropPack = it) } + Input(take = 3L + things.indexOfFirst { it.first == "decoy" })
+        val world = scenario.world(seed = 7)
+        val log = InputLog("full", seed = 7)
+        fun World.go(input: Input) {
+            if (this === world) log.record(this, input)
+            Rules.BASE.step(this, input)
+        }
+        for (press in presses) for (input in listOf(press, Input())) world.go(input)
+
+        val soldier = world.soldier
+        assertEquals(listOf(3, 270.0), listOf(soldier.pack, soldier.carriedWeight), "Full to the last tenth")
+        assertEquals(ItemKind.entries.toSet() - ItemKind.WEAPON - ItemKind.AMMO, soldier.bag.map { itemRow(it.itemId)!!.kind }.toSet())
+        assertEquals(listOf("painkiller" to 2), world.items.filter { it.held }.map { it.itemId to it.count })
+        assertEquals(1, world.items.count { it.itemId == "ammo_5.56_ball" && it.count == 140 }, "A box he emptied in part")
+        assertEquals(world.trades(), log.play(scenario, Rules.BASE).trades())
+        assertEquals(world.fingerprint(), log.play(scenario, Rules.BASE).fingerprint())
+
+        // What only play or another phase can bring about.
+        soldier.vest = Armour(ArmourLevel.TWO, 0.5)
+        soldier.gun!!.attachments = listOf("att_scope2", "att_foregrip")
+        soldier[Slot.LONG1]!!.ammoType = "ap"
+        val finger = Input(take = world.items.single { it.itemId == "vest1" }.id)
+        world.lastControls = finger
+        val copy = world.copy()
+        val before = copy.fingerprint()
+        val answers = copy.trades()
+        assertEquals(world.trades(), answers)
+
+        fun World.playOn(): List<String> = (0 until 300).map {
+            val input = when {
+                it == 0 -> finger
+                it % 40 == 3 -> Input(dropPack = DropPack("medkit", 1))
+                it % 40 == 9 -> Input(take = offeredItem(this)?.id)
+                it % 40 == 20 -> Input(reload = true, drop = it > 200)
+                else -> Input(mx = if (it % 80 < 40) 1.0 else -1.0)
+            }
+            Rules.BASE.step(this, input)
+            fingerprint()
+        }
+        val played = world.playOn()
+        assertEquals(before, copy.fingerprint(), "The copy did not move")
+        assertEquals(answers, copy.trades())
+        assertEquals(played, copy.playOn(), "Both go on in the same way")
+        assertEquals(answers[2], copy.trades()[2], "Nothing was made or lost on the way")
+    }
 }
