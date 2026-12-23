@@ -175,7 +175,7 @@ class GaitTest {
     }
 
     @Test fun `foes walk and run at their own speeds as surely as he does`() {
-        for ((speed, most) in listOf(2.8 to 0.0, 3.4 to 145.0)) {
+        for ((speed, most) in listOf(2.8 to 0.0, 3.4 to 145.0, 4.0 to 145.0, 5.2 to 145.0)) {
             val world = field(Vec2(5.0, 50.0))
             val walker = Walker(world.soldier.id).also { it.observe(world) }
             val figures = mutableListOf<Figure>()
