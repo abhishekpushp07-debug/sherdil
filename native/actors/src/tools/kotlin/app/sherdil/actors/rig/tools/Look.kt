@@ -16,6 +16,7 @@ private fun turning(name: String, meshes: List<Mesh>, target: Vec3, height: Doub
 private val LOOKS: Map<String, () -> File> = mapOf(
     "turn" to { turning("turn", SOLDIER, MIDDLE, 1.95, (0..315 step 45).toList(), 380, 700) },
     "proportions" to { proportions() },
+    "pivots" to { pivots() },
     "bare" to { turning("bare", listOf(BODY), MIDDLE, 1.95, (0..315 step 45).toList(), 380, 700) },
     "body" to { view("body", SOLDIER.posed(AT_EASE), Camera.around(MIDDLE, 28.0, 1.95), 700, 1100) },
     "bind" to { view("bind", SOLDIER.posed(BIND), Camera.around(MIDDLE, 0.0, 1.95, 0.0, flat = true), 1100, 1100) },
