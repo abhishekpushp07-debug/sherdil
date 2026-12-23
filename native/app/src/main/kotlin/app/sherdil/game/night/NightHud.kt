@@ -292,22 +292,28 @@ internal class NightHud(
             else -> "05"
         }
         drawRect(24f, 25f, 29f, 88f, ink(gold))
-        label("CHOWKI 7    /    $progress   OF   05", 44f, 44f, 21f, gold, Paint.Align.LEFT)
+        label(HeaderText.progress(progress), HeaderText.progressX, 44f, HeaderText.progressSize, gold, Paint.Align.LEFT)
         label(objective.title, 43f, 82f, 30f, cream, Paint.Align.LEFT)
         val clock = mission.secondsLeft
         val hut = mission.hutHealth
         if (clock != null) {
             val detail = if (hut == null) "Carrying  ${mission.devices}" else "Hut  ${hut.roundToInt()}%"
-            label("${clock}s    ·    $detail", 43f, 114f, 23f, if (clock < 10) danger else cream, Paint.Align.LEFT)
+            val time = "${clock}s    ·    $detail"
+            val baseline = HeaderText.clockY
+            lettering.textSize = HeaderText.clockSize
+            drawRoundRect(36f, baseline - FieldLabel.above, 50f + lettering.measureText(time),
+                baseline + FieldLabel.below, 8f, 8f, ink(panel))
+            label(time, 43f, baseline, HeaderText.clockSize,
+                if (clock < 10) EdgeWarnings.rangeInk else cream, Paint.Align.LEFT)
         }
         val mid = w / 2
-        if (w >= 980f) {
-            val yaw = camera.yawDegrees / 15.0
-            val center = yaw.roundToInt()
+        if (w >= HeaderText.compassFrom) {
+            val yaw = camera.yawDegrees
+            val center = (yaw / 15.0).roundToInt()
             for (slot in center - 4..center + 4) {
-                val x = mid + (slot - yaw).toFloat() * 43f
+                val x = HeaderText.compassX(w, slot, yaw)
                 val i = (slot % 24 + 24) % 24
-                if (i % 3 == 0) label(headings[i / 3], x, 43f, 22f)
+                if (i % 3 == 0) label(headings[i / 3], x, 43f, HeaderText.compassSize)
                 else drawLine(x, 28f, x, 39f, ink(rim, 2f))
             }
             drawLine(mid, 51f, mid, 61f, ink(gold, 4f))
@@ -338,7 +344,7 @@ internal class NightHud(
         val sy = point.y / scale
         val here = point.depth > 0 && sx in 53f..w - 53f && sy in 147f..h - 170f
         val markerX = if (here) sx else mid
-        val markerY = if (here) sy else if (w >= 980f) 97f else 160f
+        val markerY = if (here) sy else if (w >= HeaderText.compassFrom) 97f else 160f
         save()
         translate(markerX, markerY)
         if (!here) rotate(bearing(target))
