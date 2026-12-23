@@ -1,7 +1,7 @@
 """Probe the packaged patrol in an isolated Mesa replay of the climb, without the HUD."""
 import argparse
 from pathlib import Path
-from struct import unpack_from
+from struct import pack_into, unpack_from
 from zipfile import ZipFile
 
 import moderngl as gl
@@ -85,16 +85,25 @@ def inspect(apk, trace):
         path = "assets/materials/patrol.filamat"
         if package.read(path) != (Path(__file__).resolve().parents[1] / "src/main" / path).read_bytes():
             raise ValueError("Check out the patrol revision used to build the APK")
-        body = bytearray(package.read("assets/patrol/soldier.bin"))
-        soldier = rig_mesh(ctx, program, body)
+        equipped = package.read("assets/patrol/soldier.bin")
         sentry = rig_mesh(ctx, program, package.read("assets/patrol/sentry.bin"))
+    # The player now has a separate fitted shape. Keep the uniform-only
+    # comparison exact by omitting the appended webbing from its control.
+    n, k = unpack_from(">II", equipped, 8)
+    roles = equipped[16 + 15:16 + n * 28:28]
+    assert set(roles) == {240, 208} and list(roles) == sorted(roles, reverse=True)
+    plain_n = roles.count(240)
+    all_indices = np.frombuffer(equipped, "<u2", count=k, offset=16 + 28 * n)
+    plain_k = np.count_nonzero(all_indices < plain_n)
+    assert plain_k % 3 == 0 and (all_indices[:plain_k] < plain_n).all()
+    body = bytearray(equipped[:16 + 28 * plain_n])
+    body.extend(equipped[16 + n * 28:16 + n * 28 + 2 * plain_k])
+    pack_into(">II", body, 8, plain_n, plain_k)
+    soldier = rig_mesh(ctx, program, body)
+    dressed = rig_mesh(ctx, program, equipped)
     track = leg_samples(body)
-    # Host-only control. Retag the jacket and trousers as plain equipment.
-    # Leave the raised webbing alone so the control changes only uniform print.
-    n, = unpack_from(">I", body, 8)
-    roles = slice(16 + 15, 16 + n * 28, 28)
-    assert set(body[roles]) == {240, 208}
-    body[roles] = bytes(128 if alpha == 240 else alpha for alpha in body[roles])
+    # Host-only control. Retag the exact same uniform geometry as an unused role that skips cloth and gun finish.
+    body[16 + 15:16 + 28 * plain_n:28] = bytes([160]) * plain_n
     unprinted = rig_mesh(ctx, program, body)
     joints = ctx.texture((4, 69), 4, dtype="f4")
     joints.filter = (gl.NEAREST, gl.NEAREST)
@@ -124,6 +133,9 @@ def inspect(apk, trace):
         visible = ally[:, :, 3] > 0
         if not np.array_equal(visible, foe[:, :, 3] > 0):
             raise ValueError("Uniforms no longer share one silhouette")
+        with_webbing = render(dressed, eye, pose)
+        if np.any(visible & (with_webbing[:, :, 3] == 0)) or np.array_equal(ally, with_webbing):
+            raise ValueError("Raised webbing disappeared or cut the base silhouette")
         rows, cols = np.nonzero(visible)
         span = np.ptp(rows) + 1
         if not 245 <= span <= 290:
@@ -139,7 +151,7 @@ def inspect(apk, trace):
         drift = np.percentile(delta.max(axis=1), 95)
         y, x = np.indices(visible.shape)
         level = (y - rows.min()) / span
-        luma = ally[:, :, :3] @ [.2126, .7152, .0722]
+        luma = with_webbing[:, :, :3] @ [.2126, .7152, .0722]
 
         # Trim away the silhouette and weapon arm before sampling the back.
         back = visible & (level > .18) & (level < .37)
@@ -151,7 +163,7 @@ def inspect(apk, trace):
         contrasts = [np.ptp(np.percentile(luma[zone], [10, 90])) for zone in (shell, back, leg)]
         edges = np.abs(np.diff(luma, axis=1))[back[:, 1:] & back[:, :-1]]
         detail = np.percentile(edges, 75)
-        green = (ally[back, 1] - ally[back, 0]).mean()
+        green = (with_webbing[back, 1] - with_webbing[back, 0]).mean()
         earth = (foe[back, 0] - foe[back, 1]).mean()
         print(f"{tick} | helmet/back/leg p90-p10 {np.round(contrasts, 1)} | "
               f"back step p75 {detail:.1f} | green/red leads {green:.1f}/{earth:.1f} | "
