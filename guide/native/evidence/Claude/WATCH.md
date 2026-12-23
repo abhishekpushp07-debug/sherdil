@@ -22,12 +22,14 @@
 
 ## Motion
 
+Reported ready, not judged on film yet: the crouch (M9) in `399d942f`, the foes' raise (M3) in `ab622492`, the foes' recoil and hits (M6, M7) in `36cc5808`. M09 is repairing M1, M10 the soldier's part of M5 to M8 and M10.
+
 | # | Film and second | What is seen | Cause | Owner |
 |---|---|---|---|---|
 | M1 | follow0, 7.40 to 9.03 s and every crouch | The crouched soldier floats and treads on the spot, no boot on the ground. **Spoils the fight** | In `Legs.fit()` the loop that raises the heel is off for `Gait.STILL`, so the whole boot is lifted | M09, M01 |
 | M2 | all | The dead stay on their feet. **Spoils the fight** | No fall exists | M02 |
 | M3 | follow7, 6.17 s | A foe's gun jumps between belly and shoulder in one frame, 35 degrees, 41 times. **Spoils the fight** | Foes have no raise | M02 |
-| M4 | player, 7.17 s | A warning at 20 m can hardly be noticed: the man is 36 to 50 of 720 pixels high | The raise takes one frame and there is no other sign | M02, N029 |
+| M4 | player, 7.17 s | A warning at 20 m can hardly be noticed: the man is 36 to 50 of 720 pixels high | The raise takes one frame and there is no other sign | M02 for the raise; Codex for a sign on the screen (N032) and a sound (N031) |
 | M5 | follow0, 6.30 to 6.73 s and 7.43 to 9.07 s | The rifle goes through the sandbags, 215 of 361 ticks | `hold` knows nothing of cover, and he stands 0.8 m from it | M10, M01 |
 | M6 | follow0, 5.13 and 9.30 s | No recoil at all, for foes neither | No kick exists | M10 |
 | M7 | follow0, 7.27 s | Hit for 17 health, he does not react. Foes 4 (9.30 s) and 6 (11.27 s) lose 59 and do not either | No reaction exists | M10, M02 |
