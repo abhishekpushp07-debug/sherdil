@@ -46,6 +46,10 @@ izzat = night.settleDeeds(izzat)
 - **The roof** can be left only by the stair.
 - **Ids.** Everything authored has its id reserved from the first tick, so nothing made later can take one.
 
+## Home
+
+`MISSIONS` is what the campaign offers. `Attempt(..., slot = SaveSlot.PRACTICE)` plays the same night for nothing: it leaves izzat alone, and its saves belong in `SaveSlot.folder`, apart from the campaign's.
+
 ## The view
 
 - `button` is what `Uthao` sends as `Input.take` for as long as the finger stays down. Null hides it. The nearer thing wins, equal distances go to the lower id, and a running hold keeps its id. A spot is offered only while he carries a device.

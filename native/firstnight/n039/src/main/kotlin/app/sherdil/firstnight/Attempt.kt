@@ -8,7 +8,10 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.World
 
 /** One sitting with a mission: the world he plays, and the place a loss sends him back to. */
-class Attempt(mission: Mission, rules: Rules, seed: Long, options: Options = Options(), hut: String = Word.HUT.hinglish) {
+class Attempt(
+    mission: Mission, rules: Rules, seed: Long, options: Options = Options(), hut: String = Word.HUT.hinglish,
+    val slot: SaveSlot = SaveSlot.CAMPAIGN,
+) {
     private val rules = rules.withMission(hut)
     var world = mission.start(seed, options)
         private set
@@ -36,8 +39,8 @@ class Attempt(mission: Mission, rules: Rules, seed: Long, options: Options = Opt
     /** What the night came to, won or lost. Null while he plays. */
     fun result() = if (world.status == Status.PLAYING) null else tally.result(world, retries = run)
 
-    /** His izzat with the deeds of this night that were not settled before. Store what it returns. */
-    fun settleDeeds(izzat: Int) = tally.settleDeeds(izzat)
+    /** His izzat with the deeds of this night that were not settled before. Store what it returns. Practice changes nothing. */
+    fun settleDeeds(izzat: Int) = if (slot == SaveSlot.PRACTICE) izzat else tally.settleDeeds(izzat)
 
     /** After a loss he plays the last step again. A second press does nothing. */
     fun retry() {
