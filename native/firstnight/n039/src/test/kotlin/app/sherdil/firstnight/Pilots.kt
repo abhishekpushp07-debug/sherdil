@@ -28,6 +28,8 @@ class Player(private val attempt: Attempt) {
     val rounds get() = world.soldier.gun?.rounds ?: 0
     val other get() = Slot.entries.filter { it != world.soldier.hand }.find { (world.soldier[it]?.rounds ?: 0) > 0 }
     val spare get() = world.soldier.gun?.weapon?.calibre?.let { world.soldier.ammo[it] } ?: 0
+    /** Every round he could still fire with the guns he carries. */
+    val left get() = Slot.entries.mapNotNull { world.soldier[it] }.let { guns -> guns.sumOf { it.rounds } + guns.map { it.weapon.calibre }.distinct().sumOf { it?.let(world.soldier.ammo::get) ?: 0 } }
     val reloading get() = world.soldier.action is Action.Reload
     val playing get() = world.status == Status.PLAYING
     val enemies: List<Foe> get() = world.visible.mapNotNull { id -> world.foes.find { it.id == id } }.filter { it.hp > 0.0 }
