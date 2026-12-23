@@ -5,11 +5,13 @@ import app.sherdil.rules.DT
 import app.sherdil.rules.Deck
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Player
+import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Up
 import app.sherdil.rules.Vec2
@@ -300,6 +302,28 @@ class WalkTest {
             }
             assertTrue(distance(foe.pos, goal) <= 0.3, "He stands at ${foe.pos}")
             assertEquals(height, foe.raised)
+        }
+    }
+
+    @Test
+    fun `Walk · nobody goes faster than his kind can`() {
+        for (kind in FoeKind.entries) {
+            val asked = mutableSetOf<Double>()
+            val rules = Rules.BASE.with(Stage.AI, minds { world, foe, to, speed ->
+                asked += speed
+                walkTo(world, foe, to, speed)
+            })
+            val jobs = listOf(State.Routine, State.Suspicious(Vec2(30.0, 40.0)), State.Lost(Vec2(30.0, 40.0)), State.Alert(Vec2(30.0, 40.0)))
+            for (state in jobs) {
+                val world = World(7, Size(60.0, 60.0), Soldier(0, Vec2(59.0, 59.0), Player.HP), nextId = 1)
+                // Two of them, so that one has to run after the other.
+                for (y in listOf(20.0, 5.0)) world.addFoe(kind, Vec2(30.0, y), Routine.Patrol(listOf(Vec2(30.0, 40.0), Vec2(30.0, 20.0))))
+                world.play()
+                for (foe in world.foes) world.mind(foe).enter(state)
+                world.play(240, rules)
+            }
+            assertTrue(asked.all { it <= kind.speed }, "$kind walks at $asked")
+            assertTrue(listOf(1.4, 1.8, 3.2).all { minOf(it, kind.speed) in asked }, "$kind walks only at $asked")
         }
     }
 }

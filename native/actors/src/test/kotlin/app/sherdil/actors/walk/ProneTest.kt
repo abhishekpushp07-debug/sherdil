@@ -19,6 +19,7 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -146,6 +147,14 @@ class ProneTest {
             }
             val eyes = solve(frames.last().pose, frames.last().placement)[Socket.EYES].at.y
             assertTrue(eyes < 0.38, "$name: lying, his eyes are at $eyes m")
+            for (side in Side.entries) {
+                val heels = frames.map { figure(it)[Joint.valueOf("${side}_HEEL")].y }
+                // The hip turns out by 50 degrees and no more, so a boot that lies on the ground has its heel this high.
+                assertTrue(heels.last() < 0.12, "$name: lying, his $side heel is ${heels.last()} m up")
+                val falls = frames.indexOfLast { Load(Prop.ELBOW, side) !in it.props }
+                for (f in falls + 1..heels.lastIndex) assertTrue(heels[f] < heels[falls] + 0.003, "$name: his $side heel flicks up to ${heels[f]} m in frame $f")
+                assertTrue(abs(measure.lowestBoot(side)) < 0.01, "$name: lying, his $side boot ends ${measure.lowestBoot(side)} m above the ground")
+            }
             fun atMost(limit: Double, what: String, fault: Fault) = assertTrue(fault.value <= limit, "$name, $what: $fault")
             atMost(2.0, "slide", measure.slide())
             atMost(25.0, "sunk", measure.sunk())

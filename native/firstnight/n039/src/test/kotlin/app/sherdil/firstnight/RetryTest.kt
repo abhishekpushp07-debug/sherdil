@@ -160,7 +160,7 @@ class RetryTest {
 
         val collections = mapOf<String, (Night) -> Unit>("spotStates" to { it.spotStates[1] = SpotState.SPENT }, "givenOrders" to { it.givenOrders[11] = Vec2(1.0, 1.0) })
         for ((name, change) in collections) check(name) { change(Night.of(it)) }
-        val authored = setOf("mission", "cache", "reach", "plant", "defend", "collect", "mark")
+        val authored = setOf("mission", "seed", "cache", "reach", "plant", "defend", "collect", "mark")
         assertEquals(authored + collections.keys, fixed.map { it.name }.toSet(), "Check the new collection here too")
     }
 

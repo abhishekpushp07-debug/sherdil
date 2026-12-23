@@ -1,12 +1,16 @@
 package app.sherdil.watch
 
 import app.sherdil.actors.rig.JOINT_FLOATS
+import app.sherdil.actors.rig.Surface
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.mix
 import app.sherdil.actors.rig.tools.Camera
 import app.sherdil.actors.rig.tools.Item
+import app.sherdil.actors.rig.tools.Mesh
+import app.sherdil.actors.rig.tools.axis
 import java.awt.image.BufferedImage
 import java.awt.image.DataBufferInt
+import java.util.concurrent.ConcurrentHashMap
 import java.util.stream.IntStream
 import kotlin.math.ceil
 import kotlin.math.max
@@ -97,6 +101,7 @@ class Canvas(private val camera: Camera, private val width: Int, private val hei
 
     private fun lit(item: Item): Shape3 {
         val mesh = item.mesh
+        val cloth = if (Surface.CAMOUFLAGE in mesh.parts) PRINTED.computeIfAbsent(mesh) { it.printed() } else mesh.colours
         val m = item.palette
         val places = FloatArray(mesh.places.size)
         val colours = FloatArray(places.size)
@@ -113,7 +118,7 @@ class Canvas(private val camera: Camera, private val width: Int, private val hei
             }
             val normal = Vec3(nx, ny, nz).unit()
             val power = mix(light.bounce, light.sky, 0.5 + 0.5 * normal.y) + light.sunColour * max(0.0, normal dot light.sun)
-            val seen = screen(Vec3(mesh.colours[o] * power.x, mesh.colours[o + 1] * power.y, mesh.colours[o + 2] * power.z))
+            val seen = screen(Vec3(cloth[o] * power.x, cloth[o + 1] * power.y, cloth[o + 2] * power.z))
             colours[o] = seen.x.toFloat(); colours[o + 1] = seen.y.toFloat(); colours[o + 2] = seen.z.toFloat()
         }
         return Shape3(places, colours, mesh.parts.values.toList())
@@ -215,6 +220,16 @@ class Canvas(private val camera: Camera, private val width: Int, private val hei
     }
 
     private fun bands(work: (Int, Int) -> Unit) = IntStream.range(0, BANDS).parallel().forEach { work(h * it / BANDS, h * (it + 1) / BANDS) }
+}
+
+private val PRINTED = ConcurrentHashMap<Mesh, FloatArray>()
+
+/** The print of the cloth as colours of the corners, because the canvas knows only those. */
+private fun Mesh.printed() = colours.copyOf().also {
+    for ((surface, corners) in parts) for (i in corners.distinct()) {
+        val print = surface.colour(uvs[i * 2].toDouble(), uvs[i * 2 + 1].toDouble())
+        for (axis in 0..2) it[i * 3 + axis] *= print.axis(axis).toFloat()
+    }
 }
 
 private fun <T> parallel(count: Int, work: (Int) -> T): List<T> = IntStream.range(0, count).parallel().mapToObj(work).toList()

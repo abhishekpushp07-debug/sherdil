@@ -12,6 +12,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
@@ -143,5 +144,52 @@ class CompanyTest {
         assertEquals(near.foes.map { it.pos to it.heading }, far.foes.map { it.pos to it.heading })
         assertEquals(near.poses(), far.poses())
         assertEquals(draw, far.rng.copy().next())
+    }
+
+    @Test
+    fun `Talk · he does not talk to a man who is stuck somewhere else`() {
+        val world = pair()
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(5.0, 22.0, 30.0, 0.4))
+        world.play(600)
+        assertTrue(world.mind(world.foes[1]).there && world.foes[1].pos.y > 22.0)
+        assertEquals(Pose.STAND, world.mind().pose)
+        assertEquals(emptyList(), world.chatter(600))
+    }
+
+    @Test
+    fun `Talk · a far man says nothing to a near one`() {
+        for (gone in 0..1) {
+            val world = pair()
+            world.play(600)
+            world.sense(world.foes[gone]).far = true
+            world.play()
+            val chance = world.rng.copy().next()
+            repeat(700) {
+                assertEquals(emptyList(), world.play().filterIsInstance<Chatter>())
+                walkRoutine(world, world.foes[gone], 1)
+                assertEquals(emptyList(), world.events.filterIsInstance<Chatter>())
+            }
+            assertEquals(chance, world.rng.copy().next())
+        }
+    }
+
+    @Test
+    fun `Talk · nobody talks to a man who is suspicious on his own place`() {
+        val world = pair()
+        world.play(600)
+        val partner = world.foes[1]
+        world.sense(partner).aware = 35.0
+        world.sense(partner).hear(world, partner.pos + Vec2(0.3, 0.0))
+        world.play(2)
+        world.sense(partner).aware = 0.0
+        var beside = 0
+        while (world.mind(partner).state != State.Routine) {
+            assertEquals(emptyList(), world.play().filterIsInstance<Chatter>())
+            // The other one sees it one tick later.
+            if (world.mind(partner).state == State.Routine || !world.mind(partner).there) continue
+            beside++
+            assertEquals(Pose.STAND, world.mind().pose)
+        }
+        assertTrue(beside > 60, "He was there for $beside ticks")
     }
 }

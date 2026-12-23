@@ -35,6 +35,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class WalkTest {
@@ -135,7 +136,8 @@ class WalkTest {
                 val goal = goals.getValue(foe.id)
                 if (march.last[foe.id] == Walk.ARRIVED) {
                     arrived++
-                    assertTrue(distance(foe.pos, goal) < 0.002)
+                    val taken = world.foes.any { it !== foe && distance(it.pos, goal) < 0.7 }
+                    assertTrue(distance(foe.pos, goal) < 0.002 || taken && distance(foe.pos, goal) < 4, "seed $seed foe ${foe.id} at ${foe.pos}, not $goal")
                 } else {
                     shut++
                     assertEquals(Walk.STUCK, march.last[foe.id], "seed $seed foe ${foe.id} from ${foe.pos} to $goal")
@@ -238,5 +240,20 @@ class WalkTest {
             shots += world.events.count { event -> event is Event.Shot }
         }
         assertTrue(walked > 6.0 && shots > 3, "He walked $walked m and fired $shots times")
+    }
+
+    @Test
+    fun `Flank · a prepared world has its grid before the first tick and plays the same fight`() {
+        val rules = Rules.BASE.withFighting()
+        val plain = largeMap(foes = 30)
+        val prepared = plain.copy()
+        prepareFight(prepared)
+        val grid = assertNotNull(Fighting.of(prepared).grid)
+        repeat(150) {
+            rules.step(plain, Input())
+            rules.step(prepared, Input())
+            if (it == 0) assertTrue(Fighting.of(prepared).grid === grid, "The first tick builds nothing")
+            assertEquals(plain.fingerprint(), prepared.fingerprint(), "tick $it")
+        }
     }
 }
