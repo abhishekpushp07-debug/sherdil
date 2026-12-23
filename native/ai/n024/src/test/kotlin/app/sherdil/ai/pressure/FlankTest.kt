@@ -346,6 +346,7 @@ class FlankTest {
             assertEquals(emptyList(), throwsAt(world, 400, creep, ducked = ducked), why)
         none("Dead", ducked = { foes[0].hp = 0.0 })
         none("Gave up", ducked = { foes[0].surrendered = true })
+        none("Runs for an exit", ducked = { mindOf(this, foes[0]).out = true })
         none("Far from the action", ducked = { Senses.of(this)[foes[0]].far = true })
         none("Told to hold", ducked = { Pressure.of(this).hold = true })
         none("Never saw him", sandbags().also { it.man(50.0, 75.0, FoeKind.GOLABAAZ) })
@@ -395,6 +396,7 @@ class FlankTest {
         }
         assertEquals(1, grenadesOf { if (it == 180L) graze() }.size, "A hit before he starts changes nothing")
         assertEquals(emptyList(), grenadesOf { if (it == 200L) foes[0].surrendered = true }, "A man who gives up does not throw")
+        assertEquals(emptyList(), grenadesOf { if (it == 200L) mindOf(this, foes[0]).out = true }, "Neither does one who runs away")
         assertEquals(emptyList(), grenadesOf { if (it == 200L) Senses.of(this)[foes[0]].far = true })
         assertEquals(1, grenadesOf { if (it == 200L) Pressure.of(this).hold = true }.size, "A throw that has begun is finished")
 
