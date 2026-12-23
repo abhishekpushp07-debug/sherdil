@@ -1,0 +1,50 @@
+material {
+    name : Valley,
+    shadingModel : unlit,
+    doubleSided : true,
+    requires : [ color ],
+    parameters : [ { type : sampler2d, name : grain } ]
+}
+
+fragment {
+    // A single periodic field is shared by the clouds, mountain faces and ground.
+    float variation(vec2 uv) {
+        return texture(materialParams_grain, uv).r - 0.5;
+    }
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        highp vec3 pos = getWorldPosition();
+        highp vec3 ray = pos - getWorldCameraPosition();
+        vec3 dir = normalize(ray);
+        vec3 col = getColor().rgb;
+        float layer = getColor().a;
+        float sunset = pow(max(0.0, dot(dir, normalize(vec3(-0.92, 0.24, -0.32)))), 6.0);
+        // Display-referred palette. This view disables Filament post-processing.
+        if (layer < 0.1) {
+            float height = smoothstep(0.03, 0.97, dir.y);
+            highp vec2 uv = dir.xz / (0.18 + max(0.0, dir.y));
+            float cirrus = variation(uv * vec2(0.29, 0.44)) + 0.26 * variation(uv.yx * 1.1);
+            vec3 horizon = mix(vec3(0.96, 0.846, 0.72), vec3(1.0, 0.77, 0.48), sunset);
+            col = mix(horizon, vec3(0.155, 0.342, 0.452), sqrt(height));
+            vec3 cloud = mix(vec3(1.0, 0.89, 0.76), vec3(0.70, 0.77, 0.81), height);
+            col = mix(col, cloud, smoothstep(0.02, 0.25, cirrus) * 0.68);
+            col += vec3(0.33, 0.245, 0.11) * sunset * sunset;
+        } else if (layer < 0.45) {
+            highp vec2 rock = pos.xz * 0.025 + vec2(0.006, 0.044) * pos.y;
+            float relief = variation(rock) * 0.23 + variation(rock.yx * 3.25) * 0.1;
+            col += relief * (0.85 - smoothstep(70.0, 440.0, length(ray)) * 0.53);
+            col += vec3(0.10, 0.057, 0.018) * sunset;
+        } else {
+            if (layer < 0.75) {
+                float grass = variation(pos.xz * 0.039);
+                float turf = variation(pos.zx * 0.211);
+                float grit = variation(pos.xz * 0.83);
+                col += vec3(0.26, 0.21, 0.145) * grass + vec3(0.18, 0.19, 0.13) * turf + 0.12 * grit;
+            }
+            float haze = smoothstep(3.0, 168.0, length(ray)) * 0.58;
+            col = mix(col, vec3(0.64, 0.693, 0.70), haze);
+        }
+        material.baseColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+}
