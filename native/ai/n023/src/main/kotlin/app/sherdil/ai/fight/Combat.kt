@@ -116,7 +116,8 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
         // A burst in the air is finished and a warning is not.
         old.spot != null && !protects(world, threat, old.spot) -> old.step != Step.FIRE
         old.spot != fighter.spot -> old.step !in UP
-        else -> old.spot == null && old.step != Step.TELL && old.step != Step.FIRE && fighting.mayChoose(world, foe, threat)
+        // When his turn to look round comes for the first time, he breaks off a warning too.
+        else -> old.spot == null && old.step != Step.FIRE && (old.step != Step.TELL || fighter.tried == null) && fighting.mayChoose(world, foe, threat)
     }
     val gun = fighting.gunOf(world, foe)
     val plan = (if (again) begin(world, fighting, foe, threat) else checkNotNull(old)).look(world, foe, fighter, gun)

@@ -1,5 +1,6 @@
 package app.sherdil.ai.fight
 
+import app.sherdil.ai.minds.Acted
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.rules.CoverKind
@@ -17,6 +18,7 @@ import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.fingerprint
 import app.sherdil.rules.length
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
@@ -145,6 +147,78 @@ class LeaveTest {
             fighterOf(world, foe).spot = spot.copy(cover = 999)
         }
         assertTrue(shots > 9, "$shots shots")
+    }
+
+    @Test
+    fun `Combat · he leaves cover that breaks, even if something else still hides him`() {
+        for (cover in listOf(CoverKind.CRATE, CoverKind.STONE_WALL_HIGH)) for (step in Step.entries) for (rear in listOf(false, true)) {
+            val name = "$cover $step $rear"
+            // Above low cover he warns on the tick in which he rises.
+            if (cover == CoverKind.CRATE && step == Step.LOOK) continue
+            val world = ring(cover, 2, FoeKind.BANDOOKCHI)
+            val foe = world.foes[0]
+            if (step != Step.RUN) world.play(200)
+            while (Fighting.of(world)[foe].plan?.step != step) {
+                check(world.tick < 2000) { name }
+                world.play(1)
+            }
+            val spot = checkNotNull(fighterOf(world, foe).spot)
+            fighterOf(world, foe).holds = true
+            val gun = Fighting.attach(world).gunOf(world, foe)
+            world.removeCover(spot.cover)
+            // Something else takes its place and hides the same spot.
+            if (rear) {
+                world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(spot.at.x - 2.0, spot.at.y - 1.3, 4.0, 0.6))
+                assertTrue(world.hides(spot.at, world.soldier.pos), name)
+            }
+            var fired = 0
+            var ticks = 0
+            while (fighterOf(world, foe).spot.let { it == spot || it == null }) {
+                world.play(1) { events -> fired += events.count { it is Event.Shot } }
+                assertTrue(++ticks < 60, "$name: he stays")
+            }
+            // Only a burst that was in the air is finished. New cover takes the searches a tick of its own.
+            if (step != Step.FIRE) assertTrue(ticks <= 2 && fired == 0, "$name: after $ticks ticks and $fired rounds")
+            else assertTrue(fired <= gun.weapon.burstRounds, name)
+            val next = checkNotNull(fighterOf(world, foe).spot)
+            assertNotEquals(spot.cover, next.cover, name)
+            assertTrue(fighterOf(world, foe).holds, name)
+            // He goes there without a shot, and the old warning brings none.
+            while (Fighting.of(world)[foe].plan?.step == Step.RUN) {
+                check(world.tick < 3000) { name }
+                world.play(1) { events -> assertTrue(events.none { it is Event.Shot || it is Acted }, name) }
+            }
+            assertTrue(distance(foe.pos, next.at) < 0.002, name)
+        }
+    }
+
+    @Test
+    fun `Combat · with his hands full he gives his place up at once and leaves on the first free tick`() {
+        val world = ring(CoverKind.CRATE, 2, FoeKind.BANDOOKCHI)
+        val foe = world.foes[0]
+        world.play(200)
+        val spot = checkNotNull(fighterOf(world, foe).spot)
+        world.removeCover(spot.cover)
+        repeat(20) {
+            fighterOf(world, foe).busy = true
+            world.play(1)
+            assertEquals(null, fighterOf(world, foe).spot)
+        }
+        world.play(1)
+        assertEquals(Step.RUN, Fighting.of(world)[foe].plan?.step)
+    }
+
+    @Test
+    fun `Combat · copies of a man on his way to new cover stay equal`() {
+        val world = ring(CoverKind.STONE_WALL_HIGH, 2, FoeKind.BANDOOKCHI, FoeKind.DHAAVA)
+        world.play(200)
+        world.removeCover(checkNotNull(fighterOf(world, world.foes[0]).spot).cover)
+        val copies = mutableListOf<World>()
+        repeat(120) {
+            if (it % 5 == 0 && it < 60) copies += world.copy()
+            for (one in copies + world) rules.step(one, still)
+            for (copy in copies) assertEquals(world.fingerprint(), copy.fingerprint(), "tick ${world.tick}")
+        }
     }
 
     private companion object {
