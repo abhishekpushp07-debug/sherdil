@@ -2,6 +2,7 @@ package app.sherdil.ai.squads
 
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Pose
+import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
@@ -13,7 +14,9 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class CallTest {
     /** Man 1 sees the soldier and fights for as long as he lives. Man 2 stands behind the wall in earshot. */
@@ -78,5 +81,23 @@ class CallTest {
             assertEquals(calls, play(world, 900).only<HelpCall>().count { it.second.stage == CallStage.SENT }, "Seen for $seen ticks")
         }
         assertNull(squad(fight()).call)
+    }
+
+    @Test
+    fun `Squad · a caller stays where he is although he lost the soldier`() {
+        val world = fight()
+        begin(world)
+        play(world, 220)
+        // Out of sight for a second he would walk to where he saw the soldier last.
+        world.soldier.pos = Vec2(190.0, 20.0)
+        play(world, 20)
+        val caller = world.foe(1)!!
+        repeat(90) {
+            play(world, 1)
+            assertEquals(Vec2(50.0, 60.0), caller.pos, "Tick ${world.tick}")
+        }
+        assertIs<State.Lost>(world.state(1))
+        play(world, 30)
+        assertTrue(caller.pos.y < 60.0, "Afterwards he goes")
     }
 }
