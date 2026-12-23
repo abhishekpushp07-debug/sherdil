@@ -3,6 +3,7 @@ package app.sherdil.rules
 import app.sherdil.rules.scenarios.range
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 
 class N002IntegrationProbeTest {
     @Test
@@ -15,8 +16,12 @@ class N002IntegrationProbeTest {
         val later = clock.advance(34_000_000L, Input()) { seen += it.tick to it.keyedEvents() }
         assertEquals(1L, world.tick)
         assertEquals(Status.LOST, world.status)
-        val lost = KeyedEvent(EventKey(0L, 0), Event.Lost)
-        assertEquals(Triple(1, 0, listOf(1L to listOf(lost))), Triple(first.steps, later.steps, seen.toList()))
+        assertEquals(1 to 0, first.steps to later.steps)
+        val (tick, events) = seen.single()
+        assertEquals(1L, tick)
+        val lost = events.single()
+        assertEquals(EventKey(0L, 0), lost.key)
+        assertIs<Event.Lost>(lost.event)
     }
 
     private fun sampleTaps(vararg frames: Pair<Long, Input>): List<Pair<Long, Long?>> {
