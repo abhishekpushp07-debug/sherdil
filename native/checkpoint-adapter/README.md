@@ -14,7 +14,7 @@ game around it, so these rules are the host's.
 - The safest way is to work totals out from `profile.claimed` whenever they are needed, and to pay nothing one by one. Then a
   game that ends at a bad moment loses nothing. A host that pays one by one follows the rest of this list.
 - Make one `ProfileStore` for the folder and keep it. Two stores do not wait for each other.
-- `save`, `begin` and `claim` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
+- `save`, `begin`, `claim` and `countIzzat` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
   same place, and store the payment at once. `save` may return a result too, when an earlier try had failed half way.
 - When a call throws, nothing is to be paid yet. Keep the result, and ask `claim` again for the same one until it answers.
   It may have reached no file at all, and then no other call can return it.
@@ -24,6 +24,9 @@ game around it, so these rules are the host's.
 - A phone backup must hold both profile files or neither of them. One old file beside a new one looks like a save that
   stopped half way, and that pays again. Payments that you store
   somewhere else belong in the same backup.
+- When a mission is completed, call `countIzzat(attempt)` with the rule that turns the old izzat into the new one. The first
+  completed ending of an attempt counts. Do not call it after a death or when the player leaves, because the same attempt
+  goes on from its checkpoint and must still count later. If it throws, call it again until it answers, and pay its `pay` too.
 
 ## Attempts
 

@@ -2,8 +2,11 @@ package app.sherdil.ai.n027
 
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.squads.CallStage
+import app.sherdil.ai.squads.EntryKind
+import app.sherdil.ai.squads.EntryPoint
 import app.sherdil.ai.squads.HelpCall
 import app.sherdil.ai.squads.PlannedSquad
+import app.sherdil.ai.squads.Reinforcements
 import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
@@ -80,7 +83,9 @@ class FaultsRealChainTest {
     private fun crowd(): World {
         val me = Vec2(150.0, 150.0)
         val men = List(25) { ScenarioFoe(1L + it, if (it == 23) FoeKind.RADIOWALA else FoeKind.BANDOOKCHI, me + forward(it * 2.4) * if (it == 24) 45.0 else if (it == 23) 40.0 else 15.0 + it) }
-        val plan = SquadPlan(listOf(PlannedSquad(1, (1L..25L).toList())))
+        // Nobody calls for help that does not exist.
+        val help = Reinforcements(listOf(listOf(FoeKind.BANDOOKCHI)))
+        val plan = SquadPlan(listOf(PlannedSquad(1, (1L..25L).toList())), listOf(EntryPoint(1, Vec2(0.5, 5.0), EntryKind.EDGE)), help)
         return Scenario("crowd", Size(300.0, 300.0), me, foes = men, setups = listOf(plan)).world(3).also { world ->
             for (foe in world.foes) foe.heading = headingOf(me - foe.pos)
         }

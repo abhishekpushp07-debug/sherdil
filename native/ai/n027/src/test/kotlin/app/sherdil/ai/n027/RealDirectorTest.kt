@@ -8,6 +8,7 @@ import app.sherdil.ai.squads.EntryKind
 import app.sherdil.ai.squads.EntryPoint
 import app.sherdil.ai.squads.HelpCall
 import app.sherdil.ai.squads.PlannedSquad
+import app.sherdil.ai.squads.Reinforcements
 import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.ai.squads.Told
 import app.sherdil.rules.ArmourLevel
@@ -27,7 +28,6 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -58,6 +58,7 @@ class RealDirectorTest {
             SquadPlan(
                 listOf(PlannedSquad(1, listOf(1, 2)), PlannedSquad(2, listOf(3, 4))),
                 listOf(EntryPoint(1, Vec2(150.0, 200.0), EntryKind.DOOR), EntryPoint(2, Vec2(130.0, 340.0), EntryKind.DOOR), EntryPoint(3, Vec2(50.0, 245.0), EntryKind.DOOR)),
+                Reinforcements(listOf(listOf(FoeKind.BANDOOKCHI, FoeKind.DHAAVA))),
             ),
         ),
     )
@@ -108,7 +109,6 @@ class RealDirectorTest {
         }
     }
 
-    @Ignore("Needs N025.15: a call that is out brings no squad yet, because nothing puts one on the due list")
     @Test
     fun `Real · the director brings help from a fair place and wakes a far patrol in time`() {
         for (seed in 1L..5L) with(play(seed)) {
