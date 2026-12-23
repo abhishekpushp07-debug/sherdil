@@ -81,14 +81,14 @@ class FallTest {
 
     @Test
     fun `Fall · a man who aims on his belly goes down clean`() {
-        // His elbows slip outward under his chest, which no measure of a man who falls from his feet knows.
-        val slips = setOf("slide", "gun slide")
+        // His elbows slip outward under his chest, farther than anything of a man who falls from his feet: 235 mm at the most, and the gun 8.
+        val slips = mapOf("slide" to 250.0, "gun slide" to 10.0)
         for (weapon in listOf(Weapon.AK, Weapon.LMG, Weapon.SNIPER)) for (seed in 1L..5L) {
             val lying = shotLying(weapon, seed).first()
             val held = prone(weapon, lying.pose, 0.0)
             val start = FoeMoment(held.pose, lying.placement, Carried(weapon, lying.placement.frame * held.gun))
             val fall = Fall(start, Vec2(0.0, 0.0), Stance.PRONE, null, Yard({ 0.0 }, emptyList(), Size(60.0, 60.0)), seed)
-            val bad = Measure(take(fall)).findings(fall.seconds).filter { it.bad && it.name !in slips }
+            val bad = Measure(take(fall)).findings(fall.seconds).filter { if (it.name in slips) it.worst.value > slips.getValue(it.name) else it.bad }
             // A butt may lie under his shoulder, two centimetres deep in the cloth.
             assertEquals(emptyList(), bad.filterNot { it.name == "gun in him" && it.worst.value < 22 }.map { it.toString() }, "$weapon $seed")
         }
