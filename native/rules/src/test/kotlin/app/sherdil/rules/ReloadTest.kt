@@ -363,4 +363,25 @@ class ReloadTest {
         assertNull(world.soldier.action)
         assertTrue(world.events.isEmpty())
     }
+
+    @Test
+    fun `Reload · a reload ends at once when its rounds are gone, even a belt past half`() {
+        for ((weapon, elapsed) in listOf(Weapon.INSAS to 10, Weapon.INSAS to 70, Weapon.LMG to 100, Weapon.LMG to 178)) {
+            fun loading(left: Int) = armed(weapon, rounds = 4, reserve = 50).also { world ->
+                world.soldier.gun!!.warned = true
+                repeat(elapsed) { world.play(if (it == 0) reloading else Input(holdFire = true)) }
+                world.soldier.ammo.take(weapon.calibre!!, 50 - left)
+            }
+            val name = "${weapon.id} after $elapsed ticks"
+            val empty = loading(left = 0)
+            assertEquals(listOf<Event>(Event.ReloadCancelled(weapon)), empty.play(Input(holdFire = true)), name)
+            assertNull(empty.soldier.action, name)
+            assertEquals(4, empty.soldier.gun!!.rounds, name)
+            assertTrue(empty.soldier.gun!!.warned, "$name: nothing was loaded, so the warning is not due again")
+
+            val one = loading(left = 1)
+            repeat(180) { one.play(Input(holdFire = true)) }
+            assertEquals(5, one.soldier.gun!!.rounds, "$name: a single round is still worth loading")
+        }
+    }
 }

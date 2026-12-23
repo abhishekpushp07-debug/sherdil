@@ -1,6 +1,7 @@
 package app.sherdil.ai.minds
 
 import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.CoverHeight
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.Shape
@@ -92,7 +93,7 @@ private fun Duty.footing(at: Vec2) = when (this) {
     Duty.Stand, is Duty.Fire, is Duty.Work -> emptyList()
 }
 
-private fun metres(at: Vec2, shape: Shape) = when (shape) {
+internal fun metres(at: Vec2, shape: Shape) = when (shape) {
     is Shape.Circle -> distance(at, Vec2(shape.x, shape.y)) - shape.r
     is Shape.Box -> distance(at, Vec2(at.x.coerceIn(shape.x, shape.x + shape.w), at.y.coerceIn(shape.y, shape.y + shape.h)))
 }
@@ -147,6 +148,12 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) {
     fun problems(scenario: Scenario): List<String> = buildList {
         places.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys.forEach { add("Place \"$it\" is named twice") }
         for (place in places) if (place.pos !in scenario.size) add("Place \"${place.id}\" is outside the map")
+        for (fire in duties.values.filterIsInstance<Duty.Fire>().map { it.place }.distinct()) {
+            val at = places.find { it.id == fire }?.pos ?: continue
+            if (scenario.cover.none { it.kind?.height == CoverHeight.LOW && at in it.shape }) {
+                add("Fire \"$fire\" has no stones: put a low piece of cover on it, or men will walk through it")
+            }
+        }
         val men = scenario.foes.map { it.id }.toSet()
         val cover = scenario.cover.map { it.shape }
         val taken = mutableListOf<Vec2>()
