@@ -26,7 +26,11 @@ internal fun nightLoot(world: World): Map<Long, Geometry> = buildMap {
         val floor = nightLevel(item.pos.y) + item.raised + decking
         val pickup = Pickup(item, floor)
         pickup.draw()
-        if (pickup.mesh.size > 0) put(item.id, pickup.mesh)
+        if (pickup.mesh.size == 0) continue
+        if (item.id in 301L..309L && decking > .0 && item.raised == .0 &&
+            item.pos.x in 49.79..58.21 && item.pos.y in 92.29..99.71
+        ) pickup.boardContact()
+        put(item.id, pickup.mesh)
     }
 }
 
@@ -34,6 +38,22 @@ private class Pickup(private val item: Item, private val floor: Double) {
     val mesh = Geometry(205)
     private fun add(x: Double, y: Double, z: Double, colour: Int) =
         mesh.vertex((item.pos.x + x).toFloat(), (floor + y).toFloat(), (item.pos.y + z).toFloat(), colour)
+
+    /** Fade to the board tint in this pickup's own draw, so taking it removes the contact.
+     * The 1.4 mm lift clears the decking while keeping the same plank grain and moving shadow. */
+    fun boardContact() {
+        val box = mesh.bounds()
+        val x = box[0] - item.pos.x + .015
+        val z = box[2] - item.pos.y + .006
+        val rx = 1.28 * box[3] + .032
+        val rz = 1.28 * box[5] + .032
+        val centre = add(x, .0014, z, 0x301C10)
+        for (i in 0..11) {
+            val angle = i * PI / 6
+            add(x + rx * cos(angle), .0014, z + rz * sin(angle), 0x7B5A3D)
+        }
+        for (i in 0..11) mesh.face(centre, centre + 1 + (i + 1) % 12, centre + 1 + i)
+    }
 
     // Four corners for a box, eight for curved containers. The underside rests on the ground.
     private fun piece(

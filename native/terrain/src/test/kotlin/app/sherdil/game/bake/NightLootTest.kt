@@ -13,11 +13,12 @@ import org.junit.Test
 
 class NightLootTest {
     private data class Point(val x: Double, val y: Double, val z: Double, val red: Int, val green: Int, val blue: Int)
+    private val scene by lazy { chowki7().withArmouryDoor().start(7L) }
+    private val supplies by lazy { nightLoot(scene).mapValues { it.value.encode() } }
 
     private fun armoury(id: Long): List<List<Point>> {
-        val world = chowki7().withArmouryDoor().start(7L)
-        val item = world.items.single { it.id == id }
-        val data = ByteBuffer.wrap(nightLoot(world).getValue(id).encode()).order(ByteOrder.LITTLE_ENDIAN)
+        val item = scene.items.single { it.id == id }
+        val data = ByteBuffer.wrap(supplies.getValue(id)).order(ByteOrder.LITTLE_ENDIAN)
         val count = data.int
         val indices = data.int
         val points = List(count) {
@@ -70,6 +71,29 @@ class NightLootTest {
             })
             val brass = points.filter { it.y > .24 && it.red > 185 && it.green > 106 && it.blue < 100 }
             assertTrue("Multiple exposed cartridges", brass.map { it.x }.distinct().size >= 5)
+        }
+    }
+
+    @Test fun onlyArmourySuppliesCarryTheirOwnFeatheredFloorContact() {
+        for (id in (301L..309L) + listOf(314L, 315L)) {
+            val (contact, objectFaces) = armoury(id).partition { face ->
+                face.all { it.y in 0.00099..0.00181 }
+            }
+            if (id !in 301L..309L) {
+                assertTrue("No armoury contact in the signal room", contact.isEmpty())
+                continue
+            }
+            assertTrue("Small contact in pickup $id", contact.size in 8..14)
+            val shadow = contact.flatten()
+            val core = shadow.minBy { it.red }
+            assertTrue("Dark contact below the item", core.red < 68 && abs(core.x) < .05 && abs(core.z) < .05)
+            assertTrue("Plank shader stays active", shadow.all { it.red - it.blue > 23 })
+            val edge = shadow.filter { abs(it.red - 123) < 10 && abs(it.green - 90) < 10 && abs(it.blue - 61) < 10 }
+            val body = objectFaces.flatten()
+            for (sign in listOf(-1, 1)) {
+                assertTrue("Fade on both sides", edge.maxOf { it.x * sign } > body.maxOf { it.x * sign } + .02)
+                assertTrue("Fade ahead and behind", edge.maxOf { it.z * sign } > body.maxOf { it.z * sign } + .02)
+            }
         }
     }
 
