@@ -16,6 +16,8 @@ internal val LEFT_OUT = setOf(
     "World.coverGrid",
     // They belong to the tick before. Bringing them back would play their sounds again.
     "World.events",
+    // Only a log that begins at the first tick asks for it, and no save is made before a tick is complete.
+    "World.authored",
 )
 
 /** Kotlin's read-only collections, which two owners may safely share. Everything else that holds things can change. */

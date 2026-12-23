@@ -55,6 +55,9 @@ class World(
     /** Other modules' state by module name, in name order. */
     val parts = sortedMapOf<String, Part>()
 
+    /** The names of the parts that the scenario's setups made. They belong to the authored world. */
+    internal var authored = emptySet<String>()
+
     /** What the player asks for during this tick. */
     var controls = Input()
 
@@ -108,6 +111,7 @@ class World(
         it.visible += visible
         it.events += events
         for ((name, part) in parts) it.parts[name] = part.copy()
+        it.authored = authored
     }
 
     /** The first impossible fact about this world, or null when it is sound. */

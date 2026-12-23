@@ -3,8 +3,8 @@ package app.sherdil.rules
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotSame
+import kotlin.test.assertTrue
 
 class SetupTest {
     /** Counts the ticks, and starts with how many foes it found. */
@@ -38,7 +38,14 @@ class SetupTest {
         }
         assertEquals(ran.fingerprint, live.fingerprint())
         assertEquals(ran.fingerprint, log.play(counted, rules).fingerprint())
-        assertNotEquals(ran.fingerprint, log.play(plain, rules).fingerprint())
+        for ((change, other) in mapOf("no setup" to plain, "another number" to plain.copy(setups = listOf(TallySetup(extra = 6))))) {
+            val problem = assertFailsWith<IllegalArgumentException>(change) { log.play(other, rules) }
+            assertTrue("another start" in problem.message.orEmpty(), "$change: ${problem.message}")
+        }
+
+        // The setup is known in a copy too, and a part that a phase made by itself before the first tick is still no other start.
+        val copied = counted.world(3).also { it.parts["other"] = Tally(0) }.copy()
+        assertEquals(log.start, InputLog("plain", seed = 3).also { it.record(copied, Input()) }.start)
     }
 
     @Test
