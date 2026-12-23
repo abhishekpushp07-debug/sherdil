@@ -13,7 +13,11 @@ import app.sherdil.rules.World
  * how much of that is the bow of a bent man, as in [bowAt]. The walker plants both boots where they are,
  * so they must be on the ground when it takes him back.
  */
-internal class Handover(val left: Foot, val right: Foot, val hips: Vec3, val heading: Double, val lean: Vec2, val bow: Double = 0.0, drawn: (() -> Moment)? = null) {
+internal class Handover(
+    val left: Foot, val right: Foot, val hips: Vec3, val heading: Double, val lean: Vec2, val bow: Double = 0.0,
+    /** The whole plan, from anyone who works with plans. Then arms, head and breath go on as they were too. */
+    private val whole: Plan? = null, drawn: (() -> Moment)? = null,
+) {
     /**
      * Exactly how he is drawn at that moment. From the walker it is the last picture of him, so start there.
      * From the floor it is the first picture that the walker will draw, so end there.
@@ -22,6 +26,7 @@ internal class Handover(val left: Foot, val right: Foot, val hips: Vec3, val hea
 
     /** The walker starts from this. The arms hang and the head and the chest go with the hips. */
     fun plan(): Plan {
+        if (whole != null) return whole
         val at = Vec2(hips.x, hips.z)
         val still = strideOf(Stance.STAND, Gait.STILL)
         return Plan(at, minOf(left.heelY, right.heelY), Vec2(0.0, 0.0), 0.0, hips.y, heading, heading, heading, lean, bow, 0.0, still.arms, still.elbow, left, right)

@@ -61,7 +61,7 @@ const val LONGEST_TICKS = 60L * 60 * TICKS_PER_SECOND
 internal fun InputLog.problem(): String? {
     if (end < 0) return "It ends at $end"
     if (end > LONGEST_TICKS) return "It is $end ticks long"
-    if (end > 0 && start == null) return "It does not say from which start it was played"
+    if (start == null) return "It has no start, because nothing was recorded"
     var last = -1L
     for ((tick, input) in entries) {
         if (tick <= last || tick >= end) return "The entry at tick $tick comes after $last in a log that ends at $end"

@@ -325,11 +325,15 @@ class ReachTest {
                 palette(solve(pose, Placement(), solved), out)
             }
             repeat(30_000) { frame() }
-            val before = bean.currentThreadAllocatedBytes
-            val start = System.nanoTime()
-            repeat(2000) { frame() }
-            val micros = (System.nanoTime() - start) / 2000 / 1000.0
-            val bytes = (bean.currentThreadAllocatedBytes - before) / 2000
+            // Other suites run beside this one, so only this thread is counted and the middle one of nine runs is kept.
+            val runs = List(9) {
+                val before = bean.currentThreadAllocatedBytes
+                val start = System.nanoTime()
+                repeat(1000) { frame() }
+                (bean.currentThreadAllocatedBytes - before) / 1000 to (System.nanoTime() - start) / 1e6
+            }
+            val bytes = runs.map { it.first }.sorted()[4]
+            val micros = runs.map { it.second }.sorted()[4]
             println("One man a frame on this machine, $what: $bytes bytes, %.1f microseconds".format(micros))
             return bytes
         }
