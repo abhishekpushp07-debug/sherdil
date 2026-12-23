@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.SparseArray
@@ -77,14 +76,7 @@ internal class NightHud(
     private val wash = Paint()
     private val path = Path()
     private val touches = SparseArray<Touch>()
-    private val sprint = RectF()
-    private val crouch = RectF()
-    private val reload = RectF()
-    private val shelter = RectF()
-    private val swap = RectF()
-    private val fire = RectF()
-    private val use = RectF()
-    private val retry = RectF()
+    private var buttons = FieldControls(720f, 720f)
     private val health = HealthBar()
     private val helmet = ArmourPanel(ArmourPiece.HELMET)
     private val vest = ArmourPanel(ArmourPiece.VEST)
@@ -103,8 +95,6 @@ internal class NightHud(
     private var scale = 1f
     private var w = 720f
     private var h = 720f
-    private var stickX = 0f
-    private var stickY = 0f
     private var thumbX = 0f
     private var thumbY = 0f
     private var moved = false
@@ -122,19 +112,7 @@ internal class NightHud(
         h = height / scale
         helmet.place(w)
         vest.place(w)
-        stickX = if (w < 930f) 106f else 143f
-        stickY = h - 156f
-        val runX = maxOf(stickX, 138f)
-        sprint.set(runX - 59f, h - 354f, runX + 59f, h - 252f)
-        crouch.set(w - 133f, h - 153f, w - 21f, h - 41f)
-        shelter.set(w - 266f, h - 153f, w - 154f, h - 41f)
-        reload.set(w - 133f, h - 290f, w - 21f, h - 178f)
-        use.set(w - 325f, h - 282f, w - 150f, h - 188f)
-        val mid = w * .5f
-        val ammo = ammoPanel(w, h)
-        fire.set(ammo.left, ammo.top, ammo.left + 256f, ammo.top + 82f)
-        swap.set(ammo.swapX, ammo.swapY, ammo.swapX + 155f, ammo.swapY + 70f)
-        retry.set(mid - 143f, h * .5f + 54f, mid + 143f, h * .5f + 138f)
+        buttons = FieldControls(w, h)
         wash.shader = LinearGradient(0f, 0f, 0f, 159f, 0xcd07121b.toInt(), Color.TRANSPARENT, Shader.TileMode.CLAMP)
     }
 
@@ -524,8 +502,8 @@ internal class NightHud(
 
     private fun controls(c: Canvas) = with(c) {
         val held = active(Control.MOVE)
-        val x = if (held != null) held.x else stickX
-        val y = if (held != null) held.y else stickY
+        val x = held?.x ?: buttons.stickX
+        val y = held?.y ?: buttons.stickY
         drawCircle(x, y, STICK, ink(0x50102227))
         drawCircle(x, y, STICK, ink(rim, 2f))
         for (i in 0..3) {
@@ -534,7 +512,7 @@ internal class NightHud(
         }
         drawCircle(x + thumbX, y + thumbY, 31f, ink(if (held != null) gold else 0x80f5f1dd.toInt()))
         if (!moved && held == null) fieldLabel("MOVE", x, y + STICK + 34f, FieldLabel.moveSize)
-        control(sprint, "Sprint", session.sprinting) {
+        control(buttons.sprint, "Sprint", session.sprinting) {
             for (i in -1..0) {
                 drawLine(-17f, 6f + 14f * i, 0f, -6f + 14f * i, ink(it, 5f))
                 drawLine(17f, 6f + 14f * i, 0f, -6f + 14f * i, ink(it, 5f))
@@ -543,6 +521,7 @@ internal class NightHud(
         val low = man.stance == Stance.CROUCH
         val cover = session.coverCue(active(Control.COVER) != null)
         if (cover != null) {
+            val shelter = buttons.shelter
             val blind = cover == CoverCue.HOLDING && world.controls.blind
             val title = if (blind) "Blind" else if (cover == CoverCue.HOLDING) "Holding" else "Cover"
             control(shelter, title, cover != CoverCue.READY) { color ->
@@ -551,7 +530,7 @@ internal class NightHud(
                 drawLine(0f, -5f, 0f, 0f, ink(color, 5f))
             }
             if (cover == CoverCue.HOLDING && mission.button == null) {
-                val hintX = shelter.centerX() - 12f
+                val hintX = shelter.x - 12f
                 if (session.autoFire) {
                     fieldLabel(if (blind) "Lower to stop" else "Slide up to fire",
                         hintX, shelter.top - 54f, FieldLabel.buttonSize)
@@ -559,7 +538,7 @@ internal class NightHud(
                 fieldLabel("Release to peek", hintX, shelter.top - 16f, FieldLabel.buttonSize)
             }
         }
-        control(crouch, if (low) "Stand" else "Crouch", low) { color ->
+        control(buttons.crouch, if (low) "Stand" else "Crouch", low) { color ->
             drawCircle(10f, -21f, 7f, ink(color))
             drawLine(4f, -10f, -12f, 6f, ink(color, 8f))
             drawLine(-12f, 6f, 11f, 6f, ink(color, 6f))
@@ -567,24 +546,26 @@ internal class NightHud(
             drawLine(2f, -5f, 20f, -5f, ink(color, 5f))
         }
         val loading = man.action is Action.Reload
-        control(reload, if (loading) "Loading" else "Reload", loading) {
+        control(buttons.reload, if (loading) "Loading" else "Reload", loading) {
             drawArc(-17f, -22f, 17f, 12f, -38f, 284f, false, ink(it, 4f))
             drawLine(-7f, -21f, -17f, -24f, ink(it, 4f))
             drawLine(-7f, -21f, -12f, -10f, ink(it, 4f))
         }
-        drawRoundRect(fire, 16f, 16f, ink(panel))
-        drawRoundRect(fire, 16f, 16f, ink(rim, 1.5f))
+        val fire = buttons.fire
+        drawPanel(fire, 16f, ink(panel))
+        drawPanel(fire, 16f, ink(rim, 1.5f))
         val gun = man.gun
         val supply = man.readAmmo(world.tick)
         val changing = man.action as? Action.Swap
         val other = (changing?.to ?: session.nextWeapon)?.let { man[it] }
         if (other != null) {
+            val swap = buttons.swap
             val accent = if (gun?.rounds == 0 && other.rounds > 0) gold else cream
-            drawRoundRect(swap, 14f, 14f, ink(panel))
-            drawRoundRect(swap, 14f, 14f, ink(if (changing != null) gold else rim, 1.5f))
-            label(if (changing != null) "Drawing" else "Switch", swap.centerX(), swap.top + 25f,
+            drawPanel(swap, 14f, ink(panel))
+            drawPanel(swap, 14f, ink(if (changing != null) gold else rim, 1.5f))
+            label(if (changing != null) "Drawing" else "Switch", swap.x, swap.top + 25f,
                 AmmoText.swapSize, accent)
-            ammoLine(other.weapon.fieldName, swap.centerX(), swap.top + 54f, AmmoText.swapSize, accent)
+            ammoLine(other.weapon.fieldName, swap.x, swap.top + 54f, AmmoText.swapSize, accent)
         }
         val divider = fire.left + AmmoText.divider
         val cx = fire.left + AmmoText.divider / 2
@@ -611,17 +592,21 @@ internal class NightHud(
         label("FIRE", modeX, fire.top + 62f, AmmoText.modeSize)
         val prompt = session.fieldPrompt()
         if (prompt != null) {
-            drawRoundRect(use, 16f, 16f, ink(gold))
-            label(prompt, use.centerX(), use.centerY() + 8f, FieldLabel.promptSize, dark)
+            val use = buttons.use
+            drawPanel(use, 16f, ink(gold))
+            label(prompt, use.x, use.y + 8f, FieldLabel.promptSize, dark)
             val pct = mission.progress.toFloat().coerceIn(0f, 1f)
-            if (pct > 0f) drawRect(use.left + 10f, use.bottom - 15f, use.left + 10f + (use.width() - 20f) * pct, use.bottom - 9f, ink(dark))
+            if (pct > 0f) drawRect(use.left + 10f, use.bottom - 15f, use.left + 10f + (use.right - use.left - 20f) * pct, use.bottom - 9f, ink(dark))
         }
     }
 
-    private inline fun Canvas.control(area: RectF, title: String, on: Boolean, symbol: Canvas.(Int) -> Unit) {
+    private fun Canvas.drawPanel(area: ButtonArea, radius: Float, paint: Paint) =
+        drawRoundRect(area.left, area.top, area.right, area.bottom, radius, radius, paint)
+
+    private inline fun Canvas.control(area: ButtonArea, title: String, on: Boolean, symbol: Canvas.(Int) -> Unit) {
         save()
-        translate(area.centerX(), area.centerY())
-        val r = area.height() / 2
+        translate(area.x, area.y)
+        val r = area.radius
         drawCircle(0f, 0f, r, ink(if (on) 0xe55a4522.toInt() else panel))
         drawCircle(0f, 0f, r, ink(if (on) gold else rim, 2f))
         translate(0f, FieldLabel.symbolY)
@@ -638,8 +623,9 @@ internal class NightHud(
         label(line, w / 2, h / 2 - 36f, 51f)
         label("${session.playerShots} shots    ·    ${session.run} retries", w / 2, h / 2 + 12f, 26f)
         if (!won) {
-            drawRoundRect(retry, 15f, 15f, ink(gold))
-            label("Try again", retry.centerX(), retry.centerY() + 9f, 30f, dark)
+            val retry = buttons.retry
+            drawPanel(retry, 15f, ink(gold))
+            label("Try again", retry.x, retry.y + 9f, 30f, dark)
         }
     }
 
@@ -648,19 +634,7 @@ internal class NightHud(
         return null
     }
 
-    private fun controlAt(x: Float, y: Float): Control? = when {
-        world.status == Status.LOST && retry.contains(x, y) -> Control.RETRY
-        world.status != Status.PLAYING -> null
-        mission.button != null && use.contains(x, y) -> Control.USE
-        hitCover(x - shelter.centerX(), y - shelter.centerY(), shelter.height() / 2) && session.canCover -> Control.COVER
-        swap.contains(x, y) && session.nextWeapon != null -> Control.SWAP
-        sprint.contains(x, y) -> Control.SPRINT
-        crouch.contains(x, y) -> Control.STANCE
-        reload.contains(x, y) -> Control.RELOAD
-        fire.contains(x, y) -> Control.FIRE
-        x < w * .46f -> Control.MOVE
-        else -> Control.LOOK
-    }
+    private fun controlAt(x: Float, y: Float): Control? = buttons.controlAt(x, y, session)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val index = event.actionIndex
