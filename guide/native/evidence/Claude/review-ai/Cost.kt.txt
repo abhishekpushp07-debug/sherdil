@@ -1,0 +1,262 @@
+package app.sherdil.ai.n027.tools
+
+import app.sherdil.ai.fight.Fighting
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.n026.NerveLost
+import app.sherdil.ai.n026.Surrendered
+import app.sherdil.ai.n027.withDirector
+import app.sherdil.ai.pressure.Exploded
+import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.squads.Arrived
+import app.sherdil.ai.squads.EntryKind
+import app.sherdil.ai.squads.EntryPoint
+import app.sherdil.ai.squads.HelpCall
+import app.sherdil.ai.squads.PlannedSquad
+import app.sherdil.ai.squads.Shout
+import app.sherdil.ai.squads.SquadPlan
+import app.sherdil.rules.Calibre
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rng
+import app.sherdil.rules.Routine
+import app.sherdil.rules.Rule
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Status
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.distance
+import app.sherdil.rules.fingerprint
+import app.sherdil.rules.forward
+import app.sherdil.rules.hostile
+import java.lang.management.ManagementFactory
+import kotlin.math.PI
+import kotlin.math.ceil
+
+private val CLOCK = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+private const val TICKS = 900
+private val SEEDS = 1L..4L
+
+/** He cannot die and never runs dry. His foes fall, break and give up as in the game. */
+private val KEEP = Rule { world ->
+    world.soldier.hp = 10_000.0
+    world.soldier.ammo.add(Calibre.MM556, Calibre.MM556.carry)
+}
+
+private fun yard(men: Int, side: Double, covers: Int): Scenario {
+    val rng = Rng(3)
+    fun spot(from: Double = 2.0, to: Double = side - 4.0) = Vec2(rng.between(from, to), rng.between(from, to))
+    val kinds = listOf(CoverKind.SANDBAG_WALL, CoverKind.BRICK_WALL, CoverKind.CRATE, CoverKind.STONE_WALL_HIGH, CoverKind.LOG_PILE, CoverKind.TIN_SHEET)
+    val cover = List(covers) { ScenarioCover(kinds[it % kinds.size], spot().let { at -> if (it % 3 == 0) Shape.Box(at.x, at.y, 0.6, 3.0) else Shape.Box(at.x, at.y, 3.0, 0.6) }) }
+    fun free(at: Vec2) = at.x in 1.0..side - 1 && at.y in 1.0..side - 1 &&
+        cover.none { val box = it.shape as Shape.Box; at.x in box.x - 1..box.x + box.w + 1 && at.y in box.y - 1..box.y + box.h + 1 }
+    fun open() = generateSequence { spot() }.first(::free)
+    val foes = List(men / 4) { squad ->
+        val middle = open()
+        List(4) { man ->
+            val at = generateSequence { Vec2(middle.x + rng.between(-6.0, 6.0), middle.y + rng.between(-6.0, 6.0)) }.first(::free)
+            val index = squad * 4 + man
+            ScenarioFoe(1_000L + index, FoeKind.entries[index % FoeKind.entries.size], at, if (index % 2 == 0) Routine.Stand else Routine.Patrol(listOf(at, open())))
+        }
+    }.flatten()
+    val squads = foes.map { it.id }.chunked(4).mapIndexed { index, ids -> PlannedSquad(1L + index, ids) }
+    val entries = List(8) { EntryPoint(1L + it, open(), EntryKind.DOOR) }
+    return Scenario("cost$men", Size(side, side), soldier = generateSequence { spot(side / 2 - 5, side / 2 + 5) }.first(::free), cover = cover, foes = foes, setups = listOf(SquadPlan(squads, entries)))
+}
+
+val YARDS = listOf(yard(16, 90.0, 40), yard(60, 160.0, 80), yard(200, 210.0, 100))
+
+/** Five seconds he hunts, then he goes to the nearest cover and stays there for eight, up only for quick looks. */
+private class Man {
+    private val rng = Rng(5)
+    private var way = Vec2(0.0, 0.0)
+    fun input(world: World): Input {
+        val phase = world.tick % 450
+        if (phase % 60 == 0L) way = forward(rng.between(0.0, 2 * PI))
+        val me = world.soldier.pos
+        // He goes for the nearest man, stands ten metres off and shoots.
+        val near = world.foes.filter { it.hostile }.minByOrNull { distance(it.pos, me) }
+        if (phase < 150) {
+            val stance = if (phase == 0L) Stance.STAND else null
+            if (near == null) return Input(mx = way.x, my = way.y, stance = stance)
+            val metres = distance(near.pos, me)
+            if (metres < 10.0 && near.id in world.visible) return Input(stance = stance)
+            val to = Vec2((near.pos.x - me.x) / metres, (near.pos.y - me.y) / metres)
+            // Now and then a random way, or a wall would hold him for ever.
+            return if (phase % 60 < 12) Input(mx = way.x, my = way.y, stance = stance) else Input(mx = to.x, my = to.y, sprint = metres > 25.0, stance = stance)
+        }
+        fun gap(shape: Shape) = shape.let { it as Shape.Box }.let { Vec2(me.x.coerceIn(it.x, it.x + it.w), me.y.coerceIn(it.y, it.y + it.h)) }
+        val at = world.cover.map { gap(it.shape) }.minByOrNull { distance(it, me) } ?: return Input()
+        val metres = distance(at, me)
+        if (metres > 0.45 && phase < 210) return Input(mx = (at.x - me.x) / metres, my = (at.y - me.y) / metres)
+        return Input(aad = phase % 90 >= 12, tie = true, stance = if (phase == 211L) Stance.CROUCH else null)
+    }
+}
+
+/** The rules of the stages, read out of the finished game. Nothing in the owners' files changes. */
+@Suppress("UNCHECKED_CAST")
+fun stagesOf(rules: Rules) = Rules::class.java.getDeclaredField("byStage").also { it.isAccessible = true }.get(rules) as Map<Stage, List<Rule>>
+
+private val NAMES = mapOf(
+    Stage.INPUT to "readControls Pressure.attach",
+    Stage.STANCE to "changeStance rollWhenAsked climbWhenAsked stayLow takeCover",
+    Stage.MOVE to "walk followCover moveRoll moveClimb",
+    Stage.STAMINA to "spendStamina",
+    Stage.NOISE to "n027.sortFoes+catchUp",
+    Stage.SENSES to "lookAround n021.watch",
+    Stage.AI to "n022.minds n023.fight n024.countDucked n024.letGo n024.waitToThrow n024.flushOut n024.standStill n024.slowPinned n024.goRound " +
+        "n025.squads n026.enrol n026.runAway n026.holdFire n026.walkFreed n027.walkFar",
+    Stage.AIM to "chooseTarget faceTarget",
+    Stage.FIRE to "dropWhenAsked takeWhenAsked startSwap startReload fire advanceReload advanceSwap drawOnDry advanceRoll advanceClimb n024.burnFuses",
+    Stage.DAMAGE to "n024.fumble n024.suppress n025.talk+call n027.feel+ease+bringIn",
+    Stage.ITEMS to "dropFromPack takeItem walkOver endEmptyReload n026.noticeHarm n026.weigh n026.tie n026.watch",
+    Stage.END to "loseCover endRun n021.makeNoise n021.hear n021.warn n027.wake",
+).mapValues { it.value.split(' ') }
+
+private const val CLOSE_IN = 9
+
+private class Meter(val name: String, samples: Int) {
+    val time = LongArray(samples) { Long.MAX_VALUE }
+    val bytes = LongArray(samples) { Long.MAX_VALUE }
+}
+
+private fun Rules.metered(meters: MutableList<Meter>, samples: Int, at: () -> Int): Rules {
+    var made = Rules.EMPTY
+    for ((stage, rules) in stagesOf(this)) {
+        // N024 has added one rule since 749e922e.
+        val names = NAMES.getValue(stage).let { if (stage == Stage.AI && rules.size == 16) it.take(CLOSE_IN) + "n024.closeIn" + it.drop(CLOSE_IN) else it }
+        check(names.size == rules.size) { "$stage has ${rules.size} rules, not ${names.size}" }
+        rules.forEachIndexed { index, rule ->
+            val meter = Meter(names[index], samples).also(meters::add)
+            made = made.with(stage) { world ->
+                val bytes = CLOCK.currentThreadAllocatedBytes
+                val time = CLOCK.currentThreadCpuTime
+                rule.run(world)
+                val took = CLOCK.currentThreadCpuTime - time
+                val used = CLOCK.currentThreadAllocatedBytes - bytes
+                val sample = at()
+                if (sample >= 0) {
+                    meter.time[sample] = minOf(meter.time[sample], took)
+                    meter.bytes[sample] = minOf(meter.bytes[sample], used)
+                }
+            }
+        }
+    }
+    return made.with(Stage.END, KEEP)
+}
+
+private fun LongArray.at(share: Double) = sorted()[ceil(size * share).toInt().coerceAtLeast(1) - 1]
+private fun ms(nanos: Long) = "%.3f".format(nanos / 1e6)
+
+private val SPENT = Fighting::class.java.methods.first { it.name.startsWith("getSpentLastTick") }
+private val FIGHTERS = Fighting::class.java.methods.first { it.name.startsWith("getFighters") }
+
+/** What really happened, counted outside the clocks. */
+private class Count {
+    val sums = sortedMapOf<String, Long>()
+    fun add(name: String, count: Number) = sums.merge(name, count.toLong(), Long::plus)
+    fun look(world: World) {
+        for (event in world.events) add("ev." + event.javaClass.simpleName, 1)
+        add("near", world.foes.count { it.hp > 0.0 && !Senses.of(world)[it].far })
+        add("alive", world.foes.count { it.hp > 0.0 })
+        add("combat", world.foes.count { it.hp > 0.0 && Minds.of(world)[it].state is State.Combat })
+        val spent = SPENT.invoke(Fighting.of(world)) as Int
+        add("nodes", spent)
+        if (spent >= 1_400) add("ticks at the full node budget", 1)
+    }
+}
+
+/** Plays every seed once. Answers with the fingerprints of every hundredth tick. */
+private fun play(scenario: Scenario, rules: Rules, count: Count?, prints: MutableList<String>?, step: (Int, () -> Unit) -> Unit) {
+    var sample = 0
+    for (seed in SEEDS) {
+        val world = scenario.world(seed)
+        // Three hits break a crate and one or two a man, so men fall and break in half a minute.
+        for (foe in world.foes) foe.hp *= 0.3
+        for (piece in world.cover) if (piece.hp > 0.0) piece.hp = 20.0
+        val man = Man()
+        repeat(TICKS) {
+            val input = man.input(world)
+            step(sample++) { rules.step(world, input) }
+            check(world.status == Status.PLAYING)
+            count?.look(world)
+            if (world.tick % 25 == 0L) prints?.add(world.fingerprint())
+        }
+        count?.add("cover broken", scenario.cover.size - world.cover.size)
+    }
+}
+
+fun main(args: Array<String>) {
+    val load = ManagementFactory.getOperatingSystemMXBean()
+    val mode = args.getOrElse(0) { "rules" }
+    val passes = args.getOrElse(1) { "5" }.toInt()
+    val only = args.getOrNull(2)?.toInt()
+    val samples = TICKS * SEEDS.count()
+    val base = Rules.BASE.withDirector()
+    println("Load at the start: %.2f on %d cores".format(load.systemLoadAverage, load.availableProcessors))
+    var least = Long.MAX_VALUE
+    repeat(200_000) { val at = CLOCK.currentThreadCpuTime; least = minOf(least, CLOCK.currentThreadCpuTime - at) }
+    println("One reading of the clock: $least ns, taken off each rule")
+    for (scenario in YARDS) {
+        val men = scenario.foes.size
+        if (only != null && only != men) continue
+        val whole = base.with(Stage.END, KEEP)
+        val count = Count()
+        val prints = mutableListOf<String>()
+        play(scenario, whole, count, prints) { _, step -> step() }
+        repeat(3) { play(scenario, whole, null, null) { _, step -> step() } }
+        val best = LongArray(samples) { Long.MAX_VALUE }
+        val bytes = LongArray(samples)
+        var raw = LongArray(0)
+        repeat(passes) {
+            val one = LongArray(samples)
+            play(scenario, whole, null, null) { sample, step ->
+                val b = CLOCK.currentThreadAllocatedBytes
+                val at = CLOCK.currentThreadCpuTime
+                step()
+                one[sample] = CLOCK.currentThreadCpuTime - at - least
+                bytes[sample] = CLOCK.currentThreadAllocatedBytes - b
+                best[sample] = minOf(best[sample], one[sample])
+            }
+            raw += one
+        }
+        println("\n== $men men. Fingerprints ${prints.hashCode()}")
+        println("   whole step, every pass: p50 ${ms(raw.at(0.5))} p99 ${ms(raw.at(0.99))} max ${ms(raw.at(1.0))} ms; least of $passes passes: p50 ${ms(best.at(0.5))} p99 ${ms(best.at(0.99))} max ${ms(best.at(1.0))} ms; bytes p50 ${bytes.at(0.5)} p99 ${bytes.at(0.99)} max ${bytes.at(1.0)}; mean ${bytes.average().toLong()}")
+        println("   " + count.sums.entries.joinToString { "${it.key} ${it.value}" })
+        if (mode == "whole") continue
+        var now = -1
+        val meters = mutableListOf<Meter>()
+        val metered = base.metered(meters, samples) { now }
+        repeat(2) { play(scenario, metered, null, null) { _, step -> step() } }
+        val same = mutableListOf<String>()
+        play(scenario, metered, null, same) { _, step -> step() }
+        check(same == prints) { "The clocks changed the run" }
+        repeat(passes) { play(scenario, metered, null, null) { sample, step -> now = sample; step() } }
+        now = -1
+        val all = meters.sumOf { it.time.sum() }.toDouble()
+        val p99 = best.at(0.99)
+        val dear = best.indices.filter { best[it] >= p99 }
+        println("   %-26s %8s %8s %8s %6s %9s %9s %10s %6s".format("rule", "p50 us", "p99 us", "max us", "time%", "B p50", "B p99", "B max", "in p99"))
+        for (meter in meters.sortedByDescending { it.time.sum() }.take(24)) {
+            fun us(n: Long) = "%.1f".format((n - least).coerceAtLeast(0) / 1e3)
+            println("   %-26s %8s %8s %8s %5.1f%% %9d %9d %10d %5.1f%%".format(meter.name, us(meter.time.at(0.5)), us(meter.time.at(0.99)), us(meter.time.at(1.0)), meter.time.sum() * 100 / all,
+                meter.bytes.at(0.5), meter.bytes.at(0.99), meter.bytes.at(1.0), dear.sumOf { meter.time[it] } * 100.0 / dear.sumOf { tick -> meters.sumOf { it.time[tick] } }))
+        }
+        val worst = best.indices.sortedByDescending { best[it] }.take(12)
+        println("   slowest ticks: " + worst.joinToString("; ") { tick ->
+            val top = meters.sortedByDescending { it.time[tick] }.take(2)
+            "s${tick / TICKS + 1}t${tick % TICKS} ${ms(best[tick])}=${top.joinToString("+") { "${it.name} ${ms(it.time[tick])}" }}"
+        })
+        println("   by tick % 6, mean us: " + (0 until 6).joinToString { r -> "%.0f".format(best.indices.filter { it % TICKS % 6 == r }.map { best[it] }.average() / 1e3) })
+    }
+    println("\nLoad at the end: %.2f".format(load.systemLoadAverage))
+}

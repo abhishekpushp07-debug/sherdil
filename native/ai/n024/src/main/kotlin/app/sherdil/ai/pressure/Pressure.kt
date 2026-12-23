@@ -41,6 +41,9 @@ class Pressure : Part {
     /** Every man who fell back, by id. */
     internal val hurt = sortedMapOf<Long, Hurt>()
 
+    /** Who has healed once. The next time he fights on. */
+    internal val healed = sortedSetOf<Long>()
+
     override fun copy() = Pressure().also {
         it.hold = hold
         it.strains += strains
@@ -53,6 +56,7 @@ class Pressure : Part {
         it.flanks += flanks
         it.pushes += pushes
         it.hurt += hurt
+        it.healed += healed
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -89,6 +93,7 @@ class Pressure : Part {
             addOptional(one.goal) { add(it) }
             add(one.quiet)
         }
+        addAll(healed) { add(it) }
     }
 
     companion object {

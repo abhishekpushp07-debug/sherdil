@@ -111,6 +111,26 @@ class BehindTest {
         }
     }
 
+    @Test fun `Cover · his knees stay up whenever he sets off along the wall`() {
+        for (way in listOf(-0.5, 0.5)) for (first in 6..20) {
+            val world = wall(CoverKind.SANDBAG_WALL, 40.0, 60.0)
+            val walker = Walker(world.soldier.id).also { it.observe(world) }
+            var old: Figure? = null
+            for (tick in 1..first + 14) {
+                Rules.BASE.step(world, Input(aad = true, mx = if (tick >= first) way else 0.0))
+                walker.observe(world)
+                val now = figure(walker.sample(1.0))
+                if (tick > 6) for (knee in listOf(Joint.LEFT_KNEE, Joint.RIGHT_KNEE)) {
+                    val at = "Sets off $way at $first, tick $tick"
+                    if (now[knee].y < 0.35) all += "$at: a knee is at ${now[knee].y} m"
+                    val far = (now[knee] - old!![knee]).length
+                    if (far > 0.21) all += "$at: a knee moves $far m in one tick"
+                }
+                old = now
+            }
+        }
+    }
+
     private data class Edge(val name: String, val from: Double, val to: Double, val foe: Double)
 
     private companion object {
