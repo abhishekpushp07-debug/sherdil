@@ -18,6 +18,7 @@ import app.sherdil.rules.Input
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
@@ -57,6 +58,11 @@ class FlankTest {
             for (off in listOf(61.0, -61.0, 180.0)) assertFalse(ahead(off), "$off degrees off $facing")
             assertTrue(inFrontArc(at, facing, at), "Nobody stands behind a man in his own place")
         }
+
+        // Whom this phase sends round, and whom it sends straight in.
+        fun kinds(role: SquadRole) = FoeKind.entries.filter { it.squad == role }
+        assertEquals(listOf(FoeKind.DHAAVA), kinds(SquadRole.FLANK))
+        assertEquals(listOf(FoeKind.BANDOOKCHI), kinds(SquadRole.LINE))
     }
 
     /** Runs the whole game for some ticks and keeps every event with its tick. The act happens in the thinking stage. */
@@ -218,6 +224,15 @@ class FlankTest {
             assertTrue(world.surprises(goal, known, facing), "Seed $seed: $goal")
         }
         assertTrue(found >= 45, "Only $found of 50 layouts had a goal")
+    }
+
+    @Test
+    fun `Flank · two rushers keep an elbow apart`() {
+        val known = Vec2(50.0, 50.0)
+        val from = Vec2(70.0, 45.0)
+        val beside = assertNotNull(flankGoal(field(), from, known, 0.0)) + Vec2(0.0, 1.0)
+        val goal = assertNotNull(flankGoal(field(), from, known, 0.0, listOf(beside)))
+        assertTrue(distance(goal, beside) >= 1.5, "$goal")
     }
 
     @Test
