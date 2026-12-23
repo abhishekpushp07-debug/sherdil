@@ -50,7 +50,7 @@ class WaitingTest {
         play(world, 300)
         assertTrue(world.state(2) is State.Alert)
         play(world, 2_400)
-        assertEquals(State.Routine, world.state(2), "He has waited ${squad.members[1].waited} ticks at ${world.foe(2)!!.pos}")
+        assertEquals(State.Routine, world.state(2), "He is at ${world.foe(2)!!.pos}")
     }
 
     @Test

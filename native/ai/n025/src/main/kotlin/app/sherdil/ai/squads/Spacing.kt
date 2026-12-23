@@ -15,31 +15,20 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.between
 import app.sherdil.rules.distance
-import app.sherdil.rules.forward
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
 import app.sherdil.rules.row
-import app.sherdil.rules.times
 import app.sherdil.rules.visionRange
-import kotlin.math.abs
-
-/** This near to his cover he is only stepping out and back. */
-private const val AT_COVER_METRES = 1.5
 
 /** Another place must be better by this much, or he stays where he is. */
-private const val BETTER_METRES = 0.5
+private const val BETTER_METRES = 0.1
 
 /** Each man looks at his distance again after so many ticks, and of the places that suit he compares so many. */
 private const val EVERY_TICKS = TICKS_PER_SECOND / 2
 private const val COMPARED = 8
 
-/** So long a man waits at most for a mate in his way: in a fight, and while he searches. */
-private const val PATIENCE_TICKS = TICKS_PER_SECOND
-private const val SEARCHER_PATIENCE_TICKS = 10 * TICKS_PER_SECOND
-
-/** He passes someone who stands still at this distance, and stops this far behind him. */
+/** Nobody is sent on a way that leads past somebody closer than this. */
 private const val PASSING_METRES = 2.0
-private const val STOPPING_METRES = 3.0
 
 /** The place where he last knew the soldier, while he fights. */
 internal fun foughtPlace(world: World, foe: Foe) = when (val state = mindOf(world, foe).state) {
@@ -129,56 +118,4 @@ private fun move(world: World, foe: Foe, member: Member, threat: Vec2, fault: (V
         .minWithOrNull(compareBy<Pair<Spot, Double>> { fault(it.first.at) }.thenByDescending { it.second })?.first ?: return
     fighterOf(world, foe).spot = best
     member.sent = best
-}
-
-private class Walker(val foe: Foe, val member: Member, val fights: Boolean, val way: Vec2) {
-    /** Metres to a place along his way, and to the side of it. */
-    fun ahead(at: Vec2) = (at - foe.pos).let { it.x * way.x + it.y * way.y }
-    fun aside(at: Vec2) = (at - foe.pos).let { abs(it.x * way.y - it.y * way.x) }
-}
-
-/** A man on his way waits for the mate ahead of him. One who searches also waits behind a mate who stands in his way. */
-internal fun Squads.keepBehind(world: World) {
-    val present = presentFoes(world)
-    val active = activeFoes(world)
-    for (squad in all) {
-        val walkers = squad.members.mapNotNull { member -> active[member.id]?.let { walker(world, it, member) } }.associateBy { it.foe.id }
-        for (member in squad.members) {
-            val walker = walkers[member.id]
-            val blocked = walker != null && squad.members.any { mate ->
-                mate !== member && present[mate.id]?.let { walker.waitsFor(it, walkers[mate.id]) } == true
-            }
-            if (walker == null || !blocked) {
-                member.waited = 0
-                continue
-            }
-            if (member.waited >= if (walker.fights) PATIENCE_TICKS else SEARCHER_PATIENCE_TICKS) continue
-            member.waited++
-            walker.foe.velocity = Vec2(0.0, 0.0)
-            mindOf(world, walker.foe).taken = true
-            if (walker.fights) fighterOf(world, walker.foe).busy = true
-        }
-    }
-}
-
-private fun Walker.waitsFor(mate: Foe, other: Walker?): Boolean {
-    val metres = distance(foe.pos, mate.pos)
-    if (ahead(mate.pos) <= 0.0) return false
-    if (other == null) return metres < STOPPING_METRES && aside(mate.pos) < PASSING_METRES
-    // When each is in the other's way, the first of them goes.
-    return metres < SquadTable.LEAST_APART && (other.ahead(foe.pos) <= 0.0 || mate.id < foe.id)
-}
-
-/** Null when he does not walk, or when somebody else leads him. */
-private fun walker(world: World, foe: Foe, member: Member): Walker? {
-    if (foe.velocity.length == 0.0 && member.waited == 0) return null
-    val fights = foughtPlace(world, foe) != null
-    val fighter = fighterOf(world, foe)
-    if (fighter.busy) return null
-    if (fights) {
-        val spot = fighter.spot ?: return null
-        if (distance(foe.pos, spot.at) <= AT_COVER_METRES) return null
-    } else if (mindOf(world, foe).state !is State.Alert) return null
-    val way = if (foe.velocity.length > 0.0) foe.velocity * (1 / foe.velocity.length) else forward(foe.heading)
-    return Walker(foe, member, fights, way)
 }

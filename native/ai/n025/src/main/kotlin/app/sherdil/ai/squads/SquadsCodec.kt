@@ -85,7 +85,6 @@ private fun SaveWriter.squad(squad: Squad) {
             point(it.at)
             point(it.peek)
         }
-        int(member.waited)
     }
     choice(squad.state)
     optional(squad.lastKnown) { contact(it) }
@@ -114,7 +113,6 @@ private fun SaveReader.member() = Member(id = long(), job = optional { choice(Sq
     it.voice = choice(Voice.entries)
     it.words = optional { Heard(at = point(), tick = long(), radius = double(), blur = double()) }
     it.sent = optional { Spot(cover = long(), at = point(), peek = point()) }
-    it.waited = int()
 }
 
 private fun SaveWriter.contact(contact: Contact) {

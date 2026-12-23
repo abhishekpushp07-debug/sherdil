@@ -49,7 +49,6 @@ class SaveTest {
                 member.voice = Voice.TOLD
                 member.words = Heard(Vec2(2.0, 3.0), tick = 41, radius = 25.0, blur = 1.0)
                 member.sent = Spot(cover = 5, Vec2(4.0, 5.0), Vec2(5.0, 5.0))
-                member.waited = 12
             }
             squads.messages += Message(sender = 11 + index.toLong(), contact(7), sent = 80, due = 140)
             squads.waiting += Waiting(

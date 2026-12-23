@@ -65,9 +65,6 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
     /** The last cover his squad sent him to. If he left it, it was no good for him. */
     internal var sent: Spot? = null
 
-    /** For so many ticks he has stood on his way because a mate is ahead of him. */
-    internal var waited = 0
-
     internal fun copy() = Member(id, job).also {
         it.half = half
         it.order = order
@@ -75,7 +72,6 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
         it.voice = voice
         it.words = words
         it.sent = sent
-        it.waited = waited
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -96,7 +92,6 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
             add(it.at)
             add(it.peek)
         }
-        add(waited)
     }
 }
 
@@ -274,7 +269,6 @@ fun Rules.withSquads(): Rules = withPressure()
         squads.giveJobs(world)
         squads.splitLines(world)
         squads.spread(world)
-        squads.keepBehind(world)
         squads.kneel(world)
     }
     .with(Stage.DAMAGE) { world ->
