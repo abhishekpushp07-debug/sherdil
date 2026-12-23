@@ -1,0 +1,132 @@
+Missing: StairTest "four go up while four come down" is red (one step is 0.6 % over the pace, from the push of slide round a corner; whether all eight still arrive with the onStair line was not measured, without that line they wedged for good).
+Missing: OpenTest "cover that goes every ten ticks does not keep men in the open" is red (seed 3, tick 77, BHAARI 111). Open too: ARRIVED in a door when a mate stands on the goal (BreakMateTest).
+
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt
+index 92b7ad1cc..61e903392 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt
+@@ -7,6 +7,7 @@ import app.sherdil.rules.Vec2
+ import app.sherdil.rules.World
+ import app.sherdil.rules.distance
+ import app.sherdil.rules.minus
++import app.sherdil.rules.onStair
+ import app.sherdil.rules.slide
+ import app.sherdil.rules.times
+ import kotlin.math.abs
+@@ -29,7 +30,7 @@ private const val CROWD_METRES = 4.0
+ 
+ private val STILL = Vec2(0.0, 0.0)
+ 
+-/** Ways round somebody, as parts of the straight way and of the way to its right. Everybody keeps right, so two who meet pass each other. */
++/** Ways round somebody, as parts of the straight way and of the way to its right. Everybody tries his right first, so two who meet pass each other. */
+ private val ROUND = listOf(Vec2(0.7, 0.7), Vec2(0.0, 1.0), Vec2(-0.5, 0.8))
+ 
+ /**
+@@ -81,6 +82,7 @@ internal fun keepApart(world: World, foe: Foe, from: Vec2, raised: Double, corne
+     fun inWay(at: Vec2, who: List<Near>) = who.any { distance(it.at, at) < APART_METRES && distance(it.at, at) < distance(it.at, from) }
+     if (!inWay(to, others)) {
+         route.crowded = if (others.isEmpty()) 0 else max(0, route.crowded - 1)
++        if (route.crowded == 0) route.goesLeft = false
+         return
+     }
+     val living = others.filter { it.alive }
+@@ -92,12 +94,15 @@ internal fun keepApart(world: World, foe: Foe, from: Vec2, raised: Double, corne
+     val leaders = others.filter { it.pace.x * ahead.x + it.pace.y * ahead.y > 0.0 }
+     if (route.crowded > patience && !isTaken(world, foe, goal) && !inWay(to, leaders)) return
+     val right = Vec2(-ahead.y, ahead.x)
+-    for (side in listOf(1.0, -1.0)) for (way in ROUND) {
++    for (left in listOf(route.goesLeft, !route.goesLeft)) for (way in ROUND) {
++        val side = if (left) -1.0 else 1.0
+         val move = Vec2(ahead.x * way.x + right.x * way.y * side, ahead.y * way.x + right.y * way.y * side)
+         val moved = slide(world, from, move * step, raised)
+         val end = moved.end
+         // He keeps his way: from there he must still see the corner.
+         if (distance(from, end) < step / 2 || inWay(end, others) || !isFree(world, foe, end, corner)) continue
++        // On a stair there is no room to pass on the wrong side, so there everybody keeps right.
++        route.goesLeft = left && !world.onStair(end, moved.raised)
+         return moveTo(foe, from, end, moved.raised)
+     }
+     if (inWay(to, living)) moveTo(foe, from, from, raised)
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
+index 91db46e17..949a7e3ab 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
+@@ -126,6 +126,9 @@ internal class Route {
+     /** For how many ticks somebody has stood in his way. */
+     var crowded = 0
+ 
++    /** He goes round them on his left. As long as somebody is near he keeps to the side he has begun with. */
++    var goesLeft = false
++
+     fun copy() = Route().also {
+         it.goal = goal
+         it.avoid = avoid
+@@ -134,6 +137,7 @@ internal class Route {
+         it.stuck = stuck
+         it.left = left
+         it.crowded = crowded
++        it.goesLeft = goesLeft
+     }
+ 
+     fun digest(into: Digest) = with(into) {
+@@ -144,6 +148,7 @@ internal class Route {
+         add(stuck)
+         addOptional(left) { add(it) }
+         add(crowded)
++        add(goesLeft)
+     }
+ }
+ 
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt
+index e5de8bcdd..c194bd08f 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt
+@@ -180,6 +180,7 @@ private fun SaveWriter.route(route: Route) {
+     flag(route.stuck)
+     optional(route.left) { point(it) }
+     int(route.crowded)
++    flag(route.goesLeft)
+ }
+ 
+ private fun SaveReader.route() = Route().also {
+@@ -190,6 +191,7 @@ private fun SaveReader.route() = Route().also {
+     it.stuck = flag()
+     it.left = optional { point() }
+     it.crowded = int()
++    it.goesLeft = flag()
+ }
+ 
+ private fun SaveWriter.plan(plan: Plan) {
+diff --git a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/CrowdTest.kt b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/CrowdTest.kt
+index b1ac0084e..23484fee2 100644
+--- a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/CrowdTest.kt
++++ b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/CrowdTest.kt
+@@ -60,6 +60,16 @@ class CrowdTest {
+         assertTrue(there.values.all { it < 450 }, "$there")
+     }
+ 
++    @Test
++    fun `Nav · a man between a crate and a comrade goes round him on the free side at once`() {
++        val world = map(40.0, 40.0, CoverKind.CRATE to Shape.Box(19.5, 30.0, 1.0, 1.5))
++        val runner = world.bandookchi(19.0, 31.0)
++        val comrade = world.bandookchi(19.1, 30.2)
++        val (there, _) = walk(world, mapOf(runner.id to Vec2(19.0, 20.0), comrade.id to comrade.pos), 400)
++        // Eleven metres take 184 ticks. The crate is on his right, and on his left there is nothing.
++        assertTrue((there[runner.id] ?: 400) < 215, "He got there at tick ${there[runner.id]}")
++    }
++
+     @Test
+     fun `Nav · men get through one door from both sides`() {
+         val world = map(40.0, 40.0, CoverKind.BRICK_WALL to Shape.Box(0.0, 20.0, 19.0, 0.6), CoverKind.BRICK_WALL to Shape.Box(20.7, 20.0, 19.3, 0.6))
+diff --git a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/SaveTest.kt b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/SaveTest.kt
+index 4020e3632..89c86d42d 100644
+--- a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/SaveTest.kt
++++ b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/SaveTest.kt
+@@ -46,6 +46,7 @@ class SaveTest {
+         it.route.stuck = true
+         it.route.left = Vec2(seed, 7.0)
+         it.route.crowded = 5
++        it.route.goesLeft = true
+         it.plan = Plan(Step.TELL, spot, own = true, ticks = 4, fired = 2, blind = true, sprayed = 1, unseen = 9, seen = 5, kept = true, ready = 77)
+         it.tried = Tried(33, Vec2(seed, 5.0))
+         it.shotAt = 21
