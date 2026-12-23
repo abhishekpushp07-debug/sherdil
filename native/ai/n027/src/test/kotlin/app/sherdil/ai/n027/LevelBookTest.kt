@@ -1,6 +1,8 @@
 package app.sherdil.ai.n027
 
 import app.sherdil.rules.Difficulty
+import app.sherdil.rules.Words
+import app.sherdil.save.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -52,5 +54,24 @@ class LevelBookTest {
         }
         // A note may promise a pause only where the director gives one.
         for (choice in choices) assertEquals(choice.level.row.eases, "breather" in choice.text.note.english, "${choice.level}")
+    }
+
+    @Test
+    fun `Director · records show the level`() {
+        // He has chosen another level since.
+        val book = LevelBook(Difficulty.RANGROOT)
+            .record("chowki7", Best(ticks = 9_000, kills = 11, Difficulty.COMMANDO))
+            .record("camp", Best(ticks = 3_000, kills = 6, Difficulty.SHERDIL))
+        assertEquals(
+            listOf("Commando", "कमांडो", "Commando"),
+            Language.entries.map { book.recordRow("chowki7", it)?.level }, "In Hinglish, Hindi and English",
+        )
+        assertEquals(RecordRow(ticks = 3_000, kills = 6, "शेरदिल"), book.recordRow("camp", Language.HINDI))
+        for (language in Language.entries) {
+            assertNull(book.recordRow("yard", language), "A mission he never won has no row and names no level")
+            assertEquals(Difficulty.JAWAN.text.title.of(language), LevelBook(best = mapOf("old" to Best(1, 1))).recordRow("old", language)?.level)
+        }
+        val words = Words("a", "b", "c")
+        assertEquals(listOf("a", "b", "c"), Language.entries.map { words.of(it) })
     }
 }
