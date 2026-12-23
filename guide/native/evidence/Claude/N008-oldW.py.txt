@@ -1,0 +1,3 @@
+D='native/rules/src/main/kotlin/app/sherdil/rules/'
+s=open(D+'Aim.kt').read(); a="(foe.id == current && world"; assert s.count(a)==1
+open(D+'Aim.kt','w').write(s.replace(a,"(!OLDW && foe.id == current && world")+"\n@Volatile var OLDW = false\n")

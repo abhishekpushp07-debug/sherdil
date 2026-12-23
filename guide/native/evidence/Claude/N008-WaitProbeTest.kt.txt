@@ -1,0 +1,59 @@
+package app.sherdil.rules
+import kotlin.math.*
+import kotlin.random.Random
+import kotlin.test.*
+class WaitProbeTest {
+    @Test fun blind() {
+        var some = 0; var none = 0; var marked = 0; var blocked = 0; var side = 0; var kicked = 0; var otherKick = 0; val bad = ArrayList<String>(); var drew = 0; var drewSilent = 0
+        val guns = listOf(Weapon.INSAS, Weapon.SNIPER, Weapon.SMG, Weapon.CARBINE, Weapon.DMR, Weapon.SHOTGUN)
+        for (seed in 1L..12000L) { val r = Random(seed); val weapon = guns[r.nextInt(guns.size)]; val span = min(weapon.maxRange * 1.2, 150.0)
+            fun near() = Vec2(200.0 + r.nextDouble(-span, span) * r.nextDouble() * .7, 197.0 - r.nextDouble(0.0, span) * r.nextDouble())
+            val s = Soldier(0, Vec2(200.0, 200.0), 100.0); s[Slot.LONG0] = Gun(99, weapon, 5); s.hand = Slot.LONG0; if (r.nextBoolean() && s.gun!!.takes(SUPPRESSOR)) s.gun!!.attachments += SUPPRESSOR
+            val high = r.nextInt(3) == 0
+            val cover = listOf(Cover(120, if (high) CoverKind.STONE_WALL_HIGH else CoverKind.SANDBAG_WALL, if (high) Shape.Box(198.3 + r.nextDouble(0.0, 1.5), 199.0, 2.0, .4) else Shape.Box(198.0, 199.0, 4.0, .4), 0.0)) + List(2) { Cover(121L + it, CoverKind.BRICK_WALL, near().let { p -> Shape.Box(p.x, p.y - 3, 3.0, .5) }, 0.0) }
+            val foes = List(6) { Foe(1L + it, FoeKind.entries.random(r), near(), 1e9, Routine.Stand).also { f -> f.stance = Stance.entries.random(r); if (r.nextInt(3) == 0) f.posture = Posture.entries.random(r); f.heading = r.nextDouble(-PI, PI); f.surrendered = r.nextInt(8) == 0; if (r.nextInt(3) == 0) f.velocity = Vec2(r.nextDouble(-3.0, 3.0), r.nextDouble(-3.0, 3.0)) } }
+            val w = World(seed, Size(400.0, 400.0), s, 200, foes, civilians = List(r.nextInt(4)) { Civilian(100L + it, near()) }, cover = cover, lamps = List(r.nextInt(3)) { near() }, weather = Weather.entries.random(r)); if (r.nextInt(3) == 0) w.tied += near()
+            Rules.BASE.step(w, Input(aad = true, holdFire = true)); repeat(12) { Rules.BASE.step(w, Input(aad = true, holdFire = true)) }
+            val sh = s.shelter ?: continue; if (sh.guard != Guard.DUCKED) continue
+            s.shelter = sh.copy(mark = if (r.nextBoolean()) 1L + r.nextInt(6) else null); s.gait = Gait.STILL; w.controls = Input(aad = true, blind = true)
+            val g = s.gun!!; val risen = blindShooter(w)!!; if (distance(risen.pos, s.pos) > .2) side++
+            val good = w.foes.filter { it.hostile && distance(risen.pos, it.pos) <= sightLimit(w, weapon, it.pos) && canSee(w, risen, it) && aimChance(w, risen, it, weapon, gait = Gait.STILL, range = g.range) >= weapon.fireAt && protectedInLine(w, risen.pos, it.pos) == null }
+            val want = good.find { it.id == s.shelter!!.mark } ?: good.minByOrNull { distance(risen.pos, it.pos) }
+            val c = w.copy(); c.events.clear(); c.soldier.gun!!.cooldown = 0.0; fire(c); val shot = c.events.filterIsInstance<Event.Shot>().firstOrNull()
+            if (shot?.target != want?.id) bad += "seed $seed ${weapon.id} want ${want?.id} shot ${shot?.target}"
+            if (shot != null && (shot.from != risen.pos || protectedInLine(w, shot.from, w.foe(shot.target)!!.pos) != null)) bad += "seed $seed line"
+            if (want != null) { some++; if (want.id == s.shelter!!.mark) marked++; if (c.soldier.holding != null) bad += "seed $seed holding" } else { none++; if (c.soldier.holding == Holding.CIVILIAN || c.soldier.holding == Holding.PRISONER) blocked++ }
+            // while the gun kicks
+            val k = w.copy(); k.events.clear(); k.soldier.gun!!.cooldown = 0.0; k.soldier.gun!!.bloom = .25; val still = good.filter { aimChance(w, risen, it, weapon, .25, Gait.STILL, g.range) >= weapon.fireAt }; fire(k); if (still.isNotEmpty()) { kicked++; if (k.events.none { it is Event.Shot }) otherKick++ }
+            val p = Gun(98, Weapon.PISTOL, 5); if (blindAim(w, p) != null) { drew++; if (!firesBlind(w, p)) drewSilent++ }
+        }
+        println("BLIND some $some (the mark $marked) nobody $none (named a person $blocked), leaning out $side, faults ${bad.size} ${bad.take(4)} | bloom .25: can fire at somebody $kicked, silent $otherKick | pistol drawn $drew, of them at a man behind somebody $drewSilent")
+    }
+    @Test fun waits() {
+        var kept = 0; var left = 0; var danger = 0; var shots = 0; var ticks = 0; var fresh = 0; val bad = ArrayList<String>()
+        for (seed in 1L..500L) { val r = Random(seed); val gun = listOf(Weapon.INSAS, Weapon.SNIPER, Weapon.DMR, Weapon.CARBINE, Weapon.LMG)[(seed % 5).toInt()]
+            val w = Scenario("w", Size(100.0, 100.0), Vec2(50.0, 80.0), foes = List(4) { ScenarioFoe(1L + it, FoeKind.BANDOOKCHI, Vec2(r.nextDouble(35.0, 65.0), r.nextDouble(40.0, 65.0))) }).world(seed)
+            w.soldier[Slot.LONG0] = w.newGun(gun, if (r.nextBoolean()) 1000 else 8); w.foes.forEach { it.hp = if (it.id == 4L) 200.0 else 1e9 }; w.soldier.hp = 50.0; addToBag(w.soldier, "bandage", 5)
+            repeat(3) { w.civilians += Civilian(90L + it, Vec2(r.nextDouble(40.0, 60.0), r.nextDouble(66.0, 78.0))) }; val v = DoubleArray(3) { r.nextDouble(-.12, .12) }
+            var had: Long? = null; var clearOnce = false; var run = 0; var before: Long? = null; var cov = false
+            val rules = Rules.BASE.with(Stage.AI) { x -> x.civilians.forEachIndexed { i, c -> var n = c.pos.x + v[i]; if (n < 38 || n > 62) { v[i] = -v[i]; n = c.pos.x + v[i] }; c.pos = Vec2(n, c.pos.y) }; if (r.nextInt(60) == 0) x.foes.random(r).let { it.aiming = !it.aiming }; if (r.nextInt(90) == 0) x.foes.random(r).let { it.stance = if (it.stance == Stance.STAND) Stance.PRONE else Stance.STAND }
+                before = x.soldier.aim.target; cov = before?.let(x::foe)?.let { protectedInLine(x, x.soldier.pos, it.pos) != null } ?: false
+                if (before != had) { had = before; clearOnce = false; run = 0 }; if (cov) run++ else { run = 0; clearOnce = true } }
+                .with(Stage.AIM) { x -> ticks++; val s = x.soldier; val g = s.gun; val now = s.aim.target; if (g != null && before != null && s.aim.tapped == null && s.actionAllowsAim && s.gait != Gait.SPRINT) {
+                    val a = x.foe(before!!); val chance = a != null && a.hostile && a.id in x.visible && aimChance(x, s, a, g.weapon, gait = Gait.STILL, range = g.range) >= g.weapon.fireAt
+                    val others = x.foes.filter { it.id != before && it.hostile && it.id in x.visible && distance(s.pos, it.pos) <= sightLimit(x, g.weapon, it.pos) && aimChance(x, s, it, g.weapon, gait = Gait.STILL, range = g.range) >= g.weapon.fireAt && protectedInLine(x, s.pos, it.pos) == null }
+                    if (chance && cov && clearOnce && run < 15) { if (now == before) kept++ else if (others.any { it.aiming } && !a!!.aiming) danger++ else bad += "seed $seed tick ${x.tick} left after $run" }
+                    if (cov && (run >= 15 || !clearOnce || !chance) && others.isNotEmpty()) { if (now == before) bad += "seed $seed tick ${x.tick} kept after $run clear once $clearOnce" else { left++; if (!clearOnce) fresh++ } }
+                    if (!chance && others.isNotEmpty() && now == before) bad += "seed $seed tick ${x.tick} kept a bad one" } }
+            var inp = Input()
+            repeat(900) { t -> if (t % 200 == 0) w.soldier.ammo.add(w.soldier.gun?.weapon?.calibre ?: Calibre.MM556, 40)
+                if (t % 9 == 0) inp = Input(mx = if (r.nextInt(4) == 0) r.nextDouble(-.5, .5) else 0.0, tap = if (r.nextInt(40) == 0) r.nextLong(1, 5) else null, reload = r.nextInt(40) == 0, heal = r.nextInt(60) == 0, swap = if (r.nextInt(50) == 0) Slot.entries.random(r) else null)
+                rules.step(w, inp)
+                for (e in w.events) if (e is Event.Shot && e.who == w.soldier.id) { shots++; if (protectedInLine(w, e.from, e.to) != null) bad += "seed $seed tick $t SHOT past a person" }
+                if (t % 60 == 0) { val c = w.copy(); assertEquals(w.fingerprint(), c.fingerprint()); assertEquals(w.soldier.aim.coveredTicks, c.soldier.aim.coveredTicks); c.soldier.aim.coveredTicks++; assertNotEquals(w.fingerprint(), c.fingerprint()) } } }
+        println("WAIT ticks $ticks kept while covered $kept, left for a new danger $danger, left as due $left (never had clear $fresh), shots $shots, faults ${bad.size} ${bad.take(5)}")
+    }
+    @Test fun walker() { for (g in listOf(Weapon.SNIPER, Weapon.DMR, Weapon.INSAS)) for (half in listOf(15, 30, 45, 60, 90)) { val w = Scenario("f", Size(100.0, 300.0), Vec2(50.0, 280.0), foes = listOf(ScenarioFoe(1, FoeKind.BANDOOKCHI, Vec2(50.0, 260.0)), ScenarioFoe(2, FoeKind.BANDOOKCHI, Vec2(56.0, 252.0)))).world(7); w.foes.forEach { it.hp = 1e9 }; w.soldier[Slot.LONG0] = w.newGun(g, 100000); val c = Civilian(90, Vec2(45.0, 270.0)); w.civilians += c; var n = 0; var sw = 0; var l: Long? = 1; var longest = 0; var cov = 0
+        repeat(1800) { t -> val u = (t % (2 * half)).toDouble() / half; c.pos = Vec2(47.0 + 9 * (if (u < 1) u else 2 - u), 270.0); if (protectedInLine(w, w.soldier.pos, w.foes[0].pos) != null) { cov++; longest = max(longest, cov) } else cov = 0; Rules.BASE.step(w, Input()); n += w.events.count { it is Event.Shot }; if (w.soldier.aim.target != l) sw++; l = w.soldier.aim.target }
+        println("WALKER ${g.id} ${half / 30.0} s each way: shots $n changes $sw, longest cover of the first man $longest ticks") } }
+}
