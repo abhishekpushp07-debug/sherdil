@@ -183,7 +183,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         private fun balance(world: World, body: Body) {
             val still = course.gait == Gait.STILL
             val stride = course.stride
-            calm = if (still && (body as? Soldier)?.aim?.target == null) min(1.0, calm + 0.05) else max(0.0, calm - 0.15)
+            calm = if (still && abs(course.toTurn) < 0.1 && (body as? Soldier)?.aim?.target == null) min(1.0, calm + 0.05) else max(0.0, calm - 0.15)
             // The chest goes round with the hips and the head with the chest, so that his back and neck never wring.
             fun Spring.near(base: Spring, heading: Double, most: Double) = follow(base.at + turn(base.at, heading).coerceIn(-most, most))
             chest.near(course.hips, course.aim + 0.2 * course.twist, 0.57)
