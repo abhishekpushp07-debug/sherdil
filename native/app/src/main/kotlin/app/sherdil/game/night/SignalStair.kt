@@ -8,11 +8,13 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Steps
 import app.sherdil.rules.Surface
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.slide
 import app.sherdil.rules.stepRadius
 import kotlin.math.abs
 import kotlin.math.floor
@@ -91,8 +93,23 @@ private class SignalStair {
             place(world, from)
         } else if (floor == Floor.OUTSIDE && at.x in landing..(foot.x - .1) &&
             abs(at.y - foot.y) < .76) {
-            // A lateral approach meets the rail, never an invisible lift.
-            place(world, from)
+            // The rail stops the inward component. Preserve travel along it
+            // so a diagonal approach can still round the foot of the stair.
+            val along = if (abs(from.y - foot.y) >= .76) Vec2(dx, 0.0) else Vec2(0.0, at.y - from.y)
+            val end = slide(world, from, along).end
+            val gait = man.gait
+            place(world, end)
+            man.bumped = true
+            if (end != from) {
+                man.gait = gait
+                man.stride += distance(from, end)
+                val length = Steps.length(man.stance, gait)
+                if (man.stride >= length) {
+                    man.stride %= length
+                    val surface = world.terrain.surface(end)
+                    world.events += Event.Step(man.id, end, surface, stepRadius(man.stance, gait, surface), 0.0)
+                }
+            }
         }
     }
 

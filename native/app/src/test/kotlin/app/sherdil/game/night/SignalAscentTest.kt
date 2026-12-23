@@ -145,6 +145,28 @@ class SignalAscentTest {
         }
     }
 
+    @Test fun diagonalMovementSlidesAlongTheRailToTheFootWithoutBoardingFromTheSide() {
+        for (side in listOf(-1.0, 1.0)) {
+            val flight = Flight(Vec2(87.46, STAIR_FOOT.y + side * .82))
+            val man = flight.man
+            val start = man.pos
+            val stride = man.stride
+            repeat(4) {
+                val x = man.pos.x
+                flight.tick(.56, .79 * side)
+                assertTrue("The rail trapped the diagonal stick at ${man.pos}", man.pos.x > x)
+                assertTrue(abs(man.pos.y - STAIR_FOOT.y) >= .76)
+                assertTrue(man.bumped)
+                assertEquals(0.0, man.raised, .0)
+            }
+            assertEquals(man.pos.x - start.x, man.stride - stride, .00001)
+            assertEquals(start.y, man.pos.y, .0)
+            repeat(12) { flight.tick(.56, .79 * side) }
+            assertTrue(man.pos.x > STAIR_FOOT.x && (man.pos.y - STAIR_FOOT.y) * side < .4)
+            assertEquals(0.0, man.raised, .0)
+        }
+    }
+
     @Test fun retryAfterALethalHitMidFlightDropsAllClimbState() {
         val flight = Flight()
         repeat(20) { flight.tick(-.85) }
