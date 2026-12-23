@@ -1,5 +1,7 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.squads.PlannedSquad
+import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Routine
@@ -183,6 +185,8 @@ fun chowki7() = Mission(
         zones = ZONES,
         weather = Weather.NIGHT,
         lamps = listOf(Vec2(60.0, 93.0), Vec2(84.0, 91.5)),
+        // The guards help each other. Nobody calls for more men, because the night sends everyone it has.
+        setups = listOf(SquadPlan(listOf(PlannedSquad(1, GUARDS.map { it.id })))),
     ),
     listOf(
         Step.Reach("chowki7_reach", ARMOURY),

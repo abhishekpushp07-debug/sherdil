@@ -126,15 +126,16 @@ class BreakTest {
     }
 
     @Test
-    fun `Break · men come one behind the other, face their goal and step over the fallen`() {
+    fun `Break · men come together once the way is free, face their goal and step over the fallen`() {
         val world = attacked(pair) { foes += Foe(90, FoeKind.BANDOOKCHI, Vec2(50.4, 99.0), hp = 100.0, Routine.Stand) }
         world.play(1, quiet)
         assertEquals(null, world.foe(10), "Somebody stands in his place")
-        val second = world.foe(13)!!
-        assertEquals(headingOf(Vec2(50.0, 55.0) - second.pos), second.heading)
+        assertEquals(null, world.foe(13), "He waits for the other one")
         world.foe(90)!!.hp = 0.0
         world.play(1, quiet)
         assertEquals(Vec2(50.0, 99.0), world.foe(10)?.pos)
+        val second = world.foe(13)!!
+        assertEquals(headingOf(Vec2(50.0, 55.0) - second.pos), second.heading)
     }
 
     @Test

@@ -213,6 +213,8 @@ data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Lon
         val world = whole.world(seed, options)
         world.foes.removeAll { man -> scenario.foes.none { it.id == man.id } }
         world.items.removeAll { thing -> scenario.items.none { it.id == thing.id } }
+        // The setups have seen everyone. They begin again without the men who come later.
+        for (setup in scenario.setups) world.parts[setup.name] = setup.make(world)
         world.parts[Night.NAME] = Night(this)
         dress(world.soldier)
         return world
