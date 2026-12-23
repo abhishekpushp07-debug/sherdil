@@ -135,4 +135,23 @@ class SquadTest {
             .map { yard.with(SquadPlan(entries = listOf(it))).world(1).fingerprint() }
         assertEquals(4, prints.toSet().size)
     }
+
+    @Test
+    fun `Squad · squads follow the men of a level`() {
+        val plan = SquadPlan(listOf(PlannedSquad(10, listOf(3, 1, 2)), PlannedSquad(20, listOf(4))), listOf(EntryPoint(1, Vec2(30.0, 30.0), EntryKind.DOOR)))
+        assertEquals(plan, plan.withMen(emptySet(), emptyMap()))
+        // Man 4 was alone, so his squad is gone with him. Man 5 is in no squad, and so is his copy.
+        assertEquals(plan.copy(squads = listOf(PlannedSquad(10, listOf(3, 2)))), plan.withMen(setOf(1, 4), emptyMap()))
+        val grown = plan.copy(squads = listOf(PlannedSquad(10, listOf(3, 1, 2, 60, 62)), PlannedSquad(20, listOf(4, 61))))
+        assertEquals(grown, plan.withMen(emptySet(), mapOf(62L to 1L, 61L to 4L, 60L to 3L, 63L to 5L)))
+        assertEquals(grown, plan.withMen(emptySet(), mapOf(60L to 3L, 61L to 4L, 62L to 1L, 63L to 5L)))
+
+        // With fewer men the scenario still builds, and with more the copy of a mate hears the shout.
+        val scenario = walled("level", man(1, 50.0, 60.0), man(2, 74.0, 60.0), man(3, 80.0, 60.0)).with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3)))))
+        val fewer = scenario.copy(foes = scenario.foes.take(2), setups = scenario.setups.map { it.withMen(setOf(3), emptyMap()) }).world(1)
+        assertEquals(mapOf(1L to listOf(1L, 2L)), ids(Squads.of(fewer)))
+        val more = scenario.copy(foes = scenario.foes + man(4, 72.0, 60.0), setups = scenario.setups.map { it.withMen(emptySet(), mapOf(4L to 2L)) }).world(1)
+        assertEquals(mapOf(1L to listOf(1L, 2L, 3L, 4L)), ids(Squads.of(more)))
+        assertEquals(listOf(2L, 4L), play(more, 60).only<Told>().map { it.second.receiver })
+    }
 }

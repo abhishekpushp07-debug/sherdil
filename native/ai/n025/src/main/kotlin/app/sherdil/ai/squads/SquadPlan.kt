@@ -21,6 +21,13 @@ data class SquadPlan(val squads: List<PlannedSquad> = emptyList(), val entries: 
 
     override fun make(world: World) = Squads.build(world, this)
 
+    /** A copy joins the squad of his original. */
+    override fun withMen(gone: Set<Long>, copies: Map<Long, Long>) = copy(
+        squads = squads.map { squad ->
+            PlannedSquad(squad.id, squad.members - gone + copies.filterValues { it in squad.members }.keys.sorted())
+        }.filter { it.members.isNotEmpty() },
+    )
+
     override fun problems(scenario: Scenario): List<String> = buildList {
         repeated(squads.map { it.id }).forEach { add("Duplicate squad $it") }
         repeated(squads.flatMap { it.members }).forEach { add("Foe $it is in more than one squad") }

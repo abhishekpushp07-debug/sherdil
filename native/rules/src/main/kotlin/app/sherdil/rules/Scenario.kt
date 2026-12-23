@@ -35,6 +35,9 @@ interface Setup {
 
     /** Everything that is wrong with it for this scenario, in words an author can act on. */
     fun problems(scenario: Scenario): List<String> = emptyList()
+
+    /** The same setup for a level that took these foes out and added copies of others. Each copy's id leads to the id of his original. */
+    fun withMen(gone: Set<Long>, copies: Map<Long, Long>): Setup = this
 }
 
 /** One authored starting position. It is plain data, and a world built from it shares nothing mutable with it. */
