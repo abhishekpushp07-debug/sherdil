@@ -938,4 +938,52 @@ class LootTest {
         assertEquals(listOf(rounds.id to 6), world.items.map { it.id to it.count })
         assertTrue(rounds.held, "He put it down, so walking still leaves it")
     }
+
+    /** The game keeps nothing while he chooses how much to put down. So a cancelled split is only a drop that never comes, or one that says nothing. */
+    @Test
+    fun `Loot · a cancelled split leaves him as a man who did nothing`() {
+        val wrong = listOf(
+            null, DropPack("bandage", 0), DropPack("bandage", -1), DropPack("bandage", Int.MIN_VALUE), DropPack("ammo_5.56_ball", 0), DropPack("ammo_5.56_ball", -30),
+            DropPack("banana", 2), DropPack("", 1), DropPack("medkit", 1), DropPack("ammo_5.56_ap", 5), DropPack("ammo_7.62_ball", 5),
+            DropPack("insas", 1), DropPack("vest1", 1), DropPack("pack1", 1),
+        )
+        fun start() = world(lying(3, "bandage", 0.5, 2)).also {
+            it.soldier.bag += listOf(Stack("bandage", 5), Stack("bandage", 2), Stack("frag", 1))
+            it.soldier.vest = Armour(ArmourLevel.ONE, 50.0)
+            it.soldier.pack = 1
+            it.soldier.gun!!.rounds = 5
+        }
+        for (reloading in listOf(false, true)) for (split in wrong) {
+            val world = start()
+            val twin = world.copy()
+            for (each in listOf(world, twin)) rules.step(each, Input(reload = reloading))
+            repeat(3) {
+                rules.step(world, Input(dropPack = split))
+                assertEquals(emptyList(), world.trades(), "$split")
+                rules.step(twin, Input())
+                // The button is up again, so nothing but a trace of the split could tell the two apart.
+                for (each in listOf(world, twin)) rules.step(each, Input())
+                assertEquals(twin.fingerprint(), world.fingerprint(), "$split, reloading: $reloading")
+            }
+            val weight = world.soldier.carriedWeight
+            rules.step(world, drop("bandage", 3))
+            assertEquals(listOf("bandage" to 4, "frag" to 1), world.stacks(), "A real split still works after $split")
+            assertEquals(weight - 6.0, world.soldier.carriedWeight, 1e-9)
+        }
+    }
+
+    @Test
+    fun `Loot · a man who dies while he chooses puts nothing down`() {
+        val world = world()
+        world.soldier.bag += Stack("bandage", 5)
+        rules.step(world, Input())
+        world.soldier.hp = 0.0
+        val twin = world.copy()
+        for (each in listOf(world, twin)) repeat(3) { rules.step(each, if (each === world) drop("bandage", 2) else Input()) }
+        assertEquals(emptyList(), world.items.toList())
+        assertEquals(listOf("bandage" to 5), world.stacks())
+        world.lastControls = twin.lastControls
+        world.controls = twin.controls
+        assertEquals(twin.fingerprint(), world.fingerprint())
+    }
 }
