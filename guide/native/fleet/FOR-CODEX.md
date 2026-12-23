@@ -1,0 +1,30 @@
+# What the Android host needs to know
+
+Collected by the Claude lead from all machines. Every line comes from a test, a measurement or a film of the joint code. `native/watch` draws a real fight on a desktop and is the shortest way to see all of it.
+
+## The loop
+
+- `GameClock.advance` asks for one input for each tick it plays. Hand out one queued tap for each tick, never the same tap twice.
+- Read the events of a tick inside `onTick`. The next tick clears them, so a host that reads once for each frame loses shots.
+- A button is one press. The host sends it for one tick. Held actions (tying, lighting the fire, first aid) need an unbroken finger.
+- A finger that was down before a retry or a loaded save does not count. `World.forgetFingers()` returns `Fingers`; give it `Input()` until that finger was lifted.
+- `DiskFiles` needs a function that syncs the folder, or a power cut can lose the newest save.
+
+## What the player must be able to read (N029, N032)
+
+- A man 20 to 30 m away is about 45 pixels high in the player's view of N029.01 on a 720 pixel screen. A warning that only his body shows is lost there. The warning needs its own sign at the man.
+- **The edge marker of N032.13 decides whether a fight is fair.** In 179 of 238 runs with a hit from the side, no other warning came first. It must appear the moment a man off screen starts to aim, with a sound from that side.
+- `soldier.holding` says why his gun is silent: a civilian or a prisoner in the line, and soon darkness. Without a sign for it the silence looks like a fault.
+- When help is called, `HelpCall.eta` gives the seconds until it comes.
+
+## Bodies and pictures (N028, N030)
+
+- `Walker` (legs), `Recent` and `hold` (arms and gun) and `FoeBody` (foes) take the finished world once after each tick, and a fraction for each frame between two ticks.
+- Calm men hold poses such as WARM, LIE, TALK and WORK for minutes. `FoeBody` gives them small idle movements; a renderer that freezes far men must not freeze the near ones.
+- The clothes of the intruders are a dull grey-brown. A first version came out orange and could be read as a religious colour.
+
+## Build
+
+- Rules, enemies, mission and bodies are plain JVM modules: Gradle 8.9, Kotlin 2.1.21, JVM 17, the same as `native/`. Use them with `includeBuild`.
+- `native/rules/gradlew -p native/android-api check` proves that nothing in them calls a Java function that Android 8 lacks.
+- Speed on a desktop, processor time p99: rules with 200 men 0.2 ms, the whole enemy with 200 men 1.2 ms. No phone has measured it yet.
