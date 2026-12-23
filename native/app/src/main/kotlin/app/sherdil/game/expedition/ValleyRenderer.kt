@@ -11,7 +11,7 @@ import app.sherdil.actors.rig.JOINTS
 import app.sherdil.firstnight.ARMOURY_DOOR
 import app.sherdil.game.night.ChaseCamera
 import app.sherdil.game.night.NightSession
-import app.sherdil.game.night.PatrolShadow
+import app.sherdil.game.night.GuardShadows
 import app.sherdil.rules.World
 import app.sherdil.rules.Weapon
 import com.google.android.filament.*
@@ -194,9 +194,9 @@ internal class ValleyRenderer(data: ValleyData) {
         private val handler = Handler(Looper.getMainLooper())
         private val reusable = ArrayDeque<FloatBuffer>()
         private val palettes = ArrayList<Texture>()
-        private val shadow = PatrolShadow()
+        private val shadow = GuardShadows()
         private val masks = ArrayDeque<ByteBuffer>()
-        private val shade = own(Texture.Builder().width(PatrolShadow.WIDTH).height(PatrolShadow.HEIGHT)
+        private val shade = own(Texture.Builder().width(GuardShadows.WIDTH).height(GuardShadows.HEIGHT)
             .levels(1).sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.R8)
             .build(engine), engine::destroyTexture)
 
@@ -205,8 +205,10 @@ internal class ValleyRenderer(data: ValleyData) {
                 TextureSampler.MagFilter.LINEAR, TextureSampler.WrapMode.CLAMP_TO_EDGE))
         }
 
-        private fun cast(world: World) {
-            val pixels = shadow.draw(world, start.pose(world.soldier.id))
+        private fun cast() {
+            val pixels = shadow.draw(start)
+            val guards = shadow.boots
+            landscape.setParameter("guardBoots", guards[0], guards[1], guards[2], guards[3])
             val bytes = masks.removeFirstOrNull() ?: ByteBuffer.allocateDirect(pixels.size)
             bytes.clear()
             bytes.put(pixels)
@@ -284,7 +286,7 @@ internal class ValleyRenderer(data: ValleyData) {
                 upload(next, start.pose(id).matrices(world))
                 next++
             }
-            cast(world)
+            cast()
             submit(world.soldier.id, world.soldier.gun?.weapon)
             val pack = world.soldier.pack
             if (worn != pack) {

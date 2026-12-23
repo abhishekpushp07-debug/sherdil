@@ -10,6 +10,7 @@ material {
         { type : float, name : evening },
         { type : float4, name : flare, precision : high },
         { type : float4, name : soundRing, precision : high },
+        { type : float4, name : guardBoots, precision : high },
         { type : float2, name : boots },
         { type : float2, name : deckBoots },
         { type : sampler2d, name : grain },
@@ -32,18 +33,44 @@ fragment {
         return texture(materialParams_grain, uv).r - 0.5;
     }
 
+    // The full player tile is unchanged. Two half-size guard tiles start at
+    // row 112. Clamp each footprint to its own empty rim before filtering.
+    float patrolInk(highp vec2 plane, float slot) {
+        highp vec2 point = vec2(46.0,56.0) + 32.0 * plane;
+        highp vec2 pixel = slot < 0.0 ? clamp(point, vec2(.5), vec2(127.5,111.5))
+            : vec2(slot,112.0) + clamp(point * .5, vec2(.5), vec2(63.5,55.5));
+        highp vec2 uv = pixel / vec2(textureSize(materialParams_patrolShade, 0));
+        return textureLod(materialParams_patrolShade, uv, 0.0).r;
+    }
+
+    float guardShadow(highp vec3 at, highp vec2 origin, float slot) {
+        highp vec2 foot = at.xz - origin;
+        if (abs(foot.x) > 7.0 || abs(foot.y) > 3.2) return 1.0;
+        highp float base = clamp((142.5 - origin.y) / 6.0, 0.0, 4.0);
+        highp vec2 plane = vec2(dot(vec3(foot.x, at.y - base, foot.y), vec3(.419454,.902757,.095330)),
+            dot(foot, vec2(-.221621,.975133)));
+        float ink = patrolInk(plane, slot);
+        return (.72 + .28 * smoothstep(.0,.19,dot(foot,foot))) * (1.0 - .54 * ink);
+    }
+
+    float guardCover(highp vec3 at) {
+        highp vec4 feet = materialParams.guardBoots;
+        if (feet.x <= 0.0) return 1.0;
+        float first = guardShadow(at, feet.xy, .0);
+        return feet.z <= 0.0 ? first : min(first, guardShadow(at, feet.zw, 64.0));
+    }
+
     // Shared receiving plane for the flat yard. It is used on raised decking
     // and inset flags, which otherwise hide the animated shadow on the terrain.
     float planeShadow(highp vec2 foot) {
         highp vec2 projected = vec2(dot(foot, vec2(.419454,.095330)),
             dot(foot, vec2(-.221621,.975133)));
-        highp vec2 st = (vec2(46.0,56.0) + 32.0 * projected) / vec2(128.0,112.0);
-        float shadow = textureLod(materialParams_patrolShade,st,0.0).r;
+        float shadow = patrolInk(projected, -1.0);
         return (.65 + .35*smoothstep(.0,.22,dot(foot,foot))) * (1.0 - .48*shadow);
     }
 
     float yardShadow(highp vec2 at) {
-        return planeShadow(at - materialParams.boots);
+        return min(planeShadow(at - materialParams.boots), guardCover(vec3(at.x,4.0,at.y)));
     }
 
     // The three feet meet 2.18 m above the signal deck. The western light
@@ -344,6 +371,7 @@ fragment {
                 highp vec2 uv = night ? xz / vec2(160.0, 220.0) : (xz - vec2(56.0, 0.0)) / vec2(48.0, 72.0);
                 float contact = texture(materialParams_trailLight, uv).r;
                 if (night) {
+                    float live = guardCover(pos);
                     highp vec2 foot = xz - materialParams.boots;
                     if (abs(foot.x) < 7.0 && abs(foot.y) < 3.2) {
                         // Trace along the same solar bearing as the firs and the stone revetments.
@@ -352,11 +380,11 @@ fragment {
                         highp vec3 local = vec3(foot.x, pos.y - base, foot.y);
                         highp vec2 plane = vec2(dot(local, vec3(.419454,.902757,.095330)),
                                                 dot(foot, vec2(-.221621,.975133)));
-                        highp vec2 st = (vec2(46.0,56.0) + 32.0 * plane) / vec2(128.0,112.0);
-                        float silhouette = textureLod(materialParams_patrolShade, st, 0.0).r;
-                        contact *= 1.0 - .54 * silhouette;
-                        contact *= .72 + .28 * smoothstep(.0,.19,dot(foot,foot));
+                        float silhouette = patrolInk(plane, -1.0);
+                        float actor = (1.0 - .54 * silhouette) * (.72 + .28 * smoothstep(.0,.19,dot(foot,foot)));
+                        live = min(live, actor);
                     }
+                    contact *= live;
                 }
                 col *= mix(vec3(0.71,0.78,0.92),vec3(1.0),contact) * (0.47 + 0.53 * contact);
                 col *= mix(vec3(0.79,0.87,1.1),vec3(1.085,1.025,0.919),shade) * (0.27 + 0.73 * shade);

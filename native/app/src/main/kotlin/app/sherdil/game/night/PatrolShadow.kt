@@ -3,6 +3,9 @@ package app.sherdil.game.night
 import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.rig.*
 import app.sherdil.actors.rig.Bone.*
+import app.sherdil.rules.Body
+import app.sherdil.rules.Foe
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import java.nio.FloatBuffer
 
@@ -11,7 +14,7 @@ import java.nio.FloatBuffer
  * The ground samples that plane at its own height so the silhouette bends over the
  * incline. One single-channel upload per new pose, no second scene draw.
  */
-internal class PatrolShadow {
+internal class PatrolShadow(halfSize: Boolean = false) {
     companion object {
         const val WIDTH = 128
         const val HEIGHT = 112
@@ -47,7 +50,10 @@ internal class PatrolShadow {
     }
 
     private class Segment(val a: Point, val b: Point, val radius: Double)
-    private val pixels = ByteArray(WIDTH * HEIGHT)
+    private val resolution = if (halfSize) .5 else 1.0
+    private val width = (WIDTH * resolution).toInt()
+    private val height = (HEIGHT * resolution).toInt()
+    private val pixels = ByteArray(width * height)
     private val joints = mutableMapOf<Bone, Point>()
     private val sockets = mutableMapOf<Socket, Point>()
     private fun at(bone: Bone) = joints.getOrPut(bone) { Point(bone) }
@@ -87,9 +93,14 @@ internal class PatrolShadow {
     private val tip = Point(PALETTE_FLOATS, Vec3.ZERO)
 
     /** Result is borrowed until the next draw. Never advance the walker here. */
-    fun draw(world: World, pose: PatrolPose): ByteArray {
+    fun draw(world: World, pose: PatrolPose) =
+        cast(world, pose, world.soldier, world.soldier.pack, world.soldier.gun?.weapon)
+
+    fun drawGuard(world: World, pose: PatrolPose, foe: Foe) =
+        cast(world, pose, foe, 0, foe.kind.weapon)
+
+    private fun cast(world: World, pose: PatrolPose, man: Body, level: Int, weapon: Weapon?): ByteArray {
         pixels.fill(0)
-        val man = world.soldier
         // No horizontal shadow receiver between the courtyard and the roof.
         if (man.raised != 0.0 && man.raised != 3.0) return pixels
         val p = pose.matrices(world)
@@ -98,14 +109,14 @@ internal class PatrolShadow {
         val y = snowHeight(z) + man.raised
         for (point in points) point.project(p, x, y, z)
         for (part in body) stroke(part.a, part.b, part.radius)
-        for (i in 0 until packEnd[man.pack]) {
+        for (i in 0 until packEnd[level]) {
             val part = pack[i]
             part.a.project(p, x, y, z)
             part.b.project(p, x, y, z)
             stroke(part.a, part.b, part.radius)
         }
-        man.gun?.let {
-            val gun = SOCKETS.getValue(it.weapon)
+        weapon?.let {
+            val gun = SOCKETS.getValue(it)
             grip.project(p, x, y, z)
             gun.butt?.let { butt ->
                 stock.project(p, x, y, z, butt)
@@ -120,29 +131,33 @@ internal class PatrolShadow {
     // Evaluate squared distance only inside each limb's rectangle. Take the union
     // so overlapping hands, sleeves and rifle never make a double-dark patch.
     private fun stroke(a: Point, b: Point, radius: Double) {
-        val du = b.u - a.u
-        val dv = b.v - a.v
+        val u0 = a.u * resolution
+        val v0 = a.v * resolution
+        val u1 = b.u * resolution
+        val v1 = b.v * resolution
+        val du = u1 - u0
+        val dv = v1 - v0
         val invLength2 = 1.0 / maxOf(du * du + dv * dv, .0001)
         val blur = .5 * (a.blur + b.blur)
-        val outer = radius * SCALE + blur
-        val inner = maxOf(0.0, radius * SCALE - blur)
+        val outer = (radius * SCALE + blur) * resolution
+        val inner = maxOf(0.0, radius * SCALE - blur) * resolution
         val invEdge = 1.0 / (outer * outer - inner * inner)
         // Reserve the outermost texels for clamp-to-edge.
-        val left = maxOf(1, (minOf(a.u, b.u) - outer).toInt())
-        val right = minOf(WIDTH - 2, (maxOf(a.u, b.u) + outer).toInt())
-        val top = maxOf(1, (minOf(a.v, b.v) - outer).toInt())
-        val bottom = minOf(HEIGHT - 2, (maxOf(a.v, b.v) + outer).toInt())
+        val left = maxOf(1, (minOf(u0, u1) - outer).toInt())
+        val right = minOf(width - 2, (maxOf(u0, u1) + outer).toInt())
+        val top = maxOf(1, (minOf(v0, v1) - outer).toInt())
+        val bottom = minOf(height - 2, (maxOf(v0, v1) + outer).toInt())
         for (row in top..bottom) {
-            val y = row + .5 - a.v
+            val y = row + .5 - v0
             for (column in left..right) {
-                val x = column + .5 - a.u
+                val x = column + .5 - u0
                 val t = ((x * du + y * dv) * invLength2).coerceIn(0.0, 1.0)
                 val dx = x - du * t
                 val dy = y - dv * t
                 val f = (outer * outer - dx * dx - dy * dy) * invEdge
                 if (f <= 0) continue
                 val coverage = if (f >= 1) 255 else (255 * f * f * (3 - 2 * f)).toInt()
-                val i = row * WIDTH + column
+                val i = row * width + column
                 if (coverage > (pixels[i].toInt() and 255)) pixels[i] = coverage.toByte()
             }
         }
