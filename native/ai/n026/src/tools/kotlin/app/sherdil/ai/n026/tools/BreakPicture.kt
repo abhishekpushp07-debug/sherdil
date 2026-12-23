@@ -89,8 +89,8 @@ private fun play(seed: Long): List<Moment> {
         scene.step(if (runs) Input(mx = flank.x / left, my = flank.y / left, holdFire = true) else Input(holdFire = true)) { falls?.let(scene::kill) }
         val news = world.events.mapNotNull { event ->
             when (event) {
-                is Event.Kill -> if (event.target == LEADER) "their leader falls" else if (before - scene.morale > 20) "a man falls to fire from a second side" else "a man falls"
-                is NerveLost -> if (event.level == NerveLevel.SHAKEN) "they lose heart" else "the squad breaks"
+                is Event.Kill -> if (event.target == LEADER) "their leader has fallen" else if (before - scene.morale > 20) "a man falls to fire from a second side" else "a man falls"
+                is NerveLost -> if (event.level == NerveLevel.SHAKEN) "one man runs" else "the squad breaks"
                 is Escaped -> "one gets away"
                 is Surrendered -> "the last man gives up"
                 else -> null
@@ -163,7 +163,7 @@ private fun sheet(film: List<Moment>, ticks: List<Int>): BufferedImage {
         val morale = "Morale: %.0f of 100".format(film[tick - 1].morale)
         g.drawString(morale, x + w - g.fontMetrics.stringWidth(morale), y + 20)
         g.font = Font(Font.SANS_SERIF, Font.PLAIN, 14)
-        val words = news.joinToString(", ").ifEmpty { if (index == 0) "five men against one soldier" else "he stays where he is, and nobody touches him" }
+        val words = listOf(news.dropLast(1).joinToString(", "), news.lastOrNull().orEmpty()).filter { it.isNotEmpty() }.joinToString(", and ").ifEmpty { if (index == 0) "five men against one soldier" else "he stays where he is, and nobody touches him" }
         g.drawString(words.replaceFirstChar { it.uppercase() } + ".", x, y + 46)
         val frame = g.create(x, y + HEAD, w, h) as Graphics2D
         frame.scale(PIXELS.toDouble(), PIXELS.toDouble())
@@ -232,7 +232,7 @@ private fun man(g: Graphics2D, man: Man, runs: Boolean) {
         g.color = if (man.fallen) FALLEN else INK
         g.stroke = BasicStroke(0.14f)
         g.draw(Ellipse2D.Double(x - 0.95, y - 0.95, 1.9, 1.9))
-        text(g, "leader", x - 3.1, y + 0.4)
+        text(g, "leader", x, y - 1.35)
     }
     if (runs) {
         g.color = INK
