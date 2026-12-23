@@ -771,4 +771,26 @@ class LootTest {
         val closer = world.addItem("dhaal", Vec2(world.items[0].pos.x - 0.1, world.items[0].pos.y))
         assertEquals(closer, offeredItem(world)?.id, "The closest still comes first")
     }
+
+    @Test
+    fun `Loot · overflow ends only the reload it leaves with nothing, and says so`() {
+        // The gun he loads, his 84mm rounds, and whether the reload goes on after the heaviest rounds fall.
+        for ((weapon, rockets, goesOn) in listOf(Triple(Weapon.ROCKET, 1, false), Triple(Weapon.ROCKET, 2, true), Triple(Weapon.INSAS, 1, true))) {
+            val world = world()
+            val soldier = world.soldier
+            val gun = world.newGun(weapon, rounds = 0)
+            soldier[Slot.LONG0] = gun
+            soldier.pack = 3
+            for (calibre in Calibre.entries) soldier.ammo.take(calibre, 150)
+            soldier.ammo.add(Calibre.MM84, rockets)
+            soldier.ammo.add(Calibre.MM762, 150)
+            // 151 points with these, so one round of 20 has to fall.
+            soldier.ammo.add(Calibre.MM556, 122 - 40 * rockets)
+            soldier.action = Action.Reload(gun.serial, ReloadStage.START, 40)
+            rules.step(world, Input(take = world.addItem("pack1", soldier.pos)))
+            assertEquals(rockets - 1, soldier.ammo[Calibre.MM84])
+            assertEquals(goesOn, soldier.action is Action.Reload, "$weapon with $rockets")
+            assertEquals(if (goesOn) 0 else 1, world.events.count { it == Event.ReloadCancelled(weapon) })
+        }
+    }
 }
