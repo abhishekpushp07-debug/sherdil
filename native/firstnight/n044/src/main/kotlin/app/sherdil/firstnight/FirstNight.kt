@@ -47,11 +47,14 @@ object FirstNight {
         Attempt(mission, rules, seed, options, slot = slot)
 
     /** Goes on with what a save held. A loss before the next step leads back to this very world, so change nothing in it before. */
-    fun resume(world: World, sitting: Part?, slot: SaveSlot = SaveSlot.CAMPAIGN) =
+    fun resume(world: World, sitting: Part?, slot: SaveSlot) =
         Attempt(mission, rules, world, sitting as Sitting, slot = slot)
 
-    /** The step he is in, as [StepSaves] counts it: from 1, and 0 when the night is over. */
-    fun stepOf(world: World) = mission.steps.indexOf(Night.of(world).step) + 1
+    /**
+     * The step he is in, as [StepSaves] counts it: from 1, and 0 when the night is over. It is looked up in the night's own mission,
+     * because on most levels the defence has other men than the authored one.
+     */
+    fun stepOf(world: World) = with(Night.of(world)) { mission.steps.indexOf(step) + 1 }
 
     /**
      * After a loss he plays the last step again. The answer makes the loss last when he closes the game now. It is null when nothing

@@ -1,8 +1,13 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.n026.Deed
+import app.sherdil.ai.n026.DeedKind
+import app.sherdil.ai.n026.Harmed
+import app.sherdil.firstnight.loss.best
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.fingerprint
 import app.sherdil.save.Capture
@@ -44,7 +49,7 @@ class NightSaveTest {
     /** The game was closed, and this is all that is left. */
     private fun open(save: ByteArray): Host {
         val opened = assertIs<Reading.Opened>(FirstNight.records.read(save))
-        return Host(FirstNight.resume(opened.world, opened.sitting), StepSaves(FirstNight.records, Mode.CAMPAIGN, opened.header))
+        return Host(FirstNight.resume(opened.world, opened.sitting, SaveSlot.CAMPAIGN), StepSaves(FirstNight.records, Mode.CAMPAIGN, opened.header))
     }
 
     /** One player for both: he looks at the first, and the second gets the same controls. Every tick must be the same, to the end. */
@@ -141,6 +146,47 @@ class NightSaveTest {
             assertEquals(FirstNight.attempt(seed = 1, Options(level)).world.fingerprint(), host.world.fingerprint())
             assertEquals(1, host.attempt.run)
         }
+    }
+
+    @Test
+    fun `Night save · on every level each step has its number, and its save carries it`() {
+        for (level in Difficulty.entries) {
+            val host = Host(FirstNight.attempt(seed = 1, Options(level)))
+            val player = Shelf(host.attempt)
+            val numbers = mutableListOf(FirstNight.stepOf(host.world))
+            val saved = mutableListOf<Int>()
+            while (player.playing) {
+                // However hard the level is, he comes to the end.
+                host.world.soldier.hp = 100.0
+                host.step(player.input())?.let { saved += assertIs<Reading.Opened>(FirstNight.records.read(it)).header.step }
+                numbers += FirstNight.stepOf(host.world)
+            }
+            assertEquals(Status.WON, host.world.status, "$level")
+            assertEquals(listOf(1, 2, 3, 4, 5, 0), numbers.distinct(), "$level")
+            assertEquals(if (level == Difficulty.SHERDIL) emptyList() else listOf(2, 3, 4, 5), saved, "$level")
+        }
+    }
+
+    @Test
+    fun `Night save · a practice night that goes on from a save stays practice`() {
+        // Before the save he harms a man who has given up.
+        val harm = FirstNight.rules.with(Stage.ITEMS) { if (it.tick == 5L) it.events += Harmed(101) }
+        val save = Host(Attempt(FirstNight.mission, harm, seed = 1)).playTo(3)
+        fun played(slot: SaveSlot): Attempt {
+            val opened = assertIs<Reading.Opened>(FirstNight.records.read(save))
+            val attempt = FirstNight.resume(opened.world, opened.sitting, slot)
+            val player = Shelf(attempt)
+            while (player.playing) {
+                attempt.world.soldier.hp = 100.0
+                player.step()
+            }
+            assertEquals(Status.WON, attempt.world.status)
+            return attempt
+        }
+        assertEquals(listOf(Deed(101, DeedKind.HARM)), played(SaveSlot.CAMPAIGN).deeds)
+        val practice = played(SaveSlot.PRACTICE)
+        assertEquals(emptyList(), practice.deeds)
+        assertNull(practice.best())
     }
 
     @Test
