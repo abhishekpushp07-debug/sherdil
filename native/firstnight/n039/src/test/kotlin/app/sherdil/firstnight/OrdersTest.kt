@@ -56,6 +56,7 @@ class OrdersTest {
             attempt.wait(ticks(60))
             for (id in 103L..106L) assertTrue(attempt.night.isAtHut(attempt.man(id).pos), "$name: man $id is at ${attempt.man(id).pos}")
             assertTrue(attempt.night.hutHealth < 100.0, name)
+            for (id in 103L..106L) assertTrue(distance(attempt.man(id).pos, attempt.night.orders.getValue(id)) < 0.05, "$name: man $id stops short of his place")
         }
     }
 
