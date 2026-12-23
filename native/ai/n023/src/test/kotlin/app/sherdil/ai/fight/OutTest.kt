@@ -103,6 +103,27 @@ class OutTest {
     }
 
     @Test
+    fun `Combat · a picture can see his gun and his reload without changing the world`() {
+        val world = map(60.0, 60.0)
+        val (one, two) = List(2) { world.bandookchi(20.0 + it, 40.0) }
+        val before = world.fingerprint()
+        assertEquals(InHand.Untouched, inHand(world, one))
+        assertNull(reloadLeft(world, one))
+        assertTrue(world.parts.isEmpty() && world.fingerprint() == before)
+
+        val gun = takeGun(world, one)!!
+        assertEquals(InHand.Nothing, inHand(world, one))
+        takeGun(world, two)
+        assertTrue(giveGun(world, two, gun))
+        assertEquals(InHand.Held(gun), inHand(world, two))
+        gun.rounds = 0
+        Fighting.of(world).reload(world, two, gun)
+        val left = assertNotNull(reloadLeft(world, two))
+        Fighting.of(world).reload(world, two, gun)
+        assertEquals(left - 1, reloadLeft(world, two))
+    }
+
+    @Test
     fun `Combat · a foe is given only a gun that he can use and that nobody else has`() {
         val world = map(60.0, 60.0)
         val (one, two) = List(2) { world.bandookchi(20.0 + it, 40.0) }

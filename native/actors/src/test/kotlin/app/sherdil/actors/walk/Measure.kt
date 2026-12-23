@@ -63,9 +63,9 @@ class Measure(private val take: List<Figure>, private val dt: Double, private va
     /** The largest gap between a loaded joint and the ground, above or below. */
     fun hover(): Worst = overLoaded { f, joint -> abs(depth(take[f][joint])) }
 
-    /** Change of pelvis height, as if every frame lasted a sixtieth of a second. */
+    /** Change of pelvis height above the ground, as if every frame lasted a sixtieth of a second. The hill's own rise and fall are not his. */
     fun pelvisStep(): Worst = (1..take.lastIndex).map { f ->
-        Worst(abs(take[f][PELVIS].y - take[f - 1][PELVIS].y) * 1000 / (60 * dt), f, PELVIS)
+        Worst(abs(depth(take[f][PELVIS]) - depth(take[f - 1][PELVIS])) / (60 * dt), f, PELVIS)
     }.maxBy { it.value }
 
     /** Speed relative to the pelvis, or in the world. */

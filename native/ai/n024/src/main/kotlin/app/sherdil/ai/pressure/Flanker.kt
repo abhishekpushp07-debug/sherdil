@@ -11,6 +11,7 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Steps
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
@@ -19,22 +20,25 @@ import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
 
-/** The soldier must turn farther than this before a running man thinks again. The goals lie as far apart. */
+/** The soldier must turn farther than this before a man who fights from the front looks for a way again. */
 private const val GLANCE = PI / 12
 
 /** A running man takes two steps in so many ticks, which is one each 0.35 seconds. */
 private const val TWO_STEPS_TICKS = 21
+
+/** Whoever has run after a soldier who keeps moving for this long, about 100 m, gives it up. */
+private const val LONGEST_RUN = 20 * TICKS_PER_SECOND
 
 /** He has come round and sees the soldier for the first time from there. */
 data class Yell(val who: Long, val at: Vec2) : Event
 
 /**
  * One man's way round the soldier: the front he plans by, the place he runs to, and whether he runs. He does not once he
- * has been there. Without a goal he fights from the front, because the soldier faces him or no place at the side can be reached.
+ * has been there. Without a goal he fights from the front, because he was fired at on his way, ran too long, or finds no place at the side.
  */
 internal data class Flank(
     val front: Avoid, val goal: Vec2?, val runs: Boolean = goal != null,
-    /** So long he has run. */
+    /** So long he has run this time. */
     val ticks: Int = 0,
     val yelled: Boolean = false,
 ) {
@@ -48,9 +52,8 @@ internal data class Flank(
         add(yelled)
     }
 
-    /** Good until he sees that the soldier went elsewhere, or, on the way, that the soldier turned. */
-    fun suits(now: Avoid) = distance(front.at, now.at) <= SAME_PLACE &&
-        (goal != null && !runs || abs(turn(front.heading, now.heading)) <= GLANCE)
+    /** Good until he knows that the soldier went elsewhere, or, without a goal, that the soldier turned. */
+    fun suits(now: Avoid) = distance(front.at, now.at) <= SAME_PLACE && (goal != null || abs(turn(front.heading, now.heading)) <= GLANCE)
 }
 
 /** What he does in the fight: what his squad wants, or else what his kind does. */
@@ -66,8 +69,7 @@ internal fun goRound(world: World) {
             // His squad needs him elsewhere, so he stops, and the fight finds him cover where he is.
             if (old != null) {
                 flanks -= foe.id
-                fighterOf(world, foe).avoid = null
-                fighterOf(world, foe).spot = null
+                fightHere(world, foe)
             }
             continue
         }
@@ -82,11 +84,32 @@ internal fun goRound(world: World) {
         val walk = followPath(world, foe, goal, foe.kind.speed)
         if (walk == Walk.WALKING) {
             flanks[foe.id] = flank.step(world, foe)
+            if (flank.ticks + 1 >= LONGEST_RUN) breakOff(world, foe)
             continue
         }
         flanks[foe.id] = flank.copy(goal = goal.takeIf { walk == Walk.ARRIVED }, runs = false)
         // The cover he had is far away now.
         fighter.spot = null
+    }
+}
+
+/** Any cover near him will do, because what he had is far away now. */
+private fun fightHere(world: World, foe: Foe) {
+    fighterOf(world, foe).avoid = null
+    fighterOf(world, foe).spot = null
+}
+
+/** He runs no farther. */
+private fun breakOff(world: World, foe: Foe) {
+    val flanks = Pressure.of(world).flanks
+    flanks[foe.id] = flanks.getValue(foe.id).copy(goal = null, runs = false)
+    fightHere(world, foe)
+}
+
+/** A hit or a round close by ends a run. Where the soldier looks does not. */
+internal fun stopRunners(world: World) {
+    for ((who, flank) in Pressure.of(world).flanks.toList()) {
+        if (flank.runs && isStartled(world, who)) world.foe(who)?.let { breakOff(world, it) }
     }
 }
 
@@ -111,8 +134,8 @@ private fun plan(world: World, foe: Foe, old: Flank?): Flank? {
     val front = remembered(world, foe) ?: return null
     if (old != null && old.suits(front)) return old
     if (Pressure.of(world).hold || fighterOf(world, foe).holds) return old
-    // A soldier who turns with him would only make him run on and on.
-    if (old != null && inFrontArc(front.at, front.heading, foe.pos)) return old.copy(front = front, goal = null, runs = false)
+    // A man who was stopped waits until the soldier looks elsewhere.
+    if (old != null && old.goal == null && inFrontArc(front.at, front.heading, foe.pos)) return old.copy(front = front)
     // One who comes upon him from the side is where he wants to be.
     if (Senses.of(world)[foe].seesNow && distance(foe.pos, front.at) <= FLANK_METRES && !inFrontArc(front.at, front.heading, foe.pos)) {
         return (old ?: Flank(front, foe.pos)).copy(front = front, goal = foe.pos, runs = false)
@@ -121,5 +144,5 @@ private fun plan(world: World, foe: Foe, old: Flank?): Flank? {
     if (mindOf(world, foe).telling) return old
     val others = Pressure.of(world).flanks.filterKeys { it != foe.id }.values.mapNotNull { it.goal }
     val goal = flankGoal(world, foe.pos, front.at, front.heading, others)
-    return old?.copy(front = front, goal = goal, runs = goal != null) ?: Flank(front, goal)
+    return Flank(front, goal, ticks = old?.takeIf { it.runs }?.ticks ?: 0, yelled = old?.yelled == true)
 }

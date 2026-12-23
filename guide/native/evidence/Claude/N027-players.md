@@ -177,3 +177,16 @@ Before them, badly hurt men could heal again and again, and fights in cover drag
 | sandbags, ducks at each warning | JAWAN | 5 | 2 | 13 | 14 | 3.5 | 160.2 | 69 | 0.48 | 75.3 | 1.3 |
 | sandbags, ducks at each warning | COMMANDO | 5 | 6 | 9 | 43 | 3.2 | 132.7 | 73 | 0.51 | 110.1 | 2.2 |
 | sandbags, ducks at each warning | SHERDIL | 3 | 13 | 4 | 72 | 2.1 | 95.8 | 72 | 0.52 | 122.1 | 3.3 |
+
+## Cover, judged on 100 seeds
+
+`:n027:test --tests '*CoverRun'` now plays 100 seeds on Jawan and on Commando. Twenty were too few: one more rule turned the verdict round. Both tables come from a trial join of N012, N022 (a919d5e8) and N023 (dc34790f) with N027. The second also has N024 at d2d85210, where men act on a place they know exactly from the sound of a shot. Armour of level 2.
+
+| Player | Jawan, without N024's rule | Commando | Jawan, with it | Commando |
+|---|---|---|---|---|
+| In the open | 27 | 5 | 11 | 1 |
+| Sandbags, ducks only to reload | 37 | 5 | **58** | **15** |
+| Sandbags, ducks 1.5 s after a hit | 24 | 1 | 38 | 8 |
+| Sandbags, ducks at each warning | 5 | 2 | 4 | 1 |
+
+Without N024's rule cover was worth little, and on Commando nothing. With it cover is clearly worth it. Whoever ducks at every warning hardly wins: he fires 0.31 rounds a second, and 41 of his 100 fights on Jawan reach the end of the three minutes.

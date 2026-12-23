@@ -5,6 +5,7 @@ import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
 
 /** Two men say something to each other. The words come from a later phase. */
@@ -21,7 +22,8 @@ internal fun chat(world: World, foe: Foe, mind: Mind, sense: Sense, duty: Duty.C
     if (partner == null || other == null || !partner.hostile || other.out || (other.duty as? Duty.Chat)?.with != foe.id) {
         return watch(world, foe, mind, walker)
     }
-    val listens = other.there && other.state == State.Routine
+    // Something may have stopped him on the way to his place.
+    val listens = other.there && other.state == State.Routine && distance(partner.pos, other.route.single()) <= ARRIVAL_METRES
     stay(world, foe, mind, walker, if (listens) Pose.TALK else Pose.STAND)
     // The one with the lower number speaks for both, or each remark would come twice.
     val speaks = mind.pose == Pose.TALK && other.pose == Pose.TALK && foe.id < partner.id

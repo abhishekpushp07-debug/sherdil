@@ -27,15 +27,23 @@ private fun SaveWriter.mind(mind: Mind) {
     flag(mind.taken)
     flag(mind.pinned)
     flag(mind.slowed)
+    flag(mind.busy)
     flag(mind.out)
     optional(mind.duty) { duty(it) }
     list(mind.route) { point(it) }
     int(mind.leg)
+    optional(mind.entry) { point(it) }
     double(mind.facing)
     flag(mind.balked)
     int(mind.rise)
     int(mind.point)
     optional(mind.setOff) { point(it) }
+    optional(mind.partner) { long(it) }
+    flag(mind.covers)
+    int(mind.still)
+    flag(mind.runs)
+    optional(mind.way) { point(it) }
+    optional(mind.guard) { double(it) }
     double(mind.look)
     int(mind.looked)
     optional(mind.ticksLeft) { int(it) }
@@ -54,6 +62,7 @@ private fun SaveWriter.mind(mind: Mind) {
     }
     long(mind.thoughtTick)
     long(mind.noiseTick)
+    optional(mind.alarmTick) { long(it) }
 }
 
 private fun SaveReader.mind() = Mind().also {
@@ -62,15 +71,23 @@ private fun SaveReader.mind() = Mind().also {
     it.taken = flag()
     it.pinned = flag()
     it.slowed = flag()
+    it.busy = flag()
     it.out = flag()
     it.duty = optional { duty() }
     it.route = list { point() }
     it.leg = int()
+    it.entry = optional { point() }
     it.facing = double()
     it.balked = flag()
     it.rise = int()
     it.point = int()
     it.setOff = optional { point() }
+    it.partner = optional { long() }
+    it.covers = flag()
+    it.still = int()
+    it.runs = flag()
+    it.way = optional { point() }
+    it.guard = optional { double() }
     it.look = double()
     it.looked = int()
     it.ticksLeft = optional { int() }
@@ -79,6 +96,7 @@ private fun SaveReader.mind() = Mind().also {
     it.progress = optional { Progress(point(), point(), double(), int(), optional { point() }, flag()) }
     it.thoughtTick = long()
     it.noiseTick = long()
+    it.alarmTick = optional { long() }
 }
 
 private fun SaveWriter.state(state: State) = when (state) {

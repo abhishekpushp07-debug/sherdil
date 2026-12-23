@@ -36,6 +36,11 @@ fun foesMoving() = sheet("foes-moving", 6, FoeKind.entries.flatMap { kind ->
     )
 })
 
+/** The shield in his left hand from all round, standing and crouched. */
+fun shieldHeld() = sheet("shield", 4, listOf(0.0, 1.0).flatMap { crouch -> listOf(0.0, 150.0, 215.0, 260.0).map { from ->
+    Cell("crouch %.0f, %.0f°".format(crouch, from), draw(foeWithGun(FoeKind.DHAALWALA, crouch), Camera.around(Vec3(0.0, 0.92, -0.25), from, 2.0), 440, 440))
+} })
+
 /** 45 pixels tall as in the film at 20 metres, each picture enlarged four times without smoothing. */
 fun foesFar() = sheet("foes-far", 12, listOf(20.0, 90.0, 200.0).flatMap { from ->
     FoeKind.entries.map { kind -> Cell(kind.id, enlarged(draw(foeWithGun(kind, away = 20.0), Camera(turnY(-from) * Vec3(0.0, 2.6, -20.0), WAIST, 2.6), 46, 68), 4)) }
