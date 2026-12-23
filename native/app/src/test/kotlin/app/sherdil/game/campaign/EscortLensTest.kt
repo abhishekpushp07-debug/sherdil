@@ -4,6 +4,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EscortLensTest {
+    @Test fun backingUpDoesNotDropTheDistantTreeLine() {
+        val game = ChapterRun(3)
+        val lens = game.lens
+        lens.resize(960, 540)
+        fun scenery(): Set<String> {
+            val props = mutableSetOf<String>()
+            val sink = SceneSink { feature, x, y, scale -> assertTrue(props.add("$feature $x $y $scale")) }
+            routeDressing(3, lens.dressingNorth, sink, game.chapter.y)
+            return props
+        }
+        val close = scenery()
+        repeat(15) { lens.frame(.0, .0, game.gait, true) }
+        val wide = scenery()
+        assertTrue(wide.size > close.size)
+        assertTrue(wide.containsAll(close))
+    }
+
     @Test fun boardingAnOutlyingPairDoesNotSnapTheViewToTheRemainingVillagers() {
         val lens = RouteLens().apply { resize(800, 800) }
         val gait = EscortGait()

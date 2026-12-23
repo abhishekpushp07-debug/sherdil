@@ -150,7 +150,7 @@ internal class RouteLayer(
         north = chapter.y
         rearCull = run.lens.rearCull
         chapter.scene(this)
-        routeDressing(run.operation, run.lens.dressingNorth, this)
+        routeDressing(run.operation, run.lens.dressingNorth, this, north)
         for (pool in pools) pool?.end()
         movingRocks?.end()
     }

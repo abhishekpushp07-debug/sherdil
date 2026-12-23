@@ -64,9 +64,11 @@ internal fun routeTerrain(operation: Int): Batch {
 }
 
 /** Trees belong to fixed terrain cells. Entering a cell never moves an existing trunk. */
-internal fun routeDressing(operation: Int, north: Double, out: SceneSink) {
+internal fun routeDressing(operation: Int, north: Double, out: SceneSink, playerNorth: Double = north) {
     val first = kotlin.math.floor(north / 6.0).toInt() - 1
-    for (i in first..first + 13) for (side in -1..1 step 2) {
+    // Extend toward the trailing group without sacrificing cells visible ahead of the soldier.
+    val last = kotlin.math.floor(maxOf(north, playerNorth) / 6.0).toInt() + 12
+    for (i in first..last) for (side in -1..1 step 2) {
         val seed = 23.5 * i + 18.31 * side + operation * 4.79
         if (operation == 4 && sin(seed) < -.16) continue
         val h = 1.29 + .66 * sin(seed * 9.71)
