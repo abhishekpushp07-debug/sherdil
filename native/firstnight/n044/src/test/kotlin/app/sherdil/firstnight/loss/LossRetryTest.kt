@@ -7,6 +7,7 @@ import app.sherdil.firstnight.DEVICE
 import app.sherdil.firstnight.Goals
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.NightEvent
+import app.sherdil.firstnight.SaveSlot
 import app.sherdil.firstnight.SpotState
 import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.devices
@@ -21,8 +22,6 @@ import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
-import app.sherdil.rules.Scenario
-import app.sherdil.rules.Size
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
@@ -409,41 +408,52 @@ class LossRetryTest {
             for (step in listOf("reach", "plant", "defend")) {
                 attempt.playTo(step)
                 attempt.fall()
-                repeat(2) { profile = profile.afterNight(attempt = 5, attempt.world) }
+                repeat(2) { profile = profile.afterNight(attempt, number = 5) }
                 assertEquals(Profile(SavedLanguage.HINDI), profile)
                 attempt.retry()
             }
-            assertEquals(profile, profile.afterNight(attempt = 5, attempt.world), "Nothing is paid while he still plays")
+            assertEquals(profile, profile.afterNight(attempt, number = 5), "Nothing is paid while he still plays")
             attempt.win()
             assertEquals(3, attempt.run)
             // The last tick comes again, also after the game was closed and opened.
-            profile = profile.afterNight(attempt = 5, attempt.world)
+            profile = profile.afterNight(attempt, number = 5)
             val opened = assertNotNull(Profile.read(profile.write()))
             assertEquals(1, opened.claimed.size)
-            assertEquals(opened, opened.afterNight(attempt = 5, attempt.world))
+            assertEquals(opened, opened.afterNight(attempt, number = 5))
 
             // An older checkpoint of this attempt is won again.
             val again = night(difficulty).apply { win() }
-            assertEquals(opened, opened.afterNight(attempt = 5, again.world))
+            assertEquals(opened, opened.afterNight(again, number = 5))
         }
     }
 
     @Test
     fun `Loss retry · a mission pays once whatever number the attempt has, and another mission pays too`() {
-        val lost = night().apply { fall() }.world
-        val won = night().apply { win() }.world
+        val lost = night().apply { fall() }
+        val won = night().apply { win() }
         val nobody = Profile()
 
         // The number changes on the retry, and later he plays the same night from the start.
-        val paid = nobody.afterNight(attempt = 1, lost).afterNight(attempt = 2, won)
+        val paid = nobody.afterNight(lost, number = 1).afterNight(won, number = 2)
         assertEquals(setOf(Claim(2, "chowki7_won")), paid.claimed)
-        assertEquals(paid, paid.afterNight(attempt = 3, won))
+        assertEquals(paid, paid.afterNight(won, number = 3))
 
         // A number that a lost night or another result has used already still pays.
         val used = nobody.copy(claimed = setOf(Claim(1, "chowki7_crate")))
-        assertEquals(used.claimed + Claim(1, "chowki7_won"), used.afterNight(attempt = 1, lost).afterNight(attempt = 1, won).claimed)
+        assertEquals(used.claimed + Claim(1, "chowki7_won"), used.afterNight(lost, number = 1).afterNight(won, number = 1).claimed)
 
-        val other = Scenario("other", Size(9.0, 9.0), Vec2(4.0, 4.0)).world(seed = 1).also { it.status = Status.WON }
-        assertEquals(paid.claimed + Claim(2, "other_won"), paid.afterNight(attempt = 2, other).claimed)
+        val again = chowki7()
+        val other = Attempt(again.copy(scenario = again.scenario.copy(id = "other")), Rules.BASE, seed = 7).apply { win() }
+        assertEquals(paid.claimed + Claim(2, "other_won"), paid.afterNight(other, number = 2).claimed)
+    }
+
+    @Test
+    fun `Loss retry · a win in practice pays nothing and leaves the pay for the campaign`() {
+        val practice = Attempt(chowki7(), Rules.BASE, seed = 7, slot = SaveSlot.PRACTICE).apply { win() }
+        val practised = Profile().afterNight(practice, number = 1)
+        assertEquals(Profile(), practised)
+        val paid = practised.afterNight(night().apply { win() }, number = 2)
+        assertEquals(setOf(Claim(2, "chowki7_won")), paid.claimed)
+        assertEquals(paid, paid.afterNight(practice, number = 3))
     }
 }
