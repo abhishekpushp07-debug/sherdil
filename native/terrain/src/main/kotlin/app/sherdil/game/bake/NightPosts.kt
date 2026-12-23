@@ -30,6 +30,7 @@ internal fun nightPosts(world: World): Map<Long, Geometry> = buildMap {
 
 private const val CEDAR = 0x74482D
 private const val HEARTWOOD = 0x513529
+private const val HOAR = 0xD0DEEA
 private const val IRON = 0x464947
 private const val SLATE = 0x70695E
 private val south = -Vec3.FORWARD
@@ -51,25 +52,34 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
     private fun noise() = random.nextDouble() * 2 - 1
     // Model heights are relative to the visible grade. Use every corner's own Z,
     // including the downhill side of a wall. The rules retain their original terraces.
-    private fun vertex(p: Vec3, c: Int) =
-        mesh.vertex(p.x.toFloat(), (p.y + nightLevel(p.z)).toFloat(), p.z.toFloat(), c)
+    // Material selection lives in the existing normalized UV, shared by all
+    // vertices of each face. Keep every destructible piece in its original draw.
+    private fun vertex(p: Vec3, c: Int, finish: Float = 0f) =
+        mesh.vertex(p.x.toFloat(), (p.y + nightLevel(p.z)).toFloat(), p.z.toFloat(), c, finish)
 
-    private fun quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, colour: Int) {
+    private fun quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, colour: Int, finish: Float = 0f) {
         val n = ((b - a) cross (d - a)).unit()
-        val light = .74 + n.y * .14 + .44 * maxOf(0.0, -.81 * n.x + .51 * n.y - .27 * n.z)
+        val light = .74 + n.y * .14 + .44 * maxOf(0.0, -.88 * n.x + .43 * n.y - .20 * n.z)
         val tint = tone(colour, light)
-        val i = vertex(a, tint)
-        vertex(b, tint)
-        vertex(c, tint)
-        vertex(d, tint)
+        val i = vertex(a, tint, finish)
+        vertex(b, tint, finish)
+        vertex(c, tint, finish)
+        vertex(d, tint, finish)
         mesh.face(i, i + 1, i + 2)
         mesh.face(i, i + 2, i + 3)
     }
 
     private fun prism(o: Vec3, a: Vec3, b: Vec3, c: Vec3, tint: Int) {
+        val finish = when (tint) {
+            CEDAR, HEARTWOOD -> if (maxOf(abs(a.y), abs(b.y), abs(c.y)) >
+                maxOf(abs(a.x), abs(b.x), abs(c.x), abs(a.z), abs(b.z), abs(c.z))) .1f else .2f
+            HOAR -> .7f
+            IRON -> .8f
+            else -> 0f
+        }
         fun pair(u: Vec3, v: Vec3, w: Vec3) {
-            quad(o, o + v, o + v + u, o + u, tint)
-            quad(o + w, o + w + u, o + w + u + v, o + w + v, tint)
+            quad(o, o + v, o + v + u, o + u, tint, finish)
+            quad(o + w, o + w + u, o + w + u + v, o + w + v, tint, finish)
         }
         pair(a, b, c)
         pair(b, c, a)
@@ -246,16 +256,17 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
     }
 
     /** Interpolate baked light from the four corners without adding a material or a lamp draw. */
-    private fun wash(a: Vec3, b: Vec3, c: Vec3, d: Vec3, ca: Int, cb: Int, cc: Int, cd: Int) {
-        val i = vertex(a, ca)
-        vertex(b, cb)
-        vertex(c, cc)
-        vertex(d, cd)
+    private fun wash(a: Vec3, b: Vec3, c: Vec3, d: Vec3, ca: Int, cb: Int, cc: Int, cd: Int,
+                     finish: Float = 0f) {
+        val i = vertex(a, ca, finish)
+        vertex(b, cb, finish)
+        vertex(c, cc, finish)
+        vertex(d, cd, finish)
         mesh.face(i, i + 1, i + 2)
         mesh.face(i, i + 2, i + 3)
     }
 
-    private fun window(armoury: Boolean, at: (Double, Double, Double) -> Vec3) {
+    private fun window(armoury: Boolean, exterior: Boolean, at: (Double, Double, Double) -> Vec3) {
         // The boarding stays solid behind the glass. Three rings of faces make a projecting
         // casing and a 5 cm reveal. Light dies on the jamb behind the partly closed shutter.
         fun ring(r: Double, bottom: Double, top: Double, depth: Double) = arrayOf(
@@ -263,6 +274,11 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         )
         val root = ring(.58, 1.11, 2.32, .006)
         val lip = ring(.56, 1.12, 2.30, .116)
+        // The lower reveal tucks under the weathered projecting sill.
+        if (exterior) {
+            lip[0] = at(-.56, 1.12, .108)
+            lip[1] = at(.56, 1.12, .108)
+        }
         val rim = ring(.46, 1.22, 2.19, .108)
         val back = ring(.46, 1.22, 2.19, .054)
         val spill = if (armoury) 0xBE8046 else 0xDA8B42
@@ -289,6 +305,59 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         pane(.036, 1.73, .45, 2.18, .058, 0xFFCE77, glow, 0x81492A, 0xAB5E2C)
         pane(-.026, 1.22, .026, 2.19, .079, 0x40271E, 0x754124, 0x422A1D, 0x251B19)
         pane(-.46, 1.22, -.339, 2.19, .087, 0x3F291E, 0x784125, 0x562F1D, 0x292022)
+        // Cut the lit leaf into narrow lights, leaving the central rail in shadow.
+        pane(.233, 1.22, .262, 2.19, .072, 0x301F1B, 0x613620, 0x593424, 0x231917)
+        pane(-.34, 1.675, .46, 1.725, .084, 0x171313, 0x201918, 0x201716, 0x171211)
+        if (!exterior) return
+
+        // Pinjrakari diamonds span the upper lights of the house. At the signal
+        // post the same transom sits behind three deep steel straps.
+        pane(-.34, 1.894, .46, 1.934, .082, 0x271B19, 0x513324, 0x744E31, 0x35231D)
+        for (i in 0..2) {
+            val x = -.324 + i * .25
+            if (armoury) {
+                for (rising in listOf(true, false)) {
+                    val a = if (rising) 1.93 else 2.18
+                    val b = if (rising) 2.18 else 1.93
+                    val z = if (rising) .083 else .089
+                    wash(at(x, a, z), at(x + .036, a, z), at(x + .25, b, z), at(x + .214, b, z),
+                        0x382417, 0x6B4329, 0x4D321F, 0x30221C)
+                }
+            } else {
+                pane(x + .09, 1.924, x + .147, 2.18, .089, 0x151B1D, 0x454745, 0x505350, 0x1B201F)
+            }
+        }
+        // Water sheds outwards. A dark underside separates the edge from the wall.
+        wash(at(-.67, 1.212, .09), at(.67, 1.212, .09), at(.67, 1.139, .118), at(-.67, 1.139, .118),
+            0x704631, 0xB17542, 0xAE8C63, 0x99724A)
+        pane(-.67, 1.075, .67, 1.139, .118, 0x281D18, 0x39291F, 0x774C31, 0x805035)
+        wash(at(-.67, 1.075, .118), at(.67, 1.075, .118), at(.67, 1.075, .012), at(-.67, 1.075, .012),
+            0x36251E, 0x32231D, 0x170F0E, 0x170F0E)
+
+        // Two leaves fold back against the frame. The strap ends catch the western light.
+        for (side in listOf(-1.0, 1.0)) {
+            val end = side * .67
+            wash(at(end, 1.075, .012), at(end, 1.075, .118), at(end, 1.139, .118), at(end, 1.212, .09),
+                0x39281B, 0x614531, 0x9D724B, 0x854D2D)
+            val l = if (side < 0) -.921 else .58
+            val timber = if (armoury) 0x915F39 else 0x656354
+            val shadow = if (armoury) 0x3F241B else 0x272C2C
+            pane(l, 1.215, l + .341, 2.255, .075, shadow, shadow, shadow, shadow)
+            for (i in 0..1) {
+                val a = l + i * .162 + .013
+                pane(a, 1.23, a + .148, 2.24, .084, tone(timber, .72), timber,
+                    tone(timber, if (i == 0) 1.14 else .87), tone(timber, .74))
+            }
+            for (y in listOf(1.36, 2.04))
+                pane(l, y, l + .341, y + .074, .094, 0x131719, 0x1B1918, 0x595951, 0x433F37)
+            val edge = if (side < 0) l else l + .341
+            wash(at(edge, 1.215, .013), at(edge, 1.215, .075), at(edge, 2.255, .075), at(edge, 2.255, .013),
+                shadow, shadow, timber, shadow)
+            for (y in listOf(1.215, 2.255)) {
+                wash(at(l, y, .012), at(l + .341, y, .012), at(l + .341, y, .075), at(l, y, .075),
+                    shadow, shadow, timber, tone(timber, .72))
+            }
+        }
     }
 
     private fun wall(s: Shape.Box, h: Double, hut: Boolean) {
@@ -309,57 +378,114 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 box(p.x, v, p.z, if (east) w else depth, height, if (east) depth else w, tint)
             }
             block(lengthHere / 2, -.15, lengthHere, h + .15, thickness, if (hut) HEARTWOOD else 0x47403B)
-            val stone = if (!hut) h - .14 else if (armoury) .94 else .58
+            val stone = if (!hut) h - .14 else if (armoury) .94 else 1.025
+            val count = if (lengthHere < 5.0) 1 else 2
+            val span = lengthHere / count
+            // Pair each jamb with a load-bearing upright. Braces fill the gaps between
+            // window bays rather than crossing the backs of the windows.
+            val posts = mutableListOf(.073)
+            for (k in 0 until count) {
+                val x = (k + .5) * span
+                posts.add(x - .638)
+                posts.add(x + .638)
+            }
+            posts.add(lengthHere - .073)
             for (side in listOf(-1.0, 1.0)) {
                 fun at(u: Double, height: Double, out: Double) = origin + delta * (start + u) +
                     Vec3.UP * height + across * ((thickness / 2 + out) * side)
-                fun panel(u: Double, v: Double, w: Double, height: Double, depth: Double, tint: Int) {
+                fun panel(u: Double, v: Double, w: Double, height: Double, depth: Double, tint: Int, finish: Float) {
                     val a = at(u, v, depth)
                     val b = at(u + w, v, depth)
                     val rise = Vec3.UP * height
-                    if (east == (side > 0)) quad(a, b, b + rise, a + rise, tint)
-                    else quad(b, a, a + rise, b + rise, tint)
+                    if (east == (side > 0)) quad(a, b, b + rise, a + rise, tint, finish)
+                    else quad(b, a, a + rise, b + rise, tint, finish)
                 }
-                val rows = ceil(stone / .29).toInt()
-                val rise = stone / rows
-                for (row in 0 until rows) {
-                    var u = .006
-                    while (u < lengthHere - .025) {
-                        val w = minOf(lengthHere - u - .006, .62 + .24 * noise())
-                        panel(u, row * rise + .008, w, rise - .016, .012, tone(SLATE, 1.18 + .24 * noise()))
-                        u += w + .012
+                if (!hut) {
+                    // The stone scan carries the joints. Keep the sloping runs segmented
+                    // only where the underlying grade changes.
+                    panel(0.0, -.03, lengthHere, stone + .03, .012, tone(SLATE, 1.16), .3f)
+                    continue
+                }
+                val centre = if (armoury) 54.0 else 84.0
+                val facesNorthOrWest = if (east) s.y < 96.0 else s.x < centre
+                val exterior = (side < 0) == facesNorthOrWest
+                val course = stone / 4
+                val blocks = ceil(lengthHere / .77).toInt()
+                for (row in 0..3) {
+                    var u = .009
+                    for (j in 1..blocks) {
+                        val stagger = if (row % 2 == 0) -.21 else .21
+                        val next = if (j == blocks) lengthHere else (j + stagger + .14 * noise()) * lengthHere / blocks
+                        val stoneTint = if (armoury) 0x978D79 else 0x888781
+                        panel(u, row * course + .007, next - u - .009, course - .014, .017 + .006 * noise(),
+                            tone(stoneTint, .77 + .09 * row + .19 * noise()), .3f)
+                        u = next + .009
                     }
                 }
-                if (!hut) continue
                 if (armoury) {
-                    panel(.01, stone, lengthHere - .02, h - stone - .03, .01, 0xBDA888)
-                    val bays = ceil(lengthHere / 1.65).toInt()
-                    val step = lengthHere / bays
-                    for (i in 0 until bays) {
-                        val u = i * step
-                        // Bed the brace halfway into the plaster, clear of the window backing.
-                        val low = at(u + .09, 1.06, .004)
-                        val high = at(u + step - .09, 2.78, .004)
-                        if (i % 2 == 0) beam(low, high, .094, CEDAR)
-                        else beam(at(u + .09, 2.78, .004), at(u + step - .09, 1.06, .004), .094, CEDAR)
+                    panel(.01, stone, lengthHere - .02, h - stone - .03, .01, 0xDAC6A2, .4f)
+                    // Dhajji frame. A bevel, a dark arris and the cast shadow read as
+                    // separate planes at the entry. The buried rear faces cost no triangles.
+                    fun brace(a: Double, b: Double, low: Double, high: Double) {
+                        val width = .106
+                        val depth = if (a < b) .034 else .044
+                        val l = at(a, low, depth)
+                        val r = at(b, high, depth)
+                        val acrossBrace = delta * width
+                        wash(l, l + acrossBrace, r + acrossBrace, r,
+                            0x412518, 0x845031, 0x62412F, 0x382317)
+                        if (exterior) {
+                            val foot = at(a + width + .045, low, .012)
+                            val head = at(b + width + .045, high, .012)
+                            wash(l + acrossBrace, foot, head, r + acrossBrace,
+                                0x572F1A, 0x392518, 0x281E15, 0x6F4127)
+                        }
                     }
+                    for (j in 0 until posts.lastIndex step 2) {
+                        val lo = posts[j] + .045
+                        val hi = posts[j + 1] - .151
+                        val bays = ceil((hi - lo) / 1.31).toInt()
+                        val step = (hi - lo) / bays
+                        for (k in 0 until bays) {
+                            val a = lo + k * step
+                            val b = a + step
+                            if (k > 0) panel(a, 1.0, .106, 1.82, .036, CEDAR, .1f)
+                            brace(a, b, 1.0, 2.37)
+                            brace(b, a, 1.0, 2.37)
+                            brace(if (k % 2 == 0) a else b, (a + b) / 2, 2.405, 2.85)
+                        }
+                    }
+                    panel(0.0, 2.324, lengthHere, .107, .057, 0x714126, .2f)
                 } else {
-                    for (i in 0..11) panel(.006, stone + i * .2, lengthHere - .012, .189, .012, tone(0x936641, 1 + .16 * noise()))
+                    // Heavy horizontal timbers are keyed into the raised stone plinth.
+                    // Stagger the sawn ends and let the upper courses fall into eave shadow.
+                    val pitch = (h - stone) / 9
+                    for (i in 0..8) {
+                        val cut = (.46 + .17 * (i % 2) + .07 * noise()) * lengthHere
+                        val y = stone + i * pitch
+                        val colour = tone(0x9B7147, .93 + .18 * noise() - .18 * (i / 8.0))
+                        panel(.006, y, cut - .014, pitch - .012, .018, colour, .2f)
+                        panel(cut + .008, y, lengthHere - cut - .014, pitch - .012, .018,
+                            tone(colour, 1.15 + .18 * noise()), .2f)
+                    }
+                    if (exterior) {
+                        panel(0.0, 2.32, lengthHere, .22, .061, 0x594432, .2f)
+                        for (u in posts) {
+                            for (y in listOf(1.11, 2.57)) panel(u - .072, y, .144, .17, .067, IRON, 0f)
+                        }
+                    }
                 }
-                val count = if (lengthHere < 5.0) 1 else 2
                 for (k in 0 until count) {
                     val u = (k + .5) * lengthHere / count
                     val direction = if (k == 0) 1.0 else -1.0
-                    window(armoury) { offset, v, depth -> at(u + direction * offset, v, depth) }
+                    window(armoury, exterior) { offset, v, depth -> at(u + direction * offset, v, depth) }
                 }
             }
             if (hut) {
-                val posts = ceil(lengthHere / 1.65).toInt()
-                for (i in 0..posts) {
-                    val u = .073 + (lengthHere - .146) * i / posts
+                for (u in posts) {
                     block(u, stone - .04, .14, h - stone + .04, thickness + .09, HEARTWOOD)
                 }
-                for (v in listOf(stone - .07, h - .17)) block(lengthHere / 2, v, lengthHere, .14, thickness + .12, CEDAR)
+                for (v in listOf(stone - .07, h - .17)) block(lengthHere / 2, v, lengthHere, .14, thickness + .096, CEDAR)
             } else block(lengthHere / 2, stone, lengthHere, h - stone, thickness + .05, 0x958776)
             start = end
         }
@@ -393,8 +519,8 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 val jute = tone(if (noise() > .0) 0xBB935F else 0xAB8456, .98 + .10 * noise())
                 val skew = .017 * noise()
                 val seam = .46 + .09 * noise()
-                val breadth = s.h / 2 - .024 - .004 * course + .004 * noise()
-                val ribs = if (hi - lo < .60) 4 else 5
+                val breadth = s.h / 2 - .052 - .004 * course + .007 * noise()
+                val ribs = if (hi - lo < .60 || course < 2) 4 else 5
 
                 // Each transverse section pinches at a folded seam, then flares at the lip.
                 // Narrow the gathered ends and let the cloth sag between them.
@@ -413,11 +539,11 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                         else bed(course + 1, u) + .023
                     val fold = seam + .027 * noise() - .28 * t * (1 - t)
                     val depth = breadth * (if (end) .87 else 1 + .014 * noise())
-                    val z = s.y + s.h / 2 + skew * (2 * t - 1)
+                    val z = s.y + s.h / 2 - .019 + skew * (2 * t - 1)
                     val wear = (if (end) .61 else 1.0) * (.96 + .077 * noise())
                     fun cloth(across: Double, rise: Double, light: Double) {
                         val point = Vec3(s.x + u, base + rise * (top - base), z + across * depth)
-                        vertex(point, tone(jute, light * wear * (1 + .068 * noise())))
+                        vertex(point, tone(jute, light * wear * (1 + .068 * noise())), .5f)
                     }
                     val crown = if (course == courses - 1) 1.20 else .64
                     cloth(.84, .0, .30)
@@ -447,6 +573,21 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 }
                 left = right
             }
+        }
+        // A partly buried timber sill and five dark thrust posts brace the bags.
+        // Keep even the bindings inside the authored footprint and below the gun line.
+        val front = s.y + s.h
+        box(s.x + s.w * .5, -.045, front - .085, s.w - .044, .188, .137, CEDAR)
+        for (index in 0..4) {
+            val x = s.x + .21 + index * (s.w - .42) * .25 + .093 * noise()
+            val height = h - .085 + .055 * noise()
+            val width = .165 + .024 * noise()
+            box(x, -.042, front - .063, width, height + .042, .118, HEARTWOOD)
+            for (y in listOf(.217, height - .16)) {
+                box(x, y, front - .064, width + .018, .046, .128, IRON)
+            }
+            // Snow rests on the cut ends and varies with each post.
+            box(x, height - .01, front - .065, width + .014, .042 + .008 * noise(), .122, HOAR)
         }
     }
 
@@ -590,12 +731,33 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
 
     fun signalRoof() {
         val y = 3.0
-        // Walkable roof, with narrow standing seams and a fascia clear of the stair.
+        // Folded seams sit 18 mm above the deck. No raised rim or parapet across the aim line.
         box(84.0, y - .16, 96.0, 6.0, .16, 6.0, 0x586565)
-        for (i in 0..23) box(81.125 + .25 * i, y, 96.0, .021, .018, 6.02, 0x727A74)
-        for (z in listOf(92.91, 99.09)) box(84.0, y - .24, z, 6.38, .23, .19, 0x7C4630)
-        box(80.91, y - .24, 96.0, .19, .23, 6.0, CEDAR)
-        box(87.09, y - .24, 95.2, .19, .23, 4.4, CEDAR)
+        for (i in 0..14) {
+            val x = 81.2 + .4 * i
+            val a = Vec3(x, y + .018, 93.0)
+            val b = Vec3(x, y + .018, 99.0)
+            for (side in listOf(-1, 1)) {
+                val lip = Vec3(side * .018, -.018, 0.0)
+                quad(a, b, b + lip, a + lip, if (side == 1) IRON else 0x929993, .6f)
+            }
+        }
+        // Deep cast edge under a folded drip cap. Recess the lamp and leave the last
+        // stair tread and both handrails open along the entire east landing.
+        box(84.0, 2.57, 99.061, 6.26, .36, .137, 0x79796D)
+        box(84.9, 2.57, 92.939, 4.46, .36, .137, 0x79796D)
+        box(80.939, 2.57, 96.0, .137, .36, 6.0, 0x79796D)
+        box(87.061, 2.57, 95.18, .137, .36, 4.36, 0x79796D)
+        for (z in listOf(92.91, 99.09)) box(84.0, 2.93, z, 6.38, .07, .19, IRON)
+        box(80.91, 2.93, 96.0, .19, .07, 6.0, IRON)
+        box(87.09, 2.93, 95.18, .19, .07, 4.36, IRON)
+        for (x in listOf(81.04, 86.96)) for (z in listOf(93.04, 98.96)) {
+            box(x, 2.18, z, .345, .68, .345, 0x575851)
+            box(x, 2.49, z, .412, .19, .412, 0x45443A)
+        }
+        for (x in listOf(81.36, 83.67, 84.33, 86.64)) {
+            box(x, 2.54, 99.135, .118, .409, .046, 0x454B4C)
+        }
         box(81.95, y - .53, 93.15, 1.44, .39, .36, HEARTWOOD)
         lantern(81.95, 93.0)
 
@@ -622,37 +784,112 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         val y = 3.0
         box(54.3, y - .48, 92.15, 1.62, .47, .35, HEARTWOOD)
         lantern(54.3, 92.0)
-        // Shallow sheet-metal gable: folded sheets and raised ribs catch alternate bands of light.
-        val ridge = y + 1.33
-        val pitch = 4.42
+        // A steep corrugated roof with projecting verges. Both sheets share the same
+        // ridge. Bent folds meet on a common line partway down each slope.
+        val pitch = 4.62
+        val ridge = 6.0
+        fun height(run: Double) = ridge - .68 * run
         for (side in listOf(-1, 1)) {
             val far = 96.0 + side * pitch
-            fun line(x: Double, lift: Double) = Vec3(x, y - .11 + lift, far)
-            for (i in 0 until 100) {
-                val x = 49.10 + .098 * i
-                val left = if (i % 2 == 0) .0 else .034
-                val right = .034 - left
-                val a = line(x, left)
-                val b = line(x + .098, right)
-                val c = Vec3(b.x, ridge + right, 96.0)
-                val d = Vec3(a.x, ridge + left, 96.0)
-                val sheet = tone(if (i / 12 == 5) 0x776C59 else 0x677775, 1 + noise() * .05)
-                if (side > 0) quad(a, b, c, d, sheet) else quad(b, a, d, c, sheet)
+            val folds = Array(65) { i ->
+                val x = 48.85 + 10.30 * i / 64
+                val lift = if (i % 2 == 0) 0.0 else .055
+                val kink = 2.6 + .20 * sin(i * .22) + .08 * noise()
+                arrayOf(
+                    Vec3(x, ridge + lift, 96.0),
+                    Vec3(x + .016 * noise(), height(kink) + lift + .027 * noise(), 96.0 + side * kink),
+                    Vec3(x, height(pitch) + lift + .011 * noise(), far),
+                )
             }
-            box(54.0, y - .28, far, 9.88, .21, .16, HEARTWOOD)
-            box(54.0, y - .04, 96.0 + side * 3.85, 9.20, .19, .31, CEDAR)
+            for (i in 0..63) for (row in 0..1) {
+                val a = folds[i][row + 1]
+                val b = folds[i + 1][row + 1]
+                val c = folds[i + 1][row]
+                val d = folds[i][row]
+                val zinc = when (i / 8) { 1, 5 -> 0x6B7472; 6 -> 0x79635A; else -> 0x58696F }
+                val sheet = tone(zinc, 1 + .075 * noise() - row * .04)
+                if (side > 0) quad(a, b, c, d, sheet, .6f) else quad(b, a, d, c, sheet, .6f)
+            }
+            // Corbels between the window heads leave the lintel light unoccluded.
+            box(54.0, 2.70, far, 10.38, .217, .144, HEARTWOOD)
+            box(54.0, 2.94, 96.0 + side * 3.85, 9.20, .44, .31, CEDAR)
+            for (x in listOf(49.55, 51.0, 52.88, 55.63, 57.0, 58.45)) {
+                beam(Vec3(x, 2.42, 96.0 + side * 3.98), Vec3(x, 2.80, far), .153, 0x855230)
+            }
+
+            // A lip of wind-packed snow tapers to below the folds at every boundary.
+            // Vary the downhill reach to leave tongues of exposed metal between the drifts.
+            fun drift(x0: Double, width: Double, run: Double, depth: Double, spans: Int) {
+                val first = mesh.size
+                for (i in 0..spans) {
+                    val t = i.toDouble() / spans
+                    val belly = sin(t * PI)
+                    val start = run + .17 * sin(t * 8.0) + .13 * noise()
+                    val reach = depth * (.26 + .69 * belly + .17 * noise())
+                    for (j in 0..4) {
+                        val u = j * .25
+                        val d = (start + reach * u).coerceIn(.10, 4.57)
+                        val x = x0 + t * width + .25 * belly * (u - .5)
+                        val edge = j == 0 || j == 4 || i == 0 || i == spans
+                        val lift = if (edge) -.067 else .092 + .091 * belly * sin(PI * u) + .019 * noise()
+                        val colour = if (edge) 0x7E91A3 else if (j == 1) 0xF5F4E7 else 0xCAD9E2
+                        vertex(Vec3(x, height(d) + lift, 96.0 + side * d), tone(colour, 1 + .046 * noise()), .7f)
+                    }
+                    if (i == 0) continue
+                    for (j in 0..3) {
+                        val a = first + 5 * (i - 1) + j
+                        mesh.face(a, a + 1, a + 5)
+                        mesh.face(a + 1, a + 6, a + 5)
+                    }
+                }
+            }
+            if (side > 0) {
+                drift(49.02, 6.6, .35, 2.9, 15)
+                drift(54.16, 4.83, 2.62, 1.74, 11)
+            } else {
+                drift(51.71, 7.07, .31, 3.37, 13)
+                drift(49.16, 2.70, 3.21, 1.13, 7)
+            }
         }
-        for (x in listOf(49.5, 58.5)) {
-            val tip = Vec3(x, ridge, 96.0)
-            val a = vertex(Vec3(x, y - .01, 92.0), 0x654331)
-            vertex(tip, 0x92694B)
-            vertex(Vec3(x, y - .01, 100.0), 0x594130)
-            if (x < 54) mesh.face(a, a + 2, a + 1) else mesh.face(a, a + 1, a + 2)
-            for (z in listOf(91.58, 100.42)) beam(Vec3(x, y - .11, z), tip, .155, CEDAR)
-            box(x, y, 96.0, .14, 1.32, .14, HEARTWOOD)
+
+        for (side in listOf(-1, 1)) {
+            val x = 54.0 + 4.5 * side
+            fun end(z: Double, h: Double, out: Double) = Vec3(x + side * out, h, 96.0 + z)
+            // Weathered gable boards behind a king-post truss and lozenge-cut cedar trim.
+            for (i in 0..15) {
+                val z = i * .5 - 4.0
+                val wood = tone(0x996541, .96 + noise() * .17)
+                wash(end(z, 2.99, .0), end(z + .5, 2.99, .0),
+                    end(z + .5, height(abs(z + .5)), .0), end(z, height(abs(z)), .0),
+                    tone(wood, .69), wood, tone(wood, .58), tone(wood, .43), .1f)
+            }
+            beam(end(-4.0, 3.16, .085), end(4.0, 3.16, .085), .18, HEARTWOOD)
+            beam(end(.0, 3.08, .09), end(.0, 5.92, .09), .205, 0x6B452D)
+            for (sign in listOf(-1, 1)) {
+                beam(end(.0, 3.23, .074), end(sign * 2.08, 4.51, .074), .146, HEARTWOOD)
+                beam(end(.0, 5.91, .095), end(sign * pitch, 2.76, .095), .193, CEDAR)
+                beam(end(.0, 5.94, .647), end(sign * pitch, 2.792, .647), .144, HEARTWOOD)
+                beam(end(sign * 1.58, 3.22, .071), end(sign * 1.58, 4.79, .071), .115, CEDAR)
+            }
+            fun carving(w: Double, h: Double, out: Double, colour: Int) {
+                wash(end(-w, 4.48, out), end(.0, 4.48 - h, out), end(w, 4.48, out),
+                    end(.0, 4.48 + h, out), tone(colour, .72), colour, tone(colour, .82), tone(colour, 1.18))
+            }
+            carving(.337, .66, .199, 0xB17E49)
+            carving(.225, .47, .21, HEARTWOOD)
+            carving(.114, .25, .22, 0xA76B3A)
         }
-        box(54.0, ridge, 96.0, 9.97, .093, .22, 0x45524E)
-        box(57.23, y + .21, 97.55, .39, 1.35, .45, 0x746256)
-        box(57.23, y + 1.56, 97.55, .51, .10, .57, IRON)
+        box(54.0, 5.74, 96.0, 10.49, .19, .24, HEARTWOOD)
+        box(54.0, ridge, 96.0, 10.44, .107, .24, IRON)
+
+        // The flue penetrates the roof and rises above the ridge. Leave an open throat
+        // under its rain cap, with a pair of iron supports set back from the drip edge.
+        val cx = 57.15
+        val cz = 97.55
+        box(cx, 4.63, cz, .448, 1.58, .501, 0x815D47)
+        box(cx, 5.98, cz, .513, .083, .565, 0x56473F)
+        box(cx, 6.16, cz, .58, .101, .62, 0x92765B)
+        for (dx in listOf(-.19, .19)) box(cx + dx, 6.242, cz, .059, .212, .39, IRON)
+        box(cx, 6.446, cz, .712, .068, .734, IRON)
     }
 }

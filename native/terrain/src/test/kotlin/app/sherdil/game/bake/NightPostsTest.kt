@@ -164,6 +164,7 @@ class NightPostsTest {
             val y = FloatArray(n)
             val z = FloatArray(n)
             val rgb = IntArray(n)
+            val finishes = mutableSetOf<Int>()
             val layer = when (world.cover.find { it.id == id }?.kind) {
                 CoverKind.ROCK, CoverKind.BOULDER -> 216
                 CoverKind.BERM -> 219
@@ -175,10 +176,19 @@ class NightPostsTest {
                 z[i] = data.float
                 rgb[i] = data.int
                 assertEquals("Material for cover $id", layer, rgb[i] ushr 24)
-                assertEquals(0, data.int)
+                val u = data.short.toInt() and 65535
+                assertEquals(0, data.short.toInt())
+                val finish = (u + 3277) / 6554
+                assertTrue("Unknown finish $u", finish in 0..8 && kotlin.math.abs(u - finish * 6553.5) <= 1)
+                if (layer != 205) assertEquals(0, u)
+                finishes.add(finish)
             }
             if (id > 0) {
                 val cover = world.cover.single { it.id == id }
+                if (cover.kind == CoverKind.SANDBAG_WALL) {
+                    assertTrue("Jute, retaining posts and caps on $id", finishes.containsAll(setOf(1,5,7)))
+                }
+                if (cover.kind == CoverKind.STONE_WALL_HIGH) assertTrue(3 in finishes)
                 val box = when (val s = cover.shape) {
                     is Shape.Box -> s
                     is Shape.Circle -> Shape.Box(s.x - s.r, s.y - s.r, 2 * s.r, 2 * s.r)
