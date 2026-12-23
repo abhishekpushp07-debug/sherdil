@@ -3,6 +3,7 @@ package app.sherdil.game.campaign
 import app.sherdil.game.night.CombatCue
 import app.sherdil.game.night.CombatCues
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sin
 
@@ -16,12 +17,14 @@ internal class ChapterSound(private val operation: Int) {
     }
     private val clips = ChapterClips.cues
     private val playheads = IntArray(clips.size) { -1 }
+    private val directLeft = FloatArray(clips.size) { clips[it].left }
+    private val directRight = FloatArray(clips.size) { clips[it].right }
     private var pendingCues = 0
+    private var pendingSniperPan = 0f
     private var desiredRisk = 0f
     private var wantsBed = true
     private var previousStep = -1
-    private var previousHp = 100
-    private var previousCue = ""
+    private var previousReport: Baaz.Report? = null
     private var previousRounds = 0
     private var warned = false
 
@@ -49,7 +52,6 @@ internal class ChapterSound(private val operation: Int) {
     @Synchronized
     fun observe(chapter: Chapter) {
         val phase = chapter.step
-        val line = chapter.cue
         val live = chapter.result == Result.LIVE
         val risk = if (live) chapter.risk.coerceIn(0f, 1f) else 0f
         if (chapter.roundsFired > previousRounds) enqueue(if (operation == 3) BELT else RIFLE)
@@ -59,9 +61,15 @@ internal class ChapterSound(private val operation: Int) {
             if (operation == 2 && phase == 3) enqueue(BELL)
             if (operation == 3 && phase == 1) enqueue(CLIFF)
         }
-        if (operation == 4) {
-            val report = line.startsWith("Baaz fired.") || line.startsWith("The shot passed.")
-            if ((report && line != previousCue) || chapter.hp < previousHp) enqueue(SNIPER)
+        if (operation == 4 && chapter is Baaz) {
+            val report = chapter.lastReport
+            if (report != null && report !== previousReport) {
+                val east = report.sourceEast - report.listenerEast
+                val width = 8.0 + .055 * abs(report.sourceNorth - report.listenerNorth)
+                pendingSniperPan = (east / width).coerceIn(-.44, .44).toFloat()
+                previousReport = report
+                enqueue(SNIPER)
+            }
         }
         if (risk >= .48f && !warned) {
             enqueue(CRISIS)
@@ -70,8 +78,6 @@ internal class ChapterSound(private val operation: Int) {
             warned = false
         }
         previousStep = phase
-        previousCue = line
-        previousHp = chapter.hp
         desiredRisk = risk
         wantsBed = live
     }
@@ -85,7 +91,12 @@ internal class ChapterSound(private val operation: Int) {
             risk = desiredRisk
             bed = if (wantsBed) 1f else 0f
             for (index in playheads.indices) {
-                if (pendingCues and (1 shl index) != 0) playheads[index] = 0
+                if (pendingCues and (1 shl index) == 0) continue
+                playheads[index] = 0
+                if (index == SNIPER) {
+                    directLeft[index] = clips[index].left * (1f - pendingSniperPan)
+                    directRight[index] = clips[index].right * (1f + pendingSniperPan)
+                }
             }
             pendingCues = 0
         }
@@ -116,8 +127,8 @@ internal class ChapterSound(private val operation: Int) {
                 val samples = clip.samples
                 if (position < samples.size) {
                     val front = samples[position]
-                    left += front * clip.left
-                    right += front * clip.right
+                    left += front * directLeft[index]
+                    right += front * directRight[index]
                 }
                 val tail = position - clip.delay
                 if (tail in samples.indices) {
@@ -177,7 +188,7 @@ private object ChapterClips {
     val cues = arrayOf(
         ChapterClip(bell(), .78f, .55f, 2219, .16f),
         ChapterClip(cliff(), .62f, .80f, 1240, .19f),
-        ChapterClip(CombatCues.synthesize(CombatCue.SNIPER), .33f, .43f, 2560, .13f),
+        ChapterClip(CombatCues.synthesize(CombatCue.SNIPER), .38f, .38f, 2560, .13f),
         ChapterClip(crisis(), .48f, .54f, 372, .10f),
         ChapterClip(CombatCues.synthesize(CombatCue.LMG), .37f, .36f, 1883, .12f),
         ChapterClip(CombatCues.synthesize(CombatCue.DMR), .42f, .38f, 2320, .14f),

@@ -26,6 +26,8 @@ class ChapterSoundTest {
 
     private fun ChapterSound.samples(frames: Int) = ShortArray(2 * frames).also(::render)
     private fun ShortArray.rms() = sqrt(map { it.toDouble() * it }.average())
+    private fun ShortArray.rms(channel: Int) = sqrt((channel until size step 2)
+        .sumOf { this[it].toDouble() * this[it] } / (size / 2))
 
     @Test fun bedsAreStereoDistinctAndContinuousAcrossWrites() {
         val village = ChapterSound(2).samples(7200)
@@ -46,7 +48,6 @@ class ChapterSoundTest {
         for ((operation, step, cue) in listOf(
             Triple(2, 3, "The school bell rings. The fog lifts."),
             Triple(3, 1, "Rockslide ahead. Ambush above the road."),
-            Triple(4, 1, "The shot passed. Move now."),
         )) {
             val sound = ChapterSound(operation)
             val bed = ChapterSound(operation)
@@ -64,6 +65,45 @@ class ChapterSoundTest {
             sound.observe(scene)
             assertArrayEquals(bed.samples(240), sound.samples(240))
         }
+    }
+
+    @Test fun theRidgeReportFollowsTheNestSideAndOnlyPlaysOncePerShot() {
+        for (playerMovesEast in listOf(false, true)) {
+            val game = Baaz()
+            repeat(82) { game.tick(Orders(east = if (playerMovesEast) 1.0 else -1.0)) }
+            assertEquals(100, game.hp)
+            game.tick(Orders(low = true))
+            assertEquals(71, game.hp)
+            assertEquals(29, requireNotNull(game.lastReport).damage)
+
+            val sound = ChapterSound(4)
+            val bed = ChapterSound(4)
+            repeat(20) { sound.observe(game) }
+            // Measure the direct attack before the fixed reflection arrives.
+            val received = sound.samples(2200)
+            val ambient = bed.samples(2200)
+            val direct = ShortArray(received.size) { (received[it] - ambient[it]).toShort() }
+            val nearer = if (playerMovesEast) 0 else 1
+            assertTrue(direct.rms(nearer) > direct.rms(1 - nearer) * 1.15)
+            assertTrue(received.rms() > ambient.rms() * 1.4)
+            assertTrue(received.maxOf { abs(it.toInt()) } < 28_000)
+
+            sound.samples(3 * ChapterSound.RATE)
+            bed.samples(3 * ChapterSound.RATE)
+            sound.observe(game)
+            assertArrayEquals(bed.samples(240), sound.samples(240))
+        }
+    }
+
+    @Test fun ridgeCaptionAndUnrelatedHealthDropDoNotCreateAReport() {
+        val sound = ChapterSound(4)
+        val bed = ChapterSound(4)
+        val scene = Scene()
+        sound.observe(scene)
+        scene.cue = "The shot passed. Move now."
+        scene.hp = 71
+        sound.observe(scene)
+        assertArrayEquals(bed.samples(7200), sound.samples(7200))
     }
 
     @Test fun riskWarningHasHeadroomAndACompletedRouteFadesQuietly() {

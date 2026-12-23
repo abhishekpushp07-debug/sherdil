@@ -5,6 +5,15 @@ import kotlin.math.hypot
 
 /** A compact, standalone route through Baaz Ki Nazar for the campaign bridge. */
 internal class Baaz : Chapter {
+    data class Report(
+        val serial: Int,
+        val sourceEast: Double,
+        val sourceNorth: Double,
+        val listenerEast: Double,
+        val listenerNorth: Double,
+        val damage: Int,
+    )
+
     private data class Point(val x: Double, val y: Double) {
         fun distance(x: Double, y: Double) = hypot(this.x - x, this.y - y)
         fun draw(out: SceneSink, feature: Feature, scale: Double = 1.0) = out.put(feature, x, y, scale)
@@ -40,12 +49,17 @@ internal class Baaz : Chapter {
     private var decoyNest: Int? = null
     private var decoyTicks = 0
     private var nestShots = 0
-    private var bossHp = 260
+    var bossHp = 260
+        private set
     private var shotIn = 83
     private var boltTicks = 0
     private var cooldown = 0
     private var ammo = 12
     override val roundsFired get() = 12 - ammo
+    val aimEast get() = nests[activeNest].x
+    val aimNorth get() = nests[activeNest].y
+    var lastReport: Report? = null
+        private set
     private var smokes = 2
     private var smokeAt: Point? = null
     private var smokeTicks = 0
@@ -174,11 +188,20 @@ internal class Baaz : Chapter {
         shotIn = if (wounded) 63 else if (step == 3) 86 else 103
         boltTicks = if (wounded) 27 else 35
         nestShots++
+        val before = hp
         if (!sheltered) {
             hp = (hp - if (wounded) 32 else 29).coerceAtLeast(0)
             hitByBaaz = true
             if (hp == 0) result = Result.LOST
         }
+        lastReport = Report(
+            serial = (lastReport?.serial ?: 0) + 1,
+            sourceEast = aimEast,
+            sourceNorth = aimNorth,
+            listenerEast = x,
+            listenerNorth = y,
+            damage = before - hp,
+        )
         say(if (step == 3) "Baaz fired. Bolt open." else "The shot passed. Move now.")
     }
 

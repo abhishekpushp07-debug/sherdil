@@ -81,15 +81,35 @@ class BaazTest {
         assertTrue(game.status.contains("Baaz 260"))
         val firstPost = game.goalX
         game.waitForShot(bolt)
+        val firstReport = requireNotNull(game.lastReport)
+        assertEquals(game.aimEast, firstReport.sourceEast, .0)
+        assertEquals(game.aimNorth, firstReport.sourceNorth, .0)
+        assertEquals(game.x, firstReport.listenerEast, .0)
+        assertEquals(game.y, firstReport.listenerNorth, .0)
+        assertEquals(0, firstReport.damage)
         game.tick(Orders(act = true))
+        assertEquals(192, game.bossHp)
+        assertSame(firstReport, game.lastReport)
+        assertTrue(game.cue.startsWith("Hit."))
+        val replyAndReport = ChapterSound(4).apply { observe(game) }
+        val replyOnly = ChapterSound(4).apply { observe(object : Chapter by game {}) }
+        val mixed = ShortArray(4400).also(replyAndReport::render)
+        val withoutReport = ShortArray(4400).also(replyOnly::render)
+        assertTrue("An immediate counter-shot swallowed Baaz's report", mixed.indices.any {
+            kotlin.math.abs(mixed[it] - withoutReport[it]) > 800
+        })
         repeat(35) { game.tick(Orders(low = true)) }
         assertEquals("Baaz moved after only one shot", firstPost, game.goalX, .0)
 
         game.waitForShot(bolt)
+        val secondReport = requireNotNull(game.lastReport)
+        assertEquals(firstReport.serial + 1, secondReport.serial)
         game.tick(Orders(act = true))
         assertEquals("The second shot still leaves a bolt window", firstPost, game.goalX, .0)
         repeat(35) { game.tick(Orders(low = true)) }
         assertNotEquals(firstPost, game.goalX, .01)
+        assertNotEquals(secondReport.sourceEast, game.aimEast, .01)
+        assertSame(secondReport, game.lastReport)
         val glints = mutableListOf<Double>()
         game.scene { kind, _, _, scale -> if (kind == Feature.GLINT) glints += scale }
         assertTrue("Baaz left no false glint", .65 in glints)
