@@ -97,6 +97,10 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     mind.taken = true
     foe.velocity = Vec2(0.0, 0.0)
     val fighter = fighting[foe]
+    if (fighter.busy) {
+        pause(world, fighting, foe)
+        return
+    }
     val old = fighter.plan
     val again = old == null || old.step !in UP && (old.spot != fighter.spot || old.waits && fighting.canChoose)
     val plan = if (again) begin(world, fighting, foe, threat) else checkNotNull(old)
@@ -117,6 +121,17 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
 }
 
 private val UP = setOf(Step.LOOK, Step.TELL, Step.FIRE)
+
+/** He stands with his hands full. Whatever he had begun above his cover is over, and a run waits. */
+private fun pause(world: World, fighting: Fighting, foe: Foe) {
+    val fighter = fighting[foe]
+    fighter.busy = false
+    fighter.plan = fighter.plan?.let { if (it.step in UP) it.copy(step = Step.DOWN, ticks = seconds(LEAST_DOWN), fired = 0, blind = false) else it }
+    trigger(fighting.gunOf(world, foe), held = false)
+    foe.stance = Stance.STAND
+    foe.posture = Posture.OPEN
+    foe.aiming = false
+}
 
 /** He goes where he was sent, or else to the best cover he finds himself. */
 private fun begin(world: World, fighting: Fighting, foe: Foe, threat: Vec2): Plan {
