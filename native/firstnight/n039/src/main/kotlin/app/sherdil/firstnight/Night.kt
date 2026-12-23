@@ -9,7 +9,6 @@ import app.sherdil.rules.Part
 import app.sherdil.rules.Player
 import app.sherdil.rules.REACH
 import app.sherdil.rules.Rules
-import app.sherdil.rules.Shape
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.Stick
@@ -64,8 +63,8 @@ class Night(val mission: Mission) : Part {
     val collect = mission.steps[3] as Step.Collect
     val mark = mission.steps[4] as Step.Mark
 
-    /** Where the hidden crate stands, when the map has one. */
-    internal val cache = mission.scenario.cover.find { it.id == mission.cache }?.shape as Shape.Box?
+    /** The hidden thing, when the map has one. */
+    internal val cache = mission.scenario.items.find { it.id == mission.cache }
 
     /** The tick he reached the armoury, and the tick the attack began. */
     var arrived: Long? = null
@@ -209,7 +208,9 @@ private fun playMission(world: World) {
 private fun Night.noteGoals(world: World) {
     val soldier = world.soldier
     lowestHealth = minOf(lowestHealth, soldier.hp)
-    if (cache != null && metresFrom(cache, soldier.pos) <= REACH) cacheFound = true
+    val pressed = world.controls.take.takeIf { world.lastControls.take == null }
+    // A full bag leaves it where it is, but he has found it.
+    if (cache != null && pressed == cache.id && distance(cache.pos, soldier.pos) <= REACH) cacheFound = true
     if (soldier.shelter != null) coverKills += world.events.count { it is Event.Kill && it.who == soldier.id && it.cause == Cause.BULLET }
 }
 

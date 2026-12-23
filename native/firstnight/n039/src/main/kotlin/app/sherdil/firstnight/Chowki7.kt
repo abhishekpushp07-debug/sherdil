@@ -90,6 +90,9 @@ private val COVER = WALLS + listOf(
 
 private fun loot(id: Long, itemId: String, x: Double, y: Double, count: Int = 1) = ScenarioItem(id, itemId, Vec2(x, y), count)
 
+/** It lies in the hidden crate under the water tank. */
+private const val SUPPRESSOR = 310L
+
 /** A quick run to the armoury finds what the night needs. The rest costs time, and more of it farther out. */
 private val LOOT = listOf(
     loot(300, "pack1", 74.0, 113.8),
@@ -104,7 +107,7 @@ private val LOOT = listOf(
     loot(308, "ammo_5.56_ball", 52.2, 98.8, 24),
     loot(309, "ammo_9mm_ball", 56.8, 97.0, 30),
     // Hidden under the water tank.
-    loot(310, "att_suppressor", 112.5, 119.4),
+    loot(SUPPRESSOR, "att_suppressor", 112.5, 119.4),
     loot(311, "ammo_9mm_subsonic", 108.0, 119.4, 25),
     // The trench and the signal room.
     loot(312, "chai", 84.0, 113.8),
@@ -196,5 +199,5 @@ fun chowki7() = Mission(
         Step.Collect("chowki7_collect", ChowkiId.RADIO, ChowkiId.SCOUT),
         Step.Mark("chowki7_mark", ChowkiId.FIRE, Vec2(84.0, 95.0)),
     ),
-    cache = ChowkiId.CACHE,
+    cache = SUPPRESSOR,
 )

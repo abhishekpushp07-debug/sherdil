@@ -54,14 +54,15 @@ izzat = night.settleDeeds(izzat)
 
 - `button` is what `Uthao` sends as `Input.take` for as long as the finger stays down. Null hides it. The nearer thing wins, equal distances go to the lower id, and a running hold keeps its id. A spot is offered only while he carries a device.
 - `target` is the marker, the nearest open spot, the radio, the foot of the stair and then the fire. It is null in the defence once both spots are filled.
-- `goals` has the lowest health of the night, whether he has been within 2 m of the hidden crate, and his kills with a bullet while the rules hold him in cover. A retry takes all three back with the world.
+- `goals` has the lowest health of the night, whether he has pressed the button on the thing in the hidden crate, even with a full bag, and his kills with a bullet while the rules hold him in cover. A retry takes all three back with the world.
 
 ## A loss
 
-On the tick the night is lost, call `world.lossReport(cameraHeading)` once and keep it. Its `word` is the line that says why. The mission's rules include the loss record of N044, so an attempt and a replay both have it. `Attempt(..., hut = name)` puts the hut's name in the player's language on that screen, and the name is not part of the fingerprint.
+On the tick the night is lost, call `world.lossReport(cameraHeading)` once and keep it. Its `word` is the line that says what went wrong. The loss screen shows that line first and N044's advice under it. The mission's rules include the loss record of N044, so an attempt and a replay both have it. `Attempt(..., hut = name)` puts the hut's name in the player's language on that screen, and the name is not part of the fingerprint.
 
 ## Counting
 
+- A device never hurts a surrendered man, so it never costs izzat.
 - `night.result()` is null until the night is won or lost. Its counts cover the whole sitting, with the parts he played again. Its goals are those of the last try.
 - Call `izzat = night.settleDeeds(izzat)` after the end and store the answer. Each man counts once for harm and once for tying, however often he retries or the host calls it. What was settled is not saved yet, so call it once more only on the same `Attempt`.
 - A kill is silent when it was made with a blade or no living enemy stood within the noise.
