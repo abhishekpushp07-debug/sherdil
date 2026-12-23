@@ -314,6 +314,42 @@ class GunTest {
         }
     }
 
+    @Test
+    fun `Combat · his reaction starts again after two seconds up without sight`() {
+        // In the open he is always up. The brick wall in the corner hides the soldier.
+        for (kind in listOf(FoeKind.BANDOOKCHI, FoeKind.NISHANCHI)) for (away in listOf(20, 57, 63, 120)) {
+            val world = duel(cover = null, kind = kind, metres = 20.0)
+            val foe = world.foes[0]
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(44.0, 9.0, 12.0, 1.0))
+            world.playUntil { world.events.any { it is Event.Shot } }
+            world.play(100)
+            world.playUntil { fighterOf(world, foe).plan?.step == Step.DOWN && Senses.of(world)[foe].seesNow }
+            world.soldier.pos = Vec2(50.0, 5.0)
+            world.playUntil { !Senses.of(world)[foe].seesNow }
+            world.play(away - 1)
+            world.soldier.pos = soldier
+            world.playUntil { Senses.of(world)[foe].seesNow }
+            val back = world.tick
+            world.playUntil { world.events.any { it is Event.Shot } && world.events.none { it is BlindShot } }
+            val waited = (world.tick - back).toInt()
+            val reaction = kind.react * 30
+            if (away > 60) assertTrue(waited >= reaction - 1, "$kind away $away ticks: $waited ticks of $reaction")
+            else assertTrue(fighterOf(world, foe).plan!!.ready < back, "$kind away $away ticks: he waits again")
+        }
+    }
+
+    @Test
+    fun `Combat · a long reload is no reason to wait again`() {
+        val world = duel(kind = FoeKind.MACHINEGUN)
+        val foe = world.foes[0]
+        val gun = world.gun(foe)
+        world.playUntil { gun.rounds == 0 }
+        val ready = fighterOf(world, foe).plan?.ready
+        world.playUntil { gun.rounds > 0 }
+        world.playUntil { world.events.any { it is Event.Shot } }
+        assertEquals(ready, fighterOf(world, foe).plan?.ready)
+    }
+
     private companion object {
         val DAMAGE = mapOf(Difficulty.RANGROOT to 0.35, Difficulty.JAWAN to 0.5, Difficulty.COMMANDO to 0.7, Difficulty.SHERDIL to 0.9)
         const val HEAD = 2.2

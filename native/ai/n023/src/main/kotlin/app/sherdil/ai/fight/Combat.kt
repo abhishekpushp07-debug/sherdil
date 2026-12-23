@@ -43,6 +43,9 @@ private const val LOOK_TICKS = TICKS_PER_SECOND / 2
 /** So often he fires blind of his own accord after he has lost sight of the soldier. */
 private const val BLIND_BURSTS = 2
 
+/** Up for so long without seeing the soldier, he needs his reaction time again. */
+private const val FORGOTTEN_TICKS = 2 * TICKS_PER_SECOND
+
 /** Nobody fires farther than this beside the way he looks. Five degrees. */
 private const val AIMED_ANGLE = PI / 36
 
@@ -68,6 +71,8 @@ internal data class Plan(
     val blind: Boolean = false,
     /** Blind bursts since he last saw the soldier. */
     val sprayed: Int = 0,
+    /** Ticks he was up and did not see the soldier. Time down does not count. */
+    val unseen: Int = 0,
     /** Before this tick he does not fire at all. */
     val ready: Long,
 ) {
@@ -79,6 +84,7 @@ internal data class Plan(
         add(fired)
         add(blind)
         add(sprayed)
+        add(unseen)
         add(ready)
     }
 }
@@ -107,9 +113,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     val old = fighter.plan
     val again = old == null || old.step !in UP && (old.spot != fighter.spot || old.waits && fighting.canChoose)
     val gun = fighting.gunOf(world, foe)
-    val plan = (if (again) begin(world, fighting, foe, threat) else checkNotNull(old))
-        // Once he sees the soldier, whatever he meant to fire blind is an ordinary burst.
-        .let { if (it.blind && shotChance(world, foe, gun) > 0.0) it.copy(blind = false, sprayed = 0) else it }
+    val plan = (if (again) begin(world, fighting, foe, threat) else checkNotNull(old)).look(world, foe, gun)
     if (plan.step != Step.FIRE) trigger(gun, held = false)
     if (plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
     fighter.plan = when (plan.step) {
@@ -128,6 +132,18 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     // He can be hit beside his cover until he is behind it again.
     foe.posture = if (now?.spot != null && now.step != Step.RUN && !hidden) Posture.PEEK else Posture.OPEN
 }
+
+/** What his eyes change in his plan before he does anything. */
+private fun Plan.look(world: World, foe: Foe, gun: Gun): Plan {
+    if (!Senses.of(world)[foe].seesNow) return if (foe.stance == Stance.STAND) copy(unseen = unseen + 1) else this
+    // Once he sees the soldier, whatever he meant to fire blind is an ordinary burst.
+    val aimed = if (blind && shotChance(world, foe, gun) > 0.0) copy(blind = false, sprayed = 0) else this
+    if (unseen < FORGOTTEN_TICKS) return aimed.copy(unseen = 0)
+    // After so long it is as if he noticed him for the first time, and an old warning is worth nothing.
+    return aimed.copy(step = if (step in UP) Step.LOOK else step, blind = false, unseen = 0, ready = world.tick + reaction(world, foe))
+}
+
+private fun reaction(world: World, foe: Foe) = seconds(tuned(foe.kind, world.options.difficulty).react)
 
 private val UP = setOf(Step.LOOK, Step.TELL, Step.FIRE)
 
@@ -150,8 +166,11 @@ private fun begin(world: World, fighting: Fighting, foe: Foe, threat: Vec2): Pla
     val spot = ordered ?: if (waits) null else fighting.choose(world, foe, threat)
     fighter.spot = spot
     foe.aiming = false
-    val ready = fighter.plan?.ready ?: (world.tick + seconds(tuned(foe.kind, world.options.difficulty).react))
-    return Plan(if (spot != null) Step.RUN else Step.DOWN, spot, waits = waits, ready = ready)
+    val ready = fighter.plan?.ready ?: (world.tick + reaction(world, foe))
+    return Plan(
+        if (spot != null) Step.RUN else Step.DOWN, spot, waits = waits, ready = ready,
+        sprayed = fighter.plan?.sprayed ?: 0, unseen = fighter.plan?.unseen ?: 0,
+    )
 }
 
 private fun run(world: World, foe: Foe, fighter: Fighter, plan: Plan): Plan {
@@ -197,7 +216,7 @@ private fun look(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
     val spot = plan.spot
     if (spot != null && !step(world, foe, spot.peek)) return plan
     foe.stance = Stance.STAND
-    if (!faces(foe, threat)) return plan
+    if (!faces(foe, threat) || Senses.of(world)[foe].seesNow && world.tick + seconds(TELL_SECONDS) < plan.ready) return plan
     if (shotChance(world, foe, gun) > 0.0 && startTell(world, foe, Act.SHOT, TELL_SECONDS)) {
         foe.aiming = true
         fighter.blind = false
