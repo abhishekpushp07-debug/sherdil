@@ -42,7 +42,7 @@ izzat = night.settleDeeds(izzat)
 - **The radio** is taken by pressing the button within 2 m and letting go there. The comment above `playMission` in `Night.kt` says what counts as a press, a hold and letting go, for every button here. During the defence a press only records `ClueSeen`, once. It lies where the scout fell, or where he stands when the post is safe.
 - **Entries.** A blocked man tries the other groups' entries after 10 s. The west group never does before 140 s. Nobody comes once the post is safe, and then there are no orders any more. The men of a group stand in a row, 0.9 m apart. Only two of each group stand at the hut and burn it. The others guard them 5 to 8 m from it and move up one by one when one of the two falls, gives up or runs away. Whoever gave up or runs away does the hut no harm.
 - **The hut** can lose health only from the start of the attack until the post is safe. A burnt hut ends the run with `HutBurnt` and without `Event.Lost`, because the soldier still stands. If both fall on one tick, the cause is the soldier's.
-- **The flare** is a light of the world, `world.lit(at)`, for the 600 ticks after the attack begins. The soldier and the men see by it with the common rule. The fence falls at the end of its last tick and sends `Event.CoverBroken` like any other piece. `shownByFlare(world)` names the armed men of the west group in it, for the map. It never names anyone else.
+- **The flare** is a light of the world, `world.lit(at)`, for the 600 ticks after the attack begins. The soldier and the men see by it with the common rule. The fence falls at the end of its last tick and sends `Event.CoverBroken` like any other piece. `shownByFlare(world)` names the armed men of the west group in it, for the map. It never names anyone else. It makes calm guards suspicious of their own place. They learn nothing about him.
 - **The roof** can be left only by the stair. On it `soldier.raised` is 3 m and he can be seen and hit. In the room and outside it is 0. The rules know no floors, so a man in the room would see and hit him through the roof. No order leads there and nobody has followed him in, but a path through the door exists.
 - **Ids.** Everything authored has its id reserved from the first tick, so nothing made later can take one.
 
@@ -53,7 +53,7 @@ izzat = night.settleDeeds(izzat)
 ## The view
 
 - `button` is what `Uthao` sends as `Input.take` for as long as the finger stays down. Null hides it. The nearer thing wins, equal distances go to the lower id, and a running hold keeps its id. A spot is offered only while he carries a device.
-- `target` is the marker, the nearest open spot, the radio, the foot of the stair and then the fire. It is null in the defence once both spots are filled.
+- `target` is the marker, the nearest open spot (or the nearest device on the ground while he carries none), the radio, the foot of the stair and then the fire. It is null in the defence once both spots are filled.
 - `goals` has the lowest health of the night, whether he has pressed the button on the thing in the hidden crate, even with a full bag, and his kills with a bullet while the rules hold him in cover. A retry takes all three back with the world.
 
 ## A loss
@@ -62,7 +62,7 @@ On the tick the night is lost, call `world.lossReport(cameraHeading)` once and k
 
 ## Counting
 
-- A device never hurts a surrendered man, so it never costs izzat.
+- A device never hurts a surrendered man and lets a man who runs away go, so it never costs izzat.
 - `night.result()` is null until the night is won or lost. Its counts cover the whole sitting, with the parts he played again. Its goals are those of the last try.
 - Call `izzat = night.settleDeeds(izzat)` after the end and store the answer. Each man counts once for harm and once for tying, however often he retries or the host calls it. What was settled is not saved yet, so call it once more only on the same `Attempt`.
 - A kill is silent when it was made with a blade or no living enemy stood within the noise.

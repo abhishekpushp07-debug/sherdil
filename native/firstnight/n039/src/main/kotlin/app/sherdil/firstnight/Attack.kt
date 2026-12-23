@@ -1,6 +1,12 @@
 package app.sherdil.firstnight
 
 import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Heard
+import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.senses.raise
 import app.sherdil.ai.squads.fairPoint
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -23,6 +29,9 @@ private const val HUT_LOSS = 4
 private const val HUT_METRES = 4.0
 
 internal val FLARE_TICKS = ticks(20)
+
+/** Metres. Loud enough to notice, and not so loud that it alarms anyone. */
+private const val FLARE_NOISE = 20.0
 private const val ROOM_TO_STAND = 1.0
 private const val BURNERS = 2
 private const val GUARD_METRES = 3.0
@@ -40,6 +49,7 @@ internal fun Night.attack(world: World) {
         // It goes up after everyone has looked, so the first tick they see by it is the next one.
         world.addLight(Vec2(defend.flare.x, defend.flare.y), defend.flare.r, FLARE_TICKS + 1)
         world.events += NightEvent.FlareUp
+        startle(world)
     }
     if (since == FLARE_TICKS) burnOut(world)
     for (probe in defend.probes) if (since >= probe.enters) send(world, probe, since)
@@ -70,6 +80,19 @@ fun shownByFlare(world: World): List<Long> = with(Night.of(world)) {
     if (flareTicks(world) == 0) return emptyList()
     val west = defend.probes.first { probe -> probe.men.any { it.id == collect.scout } }.men.map { it.id }
     world.foes.filter { it.id in west && it.hostile && it.pos in defend.flare }.map { it.id }
+}
+
+/**
+ * The flare tells the guards that something is wrong, but not where he is, so each of them looks round at his own place.
+ * Nobody who attacks has come yet, so none of them is held up.
+ */
+private fun startle(world: World) {
+    for (foe in world.foes) {
+        val mind = mindOf(world, foe)
+        if (!foe.hostile || mind.out || mind.state != State.Routine) continue
+        Senses.of(world)[foe].heard = Heard(foe.pos, world.tick, FLARE_NOISE, blur = 0.0)
+        raise(world, foe, Notice.SUSPICIOUS, foe.pos)
+    }
 }
 
 private fun Night.send(world: World, probe: Probe, since: Int) {
