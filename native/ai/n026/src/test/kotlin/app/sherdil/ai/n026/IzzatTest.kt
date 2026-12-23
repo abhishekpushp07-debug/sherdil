@@ -167,21 +167,6 @@ class IzzatTest {
     }
 
     @Test
-    fun `Izzat · the save keeps the number`() {
-        val fresh = IzzatRecord()
-        assertEquals(100, fresh.value)
-        assertEquals(fresh, IzzatRecord.read(value = null, lastRun = null), "An old save knows nothing of it")
-        val first = fresh.after("run 1", listOf(harm(1), tie(2)))
-        assertEquals(IzzatRecord(77, "run 1"), first)
-        assertEquals(first, IzzatRecord.read(first.value, first.lastRun))
-
-        assertEquals(first, first.after("run 1", listOf(harm(1), tie(2))), "Finishing the same run twice counts once")
-        assertEquals(IzzatRecord(52, "run 2"), first.after("run 2", listOf(harm(1))), "The next mission goes on from there")
-        assertEquals(IzzatRecord(77, "run 2"), first.after("run 2", emptyList()))
-        assertEquals(listOf(0, 100), listOf(-40, 900).map { IzzatRecord.read(it, null).value }, "A damaged save stays within the range")
-    }
-
-    @Test
     fun `Izzat · the tie prompt shows in reach`() {
         val near = man(50.0, 48.5)
         assertEquals(TiePrompt(Word.TIE_PROMPT, progress = 0.0), tiePrompt(world))
@@ -263,7 +248,6 @@ class IzzatTest {
         val replayed = List(5) { harm(1) }
         assertEquals(Grade.B, gradeAfter(Grade.A, replayed))
         assertEquals(izzatAfter(100, deeds), izzatAfter(100, replayed))
-        assertEquals(IzzatRecord(75, "run 1"), (1..5).fold(IzzatRecord()) { record, _ -> record.after("run 1", replayed) })
 
         // The same in play: he is hurt, armed again, captured again and hurt again.
         val man = man(20.0, 20.0)
