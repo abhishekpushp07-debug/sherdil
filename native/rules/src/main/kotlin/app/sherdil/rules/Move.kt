@@ -133,7 +133,8 @@ class Moved(val end: Vec2, val metres: Double, val bumped: Boolean)
 fun slide(world: World, from: Vec2, by: Vec2): Moved {
     val distance = by.length
     if (distance == 0.0) return Moved(from, 0.0, bumped = false)
-    val near = coverWithin(distance + BODY_RADIUS, world, from)
+    // Being pushed round a corner can carry him farther than he asked, but never twice as far.
+    val near = coverWithin(2 * distance + BODY_RADIUS, world, from)
     val pieces = max(1, ceil(distance / LONGEST_PIECE).toInt())
     val piece = by * (1.0 / pieces)
     var at = from

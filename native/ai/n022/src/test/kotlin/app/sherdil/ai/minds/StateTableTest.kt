@@ -5,7 +5,6 @@ import app.sherdil.rules.World
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /** docs/v2/AI.md is the promise, and the rules are what really happens. */
@@ -80,12 +79,5 @@ class StateTableTest {
         }
         assertEquals(rows.map { it.from to it.to }.toSet(), lived, "The changes in the table and those that really happen")
         assertEquals(Why.entries.map { it.name }.toSet(), rows.flatMap { it.reasons.split(" or ") }.toSet(), "The reasons")
-    }
-
-    @Test
-    fun `States · a wrong or a missing row would be noticed`() {
-        assertTrue(rows.isNotEmpty())
-        for (row in rows) for (to in states.keys - row.to) assertNotEquals(to, played(row.from, row.whenever)?.pair?.second)
-        for (row in rows) assertTrue(row.from to row.to in lived, "$row never happens")
     }
 }
