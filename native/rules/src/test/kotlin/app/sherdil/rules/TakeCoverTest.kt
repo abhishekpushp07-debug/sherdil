@@ -1039,6 +1039,30 @@ class TakeCoverTest {
         assertEquals(2, man.soldier.shelter?.cover, "The next piece of the wall is his, although the crate is nearer")
     }
 
+    @Test
+    fun `Cover · the piece that takes over changes nothing else`() {
+        val rest = Input(holdFire = true)
+        // He rolled in without the button, so he still waits for it.
+        val rolled = world(
+            Vec2(30.0, 30.0), CoverKind.CRATE to Shape.Box(34.0, 29.5, 0.3, 1.0), CoverKind.SANDBAG_WALL to Shape.Box(34.25, 29.0, 0.4, 3.0),
+        ).play(Input(mx = 1.0, roll = true)).play(rest, ticks = 20)
+        rolled.removeCover(1)
+        assertTrue(rolled.play(rest).events.none { it == Event.LeftCover })
+        assertEquals(Guard.DUCKED to 2L, rolled.play(rest, ticks = 30).soldier.guard to rolled.soldier.shelter?.cover)
+    }
+
+    @Test
+    fun `Cover · below high ground the corner of his wall still hides him`() {
+        fun chance(ground: Double) = Scenario(
+            id = "corner", size = Size(60.0, 60.0), soldier = Vec2(30.0, 29.0),
+            cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 28.0, 2.2, 0.4), id = 1)),
+            foes = listOf(ScenarioFoe(9, FoeKind.BANDOOKCHI, Vec2(40.0, 22.0))),
+            zones = listOf(Zone(Shape.Box(36.0, 15.0, 10.0, 10.0), Surface.GROUND, ground)),
+        ).world(seed = 7).play(Input(aad = true, holdFire = true)).chanceOnSoldier()
+        assertEquals(0.0, chance(2.9))
+        assertTrue(chance(3.0) > 0.0)
+    }
+
     private fun settleTicks(weapon: Weapon) = ceil(weapon.settle / DT).toInt()
 
     private fun World.chanceOnSoldier() = hitChance(this, foes[0], soldier, Weapon.INSAS)

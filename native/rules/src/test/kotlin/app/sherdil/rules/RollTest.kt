@@ -242,6 +242,32 @@ class RollTest {
         assertTrue(changed(137) { it.action = Action.Recover((it.action as Action.Recover).ticksLeft - 1) })
     }
 
+    @Test
+    fun `Roll · the way he comes clear keeps his room from everything else`() {
+        val rng = Rng(5)
+        var moved = 0
+        repeat(3000) {
+            val at = Vec2(rng.between(28.0, 32.0), rng.between(28.0, 32.0))
+            val posts = List(3) { CoverKind.ROCK to Shape.Circle(at.x + rng.between(-1.5, 1.5), at.y + rng.between(-1.5, 1.5), 0.2) }
+            if (posts.any { (_, post) -> post.gap(at) < 0.35 }) return@repeat
+            val world = world(*posts.toTypedArray(), at = at)
+            // Two pieces land on him at once.
+            repeat(2) {
+                val w = rng.between(0.1, 1.0)
+                val h = rng.between(0.1, 1.0)
+                world.addCover(CoverKind.CRATE, Shape.Box(at.x - w * rng.next(), at.y - h * rng.next(), w, h))
+            }
+            if (!comeClear(world)) return@repeat
+            moved++
+            val to = world.soldier.pos
+            for (piece in world.cover) assertTrue(piece.shape.gap(to) >= 0.35 - 1e-6, "$to is not clear of $piece")
+            for (piece in world.cover.take(3)) for (share in 1..20) {
+                assertTrue(piece.shape.gap(at + (to - at) * (share / 20.0)) >= 0.349, "He squeezed past $piece from $at to $to")
+            }
+        }
+        assertTrue(moved > 500, "$moved")
+    }
+
     private fun clear(world: World) = world.cover.all { piece -> (0 until 64).all { world.soldier.pos + forward(it * PI / 32) * 0.349 !in piece.shape } }
 
     @Test
