@@ -154,6 +154,49 @@ class BehindTest {
         }
     }
 
+    @Test fun `Cover · he looks at the wall or where he goes, never away from both`() {
+        val drives = mapOf<String, (Int) -> Double>(
+            "Off and stop, right" to { if (it in 12..38) 1.0 else 0.0 }, "Off and stop, left" to { if (it in 12..40) -1.0 else 0.0 },
+            "Right then left" to { if (it < 12) 0.0 else if (it < 30) 1.0 else if (it < 50) -1.0 else 0.0 }, "Left then right" to { if (it < 12) 0.0 else if (it < 30) -1.0 else if (it < 50) 1.0 else 0.0 },
+        )
+        for ((name, drive) in drives) {
+            val world = wall(CoverKind.SANDBAG_WALL, 30.0, 70.0)
+            val walker = Walker(world.soldier.id).also { it.observe(world) }
+            for (tick in 1..70) {
+                Rules.BASE.step(world, Input(aad = true, mx = drive(tick)))
+                walker.observe(world)
+                val moment = walker.sample(1.0)
+                val skeleton = solve(moment.pose, moment.placement)
+                val face = skeleton[app.sherdil.actors.rig.Bone.HEAD].turn * app.sherdil.actors.rig.Vec3(0.0, 0.0, -1.0)
+                val off = Math.toDegrees(app.sherdil.rules.turn(world.soldier.heading, StrictMath.atan2(face.x, -face.z)))
+                if (tick > 8) {
+                    if (abs(off) > 15) all += "$name, tick $tick: he looks away from the wall by $off m"
+                    // For three ticks after a turn he may still look the old way.
+                    val way = drive(tick)
+                    if (way != 0.0 && (1..5).all { drive(tick - it) == way } && off * way < -3) all += "$name, tick $tick: he looks back by $off m"
+                }
+            }
+        }
+    }
+
+    @Test fun `Cover · a boot in the air does not fly back when he stops`() {
+        for (way in listOf(-1.0, 1.0)) for (stop in 30..42) {
+            val world = wall(CoverKind.SANDBAG_WALL, 30.0, 70.0)
+            val walker = Walker(world.soldier.id).also { it.observe(world) }
+            var old: Figure? = null
+            var most = 0.0
+            for (tick in 1..stop + 12) {
+                Rules.BASE.step(world, Input(aad = true, mx = if (tick in 12 until stop) way else 0.0))
+                walker.observe(world)
+                val now = figure(walker.sample(1.0))
+                if (tick >= stop) for (ankle in listOf(Joint.LEFT_ANKLE, Joint.RIGHT_ANKLE)) most = maxOf(most, -(now[ankle].x - old!![ankle].x) * way)
+                old = now
+            }
+            println("    heads back $way $stop: %.3f".format(most))
+            if (most > 0.12) all += "Way $way, stops at $stop: a boot flies back by $most m"
+        }
+    }
+
     @Test fun `Cover · his back takes the end of the drop`() {
         val world = wall(CoverKind.SANDBAG_WALL, 40.0, 60.0)
         val walker = Walker(world.soldier.id).also { it.observe(world) }
