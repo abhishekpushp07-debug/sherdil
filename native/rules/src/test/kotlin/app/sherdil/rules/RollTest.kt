@@ -51,6 +51,34 @@ class RollTest {
         assertEquals(Guard.OPEN, tried.soldier.guard, "He does not stop at cover on the way")
     }
 
+    @Test
+    fun `Roll · 70 percent of bullets miss`() {
+        val world = world(foe = Vec2(30.0, 10.0))
+        val foe = world.foes[0]
+        fun chance() = hitChance(world, foe, world.soldier, Weapon.INSAS)
+        val standing = chance()
+        assertTrue(standing > 0.5)
+        // Straight at the foe, across and away: only the roll counts.
+        for (degrees in 0..315 step 45) {
+            val rolling = world.copy().also { startRoll(it, degrees * PI / 180) }
+            repeat(15) {
+                rolling.play(Input())
+                rolling.soldier.pos = Vec2(30.0, 30.0)
+                if (it < 14) assertEquals(0.3 * standing, hitChance(rolling, foe, rolling.soldier, Weapon.INSAS), 1e-9, "$degrees degrees, tick $it")
+            }
+            assertEquals(standing, hitChance(rolling, foe, rolling.soldier.also { it.velocity = Vec2(0.0, 0.0) }, Weapon.INSAS), 1e-9, "He is easy to hit while he gets up")
+        }
+
+        startRoll(world, PI / 2)
+        val hits = (1..2000).count {
+            world.events.clear()
+            world.soldier.hp = Player.HP
+            shootAt(world, foe, Weapon.INSAS, world.soldier, chance())
+            world.events.any { event -> event is Event.Hit }
+        }
+        assertEquals(0.3 * standing, hits / 2000.0, 0.03)
+    }
+
     private fun clear(world: World) = world.cover.all { piece -> (0 until 64).all { world.soldier.pos + forward(it * PI / 32) * 0.349 !in piece.shape } }
 
     @Test
