@@ -184,7 +184,8 @@ internal fun leaveCover(world: World, shelter: Shelter) {
 internal fun loseCover(world: World) {
     val soldier = world.soldier
     val shelter = soldier.shelter ?: return
-    if (world.cover.any { it.id == shelter.cover }) return
+    // A man who fell stays as he was, so the end of the run can tell what happened to him.
+    if (soldier.hp <= 0.0 || world.cover.any { it.id == shelter.cover }) return
     val home = soldier.pos - shelter.lean
     val ahead = home + forward(shelter.heading) * COVER_REACH
     val next = nearestInReach(world, home) { crossing(home, ahead, it.shape) != null }

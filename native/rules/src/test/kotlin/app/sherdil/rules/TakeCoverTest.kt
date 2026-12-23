@@ -771,6 +771,10 @@ class TakeCoverTest {
         val up = hidden().play(Input(holdFire = true), ticks = 8).also { it.removeCover(1) }.play(Input(holdFire = true))
         assertEquals(Guard.OPEN to Stance.STAND, up.soldier.guard to up.soldier.stance)
 
+        val fell = hidden()
+        Rules.BASE.with(Stage.DAMAGE) { it.soldier.hp = 0.0; it.removeCover(1) }.step(fell, duck)
+        assertEquals(Guard.DUCKED, fell.soldier.guard, "The end of the run shows how he fell")
+
         // Another piece takes over only when it stands in the same direction.
         fun taken(other: Shape, at: Vec2 = Vec2(30.0, 29.0)) = hidden(CoverKind.STONE_WALL_LOW to other, at = at).also { it.removeCover(1) }
             .play(Input(holdFire = true)).soldier.shelter?.let { it.cover to it.heading }
