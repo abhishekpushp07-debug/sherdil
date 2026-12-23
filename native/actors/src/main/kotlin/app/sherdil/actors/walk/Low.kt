@@ -120,8 +120,8 @@ internal fun low(like: Low, of: ((Low) -> Double) -> Double): Low {
 
 internal fun held(share: Double) = share > 1 - 1e-9
 
-/** Puts the man on the rig. What he holds on to stays where it is, and the trunk gives way to it. */
-internal fun Low.solve(): Moment {
+/** Puts the man on the rig. What he holds on to stays where it is, and the trunk gives way to it. If he is not [loaded], he names nothing that carries him. */
+internal fun Low.solve(loaded: Boolean = true): Moment {
     val placement = Placement(root, axis)
     val model = placement.frame.inverse()
     val pose = AT_EASE.copy()
@@ -133,7 +133,7 @@ internal fun Low.solve(): Moment {
     pose.bendBack(back)
     for ((side, leg) in legs) pose.place(side, leg, model)
     pose.restOnArms(this, model)
-    return Moment(pose, placement, legs.getValue(Side.LEFT).soles(), legs.getValue(Side.RIGHT).soles(), props = props())
+    return Moment(pose, placement, legs.getValue(Side.LEFT).soles(), legs.getValue(Side.RIGHT).soles(), props = if (loaded) props() else emptyMap())
 }
 
 /** Moves the pelvis until each held knee is a thigh away from its hip and each held boot is within reach. */

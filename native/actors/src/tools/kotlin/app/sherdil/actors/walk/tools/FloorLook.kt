@@ -73,6 +73,8 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
     "down" to { film("floor-down", 19, Stance.CROUCH) { Input(stance = Stance.PRONE) } },
     "drop" to { film("floor-drop", 19, Stance.STAND) { Input(stance = Stance.PRONE) } },
     "dive" to { film("floor-dive", 19, Stance.STAND, listOf(90.0), before = 35) { Input(my = -0.8, stance = Stance.PRONE) } },
+    "rise" to { film("floor-rise", 19, Stance.PRONE) { Input(stance = Stance.STAND) } },
+    "squat" to { film("floor-squat", 19, Stance.PRONE, listOf(90.0)) { Input(stance = Stance.CROUCH) } },
 )
 
 /** Draws the named looks, or all of them. */

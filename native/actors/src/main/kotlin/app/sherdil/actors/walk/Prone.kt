@@ -30,8 +30,14 @@ private const val FASTEST_TURN = 0.12
 /** And no more than this in all on the way down or up, in radians. The rest he turns when he lies. */
 private const val MOST_TURN = 0.2
 
+/** Lying he turns no faster than this in a tick, and he makes up for a place he has missed by this share of the way he covers. */
+private const val LYING_TURN = 0.06
+private const val CATCHES_UP = 0.6
+
 /** So far his body may point away from the boot he kneels down over. */
 private const val MOST_TWIST = 0.35
+
+private fun Quat.heading() = (this * Vec3.FORWARD).let { headingOf(Vec2(it.x, it.z)) }
 
 /** An arm or a leg. */
 private data class ArmOrLeg(val side: Side, val arm: Boolean)
@@ -51,6 +57,7 @@ internal class Prone : Floor() {
     private class Tick(
         val root: Vec3, val step: Vec3, val axis: Double, val down: Double, val way: Way,
         val high: Frame, val low: Frame, val body: Frame = high, val anchors: Map<ArmOrLeg, Frame> = LIMBS.associateWith { body },
+        val glides: Boolean = false,
     )
 
     private var last: Tick? = null
@@ -83,18 +90,31 @@ internal class Prone : Floor() {
         last = before
         val left = ticksLeft(body, abs(goal - before.down))
         val axis = before.axis + turn(before.axis, body.heading).coerceIn(-FASTEST_TURN, FASTEST_TURN)
+        if (goal == DOWN && before.down == DOWN) return glide(body, root, before, axis)
         val down = goal + (before.down - goal) * left / (left + 1)
         val way = if (goal == 0.0) before.way.toward(top(stance), 1.0 / (left + 1), down) else before.way
         val end = Placement(root + step(body) * left.toDouble(), axis).frame
         // Once a boot or a knee stands in the new place, he goes there and nowhere else.
         val low = if (goal > 0 && !way.kneels(down)) way.near(before.high, end, landed = before.anchors.getValue(way.standing).takeIf { way.at(before.down).holds(way.standing) }) else before.low
-        val high = if (goal == 0.0 && !way.stands(down)) way.near(before.low, end) else before.high
+        val high = if (goal == 0.0 && !way.stands(down)) way.near(before.low, end, rises = true) else before.high
         val place = if (goal > 0) low else high
         val trunk = before.body.toward(place, way.trunkShare(before.down, down))
         val anchors = before.anchors.mapValues { (limb, anchor) ->
             if (before.way.at(before.down).holds(limb) || way.at(down).holds(limb)) anchor else anchor.toward(place, way.freeShare(limb, before.down, down))
         }
         return Tick(root, root - before.root, axis, down, way, high, low, trunk, anchors)
+    }
+
+    /** Until he can crawl he glides along on his belly, and then nothing that he lies on counts as a hold. */
+    private fun glide(body: Body, root: Vec3, before: Tick, axis: Double): Tick {
+        val moved = root - before.root
+        val missed = before.root - before.low.at
+        val still = moved.length < 1e-6
+        val facing = before.low.turn.heading()
+        val turned = turn(facing, body.heading).coerceIn(-LYING_TURN, LYING_TURN)
+        val at = if (still) before.low.at else before.low.at + moved + missed * (CATCHES_UP * moved.length / max(missed.length, CATCHES_UP * moved.length))
+        val place = Placement(at, facing + turned).frame
+        return Tick(root, moved, axis, DOWN, before.way, place, place, glides = !still || abs(turned) > 1e-6)
     }
 
     private fun Frame.toward(goal: Frame, share: Double) = Frame(mix(at, goal.at, share), slerp(turn, goal.turn, share))
@@ -135,7 +155,9 @@ internal class Prone : Floor() {
         val ahead = forward(place.heading)
         val hips = Vec2(place.feet.x, place.feet.z) - ahead * backAt(stance.low)
         val bow = bowAt(stance.low)
-        return Handover(boot(Side.LEFT), boot(Side.RIGHT), hips.at(place.feet.y + still.hips), place.heading, ahead * (still.lean + bow), bow)
+        val man = Handover(boot(Side.LEFT), boot(Side.RIGHT), hips.at(place.feet.y + still.hips), place.heading, ahead * (still.lean + bow), bow)
+        // His arms are where the walker will hold them.
+        return Handover(man.left, man.right, man.hips, man.heading, man.lean, bow, man.plan().copy(arms = still.arms, elbow = still.elbow))
     }
 
     private val Stance.low get() = if (this == Stance.CROUCH) 1.0 else 0.0
@@ -164,7 +186,7 @@ internal class Prone : Floor() {
             root, axis, Placement(root, axis).frame.inverse() * from.body.toward(to.body, fraction) * shape.hips, shape.back, shape.neck,
             shape.legs.mapValues { (side, leg) -> leg.kneeling().from(anchor(side, arm = false)) },
             shape.arms.mapValues { (side, arm) -> arm.from(anchor(side, arm = true)) },
-        ).solve()
+        ).solve(loaded = !to.glides)
     }
 }
 
@@ -186,14 +208,14 @@ private class Way(val top: Low, private val first: Side) {
 
     /**
      * The place nearest to [wish] where he can go from [here]. One boot is still up, and it can stand only just behind the place he lies down in.
-     * It also lets him turn only a little. A boot that was in the air can still land anywhere before him, until it has [landed].
+     * On the way up that boot comes down there. It also lets him turn only a little. A boot that was in the air can still land anywhere before him, until it has [landed].
      */
-    fun near(start: Frame, wish: Frame, landed: Frame? = null): Frame {
+    fun near(start: Frame, wish: Frame, landed: Frame? = null, rises: Boolean = false): Frame {
         val boot = top.legs.getValue(standing.side)
         val here = if (held(boot.toeHeld)) start else landed ?: start
         val way = here.inverse() * wish.at
-        val ahead = if (held(boot.toeHeld)) boot.print.z - 0.05..boot.print.z else if (landed != null) -0.12..0.0 else -0.35..0.0
-        fun Quat.heading() = (this * Vec3.FORWARD).let { headingOf(Vec2(it.x, it.z)) }
+        val foot = keys.first { it.first == STANDS }.second.legs.getValue(standing.side).print.z
+        val ahead = if (rises) -foot..0.05 - foot else if (held(boot.toeHeld)) boot.print.z - 0.05..boot.print.z else if (landed != null) -0.12..0.0 else -0.35..0.0
         val most = turn(0.0, (here.turn.inverse() * wish.turn).heading()).coerceIn(-MOST_TURN, MOST_TURN)
         // Over a boot that points elsewhere his knee would not bend.
         val twist = if (held(boot.toeHeld)) turn(0.0, boot.turn.heading()) else 0.0

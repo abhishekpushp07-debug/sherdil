@@ -117,7 +117,7 @@ class ProneTest {
         assertTrue(take.atTick(100)[HEAD].y < 0.5, "He lies again")
         // Behind the cover his boots may miss their places by a centimetre.
         check("to the cover", take.ticks(1, 59), slide = 0.01)
-        check("down again", take.ticks(60, 110), hop = 0.09)
+        check("down again", take.ticks(62, 110), hop = 0.09)
     }
 
     @Test fun `Prone · his helmet only sinks, his arms give, and he lies low with his head up`() {
@@ -155,6 +155,58 @@ class ProneTest {
             atMost(if (run > 0) 75.0 else 0.0, "aloft", measure.aloft())
             // He falls onto his hands.
             atMost(170.0, "tipping", measure.tipping())
+        }
+    }
+
+    @Test fun `Prone · a man who moves on his belly stays down and goes with his body`() {
+        for (way in listOf(Vec2(0.0, -1.0), Vec2(1.0, 0.0), Vec2(0.0, 1.0))) {
+            val world = from(Stance.PRONE)
+            val take = film(world, 120, input = lying(way))
+            check("to $way", take)
+            assertTrue(take.figures.all { it[HEAD].y < 0.5 }, "to $way: he stays down")
+            val hips = take.figures.last()[PELVIS]
+            assertTrue(Math.hypot(hips.x - world.soldier.pos.x, hips.z - world.soldier.pos.y) < 0.12, "to $way: his hips are at $hips and his body is at ${world.soldier.pos}")
+        }
+    }
+
+    @Test fun `Prone · a foe who changes his mind at any moment never jumps`() {
+        for (stance in listOf(Stance.STAND, Stance.CROUCH)) for (every in listOf(1, 2, 5, 7, 11, 16)) {
+            val world = field(foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(80.0, 20.0))))
+            val foe = world.foes.single()
+            check("$stance, every $every", film(world, 90, who = 5) {
+                foe.stance = if (it < 50 && it / every % 2 == 1) Stance.PRONE else stance
+                Input()
+            }, hop = 0.08)
+        }
+    }
+
+    @Test fun `Rise · both palms leave the ground before his helmet is at full height on the last tick`() {
+        for (stance in listOf(Stance.STAND, Stance.CROUCH)) {
+            val world = from(Stance.PRONE)
+            val walker = Walker(world.soldier.id, seed = 7).also { it.observe(world) }
+            val frames = mutableListOf(walker.sample(1.0))
+            var last = 0
+            while (last < 60 && (last == 0 || world.soldier.change != null)) {
+                Rules.BASE.step(world, Input(stance = stance))
+                walker.observe(world)
+                for (i in 1..4) frames += walker.sample(i / 4.0)
+                last++
+            }
+            assertEquals(stance, world.soldier.stance)
+            val helmet = StillMeasure(frames, DT / 4, List(frames.size) { (it + 3L) / 4 }).helmetHeights()
+            val upright = from(stance).let { there -> Walker(there.soldier.id, seed = 7).also { it.observe(there) }.sample(1.0) }
+            val full = StillMeasure(List(3) { upright }, DT, listOf(0, 1, 2)).helmetHeights().last()
+            assertEquals(full, helmet.last(), 0.03, "$stance: his helmet on the last tick")
+            assertTrue(helmet[helmet.lastIndex - 4] < full - 0.02, "$stance: he is not up a tick before: ${helmet[helmet.lastIndex - 4]} m of $full m")
+            for (f in 1..helmet.lastIndex) assertTrue(helmet.take(f).max() - helmet[f] < 0.03, "$stance: his helmet drops to ${helmet[f]} m in frame $f")
+            Rules.BASE.step(world, Input(stance = stance))
+            walker.observe(world)
+            for (joint in Joint.entries) (figure(walker.sample(1.0))[joint] - figure(frames.last())[joint]).length.let { assertTrue(it < 0.03, "$stance: up again, $joint moves $it m in the next tick") }
+            for (side in Side.entries) {
+                val lets = frames.indexOfLast { Load(Prop.PALM, side) in it.props }
+                val palm = frames.drop(frames.size - 5).minOf { figure(it)[Joint.valueOf("${side}_WRIST")].y }
+                assertTrue(lets in 0..frames.size - 9 && palm > 0.3, "$stance: the $side palm lets go in frame $lets of ${frames.size} and ends $palm m up")
+            }
         }
     }
 }

@@ -342,7 +342,7 @@ class StillMeasureTest {
 
     private fun kneeling(): Moment {
         val pose = level(Bone.TOE_R, Bone.SHIN_R, -90.0, -120.0) { knee ->
-            AT_EASE.copy().apply { for (side in sides) { this[thigh(side)] = turnX(0.0); this[shin(side)] = turnX(knee); this[foot(side)] = turnX(-45.0) } }
+            AT_EASE.copy().apply { for (side in sides) { this[thigh(side)] = turnZ(1.0 * side.sign); this[shin(side)] = turnX(knee); this[foot(side)] = turnX(-45.0) } }
         }
         val man = solve(pose)
         return rest(pose, *sides.flatMap { listOf(On(Prop.KNEE, it) to man[shin(it)].at, On(Sole.TOE, it) to lowest(pose, toe(it))) }.toTypedArray())
@@ -354,7 +354,7 @@ class StillMeasureTest {
             Pose().apply {
                 this[Bone.PELVIS] = turnX(lean)
                 for (side in sides) {
-                    this[thigh(side)] = turnX(-lean); this[shin(side)] = back[shin(side)]; this[foot(side)] = back[foot(side)]
+                    this[thigh(side)] = turnZ(1.0 * side.sign) * turnX(-lean); this[shin(side)] = back[shin(side)]; this[foot(side)] = back[foot(side)]
                     this[upperArm(side)] = turnX(12.0 - lean)
                     // The palms turn to the rear and the wrists fold back, so they lie flat with the fingers ahead.
                     bend(forearm(side), twist = 80.0)
