@@ -110,4 +110,4 @@ val HEAD_PIECES = listOf(
     Piece("hair", Surface.CANVAS, 0.0045, 800, Vec3(-0.10, 1.38, -0.12), Vec3(0.10, 1.75, 0.13), Follows.NECK, plain(0x1d1916), field = HAIR),
 ) + pair("eye", Surface.GLASS, 0.0016, 70, Vec3(0.014, 1.594, -0.086), Vec3(0.048, 1.626, -0.053), Follows.HEAD, ::eyeColour, EYES)
 
-val GAITER_PIECE = Piece("gaiter", Surface.CANVAS, 0.0045, 900, Vec3(-0.13, 1.42, -0.15), Vec3(0.13, 1.62, 0.14), Follows.NECK, ::knit, field = GAITER_FIELD)
+val GAITER_PIECE = Piece("gaiter", Surface.CANVAS, 0.0045, 640, Vec3(-0.13, 1.42, -0.15), Vec3(0.13, 1.62, 0.14), Follows.NECK, ::knit, field = GAITER_FIELD)
