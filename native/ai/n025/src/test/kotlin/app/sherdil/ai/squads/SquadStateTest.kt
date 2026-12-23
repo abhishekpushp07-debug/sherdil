@@ -16,7 +16,8 @@ import kotlin.test.assertTrue
 
 /** A new mutable field that is missing from the copy or from the digest fails here, by name. */
 class SquadStateTest {
-    private val samples = mapOf<Class<*>, Any>(Contact::class.java to Contact(Vec2(3.0, 4.0), seen = 5, message = 6))
+    private val contact = Contact(Vec2(3.0, 4.0), seen = 5, message = 6)
+    private val samples = mapOf<Class<*>, Any>(Contact::class.java to contact, Call::class.java to Call(caller = 1, Vec2(9.0, 9.0), contact, due = 7))
 
     private fun changed(field: Field, owner: Any): Any = when (val now = field.get(owner)) {
         is Int -> now + 1
@@ -43,6 +44,6 @@ class SquadStateTest {
             assertEquals(world.fingerprint(), world.copy().fingerprint(), "${field.name} is missing from the copy")
             checked++
         }
-        assertTrue(checked >= 11, "Only $checked fields were checked")
+        assertTrue(checked >= 13, "Only $checked fields were checked")
     }
 }
