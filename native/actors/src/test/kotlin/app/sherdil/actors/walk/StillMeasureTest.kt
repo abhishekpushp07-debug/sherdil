@@ -340,9 +340,10 @@ class StillMeasureTest {
         return family(low)
     }
 
+    // In all these poses the thighs stand a degree or two apart, because side by side the trousers touch.
     private fun kneeling(): Moment {
         val pose = level(Bone.TOE_R, Bone.SHIN_R, -90.0, -120.0) { knee ->
-            AT_EASE.copy().apply { for (side in sides) { this[thigh(side)] = turnX(0.0); this[shin(side)] = turnX(knee); this[foot(side)] = turnX(-45.0) } }
+            AT_EASE.copy().apply { for (side in sides) { this[thigh(side)] = turnZ(1.0 * side.sign); this[shin(side)] = turnX(knee); this[foot(side)] = turnX(-45.0) } }
         }
         val man = solve(pose)
         return rest(pose, *sides.flatMap { listOf(On(Prop.KNEE, it) to man[shin(it)].at, On(Sole.TOE, it) to lowest(pose, toe(it))) }.toTypedArray())
@@ -354,7 +355,7 @@ class StillMeasureTest {
             Pose().apply {
                 this[Bone.PELVIS] = turnX(lean)
                 for (side in sides) {
-                    this[thigh(side)] = turnX(-lean); this[shin(side)] = back[shin(side)]; this[foot(side)] = back[foot(side)]
+                    this[thigh(side)] = turnX(-lean) * turnZ(1.0 * side.sign); this[shin(side)] = back[shin(side)]; this[foot(side)] = back[foot(side)]
                     this[upperArm(side)] = turnX(12.0 - lean)
                     // The palms turn to the rear and the wrists fold back, so they lie flat with the fingers ahead.
                     bend(forearm(side), twist = 80.0)
@@ -374,7 +375,7 @@ class StillMeasureTest {
             Pose().apply {
                 this[Bone.PELVIS] = turnX(lean)
                 this[Bone.WAIST] = turnX(8.0); this[Bone.SPINE] = turnX(8.0); this[Bone.CHEST] = turnX(8.0)
-                for (side in sides) { this[foot(side)] = turnX(-40.0); this[upperArm(side)] = turnX(65.0); this[forearm(side)] = turnX(90.0) }
+                for (side in sides) { this[thigh(side)] = turnZ(1.0 * side.sign); this[foot(side)] = turnX(-40.0); this[upperArm(side)] = turnX(65.0); this[forearm(side)] = turnX(90.0) }
             }
         }
         val man = solve(pose)
@@ -383,7 +384,7 @@ class StillMeasureTest {
 
     private fun sitting(): Moment {
         val pose = level(Bone.FOOT_R, Bone.THIGH_R, 80.0, 110.0) { hip -> 
-            Pose().apply { for (side in sides) { this[thigh(side)] = turnX(hip); this[shin(side)] = turnX(-30.0); bend(upperArm(side), flex = 40.0, aside = 10.0); bend(forearm(side), flex = 40.0) } }
+            Pose().apply { for (side in sides) { this[thigh(side)] = turnX(hip) * turnZ(2.0 * side.sign); this[shin(side)] = turnX(-30.0); bend(upperArm(side), flex = 40.0, aside = 10.0); bend(forearm(side), flex = 40.0) } }
         }
         val man = solve(pose)
         return rest(pose, On(Prop.SEAT, null) to man[Bone.PELVIS].at, *sides.map { On(Sole.HEEL, it) to man[heel(it)].at }.toTypedArray())
@@ -394,7 +395,7 @@ class StillMeasureTest {
         Pose().apply {
             this[Bone.PELVIS] = turnX(lean)
             bend(Bone.NECK, flex = 30.0)
-            for (side in sides) { bend(upperArm(side), flex = 20.0, aside = 15.0); this[thigh(side)] = turnX(60.0); this[shin(side)] = turnX(-90.0) }
+            for (side in sides) { bend(upperArm(side), flex = 20.0, aside = 15.0); this[thigh(side)] = turnX(60.0) * turnZ(1.0 * side.sign); this[shin(side)] = turnX(-90.0) }
         }
     }
 
