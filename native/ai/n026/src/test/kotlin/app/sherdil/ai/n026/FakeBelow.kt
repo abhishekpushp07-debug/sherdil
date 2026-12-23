@@ -1,5 +1,6 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.rules.Civilian
 import app.sherdil.rules.DT
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Gun
@@ -45,6 +46,12 @@ class FakeBelow : Below {
         foe.heading = headingOf(to - before)
         foe.pos = before + forward(foe.heading) * min(5.0 * DT, distance(before, to))
         foe.velocity = (foe.pos - before) * (1 / DT)
+        return true
+    }
+
+    override fun walk(world: World, civilian: Civilian, to: Vec2): Boolean {
+        if (to in blocked) return false
+        civilian.pos += forward(headingOf(to - civilian.pos)) * min(5.0 * DT, distance(civilian.pos, to))
         return true
     }
 
