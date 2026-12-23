@@ -64,4 +64,27 @@ class GuardFallFootprintTest {
         assertTrue(joints(final).first().y < joints(source).first().y)
         assertEquals(source.place.feet.z, trapped.contact.z, 0.0)
     }
+
+    @Test fun aCornerCollapseFoldsBothShinsBehindTheKneesAndEasesOutOfTheLivePose() {
+        val walls = listOf(wall(116.42, CoverKind.BRICK_WALL), wall(115.43, CoverKind.BRICK_WALL))
+        val start = source.copy(pose = source.pose.copy().apply {
+            bend(Bone.FOREARM_L, flex = 84.0)
+            bend(Bone.SHIN_R, flex = 23.0)
+        })
+        val trapped = FallenGuard(foe, PatrolPose(foe.id, false), impact, FallStyle.BACK, start, walls)
+        val first = trapped.sample(1).pose
+        for (bone in listOf(Bone.FOREARM_L, Bone.SHIN_R)) {
+            assertTrue("snapped $bone", first[bone].degreesTo(start.pose[bone]) < 2.0)
+        }
+        val last = trapped.sample(duration)
+        val rig = solve(last.pose, last.place)
+        val raised = last.place.feet.y - snowHeight(last.place.feet.z)
+        for (limb in Side.entries) {
+            val knee = rig[shin(limb)].at
+            val boot = rig[foot(limb)].at
+            assertTrue("knee $knee, boot $boot", boot.z > knee.z + .30)
+            val height = knee.y - raised - snowHeight(knee.z)
+            assertTrue("knee height $height", height in .084.. .14)
+        }
+    }
 }

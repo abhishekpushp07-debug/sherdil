@@ -1,15 +1,18 @@
 package app.sherdil.game.night
 
+import app.sherdil.actors.rig.AT_EASE
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.bend
+import app.sherdil.actors.rig.foot
 import app.sherdil.actors.rig.forearm
 import app.sherdil.actors.rig.heel
 import app.sherdil.actors.rig.shin
 import app.sherdil.actors.rig.smooth
 import app.sherdil.actors.rig.solve
 import app.sherdil.actors.rig.thigh
+import app.sherdil.actors.rig.toe
 import app.sherdil.actors.rig.toeTip
 import app.sherdil.actors.rig.upperArm
 import app.sherdil.rules.Cover
@@ -71,7 +74,7 @@ internal class FallenGuard(
             FallStyle.BUCKLE -> elapsed + .28 * elapsed * (1.0 - elapsed)
             else -> elapsed
         }
-        if (path == BodyFall.KNEEL) return kneeDrop(t)
+        if (path == BodyFall.KNEEL) return kneeDrop(t, frame)
         val reverse = path == BodyFall.REVERSE
         val place = if (reverse) source.place else impact.placement(source.place, style, t)
         val start = impact.recoil(source.pose, frame)
@@ -79,26 +82,38 @@ internal class FallenGuard(
         return GuardSample(pose, place, source.gun)
     }
 
-    private fun kneeDrop(t: Double): GuardSample {
+    private fun kneeDrop(t: Double, frame: Int): GuardSample {
         // Keep the horizontal root fixed if neither full-length fall fits.
-        val drop = smooth(.0, .76, t)
-        val pose = source.pose.copy()
-        pose.pelvis -= Vec3.UP * (.36 * drop)
+        // Both knees fold behind the thigh. The boots carry the load until
+        // the knee pads meet the ground, then the head rolls to the hit side.
+        val drop = smooth(.0, .83, t)
+        val slump = smooth(.41, .98, t)
+        val target = AT_EASE.copy()
+        target.bend(Bone.WAIST, flex = 8.0, aside = 5.0 * side)
+        target.bend(Bone.CHEST, flex = 12.0 * slump, twist = 10.0 * side)
+        target.bend(Bone.NECK, flex = 21.0 * slump, aside = 14.0 * side * slump)
         for (limb in Side.entries) {
-            pose.bend(thigh(limb), flex = 51.0 * drop)
-            pose.bend(shin(limb), flex = -79.0 * drop)
-            pose.bend(upperArm(limb), flex = 20.0 * drop)
-            pose.bend(forearm(limb), flex = 33.0 * drop)
+            target.bend(thigh(limb), flex = 42.0, aside = 7.0)
+            target.bend(shin(limb), flex = 145.0)
+            target.bend(foot(limb), flex = 38.0)
+            target.bend(toe(limb), flex = 21.0)
+            target.bend(upperArm(limb), flex = 12.0, aside = 17.0)
+            target.bend(forearm(limb), flex = 21.0 + 9.0 * limb.sign * side)
         }
+        val pose = impact.recoil(source.pose, frame).blend(target, drop)
         val rig = solve(pose, source.place)
         val raised = source.place.feet.y - snowHeight(source.place.feet.z)
         var gap = Double.POSITIVE_INFINITY
-        for (limb in Side.entries) {
-            val a = rig[heel(limb)].at
-            val b = rig[toeTip(limb)].at
-            gap = minOf(gap, a.y - raised - snowHeight(a.z), b.y - raised - snowHeight(b.z))
+        fun rest(point: Vec3, radius: Double) {
+            gap = minOf(gap, point.y - raised - snowHeight(point.z) - radius)
         }
-        pose.pelvis -= Vec3.UP * (gap * drop)
+        for (limb in Side.entries) {
+            rest(rig[heel(limb)].at, .007 * drop)
+            rest(rig[toeTip(limb)].at, .012 * drop)
+            rest(rig[foot(limb)].at, .085)
+            rest(rig[shin(limb)].at, .085)
+        }
+        pose.pelvis -= Vec3.UP * (gap * smooth(.0, .11, t))
         return GuardSample(pose, source.place, source.gun)
     }
 
