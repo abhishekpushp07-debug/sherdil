@@ -310,6 +310,37 @@ class RollTest {
     }
 
     @Test
+    fun `Roll · a panel that closes on him never holds him inside`() {
+        val rng = Rng(27)
+        var pushed = 0
+        for (added in 0..14) for (degrees in 0 until 360 step 30) for (thick in listOf(0.05, 0.4, 1.0)) {
+            val roll = startedAt(degrees * PI / 180).play(Input(), ticks = added)
+            val open = roll.copy().play(Input())
+            val at = roll.soldier.pos
+            // Its near face comes down somewhere across him, from every side in turn.
+            for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
+                val face = rng.between(-0.3, 0.3)
+                val middle = Vec2(at.x + x * (face + thick / 2), at.y + y * (face + thick / 2))
+                val panel = if (x != 0.0) Shape.Box(middle.x - thick / 2, middle.y - 2.0, thick, 4.0) else Shape.Box(middle.x - 2.0, middle.y - thick / 2, 4.0, thick)
+                for (stays in listOf(1, 4, 30)) {
+                    val world = roll.copy()
+                    val id = world.addCover(CoverKind.HUT_WALL, panel)
+                    repeat(30) { tick ->
+                        if (tick == stays) world.removeCover(id)
+                        world.play(Input())
+                        assertTrue(clear(world), "A panel at $added, $degrees degrees: he is at ${world.soldier.pos} in $panel after $tick")
+                    }
+                    if (distance(world.soldier.pos, open.soldier.pos) > 0.05) pushed++
+                    assertNull(world.soldier.action, "The roll ends as always")
+                }
+            }
+        }
+        assertTrue(pushed > 1000, "$pushed")
+    }
+
+    private fun startedAt(heading: Double) = world().also { startRoll(it, heading) }
+
+    @Test
     fun `Roll · nothing else happens to his body meanwhile`() {
         for (heading in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
             val world = world()
