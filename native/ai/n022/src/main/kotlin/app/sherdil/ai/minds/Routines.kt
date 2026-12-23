@@ -4,6 +4,7 @@ import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Routine
 import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
@@ -44,9 +45,9 @@ internal fun work(world: World, foe: Foe, mind: Mind, walker: Walker) {
     }
 }
 
-/** One calm step towards the point of his route. */
-private fun stroll(world: World, foe: Foe, mind: Mind, walker: Walker): Walk {
-    val walk = walker(world, foe, mind.route[mind.leg], CALM_SPEED)
+/** One calm step towards a place. */
+internal fun stroll(world: World, foe: Foe, mind: Mind, to: Vec2, walker: Walker): Walk {
+    val walk = walker(world, foe, to, CALM_SPEED)
     // He turns on the spot before he sets off, and that is not walking.
     hold(foe, mind, if (foe.velocity == AT_REST) Pose.STAND else Pose.WALK)
     return walk
@@ -56,7 +57,7 @@ private fun stroll(world: World, foe: Foe, mind: Mind, walker: Walker): Walk {
 private fun settled(world: World, foe: Foe, mind: Mind, walker: Walker): Boolean {
     // A man who sits at his fire already does not have to get up first.
     if (!mind.there && distance(foe.pos, mind.route[mind.leg]) > ON_IT_METRES) {
-        mind.there = stroll(world, foe, mind, walker) != Walk.WALKING
+        mind.there = stroll(world, foe, mind, mind.route[mind.leg], walker) != Walk.WALKING
         return false
     }
     mind.there = true
@@ -66,8 +67,10 @@ private fun settled(world: World, foe: Foe, mind: Mind, walker: Walker): Boolean
 /** He stays at his place and looks one way. The pose is for a man who could get there. */
 private fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose) {
     if (!settled(world, foe, mind, walker)) return
-    hold(foe, mind, if (distance(foe.pos, mind.route[mind.leg]) <= ARRIVAL_METRES) pose else Pose.STAND)
     face(world, foe, mind.facing)
+    // He turns on his feet and only then sits down.
+    val ready = foe.heading == mind.facing && distance(foe.pos, mind.route[mind.leg]) <= ARRIVAL_METRES
+    hold(foe, mind, if (ready) pose else Pose.STAND)
 }
 
 private fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
@@ -80,7 +83,7 @@ private fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
 
 private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Double) {
     if (!mind.there) {
-        val walk = stroll(world, foe, mind, walker)
+        val walk = stroll(world, foe, mind, mind.route[mind.leg], walker)
         if (walk == Walk.WALKING) return
         if (walk == Walk.STUCK && !mind.balked) {
             // One blocked point costs him that point. After two in a row he rests, so he does not push at walls all day.
@@ -108,7 +111,7 @@ private fun nextLeg(mind: Mind) {
 }
 
 /** One look to the right, one to the left and back to the middle. */
-private fun sweep(tick: Int, ticks: Int) = LOOK_ANGLE * sin(2 * PI * tick / ticks)
+internal fun sweep(tick: Int, ticks: Int) = LOOK_ANGLE * sin(2 * PI * tick / ticks)
 
 /**
  * Lets a calm man who is far away go on with his job for so many ticks at once, on the same path and with the same
