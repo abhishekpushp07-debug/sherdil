@@ -16,14 +16,15 @@ import kotlin.test.assertTrue
 
 /** A new mutable field that is missing from the copy or from the digest fails here, by name. */
 class SquadStateTest {
-    private val samples = mapOf<Class<*>, Any>(Contact::class.java to Contact(Vec2(3.0, 4.0), seen = 5, message = 6))
+    private val contact = Contact(Vec2(3.0, 4.0), seen = 5, message = 6)
+    private val samples = mapOf<Class<*>, Any>(Contact::class.java to contact, Call::class.java to Call(caller = 1, Vec2(9.0, 9.0), contact, due = 7))
 
     private fun changed(field: Field, owner: Any): Any = when (val now = field.get(owner)) {
         is Int -> now + 1
         is Long -> now + 1
         is Boolean -> !now
         is Enum<*> -> field.type.enumConstants.first { it != now }
-        else -> samples[field.type] ?: error("Add an example ${field.type.simpleName} for ${field.name}")
+        else -> samples[field.type] ?: field.type.enumConstants?.first() ?: error("Add an example ${field.type.simpleName} for ${field.name}")
     }
 
     private fun world() = Scenario("one", Size(20.0, 20.0), Vec2(1.0, 1.0), foes = listOf(ScenarioFoe(1, FoeKind.DHAAVA, Vec2(9.0, 9.0))))
@@ -43,6 +44,6 @@ class SquadStateTest {
             assertEquals(world.fingerprint(), world.copy().fingerprint(), "${field.name} is missing from the copy")
             checked++
         }
-        assertTrue(checked >= 9, "Only $checked fields were checked")
+        assertTrue(checked >= 13, "Only $checked fields were checked")
     }
 }

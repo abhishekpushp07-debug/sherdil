@@ -9,12 +9,19 @@ import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weather
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.length
+import app.sherdil.rules.minus
+import app.sherdil.rules.slide
+import app.sherdil.rules.times
 import java.lang.reflect.Modifier
 import kotlin.math.PI
 import kotlin.test.Test
@@ -158,7 +165,7 @@ class SensesTest {
         assertEquals(79.5, world.sense.aware)
         fun fadeQuietly(ticks: Int) = repeat(ticks) {
             GAME.step(world, Input())
-            assertEquals(emptyList(), world.events, "He told a level on the way down")
+            assertEquals(emptyList(), world.events.filterIsInstance<Noticed>(), "He told a level on the way down")
         }
         fadeQuietly(59)
         assertEquals(50.0, world.sense.aware, 1e-9)
@@ -397,5 +404,142 @@ class SensesTest {
         val before = world.fingerprint()
         for (foe in world.foes) Senses.of(world)[foe].aware
         assertEquals(before, world.fingerprint())
+    }
+
+    @Test
+    fun `Senses · a pursuer first checks where he last saw him`() {
+        val walls = listOf(Shape.Box(52.0, 240.0, 20.0, 0.4), Shape.Box(5.0, 270.0, 12.0, 0.4), Shape.Box(84.0, 270.0, 12.0, 0.4))
+            .mapIndexed { index, shape -> Cover(50L + index, CoverKind.STONE_WALL_HIGH, shape, CoverKind.STONE_WALL_HIGH.hp) }
+        // Nobody hunts in the rules yet, so this one walks to his clue and stops there.
+        val hunt = GAME.with(Stage.AI) { world ->
+            val foe = world.foes[0]
+            val sense = Senses.of(world)[foe]
+            val way = (sense.clue ?: foe.pos) - foe.pos
+            if (!sense.seesNow && way.length > 0.2) {
+                foe.heading = headingOf(way)
+                foe.pos = slide(world, foe.pos, way * (0.1 / way.length)).end
+            }
+        }
+        class Chase(val lastSeen: Vec2, val path: List<Vec2>)
+
+        /** He runs behind the first wall in plain view and hides somewhere else without a sound. */
+        fun chase(kind: FoeKind, light: Weather, stance: Stance, hideout: Vec2, noise: Event? = null): Chase {
+            val world = duel(20.0, kind, walls, light)
+            hunt.play(world, 3)
+            assertTrue(world.sense.seesNow)
+            while (world.sense.seesNow) hunt.step(world, Input(mx = 0.8))
+            val lastSeen = checkNotNull(world.sense.lastSeen)
+            world.soldier.pos = hideout
+            world.soldier.stance = stance
+            val path = (1..600).map { tick ->
+                val rules = if (tick == 60 && noise != null) hunt.with(Stage.NOISE) { it.events += noise } else hunt
+                rules.step(world, Input())
+                assertFalse(world.sense.seesNow, "$kind saw him in his hideout")
+                world.foes[0].pos
+            }
+            assertEquals(lastSeen, world.sense.lastSeen)
+            return Chase(lastSeen, path)
+        }
+
+        val west = Vec2(10.0, 272.0)
+        val east = Vec2(90.0, 272.0)
+        for ((kind, light, stance) in listOf(
+            Triple(FoeKind.BANDOOKCHI, Weather.CLEAR, Stance.STAND),
+            Triple(FoeKind.PEHREDAR, Weather.FOG, Stance.CROUCH),
+            Triple(FoeKind.DHAAVA, Weather.CLEAR, Stance.PRONE),
+        )) {
+            val chase = chase(kind, light, stance, west)
+            assertTrue(distance(chase.path.last(), chase.lastSeen) <= 0.2, "$kind stopped at ${chase.path.last()}")
+            assertTrue(distance(chase.lastSeen, SOLDIER_AT) in 3.0..8.0, "${chase.lastSeen}")
+            assertEquals(chase.path, chase(kind, light, stance, east).path, "$kind knew where he went")
+
+            // A stone that lands later is a newer clue, wherever the soldier is.
+            val stone = Vec2(44.0, 238.0)
+            val lured = chase(kind, light, stance, west, Event.Noise(0, stone, 12.0))
+            assertTrue(distance(lured.path.last(), stone) <= 0.2, "$kind stopped at ${lured.path.last()}")
+        }
+    }
+
+    @Test
+    fun `Senses · a forgotten opponent leaves the warnings once`() {
+        val senses = { world: World -> Senses.of(world) }
+        fun World.forgot() = events.filterIsInstance<Forgot>().map { it.foe }
+
+        /** Foes 3, 100 and 101 look away. The first two know something, and the list is not in order of number. */
+        fun alarmed(light: Weather) = duel(30.0, FoeKind.NISHANCHI, weather = light).also { world ->
+            world.addFoe(FoeKind.PEHREDAR, Vec2(20.0, 220.0))
+            world.addFoe(FoeKind.BHAARI, Vec2(80.0, 220.0))
+            world.foes.reverse()
+            for (foe in world.foes) foe.heading = 0.0
+            for (id in listOf(3L, 100L)) raise(world, world.foe(id)!!, Notice.ALERT, SOLDIER_AT)
+            GAME.step(world, Input())
+            assertEquals(listOf(3L, 100L), senses(world).threats)
+            assertEquals(emptyList(), world.forgot())
+        }
+
+        // He calms down. The warning ends on the tick he falls below suspicious, and he still remembers where to look.
+        for (light in listOf(Weather.CLEAR, Weather.NIGHT)) {
+            val world = alarmed(light)
+            val calm = world.foe(3)!!
+            val sound = Heard(Vec2(50.0, 230.0), 0, 14.0, 0.0)
+            senses(world)[calm].heard = sound
+            senses(world)[calm].aware = 40.0
+            senses(world)[100].base = 40.0
+            var told = 0
+            repeat(300) {
+                GAME.step(world, Input())
+                assertEquals(senses(world)[calm].aware >= 35.0, 3L in senses(world).threats)
+                if (world.forgot().isNotEmpty()) {
+                    assertEquals(listOf(3L), world.forgot())
+                    assertEquals(34.5, senses(world)[calm].aware)
+                    told++
+                }
+            }
+            assertEquals(1, told)
+            assertEquals(sound, senses(world)[calm].heard)
+            // The other one never calms down so far.
+            assertEquals(listOf(100L), senses(world).threats)
+
+            // A new alarm warns again, and its end is told again.
+            raise(world, calm, Notice.SUSPICIOUS, SOLDIER_AT)
+            GAME.step(world, Input())
+            assertEquals(listOf(3L, 100L), senses(world).threats)
+            calm.surrendered = true
+            GAME.step(world, Input())
+            assertEquals(listOf(3L), world.forgot())
+        }
+
+        // Someone who dies, gives up or is taken from the world is no threat from that tick on.
+        val ends = listOf<World.() -> Unit>({ foe(3)!!.hp = 0.0 }, { foe(3)!!.surrendered = true }, { foes.removeAll { it.id == 3L } })
+        for ((index, end) in ends.withIndex()) {
+            val world = alarmed(Weather.FOG)
+            GAME.with(Stage.DAMAGE) { it.end() }.step(world, Input())
+            assertEquals(listOf(3L), world.forgot(), "Way $index")
+            assertEquals(listOf(100L), senses(world).threats)
+            GAME.step(world, Input())
+            assertEquals(emptyList(), world.forgot())
+            // Only a man who is gone takes his memory with him.
+            assertEquals(if (index == 2) 0.0 else 70.0, senses(world)[3].aware, "Way $index")
+        }
+    }
+
+    @Test
+    fun `Senses · the warnings are copied and fingerprinted`() {
+        /** Two worlds that know the same, but one must still tell that its foe is no threat any more. */
+        fun calmed(aware: Double) = duel(30.0, FoeKind.RADIOWALA).also {
+            it.foes[0].heading = 0.0
+            it.sense.aware = aware
+            GAME.step(it, Input())
+            it.sense.aware = 0.0
+            it.sense.unseenTicks = 0
+        }
+        val told = calmed(aware = 0.0)
+        val waiting = calmed(aware = 50.0)
+        assertNotEquals(told.fingerprint(), waiting.fingerprint())
+        val copy = waiting.copy()
+        assertEquals(waiting.fingerprint(), copy.fingerprint())
+        GAME.step(copy, Input())
+        assertEquals(listOf<Event>(Forgot(3)), copy.events.filterIsInstance<Forgot>())
+        assertEquals(listOf(3L), Senses.of(waiting).threats)
     }
 }
