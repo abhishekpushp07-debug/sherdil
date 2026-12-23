@@ -7,15 +7,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** What a part is made of and its colour. */
-class Finish(val surface: Surface, colour: Int) {
-    val colour = colour(colour)
+class Finish(val surface: Surface, val colour: Vec3) {
+    constructor(surface: Surface, hex: Int) : this(surface, colour(hex))
 }
 
 /** Points on the middle plane of a gun in millimetres: how far ahead of the shooting hand, how high above it, and so on. */
 fun mm(vararg n: Int) = List(n.size / 2) { Vec3(0.0, n[it * 2 + 1] / 1000.0, -n[it * 2] / 1000.0) }
 
-/** Makes hard, machined shapes. From afar only the shapes that make the outline are left, and those lose their bevels. */
-class Smith(val near: Boolean) {
+/** Makes hard, machined shapes that hang wholly on one joint. From afar only the shapes that make the outline are left, and those lose their bevels. */
+class Smith(val near: Boolean, joint: Int = 0) {
+    private val skin = listOf(joint to 1.0)
     private val mesh = MeshBuilder()
 
     /** Where and how the next parts are put on the gun. */
@@ -36,11 +37,11 @@ class Smith(val near: Boolean) {
     }
 
     private fun corner(at: Vec3, normal: Vec3, u: Double, v: Double, finish: Finish, shade: Double = 1.0) =
-        mesh.vertex(place * at, place.turn * normal, u, v, finish.colour * shade)
+        mesh.vertex(place * at, place.turn * normal, u, v, finish.colour * shade, skin)
 
     /**
      * A slab with the given [outline] seen from the side, [half] as thick to either side of [x], its edges broken by [edge].
-     * Bright wear shows on the edges of metal.
+     * Its edges are worn: bright on metal and a little lighter on everything else, so that a dark gun keeps its shape at dusk.
      */
     fun plate(finish: Finish, outline: List<Vec3>, half: Double, edge: Double = 1.5, x: Double = 0.0, taper: (Vec3) -> Double = { 1.0 }) {
         val points = if (area(outline) > 0) outline else outline.reversed()
@@ -55,7 +56,9 @@ class Smith(val near: Boolean) {
         }
         fun side(p: Vec3) = half / 1000 * taper(p)
         fun aside(p: Vec3, by: Double) = p + Vec3(x / 1000 + by, 0.0, 0.0)
-        val worn = if (finish.surface == Surface.METAL && near) 1.35 else 1.0
+        val metal = finish.surface == Surface.METAL && near
+        val worn = if (metal) 1.2 else 1.0
+        val rubbed = if (metal) 2.4 else 1.5
 
         var run = 0.0
         for (i in 0 until n) {
@@ -72,9 +75,11 @@ class Smith(val near: Boolean) {
             quad(finish, ring[0], ring[3], ring[2], ring[1])
             if (bevel > 0) for (sign in listOf(1.0, -1.0)) {
                 val face = Vec3(sign, 0.0, 0.0)
-                val a = corner(aside(inner[i], sign * side(p)), face, p.y, -p.z, finish)
-                val b = corner(aside(inner[j], sign * side(q)), face, q.y, -q.z, finish)
-                if (sign > 0) quad(finish, ring[0], ring[1], b, a) else quad(finish, ring[3], a, b, ring[2])
+                val a = corner(aside(inner[i], sign * side(p)), face, p.y, -p.z, finish, rubbed)
+                val b = corner(aside(inner[j], sign * side(q)), face, q.y, -q.z, finish, rubbed)
+                val c = corner(aside(p, sign * wide), np, sign * wide, run, finish, rubbed)
+                val d = corner(aside(q, sign * broad), nq, sign * broad, next, finish, rubbed)
+                if (sign > 0) quad(finish, c, d, b, a) else quad(finish, c, a, b, d)
             }
             run = next
         }
@@ -129,7 +134,7 @@ class Smith(val near: Boolean) {
     /** A bent strip in the middle plane, as a trigger guard is. [wide] goes from side to side. */
     fun strip(finish: Finish, path: List<Vec3>, wide: Double, thick: Double) {
         val out = path.indices.map { i -> (path[minOf(i + 1, path.size - 1)] - path[maxOf(i - 1, 0)]).unit().let { Vec3(0.0, -it.z, it.y) } }
-        mesh.strap(Trim(finish.surface, null, finish.colour), path.map { place * it }, out.map { place.turn * it }, wide / 1000, thick / 1000)
+        mesh.strap(Trim(finish.surface, null, finish.colour, skin), path.map { place * it }, out.map { place.turn * it }, wide / 1000, thick / 1000)
     }
 
     private fun quad(finish: Finish, a: Int, b: Int, c: Int, d: Int) {
