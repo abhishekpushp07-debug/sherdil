@@ -194,7 +194,7 @@ internal fun loseCover(world: World) {
     if (soldier.hp <= 0.0 || world.cover.any { it.id == shelter.cover }) return
     val home = soldier.pos - shelter.lean
     val ahead = home + forward(shelter.heading) * COVER_REACH
-    val next = nearestInReach(world, home) { crossing(home, ahead, it.shape) != null }
+    val next = nearestInReach(world, home, soldier.raised) { crossing(home, ahead, it.shape) != null }
     soldier.shelter = next?.let { shelter.copy(cover = it.id) }
     if (next == null) world.events += Event.LeftCover
 }

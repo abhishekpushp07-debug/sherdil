@@ -25,7 +25,7 @@ import app.sherdil.rules.minus
  */
 fun field(vararg exits: Vec2): World {
     val entries = exits.mapIndexed { index, pos -> EntryPoint(index + 1L, pos, EntryKind.DOOR) }
-    return Scenario("field", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0)).world(7, SquadPlan(entries = entries)).also {
+    return Scenario("field", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), setups = listOf(SquadPlan(entries = entries))).world(7).also {
         it.soldier.hp = 1e6
         it.soldier[Slot.LONG0] = null
         it.soldier[Slot.SIDE] = null

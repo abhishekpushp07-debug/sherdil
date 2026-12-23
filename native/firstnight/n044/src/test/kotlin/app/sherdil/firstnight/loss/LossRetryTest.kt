@@ -144,6 +144,8 @@ private fun Attempt.mustReturnHere(check: () -> Unit = {}) {
     assertEquals(losses[0], losses[1], "The same mistake is explained the same way")
 }
 
+private fun World.burning() = lights.any { tick < it.until }
+
 class LossRetryTest {
     @Test
     fun `Loss retry · in each of the five steps he begins again where that step began`() {
@@ -289,7 +291,7 @@ class LossRetryTest {
         attempt.playTo("collect")
         attempt.mustReturnHere {
             assertFalse(attempt.world.fence)
-            assertFalse(attempt.night.flareBurning)
+            assertFalse(attempt.world.burning())
             assertEquals(emptyList(), attempt.shown())
         }
         repeat(700) {
@@ -304,12 +306,12 @@ class LossRetryTest {
         val attempt = night()
         attempt.playTo("defend")
         repeat(2) {
-            assertTrue(attempt.world.fence && attempt.night.flareBurning)
+            assertTrue(attempt.world.fence && attempt.world.burning())
             assertEquals(4, attempt.shown().size)
             var opened = 0
             repeat(700) { attempt.step(quiet); opened += attempt.world.events.count { it == Event.CoverBroken(ChowkiId.WEST_FENCE) } }
             assertEquals(1, opened)
-            assertFalse(attempt.world.fence || attempt.night.flareBurning)
+            assertFalse(attempt.world.fence || attempt.world.burning())
             attempt.fall()
             attempt.retry()
         }
