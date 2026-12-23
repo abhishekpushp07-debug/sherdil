@@ -1,5 +1,7 @@
 package app.sherdil.save
 
+import app.sherdil.rules.Difficulty
+
 const val MOST_IZZAT = 100
 
 enum class Language { HINGLISH, HINDI, ENGLISH }
@@ -16,6 +18,7 @@ data class Profile(
     val izzat: Int = MOST_IZZAT,
     /** The attempts that izzat has in it already. The two belong together, so take both from one profile. */
     val counted: Set<Long> = emptySet(),
+    val levels: LevelBook = LevelBook(),
 ) {
     init {
         require(izzat in 0..MOST_IZZAT) { "Izzat cannot be $izzat" }
@@ -31,6 +34,13 @@ data class Profile(
             list(attempts) { long(it) }
             int(izzat)
             list(counted) { long(it) }
+            choice(levels.chosen)
+            list(levels.best.entries) { (scenario, win) ->
+                text(scenario)
+                long(win.ticks)
+                int(win.kills)
+                choice(win.level)
+            }
             done()
         }
         return Envelope(FORMAT, header = ByteArray(0), payload).seal(MAGIC)
@@ -44,10 +54,16 @@ data class Profile(
             val from = SaveReader(envelope.payload)
             Profile(
                 from.choice(Language.entries), from.list { Claim(long(), text()) }.toSet(), from.list { long() }.toSet(),
-                from.int(), from.list { long() }.toSet(),
+                from.int(), from.list { long() }.toSet(), from.levels(),
             ).also { from.finish("The profile") }
         } catch (_: Exception) {
             null
+        }
+
+        private fun SaveReader.levels(): LevelBook {
+            val chosen = choice(Difficulty.entries)
+            val best = list { text() to Best(long(), int(), choice(Difficulty.entries)) }
+            return LevelBook(chosen, best.toMap()).also { require(it.best.size == best.size) { "A mission has two best wins" } }
         }
 
         /** "SHPR" */

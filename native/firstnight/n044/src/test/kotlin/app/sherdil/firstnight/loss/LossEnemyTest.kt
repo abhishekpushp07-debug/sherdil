@@ -5,8 +5,8 @@ import app.sherdil.ai.minds.Changed
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.Tell
 import app.sherdil.firstnight.Attempt
+import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Night
-import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.devices
 import app.sherdil.firstnight.hutHealth
 import app.sherdil.rules.Action
@@ -31,7 +31,6 @@ import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.guard
-import app.sherdil.rules.insideArc
 import app.sherdil.rules.keyedEvents
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
@@ -77,7 +76,7 @@ class LossEnemyTest {
     /** False when this seed has no night to check: the hut burned on the way, nobody was left for a step, or it took too long. */
     private fun retriesAgree(seed: Long): Boolean {
         // The attack ends with every man down, so one more stands far away for the last two steps.
-        val mission = chowki7().let { night ->
+        val mission = FirstNight.mission.let { night ->
             night.copy(scenario = night.scenario.copy(foes = night.scenario.foes + ScenarioFoe(FAR_GUARD, FoeKind.PEHREDAR, Vec2(150.0, 210.0))))
         }
         val attempt = Attempt(mission, enemies, seed)
@@ -142,7 +141,7 @@ class LossEnemyTest {
 
     /** Plays until he falls, only through his input. Null when he is still alive at the end. */
     private fun lose(mistake: Mistake, fromTheAttack: Boolean, level: Difficulty, seed: Long): Lost? {
-        val attempt = Attempt(chowki7(), enemies, seed, Options(level))
+        val attempt = FirstNight.attempt(seed, Options(level))
         val log = InputLog("chowki7", seed, options = attempt.world.options)
         val player = Player()
         val random = Random(seed)
@@ -212,8 +211,10 @@ class LossEnemyTest {
         val soldier = world.soldier
         val open = standing.all { gap(it.shape, kill.at) > 4.0 }
         val ducked = soldier.guard == Guard.DUCKED && standing.any { it.id == soldier.shelter?.cover && gap(it.shape, kill.at) <= COVER_REACH }
+        // Cover protects 60 degrees to either side of its front, so a shot from beside it has less than half its length along that front.
+        val beside = soldier.shelter?.let { sin(it.heading) * (kill.from.x - kill.at.x) - cos(it.heading) * (kill.from.y - kill.at.y) < metres / 2 - 1e-9 } == true
         return when {
-            !stopped && ducked && !insideArc(world, soldier, kill.from) -> Reason.EXPOSED_SIDE
+            !stopped && ducked && beside -> Reason.EXPOSED_SIDE
             !stopped && open && soldier.action is Action.Reload -> Reason.RELOADING_IN_THE_OPEN
             !stopped && open && openTicks > 3 * TICKS_PER_SECOND -> Reason.OPEN_GROUND
             else -> null
@@ -222,7 +223,7 @@ class LossEnemyTest {
 
     /** The night itself is recorded too. Played again it ends in the same loss. */
     private fun assertPlaysAgain(lost: Lost) {
-        val again = chowki7().replay(lost.log, enemies)
+        val again = FirstNight.mission.replay(lost.log, enemies)
         assertEquals(lost.world.loss, again.loss, lost.name)
         assertEquals(lost.world.fingerprint(), again.fingerprint(), lost.name)
     }
@@ -293,9 +294,10 @@ class LossEnemyTest {
 
             assertPlaysAgain(lost)
         }
-        // The evidence quotes these two lines.
+        // The evidence quotes these lines.
         val (posts, falls) = sample.partition { it.world.loss?.primary is LossCause.PostFell }
         val reasons = falls.groupingBy { it.fall.reason }.eachCount()
+        println("HIDDEN SHOOTER ${falls.count { it.fall.hit?.seen == false }}")
         println("SAMPLE ${sample.size} defeats: the hut ${posts.size}, $reasons")
         println("WITHOUT ADVICE ${falls.filter { it.fall.reason == null }.groupingBy { it.unadvised() }.eachCount()}")
     }

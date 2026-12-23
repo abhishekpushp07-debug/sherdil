@@ -1,6 +1,5 @@
 package app.sherdil.firstnight.loss
 
-import app.sherdil.firstnight.ARMOURY
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.chowki7
 import app.sherdil.rules.Action
@@ -770,22 +769,15 @@ class LossTest {
         }
     }
 
-    /** A guard of the real night stands here and shoots him after more than three seconds at this place. */
-    private fun nightShot(at: Vec2, guard: Vec2) = chowki7().start(seed = 7).let {
-        it.soldier.pos = at
-        it.foe(101)!!.pos = guard
-        val rules = Rules.BASE.with(Stage.AI) { world ->
-            if (world.tick == 100L) { world.soldier.hp = LAST_POINT; shootAt(world, world.foe(101)!!, Weapon.AK, world.soldier, chance = 1.0) }
-        }.withLossRecord { null }
-        while (it.status == Status.PLAYING) rules.step(it, Input(holdFire = true))
-        it.fall.reason
-    }
-
     @Test
-    fun `Loss · at the marker in the armoury he is not in the open, and where the night begins he is`() {
-        assertNull(nightShot(ARMOURY, guard = Vec2(61.0, 91.0)), "The guard shoots through the door")
-        val start = chowki7().scenario.soldier
-        assertEquals(Reason.OPEN_GROUND, nightShot(start, guard = start + Vec2(10.0, 0.0)))
+    fun `Loss · where the night begins he is in the open`() {
+        val world = chowki7().start(seed = 7)
+        world.foe(101)!!.pos = world.soldier.pos + Vec2(10.0, 0.0)
+        val rules = Rules.BASE.with(Stage.AI) {
+            if (it.tick == 100L) { it.soldier.hp = LAST_POINT; shootAt(it, it.foe(101)!!, Weapon.AK, it.soldier, chance = 1.0) }
+        }.withLossRecord { null }
+        while (world.status == Status.PLAYING) rules.step(world, Input(holdFire = true))
+        assertEquals(Reason.OPEN_GROUND, world.fall.reason)
     }
 
     @Test

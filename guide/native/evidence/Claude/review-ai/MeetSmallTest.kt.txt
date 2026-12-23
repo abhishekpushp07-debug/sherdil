@@ -1,0 +1,147 @@
+package app.sherdil.ai.n027
+
+import app.sherdil.ai.minds.Act
+import app.sherdil.ai.minds.Acted
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.pressure.Pressure
+import app.sherdil.ai.squads.EntryKind
+import app.sherdil.ai.squads.EntryPoint
+import app.sherdil.ai.squads.PlannedSquad
+import app.sherdil.ai.squads.SquadPlan
+import app.sherdil.ai.squads.Squads
+import app.sherdil.ai.squads.expectSquad
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Slot
+import app.sherdil.rules.Soldier
+import app.sherdil.rules.SquadRole
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.distance
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.minus
+import kotlin.math.PI
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The finds of [MeetTest], each made as small as it goes. */
+class MeetSmallTest {
+    private val rules = Rules.BASE.withDirector()
+
+    /** The soldier faces north and turns to nobody. Those north of him look at him. */
+    private fun field(vararg men: Pair<FoeKind, Vec2>, seed: Long = 7) =
+        World(seed, Size(100.0, 100.0), Soldier(0, Vec2(50.0, 50.0), 1e9), nextId = 1).also { world ->
+            world.soldier.hand = Slot.KHUKRI
+            for ((kind, at) in men) world.foe(world.addFoe(kind, at))!!.heading = PI
+            world.addCover(CoverKind.ROCK, Shape.Box(48.0, 28.0, 4.0, 2.0))
+        }
+
+    private fun World.runs(foe: Foe) = (Pressure.of(this).secret("flanks") as Map<*, *>)[foe.id]?.secret("runs") == true
+    private fun World.step() = rules.step(this, Input(holdFire = true))
+
+    @Test
+    fun `Meet · the tick in which a man sets off round the soldier is no longer than any other`() {
+        val fast = mutableListOf<String>()
+        for (free in 62..162 step 2) {
+            val world = field(FoeKind.DHAAVA to Vec2(50.0, 15.0))
+            for (x in listOf(42.0, 49.0, 56.0)) for (y in listOf(23.0, 32.0)) world.addCover(CoverKind.ROCK, Shape.Box(x, y, 3.0, 2.0))
+            val man = world.foes[0]
+            repeat(300) {
+                // The player looks at him from tick 60 on, and turns his back to him later.
+                if (world.tick >= 60) world.soldier.heading = headingOf(man.pos - world.soldier.pos) + if (world.tick >= free) PI else 0.0
+                val from = man.pos
+                world.step()
+                val share = distance(from, man.pos) * 30 / man.kind.speed
+                if (share > 1.01) fast += "turned at $free, tick ${world.tick - 1}: $share"
+            }
+        }
+        assertTrue(fast.isEmpty(), "${fast.size} of 51: $fast")
+    }
+
+    @Test
+    fun `Meet · a man who has warned the player fires before he runs round him`() {
+        val empty = mutableListOf<String>()
+        for (free in 160..260 step 2) {
+            val world = field(FoeKind.DHAAVA to Vec2(50.0, 25.0))
+            val man = world.foes[0]
+            repeat(300) {
+                // The player looks at him from tick 60 on, and turns his back to him later.
+                if (world.tick >= 60) world.soldier.heading = headingOf(man.pos - world.soldier.pos) + if (world.tick >= free) PI else 0.0
+                world.step()
+                if (Acted(man.id, Act.SHOT) in world.events && world.runs(man) && world.events.none { it is Event.Shot }) empty += "turned at $free, tick ${world.tick - 1}"
+            }
+        }
+        assertTrue(empty.isEmpty(), "${empty.size} of 51: $empty")
+    }
+
+    @Test
+    fun `Meet · the last flanker who takes the line does not run round`() {
+        val world = field(FoeKind.DHAAVA to Vec2(50.0, 20.0), FoeKind.BANDOOKCHI to Vec2(46.0, 20.0))
+        world.parts["n025"] = SquadPlan(listOf(PlannedSquad(1, listOf(1, 2)))).make(world)
+        repeat(60) { world.step() }
+        world.foe(2)!!.hp = 0.0
+        val man = world.foe(1)!!
+        repeat(3) { world.step() }
+        val member = Squads.of(world).all.single().members.first { it.id == 1L }
+        assertEquals(SquadRole.LINE, member.job, "He has taken over the line")
+        var ran = 0
+        repeat(200) { world.step(); if (world.runs(man)) ran++ }
+        assertEquals(0, ran, "Ticks for which a man with the job ${member.job} still ran round the soldier")
+    }
+
+    @Test
+    fun `Meet · a man who loses heart to search does not leave a warning without shots`() {
+        val empty = mutableListOf<String>()
+        for (seed in 1L..60L) {
+            val world = field(FoeKind.BANDOOKCHI to Vec2(40.0, 25.0), seed = seed)
+            world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(48.0, 48.0, 4.0, 0.8))
+            val man = world.foes[0]
+            repeat(420) {
+                val before = Minds.of(world)[man].state
+                rules.step(world, Input(holdFire = true, stance = Stance.CROUCH.takeIf { world.tick == 75L }))
+                if (Acted(man.id, Act.SHOT) in world.events && (before is State.Alert || Minds.of(world)[man].state is State.Alert)) empty += "seed $seed, tick ${world.tick - 1}"
+            }
+        }
+        assertTrue(empty.isEmpty(), "${empty.size}: $empty")
+    }
+
+    @Test
+    fun `Meet · men who arrive at an edge stand on the map from the start`() {
+        val world = World(7, Size(130.0, 130.0), Soldier(0, Vec2(65.0, 65.0), 1e9), nextId = 1)
+        world.addCover(CoverKind.STONE_WALL_HIGH, Shape.Box(40.0, 10.0, 50.0, 1.0))
+        world.parts["n025"] = SquadPlan(entries = listOf(EntryPoint(1, Vec2(65.0, 2.0), EntryKind.EDGE))).make(world)
+        expectSquad(world, List(3) { FoeKind.BANDOOKCHI }, Vec2(65.0, 65.0), listOf(Vec2(65.0, 2.0)), optional = false)
+        repeat(600) { if (world.foes.isEmpty()) world.step() }
+        assertEquals(3, world.foes.size)
+        val nearest = world.foes.minOf { minOf(it.pos.x, it.pos.y) }
+        assertTrue(nearest >= 0.35, "A man stands $nearest m from the edge: ${world.foes.map { it.pos }}")
+    }
+
+    @Test
+    fun `Meet · two riflemen who start to push move once in that tick`() {
+        val fast = mutableListOf<String>()
+        for (seed in 1L..40L) {
+            val world = field(FoeKind.BANDOOKCHI to Vec2(40.0, 25.0), FoeKind.BANDOOKCHI to Vec2(62.0, 27.0), seed = seed)
+            world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(48.0, 48.0, 4.0, 0.8))
+            repeat(600) {
+                // He is seen, ducks behind the wall and stays there.
+                val men = world.foes.associate { it.id to it.pos }
+                rules.step(world, Input(holdFire = true, stance = Stance.CROUCH.takeIf { world.tick == 75L }))
+                for (foe in world.foes) {
+                    val share = distance(men.getValue(foe.id), foe.pos) * 30 / foe.kind.speed
+                    if (share > 1.01) fast += "seed $seed tick ${world.tick - 1} man ${foe.id}: $share"
+                }
+            }
+        }
+        assertTrue(fast.isEmpty(), "${fast.size}: $fast")
+    }
+}

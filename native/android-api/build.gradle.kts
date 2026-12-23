@@ -16,6 +16,7 @@ dependencies {
     android8("com.toasttab.android:gummy-bears-api-26:0.16.0@signature")
     game("app.sherdil:checkpoint-adapter:0.1.0")
     game("app.sherdil:actors:0.1.0")
+    game("app.sherdil.actors:cues:0.1.0")
     for (phase in listOf("n039", "n041", "n043", "n044", "n045", "n046")) game("app.sherdil.firstnight:$phase:0.1.0")
 }
 
