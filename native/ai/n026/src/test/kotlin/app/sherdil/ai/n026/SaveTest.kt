@@ -58,7 +58,7 @@ class SaveTest {
         assertPartIsSaved(MoraleCodec, full())
     }
 
-    /** Saves this world and opens it again. The phases below cannot be saved yet, so their memories are left out. */
+    /** Saves this world and opens it again. RealSaveTest saves them with the phases below. Here their memories are left out. */
     private fun checkpoint(world: World): World {
         val alone = world.copy().also { it.parts.keys.retainAll(setOf(Morale.NAME)) }
         val scenario = Scenario("field", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0))

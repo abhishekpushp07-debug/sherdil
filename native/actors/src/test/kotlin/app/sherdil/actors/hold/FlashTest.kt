@@ -2,9 +2,12 @@ package app.sherdil.actors.hold
 
 import app.sherdil.rules.Event
 import app.sherdil.rules.EventKey
+import app.sherdil.rules.Gun
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.SUPPRESSOR
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.keyedEvents
@@ -131,6 +134,64 @@ class FlashTest {
             recent.observe(world)
             assertTrue(world.events.any { it is Event.Shot })
             assertEquals(last, recent.flashes)
+        }
+    }
+
+    @Test
+    fun `Flash · a suppressed shot shows no flash, and the gun aims and kicks as after a loud one`() {
+        for (weapon in Weapon.entries.filter { it.firstMode != null && Gun(1, it).takes(SUPPRESSOR) }) {
+            val world = duel().also { it.arm(weapon) }
+            world.soldier.gun!!.attachments += SUPPRESSOR
+            val (quiet, loud) = List(2) { Recent(world.soldier.id) }
+            var shots = 0
+            var kills = 0
+            repeat(500) {
+                // He aims down at a crouched man. The last round kills, and then only the shot knows where he aimed.
+                world.foes[0].stance = Stance.CROUCH
+                if (shots == 3) world.foes[0].hp = minOf(world.foes[0].hp, 1.0)
+                Rules.BASE.step(world, Input())
+                quiet.observe(world)
+                // The same tick once more, as if every shot had flashed.
+                world.events.replaceAll { if (it is Event.Shot) it.copy(flash = true) else it }
+                loud.observe(world)
+                val at = "$weapon on tick ${world.tick}"
+                assertEquals(emptyList(), quiet.flashes, at)
+                assertEquals(loud.sinceShot, quiet.sinceShot, at)
+                assertEquals(loud.aim(), quiet.aim(), at)
+                assertEquals(loud.kick(), quiet.kick(), at)
+                kills += world.events.count { it is Event.Kill }
+                if (loud.sinceShot == 0L) {
+                    shots++
+                    assertTrue(loud.flashes.isNotEmpty(), at)
+                }
+            }
+            assertEquals(1, kills, "$weapon after $shots shots")
+        }
+    }
+
+    /**
+     * No gun fires faster than every second tick yet, and then one flash is gone before the next round. So these rounds leave on
+     * four ticks in a row, some of them through a suppressor.
+     */
+    @Test
+    fun `Flash · quiet and loud rounds of one burst each keep to themselves`() {
+        for (pattern in 1..14) {
+            val world = duel().also { it.arm(Weapon.SMG) }
+            val gun = world.soldier.gun!!
+            fun loud(round: Int) = pattern shr round and 1 == 1
+            val burst = Rules.BASE.with(Stage.FIRE) {
+                val round = it.tick.toInt()
+                gun.attachments = if (round < 4 && !loud(round)) listOf(SUPPRESSOR) else emptyList()
+                if (round < 4) shootAt(it, it.soldier, Weapon.SMG, it.foes[0], chance = 1.0, gun = gun)
+            }
+            val recent = Recent(world.soldier.id)
+            for (tick in 0..6) {
+                burst.step(world, Input(holdFire = true))
+                recent.observe(world)
+                val lit = (0..3).filter { loud(it) && tick - it in 0 until FLASH_TICKS }.map { it.toLong() }
+                assertEquals(lit, recent.flashes.map { it.id.tick }, "Loud rounds ${(0..3).filter(::loud)}, tick $tick")
+                assertEquals(maxOf(0L, tick - 3L), recent.sinceShot)
+            }
         }
     }
 }

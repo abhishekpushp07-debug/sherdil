@@ -1,0 +1,233 @@
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt
+index 713453025..adffdbcae 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt
+@@ -11,6 +11,7 @@ import app.sherdil.actors.rig.Socket
+ import app.sherdil.actors.rig.Vec3
+ import app.sherdil.actors.rig.bend
+ import app.sherdil.actors.rig.clamp
++import app.sherdil.actors.rig.hand
+ import app.sherdil.actors.rig.knuckle
+ import app.sherdil.actors.rig.mix
+ import app.sherdil.actors.rig.reachHand
+@@ -110,7 +111,7 @@ fun shoulder(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing:
+     val tube = weapon == Weapon.ROCKET
+     val facing = legs.facing(bearing)
+     val pose = legs.turned(pitch, bearing, if (tube) TUBE_BLADE else BLADE, LEAN + 6 * crouch, kick.back * GIVES, smooth(raised))
+-    return pose.mount(weapon, facing, legs.frame(Bone.HEAD).turn, 1 - legs.ducked, pitch, lowest = (pitch - LOWERED * smooth(ACROSS, ASIDE, bearing)).coerceAtLeast(minOf(pitch, LOWEST)), if (tube) TUBE_REST else BUTT_REST, SOCKETS.getValue(weapon).support!!, raised, dip, kick)
++    return pose.mount(weapon, facing, legs.turn(Bone.HEAD), 1 - legs.ducked, pitch, lowest = (pitch - LOWERED * smooth(ACROSS, ASIDE, bearing)).coerceAtLeast(minOf(pitch, LOWEST)), if (tube) TUBE_REST else BUTT_REST, SOCKETS.getValue(weapon).support!!, raised, dip, kick)
+ }
+ 
+ /**
+@@ -144,8 +145,8 @@ internal fun Pose.mount(weapon: Weapon, facing: Quat, gaze: Quat, sights: Double
+     }
+     val right = pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * Vec3(1.0, -0.6, 0.2))
+     val left = pose.reachHand(Side.LEFT, gun * support, facing * Vec3(-0.25, -1.0, 0.1))
+-    pose.closeRight()
+-    pose.cradle()
++    CLOSED.on(pose)
++    CRADLE.on(pose)
+     pose.layThumb(Side.LEFT, aim * Vec3(-0.05, 0.0, -1.0))
+     return Hold(pose, gun, right, left)
+ }
+@@ -176,8 +177,8 @@ fun pistol(legs: Pose, crouch: Double, pitch: Double, bearing: Double, dip: Doub
+     val gun = Frame(eye + aim * (Vec3.FORWARD * PISTOL_REACH - sockets.sight!!.rear) + aim * (PISTOL_IN * near + Vec3(0.0, 0.0, kick.back / 2)), aim * turnX(PISTOL_UP * near + kick.up))
+     val right = pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * Vec3(0.6, -1.0, 0.0))
+     val left = pose.reachHand(Side.LEFT, gun * sockets.support!!, facing * Vec3(-0.6, -1.0, 0.0))
+-    pose.closeRight()
+-    pose.cover()
++    CLOSED.on(pose)
++    COVER.on(pose)
+     // The right thumb goes round the back of the grip and then ahead. The left one lies along the frame below it.
+     pose.layThumb(Side.RIGHT, aim * Vec3(-1.0, 0.0, -0.3), aim * Vec3(-0.1, -0.4, -1.0))
+     pose.layThumb(Side.LEFT, aim * Vec3(-0.15, -0.4, -1.0), aim * Vec3(0.0, 0.0, -1.0))
+@@ -195,7 +196,7 @@ fun blade(legs: Pose, crouch: Double, pitch: Double, bearing: Double): Hold {
+     val khukri = Frame(chest + facing * Vec3(0.24, -0.06, -0.36), facing * turnX(30 + pitch / 3))
+     val right = pose.reachHand(Side.RIGHT, khukri * SOCKETS.getValue(Weapon.KHUKRI).grip, facing * Vec3(0.6, -1.0, 0.2))
+     val left = pose.reachHand(Side.LEFT, Frame(chest + facing * Vec3(-0.12, 0.04, -0.34), facing * turnX(50.0)), facing * Vec3(-0.6, -1.0, 0.0))
+-    pose.closeRight()
++    CLOSED.on(pose)
+     pose.curl(Side.RIGHT, Digit.INDEX, 65.0, 75.0, 45.0)
+     return Hold(pose, khukri, right, left)
+ }
+@@ -223,7 +224,7 @@ private const val WALKS = 57.0
+ private const val DUCKS = 62.0
+ 
+ /** How far these legs have him ducked, from 0 to 1. From there no neck brings an eye to the sights. */
+-private val Pose.ducked get() = smooth(WALKS, DUCKS, Math.toDegrees(acos((frame(Bone.CHEST).turn * Vec3.UP).y.coerceIn(-1.0, 1.0))))
++private val Pose.ducked get() = smooth(WALKS, DUCKS, Math.toDegrees(acos((turn(Bone.CHEST) * Vec3.UP).y.coerceIn(-1.0, 1.0))))
+ 
+ /**
+  * The legs as they are, with the back turned toward the aim. The chest ends [blade] degrees to the right of it.
+@@ -237,11 +238,11 @@ private fun Pose.turned(pitch: Double, bearing: Double, blade: Double, lean: Dou
+     // Every bend is an axis with the degrees round it, and he leans the way he aims, whichever way his hips face.
+     val ahead = Vec3.UP cross facing(bearing) * Vec3.FORWARD
+     // The bow turns with him from his hips to the aim, or it would take his left shoulder away from the gun.
+-    val bow = turnY(-bearing) * Quat.arc(this[Bone.PELVIS] * Vec3.UP, frame(Bone.CHEST).turn * Vec3.UP).toRotationVector() * Math.toDegrees(1.0)
++    val bow = turnY(-bearing) * Quat.arc(this[Bone.PELVIS] * Vec3.UP, turn(Bone.CHEST) * Vec3.UP).toRotationVector() * Math.toDegrees(1.0)
+     val more = mix((EASY - (bow dot ahead)).coerceAtLeast(0.0), lean, aims) - pitch / 2 - gives
+     for ((bone, share) in BACK) {
+         // The walk bows all joints of the back alike.
+-        val round = pose.frame(bone.parent!!).turn.inverse() * (bow * ((1 - aims) / BACK.size) + ahead * (share * more))
++        val round = pose.turn(bone.parent!!).inverse() * (bow * ((1 - aims) / BACK.size) + ahead * (share * more))
+         pose.bend(bone, flex = -round.x, aside = -round.z, twist = share * (bearing + blade))
+         pose.clamp(bone)
+     }
+@@ -250,22 +251,32 @@ private fun Pose.turned(pitch: Double, bearing: Double, blade: Double, lean: Dou
+ 
+ /** Turns the face along the aim. The neck does half of it. */
+ private fun Pose.face(aim: Quat) {
+-    val rest = frame(Bone.CHEST).turn.inverse() * aim
++    val rest = turn(Bone.CHEST).inverse() * aim
+     this[Bone.NECK] = slerp(Quat.IDENTITY, rest, 0.5)
+     clamp(Bone.NECK)
+-    this[Bone.HEAD] = frame(Bone.NECK).turn.inverse() * aim
++    this[Bone.HEAD] = turn(Bone.NECK).inverse() * aim
+     clamp(Bone.HEAD)
+ }
+ 
++/** Fingers that always bend the same way, worked out once. */
++private class Grip(bend: Pose.() -> Unit) {
++    private val made = Pose().apply(bend)
++    private val bones = Bone.entries.filter { made[it] !== Quat.IDENTITY }
++
++    fun on(pose: Pose) {
++        for (bone in bones) pose[bone] = made[bone]
++    }
++}
++
+ /** The right hand closes on the grip, with its first finger at the trigger. */
+-private fun Pose.closeRight() {
++private val CLOSED = Grip {
+     curl(Side.RIGHT, Digit.THUMB, 35.0)
+     curl(Side.RIGHT, Digit.INDEX, 30.0, 45.0, 45.0)
+     for (digit in listOf(Digit.MIDDLE, Digit.RING, Digit.LITTLE)) curl(Side.RIGHT, digit, 65.0, 75.0, 45.0)
+ }
+ 
+ /** The left hand makes a cradle for the fore-end. */
+-private fun Pose.cradle() {
++private val CRADLE = Grip {
+     curl(Side.LEFT, Digit.INDEX, 5.0, 60.0, 40.0)
+     curl(Side.LEFT, Digit.MIDDLE, 22.0, 60.0, 40.0)
+     curl(Side.LEFT, Digit.RING, 38.0, 60.0, 40.0)
+@@ -273,17 +284,19 @@ private fun Pose.cradle() {
+ }
+ 
+ /** The left hand closes over the right one, and its thumb points ahead under the slide. */
+-private fun Pose.cover() {
++private val COVER = Grip {
+     for (digit in listOf(Digit.INDEX, Digit.MIDDLE, Digit.RING, Digit.LITTLE)) curl(Side.LEFT, digit, 55.0, 60.0, 35.0)
+ }
+ 
+ /** Points the root of a thumb one way and the rest of it another, as far as the joints turn. */
+ private fun Pose.layThumb(side: Side, root: Vec3, rest: Vec3 = root) {
++    var above = turn(hand(side))
+     for (number in 1..3) {
+         val bone = knuckle(side, Digit.THUMB, number)
+         val straight = if (number < 3) knuckle(side, Digit.THUMB, number + 1).offset else bone.offset
+         val way = if (number == 1) root else rest
+-        this[bone] = Quat.aligning(straight, Vec3.UP, frame(bone.parent!!).turn.inverse() * way, Vec3.UP)
++        this[bone] = Quat.aligning(straight, Vec3.UP, above.inverse() * way, Vec3.UP)
+         clamp(bone)
++        above *= this[bone]
+     }
+ }
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Look.kt b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Look.kt
+index c000d6ba4..438e507de 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Look.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Look.kt
+@@ -3,6 +3,7 @@ package app.sherdil.actors.hold
+ import app.sherdil.actors.rig.Bone
+ import app.sherdil.actors.rig.Frame
+ import app.sherdil.actors.rig.Pose
++import app.sherdil.actors.rig.Quat
+ import app.sherdil.actors.rig.Vec3
+ import app.sherdil.actors.rig.bend
+ import app.sherdil.actors.rig.clamp
+@@ -31,45 +32,68 @@ private const val SWEEPS = 12
+  */
+ internal fun Pose.lookAlong(chest: Frame, sight: Frame) {
+     val angles = START.copyOf()
+-    fun turn() {
++    fun neck(): Quat {
+         bend(Bone.NECK, angles[0], angles[1], angles[2])
+-        bend(Bone.HEAD, angles[3], angles[4], angles[5])
+         clamp(Bone.NECK)
++        return this[Bone.NECK]
++    }
++
++    fun head(): Quat {
++        bend(Bone.HEAD, angles[3], angles[4], angles[5])
+         clamp(Bone.HEAD)
++        return this[Bone.HEAD]
+     }
+ 
+-    fun miss(): DoubleArray {
+-        turn()
+-        val head = chest * Frame(Bone.NECK.offset, this[Bone.NECK]) * Frame(Bone.HEAD.offset, this[Bone.HEAD])
+-        val eye = sight.inverse() * (head * AIMING_EYE)
+-        val tilt = (sight.turn.inverse() * head.turn).toRotationVector() * Math.toDegrees(1.0)
+-        return doubleArrayOf(eye.x * 1000, eye.y * 1000, tilt.x * CROOKED.x, tilt.y * CROOKED.y, tilt.z * CROOKED.z)
++    val toSight = sight.inverse()
++    fun miss(neck: Frame, turn: Quat, out: DoubleArray, o: Int) {
++        val head = neck * Frame(Bone.HEAD.offset, turn)
++        val eye = toSight * (head * AIMING_EYE)
++        val tilt = (toSight.turn * head.turn).toRotationVector() * Math.toDegrees(1.0)
++        out[o] = eye.x * 1000
++        out[o + 1] = eye.y * 1000
++        out[o + 2] = tilt.x * CROOKED.x
++        out[o + 3] = tilt.y * CROOKED.y
++        out[o + 4] = tilt.z * CROOKED.z
+     }
+ 
++    val now = DoubleArray(5)
++    val slopes = DoubleArray(30)
++    val stiffness = DoubleArray(6)
++    val change = DoubleArray(6)
+     repeat(STEPS) {
+-        val now = miss()
+-        val slopes = Array(6) { i ->
++        val neck = chest * Frame(Bone.NECK.offset, neck())
++        val head = head()
++        miss(neck, head, now, 0)
++        for (i in 0 until 6) {
+             // Try the way that stays inside the limits.
+             val nudge = if (angles[i] > 0) -0.5 else 0.5
+             angles[i] += nudge
+-            val then = miss()
++            // A nudge moves only one of the two bones.
++            if (i < 3) miss(chest * Frame(Bone.NECK.offset, neck()), head, slopes, i * 5) else miss(neck, head(), slopes, i * 5)
+             angles[i] -= nudge
+-            DoubleArray(5) { (then[it] - now[it]) / nudge }
++            stiffness[i] = 0.0
++            for (k in 0 until 5) {
++                val slope = (slopes[i * 5 + k] - now[k]) / nudge
++                slopes[i * 5 + k] = slope
++                stiffness[i] += slope * slope
++            }
++            stiffness[i] += BEND * BEND
+         }
+-        val change = DoubleArray(6)
++        change.fill(0.0)
+         repeat(SWEEPS) {
+             for (i in 0 until 6) {
+                 var push = -BEND * BEND * angles[i]
++                change[i] = 0.0
+                 for (k in 0 until 5) {
+                     var rest = now[k]
+-                    for (j in 0 until 6) if (j != i) rest += slopes[j][k] * change[j]
+-                    push -= slopes[i][k] * rest
++                    for (j in 0 until 6) rest += slopes[j * 5 + k] * change[j]
++                    push -= slopes[i * 5 + k] * rest
+                 }
+-                val stiffness = slopes[i].sumOf { it * it } + BEND * BEND
+-                change[i] = (angles[i] + push / stiffness).coerceIn(LEAST[i], MOST[i]) - angles[i]
++                change[i] = (angles[i] + push / stiffness[i]).coerceIn(LEAST[i], MOST[i]) - angles[i]
+             }
+         }
+         for (i in 0 until 6) angles[i] += change[i]
+     }
+-    turn()
++    neck()
++    head()
+ }

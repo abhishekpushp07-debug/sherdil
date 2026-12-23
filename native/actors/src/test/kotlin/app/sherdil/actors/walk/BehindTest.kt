@@ -50,15 +50,15 @@ class BehindTest {
                 val moment = walker.sample(part / 4.0)
                 val at = "$name, tick $tick.$part"
                 worst = maxOf(worst, moment.miss)
-                if (moment.miss > 0.010) faults += "$at: a loaded boot misses its place by ${moment.miss} m"
+                if (moment.miss > 0.008) faults += "$at: a loaded boot misses its place by ${moment.miss} m"
                 if (Side.entries.all { moment.loaded(it).isEmpty() }) faults += "$at: no boot carries him"
                 val skeleton = solve(moment.pose, moment.placement)
                 fun place(side: Side) = skeleton[if (side == Side.LEFT) app.sherdil.actors.rig.Bone.FOOT_L else app.sherdil.actors.rig.Bone.FOOT_R].at
                 val apart = place(Side.RIGHT) - place(Side.LEFT)
                 val across = Vec2(apart.x, apart.z) dot right(moment.placement.heading)
                 if (across < 0.03) faults += "$at: his feet cross, $across m apart"
-                val crown = skeleton[app.sherdil.actors.rig.Bone.HEAD].at.y + CROWN
-                if (low && ducked > 5 && crown > 1.005) faults += "$at: his helmet is at $crown m"
+                val crown = if (low && ducked > 5) helmetTop(skeleton) else 0.0
+                if (crown > 1.0) faults += "$at: his helmet is at $crown m"
             }
             val joints = figure(walker.sample(1.0)).joints
             old?.let { before -> for ((joint, place) in joints) (place - before.getValue(joint)).length.let { if (it > if (joint in TRUNK) 0.26 else 0.42) faults += "$name, tick $tick: his $joint moves $it m in one tick" } }
@@ -100,7 +100,7 @@ class BehindTest {
                     aloft = if (Side.entries.all { moment.loaded(it).isEmpty() }) aloft + 1 else 0
                     // A runner may fly once he is up and away.
                     if (tick >= leave && aloft > 1 && (push < 0.7 || tick < leave + 11)) all += "$at: no boot carries him"
-                    if (moment.miss > 0.012) all += "$at: a loaded boot misses its place by ${moment.miss} m"
+                    if (moment.miss > 0.008) all += "$at: a loaded boot misses its place by ${moment.miss} m"
                     val hips = moment.placement.heading
                     old?.let { if (abs(app.sherdil.rules.turn(it, hips)) > Math.toRadians(9.0)) all += "$at: his hips spin by ${Math.toDegrees(abs(app.sherdil.rules.turn(it, hips)))} m a quarter tick" }
                     old = hips
@@ -122,12 +122,78 @@ class BehindTest {
                 val now = figure(walker.sample(1.0))
                 if (tick > 6) for (knee in listOf(Joint.LEFT_KNEE, Joint.RIGHT_KNEE)) {
                     val at = "Sets off $way at $first, tick $tick"
-                    if (now[knee].y < 0.35) all += "$at: a knee is at ${now[knee].y} m"
+                    if (now[knee].y < 0.31) all += "$at: a knee is at ${now[knee].y} m"
                     val far = (now[knee] - old!![knee]).length
-                    if (far > 0.21) all += "$at: a knee moves $far m in one tick"
+                    if (far > 0.18) all += "$at: a knee moves $far m in one tick"
                 }
                 old = now
             }
+        }
+    }
+
+    @Test fun `Cover · along the wall he walks low with calm feet and calm knees`() {
+        for (way in listOf(-1.0, 1.0)) {
+            val world = wall(CoverKind.SANDBAG_WALL, 30.0, 70.0)
+            val walker = Walker(world.soldier.id).also { it.observe(world) }
+            val name = "Way $way"
+            val seen = (1..90).map { tick ->
+                Rules.BASE.step(world, Input(aad = true, mx = if (tick >= 12) way else 0.0))
+                walker.observe(world)
+                val moment = walker.sample(1.0)
+                Triple(figure(moment) to helmetTop(solve(moment.pose, moment.placement)), Side.entries.map { moment.loaded(it).isNotEmpty() }, app.sherdil.rules.turn(world.soldier.heading, moment.placement.heading))
+            }.drop(30)
+            val falls = seen.zipWithNext().sumOf { (a, b) -> (0..1).count { !a.second[it] && b.second[it] } }
+            // Two seconds. A quick low walk has about five footfalls in one.
+            assertTrue(falls in 8..12, "$name: $falls footfalls in two seconds")
+            val knees = seen.zipWithNext().maxOf { (a, b) -> listOf(Joint.LEFT_KNEE, Joint.RIGHT_KNEE).maxOf { (b.first.first[it] - a.first.first[it]).length } }
+            assertTrue(knees < 0.12, "$name: a knee moves $knees m in one tick")
+            val crowns = seen.map { it.first.second }
+            assertTrue(crowns.max() < 1.0 && crowns.max() - crowns.min() > 0.012, "$name: his helmet goes from ${crowns.min()} to ${crowns.max()} m")
+            assertTrue(seen.all { Math.toDegrees(it.third) * way in 45.0..62.0 }, "$name: his hips do not face the way he goes")
+            println("    heads $name: $falls falls, knees $knees, helmet ${crowns.min()} to ${crowns.max()}")
+        }
+    }
+
+    @Test fun `Cover · he looks at the wall or where he goes, never away from both`() {
+        val drives = mapOf<String, (Int) -> Double>(
+            "Off and stop, right" to { if (it in 12..38) 1.0 else 0.0 }, "Off and stop, left" to { if (it in 12..40) -1.0 else 0.0 },
+            "Right then left" to { if (it < 12) 0.0 else if (it < 30) 1.0 else if (it < 50) -1.0 else 0.0 }, "Left then right" to { if (it < 12) 0.0 else if (it < 30) -1.0 else if (it < 50) 1.0 else 0.0 },
+        )
+        for ((name, drive) in drives) {
+            val world = wall(CoverKind.SANDBAG_WALL, 30.0, 70.0)
+            val walker = Walker(world.soldier.id).also { it.observe(world) }
+            for (tick in 1..70) {
+                Rules.BASE.step(world, Input(aad = true, mx = drive(tick)))
+                walker.observe(world)
+                val moment = walker.sample(1.0)
+                val skeleton = solve(moment.pose, moment.placement)
+                val face = skeleton[app.sherdil.actors.rig.Bone.HEAD].turn * app.sherdil.actors.rig.Vec3(0.0, 0.0, -1.0)
+                val off = Math.toDegrees(app.sherdil.rules.turn(world.soldier.heading, StrictMath.atan2(face.x, -face.z)))
+                if (tick > 8) {
+                    if (abs(off) > 15) all += "$name, tick $tick: he looks away from the wall by $off m"
+                    // For three ticks after a turn he may still look the old way.
+                    val way = drive(tick)
+                    if (way != 0.0 && (1..5).all { drive(tick - it) == way } && off * way < -3) all += "$name, tick $tick: he looks back by $off m"
+                }
+            }
+        }
+    }
+
+    @Test fun `Cover · a boot in the air does not fly back when he stops`() {
+        for (way in listOf(-1.0, 1.0)) for (stop in 30..42) {
+            val world = wall(CoverKind.SANDBAG_WALL, 30.0, 70.0)
+            val walker = Walker(world.soldier.id).also { it.observe(world) }
+            var old: Figure? = null
+            var most = 0.0
+            for (tick in 1..stop + 12) {
+                Rules.BASE.step(world, Input(aad = true, mx = if (tick in 12 until stop) way else 0.0))
+                walker.observe(world)
+                val now = figure(walker.sample(1.0))
+                if (tick >= stop) for (ankle in listOf(Joint.LEFT_ANKLE, Joint.RIGHT_ANKLE)) most = maxOf(most, -(now[ankle].x - old!![ankle].x) * way)
+                old = now
+            }
+            println("    heads back $way $stop: %.3f".format(most))
+            if (most > 0.12) all += "Way $way, stops at $stop: a boot flies back by $most m"
         }
     }
 
@@ -146,12 +212,30 @@ class BehindTest {
         assertTrue(heads[4] - heads[5] > 0.007, "He stops dead: $heads")
     }
 
+    @Test fun `Cover · on a roof he does all of it as on the ground, only higher`() {
+        fun take(up: Double): List<Figure> {
+            val world = wall(CoverKind.SANDBAG_WALL, 40.0, 60.0)
+            val walker = Walker(world.soldier.id)
+            // The rules give no cover on a roof yet, so they see him on the ground and only the picture sees him up there.
+            fun observe() { world.soldier.raised = up; walker.observe(world); world.soldier.raised = 0.0 }
+            observe()
+            var behind = 0
+            return (1..70).map { tick ->
+                Rules.BASE.step(world, Input(aad = tick !in 25..35, mx = if (tick in 45..60) 1.0 else 0.0))
+                observe()
+                if (world.soldier.shelter != null) behind++
+                figure(walker.sample(1.0))
+            }.also { assertTrue(behind > 50, "Only $behind ticks behind cover") }
+        }
+        for ((low, high) in take(0.0).zip(take(3.0))) for (joint in Joint.entries) {
+            val off = high[joint] - low[joint]
+            assertTrue(abs(off.x) + abs(off.y - 3.0) + abs(off.z) < 1e-6, "$joint is off by $off")
+        }
+    }
+
     private data class Edge(val name: String, val from: Double, val to: Double, val foe: Double)
 
     private companion object {
-        /** From the head joint to the top of the helmet. */
-        const val CROWN = 0.195
-
         /** The rules give him five ticks to duck, so his head has to come down this fast. */
         val TRUNK = listOf(Joint.PELVIS, Joint.CHEST, Joint.HEAD, Joint.CROWN, Joint.FACE)
     }

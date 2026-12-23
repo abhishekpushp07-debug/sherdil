@@ -60,6 +60,8 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 - **The roof** can be left only by the stair. On it `soldier.raised` is 3 m and he can be seen and hit. In the room and outside it is 0. The rules know no floors, so a man in the room would see and hit him through the roof. No order leads there and nobody has followed him in, but a path through the door exists.
 - **Ids.** Everything authored has its id reserved from the first tick, so nothing made later can take one.
 
+**The heal hint** (N041) is a small part of its own, `HealHint`, with `HealHintCodec`. `nightWithDoor()` adds its rule, so `chowki7()` with `NIGHT_RULES` has none. The host reads `world.healHint`. It comes when he is below 60 health, has a bandage, is behind cover and was not hit for 60 ticks, at most twice, and never again once he has begun to heal. A retry takes it back with the world.
+
 ## Home
 
 M20's `FirstNight` beside N044 is what the campaign offers. `Attempt(..., slot = SaveSlot.PRACTICE)` plays the same night for nothing: it has no deeds, so izzat stays as it is, and its saves belong in `SaveSlot.folder`, apart from the campaign's.

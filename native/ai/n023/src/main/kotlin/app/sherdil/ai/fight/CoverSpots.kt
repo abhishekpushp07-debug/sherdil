@@ -1,20 +1,28 @@
 package app.sherdil.ai.fight
 
 import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.Cover
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.bulletPath
 import app.sherdil.rules.distance
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.length
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
 import app.sherdil.rules.row
 import app.sherdil.rules.times
+import app.sherdil.rules.turn
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /** A place to hide behind one piece of cover, and the place to shoot from. Behind low cover they are the same. */
@@ -31,6 +39,10 @@ private const val REACH = 15.0
 /** A run to cover takes longer than this only when no other cover is nearer. */
 private const val SHORT_RUN_SECONDS = 2.0
 private const val SPOTS_PER_PIECE = 2
+
+/** How far a man turns in a second. N022 keeps the same two numbers to itself. */
+private const val TURN = 4 * PI / 3
+private const val MACHINEGUN_TURN = PI / 3
 
 /** From the middle of the man to the face of the cover. */
 private const val GAP = 0.45
@@ -57,12 +69,21 @@ internal fun hides(world: World, at: Vec2, threat: Vec2) = !lineOfSight(world, t
 
 private fun sees(world: World, from: Vec2, threat: Vec2) = lineOfSight(world, from, UP, threat, UP)
 
-/** The places other men have claimed, to hide and to shoot from. */
-private fun claimed(world: World, foe: Foe) = Fighting.of(world).let { fighting ->
-    world.foes.filter { it.id != foe.id }.mapNotNull(fighting::spotOf).flatMap { listOf(it.at, it.peek) }
+/** The places other men have claimed, to hide, to shoot from or to run to, and where those stand still who have claimed none. */
+internal fun claimed(world: World, foe: Foe) = Fighting.of(world).let { fighting ->
+    world.foes.filter { it.id != foe.id }.flatMap { other ->
+        val spot = fighting.spotOf(other)
+        val goal = fighting.fighters[other.id]?.dash?.to
+        when {
+            spot != null -> listOf(spot.at, spot.peek)
+            goal != null -> listOf(goal)
+            other.hp > 0 && other.velocity == Vec2(0.0, 0.0) -> listOf(other.pos)
+            else -> emptyList()
+        }
+    }
 }
 
-private fun List<Vec2>.leave(at: Vec2) = none { distance(it, at) < 2 * BODY_RADIUS }
+internal fun List<Vec2>.leave(at: Vec2) = none { distance(it, at) < 2 * BODY_RADIUS }
 
 /** Whether a place that somebody else chose for him hides him, is free and can be reached. */
 internal fun isGood(world: World, foe: Foe, threat: Vec2, spot: Spot) = claimed(world, foe).run { leave(spot.at) && leave(spot.peek) } &&
@@ -77,16 +98,19 @@ internal fun piecesNear(world: World, foe: Foe) = world.cover.filter { it.shape.
 
 /** Free places near a foe where cover stands between him and the threat, at most two for each piece, in the order of the ids. */
 fun coverSpots(world: World, foe: Foe, threat: Vec2): List<Spot> {
-    val grid = gridOf(world)
     val claimed = claimed(world, foe)
-    return piecesNear(world, foe).sortedBy { it.id }.flatMap { piece ->
-        fun check(at: Vec2, peek: Vec2) = grid.clear(at, peek) && claimed.leave(at) && claimed.leave(peek) && grid.cellsAround(at).isNotEmpty() &&
-            hides(world, at, threat) && sees(world, peek, threat)
-        val places = if (piece.kind.height.metres < UP) piece.shape.placesBehind(foe.pos, threat).map { sequenceOf(it to it) }
-        else piece.shape.placesAtTheEnds(threat)
-        places.mapNotNull { tries -> tries.firstOrNull { (at, peek) -> check(at, peek) } }
-            .map { (at, peek) -> Spot(piece.id, at, peek) }.distinct().take(SPOTS_PER_PIECE).toList()
-    }
+    return piecesNear(world, foe).sortedBy { it.id }.flatMap { spotsBehind(world, foe, threat, it, claimed) }
+}
+
+/** The free places behind one piece, wherever it is. */
+internal fun spotsBehind(world: World, foe: Foe, threat: Vec2, piece: Cover, claimed: List<Vec2> = claimed(world, foe)): List<Spot> {
+    val grid = gridOf(world)
+    fun check(at: Vec2, peek: Vec2) = grid.clear(at, peek) && claimed.leave(at) && claimed.leave(peek) && grid.cellsAround(at).isNotEmpty() &&
+        hides(world, at, threat) && sees(world, peek, threat)
+    val places = if (piece.kind.height.metres < UP) piece.shape.placesBehind(foe.pos, threat).map { sequenceOf(it to it) }
+    else piece.shape.placesAtTheEnds(threat)
+    return places.mapNotNull { tries -> tries.firstOrNull { (at, peek) -> check(at, peek) } }
+        .map { (at, peek) -> Spot(piece.id, at, peek) }.distinct().take(SPOTS_PER_PIECE).toList()
 }
 
 /** Metres from a place outside to the edge. */
@@ -176,6 +200,14 @@ private fun offers(world: World, foe: Foe, threat: Vec2, spots: List<Spot>, spen
 fun coverScore(world: World, foe: Foe, threat: Vec2, spot: Spot): Double =
     offers(world, foe, threat, listOf(spot)).firstOrNull()?.score ?: Double.NEGATIVE_INFINITY
 
+/** The nearest place within a run of so many seconds that brings him so many metres nearer to the threat. */
+internal fun nextSpot(world: World, foe: Foe, threat: Vec2, seconds: Double, nearer: Double, spend: (Int) -> Unit): Spot? {
+    spend(piecesNear(world, foe).size * NODES_PER_PIECE)
+    val metres = distance(foe.pos, threat) - nearer
+    val spots = coverSpots(world, foe, threat).filter { distance(it.at, threat) < metres }
+    return offers(world, foe, threat, spots, spend).filter { it.metres <= foe.kind.speed * seconds }.minByOrNull { it.metres }?.spot
+}
+
 /**
  * The best place for him, or null when there is none that he can reach. Of equals he takes the one of the oldest piece.
  * He does not run past a place that would hide him within two seconds.
@@ -184,6 +216,23 @@ fun coverScore(world: World, foe: Foe, threat: Vec2, spot: Spot): Double =
 internal fun bestSpot(world: World, foe: Foe, threat: Vec2, avoid: Avoid? = null, spend: (Int) -> Unit = {}): Spot? {
     val front = avoid?.takeIf { !it.isAhead(foe.pos) }
     val spots = coverSpots(world, foe, threat).filter { front == null || !front.isAhead(it.at) && !front.isAhead(it.peek) }
-    val offers = offers(world, foe, threat, spots, spend)
-    return offers.filter { it.metres <= foe.kind.speed * SHORT_RUN_SECONDS }.ifEmpty { offers }.maxByOrNull { it.score }?.spot
+    return offers(world, foe, threat, spots, spend).best(foe)
+}
+
+/** First what he reaches in a short run with his turn, then what is that near, then the rest. */
+private fun List<Offer>.best(foe: Foe) = filter { runSeconds(foe, it.spot.at, it.metres) <= SHORT_RUN_SECONDS }
+    .ifEmpty { filter { it.metres <= foe.kind.speed * SHORT_RUN_SECONDS } }.ifEmpty { this }.maxByOrNull { it.score }?.spot
+
+/** A place that hides him sooner than the one he runs to by at least so many seconds, or null. */
+internal fun soonerSpot(world: World, foe: Foe, threat: Vec2, now: Spot, seconds: Double, spend: (Int) -> Unit): Spot? {
+    val offers = offers(world, foe, threat, coverSpots(world, foe, threat) + now, spend)
+    val left = offers.find { it.spot == now }?.let { runSeconds(foe, now.at, it.metres) } ?: return null
+    return offers.filter { runSeconds(foe, it.spot.at, it.metres) <= left - seconds }.best(foe)
+}
+
+/** How long he needs for a run of so many metres. He turns first, and backs along his way at half his speed meanwhile. */
+internal fun runSeconds(foe: Foe, to: Vec2, metres: Double): Double {
+    val run = metres / foe.kind.speed
+    val turning = max(0.0, abs(turn(foe.heading, headingOf(to - foe.pos))) - SET_OFF_ANGLE) / if (foe.kind == FoeKind.MACHINEGUN) MACHINEGUN_TURN else TURN
+    return min(run / BACKING, run + turning * (1 - BACKING))
 }

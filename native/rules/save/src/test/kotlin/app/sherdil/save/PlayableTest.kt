@@ -9,6 +9,7 @@ import app.sherdil.rules.Guard
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
 import app.sherdil.rules.Rule
+import app.sherdil.rules.Remedy
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Shelter
@@ -45,6 +46,8 @@ class PlayableTest {
         "outside the map" to { it.soldier.pos = Vec2(Double.NaN, 1.0) },
         "still in use" to { it.civilians += Civilian(it.nextId, Vec2(1.0, 1.0)) },
         "still in use" to { it.soldier.aim.target = it.nextId },
+        "still in use" to { it.soldier.aim.tapped = it.nextId },
+        "still in use" to { it.soldier.aim.watched = it.nextId },
         "still in use" to { it.visible += it.nextId },
         "used twice" to { it.items += Item(it.newGun(it.soldier.gun!!.weapon).serial, "insas", Vec2(1.0, 1.0), 1, it.soldier.gun!!.copy()) },
         "stamina" to { it.soldier.stamina = -1.0 },
@@ -60,6 +63,12 @@ class PlayableTest {
         "climb" to { it.soldier.action = climb.copy(way = climb.way!!.copy(to = Vec2(Double.NaN, 100.0))) },
         "climb" to { it.soldier.action = climb.copy(way = climb.way!!.copy(from = Vec2(30.0, -1.0))) },
         "next id" to { it.soldier.action = climb.copy(way = climb.way!!.copy(piece = it.nextId)) },
+        "heal" to { it.soldier.action = Action.Heal("bandage", limit = 75.0, left = Double.NaN, ticksLeft = 5) },
+        "heal like" to { it.soldier.action = Action.Heal("bandage", limit = 1e9, left = 5.0, ticksLeft = 5) },
+        "heal like" to { it.soldier.action = Action.Heal("bandage", limit = 75.0, left = -1.0, ticksLeft = 5) },
+        "heal like" to { it.soldier.action = Action.Heal("bandage", limit = 75.0, left = 5.0, ticksLeft = 0) },
+        "heal like" to { it.soldier.action = Action.Heal("bandage", limit = 75.0, left = 5.0, ticksLeft = Remedy.BANDAGE.ticks + 1) },
+        "heal like" to { it.soldier.action = Action.Heal("ak", limit = 75.0, left = 5.0, ticksLeft = 5) },
         "roll" to { it.soldier.action = Action.Roll(Double.NaN, 5) },
         "speed" to { it.soldier.velocity = Vec2(Double.POSITIVE_INFINITY, 0.0) },
         "speed" to { it.foes[0].velocity = Vec2(0.0, Double.NaN) },
@@ -67,7 +76,7 @@ class PlayableTest {
         "rounds" to { it.soldier[Slot.SIDE]!!.rounds = -1 },
         "not fit" to { it.addCover(CoverKind.FENCE, Shape.Circle(0.0, 0.0, 1.0)) },
         "lowest health" to { it.soldier.lowestHp = Double.NaN },
-        "tapped" to { it.soldier.aim.tappedAt = Vec2(Double.NaN, 0.0) },
+        "seen nowhere" to { it.soldier.aim.seenAt = Vec2(Double.NaN, 0.0) },
         "bag" to { it.soldier.bag += Stack("no such thing", 1) },
         "bag" to { it.soldier.bag += Stack("bandage", 6) },
         "use cover" to { it.soldier.shelter = Shelter(1, heading = 0.0, Guard.DUCKED, lean = Vec2(1e9, 0.0)) },

@@ -1,10 +1,12 @@
 package app.sherdil.ai.minds
 
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Options
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
@@ -219,8 +221,7 @@ class DutiesTest {
         // Two men talk. A third has nobody to answer him, so he stands near them where he began.
         assertEquals(listOf<Duty?>(Duty.Stand, Duty.Stand), listOf(duties[15L], duties[16L]))
         assertEquals(emptyList(), world.play(900).filterIsInstance<Changed>(), "Nobody disturbs them")
-        val still = world.foes.filter { world.mind(it).duty !is Duty.Patrol }
-        for (a in still) for (b in still) assertTrue(a === b || distance(a.pos, b.pos) > 0.7, "${a.id} and ${b.id} stand in each other")
+        for (a in world.foes) for (b in world.foes) assertTrue(a === b || distance(a.pos, b.pos) > 0.7, "${a.id} and ${b.id} stand in each other")
         assertEquals(gate.pos, world.foes.first { it.id == 4L }.pos, "The author's own man keeps the place itself")
     }
 
@@ -259,5 +260,45 @@ class DutiesTest {
                 assertEquals(if (alone) Duty.Stand else jobs.duties[foe.id], world.mind(foe).duty)
             }
         }
+    }
+
+    @Test
+    fun `Duties · a copy without a lane of his own stands where he starts`() {
+        val walls = listOf(Shape.Box(3.0, 9.0, 1.6, 2.0), Shape.Box(5.4, 9.0, 1.6, 2.0), Shape.Box(4.6, 9.0, 0.8, 0.6), Shape.Box(4.6, 10.4, 0.8, 0.6))
+        val narrow = hearth.copy(cover = walls.map { ScenarioCover(CoverKind.BRICK_WALL, it) })
+        val beat = Duty.Patrol(listOf("gate", "well"))
+        val alone = Roster(listOf(gate, well), mapOf(1L to beat))
+        assertEquals(emptyList(), alone.problems(narrow))
+        // The author did not place the copy, so a harder level with him loads all the same.
+        val two = narrow.copy(setups = listOf(alone.withMen(emptySet(), mapOf(2L to 1L))))
+        assertEquals(listOf("Foe 2 has no lane of his own beside \"gate\" and \"well\""), two.problems(), "The author's own second man")
+        val hard = two.copy(level = Difficulty.SHERDIL)
+        assertEquals(emptyList(), hard.problems())
+        val world = hard.world(1, Options(difficulty = Difficulty.SHERDIL))
+        world.play(900)
+        assertEquals(hearth.foes[1].pos, world.foes[1].pos)
+    }
+
+    @Test
+    fun `Duties · orders in the middle of a walk are exact and never fail`() {
+        val copies = mapOf(12L to 7L, 13L to 7L, 14L to 4L)
+        val more = hearth.copy(foes = hearth.foes + copies.keys.map { ScenarioFoe(it, FoeKind.PEHREDAR, Vec2(it.toDouble(), 9.0)) })
+        val roster = jobs.withMen(emptySet(), copies)
+        val world = more.copy(setups = listOf(roster)).world(1)
+        fun lanes() = world.foes.filter { world.mind(it).duty is Duty.Patrol }.map { world.mind(it).route }
+        assertEquals(3, lanes().toSet().size)
+        for (ticks in listOf(50, 333)) {
+            world.play(ticks)
+            world.assign(roster)
+            // The first man has the author's line, and the others keep out of his way.
+            val line = (roster.duties.getValue(7) as Duty.Patrol).points.map { stop -> roster.places.first { it.id == stop }.pos }
+            assertEquals(line, world.mind(world.foe(7)!!).route)
+            assertEquals(3, lanes().toSet().size)
+        }
+        // Even where nobody has room beside the fire, they get their orders.
+        val closet = listOf(Shape.Box(3.0, 9.0, 1.6, 2.0), Shape.Box(5.4, 9.0, 1.6, 2.0), Shape.Box(4.6, 9.0, 0.8, 0.6), Shape.Box(4.6, 10.4, 0.8, 0.6))
+        for (wall in closet) world.addCover(CoverKind.BRICK_WALL, wall)
+        for (id in listOf(1L, 2L)) world.assign(Roster(listOf(gate), mapOf(id to Duty.Work("gate"))))
+        assertEquals(gate.pos, world.mind(world.foe(2)!!).route.single())
     }
 }

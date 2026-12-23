@@ -3,6 +3,7 @@ package app.sherdil.actors.hold
 import app.sherdil.actors.hold.tools.AHEAD
 import app.sherdil.actors.hold.tools.stand
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.rules.Feed
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
@@ -43,8 +44,8 @@ fun hitOnTick(tick: Long) = Rules.BASE.with(Stage.AI) {
     if (it.tick == tick) shootAt(it, it.foes[0], Weapon.PISTOL, it.soldier, chance = 1.0)
 }
 
-/** The pouch on his chest, seen from a gun that he has brought down to load. */
-fun pouchFrom(weapon: Weapon) = hold(weapon, stand(), 0.0, 0.0, AHEAD, dip = 1.0).pouch
+/** The pouch on his chest, seen from the gun as he holds it to load. Guns that take single rounds stay up. */
+fun pouchFrom(weapon: Weapon) = hold(weapon, stand(), 0.0, 0.0, AHEAD, dip = if (weapon.feed == Feed.PER_ROUND) 0.0 else 1.0).pouch
 val POUCH = pouchFrom(Weapon.INSAS)
 
 /**
@@ -77,9 +78,15 @@ class Film(
     fun during(tick: Int) = moments[tick - 1]
     val ticks = 1..ticks
 
-    /** The farthest either palm goes in one tick, and that tick. A new gun in his hands starts a new measure. */
-    fun fastest(during: IntRange = ticks) = during
-        .map { maxOf(gap(this[it].left.at, this[it - 1].left.at), gap(this[it].right, this[it - 1].right)) to it }.maxBy { it.first }
+    /** The farthest that either palm or a part goes in one tick, and that tick. A new gun in his hands starts a new measure. */
+    fun fastest(during: IntRange = ticks) = during.map { step(this[it - 1], this[it]) to it }.maxBy { it.first }
+}
+
+/** The farthest that either palm or a part goes from one moment to the next. */
+fun step(a: Handling, b: Handling): Double {
+    val (was, now) = a.box to b.box
+    val part = if (was != null && now != null && was.fresh == now.fresh) gap(was.at, now.at) else 0.0
+    return maxOf(gap(a.left.at, b.left.at), gap(a.right, b.right), part)
 }
 
 fun gap(a: Vec3, b: Vec3) = (a - b).length

@@ -5,6 +5,7 @@ import app.sherdil.rules.Calibre
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Gun
 import app.sherdil.rules.ItemKind
+import app.sherdil.rules.Remedy
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
@@ -61,6 +62,9 @@ internal fun World.requirePlayable() {
 
 private val Soldier.way get() = (action as? Action.Climb)?.way
 
+/** Null when the game no longer has the thing he heals with. */
+internal val Action.Heal.remedy get() = Remedy.entries.find { it.id == itemId }
+
 /** Every gun, on him and on the ground. */
 internal val World.guns get() = Slot.entries.mapNotNull { soldier[it] } + items.mapNotNull { it.gun }
 
@@ -76,7 +80,7 @@ private fun World.requireIds() {
 private fun Soldier.requirePlayable(now: Long) {
     require(velocity.isFinite()) { "The soldier has an impossible speed" }
     require(lowestHp in 0.0..MOST_POINTS) { "His lowest health was $lowestHp" }
-    require(aim.tappedAt.let { it == null || it.isFinite() }) { "The tapped foe was seen nowhere" }
+    require(aim.seenAt.let { it == null || it.isFinite() }) { "The foe he faces was seen nowhere" }
     require(stamina in 0.0..MOST_POINTS) { "His stamina is $stamina" }
     require(stride in 0.0..LONGEST_STRIDE) { "His stride is $stride" }
     require(fullPushTick.let { it == null || it in 0..now }) { "The last full push was at $fullPushTick" }
@@ -92,6 +96,10 @@ private fun Soldier.requirePlayable(now: Long) {
     }
     val action = action
     require(action !is Action.Roll || action.heading.isFinite()) { "The roll has no heading" }
+    // The rules divide what is left by the ticks that are left.
+    require(action !is Action.Heal || action.limit in 0.0..MOST_POINTS && action.left in 0.0..MOST_POINTS && action.ticksLeft in 1..(action.remedy?.ticks ?: 0)) {
+        "He cannot heal like this: $action"
+    }
     for (ticks in listOfNotNull(lockTicks, change?.ticksLeft, action?.ticksLeft, aim.settle, aim.tappedHiddenTicks)) requireTicks(ticks)
 }
 

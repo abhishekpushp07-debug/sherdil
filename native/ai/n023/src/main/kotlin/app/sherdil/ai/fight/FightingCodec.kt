@@ -9,6 +9,7 @@ import app.sherdil.rules.Weapon
 import app.sherdil.save.PartCodec
 import app.sherdil.save.SaveReader
 import app.sherdil.save.SaveWriter
+import app.sherdil.save.gun
 
 /**
  * Saves every man's fight, his gun and his way, and how far the search has come that is under way. The grid is worked out
@@ -128,6 +129,12 @@ private fun SaveWriter.fighter(fighter: Fighter) {
         long(it.tick)
         point(it.threat)
     }
+    optional(fighter.shotAt) { long(it) }
+    optional(fighter.dash) { dash ->
+        flag(dash.runs)
+        int(dash.ticks)
+        optional(dash.to) { point(it) }
+    }
     optional(fighter.role) { choice(it) }
 }
 
@@ -140,6 +147,8 @@ private fun SaveReader.fighter(version: Int) = Fighter().also {
     it.route = route()
     it.plan = optional { plan() }
     it.tried = optional { Tried(long(), point()) }
+    it.shotAt = optional { long() }
+    it.dash = optional { Dash(runs = flag(), ticks = int(), to = optional { point() }) }
     if (version >= 2) it.role = optional { choice(SquadRole.entries) }
 }
 
@@ -165,6 +174,7 @@ private fun SaveWriter.route(route: Route) {
     int(route.next)
     flag(route.stuck)
     optional(route.left) { point(it) }
+    int(route.crowded)
 }
 
 private fun SaveReader.route() = Route().also {
@@ -174,22 +184,26 @@ private fun SaveReader.route() = Route().also {
     it.next = int()
     it.stuck = flag()
     it.left = optional { point() }
+    it.crowded = int()
 }
 
 private fun SaveWriter.plan(plan: Plan) {
     choice(plan.step)
     optional(plan.spot) { spot(it) }
+    flag(plan.own)
     int(plan.ticks)
     int(plan.fired)
     flag(plan.blind)
     int(plan.sprayed)
     int(plan.unseen)
+    int(plan.seen)
+    flag(plan.kept)
     long(plan.ready)
 }
 
 private fun SaveReader.plan() = Plan(
-    step = choice(Step.entries), spot = optional { spot() }, ticks = int(), fired = int(), blind = flag(),
-    sprayed = int(), unseen = int(), ready = long(),
+    step = choice(Step.entries), spot = optional { spot() }, own = flag(), ticks = int(), fired = int(), blind = flag(),
+    sprayed = int(), unseen = int(), seen = int(), kept = flag(), ready = long(),
 )
 
 private fun SaveWriter.request(request: Request) {
@@ -213,29 +227,3 @@ private fun SaveWriter.wish(wish: Wish) {
 }
 
 private fun SaveReader.wish() = Wish(point(), optional { point() }, optional { avoid() })
-
-/** The save module writes the soldier's guns in the same way, but keeps that to itself. */
-private fun SaveWriter.gun(gun: Gun) {
-    long(gun.serial)
-    choice(gun.weapon)
-    int(gun.rounds)
-    choice(gun.mode)
-    flag(gun.warned)
-    double(gun.bloom)
-    int(gun.bloomIdleTicks)
-    double(gun.cooldown)
-    int(gun.burstShots)
-    optional(gun.ammoType) { text(it) }
-    list(gun.attachments) { text(it) }
-}
-
-private fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
-    it.mode = choice(FireMode.entries)
-    it.warned = flag()
-    it.bloom = double()
-    it.bloomIdleTicks = int()
-    it.cooldown = double()
-    it.burstShots = int()
-    it.ammoType = optional { text() }
-    it.attachments = list { text() }
-}

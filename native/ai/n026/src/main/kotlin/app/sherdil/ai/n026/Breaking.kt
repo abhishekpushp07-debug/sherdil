@@ -53,8 +53,12 @@ private val STILL = Vec2(0.0, 0.0)
 internal data class Prisoner(val since: Long, val dropped: Long?, val alone: Int = 0)
 
 /** A man on the run, with his ways out in the order he prefers them, and the place where he will stand at the way he takes. */
-internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, var nextTry: Long = 0, var place: Vec2? = null) {
-    constructor(from: SaveReader) : this(from.list { point() }, from.int(), from.long(), from.optional { point() })
+internal class Flight(
+    private val ways: List<Vec2>, private var way: Int = 0, var nextTry: Long = 0, var place: Vec2? = null,
+    /** His mission wants him gone, so his squad does not take it for a loss. */
+    val calledOff: Boolean = false,
+) {
+    constructor(from: SaveReader) : this(from.list { point() }, from.int(), from.long(), from.optional { point() }, from.flag())
 
     val to get() = ways[way]
 
@@ -67,13 +71,14 @@ internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, va
         place = null
     }
 
-    fun copy() = Flight(ways, way, nextTry, place)
+    fun copy() = Flight(ways, way, nextTry, place, calledOff)
 
     fun write(to: SaveWriter) = with(to) {
         list(ways) { point(it) }
         int(way)
         long(nextTry)
         optional(place) { point(it) }
+        flag(calledOff)
     }
 
     fun digest(into: Digest) = with(into) {
@@ -81,6 +86,7 @@ internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, va
         add(way)
         add(nextTry)
         addOptional(place) { add(it) }
+        add(calledOff)
     }
 }
 
@@ -99,9 +105,22 @@ private fun waysOut(world: World, foe: Foe): List<Vec2> {
     return away.sortedBy { distance(foe.pos, it) } + towards.sortedByDescending(::angle)
 }
 
-internal fun Morale.flee(world: World, foe: Foe) {
+/** calledOff is the way out his mission named, and he tries it before his own. */
+internal fun Morale.flee(world: World, foe: Foe, calledOff: Vec2? = null) {
     standDown(world, foe, Pose.WALK)
-    fleeing[foe.id] = Flight(waysOut(world, foe))
+    foe.leaving = true
+    fleeing[foe.id] = Flight(listOfNotNull(calledOff) + waysOut(world, foe), calledOff = calledOff != null)
+}
+
+/**
+ * His mission calls him off: he runs for this way out first, then for the others. When he leaves, it costs his squad no morale.
+ * If he falls or gives up before that, it costs what it always does. Nothing changes for a man who is dead or tied, has given up
+ * or runs already. A mission may call it between two ticks and in any stage. Called in the AI stage or later, he starts in the next tick.
+ */
+fun breakOff(world: World, foe: Foe, way: Vec2) {
+    // The caller may have kept him from before a copy or a load.
+    val man = world.foe(foe.id) ?: return
+    if (man.hostile && !man.leaving) Morale.of(world).flee(world, man, way)
 }
 
 /** The weaker half of those who still fight loses heart. */
@@ -149,7 +168,7 @@ internal fun wayTo(world: World, goal: Vec2, from: Vec2): List<Vec2>? {
     if (isThere(world, from, goal)) return listOf(from)
     val grid = gridOf(world)
     val near = inside(world, goal)
-    val around = AROUND.flatMap { metres -> (0 until 8).map { near + forward(it * PI / 4) * metres } }
+    val around = AROUND.flatMap { metres -> (0 until 16).map { near + forward(it * PI / 8) * metres } }
     // A place he cannot walk to costs no search, because the grid knows that at once.
     return (listOf(near) + around.sortedBy { distance(from, it) })
         .firstNotNullOfOrNull { at -> if (grid.clear(at, at) && isThere(world, at, goal)) findPath(grid, from, at)?.points else null }
@@ -167,6 +186,7 @@ internal fun isThere(world: World, at: Vec2, goal: Vec2) =
 private fun Morale.giveUp(world: World, foe: Foe) {
     fleeing -= foe.id
     foe.surrendered = true
+    foe.leaving = false
     foe.velocity = STILL
     standDown(world, foe, Pose.STAND)
     prisoners[foe.id] = Prisoner(world.tick, dropGun(world, foe))
@@ -223,7 +243,7 @@ internal fun Morale.runAway(world: World) {
         if (place != null && (followPath(world, foe, place, foe.kind.speed) == Walk.WALKING || isThere(world, foe.pos, flight.to))) {
             foe.posture = Posture.OPEN
             // Only a man who could walk there is out, not one who stands on the wrong side of a wall.
-            if (isThere(world, foe.pos, flight.to)) escape(world, foe)
+            if (isThere(world, foe.pos, flight.to)) escape(world, foe, flight)
         } else if (cornered(world, foe)) giveUp(world, foe)
         else {
             foe.velocity = STILL
@@ -238,11 +258,11 @@ private fun turnToDanger(world: World, foe: Foe) {
     if (danger != foe.pos) face(world, foe, headingOf(danger - foe.pos))
 }
 
-private fun Morale.escape(world: World, foe: Foe) {
+private fun Morale.escape(world: World, foe: Foe, flight: Flight) {
     fleeing -= foe.id
     leave(world, foe)
     world.events += Escaped(foe.id)
-    charge(world, foe)
+    if (!flight.calledOff) charge(world, foe)
 }
 
 /** He is no longer part of the fight, and nobody can look for him. */

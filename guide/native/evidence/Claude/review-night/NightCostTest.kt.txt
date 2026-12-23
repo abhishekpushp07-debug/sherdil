@@ -1,0 +1,82 @@
+package app.sherdil.checkpoint
+
+import app.sherdil.firstnight.FirstNight
+import app.sherdil.ai.minds.*
+import app.sherdil.firstnight.Night
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import app.sherdil.save.Place
+import app.sherdil.ai.fight.prepareFight
+import java.io.File
+import java.lang.management.ManagementFactory
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
+import kotlin.math.*
+import kotlin.test.*
+import org.junit.jupiter.api.io.TempDir
+
+private val CPU = ManagementFactory.getThreadMXBean()
+
+/** Not a phone. One thread's processor time, in milliseconds. */
+class NightCostTest {
+    @TempDir lateinit var folder: File
+    private class Row { val at = mutableListOf<Double>()
+        override fun toString() = at.sorted().let { s -> "p50 %.2f p99 %.2f max %.2f".format(s[s.size / 2], s[ceil(s.size * .99).toInt() - 1], s.last()) } }
+    private inline fun <T> Row.time(wall: Boolean = false, what: () -> T): T {
+        val now = { if (wall) System.nanoTime() else CPU.currentThreadCpuTime }
+        val start = now(); return what().also { at += (now() - start) / 1e6 }
+    }
+
+    private fun night(men: Int, ticks: Int, label: String) {
+        val base = FirstNight.mission
+        val spots = generateSequence(0) { it + 1 }.map { i -> base.scenario.soldier + Vec2(cos(i * 2.4), sin(i * 2.4)) * (12.0 + i * .4) }
+            .filter { it in base.scenario.size && base.scenario.cover.none { c -> it in c.shape!! } }
+        val more = spots.take(maxOf(0, men - base.scenario.foes.size)).toList().mapIndexed { i, at -> ScenarioFoe(5000L + i, FoeKind.BANDOOKCHI, at) }
+        val mission = base.copy(scenario = base.scenario.copy(foes = base.scenario.foes + more))
+        val place = Place(mission.scenario)
+        val records = Records(1, { place }, FirstNight.codecs + listOf(StandInCodec("n039"), StandInCodec("n027")))
+        val live = mission.start(7)
+        val rules = FirstNight.rules.night().with(Stage.END) { w ->
+            w.soldier.hp = 100.0; for (f in w.foes) f.hp = f.kind.hp; if (w.tick % 300 == 0L) w.soldier.ammo.add(Calibre.MM556, 200) }
+        val store = CheckpointStore(DiskFiles(File(folder, label)) { f -> FileChannel.open(f.toPath(), StandardOpenOption.READ).use { it.force(true) } }, records)
+        val step = Row(); val capture = Row(); val write = Row(); val save = Row(); val open = Row(); val first = Row(); val second = Row(); val same = Row(); val prepared = Row(); val build = Row(); val copy = Row()
+        val rng = Rng(3L); var bytes = 0; var way = Vec2(0.0, 0.0); var fighting = 0; var spared = 0
+        for (t in 1..ticks) {
+            if (t % 60 == 1) way = rng.between(0.0, 2 * PI).let { Vec2(cos(it), sin(it)) }
+            val input = Input(mx = way.x, my = way.y)
+            if (live.status != Status.PLAYING) { println("COST $label ended ${live.status} at $t"); break }
+            val sample = t % 10 == 0
+            val loaded = if (sample) {
+                copy.time { live.copy() }
+                val made = capture.time { records.capture(live, 1, t) } as? Capture ?: run { println("COST refused " + records.capture(live, 1, t)); null }
+                made?.let {
+                    bytes = maxOf(bytes, write.time { records.write(it) }.size)
+                    assertEquals(Saved.Done, save.time(wall = true) { store.save(it) })
+                    (open.time(wall = true) { store.open() } as Found.Game).world
+                }
+            } else null
+            fighting = maxOf(fighting, live.foes.count { Minds.of(live)[it].state is State.Combat })
+            (if (sample) same else step).time { rules.step(live, input) }
+            loaded?.let {
+                first.time { rules.step(it, input) }
+                assertEquals(live.fingerprint(), it.fingerprint())
+                val again = (store.open() as Found.Game).world
+                build.time { prepareFight(again) }
+                prepared.time { rules.step(again, input) }
+                assertEquals(live.fingerprint(), again.fingerprint())
+                second.time { rules.step(it, Input()) }
+            }
+        }
+        println("COST $label men ${live.foes.size}, most fighting $fighting, biggest file $bytes")
+        for ((n, r) in listOf("tick" to step, "copy (one checkpoint)" to copy, "capture GAME THREAD" to capture, "write" to write, "save wall, worker" to save, "open wall" to open, "tick, no load" to same, "first tick after load" to first, "second after load" to second, "prepareFight on the loaded world" to build, "first tick after prepareFight" to prepared))
+            if (r.at.isNotEmpty()) println("COST    $n: $r")
+    }
+
+    @Test fun cost() {
+        println("COST load " + ManagementFactory.getOperatingSystemMXBean().systemLoadAverage)
+        night(13, 10, "cold")
+        for (men in listOf(13, 30, 60)) night(men, 3000, "warm up $men".takeIf { men == 13 } ?: "men $men")
+        night(13, 3000, "men 13"); night(30, 3000, "men 30 again"); night(60, 3000, "men 60 again")
+        println("COST load " + ManagementFactory.getOperatingSystemMXBean().systemLoadAverage)
+    }
+}

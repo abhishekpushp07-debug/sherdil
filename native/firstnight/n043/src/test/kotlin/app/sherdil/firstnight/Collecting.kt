@@ -25,7 +25,7 @@ internal fun Played.collecting(waiting: Input = Input(), scout: (Foe) -> Unit = 
     while (night.world.foe(ChowkiId.SCOUT) == null) night.step()
     scout(night.world.foe(ChowkiId.SCOUT)!!)
     night.step()
-    night.walk(Vec2(89.2, 113.0), Vec2(78.7, 113.0), Vec2(77.5, 108.0))
+    night.walk(Vec2(119.0, 119.0), Vec2(114.0, 114.0), Vec2(105.0, 107.0), Vec2(77.5, 108.0))
     during(night)
     night.waitForTheEnd(waiting)
 }

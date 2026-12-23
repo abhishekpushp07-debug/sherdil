@@ -23,7 +23,7 @@ private fun atWall(kind: CoverKind = CoverKind.SANDBAG_WALL, gap: Double = 0.5, 
 private class Shot(val tick: Int, val soldier: Soldier, val way: List<Solved>, val miss: Double) {
     val end get() = way.last()
     val head get() = end[Bone.HEAD].at.y
-    val helmet get() = (end[Bone.HEAD] * Vec3(0.0, 0.195, 0.0)).y
+    val helmet get() = helmetTop(end)
     val hips get() = end[Bone.PELVIS].at.y
 }
 
@@ -70,13 +70,50 @@ class CrouchTest {
     }
 
     @Test
+    fun `Crouch · his weight rests over his soles`() {
+        for ((name, world, input) in listOf(
+            Triple("in the open", field(), Input(stance = Stance.CROUCH)),
+            Triple("at a low wall", atWall(), Input(aad = true)),
+        )) {
+            val walker = Walker(world.soldier.id).also { it.observe(world) }
+            repeat(30) {
+                Rules.BASE.step(world, input)
+                walker.observe(world)
+            }
+            val moment = walker.sample(1.0)
+            val figure = solve(moment.pose, moment.placement)
+            val ahead = forward(moment.placement.heading)
+            fun Vec3.forth() = Vec2(x - world.soldier.pos.x, z - world.soldier.pos.y) dot ahead
+            val soles = Side.entries.map { figure[heel(it)].at.forth() to figure[toeTip(it)].at.forth() }
+            assertTrue(soles.all { (heel, toe) -> toe > heel }, "$name: his toes do not point ahead: $soles")
+            val weight = weight(figure).forth()
+            println("$name: weight %.3f, soles %s".format(weight, soles))
+            // Two centimetres inside the hindmost and the foremost end of his boots.
+            assertTrue(weight in soles.minOf { it.first } + 0.02..soles.maxOf { it.second } - 0.02, "$name: his weight is at $weight and his soles at $soles")
+        }
+    }
+
+    /** Where his weight acts, from the usual share of each part of a body in the whole. */
+    private fun weight(figure: Solved): Vec3 {
+        fun between(a: Bone, b: Bone) = (figure[a].at + figure[b].at) * 0.5
+        val parts = listOf(
+            between(Bone.PELVIS, Bone.CHEST) to 0.50, figure[Bone.HEAD].at to 0.09,
+            between(Bone.THIGH_L, Bone.SHIN_L) to 0.10, between(Bone.THIGH_R, Bone.SHIN_R) to 0.10,
+            between(Bone.SHIN_L, Bone.FOOT_L) to 0.045, between(Bone.SHIN_R, Bone.FOOT_R) to 0.045,
+            figure[Bone.FOOT_L].at to 0.015, figure[Bone.FOOT_R].at to 0.015,
+            figure[Bone.FOREARM_L].at to 0.045, figure[Bone.FOREARM_R].at to 0.045,
+        )
+        return parts.fold(Vec3.ZERO) { sum, (at, share) -> sum + at * share }
+    }
+
+    @Test
     fun `Crouch · he goes down in time while he walks any way`() {
         for (degrees in 0 until 360 step 45) {
             val way = forward(Math.toRadians(degrees.toDouble())) * 0.5
             for (start in 20..28) {
                 val shots = shoot(field(Vec2(50.0, 50.0)), 60) { Input(mx = way.x, my = way.y, stance = if (it in start..start + 15) Stance.CROUCH else Stance.STAND) }
                 for (shot in shots) if (shot.soldier.stance == Stance.CROUCH && shot.soldier.change == null) assertTrue(shot.head < 1.15, "$degrees from $start, tick ${shot.tick}: ${shots.heads()}")
-                assertTrue(shots.maxOf { it.miss } < 0.010, "$degrees from $start: a boot missed ${shots.maxOf { it.miss }}")
+                assertTrue(shots.maxOf { it.miss } < 0.006, "$degrees from $start: a boot missed ${shots.maxOf { it.miss }}")
                 assertTrue(shots.last().head > 1.45)
             }
         }
@@ -107,7 +144,7 @@ class CrouchTest {
             println("$gap ${shots.heads()}")
             for (shot in shots) if (shot.soldier.guard == Guard.DUCKED && shot.tick > DUCK_TICKS) {
                 assertTrue(shot.head < 1.0, "Tick ${shot.tick}: ${shots.heads()}")
-                if (shot.soldier.shelter!!.ticks == 0) assertTrue(shot.tick < 6 || shot.helmet < 1.005, "The helmet shows at ${shot.helmet} on tick ${shot.tick}")
+                if (shot.soldier.shelter!!.ticks == 0) assertTrue(shot.tick < 6 || shot.helmet < 1.0, "The helmet shows at ${shot.helmet} on tick ${shot.tick}")
             }
             assertTrue(shots.count { it.soldier.guard == Guard.DUCKED } > 40)
             val inWall = shots.flatMap { it.way }.maxOf { f -> listOf(Bone.HEAD, Bone.SHIN_R, Bone.SHIN_L, Bone.HAND_R, Bone.HAND_L).maxOf { 50.0 - f[it].at.z } }
@@ -121,7 +158,7 @@ class CrouchTest {
             val shots = shoot(atWall(), 90) { Input(mx = if (it in 15..70) mx else 0.0, aad = true) }
             println("$mx ${shots.maxOf { if (it.tick > 5) it.head else 0.0 }} ${shots.last().soldier.pos}")
             for (shot in shots) if (shot.tick > DUCK_TICKS) assertTrue(shot.head < 1.0, "Tick ${shot.tick}: ${shots.heads()}")
-            assertTrue(shots.maxOf { it.miss } < 0.010)
+            assertTrue(shots.maxOf { it.miss } < 0.006)
         }
     }
 
@@ -136,11 +173,13 @@ class CrouchTest {
             val before = shots[seen.tick - 1]
             println("$name ${seen.tick} ${seen.soldier.shelter} ${shots.heads()}")
             assertEquals(20 + PEEK_TICKS, seen.tick, name)
-            if (side == 0) assertTrue(before.helmet < 1.005 && seen.helmet > 1.06, "$name: ${before.helmet} ${seen.helmet}") else assertTrue(before.head < 1.0 && seen.head > 1.05, "$name: ${shots.heads()}")
+            if (side == 0) assertTrue(before.helmet < 1.0 && seen.helmet > 1.06, "$name: ${before.helmet} ${seen.helmet}") else assertTrue(before.head < 1.0 && seen.head > 1.05, "$name: ${shots.heads()}")
             assertTrue(shots.last().head - shots[20].head > 0.3, name)
             val aside = shots.last().end[Bone.HEAD].at.x - shots[20].end[Bone.HEAD].at.x
             if (side == 0) assertTrue(abs(aside) < 0.05, "$name: $aside") else assertTrue(aside * side > 0.45, "$name: $aside")
-            assertTrue(shots.maxOf { it.miss } < 0.010, name)
+            val off = shots.maxByOrNull { it.miss }!!
+            // The rules throw him 0.6 m aside in six ticks. Between two ticks of that dart the boot may be a little off.
+            assertTrue(off.miss < if (side == 0) 0.006 else 0.008, "$name: a boot misses its place by ${off.miss} m on tick ${off.tick}: ${shots.filter { it.miss > 0.002 }.map { it.tick to it.miss }}")
         }
     }
 }

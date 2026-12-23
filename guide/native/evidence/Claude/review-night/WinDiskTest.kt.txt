@@ -1,0 +1,115 @@
+package app.sherdil.checkpoint
+
+import app.sherdil.rules.Difficulty
+import app.sherdil.save.*
+import java.io.IOException
+import kotlin.random.Random
+import kotlin.test.*
+
+/** The one write after a won night, begin and resume, on a disk that fails. */
+class WinDiskTest {
+    private val names = listOf("profile.save", "profile.copy")
+    private val hill = Best(900, Difficulty.JAWAN)
+    private fun copy(f: MemoryFiles) = MemoryFiles(f.content.toSortedMap())
+    private fun start() = MemoryFiles().also { f -> with(ProfileStore(f)) { begin(1); chooseLanguage(Language.HINDI); win(1, "camp", hill) { it - 5 }; begin(2) } }
+
+    /** A night is over, paid, counted in the izzat and in the best wins, or none of these. */
+    private fun whole(p: Profile, attempt: Long, scenario: String, what: String) {
+        val parts = listOf(attempt in p.counted, Claim(attempt, "${scenario}_won") in p.claimed, scenario in p.levels.best)
+        assertTrue(parts.toSet().size == 1, "$what: over, paid, best $parts")
+    }
+    private fun izzat(p: Profile) = 100 - 5 * p.claimed.count { it.result.endsWith("_won") }
+
+    @Test fun `win stopped at every step`() {
+        var runs = 0; var silentPay = 0
+        val calls = mapOf<String, ProfileStore.() -> Set<Claim>>("win" to { win(2, "hill", hill) { it - 5 }.pay }, "begin" to { begin(3) }, "resume" to { resume(1) })
+        for (state in listOf("good", "half", "missing", "older")) for (which in names) for ((name, call) in calls) {
+            val base = start().also { f -> when (state) {
+                "half" -> f.content[which] = f.content.getValue(which).let { it.copyOf(it.size / 2) }
+                "missing" -> f.content.remove(which)
+                "older" -> f.content[names[1]] = MemoryFiles().also { o -> with(ProfileStore(o)) { begin(1); chooseLanguage(Language.HINDI); win(1, "camp", hill) { it - 5 } } }.content.getValue(names[1])
+            } }
+            val total = FaultyFiles(copy(base), Int.MAX_VALUE, Fault.FAILS).also { ProfileStore(it).call() }.steps
+            for (fault in Fault.entries) for (at in 0 until total) {
+                val disk = copy(base); val what = "$state $which, $name, $fault at $at of $total"; runs++
+                val said = try { ProfileStore(FaultyFiles(disk, at, fault)).call() } catch (_: IOException) { null }
+                val now = ProfileStore(disk).open()
+                whole(now, 2, "hill", what); whole(now, 1, "camp", what); assertEquals(izzat(now), now.izzat, what)
+                assertEquals(setOf(1L, 2L), now.attempts - 3, what); assertEquals(Language.HINDI, now.language)
+                val paid = said.orEmpty().toMutableList()
+                if (said == null) repeat(2) { paid += ProfileStore(disk).call() }
+                val end = ProfileStore(disk).open(); whole(end, 2, "hill", what); assertEquals(izzat(end), end.izzat, what)
+                assertEquals(when (name) { "win" -> 2L; "begin" -> 3L; else -> 1L }, end.attempts.last(), what)
+                if (name == "win") {
+                    assertTrue(2L in end.counted, what); assertTrue(paid.size <= 1, "$what $paid"); if (paid.isEmpty()) silentPay++
+                    assertTrue(ProfileStore(disk).win(2, "hill", hill) { it - 5 }.counted)
+                } else assertEquals(emptyList(), paid, what)
+                assertContentEquals(disk.content[names[0]], disk.content[names[1]], what)
+            }
+        }
+        println("OK stopped: $runs runs. Won and in both files, but no call ever answered with the pay: $silentPay")
+    }
+
+    /** Whole evenings of play on a disk that fails now and then, with new starts of the game, and at times one bad profile file. */
+    @Test fun evenings() {
+        val seen = sortedMapOf<String, Int>(); fun note(s: String) { seen.merge(s, 1, Int::plus) }
+        val captures = HashMap<Pair<Long, Int>, Capture>()
+        for (seed in 1..SEEDS) {
+            val random = Random(seed); val disk = MemoryFiles(); val story = mutableListOf<String>()
+            val paid = mutableListOf<Claim>(); val won = mutableSetOf<Long>(); var last = 0L; var running = 0L; var next = 1L; var step = 0
+            var saved: Pair<Long, Int>? = null; val scenarioOf = HashMap<Long, String>(); var lostProfile = false
+            fun <T> go(what: String, rate: Int, call: (Files) -> T): T? {
+                val files: Files = if (random.nextInt(100) < rate) FaultyFiles(disk, random.nextInt(1500).let { if (random.nextBoolean()) it % 40 else it }, Fault.entries.random(random)) else disk
+                return try { call(files).also { story += what } } catch (e: IOException) { story += "$what FAILED"; null }
+            }
+            repeat(40) {
+                val what = { "seed $seed: ${story.takeLast(14)}" }
+                when (random.nextInt(6)) {
+                    0 -> { // a new run
+                        val a = next++; scenarioOf[a] = "m${random.nextInt(4)}"; var done: Set<Claim>?
+                        do { done = go("begin $a", 25) { ProfileStore(it).begin(a) } } while (done == null)
+                        paid += done; last = a; running = a; step = 0
+                    }
+                    1, 2 -> if (running != 0L && running !in won) { // a step save
+                        step++; val a = running; val s = step
+                        val c = captures.getOrPut(a to s) { capture(s % 25, a, s) }
+                        val said = go("save $a/$s", 25) { f -> CheckpointStore(f, RECORDS, ProfileStore(f)::open).save(c).also { if (it is Saved.Failed) throw IOException(it.toString()) } }
+                        if (said == Saved.Done) saved = a to s
+                    }
+                    3 -> if (running != 0L && step > 0) { // he wins, and asks until it answers or the game ends
+                        val a = running; val name = scenarioOf.getValue(a); var said: Won?; var tries = 0
+                        do { said = go("win $a", 40) { ProfileStore(it).win(a, name, Best(900, Difficulty.JAWAN)) { i -> i - 5 } } } while (said == null && tries++ < random.nextInt(4))
+                        if (said != null) { paid += said.pay; won += a; running = 0 }
+                    }
+                    4 -> { // the game starts again
+                        val p = ProfileStore(disk).open(); val found = CheckpointStore(disk, RECORDS, ProfileStore(disk)::open).offer(Difficulty.JAWAN)
+                        story += "start"; running = 0
+                        assertTrue(p.counted.containsAll(won), "A won night is forgotten. ${what()}")
+                        if (found is Found.Game) {
+                            val h = found.header
+                            assertTrue(h.attempt !in won, "A won night is offered. ${what()}")
+// The run that began last may lie in the place for older runs, until it saves again. Then the host asks once more.
+                            if (found.from != Generation.ANOTHER_RUN) assertEquals(p.attempts.last(), h.attempt, "Wrong label ${found.from}, last $last. ${what()}")
+                            else if (h.attempt == p.attempts.last()) note("asked again about the run he plays")
+                            assertEquals(last, p.attempts.last(), what())
+                            note("offered ${found.from}")
+                            if (random.nextInt(3) > 0) { var r: Set<Claim>?; do { r = go("resume ${h.attempt}", 25) { ProfileStore(it).resume(h.attempt) } } while (r == null); paid += r; running = h.attempt; last = h.attempt; step = h.step }
+                        } else {
+                            val s = saved; if (s != null && s.first !in p.counted) fail("Save $s is gone: $found. ${what()}")
+                            note("nothing offered")
+                        }
+                    }
+                    5 -> if (random.nextInt(3) == 0 && names.all { it in disk.content } && disk.content[names[0]].contentEquals(disk.content[names[1]])) {
+                        val n = names.random(random); if (random.nextBoolean()) disk.content[n] = disk.content.getValue(n).let { it.copyOf(it.size / 2) } else disk.content.remove(n); story += "bad $n"
+                    }
+                }
+                if (names.any { it in disk.content }) { val p = ProfileStore(disk).open(); assertEquals(izzat(p).coerceAtLeast(0), p.izzat, what())
+                    assertEquals(paid.size, paid.toSet().size, "Paid twice $paid. ${what()}"); assertTrue(paid.all { it in p.claimed }, what())
+                    assertEquals(p.claimed.size, p.claimed.map { it.result }.toSet().size, "One mission paid twice. ${what()}") }
+            }
+            note("evenings"); if (won.isNotEmpty()) note("with a win")
+        }
+        println("OK evenings: $seen")
+    }
+    private companion object { val SEEDS = System.getenv("SEEDS")?.toInt() ?: 3000 }
+}

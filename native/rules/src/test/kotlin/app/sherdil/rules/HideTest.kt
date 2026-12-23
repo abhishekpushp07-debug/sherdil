@@ -1,6 +1,9 @@
 package app.sherdil.rules
 
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -78,5 +81,57 @@ class HideTest {
         }
         assertEquals(Stance.CROUCH, world.soldier.stance)
         assertTrue(world.soldier.pos.x < 19.0, "He stopped at ${world.soldier.pos}")
+    }
+
+    /** The first place a plain search in steps of half a metre finds, where a crouching man is hidden and half a metre from all cover. */
+    private fun World.shelter(): Vec2? {
+        val round = List(8) { it * PI / 4 }.map { Vec2(0.5 * cos(it), 0.5 * sin(it)) }
+        fun clear(at: Vec2) = at in size && cover.none { piece -> round.any { at + it in piece.shape } }
+        val low = Stance.CROUCH.row.eyes
+        val found = linkedSetOf(0 to 0)
+        val next = ArrayDeque(found)
+        while (next.isNotEmpty()) {
+            val (x, y) = next.removeFirst()
+            val at = soldier.pos + Vec2(x * 0.5, y * 0.5)
+            if (foes.none { lineOfSight(this, it.pos, it.eyes, at, low) }) return at
+            for (step in listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1)) {
+                if (step !in found && clear(soldier.pos + Vec2(step.first * 0.5, step.second * 0.5))) { found += step; next += step }
+            }
+        }
+        return null
+    }
+
+    @Test
+    fun `Bot · seldom gives up in a random yard`() {
+        val rng = Rng(7)
+        val soldier = Vec2(30.0, 25.0)
+        fun place() = Vec2(rng.between(3.0, 50.0), rng.between(3.0, 40.0))
+        var seen = 0
+        var missed = 0
+        repeat(300) {
+            val cover = List(6) { place() }.filter { distance(it, soldier) > 9.0 }.map { at ->
+                val long = rng.between(2.0, 7.0)
+                when (rng.below(3)) {
+                    0 -> ScenarioCover(CoverKind.BOULDER, Shape.Circle(at.x, at.y, rng.between(1.0, 2.5)))
+                    1 -> ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(at.x, at.y, 1.0, long))
+                    else -> ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(at.x, at.y, long, 1.0))
+                }
+            }
+            val foes = List(2) { ScenarioFoe(it + 1L, FoeKind.BANDOOKCHI, place()) }
+            val yard = Scenario("yard", Size(60.0, 50.0), soldier, cover = cover, foes = foes)
+            if (yard.problems().isNotEmpty()) return@repeat
+            val world = yard.world(seed = 7)
+            if (world.inView() == 0) return@repeat
+            seen++
+            if (hider(world) == Input(holdFire = true)) {
+                if (world.shelter() != null) missed++
+            } else {
+                repeat(900) { Rules.BASE.step(world, hider(world)) }
+                assertEquals(Stance.CROUCH to 0, world.soldier.stance to world.inView(), "Foes $foes, cover $cover")
+            }
+        }
+        // He tries only eight points round each piece of cover, so he overlooks the tightest places: 34 of 293 when this was written.
+        assertTrue(seen > 250, "Only $seen yards test him")
+        assertTrue(missed <= seen * 15 / 100, "He gives up in $missed of $seen yards that have a place for him")
     }
 }

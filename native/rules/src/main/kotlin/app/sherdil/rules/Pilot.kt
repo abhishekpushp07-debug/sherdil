@@ -42,6 +42,7 @@ fun randomPilot(seed: Long): Pilot {
                 tie = rng.next() < 0.1,
                 dropPack = rng.pick(listOf(null) + world.soldier.bag.map { it.itemId } + Calibre.entries.map { plainRounds(it).id })
                     ?.let { DropPack(it, 1 + (rng.next() * 30).toInt()) },
+                heal = rng.next() < 0.1,
             )
         }
         input
@@ -49,7 +50,8 @@ fun randomPilot(seed: Long): Pilot {
 }
 
 /**
- * Taps whoever aims, or else the nearest foe, walks up to him until the gun is at its best, and keeps it loaded.
+ * Taps whoever aims, or else the nearest foe, walks up to him until the gun is at its best and the light
+ * is good enough, and keeps it loaded.
  * He turns to the pistol when the long gun has nothing left.
  */
 val fighter: Pilot = { world ->
@@ -59,7 +61,8 @@ val fighter: Pilot = { world ->
     if (gun == null || foe == null) Input()
     else {
         val way = foe.pos - soldier.pos
-        val step = if (way.length > gun.weapon.bestRange) way * (1 / way.length) else Vec2(0.0, 0.0)
+        val near = minOf(gun.weapon.bestRange, sightLimit(world, gun.weapon, foe.pos))
+        val step = if (way.length > near) way * (1 / way.length) else Vec2(0.0, 0.0)
         val spent = gun.weapon.calibre?.let { soldier.ammo[it] } == 0
         // A tap on a man he cannot see yet would be lost, because only a new press counts.
         val tap = foe.id.takeIf { it in world.visible }

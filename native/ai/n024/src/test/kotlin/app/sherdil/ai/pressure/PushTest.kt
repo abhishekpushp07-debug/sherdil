@@ -288,7 +288,7 @@ class PushTest {
         val (who, spot) = world.firstPusher()
         world.soldier.pos = place + (place - spot.at) * (1.8 / distance(place, spot.at))
         repeat(10) { rules.step(world, Input(holdFire = true)) }
-        val known = checkNotNull(quarry(world, checkNotNull(world.foe(who))))
+        val known = checkNotNull(quarry(world, checkNotNull(world.foe(who)))).at
         assertTrue(distance(known, spot.at) in 8.1..9.9, "He has seen the shift: ${distance(known, spot.at)}")
         assertTrue(who in world.pushers())
     }

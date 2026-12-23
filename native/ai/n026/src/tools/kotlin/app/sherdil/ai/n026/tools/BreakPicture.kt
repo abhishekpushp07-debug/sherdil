@@ -49,16 +49,20 @@ private const val TICKS = 20 * TICKS_PER_SECOND
 /** Who falls at which second. The leader falls last. */
 private val FALLS = mapOf(3 to 4L, 6 to 5L, 9 to LEADER)
 
-private val EXIT = Vec2(50.0, 22.0)
+private val EXIT = Vec2(47.0, 22.0)
 
-/** From the first place to the second he swings more than sixty degrees round them, so his next shot comes from another side. */
-private val START = Vec2(43.0, 48.0)
-private val FLANK = Vec2(61.0, 38.0)
-private val WALLS = listOf(Shape.Box(30.0, 21.8, 19.0, 0.4), Shape.Box(51.0, 21.8, 19.0, 0.4))
-private val CRATES = listOf(Shape.Box(41.0, 36.0, 1.5, 1.0), Shape.Box(58.0, 34.0, 1.0, 1.5))
+/**
+ * From the first place to the second he swings more than sixty degrees round them, so his next shot comes from another side.
+ * The places were searched for: everything here happened on seeds 1 to 40, also with his start or his flank a metre away
+ * in each direction, and in nine of ten trials with every place moved by up to half a metre.
+ */
+private val START = Vec2(43.5, 44.5)
+private val FLANK = Vec2(58.0, 38.0)
+private val WALLS = listOf(Shape.Box(30.0, 21.8, 16.0, 0.4), Shape.Box(48.0, 21.8, 21.0, 0.4))
+private val CRATES = listOf(Shape.Box(42.0, 39.5, 1.0, 1.5), Shape.Box(44.5, 32.5, 1.0, 1.5))
 
 private fun squad(): Scenario {
-    val men = listOf(50.0 to 40.0, 46.0 to 39.0, 54.0 to 40.0, 48.0 to 43.0, 52.0 to 43.0)
+    val men = listOf(50.0 to 40.0, 47.5 to 40.0, 59.5 to 42.0, 50.0 to 44.0, 53.5 to 41.5)
         .mapIndexed { index, (x, y) -> ScenarioFoe(index + 1L, if (index == 0) FoeKind.SARDAR else FoeKind.BANDOOKCHI, Vec2(x, y)) }
     return Scenario(
         "break", Size(100.0, 100.0), soldier = START,
@@ -89,8 +93,8 @@ private fun play(seed: Long): List<Moment> {
         scene.step(if (runs) Input(mx = flank.x / left, my = flank.y / left, holdFire = true) else Input(holdFire = true)) { falls?.let(scene::kill) }
         val news = world.events.mapNotNull { event ->
             when (event) {
-                is Event.Kill -> if (event.target == LEADER) "their leader falls" else if (before - scene.morale > 20) "a man falls to fire from a second side" else "a man falls"
-                is NerveLost -> if (event.level == NerveLevel.SHAKEN) "they lose heart" else "the squad breaks"
+                is Event.Kill -> if (event.target == LEADER) "their leader has fallen" else if (before - scene.morale > 20) "a man falls to fire from a second side" else "a man falls"
+                is NerveLost -> if (event.level == NerveLevel.SHAKEN) "one man runs" else "the squad breaks"
                 is Escaped -> "one gets away"
                 is Surrendered -> "the last man gives up"
                 else -> null
@@ -163,7 +167,7 @@ private fun sheet(film: List<Moment>, ticks: List<Int>): BufferedImage {
         val morale = "Morale: %.0f of 100".format(film[tick - 1].morale)
         g.drawString(morale, x + w - g.fontMetrics.stringWidth(morale), y + 20)
         g.font = Font(Font.SANS_SERIF, Font.PLAIN, 14)
-        val words = news.joinToString(", ").ifEmpty { if (index == 0) "five men against one soldier" else "he stays where he is, and nobody touches him" }
+        val words = listOf(news.dropLast(1).joinToString(", "), news.lastOrNull().orEmpty()).filter { it.isNotEmpty() }.joinToString(", and ").ifEmpty { if (index == 0) "five men against one soldier" else "he stays where he is, and nobody touches him" }
         g.drawString(words.replaceFirstChar { it.uppercase() } + ".", x, y + 46)
         val frame = g.create(x, y + HEAD, w, h) as Graphics2D
         frame.scale(PIXELS.toDouble(), PIXELS.toDouble())
@@ -232,7 +236,7 @@ private fun man(g: Graphics2D, man: Man, runs: Boolean) {
         g.color = if (man.fallen) FALLEN else INK
         g.stroke = BasicStroke(0.14f)
         g.draw(Ellipse2D.Double(x - 0.95, y - 0.95, 1.9, 1.9))
-        text(g, "leader", x - 3.1, y + 0.4)
+        text(g, "leader", x, y - 1.35)
     }
     if (runs) {
         g.color = INK

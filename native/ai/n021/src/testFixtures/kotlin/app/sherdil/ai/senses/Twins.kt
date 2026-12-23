@@ -175,7 +175,8 @@ private class Twins(private val rules: Rules, private val seed: Long, private va
         velocity = Vec2(0.0, 0.0)
         aim.target = null
         aim.tapped = null
-        aim.tappedAt = null
+        aim.watched = null
+        aim.seenAt = null
         aim.unsettle()
     }
 

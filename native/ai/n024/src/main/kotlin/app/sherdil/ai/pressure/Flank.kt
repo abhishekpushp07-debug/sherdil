@@ -2,14 +2,13 @@ package app.sherdil.ai.pressure
 
 import app.sherdil.ai.fight.Avoid
 import app.sherdil.ai.fight.gridOf
-import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Foe
-import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.forward
+import app.sherdil.rules.gap
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
@@ -63,15 +62,8 @@ private fun overlooks(world: World, from: Vec2, place: Vec2): Boolean {
 }
 
 /** The soldier's front as this foe remembers it. Null when he is not in the fight. */
-internal fun remembered(world: World, foe: Foe): Avoid? = quarry(world, foe)?.let { known ->
-    Avoid(known, checkNotNull(Senses.of(world)[foe].lastSeenHeading))
-}
+internal fun remembered(world: World, foe: Foe): Avoid? = quarry(world, foe)?.front
 
 /** Whether cover beside a place hides a man who ducks there from someone who stands over there. */
 internal fun isHidden(world: World, at: Vec2, watcher: Vec2) =
-    world.cover.any { it.shape.metresTo(at) <= BESIDE } && !lineOfSight(world, watcher, Stance.STAND.row.eyes, at, Stance.CROUCH.row.eyes)
-
-internal fun Shape.metresTo(at: Vec2) = when (this) {
-    is Shape.Circle -> distance(at, Vec2(x, y)) - r
-    is Shape.Box -> distance(at, Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h)))
-}
+    world.cover.any { it.shape.gap(at) <= BESIDE } && !lineOfSight(world, watcher, Stance.STAND.row.eyes, at, Stance.CROUCH.row.eyes)

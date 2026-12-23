@@ -16,8 +16,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Behind low cover even his helmet stays under the edge until this height, and comes over it on the tick that shows him. */
-private const val HIDDEN = 1.85
+internal const val HIDDEN = 1.85
 private const val UP_AND_OVER = -0.36
+private const val GATHERS = 0.02
 
 /** Beside high cover nobody sees him over the edge, so he may rise earlier on his way out. */
 private const val BRINK = 1.45
@@ -56,7 +57,7 @@ internal class Lowering {
         when {
             // He ducks, and is down on the tick that protects him.
             shelter != null && shelter.guard == Guard.PEEKING && shelter.ticks > 0 -> move(2.0, DUCK_TICKS - shelter.ticks + 1)
-            shelter != null && shelter.guard == Guard.DUCKED && shelter.ticks > 0 -> if (shelter.side == 0 && !leaves) move(HIDDEN, PEEK_TICKS - shelter.ticks, UP_AND_OVER) else move(BRINK, PEEK_TICKS - shelter.ticks, OVER_THE_EDGE)
+            shelter != null && shelter.guard == Guard.DUCKED && shelter.ticks > 0 -> if (shelter.side == 0 && !leaves) loads(shelter.ticks) else move(BRINK, PEEK_TICKS - shelter.ticks, OVER_THE_EDGE)
             change != null -> move(low(change.to), change.ticksLeft + 1)
             rest == goal -> move(rest, left)
             // The rules changed him at once, or he takes a change back. Going back takes three ticks longer than he has come, because he has to stop first.
@@ -69,14 +70,29 @@ internal class Lowering {
     }
 
     /** He is somewhere new, so nothing leads up to how he stands. */
-    fun restart(body: Body) {
+    fun restart(body: Body) = rest(body, restOf(body))
+
+    /** Somebody else has moved him and leaves him simply in his stance, or tucked in if the rules protect him already. */
+    fun leftAt(body: Body) = rest(body, if ((body as? Soldier)?.guard == Guard.DUCKED) 2.0 else low(body.stance))
+
+    private fun rest(body: Body, there: Double) {
         known = true
         place = body.pos
-        at = restOf(body)
+        at = there
         goal = at
         speed = 0.0
         left = 0
         spent = 0
+    }
+
+    /** Before he comes up over the edge he gathers himself under it, so that he answers the button at once. */
+    private fun loads(ticks: Int) {
+        move(HIDDEN, PEEK_TICKS - ticks, UP_AND_OVER)
+        val most = 2 - GATHERS * ticks
+        if (at > most) {
+            at = most
+            speed = -GATHERS
+        }
     }
 
     private fun stop(place: Double) {
@@ -112,7 +128,7 @@ internal class Lowering {
 }
 
 private val CROUCHED = stride(1.12, 0.0, 0.15, 0.56, 0.000, 0.56, 0.000, 0.05, 0.00, -0.30, 0.0, 0.20, 0.90)
-private val CROUCHING = stride(1.20, 0.27, 0.12, 0.60, 0.008, 0.60, 0.030, 0.07, 0.15, -0.90, 0.05, 0.35, 0.90)
+private val CROUCHING = stride(1.20, 0.27, 0.12, 0.595, 0.008, 0.60, 0.030, 0.07, 0.15, -0.90, 0.05, 0.35, 0.90)
 private val TUCKED = CROUCHED.copy(hips = 0.365, width = 0.16)
 private val TUCKING = CROUCHING.copy(hips = 0.47, width = 0.14)
 

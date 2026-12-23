@@ -1,5 +1,6 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.ai.fight.Fighting
 import app.sherdil.ai.fight.FightingCodec
 import app.sherdil.ai.minds.MindsCodec
 import app.sherdil.ai.n026.MoraleCodec
@@ -14,7 +15,9 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.World
 import app.sherdil.rules.scenarios.range
+import app.sherdil.save.Best
 import app.sherdil.save.Capture
+import app.sherdil.save.Claim
 import app.sherdil.save.PartCodec
 import app.sherdil.save.Place
 import app.sherdil.save.Reading
@@ -63,10 +66,19 @@ fun savedAndOpened(scenario: Scenario, world: World, codecs: List<PartCodec<*>> 
     }
 }
 
+/** Somebody's search for a way has begun, and it will go on in the next tick. */
+fun searching(world: World): Boolean = Fighting::class.java.getDeclaredField("seeking").apply { isAccessible = true }.getBoolean(Fighting.of(world))
+
 /**
- * N023 begins a search for a way again after loading. It saves the pieces of cover in its grid, but keeps them in another field
- * until the first tick, so savedAndOpened compares them by their bytes.
+ * N023 does not save what is left in its searcher from a search that has ended. One that is going on is compared by its bytes.
+ * Grid.renamed says only what the last change of the cover cost. Fighting.refresh reads it in that same tick, and nobody later.
  */
-private val REBUILT = setOf("Fighting.grid", "Fighting.loaded", "Fighting.seeker", "Fighting.seeking")
+private val REBUILT = setOf("Fighting.seeker", "Grid.renamed")
+
+/** A won mission of which only the izzat matters. Each attempt has one of its own. */
+fun ProfileStore.countIzzat(attempt: Long, izzat: (Int) -> Int): Won = win(attempt, "mission $attempt", Best(ticks = 9), izzat)
+
+/** A won mission of which only the time and the level matter. The profile did not see it begin, so it pays nothing. */
+fun ProfileStore.recordWin(scenario: String, best: Best): Set<Claim> = win(attempt = 900, scenario, best) { it }.pay
 
 fun assertSamePlay(expected: World, actual: World) = assertSameWorld(expected, actual, REBUILT)

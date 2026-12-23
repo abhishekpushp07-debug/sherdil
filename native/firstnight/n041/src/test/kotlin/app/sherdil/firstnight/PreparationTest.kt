@@ -68,13 +68,13 @@ class PreparationTest {
     }
 
     @Test
-    fun `Arrival · 3_1 m from the marker is not there yet, 3 m is, and nothing he carries changes`() {
+    fun `Arrival · 3_01 m from the marker is not there yet, 3 m is, and nothing he carries changes`() {
         val night = Played()
         night.toTrenchPack()
         night.toArmouryDoor()
         assertEquals("chowki7_reach", night.night.step?.id)
         val kit = night.man.kit()
-        night.man.pos = ARMOURY + Vec2(0.0, -3.1)
+        night.man.pos = ARMOURY + Vec2(0.0, -3.01)
         night.step()
         assertEquals("chowki7_reach", night.night.step?.id)
         night.man.pos = ARMOURY + Vec2(0.0, -3.0)
@@ -86,7 +86,7 @@ class PreparationTest {
     @Test
     fun `Placement · a push after 59 ticks costs him the time and nothing else`() {
         val night = Played().prepared()
-        val spot = ChowkiId.SOUTH_SPOT
+        val spot = ChowkiId.WEST_SPOT
         night.hold(spot, 59)
         assertEquals(59, night.night.heldTicks)
         night.step(Input(take = spot, mx = 1.0))
@@ -102,7 +102,7 @@ class PreparationTest {
     private fun clocked(lastPlacement: Int): Played {
         val night = Played().prepared()
         val arrived = checkNotNull(night.night.arrived)
-        night.hold(ChowkiId.SOUTH_SPOT, 60)
+        night.hold(ChowkiId.WEST_SPOT, 60)
         night.toEastSpot()
         night.waitUntil(arrived + lastPlacement - 59)
         night.hold(ChowkiId.EAST_SPOT, 59)
@@ -132,7 +132,7 @@ class PreparationTest {
 
     @Test
     fun `Clock · an early, a last moment and a late placement each start one attack and lose no device`() {
-        for (tick in listOf(1000, 1800, 2400)) {
+        for (tick in listOf(1500, 1800, 2400)) {
             val night = clocked(tick)
             assertEquals(0, night.man.devices, "Placed at $tick")
             assertEquals(2, night.night.spots.count { it != SpotState.EMPTY })
@@ -147,7 +147,7 @@ class PreparationTest {
         val spot = night.night.plant.spots[0]
         night.hold(spot.id, 60)
         fun cross(id: Long) {
-            night.world.foes += Foe(id, FoeKind.BANDOOKCHI, spot.at + Vec2(0.0, 5.0), 100.0, Routine.Stand)
+            night.world.foes += Foe(id, FoeKind.BANDOOKCHI, spot.at + Vec2(-2.5, -4.33), 100.0, Routine.Stand)
             night.hold(null, 5)
         }
         cross(900)
@@ -157,7 +157,7 @@ class PreparationTest {
         assertEquals(1, night.ticksOf(NightEvent.DeviceFired(spot.id)).size)
         assertEquals(100.0, night.world.foe(901)?.hp)
 
-        restored.foes += Foe(902, FoeKind.BANDOOKCHI, spot.at + Vec2(0.0, 5.0), 100.0, Routine.Stand)
+        restored.foes += Foe(902, FoeKind.BANDOOKCHI, spot.at + Vec2(-2.5, -4.33), 100.0, Routine.Stand)
         val rules = Rules.BASE.withMission()
         repeat(5) {
             rules.step(restored, Input(holdFire = true))

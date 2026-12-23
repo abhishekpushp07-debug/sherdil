@@ -49,6 +49,11 @@ class Moment internal constructor(
     val props: Map<Load, Vec3> = emptyMap(),
 ) {
     fun loaded(side: Side) = if (side == Side.LEFT) left else right
+
+    /** The same moment on a floor so many metres above the ground of the map. */
+    internal fun raised(by: Double) =
+        if (by == 0.0) this
+        else Moment(pose, placement.copy(feet = placement.feet + Vec3.UP * by), left, right, miss, props.mapValues { (_, at) -> at + Vec3.UP * by })
 }
 
 private val HIP = Bone.THIGH_R.rest
@@ -60,7 +65,7 @@ private val BALL_JOINT = Bone.TOE_R.rest
 /** How far heel, ball joint and toe tip are from the ankle along the sole. */
 internal val HEEL_BACK = Socket.HEEL_R.rest.at.z - ANKLE.z
 private val BALL_AHEAD = ANKLE.z - BALL_JOINT.z
-private val TIP_AHEAD = ANKLE.z - Socket.TOE_R.rest.at.z
+internal val TIP_AHEAD = ANKLE.z - Socket.TOE_R.rest.at.z
 internal val SOLE = HEEL_BACK + BALL_AHEAD
 
 /** From hip to ankle with the knee bent by about seven degrees. No leg goes further, so no knee locks. */
@@ -161,12 +166,18 @@ internal fun solve(plan: Plan): Moment {
             // Each end is measured from the ground under it, because on a slope one of them is lower.
             val tipY = foot.ballY + (foot.ballY - foot.heelY) * ((TIP_AHEAD - BALL_AHEAD) / SOLE)
             fun sunk() = listOf(heel(side) to foot.heelY, toeTip(side) to tipY).maxOf { (end, ground) -> ground + foot.lift * 0.7 - (placement.frame * (pose.frame(end.bone) * end.local.at)).y }
+            // On a steep hill it can be a long way. A leg folded up as far as it goes only gets worse by it, so there the best height counts.
+            val highest = if (foot.slope != 0.0) 0.27 else 0.10
+            fun lift(by: Double) = pose.plantFoot(side, model * sole.copy(at = sole.at + Vec3.UP * by), pole = model.turn * knee)
             var up = 0.0
+            var best = 0.0 to sunk()
             var tries = 0
-            while (gap > 1e-3 && sunk() > 5e-4 && tries++ < 6 && up < 0.10) {
-                up += sunk()
-                pose.plantFoot(side, model * sole.copy(at = sole.at + Vec3.UP * up), pole = model.turn * knee)
+            while (gap > 1e-3 && sunk() > 5e-4 && tries++ < highest * 60 && up < highest) {
+                up = min(highest + 0.01, up + sunk())
+                lift(up)
+                if (sunk() < best.second) best = up to sunk()
             }
+            if (up != best.first) lift(best.first)
         }
         pose.bend(toe(side), flex = Math.toDegrees(boot.bend))
     }

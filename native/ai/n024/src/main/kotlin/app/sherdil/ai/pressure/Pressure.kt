@@ -44,6 +44,9 @@ class Pressure : Part {
     /** Who has healed once. The next time he fights on. */
     internal val healed = sortedSetOf<Long>()
 
+    /** The last shot of the soldier that each foe heard exactly, by id. */
+    internal val shots = sortedMapOf<Long, Known>()
+
     override fun copy() = Pressure().also {
         it.hold = hold
         it.strains += strains
@@ -57,6 +60,7 @@ class Pressure : Part {
         it.pushes += pushes
         it.hurt += hurt
         it.healed += healed
+        it.shots += shots
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -94,6 +98,12 @@ class Pressure : Part {
             add(one.quiet)
         }
         addAll(healed) { add(it) }
+        addAll(shots.entries) { (who, shot) ->
+            add(who)
+            add(shot.at)
+            add(shot.front.heading)
+            add(shot.tick)
+        }
     }
 
     companion object {
@@ -118,3 +128,7 @@ fun Rules.withPressure(): Rules = withFighting()
     .with(Stage.DAMAGE, ::fumble)
     .with(Stage.DAMAGE, ::suppress)
     .with(Stage.DAMAGE, ::startle)
+    .with(Stage.DAMAGE, ::patchUp)
+    .with(Stage.DAMAGE, ::stopRunners)
+    // After they have listened.
+    .with(Stage.END, ::rememberShots)

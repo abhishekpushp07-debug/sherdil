@@ -1,0 +1,24 @@
+package app.sherdil.checkpoint
+
+import app.sherdil.rules.Difficulty
+import kotlin.test.*
+
+class OfferTest {
+    private val disk = MemoryFiles()
+    private val store = CheckpointStore(disk, RECORDS)
+
+    @Test
+    fun `Offer · a night he has won is not offered as one to go on with`() {
+        ProfileStore(disk).begin(1)
+        assertEquals(Saved.Done, store.save(capture(rounds = 4, attempt = 1, step = 4)))
+        ProfileStore(disk).countIzzat(1) { it }
+        assertEquals(Found.Nothing, store.offer(Difficulty.JAWAN, ProfileStore(disk).open().counted))
+    }
+
+    @Test
+    fun `Offer · after he started over and quit at once, the save of the lost run is called an older one`() {
+        assertEquals(Saved.Done, store.save(capture(rounds = 4, attempt = 1, step = 2)))
+        assertEquals(Saved.Done, store.begin(2))
+        assertEquals(Generation.ANOTHER_RUN, assertIs<Found.Game>(store.offer(Difficulty.JAWAN)).from)
+    }
+}
