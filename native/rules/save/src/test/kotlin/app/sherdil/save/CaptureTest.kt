@@ -3,8 +3,10 @@ package app.sherdil.save
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 
@@ -32,4 +34,7 @@ class CaptureTest {
 
         assertSameWorld(before, records().opened(records().write(capture)).world)
     }
+
+    @Test
+    fun `Copy · a run that is over is over in its copy too`() = assertEquals(Status.WON, played(ticks = 1).also { it.status = Status.WON }.copy().status)
 }
