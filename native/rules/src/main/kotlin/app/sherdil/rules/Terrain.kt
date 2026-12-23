@@ -33,12 +33,17 @@ interface Terrain {
 }
 
 class ZoneTerrain(zones: List<Zone>) : Terrain {
-    /** An array, because going through a list makes garbage every time. */
-    private val zones = zones.toTypedArray()
+    /** Copies of a world share this list, so it never changes. It is read by index, because an iterator is garbage every time. */
+    private val zones = zones.toList()
     override val level = this.zones.all { it.ground == 0.0 }
     private val highest = this.zones.maxOfOrNull { it.ground }?.coerceAtLeast(0.0) ?: 0.0
-    override fun height(at: Vec2) = zones.find { at in it.shape }?.ground ?: 0.0
-    override fun surface(at: Vec2) = zones.find { at in it.shape }?.surface ?: Surface.GROUND
+    override fun height(at: Vec2) = zoneAt(at)?.ground ?: 0.0
+    override fun surface(at: Vec2) = zoneAt(at)?.surface ?: Surface.GROUND
+
+    private fun zoneAt(at: Vec2): Zone? {
+        for (index in zones.indices) if (at in zones[index].shape) return zones[index]
+        return null
+    }
 
     /** Goes from one change of ground to the next, so no ridge is too narrow. Flat ground lies between them. */
     override fun meets(from: Vec2, fromZ: Double, to: Vec2, toZ: Double, above: Double, start: Double, end: Double): Double? {
@@ -50,7 +55,8 @@ class ZoneTerrain(zones: List<Zone>) : Terrain {
         while (true) {
             var ground = 0.0
             var next = end
-            if (!level) for (zone in zones) {
+            if (!level) for (index in zones.indices) {
+                val zone = zones[index]
                 val enter = zone.shape.enter(from, dx, dy)
                 val leave = zone.shape.leave(from, dx, dy)
                 if (leave - enter <= SLIVER || leave <= t + SLIVER) continue
