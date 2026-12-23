@@ -8,7 +8,12 @@ import app.sherdil.rules.World
  * cross the handoff. The worker never ticks the game or touches a Filament object.
  */
 internal class PatrolStart(val session: NightSession = NightSession()) {
-    val falls = GuardFalls()
+    private val fallen = GuardFalls()
+    val falls: GuardFalls
+        get() {
+            syncWorld()
+            return fallen
+        }
     private val bodies = mutableMapOf<Long, PatrolPose>()
     private val roster = ArrayList<Foe>()
     private var current: World? = null
@@ -19,7 +24,7 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
         observe(world)
         for (body in bodies.values) body.matrices(world)
         session.afterTick = ::observe
-        session.bursts.contact = falls::point
+        session.bursts.contact = fallen::point
         session.muzzle = { id ->
             val now = session.world
             if (id == now.soldier.id || id in now.visible && now.foe(id)?.let { it.hp > 0 } == true)
@@ -30,7 +35,7 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
     private fun observe(world: World) {
         if (world !== current || world.tick < observed) {
             bodies.clear()
-            falls.clear()
+            fallen.clear()
             roster.clear()
             current = world
         }
@@ -48,15 +53,20 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
             val foe = world.foe(id) ?: continue
             if (foe.hp > 0) bodies.getOrPut(id) { PatrolPose(id, false) }.observe(world)
         }
-        falls.observe(world, bodies)
+        fallen.observe(world, bodies)
         for (i in roster.indices) if (roster[i].hp <= 0.0) bodies.remove(roster[i].id)
         observed = world.tick
     }
 
-    fun pose(id: Long): PatrolPose {
-        // A retry can present a new world before its first tick callback.
+    // Terrain reads landing marks before the shadow pass asks for a pose.
+    // Either access must see the replacement world even before its first tick.
+    private fun syncWorld() {
         val world = session.world
         if (current !== world || observed != world.tick) observe(world)
+    }
+
+    fun pose(id: Long): PatrolPose {
+        syncWorld()
         return bodies.getValue(id)
     }
 }

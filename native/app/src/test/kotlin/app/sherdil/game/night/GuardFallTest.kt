@@ -80,7 +80,9 @@ class GuardFallTest {
         assertArrayEquals(sample, FloatArray(later.remaining()).also { later.get(it) }, 0f)
         world.status = Status.LOST
         game.retry()
-        start.pose(game.world.soldier.id)
+        // The ground material can read the marks before the first palette on retry.
+        start.falls.mark(0, true, mark)
+        assertArrayEquals(FloatArray(4), mark, 0f)
         assertTrue(start.falls.bodies.isEmpty())
         assertFalse(game.bursts.bloodEnabled)
     }
