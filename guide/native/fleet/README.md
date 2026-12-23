@@ -134,6 +134,7 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 48. **A burst that has begun is finished.** If he ducks after the first round, the others go to the place where he was seen last. This adds to 35 and replaces S013.17 in this one point. (N023)
 49. **Men who are outranged leave the light.** Shot at from beyond their sight they take cover, prefer the darker of two equal places and never pause under a lamp while they are Alert. Only a gunner may spray towards a sound. (N023)
 50. **Nobody walks through anybody.** `followPath` goes round another living person within about 0.7 m or waits for him. (N023 for everybody, N025 keeps squad mates 4 to 8 m apart)
+51. **One small table says where a phase stands.** Every machine keeps `evidence/Claude/status/N0xx.csv` with 30 rows, `pocket,state,commit,waits_for`, and changes it in the same commit as the evidence. The states are proved, built, waits and open; `fleet/status.py` says what they mean, checks the table and compiles all of them. A pocket is only proved when somebody who did not write it broke its check and accepted it.
 
 ## From stand-ins to one real enemy
 
