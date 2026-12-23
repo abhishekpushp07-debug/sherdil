@@ -1,5 +1,6 @@
 package app.sherdil.game.campaign
 
+import app.sherdil.game.words.Words
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.between
@@ -84,6 +85,11 @@ internal class Gaon : Chapter {
     private var pressure = .0
     private var braceTicks = 0
     private var withdrawal = -1
+    private var radioLine = GaonRadio.FAIR
+    private var radioUntil = GaonRadio.TICKS
+    private var radioBraceWave = -1
+    val radio: Words?
+        get() = radioLine.takeIf { result == Result.LIVE && clock < radioUntil }
 
     override var step = 0
         private set
@@ -161,9 +167,10 @@ internal class Gaon : Chapter {
                 if (input.act && near(spool, 1.8) && !foundSpool) {
                     foundSpool = true
                     cue = "Chhotu's kite spool is tucked away."
+                    transmit(GaonRadio.SPOOL)
                 }
                 watch(fairPatrol(), input.low)
-                if (near(houses.first(), 3.0) && result == Result.LIVE) step = 1
+                if (near(houses.first(), 3.0) && result == Result.LIVE) enter(1)
             }
             1 -> rescue(input)
             2 -> escort(input)
@@ -183,11 +190,12 @@ internal class Gaon : Chapter {
         }
         progress++
         if (!guardCleared) {
-            if (!input.low) alarm = true
+            if (!input.low) raiseAlarm()
             if (progress >= if (input.low) 30 else 15) {
                 guardCleared = true
                 progress = 0
                 cue = "The door is clear. Hold to free them."
+                transmit(GaonRadio.DOOR)
             }
         } else if (progress >= 60) {
             villagers[2 * houseIndex].free = true
@@ -196,8 +204,10 @@ internal class Gaon : Chapter {
             progress = 0
             guardCleared = false
             if (houseIndex == houses.size) {
-                step = 2
+                enter(2)
                 cue = "Stay with the families in the back lane."
+            } else {
+                transmit(GaonRadio.PAIR)
             }
         }
         follow()
@@ -222,7 +232,7 @@ internal class Gaon : Chapter {
             }
         }
         if (near(school, 2.8) && villagers.all(::atSchool)) {
-            step = 3
+            enter(3)
             cue = "The bell rings. ${push.tell}"
         }
     }
@@ -230,6 +240,10 @@ internal class Gaon : Chapter {
     private fun defend(input: Orders) {
         val braced = input.act && hypot(x - push.post, y - school.y) <= 2.7
         val contact = waveTick >= push.warning
+        if (braced && withdrawal < 0 && radioBraceWave != pushIndex) {
+            radioBraceWave = pushIndex
+            transmit(GaonRadio.POST)
+        }
         when {
             withdrawal >= 0 -> cue = "They fell back. Watch for the next approach."
             !contact -> {
@@ -252,6 +266,7 @@ internal class Gaon : Chapter {
                         pressure = .0
                         risk = 0f
                         cue = "They fell back. Watch for the next approach."
+                        transmit(GaonRadio.REPELLED)
                     }
                     braced -> cue = "Keep bracing. The ${push.lane} is holding."
                     pressure >= 1.0 -> cue = "They reached the gate. Brace the ${push.lane}."
@@ -261,7 +276,7 @@ internal class Gaon : Chapter {
         }
         defenseTick++
         if (defenseTick >= DEFENSE_TICKS) {
-            step = 4
+            enter(4)
             cue = "The truck is here. Bring everyone aboard."
         } else if (waveTick == 0) {
             braceTicks = 0
@@ -275,12 +290,16 @@ internal class Gaon : Chapter {
     private fun board(input: Orders) {
         follow()
         if (!input.act || !near(truck, 2.8)) return
-        for (villager in villagers) if (hypot(villager.x - truck.x, villager.y - truck.y) <= 3.2) {
+        var boardedNow = false
+        for (villager in villagers) if (!villager.aboard && hypot(villager.x - truck.x, villager.y - truck.y) <= 3.2) {
             villager.aboard = true
+            boardedNow = true
         }
         if (villagers.all { it.aboard }) {
             result = Result.WON
             cue = "An old woman says they knew which homes had phones."
+        } else if (boardedNow) {
+            transmit(GaonRadio.BOARDING)
         }
     }
 
@@ -348,7 +367,7 @@ internal class Gaon : Chapter {
         risk = exposure.toFloat()
         if (exposure > .32) cue = "A guard is watching. Crouch and move away."
         if (exposure >= 1.0) {
-            alarm = true
+            raiseAlarm()
             health = (health - 1.25).coerceAtLeast(.0)
             cue = "The alarm is up. Break contact."
             if (health == .0) lose("You fell. Use the outer lane and watch the patrol.")
@@ -358,6 +377,21 @@ internal class Gaon : Chapter {
     private fun lose(reason: String) {
         result = Result.LOST
         cue = reason
+    }
+
+    private fun enter(step: Int) {
+        this.step = step
+        transmit(GaonRadio.STEPS[step])
+    }
+
+    private fun raiseAlarm() {
+        if (!alarm) transmit(GaonRadio.ALARM)
+        alarm = true
+    }
+
+    private fun transmit(line: Words) {
+        radioLine = line
+        radioUntil = clock + GaonRadio.TICKS
     }
 
     private fun near(place: Vec2, metres: Double) = hypot(x - place.x, y - place.y) <= metres
