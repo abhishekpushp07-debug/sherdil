@@ -37,22 +37,26 @@ internal fun pressControl(area: Control, busy: Boolean, warning: Long?): Control
 internal fun Control.releasesOn(area: Control?): Boolean =
     this == area || this == Control.WARNING && (area == Control.MOVE || area == Control.LOOK)
 
-internal class FieldTouch(val control: Control, val x: Float, val y: Float, val warning: Long?) {
+internal class FieldTouch(val control: Control, val x: Float, val y: Float, val warning: Long?, val scale: Float = 1f) {
     var lastX = x
     var lastY = y
     var dragged = false
         private set
 
+    // Look uses display pixels. Buttons and the floating stick retain their logical tolerance.
+    private fun pastTap(distance: Float) =
+        if (control == Control.LOOK) distance * scale >= 10f else distance > 12f
+
     fun travel(px: Float, py: Float): Float {
         val distance = hypot(px - x, py - y)
-        if (distance > 12f) dragged = true
+        if (pastTap(distance)) dragged = true
         return distance
     }
 
     fun releasesOn(area: Control?, px: Float, py: Float): Boolean {
         if (!control.releasesOn(area)) return false
         return when (control) {
-            Control.FIRE, Control.MOVE, Control.LOOK, Control.WARNING -> !dragged && hypot(px - x, py - y) <= 12f
+            Control.FIRE, Control.MOVE, Control.LOOK, Control.WARNING -> !dragged && !pastTap(hypot(px - x, py - y))
             else -> true
         }
     }
@@ -661,7 +665,7 @@ internal class NightHud(
                 // A warning can move to a different lane, or into the world, before release.
                 val warning = if (area == Control.MOVE || area == Control.LOOK) edges.idAt(x, y) else null
                 val control = pressControl(area, active(area) != null, warning) ?: return true
-                touches.put(event.getPointerId(index), FieldTouch(control, x, y, warning))
+                touches.put(event.getPointerId(index), FieldTouch(control, x, y, warning, scale))
                 if (control == Control.STANCE) session.pressStance(event.getPointerId(index), event.eventTime)
                 if (control == Control.USE) session.use(true)
                 if (control == Control.COVER) session.cover(true)
@@ -672,6 +676,10 @@ internal class NightHud(
                 val y = event.getY(i) / scale
                 if (touch.control == Control.STANCE && !buttons.crouch.hitsRound(x, y)) {
                     session.releaseStance(event.getPointerId(i), event.eventTime, inside = false)
+                }
+                if (touch.control == Control.LOOK) {
+                    buttons.look(touch, x, y, camera)
+                    continue
                 }
                 val dx = x - touch.x
                 val dy = y - touch.y
@@ -685,12 +693,9 @@ internal class NightHud(
                         thumbY = dy * factor
                         session.move(thumbX / STICK.toDouble(), -thumbY / STICK.toDouble(), camera.yawDegrees)
                     }
-                    Control.LOOK -> camera.turn((x - touch.lastX) * 148.0 / w, (touch.lastY - y) * 78.0 / h)
                     Control.COVER -> session.slideCover(dx, dy)
                     else -> Unit
                 }
-                touch.lastX = x
-                touch.lastY = y
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 val id = event.getPointerId(index)
@@ -706,7 +711,7 @@ internal class NightHud(
                 if (touch.control == Control.STANCE) session.releaseStance(id, event.eventTime, buttons.crouch.hitsRound(x, y))
                 if (touch.control == Control.USE) session.use(false)
                 if (touch.control == Control.COVER) session.cover(false)
-                if (touch.releasesOn(controlAt(x, y), x, y)) when (touch.control) {
+                if (buttons.release(touch, x, y, session, camera)) when (touch.control) {
                     Control.SPRINT -> session.toggleSprint()
                     Control.RELOAD -> session.reload()
                     Control.SWAP -> session.switchWeapon()

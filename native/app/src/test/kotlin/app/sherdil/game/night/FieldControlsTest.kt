@@ -31,7 +31,7 @@ class FieldControlsTest {
                 (shelter.right + crouch.left) / 2 to crouch.y,
                 reload.x to (reload.bottom + crouch.top) / 2, stickX to stickY, w / 2 to 360f)) {
                 assertNull(buttonAt(x, y, game))
-                assertEquals(if (x < .46f * w) Control.MOVE else Control.LOOK, controlAt(x, y, game))
+                assertEquals(if (x < .5f * w) Control.MOVE else Control.LOOK, controlAt(x, y, game))
             }
         }
     }

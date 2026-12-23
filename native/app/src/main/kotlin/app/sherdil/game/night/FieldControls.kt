@@ -20,7 +20,7 @@ internal class ButtonArea(val left: Float, val top: Float, val right: Float, val
 }
 
 /** The same bounds drive both drawing and hit testing. Construct once per display size. */
-internal class FieldControls(private val w: Float, h: Float) {
+internal class FieldControls(private val w: Float, private val h: Float) {
     val stickX = if (w < 930f) 106f else 143f
     val stickY = h - 156f
     private val runX = maxOf(stickX, 138f)
@@ -49,7 +49,22 @@ internal class FieldControls(private val w: Float, h: Float) {
 
     fun controlAt(x: Float, y: Float, game: NightSession): Control? = buttonAt(x, y, game) ?: when {
         game.world.status != Status.PLAYING -> null
-        x < w * .46f -> Control.MOVE
+        x < w * .5f -> Control.MOVE
         else -> Control.LOOK
+    }
+
+    fun look(touch: FieldTouch, x: Float, y: Float, camera: ChaseCamera) {
+        if (touch.control != Control.LOOK) return
+        touch.travel(x, y)
+        if (!touch.dragged) return
+        camera.turn((x - touch.lastX) * touch.scale * .25, (touch.lastY - y) * 78.0 / h)
+        touch.lastX = x
+        touch.lastY = y
+    }
+
+    fun release(touch: FieldTouch, x: Float, y: Float, game: NightSession, camera: ChaseCamera): Boolean {
+        // The last motion may arrive only on pointer up. It still belongs to the original finger.
+        if (game.world.status == Status.PLAYING) look(touch, x, y, camera)
+        return touch.releasesOn(controlAt(x, y, game), x, y)
     }
 }
