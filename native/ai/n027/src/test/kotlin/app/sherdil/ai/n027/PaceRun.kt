@@ -4,8 +4,6 @@ import app.sherdil.ai.pressure.careful
 import app.sherdil.ai.squads.Arrived
 import app.sherdil.ai.squads.CallStage
 import app.sherdil.ai.squads.HelpCall
-import app.sherdil.ai.squads.Reinforcements
-import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.Stage
@@ -13,15 +11,13 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.World
 import java.io.File
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Three minutes in the camp on twenty seeds. In the first two runs every wave is help that a man calls for by radio, and
- * the soldier may stop him first. Their line-ups were picked from seven. In the last run two waves come at set times,
- * because by radio the heat never had to hold anyone back.
+ * Three minutes in the camp on twenty seeds, with two waves at set times. Nobody calls them. The run shows that the heat rises and
+ * falls and holds help back. RadioRun counts the fights with help that comes by radio.
  */
 class PaceRun {
     /** He breathes when the heat goes above 60 while a man from a wave fights him, and later falls under 25. */
@@ -38,25 +34,6 @@ class PaceRun {
         val fell = samples.dropWhile { it.intensity <= Heat.HOT_FROM }.any { it.intensity < Heat.CALM_UP_TO }
     }
 
-    private val rifle = FoeKind.BANDOOKCHI
-    private val radio = FoeKind.RADIOWALA
-    private val men = listOf(rifle, rifle, rifle, radio, radio, rifle)
-
-    @Ignore("It hung on one seed of 20. It is rebuilt over many fights once N023's new dash rule is in")
-    @Test
-    fun `Run · three minutes with a big wave called by radio rise and fall`() {
-        val scenario = camp(men, Reinforcements(List(3) { listOf(rifle, rifle, rifle, radio) }, cap = 3))
-        prove("one squad of six, waves of four by radio", "intensity") { byRadio(scenario, it) }
-    }
-
-    /** It held on one seed of 20 at d14ba8ed, and on none with the enemy's newer rules. Why is not known yet. */
-    @Ignore("No seed does it with today's rules. Try again when N023 and N024 have settled")
-    @Test
-    fun `Run · three minutes with two small waves called by radio rise and fall`() {
-        val scenario = camp(men, Reinforcements(List(3) { listOf(rifle, radio) }, cap = 3), squads = listOf(listOf(1, 2, 4), listOf(3, 5, 6)))
-        prove("two squads of three, waves of two by radio", "intensity-two-waves", fewestWaves = 2) { byRadio(scenario, it) }
-    }
-
     @Test
     fun `Run · three minutes with waves at set times rise and fall`() {
         val runs = prove("three men, waves of four at 30 s and 70 s, nobody calls", "intensity-set-times") { seed ->
@@ -65,14 +42,6 @@ class PaceRun {
             }
         }
         assertTrue(runs.any { it.heat.held.isNotEmpty() }, "The heat never held a wave back")
-    }
-
-    /** A wave comes only for a call that went out, and not before its forty to sixty seconds are over. */
-    private fun byRadio(scenario: Scenario, seed: Long) = play(scenario, seed).also { run ->
-        assertTrue(run.waves.size <= run.out.size, "Seed $seed")
-        val ready = run.out.map { (tick, call) -> tick + checkNotNull(call.eta) * TICKS_PER_SECOND }.sorted()
-        for ((wave, from) in run.waves.zip(ready)) assertTrue(wave >= from, "Seed $seed: a wave at tick $wave, before $from")
-        for ((tick, call) in run.out) assertTrue(call.eta in 40..60, "Seed $seed: the call at tick $tick")
     }
 
     private fun prove(name: String, csv: String, fewestWaves: Int = 1, play: (Long) -> Run): List<Run> {

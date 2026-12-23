@@ -156,6 +156,31 @@ class HealTest {
         assertEquals(0.0, Action.Heal("bandage", 75.0, 15.0, ticksLeft = 120).share)
     }
 
+    /** He holds his fire here, so only the tap can break it off. */
+    @Test
+    fun `Heal · a tap on a man he can shoot breaks it off, and a tap on anybody else does not`() {
+        val foe = duel().foes.single().id
+        val taps = mapOf<String, Pair<Boolean, (World) -> Long>>(
+            "a man in sight" to Pair(true) { foe },
+            "nobody" to Pair(false) { 9_999 },
+            "one who gave up" to Pair(false) { it.foes.single().surrendered = true; foe },
+            "a civilian" to Pair(false) { it.civilians += Civilian(901, it.soldier.pos + Vec2(1.0, -3.0)); 901 },
+        )
+        for ((name, case) in taps) {
+            val (breaks, who) = case
+            val world = bandaging()
+            val id = who(world)
+            // A finger that stays on him says it only once.
+            repeat(3) { world.play(quiet.copy(tap = id)) }
+            assertEquals(!breaks, world.healing != null, name)
+        }
+        // He was tapped before the healing began, and the finger is still there.
+        val world = hurt(40.0, "bandage" to 1)
+        repeat(3) { world.play(quiet.copy(tap = foe)) }
+        repeat(119) { world.play(press.copy(tap = foe)) }
+        assertNotNull(world.healing)
+    }
+
     @Test
     fun `Heal · only a new press of blind fire that has somebody to shoot at breaks it off`() {
         fun behind(health: Double = 40.0) = hurt(health, "bandage" to 1, wall = true).also { repeat(20) { _ -> it.play(quiet.copy(aad = true)) } }
@@ -344,6 +369,24 @@ class HealTest {
         val late = afterTheLastRound(wait = 1)
         assertEquals(listOf<Event>(Event.HealRefused(NoHealing.BUSY)), late.events)
         assertIs<Action.Swap>(late.soldier.action)
+    }
+
+    @Test
+    fun `Heal · nothing is fired from the tick in which it begins to its end, and then he aims anew and goes on`() {
+        val world = duel().also { addToBag(it.soldier, "bandage", 1) }
+        while (world.play().none { it is Event.Shot }) Unit
+        world.soldier.hp = 40.0
+        val foe = world.foes.single()
+        // The man he fought walks round him. He keeps facing him.
+        repeat(120) { tick ->
+            assertTrue(world.play(Input(heal = tick == 0)).none { it is Event.Shot }, "Tick $tick")
+            foe.pos = world.soldier.pos + forward(tick * 0.01) * 10.0
+            if (tick > 1) assertTrue(abs(turn(world.soldier.heading, headingOf(foe.pos - world.soldier.pos))) < 0.02, "Tick $tick")
+        }
+        assertNull(world.healing)
+        var pause = 0
+        while (world.play().none { it is Event.Shot }) pause++
+        assertTrue(pause > 3, "He aimed for only $pause ticks")
     }
 
     @Test

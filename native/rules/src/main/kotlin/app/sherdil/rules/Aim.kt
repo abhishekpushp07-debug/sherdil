@@ -160,7 +160,10 @@ fun bestTarget(world: World, gun: Gun? = world.soldier.gun, current: Long? = wor
 internal fun chooseTarget(world: World) {
     val aim = world.soldier.aim
     val tap = world.controls.tap
-    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) aim.tapped = tap
+    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) {
+        aim.tapped = tap
+        stopHealing(world)
+    }
     val chosen = aim.tapped?.let(world::foe)
     if (chosen != null && chosen.hostile) {
         if (chosen.id in world.visible) aim.tappedHiddenTicks = 0 else aim.tappedHiddenTicks++
@@ -173,9 +176,9 @@ internal fun chooseTarget(world: World) {
     }
     aim.tapped = null
     aim.tappedHiddenTicks = 0
-    // A magazine keeps him from aiming, so until it is in he only watches the man he aimed at last.
-    val reloading = world.soldier.action is Action.Reload && !world.soldier.actionAllowsAim
-    val watched = (aim.target ?: aim.watched)?.takeIf { reloading }?.let(world::foe)?.takeIf { it.hostile }
+    // A magazine or healing keeps him from aiming, so until it is over he only watches the man he aimed at last.
+    val watching = world.soldier.healing || world.soldier.action is Action.Reload && !world.soldier.actionAllowsAim
+    val watched = (aim.target ?: aim.watched)?.takeIf { watching }?.let(world::foe)?.takeIf { it.hostile }
     aim.watched = watched?.id
     aim.target = bestTarget(world)
     rememberPlace(world, aim.target ?: aim.watched)

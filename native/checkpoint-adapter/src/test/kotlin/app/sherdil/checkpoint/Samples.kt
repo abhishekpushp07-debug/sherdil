@@ -73,9 +73,9 @@ fun searching(world: World): Boolean = Fighting::class.java.getDeclaredField("se
 private val REBUILT = setOf("Fighting.seeker")
 
 /** A won mission of which only the izzat matters. Each attempt has one of its own. */
-fun ProfileStore.countIzzat(attempt: Long, izzat: (Int) -> Int): Won = win(attempt, "mission $attempt", Best(ticks = 9, kills = 0), izzat)
+fun ProfileStore.countIzzat(attempt: Long, izzat: (Int) -> Int): Won = win(attempt, "mission $attempt", Best(ticks = 9), izzat)
 
-/** A won mission of which only the time and the kills matter. The profile did not see it begin, so it pays nothing. */
+/** A won mission of which only the time and the level matter. The profile did not see it begin, so it pays nothing. */
 fun ProfileStore.recordWin(scenario: String, best: Best): Set<Claim> = win(attempt = 900, scenario, best) { it }.pay
 
 fun assertSamePlay(expected: World, actual: World) = assertSameWorld(expected, actual, REBUILT)
