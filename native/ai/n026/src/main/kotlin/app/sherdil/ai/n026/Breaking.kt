@@ -53,7 +53,7 @@ private val STILL = Vec2(0.0, 0.0)
 internal data class Prisoner(val since: Long, val dropped: Long?, val alone: Int = 0)
 
 /** A man on the run, with his ways out in the order he prefers them, and the place where he will stand at the way he takes. */
-internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, private var nextTry: Long = 0, var place: Vec2? = null) {
+internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, var nextTry: Long = 0, var place: Vec2? = null) {
     constructor(from: SaveReader) : this(from.list { point() }, from.int(), from.long(), from.optional { point() })
 
     val to get() = ways[way]
@@ -197,7 +197,7 @@ internal fun Morale.watch(world: World) {
 
 /** A search is dear, so in one tick only the first who needs a place to run to looks for one. */
 internal fun Morale.runAway(world: World) {
-    var searched = false
+    val seeker = fleeing.entries.filter { (_, flight) -> flight.place == null && !flight.waits(world.tick) }.minByOrNull { (_, flight) -> flight.nextTry }?.key
     for ((man, flight) in fleeing.toList()) {
         val foe = world.foe(man)?.takeIf { it.hostile }
         if (foe == null) {
@@ -213,15 +213,14 @@ internal fun Morale.runAway(world: World) {
             continue
         }
         if (flight.place == null) {
-            if (searched) {
+            if (man != seeker) {
                 foe.velocity = STILL
                 continue
             }
-            searched = true
             flight.place = wayTo(world, flight.to, from = foe.pos)?.last()
         }
         val place = flight.place
-        if (place != null && followPath(world, foe, place, foe.kind.speed) != Walk.STUCK) {
+        if (place != null && (followPath(world, foe, place, foe.kind.speed) == Walk.WALKING || isThere(world, foe.pos, flight.to))) {
             foe.posture = Posture.OPEN
             // Only a man who could walk there is out, not one who stands on the wrong side of a wall.
             if (isThere(world, foe.pos, flight.to)) escape(world, foe)
