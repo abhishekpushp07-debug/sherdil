@@ -25,6 +25,9 @@ private val WITHIN_A_MINUTE = 0..60 * TICKS_PER_SECOND
 /** Longer than any step he takes, in metres. */
 private const val LONGEST_STRIDE = 10.0
 
+/** Higher than any roof in any map, in metres. */
+private const val HIGHEST_FLOOR = 1_000.0
+
 // Of health or stamina, and of rounds in one gun. Far above every table. A rule may change after a save, so what was right then must not be refused now.
 private const val MOST_POINTS = 10_000.0
 private const val MOST_ROUNDS = 1_000
@@ -42,6 +45,7 @@ internal fun World.requirePlayable() {
     requireIds()
     val healthiest = maxOf(soldier.hp, foes.maxOfOrNull { it.hp } ?: 0.0, cover.maxOfOrNull { it.hp } ?: 0.0)
     require(healthiest <= MOST_POINTS) { "Somebody has a health of $healthiest" }
+    require((foes + soldier).all { it.raised <= HIGHEST_FLOOR }) { "Somebody stands higher than any floor" }
     soldier.requirePlayable(tick)
     for (gun in guns) gun.requirePlayable()
     for (foe in foes) {

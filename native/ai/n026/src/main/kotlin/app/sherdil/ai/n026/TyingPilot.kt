@@ -17,17 +17,24 @@ private const val ERRAND = 20.0
 /** A corner this near is behind him already. */
 private const val AT_CORNER = 0.2
 
-/** Walks to every prisoner he sees nearby and ties him, while no enemy is in sight. Otherwise the other pilot plays. */
-fun tyingPilot(base: Pilot): Pilot = { world -> errand(world) ?: base(world).copy(tie = false) }
+/**
+ * Walks to every prisoner he sees nearby and ties him, while no enemy is in sight. Otherwise the other pilot plays. He remembers the
+ * one he set out for, even when a wall hides him on the way.
+ */
+fun tyingPilot(base: Pilot): Pilot {
+    var goal: Long? = null
+    return { world -> errand(world, goal) { goal = it } ?: base(world).copy(tie = false) }
+}
 
-private fun errand(world: World): Input? {
+private fun errand(world: World, goal: Long?, setOutFor: (Long?) -> Unit): Input? {
     val seen = world.visible.mapNotNull(world::foe)
     if (seen.any { it.hostile }) return null
     if (inReach(world) != null) return Input(tie = true)
     val here = world.soldier.pos
-    val corner = seen.filter { it.surrendered && it.hp > 0.0 && distance(it.pos, here) <= ERRAND }
-        .sortedBy { distance(it.pos, here) }
-        .firstNotNullOfOrNull { nextCorner(world, here, it.pos) } ?: return null
+    val near = seen.filter { distance(it.pos, here) <= ERRAND }.sortedBy { distance(it.pos, here) }
+    val (man, corner) = (listOfNotNull(goal?.let(world::foe)) + near).filter { it.surrendered && it.hp > 0.0 }
+        .firstNotNullOfOrNull { man -> nextCorner(world, here, man.pos)?.let { man to it } } ?: return null.also { setOutFor(null) }
+    setOutFor(man.id)
     val way = (corner - here) * (1 / distance(corner, here))
     return Input(mx = way.x, my = way.y, tie = true)
 }

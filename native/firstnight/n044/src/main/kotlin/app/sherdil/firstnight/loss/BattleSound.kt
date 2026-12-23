@@ -20,18 +20,19 @@ interface Mixer {
 }
 
 /**
- * Hands each finished tick to the mixer, and settles the field once when the run is lost. The host calls it from the
+ * Hands each finished tick to the mixer, and settles the field once when the run is lost. After a win it dies away by itself. The host calls it from the
  * clock's callback. The last tick may come again, and then it stays quiet, or its shots would sound a second time.
  */
 class BattleSound(private val mixer: Mixer) {
-    /** The world that was lost. A retry plays in a new one. */
+    /** The world that was won or lost. A retry plays in a new one. */
     private var settled: World? = null
 
     fun after(world: World) {
         if (world === settled) return
         mixer.play(world.events)
-        if (world.status != Status.LOST) return
+        if (world.status == Status.PLAYING) return
         settled = world
+        if (world.status != Status.LOST) return
         mixer.dropQueued()
         mixer.fadeField()
         mixer.playLoss()

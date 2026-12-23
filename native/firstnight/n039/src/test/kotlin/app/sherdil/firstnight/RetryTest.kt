@@ -164,6 +164,19 @@ class RetryTest {
     }
 
     @Test
+    fun `Retry · what happened before the checkpoint is not told twice`() {
+        val attempt = Attempt(Yard.mission, Rules.BASE, seed = 7)
+        attempt.world.soldier.pos = Yard.MARKER
+        attempt.step(Input())
+        assertTrue(NightEvent.StepDone("reach") in attempt.world.events)
+        val told = attempt.world.fingerprint()
+        attempt.world.status = Status.LOST
+        attempt.retry()
+        assertEquals(emptyList(), attempt.world.events.toList())
+        assertEquals(told, attempt.world.fingerprint(), "Only the telling is gone")
+    }
+
+    @Test
     fun `Retry · it goes on with the hold that ran when the minute ended`() {
         val attempt = Attempt(Yard.mission, Rules.BASE, seed = 7)
         val spot = Yard.SPOTS[0]

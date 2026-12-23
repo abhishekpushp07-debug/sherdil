@@ -60,7 +60,7 @@ internal fun remembered(world: World, foe: Foe): Avoid? = quarry(world, foe)?.le
 }
 
 /** Whether cover beside a place hides a man who ducks there from someone who stands over there. */
-private fun isHidden(world: World, at: Vec2, watcher: Vec2) =
+internal fun isHidden(world: World, at: Vec2, watcher: Vec2) =
     world.cover.any { it.shape.metresTo(at) <= BESIDE } && !lineOfSight(world, watcher, Stance.STAND.row.eyes, at, Stance.CROUCH.row.eyes)
 
 internal fun Shape.metresTo(at: Vec2) = when (this) {

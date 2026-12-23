@@ -9,7 +9,7 @@ import app.sherdil.actors.rig.reachHand
 import app.sherdil.actors.rig.slerp
 
 /** Where his palm is when it takes a box from the pouch, on the chest bone: before the left side of his belly. */
-val POUCH_ON_CHEST = Vec3(-0.11, -0.10, -0.17)
+val POUCH_ON_CHEST = Vec3(-0.11, -0.10, -0.185)
 
 /** The pouch as Recent.hands wants it, seen from the gun. It rides the chest, so it follows every lean and crouch. */
 val Hold.pouch get() = gun.inverse() * (pose.frame(Bone.CHEST) * POUCH_ON_CHEST)

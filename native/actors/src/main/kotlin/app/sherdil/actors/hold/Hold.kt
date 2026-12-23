@@ -100,16 +100,19 @@ fun shoulder(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing:
     // He starts gently and comes to rest on the sights.
     val up = smooth(raised * (1 - SINKS * dip))
     val barrel = (pitch - LOWERED * (1 - up)).coerceAtLeast(minOf(pitch, LOWEST))
-    val level = facing * turnX(barrel)
-    val aim = level * turnZ(if (tube) 0.0 else CANT)
     val chest = pose.frame(Bone.CHEST)
-    val gun = Frame(chest * (if (tube) TUBE_REST else BUTT_REST) - aim * (sockets.butt ?: HOST.butt!!), aim)
-    pose.lookAlong(chest, Frame(gun * sockets.sight!!.rear, level))
+    fun lean(level: Quat) = level * turnZ(if (tube) 0.0 else CANT)
+    fun gunAt(aim: Quat) = Frame(chest * (if (tube) TUBE_REST else BUTT_REST) - aim * (sockets.butt ?: HOST.butt!!), aim)
+    val aim = lean(facing * turnX(barrel))
+    val gun = gunAt(aim)
+    // His head goes to where the sights come to rest, not after a gun that is still low.
+    val rested = facing * turnX(pitch)
+    pose.lookAlong(chest, Frame(gunAt(lean(rested)) * sockets.sight!!.rear, rested))
     // Until the sights are up he looks over them, and his head comes down to them on the way.
     val down = smooth(raised * (1 - dip))
     if (down < 1.0) {
         val (neck, head) = pose[Bone.NECK] to pose[Bone.HEAD]
-        pose.face(facing * turnX(pitch))
+        pose.face(rested)
         pose[Bone.NECK] = slerp(pose[Bone.NECK], neck, down)
         pose[Bone.HEAD] = slerp(pose[Bone.HEAD], head, down)
     }

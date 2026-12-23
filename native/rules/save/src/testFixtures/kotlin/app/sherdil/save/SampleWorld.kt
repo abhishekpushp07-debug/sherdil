@@ -111,7 +111,10 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
         items = listOf(
             Item(12, "ak", Vec2(33.0, 99.0), 1, gun(23, Weapon.AK, rounds = 4, FireMode.BURST)),
             Item(11, "bandage", Vec2(29.0, 98.0), 3),
-            Item(10, "vest1", Vec2(28.0, 97.0), 1, left = 44.5).also { it.held = true },
+            Item(10, "vest1", Vec2(28.0, 97.0), 1, left = 44.5).also {
+                it.held = true
+                it.raised = 1.25
+            },
         ),
         cover = listOf(
             Cover(14, CoverKind.CRATE, Shape.Circle(20.0, 50.0, 0.5), hp = 40.5),

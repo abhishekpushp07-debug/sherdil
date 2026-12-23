@@ -6,6 +6,7 @@ import app.sherdil.ai.minds.Acted
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.cancelTell
+import app.sherdil.ai.minds.face
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Senses
@@ -17,13 +18,13 @@ import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
+import app.sherdil.rules.minus
 
 /** The soldier may stay ducked this long before somebody does something about it. */
 private const val PATIENCE_TICKS = 6L * TICKS_PER_SECOND
 
-/** A sighting this long before he ducked still tells where he is. */
-private const val FRESH_TICKS = 1L * TICKS_PER_SECOND
 
 /** From the start of one throw to the start of the next, whoever throws. */
 private const val PAUSE_TICKS = 8L * TICKS_PER_SECOND
@@ -63,31 +64,34 @@ internal fun quarry(world: World, foe: Foe): Vec2? {
     return Senses.of(world)[foe].lastSeen?.takeIf { state !is State.Alert || distance(it, state.lastKnown) <= SAME_PLACE }
 }
 
-/** A man who is dead, gave up, runs for an exit or is far away has no part in the fight. */
-private fun takesPart(world: World, foe: Foe) = foe.hostile && !Senses.of(world)[foe].far && !Minds.of(world)[foe].out
+/** A man who is dead, gave up, runs for an exit, fell back or is far away has no part in the fight. */
+private fun takesPart(world: World, foe: Foe) = canFight(world, foe) && foe.id !in Pressure.of(world).hurt
 
-/**
- * The place at which he can throw: where he remembers the soldier, when that is where he ducked. A man who saw him
- * there long before cannot know that he is there now. He throws over everything but a building.
- */
-private fun throwTarget(world: World, foe: Foe, spell: Spell): Vec2? = quarry(world, foe)?.takeIf { target ->
+internal fun canFight(world: World, foe: Foe) = foe.hostile && !Senses.of(world)[foe].far && !Minds.of(world)[foe].out
+
+/** The place where he last saw the soldier, when cover lies beside it. He cannot know whether the soldier is still there. */
+internal fun hideout(world: World, foe: Foe): Vec2? =
+    quarry(world, foe)?.takeIf { place -> world.cover.any { it.shape.metresTo(place) <= BESIDE } }
+
+/** Whether he has seen nothing of the soldier for so long that he does something about it. */
+internal fun isTired(world: World, foe: Foe) = world.tick - checkNotNull(Senses.of(world)[foe].lastSeenTick) > PATIENCE_TICKS
+
+/** The place at which he can throw. He throws over everything but a building. */
+private fun throwTarget(world: World, foe: Foe): Vec2? = hideout(world, foe)?.takeIf { target ->
     val metres = distance(foe.pos, target)
-    val seen = checkNotNull(Senses.of(world)[foe].lastSeenTick)
-    seen >= spell.since - FRESH_TICKS && distance(target, spell.at) <= SAME_PLACE && metres > LEAST_METRES && metres <= THROW_METRES &&
-        !buildingBetween(world, foe.pos, target)
+    metres > LEAST_METRES && metres <= THROW_METRES && !buildingBetween(world, foe.pos, target)
 }
 
-/** When the soldier stays ducked too long, the nearest man with a grenade who knows the place throws it there. */
+/** When a man has lost sight of the soldier for too long, the nearest who can throws at that cover. If nobody can, two men go there. */
 internal fun flushOut(world: World) {
     val pressure = Pressure.of(world)
-    val spell = pressure.spell ?: return
-    if (pressure.hold || world.tick - spell.since <= PATIENCE_TICKS) return
-    if (pressure.lastThrow?.let { world.tick - it < PAUSE_TICKS } == true) return
-
-    val able = world.foes.filter { grenadesLeft(world, it) > 0 }.mapNotNull { foe -> throwTarget(world, foe, spell)?.let { foe to it } }
-    for ((foe, target) in able.sortedWith(compareBy({ (foe, target) -> distance(foe.pos, target) }, { (foe, _) -> foe.id }))) {
+    if (pressure.hold || pressure.pushes.isNotEmpty() || pressure.lastTry?.let { world.tick - it < PAUSE_TICKS } == true) return
+    val able = world.foes.filter { grenadesLeft(world, it) > 0 }.mapNotNull { foe -> throwTarget(world, foe)?.let { foe to it } }
+    if (able.isEmpty()) return push(world)
+    val ready = able.filter { (foe, _) -> isTired(world, foe) }
+    for ((foe, target) in ready.sortedWith(compareBy({ (foe, target) -> distance(foe.pos, target) }, { (foe, _) -> foe.id }))) {
         if (!startTell(world, foe, Act.THROW, WIND_UP_SECONDS)) continue
-        pressure.lastThrow = world.tick
+        pressure.lastTry = world.tick
         pressure.windUp = WindUp(foe.id, target)
         return
     }
@@ -101,17 +105,18 @@ internal fun keep(world: World, foe: Foe) {
 
 /** An alarmed man who could throw waits where he is, and all the others search. The mark means nothing to a man in the fight. */
 internal fun waitToThrow(world: World) {
-    val pressure = Pressure.of(world)
-    val spell = pressure.spell?.takeUnless { pressure.hold } ?: return
+    if (Pressure.of(world).hold) return
     for (foe in world.foes) {
-        if (grenadesLeft(world, foe) > 0 && throwTarget(world, foe, spell) != null) mindOf(world, foe).taken = true
+        if (grenadesLeft(world, foe) > 0 && throwTarget(world, foe) != null) mindOf(world, foe).taken = true
     }
 }
 
-/** A man whose arm is back stands still and does not fire. */
+/** A man whose arm is back stands still, does not fire and turns to where he will throw. */
 internal fun standStill(world: World) {
-    val foe = Pressure.of(world).windUp?.let { world.foe(it.by) } ?: return
+    val windUp = Pressure.of(world).windUp ?: return
+    val foe = world.foe(windUp.by) ?: return
     keep(world, foe)
+    face(world, foe, headingOf(windUp.target - foe.pos))
 }
 
 /** The grenade leaves his hand when the warning is over. A man who gives up, or is left far behind, keeps it. */

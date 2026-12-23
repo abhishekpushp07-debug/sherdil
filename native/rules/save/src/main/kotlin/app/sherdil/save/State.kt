@@ -114,7 +114,8 @@ private fun SaveReader.part(codecs: Map<String, PartCodec<*>>): Pair<String, Par
     }
 }
 
-private fun SaveWriter.input(input: Input) {
+/** All controls of one tick, also for other kinds of files. A new field of Input is a new format for each of them. */
+fun SaveWriter.input(input: Input) {
     double(input.mx)
     double(input.my)
     flag(input.sprint)
@@ -137,7 +138,7 @@ private fun SaveWriter.input(input: Input) {
     }
 }
 
-private fun SaveReader.input() = Input(
+fun SaveReader.input() = Input(
     mx = double(),
     my = double(),
     sprint = flag(),
@@ -307,7 +308,8 @@ private fun SaveReader.shelter() = Shelter(
     waits = flag(),
 )
 
-private fun SaveWriter.gun(gun: Gun) {
+/** Also for the codecs of other modules. When a field of the gun changes, their bytes change too, so each of them needs a new version. */
+fun SaveWriter.gun(gun: Gun) {
     long(gun.serial)
     choice(gun.weapon)
     int(gun.rounds)
@@ -321,7 +323,7 @@ private fun SaveWriter.gun(gun: Gun) {
     list(gun.attachments) { text(it) }
 }
 
-private fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
+fun SaveReader.gun() = Gun(serial = long(), weapon = choice(Weapon.entries), rounds = int()).also {
     it.mode = choice(FireMode.entries)
     it.warned = flag()
     it.bloom = double()
@@ -416,11 +418,15 @@ private fun SaveWriter.item(item: Item) {
     optional(item.gun) { gun(it) }
     optional(item.left) { double(it) }
     flag(item.held)
+    double(item.raised)
 }
 
 private fun SaveReader.item() =
     Item(id = long(), itemId = text(), pos = point(), count = int(), gun = optional { gun() }, left = optional { double() })
-        .also { it.held = flag() }
+        .also {
+            it.held = flag()
+            it.raised = double()
+        }
 
 /** Kind and shape are saved too, because a piece can be added during play. */
 private fun SaveWriter.cover(piece: Cover) {

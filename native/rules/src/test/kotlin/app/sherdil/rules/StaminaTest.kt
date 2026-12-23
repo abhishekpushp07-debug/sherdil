@@ -49,7 +49,7 @@ class StaminaTest {
         assertEquals(65.0, world.play(Input(), 8), "He pays once and does not rest while he rolls")
         assertEquals(65.0, world.play(sprint, 7), "Holding sprint while he rolls costs nothing more")
 
-        soldier.action = Action.Climb(ticksLeft = 30)
+        soldier.action = Action.Climb(ticksLeft = 61)
         assertEquals(59.0, world.play(Input(), 30), 1e-9)
         assertEquals(53.0, world.play(sprint, 30), 1e-9, "Climbing costs the same whatever the stick says")
         soldier.action = null
@@ -142,7 +142,9 @@ class StaminaTest {
         world.soldier.action = Action.Climb(ticksLeft = 60)
         while (world.soldier.stamina > 0.0) rules.step(world, Input())
         assertTrue(Event.Tired in world.events)
+        // The climb is cut short, so nothing else gets him back on his feet.
         world.soldier.action = null
+        world.soldier.stance = Stance.STAND
         assertEquals(lockThenSprint, List(46) { world.gait(sprint) })
     }
 

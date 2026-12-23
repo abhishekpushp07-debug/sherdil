@@ -89,7 +89,7 @@ sealed interface Action {
     /** Getting up after a roll. He can walk, and nothing else. */
     data class Recover(override val ticksLeft: Int) : Action
 
-    /** Without a way he stays where he is until someone ends the climb. */
+    /** Without a way, as in a save that did not know it, he waits where he is until the time is up. */
     data class Climb(override val ticksLeft: Int, val way: Way? = null) : Action
 }
 
@@ -328,10 +328,16 @@ class Civilian(val id: Long, var pos: Vec2) {
  * A vest or a helmet that was worn keeps the durability it has left. Null means it is new.
  */
 class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val gun: Gun? = null, val left: Double? = null) {
+    /** The height of the floor it lies on, above the ground there. */
+    var raised = 0.0
+
     /** He has just put it down, so walking over it does not take it back before he has been away. */
     var held = false
 
-    fun copy() = Item(id, itemId, pos, count, gun?.copy(), left).also { it.held = held }
+    fun copy() = Item(id, itemId, pos, count, gun?.copy(), left).also {
+        it.held = held
+        it.raised = raised
+    }
 
     internal fun digest(into: Digest) = with(into) {
         add(id)
@@ -341,6 +347,7 @@ class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val 
         addOptional(gun) { it.digest(this) }
         addOptional(left) { add(it) }
         add(held)
+        add(raised)
     }
 }
 
@@ -380,6 +387,7 @@ data class Input(
     val tap: Long? = null,
     val mode: FireMode? = null,
     val swap: Slot? = null,
+    /** True for the one tick of the press. While it stays true he starts another reload whenever he can. */
     val reload: Boolean = false,
     val drop: Boolean = false,
     val take: Long? = null,

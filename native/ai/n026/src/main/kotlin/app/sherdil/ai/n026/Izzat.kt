@@ -15,7 +15,7 @@ data class Deed(val who: Long, val kind: DeedKind)
 
 enum class Grade { S, A, B, C, D }
 
-/** What a run leaves of it, deed by deed in the order they happened. */
+/** What a run leaves of it, deed by deed in the order they happened. The profile applies it once for each completed attempt. */
 fun izzatAfter(before: Int, deeds: List<Deed>): Int = deeds.distinct().fold(before) { izzat, deed ->
     val change = when (deed.kind) {
         DeedKind.HARM -> -Izzat.HARM
@@ -27,14 +27,3 @@ fun izzatAfter(before: Int, deeds: List<Deed>): Int = deeds.distinct().fold(befo
 /** Any harm lowers the grade of the run by one letter. */
 fun gradeAfter(grade: Grade, deeds: List<Deed>): Grade =
     if (deeds.none { it.kind == DeedKind.HARM }) grade else Grade.entries[minOf(grade.ordinal + 1, Grade.D.ordinal)]
-
-/** What the save keeps of it, and the last run that was counted. */
-data class IzzatRecord(val value: Int = Izzat.START, val lastRun: String? = null) {
-    /** Each run counts once, even when its end is stored twice. */
-    fun after(run: String, deeds: List<Deed>) = if (run == lastRun) this else IzzatRecord(izzatAfter(value, deeds), run)
-
-    companion object {
-        /** From a save on disk. An old one has no value yet, and a damaged one is brought back into range. */
-        fun read(value: Int?, lastRun: String?) = IzzatRecord((value ?: Izzat.START).coerceIn(0, Izzat.MOST), lastRun)
-    }
-}
