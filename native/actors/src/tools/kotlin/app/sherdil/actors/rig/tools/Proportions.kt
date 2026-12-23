@@ -93,7 +93,7 @@ fun toes(): File = sheet("toes", 3, listOf(0.0, 25.0, 50.0).map { up ->
     val pose = Pose().apply { pelvis = Vec3(0.0, -0.05, 0.0); plantFoot(Side.RIGHT, Frame(Vec3(0.09, 0.0, 0.0)), heelUp = up) }
     val man = solve(pose)
     val boot = listOf(PARTS.getValue("boot right"), PARTS.getValue("trousers"))
-    plans(boot, pose, Vec3(0.09, 0.15, -0.05), 0.54, listOf("Heel up %.0f°".format(up) to 90.0)) { pen, _ ->
+    plans(boot, pose, Vec3(0.09, 0.15, -0.05), 0.66, listOf("Heel up %.0f°".format(up) to 90.0)) { pen, _ ->
         pen.colour(Color(255, 255, 255, 150))
         pen.line(Vec3(0.09, 0.0, -0.25), Vec3(0.09, 0.0, 0.17))
         pen.colour(Color(255, 210, 60))

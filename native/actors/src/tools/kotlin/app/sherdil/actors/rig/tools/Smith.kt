@@ -41,7 +41,7 @@ class Smith(val near: Boolean, joint: Int = 0) {
 
     /**
      * A slab with the given [outline] seen from the side, [half] as thick to either side of [x], its edges broken by [edge].
-     * Bright wear shows on the edges of metal.
+     * Its edges are worn: bright on metal and a little lighter on everything else, so that a dark gun keeps its shape at dusk.
      */
     fun plate(finish: Finish, outline: List<Vec3>, half: Double, edge: Double = 1.5, x: Double = 0.0, taper: (Vec3) -> Double = { 1.0 }) {
         val points = if (area(outline) > 0) outline else outline.reversed()
@@ -56,7 +56,9 @@ class Smith(val near: Boolean, joint: Int = 0) {
         }
         fun side(p: Vec3) = half / 1000 * taper(p)
         fun aside(p: Vec3, by: Double) = p + Vec3(x / 1000 + by, 0.0, 0.0)
-        val worn = if (finish.surface == Surface.METAL && near) 1.35 else 1.0
+        val metal = finish.surface == Surface.METAL && near
+        val worn = if (metal) 1.2 else 1.0
+        val rubbed = if (metal) 2.4 else 1.5
 
         var run = 0.0
         for (i in 0 until n) {
@@ -73,9 +75,11 @@ class Smith(val near: Boolean, joint: Int = 0) {
             quad(finish, ring[0], ring[3], ring[2], ring[1])
             if (bevel > 0) for (sign in listOf(1.0, -1.0)) {
                 val face = Vec3(sign, 0.0, 0.0)
-                val a = corner(aside(inner[i], sign * side(p)), face, p.y, -p.z, finish)
-                val b = corner(aside(inner[j], sign * side(q)), face, q.y, -q.z, finish)
-                if (sign > 0) quad(finish, ring[0], ring[1], b, a) else quad(finish, ring[3], a, b, ring[2])
+                val a = corner(aside(inner[i], sign * side(p)), face, p.y, -p.z, finish, rubbed)
+                val b = corner(aside(inner[j], sign * side(q)), face, q.y, -q.z, finish, rubbed)
+                val c = corner(aside(p, sign * wide), np, sign * wide, run, finish, rubbed)
+                val d = corner(aside(q, sign * broad), nq, sign * broad, next, finish, rubbed)
+                if (sign > 0) quad(finish, c, d, b, a) else quad(finish, c, a, b, d)
             }
             run = next
         }

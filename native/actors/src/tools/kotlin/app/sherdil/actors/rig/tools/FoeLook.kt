@@ -8,10 +8,10 @@ import app.sherdil.actors.rig.*
 import app.sherdil.rules.FoeKind
 import java.awt.image.BufferedImage
 
-/** A foe of each kind with his gun as he aims it, or a man with empty hands. */
-fun foeWithGun(kind: FoeKind, crouch: Double = 0.0, raised: Double = 1.0): List<Item> {
+/** A foe of each kind with his gun as he aims it, seen from [away] metres. */
+fun foeWithGun(kind: FoeKind, crouch: Double = 0.0, raised: Double = 1.0, away: Double = 0.0): List<Item> {
     val held = hold(kind.weapon, stand(crouch), crouch = crouch, pitch = 0.0, bearing = AHEAD, raised = raised)
-    return foeItems(kind, held.pose, gun = held.gun) + heldGun(kind.weapon, held.gun)
+    return foeItems(kind, held.pose, gun = held.gun) + heldGun(kind.weapon, held.gun, away = away)
 }
 
 private val WAIST = Vec3(0.0, 1.0, -0.05)
@@ -38,7 +38,7 @@ fun foesMoving() = sheet("foes-moving", 6, FoeKind.entries.flatMap { kind ->
 
 /** 45 pixels tall as in the film at 20 metres, each picture enlarged four times without smoothing. */
 fun foesFar() = sheet("foes-far", 12, listOf(20.0, 90.0, 200.0).flatMap { from ->
-    FoeKind.entries.map { kind -> Cell(kind.id, enlarged(draw(foeWithGun(kind), Camera(turnY(-from) * Vec3(0.0, 2.6, -20.0), WAIST, 2.6), 46, 68), 4)) }
+    FoeKind.entries.map { kind -> Cell(kind.id, enlarged(draw(foeWithGun(kind, away = 20.0), Camera(turnY(-from) * Vec3(0.0, 2.6, -20.0), WAIST, 2.6), 46, 68), 4)) }
 })
 
 private fun enlarged(small: BufferedImage, by: Int) = BufferedImage(small.width * by, small.height * by, BufferedImage.TYPE_INT_RGB).also { big ->
