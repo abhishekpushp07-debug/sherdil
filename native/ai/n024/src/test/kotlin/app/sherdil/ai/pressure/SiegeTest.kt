@@ -258,6 +258,8 @@ class SiegeTest {
     @Test
     fun `Flank · another man's act does not let go of this man's grenade`() {
         val world = fight(Vec2(50.0, 30.0), Vec2(60.0, 25.0))
+        // He is asleep, so no warning of his own is in the way.
+        Senses.of(world)[world.foes[1]].asleep = true
         world.windUp()
         assertTrue(startTell(world, world.foes[1], Act.THROW, 0.1))
         assertTrue(world.stay(10).none { it is Danger })
