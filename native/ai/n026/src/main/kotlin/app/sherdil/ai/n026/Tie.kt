@@ -6,6 +6,7 @@ import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.freeHands
 import app.sherdil.rules.lineOfSight
 
 private const val REACH = 1.5
@@ -31,11 +32,22 @@ internal fun holdFire(world: World) {
     if (world.controls.tie && inReach(world) != null) world.controls = world.controls.copy(holdFire = true)
 }
 
+/**
+ * Nor are they on a magazine. The rules begin a reload by themselves when his gun is empty, and he would give it up again in every
+ * tick. So it is taken back in the tick it began in, before anyone hears of it.
+ */
+internal fun startNoReload(world: World) {
+    if (!world.controls.tie || world.events.none { it is Event.ReloadStarted } || inReach(world) == null) return
+    world.soldier.action = null
+    world.events.removeAll { it is Event.ReloadStarted }
+}
+
 internal fun Morale.tie(world: World) {
     val soldier = world.soldier
     val undisturbed = world.controls.tie && world.events.none { it is Event.Hit && it.target == soldier.id }
     val man = if (undisturbed) inReach(world) else null
-    if (man == null) {
+    // Asked last, because it ends a reload. What he cannot let go of, such as a belt that is nearly in, comes first.
+    if (man == null || !freeHands(world)) {
         tying = null
         return
     }

@@ -50,12 +50,15 @@ private fun local(p: Vec3, bone: Bone) = BOUND[bone].inverse() * p
 /** The seat, the hem of a jacket and the legs below them. */
 private fun hips(p: Vec3, share: Double, skin: Weights, long: Boolean = false) {
     // The legs part sharply. Over the lap the hem spans both and gives between them.
-    // A long skirt goes on spanning them all the way down.
-    val band = if (long) mix(0.12, 0.06, smooth(0.70, 0.90, p.y)) else mix(0.02, 0.06, smooth(0.86, 0.90, p.y))
+    // A long skirt is slit in front, where each half lies on its own thigh. At the sides it hangs between thigh and hips.
+    val behind = smooth(-0.3, 0.8, p.z / hypot(p.x / 1.3, p.z).coerceAtLeast(0.01))
+    val band = if (long) mix(0.03, 0.12, behind) else mix(0.02, 0.06, smooth(0.86, 0.90, p.y))
+    // Behind, it hangs from the hips.
+    val follow = if (long) 1 - 0.88 * behind else 1.0
     val toRight = smooth(-band, band, p.x)
     for (side in Side.entries) {
         val half = share * (if (side == Side.RIGHT) toRight else 1 - toRight)
-        val below = smooth(-0.08, 0.075, (p - BOUND[thigh(side)].at) dot Vec3(0.3 * side.sign, -0.95, 0.0))
+        val below = follow * smooth(-0.08, 0.075, (p - BOUND[thigh(side)].at) dot Vec3(0.3 * side.sign, -0.95, 0.0))
         trunk(p, half * (1 - below) * (1 - below), skin)
         skin.add(Helper.HIP_R, side, half * 2 * below * (1 - below))
         if (long) skin.add(thigh(side).joint, half * below * below) else leg(p, side, half * below * below, skin)

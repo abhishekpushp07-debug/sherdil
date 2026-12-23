@@ -68,7 +68,7 @@ private fun closeFight(seed: Long): Scenario {
     val crates = List(6) { Shape.Box(rng.between(35.0, 64.0), rng.between(42.0, 54.0), 1.5, 1.0) }
         .filter { crate -> men.none { distance(it.pos, Vec2(crate.x + 0.75, crate.y + 0.5)) < 1.8 } }
     val plan = SquadPlan(listOf(PlannedSquad(1, men.map { it.id })), listOf(EntryPoint(1, Vec2(50.0, 14.0), EntryKind.DOOR)))
-    return Scenario("surrender", Size(100.0, 100.0), soldier = HOME, 
+    return Scenario("surrender", Size(100.0, 100.0), soldier = HOME,
         cover = crates.map { ScenarioCover(CoverKind.CRATE, it) } + ScenarioCover(CoverKind.BRICK_WALL, WALL),
         foes = men, setups = listOf(plan))
 }

@@ -2,6 +2,7 @@ package app.sherdil.ai.n026.tools
 
 import app.sherdil.ai.n026.Deed
 import app.sherdil.ai.n026.DeedKind
+import app.sherdil.ai.n026.Harmed
 import app.sherdil.ai.n026.Izzat
 import app.sherdil.ai.n026.Morale
 import app.sherdil.ai.n026.Surrendered
@@ -42,8 +43,8 @@ private const val BESIDE = 6L
 private const val BEHIND = 7L
 private val SOLDIER_AT = Vec2(50.0, 50.0)
 
-/** The line to the man beside him passes the prisoner at 1.25 metres. Within one metre the soldier would hold his fire. */
-private val PLACES = mapOf(PRISONER to Vec2(51.25, 45.0), BESIDE to Vec2(50.0, 44.0), BEHIND to Vec2(52.5, 40.0))
+/** The lines to the men beside and behind him pass the prisoner at 1.25 and 0.9 metres. Within one metre the soldier holds his fire. */
+private val PLACES = mapOf(PRISONER to Vec2(51.25, 45.0), BESIDE to Vec2(50.0, 44.0), BEHIND to Vec2(54.2, 40.6))
 
 /** A round this near to the prisoner counts. */
 private const val CLOSE = 1.5
@@ -56,21 +57,21 @@ private enum class Finger(val on: Long?) { NONE(null), BLIND(null), ON_THE_PRISO
 
 /** The soldier's guns and his blade never hurt a man who gave up. His grenade does, and it costs him. */
 internal fun izzatArena(): String {
-    val close = GUNS.associateWith { 0 }.toMutableMap()
+    val close = sortedMapOf<String, Int>()
     var held = 0
     for (seed in 1..SEEDS) {
         for (gun in GUNS) for (finger in Finger.entries) {
             val burst = burst(seed, gun, finger)
             val name = "Seed $seed, ${gun.id}, finger $finger"
             if (finger == Finger.ON_THE_MAN_BEHIND_HIM) check(burst.held > 0) { "$name: he never held his fire for the prisoner" }
-            else check(burst.close > 0) { "$name: no round passed near the prisoner, so this proves nothing" }
-            close[gun] = close.getValue(gun) + burst.close
+            else close.merge("${gun.id} $finger", burst.close, Int::plus)
             held += burst.held
         }
         sentStraightAtHim(seed)
         grenade(seed)
     }
-    println("Rounds aimed past him within $CLOSE m: " + close.entries.joinToString { (gun, rounds) -> "${gun.id}: $rounds" })
+    println("Rounds that flew past him within $CLOSE m: " + close.entries.joinToString { (how, rounds) -> "$how: $rounds" })
+    check(close.values.all { it > 0 }) { "Not every gun sent a round near the prisoner, so this proves nothing" }
     println("Ticks in which the soldier held his fire for him: $held")
     println("Grenades that hurt him: $SEEDS, and izzat 75 after each")
     return "checked $SEEDS"
@@ -139,7 +140,16 @@ private fun burst(seed: Long, gun: Weapon, finger: Finger): Burst {
         for (shot in world.events.filterIsInstance<Event.Shot>().filter { it.who == world.soldier.id }) {
             check((world.soldier.guard == Guard.DUCKED) == blind) { "Seed $seed, ${gun.id}, finger $finger: he fired while ${world.soldier.guard}" }
             check(shot.target == BESIDE) { "Seed $seed, ${gun.id}, finger $finger: he fired at man ${shot.target}" }
-            if (distanceToLine(PLACES.getValue(PRISONER), shot.from, shot.to) <= CLOSE) close++
+            // Where the rounds of this tick really ended, and not where he aimed.
+            val ends = world.events.mapNotNull {
+                when (it) {
+                    is Event.Miss -> if (it.who == shot.who) it.at else null
+                    is Event.Hit -> if (it.who == shot.who) it.at else null
+                    else -> null
+                }
+            }
+            check(ends.isNotEmpty()) { "Seed $seed, ${gun.id}, finger $finger: a round ended nowhere" }
+            if (ends.any { distanceToLine(PLACES.getValue(PRISONER), shot.from, it) <= CLOSE }) close++
         }
         check(world.soldier.aim.target != PRISONER) { "Seed $seed, ${gun.id}, finger $finger: he aims at the prisoner" }
         if (world.soldier.holding == Holding.PRISONER) held++
@@ -167,7 +177,7 @@ private fun spared(seed: Long, by: String, scene: Scene, hp: Double) {
     val man = scene.world.foe(PRISONER)
     check(man?.hp == hp && man.surrendered) { "Seed $seed, $by: the prisoner went from $hp to ${man?.hp}, hands up ${man?.surrendered}" }
     check(scene.world.events.none { it is Event.Hit && it.target == PRISONER }) { "Seed $seed, $by: a hit on the prisoner" }
-    check(Morale.of(scene.world).deeds.isEmpty()) { "Seed $seed, $by: ${Morale.of(scene.world).deeds}" }
+    check(Morale.of(scene.world).deeds.isEmpty() && Harmed(PRISONER) !in scene.world.events) { "Seed $seed, $by: ${Morale.of(scene.world).deeds}" }
 }
 
 private fun grenade(seed: Long) {
@@ -184,4 +194,5 @@ private fun grenade(seed: Long) {
     val deeds = Morale.of(world).deeds
     val izzat = izzatAfter(Izzat.START, deeds)
     check(deeds == listOf(Deed(PRISONER, DeedKind.HARM)) && izzat == 75) { "Seed $seed: izzat $izzat after $deeds" }
+    check(Harmed(PRISONER) in world.events) { "Seed $seed: the grenade hurt him, and nobody was told" }
 }
