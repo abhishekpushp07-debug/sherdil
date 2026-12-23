@@ -5,6 +5,7 @@ import app.sherdil.ai.minds.Walk
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.Civilian
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
@@ -39,7 +40,6 @@ class CrowdTest {
             val men = world.foes.filter { it.hp > 0 }.map { it.pos } + world.soldier.pos + world.civilians.map { it.pos }
             for (a in men.indices) for (b in 0 until a) nearest = minOf(nearest, distance(men[a], men[b]))
         }
-        println("DBG nearest $nearest " + world.foes.filter { it.id !in there && it.id in goals }.map { "${it.id} ${it.pos} goal ${goals[it.id]} crowded ${Fighting.of(world)[it].route.crowded} plan ${Fighting.of(world)[it].plan?.step} path ${Fighting.of(world).pathOf(it)?.size} ${mindOf(world, it).state::class.simpleName} tick ${world.tick}" } + there)
         return there to nearest
     }
 
@@ -68,6 +68,20 @@ class CrowdTest {
         assertEquals(goals.keys, there.keys)
         walk(copy, goals, 1800)
         assertEquals(world.fingerprint(), copy.fingerprint())
+    }
+
+    @Test
+    fun `Nav · a prisoner or a civilian who stands on a goal keeps nobody from it`() {
+        for (prisoner in listOf(true, false)) {
+            val world = map(40.0, 40.0)
+            val man = world.bandookchi(10.0, 10.0)
+            val goal = Vec2(10.0, 19.0)
+            if (prisoner) world.bandookchi(goal.x, goal.y).surrendered = true else world.civilians += Civilian(500, goal)
+            // Nine metres take five seconds.
+            val (there, _) = walk(world, mapOf(man.id to goal), 200)
+            assertEquals(setOf(man.id), there.keys, "Prisoner $prisoner")
+            assertTrue(distance(man.pos, goal) < 0.05, "Prisoner $prisoner: ${man.pos}")
+        }
     }
 
     @Test

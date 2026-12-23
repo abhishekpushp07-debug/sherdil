@@ -161,9 +161,9 @@ class TalkTest {
 
         assertEquals(true, hears())
         assertEquals(true, hears(cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(105.0, 80.0, 1.0, 40.0)))))
-        // A ridge one metre wide, next to one of them. Then a bank lower than their eyes, and a hill beside the line.
+        // A ridge one metre wide, next to one of them. Then a bank lower than their eyes when they kneel, and a hill beside the line.
         assertEquals(false, hears(rise(101.0, 80.0, 1.0, 40.0, 5.0)))
-        assertEquals(true, hears(rise(101.0, 80.0, 1.0, 40.0, 1.5)))
+        assertEquals(true, hears(rise(101.0, 80.0, 1.0, 40.0, 0.8)))
         assertEquals(true, hears(rise(101.0, 101.0, 8.0, 40.0, 5.0)))
         // Both on top, then one at the edge of the high ground and the other below, then one hidden far behind the edge.
         assertEquals(true, hears(rise(90.0, 80.0, 40.0, 40.0, 5.0)))

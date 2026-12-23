@@ -49,6 +49,7 @@ class SaveTest {
         it.plan = Plan(Step.TELL, spot, ticks = 4, fired = 2, blind = true, sprayed = 1, unseen = 9, seen = 5, kept = true, ready = 77)
         it.tried = Tried(33, Vec2(seed, 5.0))
         it.shotAt = 21
+        it.dash = Dash(runs = true, ticks = 11, to = Vec2(seed, 3.0))
     }
 
     private fun gun(serial: Long) = Gun(serial, Weapon.AK, rounds = 7).also {
