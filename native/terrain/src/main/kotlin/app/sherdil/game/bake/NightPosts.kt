@@ -36,6 +36,8 @@ private const val HOAR = 0xD0DEEA
 private const val IRON = 0x464947
 private const val BRASS = 0xBD7F43
 private const val SLATE = 0x70695E
+private const val STONE_CORE = 0x47403B
+private const val FIELDSTONE_FINISH = .32f
 private const val STAIR_PLANK = 0x886644
 private val south = -Vec3.FORWARD
 
@@ -80,6 +82,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
             CEDAR, HEARTWOOD -> if (maxOf(abs(a.y), abs(b.y), abs(c.y)) >
                 maxOf(abs(a.x), abs(b.x), abs(c.x), abs(a.z), abs(b.z), abs(c.z))) .1f else .2f
             SPLIT_CEDAR -> .2f
+            STONE_CORE -> FIELDSTONE_FINISH
             HOAR -> .7f
             IRON, BRASS -> .8f
             STAIR_PLANK -> .9f
@@ -468,7 +471,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
             // Stop the stone core at the underside of the coping. Its top
             // otherwise competes with the lighter cap as the camera turns.
             val core = if (hut) h else stone
-            block(lengthHere / 2, -.15, lengthHere, core + .15, thickness, if (hut) HEARTWOOD else 0x47403B)
+            block(lengthHere / 2, -.15, lengthHere, core + .15, thickness, if (hut) HEARTWOOD else STONE_CORE)
             val count = if (lengthHere < 5.0) 1 else 2
             val span = lengthHere / count
             // Pair each jamb with a load-bearing upright. Braces fill the gaps between
@@ -493,7 +496,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 if (!hut) {
                     // The stone scan carries the joints. Keep the sloping runs segmented
                     // only where the underlying grade changes.
-                    panel(0.0, -.03, lengthHere, stone + .03, .012, tone(SLATE, 1.16), .3f)
+                    panel(0.0, -.03, lengthHere, stone + .03, .012, tone(SLATE, 1.16), FIELDSTONE_FINISH)
                     continue
                 }
                 val centre = if (armoury) 54.0 else 84.0

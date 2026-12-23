@@ -34,6 +34,29 @@ class NightPostsTest {
         return List(indices / 3) { List(3) { points[data.short.toInt() and 65535] } }
     }
 
+    @Test fun perimeterStoneContinuesAroundBothEndsAndDownToTheSoil() {
+        val world = chowki7().withArmouryDoor().start(7L)
+        val posts = nightPosts(world)
+        for (wall in world.cover.filter { it.kind == CoverKind.STONE_WALL_HIGH }) {
+            val shape = wall.shape as Shape.Box
+            val faces = posts.getValue(wall.id).triangles()
+            // Long faces carry a 12 mm facing. The two short ends expose the core.
+            for (alongX in listOf(true, false)) {
+                val start = if (alongX) shape.x else shape.y
+                val span = if (alongX) shape.w else shape.h
+                val facing = if (span < maxOf(shape.w, shape.h)) .012 else .0
+                for (edge in listOf(start - facing, start + span + facing)) {
+                    val side = faces.filter { face ->
+                        face.all { kotlin.math.abs((if (alongX) it.x else it.z) - edge) < .00002 } &&
+                            face.minOf { it.y } < .0 && face.maxOf { it.y } > 2.0
+                    }
+                    assertTrue("Full-height stone on ${wall.id} at $edge", side.size >= 2 &&
+                        side.flatten().all { it.finish == 3 })
+                }
+            }
+        }
+    }
+
     @Test fun eachStoneWallHasOneExposedCapAboveTheMasonry() {
         val world = chowki7().withArmouryDoor().start(7L)
         val posts = nightPosts(world)
@@ -432,7 +455,8 @@ class NightPostsTest {
             val rgb = IntArray(n)
             val finishes = mutableSetOf<Int>()
             val treadVertices = IntArray(12)
-            val layer = when (world.cover.find { it.id == id }?.kind) {
+            val kind = world.cover.find { it.id == id }?.kind
+            val layer = when (kind) {
                 CoverKind.ROCK, CoverKind.BOULDER -> 216
                 CoverKind.BERM -> 219
                 else -> 205
@@ -447,7 +471,11 @@ class NightPostsTest {
                 val v = data.short.toInt() and 65535
                 assertEquals("Signal wall tag on $id vertex $i", if (id in signalWalls) 65535 else 0, v)
                 val finish = (u + 3277) / 6554
-                assertTrue("Unknown finish $u", finish in 0..9 && kotlin.math.abs(u - finish * 6553.5) <= 1)
+                if (kind == CoverKind.STONE_WALL_HIGH && finish == 3) {
+                    assertEquals("Fieldstone on $id", 20971, u) // .32 in normalized ushort
+                } else {
+                    assertTrue("Unknown finish $u", finish in 0..9 && kotlin.math.abs(u - finish * 6553.5) <= 1)
+                }
                 if (finish == 9) {
                     assertEquals(-1L, id)
                     val step = ((y[i] - 4f) * 4 + .5f).toInt()

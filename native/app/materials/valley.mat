@@ -418,7 +418,20 @@ fragment {
                 } else if (finish < .35) {
                     // Course the rough stone along the actual face rather than stretching
                     // the ground texture up the wall. Damp lower stones absorb more light.
-                    if (pos.y < 4.04 && pos.z < 93.0 && abs(n.y) > .70) {
+                    if (finish > .31) {
+                        // Weathering breaks up the long fieldstone beds. Follow the sloping
+                        // grade for wet mortar. A thin shadow sits under the coping.
+                        highp float height = pos.y - clamp((142.5 - pos.z)/6.0, 0.0,4.0);
+                        vec2 weather = texture(materialParams_grain, wall * vec2(.079,.114)).rg - .5;
+                        highp vec2 face = wall * vec2(.310,.4) + weather.r * vec2(.159,.052);
+                        vec3 stone = texture(materialParams_masonry, face, -.56).rgb;
+                        float joint = stone.g - .46;
+                        float silt = 1.0 - smoothstep(.0,.64,height + .71*weather.r + .38*weather.g - .66*joint);
+                        float lip = smoothstep(1.80,2.11,height + .17*weather.g);
+                        col = col * .31 + stone * vec3(.69,.71,.74) + .38*joint;
+                        col *= (.91 + .16*key + .57*weather.r + .27*weather.g - .23*lip);
+                        col *= mix(vec3(1.04,1.,.98),vec3(.58,.46,.34),silt);
+                    } else if (pos.y < 4.04 && pos.z < 93.0 && abs(n.y) > .70) {
                         // Chipped slate on the approaches. The worn grain stops at the
                         // stone edges and the sloping chips catch the valley light.
                         vec3 slate = texture(materialParams_scree, wall * .39, -.47).rgb;

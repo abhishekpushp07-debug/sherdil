@@ -82,6 +82,43 @@ def inspect(frame, matrix, visible):
         raise ValueError(f"Obscured, filled or missing fence at {frame}")
 
 
+def inspect_stone(frame, matrix, pixels):
+    # Rectify the sloping face into world metres. Sample beyond the actor on
+    # both approaches. During the turn only the south end is visible.
+    def sample(x, y, z):
+        x, y, z = np.broadcast_arrays(x, y, z)
+        a, b, _, w = matrix @ np.stack((x, y, z, np.ones_like(x))).reshape(4, -1)
+        u = np.floor((1 + a / w) * WIDTH / 2).astype(int)
+        v = np.floor((1 - b / w) * HEIGHT / 2).astype(int)
+        if np.any((w <= 0) | (u < 0) | (u >= WIDTH) | (v < 0) | (v >= HEIGHT)):
+            raise ValueError(f"Stone wall left the camera at {frame}")
+        return pixels[v, u].reshape(*x.shape, 3).astype(float)
+
+    luma = [.2126, .7152, .0722]
+    if frame == 180:
+        end = sample(np.arange(5.10, 6.08, .02), np.arange(1.92, 2.85, .02)[:, None], 136.)
+        low, high = np.percentile(end @ luma, [10, 90])
+        print(f"South end stone contrast {high - low:.1f}")
+        if high - low < 20:
+            raise ValueError("Bare backing shows at the south end")
+        return
+    x = 4.988 if frame == 1 else 6.512
+    z = np.arange(122.5, 130., .02)
+    foot = sample(x, (142.5 - z) / 6 + np.arange(.08, .22, .02)[:, None], z)
+    warmth = np.median(foot[..., 0] - foot[..., 2])
+    face = sample(x, np.arange(3.75, 3.97, .02)[:, None], z) @ luma
+    # Remove broad changes in illumination and look for repeated joints at
+    # offsets from 1.70 to 4.30 m, including the old scan period of 2.33 m.
+    detail = face[:, 7:-7] - .5 * (face[:, :-14] + face[:, 14:])
+    if detail.std() < 4:
+        raise ValueError(f"Lost stone detail at {frame}")
+    peak = max(np.corrcoef(detail[:, i:].ravel(), detail[:, :-i].ravel())[0, 1]
+               for i in range(85, 216))
+    print(f"Frame {frame} masonry peak correlation {peak:.3f}, soil red minus blue {warmth:.1f}")
+    if not peak < .50 or warmth < -7 or np.median(foot @ luma) > .84 * np.median(face):
+        raise ValueError(f"Repeating stone or missing damp foundation at {frame}")
+
+
 def views(apk, trace, output):
     shots = list(route(trace))
     ctx, target, ground, maps, _, batches = landscape(apk, WIDTH, HEIGHT, mission=True)
@@ -124,6 +161,8 @@ def views(apk, trace, output):
                 raise ValueError("Gate showed through the stone end during the turn")
         else:
             inspect(n, matrix, np.any(changed, axis=2)[::-1])
+        if n in (1, 180, FRAMES):
+            inspect_stone(n, matrix, np.frombuffer(pixels, np.uint8).reshape(HEIGHT, WIDTH, 3)[::-1])
         Image.frombytes("RGB", (WIDTH, HEIGHT), pixels, "raw", "RGB", 0, -1).save(output / f"{n}.png")
     ctx.release()
 
@@ -142,12 +181,18 @@ def verify(movie, output):
                                    "-pix_fmt", "rgb24", "-f", "rawvideo", "-"])
     frames = np.frombuffer(raw, np.uint8).reshape(FRAMES, 54, 96, 3)
     errors = []
+    patches = []
     for n in (1, 25, 180, 335, FRAMES):
         with Image.open(output / f"{n}.png") as image:
             reference = np.asarray(image).reshape(54, 10, 96, 10, 3).mean(axis=(1, 3))
-        errors.append(np.abs(reference - frames[n - 1]).mean())
-    print(f"Decoded {len(frames)} frames, largest mean sample difference {max(errors):.2f}/255")
-    if max(errors) > 5:
+        delta = np.abs(reference - frames[n - 1])
+        errors.append(delta.mean())
+        # The exposed end covers too little of the screen to reject an older
+        # walk by frame mean alone. Compare 60 px square regions as well.
+        patches.append(delta.reshape(9, 6, 16, 6, 3).mean(axis=(1, 3, 4)).max())
+    print(f"Decoded {len(frames)} frames, largest mean sample difference {max(errors):.2f}/255, "
+          f"largest local difference {max(patches):.2f}/255")
+    if max(errors) > 5 or max(patches) > 12:
         raise ValueError("Movie does not match the recorded fence walk")
 
 
