@@ -468,7 +468,10 @@ fragment {
                         // grade for wet mortar. A thin shadow sits under the coping.
                         highp float height = pos.y - clamp((142.5 - pos.z)/6.0, 0.0,4.0);
                         vec2 weather = texture(materialParams_grain, wall * vec2(.079,.114)).rg - .5;
-                        highp vec2 face = wall * vec2(.310,.4) + weather.r * vec2(.159,.052);
+                        // Coarser rubble on the southern flats. Vary the horizontal
+                        // bedding and the rise independently across the long runs.
+                        highp vec2 face = pos.z > 142.5 ? wall * vec2(.192,.312) + weather * vec2(.104,.038)
+                            : wall * vec2(.310,.4) + weather.r * vec2(.159,.052);
                         vec3 stone = texture(materialParams_masonry, face, -.56).rgb;
                         float joint = stone.g - .46;
                         float silt = 1.0 - smoothstep(.0,.64,height + .71*weather.r + .38*weather.g - .66*joint);
@@ -476,6 +479,10 @@ fragment {
                         col = col * .31 + stone * vec3(.69,.71,.74) + .38*joint;
                         col *= (.91 + .16*key + .57*weather.r + .27*weather.g - .23*lip);
                         col *= mix(vec3(1.04,1.,.98),vec3(.58,.46,.34),silt);
+                        if (pos.z > 142.5) {
+                            float wash = smoothstep(-.14,.22,weather.g + .68*weather.r + .20*joint);
+                            col = col * (1. + .20*wash) + .32*joint + vec3(.040,.034,.025);
+                        }
                     } else if (pos.y < 4.04 && pos.z < 93.0 && abs(n.y) > .70) {
                         // Chipped slate on the approaches. The worn grain stops at the
                         // stone edges and the sloping chips catch the valley light.
@@ -527,8 +534,21 @@ fragment {
                         col *= 1.0 - .47*flueShadow(pos);
                     }
                 } else if (finish < .75) {
-                    float powder = texture(materialParams_snowpack,pos.xz * .39).g - .77;
-                    col = mix(col,vec3(.82,.88,.94),.48) * (.83 + .28*key + .65*powder);
+                    // Carry the same snow over the coping and down its exposed edge.
+                    highp vec2 iceUV = pos.xz;
+                    if (pos.z > 142.5) iceUV += (pos.y - 2.2) * vec2(1.18,.89);
+                    float powder = texture(materialParams_snowpack,iceUV * .39).g - .77;
+                    if (pos.z > 142.5) {
+                        vec2 stain = texture(materialParams_grain,pos.xz * .158).rg - .5;
+                        // The end wall runs east-west, the longer return north-south.
+                        highp float run = pos.z > 200. ? pos.x : pos.z;
+                        float chip = abs(fract(run*.974 + .61*stain.r + .043*powder) - .5);
+                        float joint = smoothstep(.0,.039,chip);
+                        float lip = pos.y - 2.11 + .11*powder + .86*stain.r + .14*stain.g - .055*(1.0-joint);
+                        float drift = smoothstep(-.046,.055,lip);
+                        vec3 slate = col * vec3(.81,.85,.88) * (.83 + .13*key + .65*stain.g + .45*powder);
+                        col = mix(slate*(.54+.46*joint),vec3(.83,.89,.95)+.58*powder,.94*drift);
+                    } else col = mix(col,vec3(.82,.88,.94),.48) * (.83 + .28*key + .65*powder);
                     if (pos.x < 60.0 && pos.y > 6.78) {
                         highp float lift = pos.y + .68*abs(pos.z-96.0) - 10.0;
                         float ice = smoothstep(.019,.123,lift + .32*powder);

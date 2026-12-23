@@ -76,17 +76,22 @@ class NightFacadeTest {
     }
 
     @Test fun chippedFlagsLinkBothSillsToTheYardAndRemainBelowBootClearance() {
-        val paving = faces(-1L).filter { tri -> tri.all { abs(it.finish - .30) < .001 } }
+        // The signal landing is fitted slate. Rounded flags remain at the armoury.
+        val paving = faces(-1L).filter { tri ->
+            tri.all { abs(it.finish - .30) < .001 } || tri.all { abs(it.finish - .28) < .001 }
+        }
         assertTrue("No added draw and at most 1,000 triangles", paving.size in 360..1000)
         val stones = paving.flatten()
         assertTrue("Keep paving below 30 mm", stones.all { it.y in -.020.. .030 })
         for ((x, z, side) in listOf(Triple(54.3, 92.0, 1), Triple(81.95, 93.0, -1))) {
-            val apron = stones.filter { abs(it.x - x) < .59 && it.z > 90.25 }
+            val finish = if (side < 0) .28 else .30
+            val approach = stones.filter { abs(it.finish - finish) < .001 }
+            val apron = approach.filter { abs(it.x - x) < .59 && it.z > 90.25 }
             assertTrue("Do not overlap timber at $x", apron.isNotEmpty() && apron.all { it.z < z - .24 })
             assertTrue("Reach the sill at $x", apron.any { it.z > z - .44 && it.y > .01 })
             for (i in 0..3) {
                 val at = x + side * (i + .35)
-                val step = stones.filter { abs(it.x - at) < .49 && abs(it.z - 90.55) < .60 }
+                val step = approach.filter { abs(it.x - at) < .49 && abs(it.z - 90.55) < .60 }
                 assertTrue("Embedded at $at", step.any { it.y < 0 })
                 assertTrue("Walkable stone top at $at", step.any { it.y > .01 })
             }

@@ -37,6 +37,7 @@ private const val IRON = 0x464947
 private const val BRASS = 0xBD7F43
 private const val SLATE = 0x70695E
 private const val STONE_CORE = 0x47403B
+private const val COPING = 0x958776
 private const val FIELDSTONE_FINISH = .32f
 private const val ZINC_FINISH = .82f
 private const val STAIR_PLANK = 0x886644
@@ -84,6 +85,8 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 maxOf(abs(a.x), abs(b.x), abs(c.x), abs(a.z), abs(b.z), abs(c.z))) .1f else .2f
             SPLIT_CEDAR -> .2f
             STONE_CORE -> FIELDSTONE_FINISH
+            // Snow covers the two low walls beyond the southern incline.
+            COPING -> if (o.z > 142.5) .7f else 0f
             HOAR -> .7f
             IRON, BRASS -> .8f
             STAIR_PLANK -> .9f
@@ -589,7 +592,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                     block(u, stone - .04, .14, h - stone + .04, thickness + .09, HEARTWOOD)
                 }
                 for (v in listOf(stone - .07, h - .17)) block(lengthHere / 2, v, lengthHere, .14, thickness + .096, CEDAR)
-            } else block(lengthHere / 2, stone, lengthHere, h - stone, thickness + .05, 0x958776)
+            } else block(lengthHere / 2, stone, lengthHere, h - stone, thickness + .05, COPING)
             start = end
         }
     }
@@ -1089,7 +1092,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                     (right - left) / 2 - .004, (high - low) / 2 - .004, true)
             }
         }
-        course(-.54, -.225, -.58, .58)
+        course(-.54, -.24, -.58, .58)
         course(-.96, -.54, -.56, -.091, .59)
         course(-1.35, -.96, -.59, -.22, .23, .55)
         course(-1.91, -1.35, -.54, .113, .579)
