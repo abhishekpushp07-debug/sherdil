@@ -6,6 +6,7 @@ import app.sherdil.actors.walk.Walker
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.Pose as GuardPose
 import app.sherdil.firstnight.STAIR_FOOT
+import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.DT
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Terrain
@@ -109,7 +110,7 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
     // tread. Ease out at the foot, leaving the climbing pose and legs alone.
     private fun stairCarry(at: Vec2, place: Placement, pose: Pose, gun: Frame, weapon: Weapon): Frame {
         val east = at.x - STAIR_FOOT.x
-        val edge = maxOf(abs(at.y - STAIR_FOOT.y), east - .56)
+        val edge = maxOf(abs(at.y - STAIR_FOOT.y), east - BODY_RADIUS)
         if (east <= .0 || edge >= 1.25) return gun
         val axis = gun.turn * Vec3.FORWARD
         val forward = place.frame.turn * axis
@@ -121,7 +122,10 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         val reach = abs(tip.z - at.y)
         val skim = smooth(.40, .53, reach) * smooth(.75, .64, reach)
         if (skim == .0) return gun
-        val lean = smooth(1.25, .25, edge) * smooth(.0, .56, east) * diagonal * sign(forward.z) * skim
+        // Limit the approach by the available reach. Multiplying the two
+        // ramps amplified shoulder sway as the walker turned onto the stair.
+        val approach = minOf(smooth(1.25, BODY_RADIUS, edge), skim)
+        val lean = approach * smooth(.0, 2 * BODY_RADIUS, east) * diagonal * sign(forward.z)
         // Rotate about the barrel direction. Move both hands, sight and
         // shoulder together, keeping the gun fixed relative to the chest.
         val grip = pose.frame(Bone.CHEST).inverse() * gun

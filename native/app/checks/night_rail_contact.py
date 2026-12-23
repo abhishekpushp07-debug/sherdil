@@ -119,14 +119,34 @@ def route(recording):
             raise ValueError("Expected exactly 345 frames")
 
 
+def joints(player):
+    return np.frombuffer(player, dtype=">f4").astype(float).reshape(69, 4, 4).transpose(0, 2, 1)
+
+
+def grip(pose):
+    # Chest and both hands in Skeleton.kt. The relative transforms include
+    # their fixed inverse bind, which is the same on both recordings.
+    return np.linalg.inv(pose[[3, 9, 32]]) @ pose[-1]
+
+
 def check(package, recording, reference):
     failures = []
     sweep = []
+    turns = []
     original = list(route(reference)) if reference else None
     with ZipFile(package) as apk:
         parts = obstacles(apk)
         gear = {name: rig(apk, name) for name in ("soldier", "insas")}
         for frame, position, player in route(recording):
+            matrices = joints(player)
+            # Two seconds of real aim up to and including the shot. A forward
+            # vector alone misses a snap about the axis of the barrel.
+            if 195 <= frame <= 255:
+                rotation = matrices[-1, :3, :3]
+                if frame > 195:
+                    cosine = (np.trace(last.T @ rotation) - 1) / 2
+                    turns.append((np.degrees(np.arccos(np.clip(cosine, -1, 1))), frame))
+                last = rotation
             if original:
                 _, prior, palette = original[frame - 1]
                 if prior != position:
@@ -134,8 +154,13 @@ def check(package, recording, reference):
                 # PatrolPose writes the rigid gun transform as the final 4x4 matrix.
                 if frame == 255 and palette[-64:] != player[-64:]:
                     raise ValueError("Live shot changed at frame 255")
+                if 195 <= frame <= 255:
+                    before = joints(palette)
+                    if not np.allclose(matrices[-1, :3, 2], before[-1, :3, 2], atol=1e-6, rtol=0):
+                        raise ValueError(f"Changed barrel direction at frame {frame}")
+                    if not np.allclose(grip(matrices), grip(before), atol=.000025, rtol=0):
+                        raise ValueError(f"Changed grip at frame {frame}")
             x, z, rise = position
-            matrices = np.frombuffer(player, dtype=">f4").astype(float).reshape(69, 4, 4).transpose(0, 2, 1)
             hits = []
             for name, (deform, triangles) in gear.items():
                 points = deform(matrices)
@@ -167,11 +192,14 @@ def check(package, recording, reference):
                 failures.append(frame)
     if original:
         print("All 345 positions and frame 255 gun transform match the reference")
+        print("Barrel direction and both grips match through the approach")
+    angle, frame = max(turns)
+    print(f"Peak carry rotation over {len(turns)} ticks: {angle:.3f} degrees at frame {frame} (limit 12)")
     peak, where = max(sweep)
     print(f"Checked 345 poses, contacts on {len(failures)} frames")
     print(f"Rifle sweep: {sum(n > 0 for n, _ in sweep)}/{len(sweep)} samples in contact, "
           f"peak {peak} triangle pairs" + (f" at {where}" if peak else ""))
-    return int(bool(failures or peak))
+    return int(bool(failures or peak or angle > 12))
 
 
 if __name__ == "__main__":
