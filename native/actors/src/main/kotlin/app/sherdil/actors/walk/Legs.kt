@@ -109,7 +109,8 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
     private var ahead = 0.0
 
     /** How steeply the ground rises the way he goes. */
-    private var rise = 0.0
+    var rise = 0.0
+        private set
 
     /** The share of the usual lift that a swinging boot has room for. */
     private var kick = 1.0
@@ -418,7 +419,7 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
             val hip = hips(plan()).of(leg.side) + Vec3.UP * sink
             fun short() = tooHigh(hip, boot(leg.foot).ankle)
             // On a slope one boot of a walker may be far below him, and his hips come down for it faster.
-            val deepest = if (ledge) min(DEEPEST_ON_SLOPE, sink + 0.04) else if (course.goal.stand > 1 && (rise != 0.0 || leg.foot.slope != 0.0)) min(DEEPEST_ON_SLOPE, sink + 0.026) else deepest
+            val deepest = if (ledge) min(DEEPEST_ON_SLOPE, sink + 0.04) else if (course.goal.stand > 1 && (rise != 0.0 || leg.foot.slope != 0.0)) min(DEEPEST_ON_SLOPE, sink + 0.07) else deepest
             // With a heel to rise on, his hips stay level.
             val give = if (abs(forward(leg.foot.yaw) dot course.travel) > 0.8) sink else deepest
             while (short() > give && rock(leg)) Unit
@@ -427,7 +428,7 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
         sink = max(most, sink - 0.010)
         for (leg in both) if (leg.planted) {
             fun misses() = plan().alone(leg.side).misses()
-            fun strains() = now.foot(leg.side).planted && blend(last, now, plan(), 0.5).alone(leg.side).misses()
+            fun strains(eighths: IntRange = 1..7) = now.foot(leg.side).planted && eighths.any { blend(last, now, plan(), it / 8.0).alone(leg.side).misses() }
             // A boot that lands in this tick does not carry him before the end of it.
             val lonely = !other(leg).planted || other(leg).foot.since > 0
             // His weight stays with a walker's only standing foot until the other one is down.
@@ -438,13 +439,22 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
             var rocks = 0
             // A man at rest steps home instead, but never takes away the only boot that carries him.
             val most = if (course.gait != Gait.STILL) 6 else if (lonely) 14 else 0
+            // Crouched on a hill a boot before him may have to come down on its heel instead, so he takes the nearest way it can stand.
+            if (course.low.at > 0 && leg.foot.slope != 0.0 && misses()) tip(leg) { !misses() }
             while (rocks++ < most && misses() && rock(leg, course.gait == Gait.STILL)) Unit
             // On a slope it has to bend further, and all through the tick, so the heel may rise twice as far.
             val bends = leg.foot.slope > 0 || leg.foot.slope < 0 && course.goal.stand <= 1
-            while ((bends || ledge && course.gait != Gait.STILL) && rocks++ < 13 && (misses() || strains()) && rock(leg, course.gait == Gait.STILL)) Unit
+            while ((bends || ledge && course.gait != Gait.STILL) && rocks++ < 13 && (misses() || strains(if (course.goal.stand > 1 && rise > 0) 4..4 else 1..7)) && rock(leg, course.gait == Gait.STILL)) Unit
+            // Where that is not enough, a runner's boot, or a walker's downhill, takes the nearest way it can stand all through the tick.
+            if (course.gait != Gait.STILL && leg.foot.slope != 0.0 && (course.goal.stand <= 1 || rise < 0) && (misses() || strains())) tip(leg) { !misses() && !strains() }
             while (alone && pulls++ < 12 && cling.length < 0.14 && misses()) cling += back * (0.01 / back.length)
             // On the way through the tick he can be out of reach too, when the heel comes up fast.
             if (misses() || now.foot(leg.side).planted && blend(last, now, plan(), 0.5).alone(leg.side).misses(0.006)) snatch(leg)
+        }
+        // A swinging boot does not have to lie along the hill, so it tips as far as his ankle needs, or it would whip.
+        if (rise >= 0 && course.gait != Gait.STILL || course.low.at > 0) for (leg in both) if (!leg.planted && leg.foot.slope != 0.0) {
+            fun held() = !plan().with(leg.side, leg.foot.copy(planted = true)).alone(leg.side).misses()
+            if (!held()) tip(leg, ::held)
         }
         val next = plan()
         return meet(right, now, next, last).let { meet(left, now, it, last) }
@@ -465,6 +475,16 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
         if (foot.pitch !in -1.15..0.45) return false
         leg.foot = foot.copy(pitch = foot.pitch + by, roll = foot.roll + by)
         return true
+    }
+
+    /** Tips a boot as little as it takes to stand, forward or back. When nothing helps it stays as it was. */
+    private fun tip(leg: Leg, stands: () -> Boolean) {
+        val foot = leg.foot
+        for (n in 1..29) for (by in listOf(-0.04 * n, 0.04 * n)) if (foot.pitch + by in -1.15..0.45) {
+            leg.foot = foot.copy(pitch = foot.pitch + by, roll = foot.roll + by)
+            if (stands()) return
+        }
+        leg.foot = foot
     }
 
     /** This plan with the other boot off the ground, so that only one can miss its place. */

@@ -46,6 +46,10 @@ internal const val SITS = 0.07
 private const val DIP_UPHILL = 0.2
 internal const val APART = 0.3
 
+/** Crouched his legs are folded and have length to spare, but his ankles have not. So uphill his hips stay higher by this share, and less far back. */
+private const val CROUCH_UPHILL = 1.0
+private const val CROUCH_BACK = 2.0
+
 /** Moves one body's limbs by what the finished ticks of the world show. It only reads the world. */
 class Walker internal constructor(val id: Long, seed: Long, private val newFloor: () -> Floor) {
     constructor(id: Long, seed: Long = 0) : this(id, seed, { Over(Grounded()) })
@@ -123,7 +127,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         private val ground = Spring(world.terrain.height(place), 14.0)
 
         /** On a slope his hips are this much lower than on level ground, for the boot that stands lowest. */
-        private val dip = Spring(0.0, 11.0)
+        private val dip = Spring(0.5 * tilt(world, place, facing, forward(facing)), 11.0)
 
         /** The hips are this much higher than his stride asks for, because the floor left them there. */
         private val rise = Spring(0.0, 12.0)
@@ -184,10 +188,10 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
             fun under(at: Vec2) = world.terrain.ramp(at, if (still) forward(course.hips.at) else course.travel)
             // His hips go down for the lower foot: the next one downhill, the one behind him uphill, and the one on the low side.
             val fall = if (still) 0.0 else under(soon - step) - under(soon + step)
-            val out = right(course.hips.at) * (APART / 2)
-            val tilt = abs(under(soon - out) - under(soon + out))
+            val tilt = tilt(world, soon, course.hips.at, if (still) forward(course.hips.at) else course.travel)
+            val folded = min(1.0, course.low.at)
             ground.follow(under(soon))
-            dip.follow(max(DIP * fall, -DIP_UPHILL * fall) + 0.5 * tilt)
+            dip.follow((if (fall > 0) DIP else (DIP_UPHILL + CROUCH_UPHILL) * folded - DIP_UPHILL) * fall + 0.5 * (1 - folded) * tilt)
             val beat = 2 * PI * (legs.left.cycle + 0.05)
             bob += (stride.bob * StrictMath.cos(beat) + stride.bobLate * StrictMath.sin(beat) - bob) * 0.7
             // Over the foot that has just landed, and there before the other one lifts.
@@ -201,6 +205,12 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
             val lean = stride.lean * if (course.backwards) -0.3 else 1.0
             leanX.follow(course.travel.x * lean)
             leanY.follow(course.travel.y * lean)
+        }
+
+        /** How much higher the ground is under one of his boots than under the other. */
+        private fun tilt(world: World, at: Vec2, heading: Double, travel: Vec2): Double {
+            val out = right(heading) * (APART / 2)
+            return abs(world.terrain.ramp(at - out, travel) - world.terrain.ramp(at + out, travel))
         }
 
         /** Brings the hips and the trunk to the place where the floor left them, so that the next tick goes on from there. */
@@ -219,7 +229,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         }
 
         private fun pose(): Plan {
-            val drift = Vec2(driftX.at, driftY.at) + legs.cling - forward(course.hips.at) * (backAt(course.low.at) + SITS * rests.at * min(1.0, course.low.at))
+            val drift = Vec2(driftX.at, driftY.at) + legs.cling - forward(course.hips.at) * (backAt(course.low.at) * (1 - CROUCH_BACK * max(0.0, legs.rise)) + SITS * rests.at * min(1.0, course.low.at))
             val bow = bowAt(course.low.at)
             val aside = sway + shift.at
             // When he brakes, his hips run on ahead of him and he leans back against it.
