@@ -266,9 +266,9 @@ private class Shader(private val scene: Scene, private val light: Light) {
         val at = vector(scene.places)
         val smooth = vector(scene.normals).unit()
         val surface = SURFACES[scene.surfaces[t].toInt()]
-        val pixel = camera.height / screen.h * (if (camera.flat) 1.0 else (at - camera.eye).length / camera.distance)
+        val pixel = camera.height / screen.h * SAMPLES * (if (camera.flat) 1.0 else (at - camera.eye).length / camera.distance)
         val normal = relief(t, smooth, surface, value(scene.uvs, 2, 0), value(scene.uvs, 2, 1), pixel)
-        return lit(at, normal, vector(scene.colours), ray, surface.roughness, surface.metal, smooth)
+        return lit(at, normal, vector(scene.colours).tinted(surface.colour(value(scene.uvs, 2, 0), value(scene.uvs, 2, 1))), ray, surface.roughness, surface.metal, smooth)
     }
 
     /** Tilts the normal by the slope of the material's own fine relief. */

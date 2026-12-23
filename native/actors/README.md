@@ -8,7 +8,7 @@ native/rules/gradlew -p native/actors test
 native/rules/gradlew -p native/actors look --args="turn bends"   # pictures in native/actors/build/pictures
 ```
 
-`look` draws `turn`, `body`, `bind`, `face`, `hand` and `bends`. With no names it draws them all.
+Each name draws one picture. With no names `look` draws them all, and a wrong name prints the list. `proportions` lays the measurements of a real soldier over him.
 
 ## Pose him
 
@@ -60,6 +60,8 @@ A palm frame lies in the thing held. Its origin is the middle of the handle, **+
 `PALM_R` `PALM_L` `SHOULDER_POCKET` `EYES` `HEAD` `PATCH` `HEEL_R` `TOE_R` `HEEL_L` `TOE_L` are firm. `BACK` `SLING_R` `SLING_L` `HOLSTER` are provisional until packs and guns are fitted in N018.21.
 
 ### On the phone
+
+Every piece is sculpted fine and then thinned to a fixed number of triangles, so the pictures show the mesh the phone will draw. Printed cloth takes its colour from `Surface.colour`, a tiling texture over UVs in metres. Vertex colours only tint and darken it.
 
 A palette already contains the world placement. Leave the entity's transform at identity and move its culling box to the man yourself. The bake (`soldier.glb` with a manifest) and the kit are still to come: helmet, gaiter, plate carrier, packs 1 to 3 and each weapon, as separate meshes on this skeleton.
 
