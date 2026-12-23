@@ -1,7 +1,9 @@
 package app.sherdil.ai.fight
 
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
+import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
@@ -17,6 +19,7 @@ import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.hitChance
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -112,5 +115,26 @@ class GunTest {
             }
             assertTrue(down in reload - 2..reload + 2, "$name: $down ticks")
         }
+    }
+
+    @Test
+    fun `Combat · his chance is the rule times his skill`() {
+        for (difficulty in Difficulty.entries) for (kind in FoeKind.entries) for (metres in listOf(3.0, 25.0, 34.0)) {
+            val world = duel(cover = null, kind = kind, options = Options(difficulty), metres = metres)
+            val foe = world.foes[0]
+            val gun = world.gun(foe)
+            assertEquals(0.0, shotChance(world, foe, gun), "He has not seen him yet")
+            world.playUntil { Senses.of(world)[foe].seesNow }
+            val rule = hitChance(world, foe, world.soldier, gun.weapon, gun.bloom)
+            val wanted = if (rule == 0.0) 0.0 else (rule * kind.skill * SKILL.getValue(difficulty)).coerceIn(0.02, 0.95)
+            assertEquals(wanted, shotChance(world, foe, gun), 1e-12, "$kind $difficulty $metres m")
+            world.soldier.hp = 0.0
+            assertEquals(0.0, shotChance(world, foe, gun))
+        }
+    }
+
+    private companion object {
+        val SKILL = mapOf(Difficulty.RANGROOT to 0.8, Difficulty.JAWAN to 1.0, Difficulty.COMMANDO to 1.15, Difficulty.SHERDIL to 1.25)
+        val REACTION = mapOf(Difficulty.RANGROOT to 1.4, Difficulty.JAWAN to 1.0, Difficulty.COMMANDO to 0.8, Difficulty.SHERDIL to 0.65)
     }
 }
