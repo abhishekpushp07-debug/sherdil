@@ -45,6 +45,9 @@ class Mind {
     /** Another phase moved him when this tick began, and N022 has cleared the mark since. */
     internal var busy = false
 
+    /** Where he looked when this tick began. Several rules can turn him in one tick, and together they turn him no farther than one. */
+    internal var began = 0.0
+
     /** He runs for an exit and is done with all this. N022 leaves him alone, like a man who surrendered. */
     var out = false
 
@@ -229,6 +232,7 @@ class Mind {
         it.thoughtTick = thoughtTick
         it.noiseTick = noiseTick
         it.newsTick = newsTick
+        it.began = began
         it.alarmTick = alarmTick
     }
 
@@ -264,6 +268,7 @@ class Mind {
         add(thoughtTick)
         add(noiseTick)
         add(newsTick)
+        add(began)
         addOptional(alarmTick) { add(it) }
     }
 }
@@ -340,6 +345,7 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
     mind.busy = mind.taken
     mind.taken = false
     mind.thoughtTick = world.tick
+    mind.began = foe.heading
     mind.noiseTick = noise?.tick ?: mind.noiseTick
     if (noise?.alarms == true) mind.alarmTick = noise.tick
 
