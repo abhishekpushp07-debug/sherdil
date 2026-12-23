@@ -108,6 +108,8 @@ class Cues {
                 Pose.STAND, Pose.WALK, Pose.AIM, Pose.POINT, Pose.KNEEL -> Deed.WATCH
             },
             weapon,
+            // Once he knows of the soldier he keeps his eyes on that place.
+            if (mind.state is State.Combat || mind.state is State.Lost) target(world, mind, sense) else null,
         )
     }
 

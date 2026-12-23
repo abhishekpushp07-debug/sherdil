@@ -10,4 +10,4 @@ import app.sherdil.save.Best
  * still goes on, and then the host does not call it. Whether a won night is paid is decided by the store.
  */
 fun Attempt.best(): Best? = result()?.takeIf { it.status == Status.WON && slot != SaveSlot.PRACTICE }
-    ?.let { Best(it.ticks.toLong(), it.kills.values.sum(), world.options.difficulty) }
+    ?.let { Best(it.ticks.toLong(), world.options.difficulty) }

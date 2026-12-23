@@ -34,6 +34,13 @@ Without this the player only reads that there is no room, and never that a missi
 - The first press must be over before the exchange: one tick with neither `take` nor `dropPack`. Ask again if he has moved or anything changed while he was reading. The fight goes on meanwhile.
 - `PackTest` plays this example from the refusal to the exchange.
 
+## Small things the host calls or draws
+
+- **Warning mark.** `Minds.of(world)[foe].pending` is `Pending(act, ticksLeft)?`, null when no warning runs, and it is saved. Draw the mark while `foe.hostile && pending != null`.
+- **Camera push (decision 74).** 0.15 to 0.2 degrees up for each of the soldier's rounds, back in 3 to 4 ticks. It never moves the aim, never adds up in a burst and can be switched off.
+- **After a won night (N034).** Call `ProfileStore.win` once, when the result screen appears, and again if it throws. Call `ProfileStore.begin` only for a new attempt and `ProfileStore.resume` when he goes on with a save. Show totals from `profile.claimed`.
+- **Save, resume, retry.** The order of the calls stands in the last section of `guide/native/evidence/Claude/N044.md`.
+
 ## Bodies and pictures (N028, N030)
 
 - `Walker` (legs), `Recent` and `hold` (arms and gun) and `FoeBody` (foes) take the finished world once after each tick, and a fraction for each frame between two ticks.
