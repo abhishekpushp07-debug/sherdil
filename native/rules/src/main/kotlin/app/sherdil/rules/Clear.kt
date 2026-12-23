@@ -38,7 +38,9 @@ internal fun comeClear(world: World): Boolean {
     return false
 }
 
-private fun Shape.gap(at: Vec2) = distance(at, nearest(at))
+/** Metres to the edge, and nothing inside. */
+internal fun Shape.gap(at: Vec2) = distance(at, nearest(at))
 
-private fun World.holds(at: Vec2) =
+/** Whether his whole body is on the map there. */
+internal fun World.holds(at: Vec2) =
     min(at.x, size.w - at.x) >= BODY_RADIUS - HAIR && min(at.y, size.h - at.y) >= BODY_RADIUS - HAIR

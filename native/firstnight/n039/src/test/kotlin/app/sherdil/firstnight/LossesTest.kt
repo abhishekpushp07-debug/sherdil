@@ -4,6 +4,7 @@ import app.sherdil.firstnight.loss.LossCause
 import app.sherdil.firstnight.loss.LossReport
 import app.sherdil.firstnight.loss.Reason
 import app.sherdil.firstnight.loss.lossReport
+import app.sherdil.firstnight.loss.withLossRecord
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
@@ -20,6 +21,7 @@ import app.sherdil.rules.shootAt
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -150,5 +152,11 @@ class LossesTest {
         night.world.foes[0].pos = Vec2(84.0, 91.0)
         repeat(ticks(30)) { night.step(quiet) }
         assertEquals(Word.HUT_BURNT, night.world.lossReport(0.0)?.word)
+    }
+
+    @Test
+    fun `Loss · a night brings its own record and refuses a second one`() {
+        val twice = Attempt(chowki7(), Rules.BASE.withLossRecord { null }, seed = 7)
+        assertFailsWith<IllegalStateException> { twice.step(quiet) }
     }
 }
