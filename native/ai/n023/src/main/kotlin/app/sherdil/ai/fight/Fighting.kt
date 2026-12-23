@@ -186,11 +186,11 @@ class Fighting private constructor() : Part {
     /** His fight is over, so his body and his place are free again. */
     internal fun standDown(foe: Foe) {
         val fighter = fighters[foe.id] ?: return
+        fighter.busy = false
         if (fighter.plan == null) return
         fighter.plan = null
         fighter.spot = null
         fighter.blind = false
-        fighter.busy = false
         forget(foe)
         foe.posture = Posture.OPEN
         foe.aiming = false
