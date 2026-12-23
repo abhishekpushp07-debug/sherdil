@@ -250,6 +250,35 @@ class SearchTest {
     }
 
     @Test
+    fun `Search · after a new contact the other side of the cover counts from where he stands now`() {
+        val world = ground(crate(40.0, 30.0))
+        val foe = world.foes[0]
+        foe.pos = Vec2(40.0, 20.0)
+        world.alarm(Vec2(40.0, 27.0))
+        world.watch(20)
+        foe.pos = Vec2(40.0, 44.0)
+        val new = Vec2(40.0, 33.0)
+        world.sense().hear(world, new)
+        world.watch(300)
+        val points = (world.mind().state as State.Alert).points
+        assertEquals(searchPoints(world, new, Vec2(40.0, 44.0)), points)
+        assertEquals(2, points.size)
+    }
+
+    @Test
+    fun `Search · sounds from behind a wall do not keep him pushing against it`() {
+        val world = ground(Shape.Box(10.0, 26.0, 40.0, 0.4))
+        world.foes[0].pos = Vec2(30.0, 25.0)
+        world.alarm()
+        var looks = false
+        repeat(40) {
+            world.sense().hear(world, last)
+            world.watch(10) { looks = looks || world.mind().there }
+        }
+        assertTrue(looks)
+    }
+
+    @Test
     fun `Search · after a time far away he goes on with the same point`() {
         val world = ground(*crates)
         val foe = world.foes[0]

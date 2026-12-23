@@ -85,11 +85,14 @@ internal fun goAndLook(world: World, foe: Foe, mind: Mind, state: State.Suspicio
 /** One tick of a search with the weapon up. The time in his state ends it, not the last place. */
 internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walker: Walker) {
     hold(foe, mind, Pose.AIM)
-    val points = state.points.ifEmpty { searchPoints(world, state.lastKnown, foe.pos).also { mind.state = state.copy(points = it) } }
-    val point = points[mind.point]
+    val points = state.points
+    val point = if (points.isEmpty()) state.lastKnown else points[mind.point]
+    val setOff = mind.setOff ?: foe.pos.also { mind.setOff = it }
     if (!mind.there) {
         val walk = walker(world, foe, point, SEARCH_SPEED)
         if (walk == Walk.WALKING) return
+        // Only now does he need the other places. On the way each new sound would change them all.
+        if (points.isEmpty()) mind.state = state.copy(points = searchPoints(world, state.lastKnown, setOff))
         // Where he cannot get to he at least looks.
         mind.lookRound(foe.heading, if (walk == Walk.STUCK) towards(foe, point) else backOfCover(world, foe))
         return
