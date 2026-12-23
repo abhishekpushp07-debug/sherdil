@@ -11,13 +11,12 @@ import app.sherdil.rules.distance
 private const val PEEK_TICKS = TICKS_PER_SECOND / 2
 internal const val SAME_PLACE = 2.0
 
-/** One spell of the soldier behind his cover: where he ducked, from which tick, the last tick he was down, and whether his foes pushed. */
-internal data class Spell(val at: Vec2, val since: Long, val lastDown: Long, val pushed: Boolean = false) {
+/** One spell of the soldier behind his cover: where he ducked, from which tick, and the last tick he was down. */
+internal data class Spell(val at: Vec2, val since: Long, val lastDown: Long) {
     fun digest(into: Digest) = with(into) {
         add(at)
         add(since)
         add(lastDown)
-        add(pushed)
     }
 }
 

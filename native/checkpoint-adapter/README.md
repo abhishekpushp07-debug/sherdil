@@ -7,6 +7,7 @@ game around it, so these rules are the host's.
 
 - `DiskFiles` needs a function that syncs a folder, because Java alone has none. On Android open the folder, call `fsync` on it
   and close it. Throw an `IOException` when that fails. Without it a power cut may undo a save that was reported as done.
+- When you make the folder yourself, make it before the first save and sync the folder above it too.
 
 ## Paying results
 
@@ -20,9 +21,9 @@ game around it, so these rules are the host's.
 - A result is never paid twice. In two rare cases it is never paid:
   - One file is lost while only the other one had the new result, or the disk fails right after both have it.
   - The game ends after the answer and before the host has stored the payment.
-
 - A phone backup must hold both profile files or neither of them. One old file beside a new one looks like a save that
-  stopped half way, and that pays again.
+  stopped half way, and that pays again. Payments that you store
+  somewhere else belong in the same backup.
 
 ## Attempts
 
@@ -37,22 +38,27 @@ game around it, so these rules are the host's.
 - Save only through `StepSaves`, in the clock's `onTick`. It knows which modes and levels have checkpoints.
 - Give each capture to one `SaveWorker`, which writes away from the play thread. Before you open a save or use the store in
   any other way, close the worker. Otherwise a save that still waits may land afterwards.
-- Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, tell
-  him that it is a save of another run, and never open it silently.
-- After opening a game for the player, call `world.forgetFingers()` before the first tick. Give every play session its own
-  number. Make a `SessionInput` only when a finger touches or leaves the screen, and take the controls of every tick from
-  `world.inputFrom(latest, session)`, with null before the first touch. Until then he stays behind cover if he hid there.
+- After a failed save you may offer the same capture again. It never pushes out a newer one. What `onSaved` throws comes out of
+  `close()`.
+- Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, call
+  it an older save, and never open it without asking him.
+- When the player goes on, after opening a game or after coming back from another app, call `world.forgetFingers()` once before
+  the first tick. Take the controls of every tick from its answer with `fingers.input(touch)`, until he leaves again. He
+  stays hidden if he hid, and holds his fire if he was told to.
+- Put into `touch` only fingers that came down on a game control after that. A finger that lifts from the button that goes on, or
+  that moves the camera, leaves `touch` as `Input()`.
+- The hold-fire button shows and sets `fingers.holdFire`. What `touch` says about hold fire is ignored.
 - Opening never changes a file. `Found` says what there is, and only the player decides about saves that cannot be opened.
-
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
   stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
   knows leave the bag. A changed map does not open.
-
-- When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player. Call `startFresh()` only when he
-  chooses it. It deletes nothing. `CouldNotRead` is no reason to begin again, so offer to try once more.
+- When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player. `CouldNotRead` may pass, so try
+  again first. When it lasts, ask the player in the same way.
+- Call `clearTheWay()` only when he has chosen. It moves the files that cannot be opened aside and deletes none. Then ask
+  `offer(difficulty)` again. It finds the save before them, if there is one, and he may go on from it or begin again.
 
 ## Messages
 
-- When a save fails, show `notice.text(language)` once, with the language of the profile, and let him play on. The saves
-  from before are still whole. The reason beside the notice is for developers and is never shown.
+- When a save fails, show `notice.text(language)` once, with the language of the profile, and let him play on. The newest
+  save from before is still whole. The reason beside the notice is for developers and is never shown.
 - When `ProfileStore` throws, show `noticeOf(problem)` in the same way.

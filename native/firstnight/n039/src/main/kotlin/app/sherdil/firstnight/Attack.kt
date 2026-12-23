@@ -89,9 +89,9 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
     }
 }
 
-/** Men of one group stand in a row across the way to the hut, so that all of them have room. */
+/** Men of one group stand in a row along the wall of the hut, so that all of them have room. */
 private fun Night.beside(goal: Vec2, places: Double): Vec2 {
-    val way = goal - defend.hut.middle
+    val way = goal - defend.hut.walls.nearest(goal)
     return goal + Vec2(-way.y, way.x) * (places * ROW_METRES / way.length)
 }
 

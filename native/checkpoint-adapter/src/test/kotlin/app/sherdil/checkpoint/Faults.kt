@@ -89,33 +89,54 @@ class FaultyFiles(private val real: Files, private val at: Int, private val faul
 }
 
 /**
- * A disk that forgets its newest changes when the power fails. A new file or a new name is safe only once the folder is
- * synced, or once a later sync of any file has carried it along.
+ * A disk that forgets when the power fails, and in the worst way. Bytes are safe only once their own file is synced. Until then
+ * the file may come back empty or half written, also under a new name. A new name is safe only once the folder is synced, and
+ * any of them may be lost while a later one is kept. Syncing a file saves its own name too, and nothing else.
  */
 class ForgetfulFiles(start: Map<String, ByteArray> = emptyMap()) : Files {
-    /** What the folder was after each change since it was last safe, the oldest first. The power may leave any of these. */
-    private val after = mutableListOf(start.toMap())
-    private val now get() = after.last()
+    private class Content(var bytes: ByteArray, var safe: Boolean)
+
+    private var safeNames = start.mapValues { (_, bytes) -> Content(bytes, safe = true) }
+    private val newNames = mutableListOf<Pair<String, Content>>()
+
+    private fun names(kept: List<Pair<String, Content>> = newNames) =
+        kept.fold(safeNames) { names, (name, file) -> names.filterValues { it !== file } + (name to file) }
 
     /** All that a power cut at this moment may leave. */
-    fun leftovers() = after.map { MemoryFiles(it.toSortedMap()) }
+    fun leftovers(): List<MemoryFiles> = newNames.fold(listOf(emptyList<Pair<String, Content>>())) { kept, next -> kept + kept.map { it + next } }.flatMap { kept ->
+        names(kept).entries.fold(listOf(emptyMap<String, ByteArray>())) { disks, (name, file) ->
+            val sizes = if (file.safe) setOf(file.bytes.size) else setOf(0, file.bytes.size / 2, file.bytes.size)
+            sizes.flatMap { size -> disks.map { it + (name to file.bytes.copyOf(size)) } }
+        }
+    }.map { MemoryFiles(it.toSortedMap()) }
 
-    private fun change(to: Map<String, ByteArray>) {
-        after += to
+    private fun content(name: String) = names()[name] ?: throw IOException("There is no $name")
+    override fun size(name: String) = names()[name]?.bytes?.size?.toLong()
+    override fun read(name: String) = content(name).bytes
+    override fun rename(from: String, to: String) {
+        newNames += to to content(from)
     }
 
-    override fun size(name: String) = now[name]?.size?.toLong()
-    override fun read(name: String) = now[name] ?: throw IOException("There is no $name")
-    override fun rename(from: String, to: String) = change(now - from + (to to read(from)))
     override fun syncFolder() {
-        after.subList(0, after.size - 1).clear()
+        safeNames = names()
+        newNames.clear()
     }
 
     override fun create(name: String): Output {
-        change(now + (name to ByteArray(0)))
+        val file = Content(ByteArray(0), safe = false)
+        newNames += name to file
         return object : Output {
-            override fun write(bytes: ByteArray) = change(now + (name to read(name) + bytes))
-            override fun sync() = syncFolder()
+            override fun write(bytes: ByteArray) {
+                file.bytes += bytes
+                file.safe = false
+            }
+
+            override fun sync() {
+                file.safe = true
+                safeNames = names(newNames.filter { it.second === file })
+                newNames.removeAll { it.second === file }
+            }
+
             override fun close() {}
         }
     }
