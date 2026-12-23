@@ -340,3 +340,79 @@ process. The 960 × 540 capture shows the approach and the objective marker.
 Android logged skipped frames during startup. The close views of the two
 buildings and the moving route are host evidence only. The physical handset
 trial and player review remain pending.
+
+### Sight line through the signal room and up the east stair
+
+The following results supersede the wall change at frame 371 and the single
+step to the roof at tick 682 above. Runtime `33df041a1` and checks at
+`a3dd86c20` use the same two route recordings. Run these from `native/` with
+a matching debug package, the host tools above and a new output directory.
+
+```sh
+./gradlew --offline :terrain:test --tests '*NightLandscapeTest' --tests '*NightRoofTest' --tests '*NightPostsTest'
+./gradlew --offline :app:testDebugUnitTest --tests '*BunkerEntryTest' --tests '*BunkerCameraTest' --tests '*Signal*Test' --tests '*PatrolShadowTest' --tests '*ArmouryPassageTest'
+reports=app/build/reports
+python3 -B app/checks/night_replay.py "$apk" "$reports/bunker.bin" "$out/bunker.mp4" --bunker
+python3 -B app/checks/night_cutaway.py "$out/bunker.mp4"
+python3 -B app/checks/night_clearance.py "$apk" "$reports/bunker.bin"
+python3 -B app/checks/night_replay.py "$apk" "$reports/ascent.bin" "$out/ascent.mp4" --ascent
+python3 -B app/checks/night_deck.py "$apk" "$reports/ascent.bin"
+python3 -B app/checks/night_replay.py "$apk" "$reports/armoury.bin" "$out/armoury.mp4" --armoury
+```
+
+The four signal walls keep their depth writes outside a narrow opening between
+the camera and the soldier. The first version left the lamp across his face,
+hiding 53.93% of the posed body at frame 355. Including the lamp fittings in
+the opening reduced the worst occlusion to 0.98% at frame 282. The 384 × 216
+depth probe covers frames 244–411, excludes the rifle and compares the posed
+body with the walls, fittings, stair and slab. At least 16,594 wall pixels
+remained in the wall-only pass.
+
+The 960 × 540 host replay used the APK assets and matching material source.
+All 419 decoded frame pairs were checked against the previous centre take.
+To repeat the comparison supply the previous movie with `--baseline` to
+`night_cutaway.py`. The connected area counts adjacent 12 × 12 blocks whose
+mean luma changes by at least 32 levels in the same direction.
+
+| Change | Earlier cutaway | Local opening |
+| --- | ---: | ---: |
+| Peak frame mean luma change out of 255 | 21.57 | 3.91 |
+| Peak connected area | 26.81% | 3.31% |
+| Frame 370 to 371 mean change | 21.57 | 1.35 |
+| Frame 370 to 371 connected area | 26.81% | 1.11% |
+
+The courtyard take continues the same session after the supply run. It opens
+at the stair foot approach. It contains 60 intermediate heights before the
+landing at frame 75 (2.47 s, world tick 763). The final 61 frames keep the
+cold basket visible. At 480 × 270 the clearest exposed board ends measured
+319–393 pixels per approaching tread. The basket occupied at least 779 pixels,
+ending at 1,812. Removing just the animated mask changed 893, 1,385, 778 and
+763 deck pixels at frames 90, 105, 120 and 135. Replaying the earlier climb
+without a rooftop silhouette failed this check with zeroes on all four frames.
+No animated shadow is projected onto the steps between the two flat surfaces.
+Rail shadow stability and live play remain open.
+
+The pass continues into the clearing through 796 ground colour changes.
+The 8,991 survey heights and all ground positions remain unchanged.
+The open iron basket adds two triangles. The scene still uses 102 static
+batches with 275,462 triangles in total before culling.
+
+### Armoury travel from the west trench gap
+
+Both routes start at (80, 138), use the same stick magnitude and cross the
+same north door to (54.3, 93.1) within 8 cm. The longer route crouches beside
+the bank. Both use normal automatic fire. The exposure counter checks the
+living hostile sentries at the senses stage before their movement. Each tick
+counts at most once. This measures opportunities for the sentries to see the
+soldier. It does not measure detection, accuracy or a chance of survival.
+
+| Departure delay in seconds | 0 | 4 | 8 | 12 | 16 | 20 | 24 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Yard exposure in ticks | 140 | 17 | 202 | 171 | 250 | 242 | 137 |
+| Bank exposure in ticks | 12 | 0 | 21 | 46 | 89 | 71 | 12 |
+
+The yard covered 63.98 m in 457 ticks. The bank covered 79.58 m in 925.
+Using the yard for both branches failed the distance check. The sheltered
+recording starts at tick 716 and enters via the door at frame 199 (6.60 s).
+In this build the door disappears when the interaction resolves and the
+gable cuts away at entry. The latch and a moving door still need work.
