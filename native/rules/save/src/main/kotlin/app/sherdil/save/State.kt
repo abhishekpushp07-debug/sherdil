@@ -387,6 +387,7 @@ private fun SaveWriter.foe(foe: Foe) {
     choice(foe.posture)
     flag(foe.aiming)
     flag(foe.surrendered)
+    flag(foe.leaving)
 }
 
 private fun SaveReader.foe() =
@@ -395,6 +396,7 @@ private fun SaveReader.foe() =
         it.posture = choice(Posture.entries)
         it.aiming = flag()
         it.surrendered = flag()
+        it.leaving = flag()
     }
 
 private fun SaveWriter.routine(routine: Routine) = when (routine) {

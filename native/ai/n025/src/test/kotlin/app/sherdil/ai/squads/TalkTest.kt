@@ -378,4 +378,12 @@ class TalkTest {
         assertEquals(150.0, trial.member(2).contact?.place?.x)
         assertEquals(150.0, trial.squads.all.single().lastKnown?.place?.x, "His squad does not forget before he does")
     }
+
+    @Test
+    fun `Squad · a squad that nobody told knows nothing`() {
+        val trial = Trial(field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 200.0, 100.0, FoeKind.RADIOWALA), man(3, 210.0, 200.0)), listOf(1), listOf(2), listOf(3))
+        trial.notices(1, 150.0, 90.0)
+        trial.step(61)
+        assertEquals(listOf(true, true, false), trial.squads.all.map { it.lastKnown != null })
+    }
 }

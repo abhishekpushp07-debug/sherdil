@@ -49,19 +49,20 @@ private const val TICKS = 20 * TICKS_PER_SECOND
 /** Who falls at which second. The leader falls last. */
 private val FALLS = mapOf(3 to 4L, 6 to 5L, 9 to LEADER)
 
-private val EXIT = Vec2(50.0, 22.0)
+private val EXIT = Vec2(47.0, 22.0)
 
 /**
  * From the first place to the second he swings more than sixty degrees round them, so his next shot comes from another side.
- * Both places were chosen from 144 pairs that were tried.
+ * The places were searched for: everything here happened on seeds 1 to 40, also with his start or his flank a metre away
+ * in each direction, and in nine of ten trials with every place moved by up to half a metre.
  */
-private val START = Vec2(43.0, 48.0)
-private val FLANK = Vec2(61.0, 38.0)
-private val WALLS = listOf(Shape.Box(30.0, 21.8, 19.0, 0.4), Shape.Box(51.0, 21.8, 19.0, 0.4))
-private val CRATES = listOf(Shape.Box(41.0, 36.0, 1.5, 1.0), Shape.Box(58.0, 34.0, 1.0, 1.5))
+private val START = Vec2(43.5, 44.5)
+private val FLANK = Vec2(58.0, 38.0)
+private val WALLS = listOf(Shape.Box(30.0, 21.8, 16.0, 0.4), Shape.Box(48.0, 21.8, 21.0, 0.4))
+private val CRATES = listOf(Shape.Box(42.0, 39.5, 1.0, 1.5), Shape.Box(44.5, 32.5, 1.0, 1.5))
 
 private fun squad(): Scenario {
-    val men = listOf(50.0 to 40.0, 46.0 to 39.0, 54.0 to 40.0, 48.0 to 43.0, 52.0 to 43.0)
+    val men = listOf(50.0 to 40.0, 47.5 to 40.0, 59.5 to 42.0, 50.0 to 44.0, 53.5 to 41.5)
         .mapIndexed { index, (x, y) -> ScenarioFoe(index + 1L, if (index == 0) FoeKind.SARDAR else FoeKind.BANDOOKCHI, Vec2(x, y)) }
     return Scenario(
         "break", Size(100.0, 100.0), soldier = START,

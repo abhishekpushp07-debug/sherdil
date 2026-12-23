@@ -11,6 +11,9 @@ import app.sherdil.rules.TICKS_PER_SECOND
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
+/** With forty fights chance alone can turn round the two hardest levels. */
+private const val SEEDS = 120L
+
 /** The same fight on every level: six riflemen in the camp against the test player. */
 class LadderRun {
     /** The hunter, but he does not stand in the open while he reloads. */
@@ -25,13 +28,13 @@ class LadderRun {
 
     @Test
     fun `Run · the test player wins less often and loses more health on a harder level`() {
-        val levels = Difficulty.entries.map { level -> eachSeed(1L..40L) { play(it, level) } }
+        val levels = Difficulty.entries.map { level -> eachSeed(1L..SEEDS) { play(it, level) } }
         val wins = levels.map { fights -> fights.count { it.won } }
         val lost = levels.map { fights -> fights.sumOf { it.lost } / fights.size }
         for ((level, fights) in Difficulty.entries.zip(levels)) {
             println("$level: men ${fights[0].men}, won ${wins[level.ordinal]} of ${fights.size}, died ${fights.count { it.died }}, health lost %.1f on average".format(lost[level.ordinal]))
         }
-        val sound = wins[0] >= 28 && wins.zipWithNext().all { (easier, harder) -> harder < easier } &&
+        val sound = wins[0] >= 0.7 * SEEDS && wins.zipWithNext().all { (easier, harder) -> harder < easier } &&
             lost.zipWithNext().all { (easier, harder) -> harder > easier }
         println("arena ladder: ${if (sound) "OK" else "FAIL"} checked ${levels.sumOf { it.size }}")
         assertTrue(sound)

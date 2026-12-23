@@ -51,7 +51,7 @@ class CoverRun {
     fun `Run · what cover is worth in armour`() {
         println("| player | level | won of $SEEDS | died | timed out | health lost | men patched up | seconds | ducked % | he fires a second | rounds at him | hits on him |")
         val won = players.map { (name, pilot) ->
-            Difficulty.entries.sumOf { level ->
+            LEVELS.sumOf { level ->
                 val fights = eachSeed(1L..SEEDS) { play(pilot(), it, level) }
                 fun sum(of: (Fight) -> Int) = fights.sumOf(of).toDouble()
                 val ticks = sum { it.ticks }
@@ -67,6 +67,9 @@ class CoverRun {
     }
 
     private companion object {
-        const val SEEDS = 20L
+        const val SEEDS = 100L
+
+        /** Rangroot is easy for everybody, and on Sherdil hardly anybody wins. */
+        val LEVELS = listOf(Difficulty.JAWAN, Difficulty.COMMANDO)
     }
 }

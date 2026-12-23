@@ -41,8 +41,8 @@ internal const val SPREAD_STEP = 37
 private const val NEAR_METRES = 0.3
 
 /** walkTo sets off only once he faces his way to within 20 degrees. Until then a man in a fight moves at half his speed. */
-private const val SET_OFF_ANGLE = PI / 9
-private const val BACKING = 0.5
+internal const val SET_OFF_ANGLE = PI / 9
+internal const val BACKING = 0.5
 
 private val AT_REST = Vec2(0.0, 0.0)
 
@@ -60,7 +60,10 @@ internal fun threatTo(world: World, foe: Foe) = when (val state = Minds.of(world
  */
 internal fun isShotAtFromAfar(world: World, foe: Foe): Boolean {
     val state = Minds.of(world)[foe].state as? State.Alert ?: return false
-    return isUnderFarFire(world, foe, state.lastKnown)
+    val fighter = Fighting.of(world).fighters[foe.id]
+    // A run that he has begun he finishes, wherever it takes him.
+    val runs = fighter?.dash?.runs == true || fighter?.plan?.let { it.step == Step.RUN && it.spot != null } == true
+    return runs && shotHeard(world, foe) != null || isUnderFarFire(world, foe, state.lastKnown)
 }
 
 /** Somebody fired a moment ago, and from where he is he would not see even a standing man at that place. */
@@ -79,48 +82,53 @@ internal fun shotHeard(world: World, foe: Foe): Long? {
  * Walks one tick towards a place, round whatever stands in the way. It can take the place of walkTo.
  * ARRIVED means exactly there, or beside it when somebody else stands on it. In a fight such a place is STUCK for him.
  * STUCK also means that there is no way, or that he makes no progress on it and tries again. He walks through nobody.
+ * Where floors lie above each other, raised says which one is meant. Without it that is the one nearest to his own height.
  */
-fun followPath(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
+fun followPath(world: World, foe: Foe, to: Vec2, speed: Double, raised: Double? = null): Walk {
     val fighting = Fighting.attach(world)
     fighting.refresh(world)
     val fighter = fighting[foe]
     foe.velocity = AT_REST
-    if (distance(foe.pos, to) <= THERE_METRES) {
+    val leg = if (world.decks.isEmpty()) Leg(to, 0.0, climbs = false) else nextLeg(world, foe, to, raised)
+    if (distance(foe.pos, leg.to) <= THERE_METRES) {
         fighting.forget(foe)
         return Walk.ARRIVED
     }
-    if (fighter.route.goal == to && isKeptFrom(world, foe, to, fighter.route)) {
-        if (fighter.plan == null) return Walk.ARRIVED
+    if (fighter.route.goal == leg.to && isKeptFrom(world, foe, leg.to, fighter.route)) {
+        if (fighter.plan == null && leg.to == to) return Walk.ARRIVED
         fighting.forget(foe)
         return Walk.STUCK
     }
     // Somebody else moved him, so his old way may no longer begin here.
     if (fighter.route.left.let { it != null && it != foe.pos }) fighting.forget(foe)
     val route = fighter.route
-    if (route.goal != to || route.avoid != fighter.avoid) fighting.ask(foe, to, threatTo(world, foe))
-    val walk = if (route.stuck) Walk.STUCK else step(world, foe, fighting, to, world.pace(foe, speed))
+    if (route.goal != leg.to || route.avoid != fighter.avoid) {
+        if (leg.climbs) fighting.climb(world, foe, leg) else fighting.ask(foe, leg.to, threatTo(world, foe))
+    }
+    val walk = if (route.stuck) Walk.STUCK else step(world, foe, fighting, leg.to, world.pace(foe, speed))
     route.left = foe.pos
-    return walk
+    return if (walk == Walk.ARRIVED && leg.to != to) Walk.WALKING else walk
 }
 
 /**
  * The same for a far man, who lives several ticks at once and outside the fight. A near man has his way one tick after
  * he asks, so the far man's search begins at once, with what the fighters left of this tick.
  */
-fun followFarPath(world: World, foe: Foe, to: Vec2, speed: Double): Walk =
-    followPath(world, foe, to, speed).also { Fighting.attach(world).searchOn(world) }
+fun followFarPath(world: World, foe: Foe, to: Vec2, speed: Double, raised: Double? = null): Walk =
+    followPath(world, foe, to, speed, raised).also { Fighting.attach(world).searchOn(world) }
 
 /** One tick along his path. While he waits for a new one he follows the old one as far as it is still free. */
 private fun step(world: World, foe: Foe, fighting: Fighting, to: Vec2, speed: Double): Walk {
     val route = fighting[foe].route
     val points = route.path?.points ?: return Walk.WALKING
     // He may have walked on while the search ran, so he goes back to its first place only where he must.
-    if (route.next == 0 && points.size > 1 && (foe.pos == points[0] || gridOf(world).clear(foe.pos, points[1]))) route.next = 1
+    if (route.next == 0 && points.size > 1 && (foe.pos == points[0] || isFree(world, foe, foe.pos, points[1]))) route.next = 1
     // Somebody may stand on this corner, so he goes on to the next as soon as he can.
-    if (route.crowded > 0) points.getOrNull(route.next + 1)?.let { if (gridOf(world).clear(foe.pos, it)) route.next++ }
+    if (route.crowded > 0) points.getOrNull(route.next + 1)?.let { if (isFree(world, foe, foe.pos, it)) route.next++ }
     val corner = points.getOrNull(route.next) ?: return Walk.WALKING
-    if (fighting.waits(foe) && !gridOf(world).clear(foe.pos, corner)) return Walk.WALKING
+    if (fighting.waits(foe) && !isFree(world, foe, foe.pos, corner)) return Walk.WALKING
     val from = foe.pos
+    val height = foe.raised
     val rest = distance(from, corner)
     val turns = rest > NEAR_METRES && fighting[foe].plan != null && abs(turn(foe.heading, headingOf(corner - from))) > SET_OFF_ANGLE
     val walk = when {
@@ -137,7 +145,7 @@ private fun step(world: World, foe: Foe, fighting: Fighting, to: Vec2, speed: Do
         // He takes the last bit without turning, so he neither cuts the corner nor stops short.
         halted = !sidestep(world, foe, corner, min(1.0, speed * DT / rest))
     }
-    keepApart(world, foe, from, corner, route)
+    keepApart(world, foe, from, height, corner, route)
     if (halted || walk == Walk.STUCK) {
         route.goal = null
         return Walk.STUCK

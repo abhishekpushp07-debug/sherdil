@@ -100,7 +100,8 @@ private fun startle(world: World) {
 /** The places where this group may come in at an entry. Behind those of its men lies a second row, 2 m farther in. */
 internal fun Probe.placesAt(entry: Probe): List<Vec2> {
     val row = entry.men.map { it.pos }
-    return row + row.map { at -> (goal - at).let { way -> at + way * (SECOND_ROW_METRES / way.length) } }
+    val second = row.map { at -> (goal - at).let { way -> at + way * (SECOND_ROW_METRES / way.length) } }
+    return row + second.filter { at -> row.all { distance(it, at) >= ROOM_TO_STAND } }
 }
 
 private fun Night.send(world: World, probe: Probe, since: Int) {
@@ -123,10 +124,13 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
     val first = if (goal == probe.goal) burners(world, probe) else probe.men.map { it.id }
     probe.men.forEachIndexed { index, man ->
         if (world.foes.none { it.id == man.id }) return@forEachIndexed
-        val back = if (man.id in first) 0.0 else GUARD_METRES
-        givenOrders[man.id] = beside(goal, index - (probe.men.size - 1) / 2.0, back)
+        givenOrders[man.id] = postOf(probe, index, isBurner = man.id in first, goal)
     }
 }
+
+/** Where the man with this number in his group is sent. */
+internal fun Night.postOf(probe: Probe, index: Int, isBurner: Boolean, goal: Vec2 = probe.goal) =
+    beside(goal, index - (probe.men.size - 1) / 2.0, if (isBurner) 0.0 else GUARD_METRES)
 
 /**
  * Two men of a group burn the hut and the others guard them. Whoever is at it stays, and when he falls, gives up or runs
