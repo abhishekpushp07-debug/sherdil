@@ -759,3 +759,49 @@ At 864 × 720 the opening distance label ended at 404.12, below the
 helmet top at 388.13. The new bottom edge is 328.12. This is a
 calculation for two captions. Check rendered glyphs on the phone and
 measure the other HUD labels separately.
+
+### The return beside the southern rail
+
+The trimmed debug APK at `34981f229` has SHA-256
+`575ce2ef12a667dd6c47f58f230f76158c09b5db1fadb6f6b74bf6f6d6a4231b`.
+All 22 cases in the seven affected suites passed. The package passed
+the signing, index, asset and offline checks. The emulator result above
+belongs to the earlier build.
+
+```sh
+./gradlew :app:testDebugUnitTest --tests '*TankReturnTest' --tests '*StairCarryTest' --tests '*SignalClimbPoseTest'
+TAPE=app/build/reports/tank-return.bin
+python3 -B app/checks/night_rail_contact.py "$APK" "$TAPE"
+python3 -B app/checks/night_replay.py "$APK" "$TAPE" "$OUT/return.mp4" --tank-return
+```
+
+The recording starts at mission tick 529 after picking up 30.5 units
+of supplies and finding the hidden suppressor. The soldier's body
+clears the tank by 34.16 cm at frame 25 (0.80 s) and the rail by
+15.04 cm at frame 255 (8.47 s). The roof is reached at frame 315
+(10.47 s) after 60 intermediate heights. These seconds refer to the
+30 Hz host replay. The rig has no separate equipped pack mesh.
+
+The first version cleared the collision radius but the INSAS crossed
+the southern rail at frame 251 (8.33 s). The older tape recorded at
+`b9bbc2fb3` has SHA-256
+`e7759c7cb86d985ef7dc4058d13e9e61bccdf148a103c3755d43f1ca7482b87d`.
+Use `--reference` with a copy of that trace to compare the positions
+and the rifle matrix at the shot on frame 255. The earlier pose
+produced 16 intersecting triangle pairs at frame 251 and touched
+the rail at ten of 90 additional samples between frames 245 and 255.
+The new pose clears both rails at all 345 recorded positions and
+all 90 linearly interpolated samples. All positions and the gun
+transform for the live shot matched the older recording exactly.
+This check covers a single route. Wider holds that reach far across
+the other rail and the speed of the lean need further review.
+
+The final trace SHA-256 is
+`d97fb7457b4043d4471d1cf43009143a06742c0d95c1da46d55119338930820c`.
+On the earlier tape 6.24 percent of the soldier was obscured by
+scenery on the first step. A focused replay after planting the boot
+earlier gave 1.12 percent on that frame. On the complete final take
+the maximum over all 345 frames was 3.42 percent at frame 324.
+Peak mean brightness change was 0.58 out of 255. The entire silent
+960 × 540 recording decoded successfully. Its 11.5 seconds of playback
+do not measure handset rendering speed.

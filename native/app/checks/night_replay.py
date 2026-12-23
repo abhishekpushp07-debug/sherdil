@@ -137,7 +137,8 @@ def bank_depth(target, bank, poses, joints, meshes, frame):
 
 
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
-           bank=False, rail=False, sights=False):
+           bank=False, rail=False, sights=False, tank_return=False):
+    ascent = ascent or tank_return
     route = bunker or ascent or armoury or bank or rail or sights
     width, height = (vista or trench, 720) if (vista or trench) else (640, 360) if bank else (960, 540)
     if sights:
@@ -160,7 +161,12 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         if trace.name != "rail.bin":
             raise ValueError("Expected the paused climb from RailTurnTest")
         limit = 40
-    if ascent:
+    if tank_return:
+        if trace.name != "tank-return.bin":
+            raise ValueError("Expected the loaded return from TankReturnTest")
+        limit = 345
+        obscured = []
+    elif ascent:
         if trace.name != "ascent.bin":
             raise ValueError("Expected the stair take from BunkerEntryTest")
         limit = 135
@@ -253,6 +259,11 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 shown = set(read(tape, f">{count}q"))
                 if len(shown) != count or -1 not in shown:
                     raise ValueError("Missing floor or duplicate batch")
+                if tank_return:
+                    if frame == 1 and (abs(x - 112.5) > .1 or abs(z - 119.7) > .1 or rise != 0):
+                        raise ValueError("The recording must begin at the opened cache")
+                    if 10310 in shown or (frame <= 40 and not {208, 209} <= shown):
+                        raise ValueError(f"Changed tank, broken board or looted cache at {frame}")
             textures["patrolShade"].write(tape.read(128 * 112))
             eye = (ex, ey, ez)
             matrix = camera(eye, yaw, pitch, width / height)
@@ -285,10 +296,15 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 if 203 not in shown or abs(z - 104.8) > .09 or abs(x - (75. - frame * 22 / limit)) > .16:
                     raise ValueError(f"Left the bank at {frame}")
                 poses = []
+            if tank_return:
+                # Save solid scene depth before adding the soldier, his rifle and any other actors.
+                scene = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
             for i in range(people):
                 weapon = tape.read(read(tape, ">H")[0]).decode()
                 palette = np.frombuffer(tape.read(69 * 64), dtype=">f4")
                 pose = palette.astype("f4").tobytes()
+                if tank_return and i == 0:
+                    player = pose
                 if bank:
                     poses.append(pose)
                 joints.write(pose)
@@ -319,6 +335,16 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                     raise ValueError(f"{name}: clipped or low contrast landmark")
                 continue
             pixels = target.read(components=3, alignment=1)
+            if tank_return:
+                # The encoded picture is already captured. Compare the isolated moving body
+                # against the scenery at this exact tick, including the return past the feet.
+                target.clear(depth=1)
+                joints.write(player)
+                equipment["soldier"].render()
+                body = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
+                if (body < 1).sum() < 350:
+                    raise ValueError(f"Lost the returning soldier at {frame}")
+                obscured.append(float(np.mean((body - scene)[body < 1] > .00015)))
             if bank:
                 probes.append(bank_depth(target, snow, poses, joints, equipment, frame))
             if route:
@@ -355,6 +381,10 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         encoder.stdin.close()
         if encoder.wait():
             raise RuntimeError("Movie encoding failed")
+        if tank_return:
+            print(f"Peak body overlap {max(obscured):.2%} at {1 + np.argmax(obscured)}")
+            if max(obscured) > .05:
+                raise ValueError("The tank return lost the shoulder view")
         if bank:
             covered, blocked, exposed = map(np.array, zip(*probes))
             print(f"Peak player overlap {covered.max():.2%} at {1+covered.argmax()}, "
@@ -381,6 +411,8 @@ if __name__ == "__main__":
     mode.add_argument("--bank", action="store_true", help="Test guard depth along the full sheltered edge")
     mode.add_argument("--ascent", action="store_true",
                       help="Replay the 135-tick continuous stair take recorded after leaving the signal room")
+    mode.add_argument("--tank-return", action="store_true",
+                      help="Follow the loaded patrol from the opened cache to the signal roof")
     mode.add_argument("--rail", action="store_true",
                       help="Inspect the paused turn around the sixth tread recorded by RailTurnTest")
     mode.add_argument("--sights", action="store_true", help="Check the southern trench and two tank views")
@@ -390,4 +422,4 @@ if __name__ == "__main__":
                         help="Draw the four 720-unit NightVistaTest stills into the output directory")
     opts = parser.parse_args()
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
-           opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights)
+           opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights, opts.tank_return)
