@@ -2,6 +2,7 @@ package app.sherdil.ai.n027
 
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Words
+import app.sherdil.save.LevelBook
 
 /** What the player reads about a level. A note says only what the game does today. */
 enum class LevelText(val title: Words, val note: Words) {
