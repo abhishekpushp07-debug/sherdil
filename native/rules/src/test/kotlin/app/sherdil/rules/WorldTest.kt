@@ -65,6 +65,14 @@ class WorldTest {
     }
 
     @Test
+    fun `World · every foe kind leaves the gun of its table`() {
+        val table = Design.table("enemies").asJsonArray.map { it.asJsonObject }.associate { row ->
+            row.need("id").asString to (row["drop_weapon"] ?: row.need("weapon")).asString
+        }
+        assertEquals(table, FoeKind.entries.associate { it.id to it.drops.id })
+    }
+
+    @Test
     fun `World · an invalid scenario is refused`() {
         assertFailsWith<IllegalArgumentException> { range.copy(soldier = Vec2(-1.0, 0.0)).world(seed = 7) }
         val soldierId = range.foes[0].copy(id = 0)

@@ -1,0 +1,57 @@
+diff --git a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Night.kt b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Night.kt
+index 63ced03a..32af5ce7 100644
+--- a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Night.kt
++++ b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Night.kt
+@@ -2,6 +2,7 @@ package app.sherdil.firstnight
+ 
+ import app.sherdil.firstnight.loss.Post
+ import app.sherdil.firstnight.loss.withLossRecord
++import app.sherdil.rules.Action
+ import app.sherdil.rules.Cause
+ import app.sherdil.rules.Digest
+ import app.sherdil.rules.Event
+@@ -87,6 +88,8 @@ class Night(val mission: Mission) : Part {
+         internal set
+     var radioAt: Vec2? = null
+         internal set
++    /** Where the scout was at the end of the last tick he was here. */
++    internal var scoutAt: Vec2? = null
+     var clueSeen = false
+         internal set
+     var radioHeld = false
+@@ -129,6 +132,7 @@ class Night(val mission: Mission) : Part {
+         it.givenOrders.putAll(orders)
+         it.postHeld = postHeld
+         it.radioAt = radioAt
++        it.scoutAt = scoutAt
+         it.clueSeen = clueSeen
+         it.radioHeld = radioHeld
+         it.lit = lit
+@@ -151,6 +155,7 @@ class Night(val mission: Mission) : Part {
+         }
+         add(postHeld)
+         addOptional(radioAt) { add(it) }
++        addOptional(scoutAt) { add(it) }
+         add(clueSeen)
+         add(radioHeld)
+         add(lit)
+@@ -259,7 +264,7 @@ private fun Night.finishHold(world: World) {
+ /** A push on the stick counts even when a wall stops him. Lying down does not disturb the work. */
+ private fun Night.disturbed(world: World): Boolean {
+     val soldier = world.soldier
+-    return Vec2(world.controls.mx, world.controls.my).length >= Stick.WALK || soldier.velocity.length > 0.0 ||
++    return Vec2(world.controls.mx, world.controls.my).length >= Stick.WALK || soldier.velocity.length > 0.0 || soldier.action is Action.Roll ||
+         soldier.hp < health || world.events.any { it is Event.Hit && it.target == soldier.id }
+ }
+ 
+@@ -269,7 +274,9 @@ private fun Night.disturbed(world: World): Boolean {
+  */
+ private fun Night.takeRadio(world: World) {
+     val scout = world.foe(collect.scout)
+-    if (radioAt == null && scout != null && scout.hp <= 0.0) radioAt = scout.pos
++    if (scout != null) scoutAt = scout.pos
++    // The dead leave it. So does a man who is tied or has run away, because he is nobody's foe any more.
++    if (radioAt == null && (scout == null || scout.hp <= 0.0)) radioAt = scoutAt
+     if (radioAt == null && step === collect) radioAt = scout?.pos ?: mission.roster.first { it.id == collect.scout }.pos
+     val at = radioAt ?: return
+     val near = inReach(collect.radio) && distance(world.soldier.pos, at) <= REACH

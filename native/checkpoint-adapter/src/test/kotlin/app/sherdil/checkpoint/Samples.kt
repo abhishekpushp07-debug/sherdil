@@ -1,6 +1,7 @@
 package app.sherdil.checkpoint
 
 import app.sherdil.ai.fight.FightingCodec
+import app.sherdil.ai.minds.MindsCodec
 import app.sherdil.ai.n026.MoraleCodec
 import app.sherdil.ai.pressure.PressureCodec
 import app.sherdil.ai.senses.SensesCodec
@@ -38,7 +39,7 @@ val Found.rounds get() = assertIs<Found.Game>(this).world.soldier.gun!!.rounds
 /** The real disk, with the way a desktop has to sync a folder. */
 fun disk(folder: File): Files = DiskFiles(folder) { FileChannel.open(it.toPath(), StandardOpenOption.READ).use { open -> open.force(true) } }
 
-private val OWNERS = listOf(SensesCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec)
+private val OWNERS = listOf(SensesCodec, MindsCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec)
 
 /**
  * Through the bytes and back. The opened world is compared at once, so a lost field shows even when no later tick needs it.
