@@ -177,15 +177,10 @@ private fun wear(world: World, item: Item, row: ItemRow) {
     val soldier = world.soldier
     world.items -= item
     when (row.wear) {
-        Wear.VEST -> {
-            soldier.vest?.let { putDown(world, "vest${it.level.number}", left = it.left) }
-            val level = ArmourLevel.entries[row.level - 1]
-            soldier.vest = Armour(level, item.left ?: level.vestDurability)
-        }
-        Wear.HELMET -> {
-            soldier.helmet?.let { putDown(world, "helmet${it.level.number}", left = it.left) }
-            val level = ArmourLevel.entries[row.level - 1]
-            soldier.helmet = Armour(level, item.left ?: level.helmetDurability)
+        Wear.VEST, Wear.HELMET -> {
+            val piece = if (row.wear == Wear.VEST) ArmourPiece.VEST else ArmourPiece.HELMET
+            soldier[piece]?.let { putDown(world, "${row.wear.id}${it.level.number}", left = it.left) }
+            soldier[piece] = Armour(ArmourLevel.entries[row.level - 1], item.left ?: checkNotNull(row.durability))
         }
         else -> {
             if (soldier.pack > 0) putDown(world, "pack${soldier.pack}")
@@ -196,7 +191,7 @@ private fun wear(world: World, item: Item, row: ItemRow) {
     if (row.wear == Wear.PACK) dropOverflow(world)
 }
 
-private val ArmourLevel.number get() = ordinal + 1
+internal val ArmourLevel.number get() = ordinal + 1
 
 /** How close he must pass to pick rounds up by walking, in metres. */
 private const val WALK_OVER = 1.0
