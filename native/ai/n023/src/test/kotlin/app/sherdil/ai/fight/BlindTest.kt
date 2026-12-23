@@ -228,11 +228,14 @@ class BlindTest {
                 world.play(1)
             }
             assertTrue(fighterOf(world, foe).plan!!.blind, name)
+            // A second order, for the next time he rises.
+            if (ordered) fireBlind(world, foe)
             world.soldier.pos = Vec2(30.0, 9.0)
             world.play(4)
             world.soldier.pos = gone
             world.play(1)
             assertEquals(0, fighterOf(world, foe).plan?.sprayed, name)
+            assertEquals(false, fighterOf(world, foe).blind, "$name: an order is over too")
             world.play(25) { events -> assertTrue(events.none { it is BlindShot }, "$name: tick ${world.tick}") }
         }
     }
