@@ -11,6 +11,7 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Status
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
@@ -71,7 +72,8 @@ internal fun recordTie(): String {
     val world = scene.world(SEED)
     val log = InputLog(scene.id, SEED)
     val pilot = tyingPilot(steadyPlayer())
-    while (world.tick < LONGEST && Tied(NEAR) !in world.events) {
+    // Time stands still once he has fallen, so the tick alone would never end this.
+    while (world.status == Status.PLAYING && world.tick < LONGEST && Tied(NEAR) !in world.events) {
         val input = pilot(world)
         log.record(world, input)
         watch.rules.step(world, input)
