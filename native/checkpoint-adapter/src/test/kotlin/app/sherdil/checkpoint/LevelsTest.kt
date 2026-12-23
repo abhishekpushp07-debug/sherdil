@@ -15,8 +15,8 @@ import kotlin.test.assertFailsWith
 class LevelsTest {
     private val disk = MemoryFiles()
     private val profiles get() = ProfileStore(disk)
-    private val slow = Best(ticks = 9_000, kills = 11, Difficulty.COMMANDO)
-    private val fast = Best(ticks = 3_000, kills = 6, Difficulty.COMMANDO)
+    private val slow = Best(ticks = 9_000, Difficulty.COMMANDO)
+    private val fast = Best(ticks = 3_000, Difficulty.COMMANDO)
 
     /** The second file cannot be written, so only the first one has what is new. */
     private fun half() = ProfileStore(object : Files by disk {
