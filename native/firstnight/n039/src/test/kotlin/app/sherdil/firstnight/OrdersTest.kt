@@ -327,7 +327,7 @@ class OrdersTest {
     }
 
     @Test
-    fun `Orders · once the post is safe nobody is pulled back to it`() {
+    fun `Orders · once the post is safe nobody goes on to it`() {
         // Near enough that the man is not far for the director, and too far to be seen in the dark.
         val attempt = attack(at = Vec2(40.0, 165.0))
         val alone = { attempt.world.foes.removeAll { it.id != 104L }; Unit }
@@ -337,8 +337,9 @@ class OrdersTest {
         assertTrue(attempt.night.postHeld)
         val at = attempt.man(104).pos
         assertFalse(attempt.night.isAtHut(at))
-        attempt.wait(ticks(30), each = alone)
-        assertTrue(distance(at, attempt.man(104).pos) < 1.0, "He went from $at to ${attempt.man(104).pos}")
+        val hut = attempt.night.defend.hut.foot
+        attempt.wait(ticks(5), each = alone)
+        assertTrue(distance(hut, attempt.man(104).pos) > distance(hut, at) + 5.0, "He went from $at to ${attempt.man(104).pos}")
     }
 
     @Test
