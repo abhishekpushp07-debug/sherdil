@@ -40,8 +40,8 @@ internal const val SPREAD_STEP = 37
 private const val NEAR_METRES = 0.3
 
 /** walkTo sets off only once he faces his way to within 20 degrees. Until then a man in a fight moves at half his speed. */
-private const val SET_OFF_ANGLE = PI / 9
-private const val BACKING = 0.5
+internal const val SET_OFF_ANGLE = PI / 9
+internal const val BACKING = 0.5
 
 private val AT_REST = Vec2(0.0, 0.0)
 
