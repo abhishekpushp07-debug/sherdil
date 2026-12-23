@@ -558,6 +558,17 @@ class DecksTest {
         assertEquals(0.0, world.soldier.raised)
     }
 
+    /** Who looks for a place to put somebody or something asks this, and addFoe throws where there is none. */
+    @Test
+    fun `Deck · there is no floor inside masonry, and otherwise the one nearest to the feet`() {
+        val world = world()
+        val slope = Vec2(87.65, 96.0)
+        val room = Vec2(84.0, 96.0)
+        assertEquals(listOf(null, null), listOf(slope, Vec2(87.65, 98.0)).map { world.floorAt(it, 0.0) }, "Inside the slope and the landing")
+        assertEquals(stair.height(slope), world.floorAt(slope, stair.height(slope)))
+        assertEquals(listOf(0.0, 0.0, 3.0), listOf(world.floorAt(Vec2(88.65, 96.0), 0.0), world.floorAt(room, 0.0), world.floorAt(room, 3.0)))
+    }
+
     @Test
     fun `Deck · nobody is put inside masonry while the game runs`() {
         val world = world()

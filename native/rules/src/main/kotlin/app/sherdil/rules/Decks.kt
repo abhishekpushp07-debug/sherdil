@@ -134,12 +134,12 @@ fun World.onStair(at: Vec2, raised: Double) = deckAt(at, raised) is Deck.Stair
 
 /**
  * How high the feet of somebody at about this height are there, or null when there is nothing within one tread of them.
- * Below something solid it still gives the ground, because only stepTo keeps people out.
+ * Below the top of something solid there is no floor either, so nobody can arrive there and nothing can land there.
  */
 fun World.floorAt(at: Vec2, raised: Double): Double? {
     if (decks.isEmpty()) return raised
     deckAt(at, raised)?.let { return it.height(at) }
-    return if (raised <= highestStep + HAIR) 0.0 else null
+    return if (raised <= highestStep + HAIR && decks.none { it.solid && it.covers(at) }) 0.0 else null
 }
 
 /**
