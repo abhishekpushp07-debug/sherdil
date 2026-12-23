@@ -1,18 +1,23 @@
 package app.sherdil.ai.pressure
 
 import app.sherdil.ai.minds.Act
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Tell
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
 import app.sherdil.rules.distance
@@ -23,6 +28,7 @@ import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** What a man does about a soldier who stays behind his cover, in cases that once slipped through. */
@@ -142,6 +148,7 @@ class SiegeTest {
     @Test
     fun `Flank · he does not know that the soldier came back`() {
         val world = fight(Vec2(50.0, 30.0))
+        world.pen(world.foes[0].pos)
         world.up(60)
         world.duck(1)
         world.sleep(true)
@@ -163,5 +170,110 @@ class SiegeTest {
             duck(200).size
         }
         assertEquals(listOf(1, 0), listOf(29, 30).map(::throwsAfter))
+    }
+
+    private fun hitting(who: Long) = Rules.BASE.with(Stage.FIRE) { applyHit(it, Hit(who, 1.0, Cause.BULLET, place, by = 0)) }.withPressure()
+
+    private val ducked = Input(aad = true, holdFire = true)
+
+    /** What happens while he stays ducked. */
+    private fun World.stay(ticks: Int): List<Event> = (1..ticks).flatMap {
+        rules.step(this, ducked)
+        events.toList()
+    }
+
+    private fun World.windUp() {
+        up(60)
+        stay(190)
+        assertNotNull(Pressure.of(this).windUp)
+    }
+
+    /** A rifleman with one grenade and nobody else. What he carries depends on his id. */
+    private fun rifleman(): World = (0..40).firstNotNullOf { extra ->
+        fight().also { world ->
+            repeat(extra) { world.newGun(Weapon.PISTOL) }
+            world.man(50.0, 25.0).heading = PI
+        }.takeIf { grenadesLeft(it, it.foes[0]) == 1 }
+    }
+
+    @Test
+    fun `Flank · his only grenade is gone, thrown or dropped`() {
+        for (dropped in listOf(false, true)) {
+            val world = rifleman()
+            world.windUp()
+            if (dropped) hitting(world.foes[0].id).step(world, ducked)
+            world.stay(60)
+            assertEquals(0, grenadesLeft(world, world.foes[0]))
+            assertNull(Pressure.of(world).windUp)
+            assertEquals(emptyList(), world.duck(400), "He has nothing left to throw")
+        }
+    }
+
+    @Test
+    fun `Flank · every other way out ends the wind up at once and keeps the grenade`() {
+        val ways = mapOf<String, World.() -> Unit>(
+            "gives up" to { foes[0].surrendered = true },
+            "runs away" to { mindOf(this, foes[0]).out = true },
+            "far" to { Senses.of(this)[foes[0]].far = true },
+            "gone" to { foes.clear() },
+        )
+        for ((name, way) in ways) {
+            val world = fight(Vec2(50.0, 25.0))
+            world.windUp()
+            val foe = world.foes[0]
+            world.way()
+            val events = world.stay(2)
+            assertNull(Pressure.of(world).windUp, name)
+            assertTrue(events.none { it is Danger }, name)
+            hitting(foe.id).step(world, ducked)
+            assertTrue(world.events.none { it is Danger }, "$name: a later hit drops nothing")
+            assertEquals(3, grenadesLeft(world, foe), name)
+        }
+    }
+
+    @Test
+    fun `Flank · another man's act does not let go of this man's grenade`() {
+        val world = fight(Vec2(50.0, 30.0), Vec2(60.0, 25.0))
+        world.windUp()
+        assertTrue(startTell(world, world.foes[1], Act.THROW, 0.1))
+        assertTrue(world.stay(10).none { it is Danger })
+        assertTrue(world.stay(30).any { it is Danger })
+    }
+
+    @Test
+    fun `Flank · a dropped grenade is his, lies still at his feet and burns from the hit`() {
+        val world = fight(Vec2(50.0, 25.0))
+        world.windUp()
+        val man = world.foes[0]
+        val now = world.tick
+        val feet = man.pos
+        hitting(man.id).step(world, ducked)
+        assertEquals(listOf(Grenade(man.id, feet, feet, now)), Pressure.of(world).grenades)
+        assertEquals(listOf(Danger(man.id, feet, 6.0, now)), world.events.filterIsInstance<Danger>())
+        assertEquals(1, world.stay(150).count { it is Exploded })
+    }
+
+    @Test
+    fun `Flank · a man who only suspects something does not throw`() {
+        val world = fight(Vec2(50.0, 25.0))
+        world.up(8)
+        val sense = Senses.of(world)[world.foes[0]]
+        assertNotNull(sense.lastSeen)
+        world.duck(170)
+        sense.aware = 45.0
+        sense.heard = Heard(Vec2(50.0, 40.0), world.tick, 14.0, 0.0)
+        assertEquals(emptyList(), world.duck(30))
+        assertTrue(Minds.of(world)[world.foes[0]].state is State.Suspicious)
+    }
+
+    @Test
+    fun `Flank · with his arm back he stands still, even when the soldier has left his place`() {
+        val world = fight(Vec2(50.0, 25.0))
+        world.windUp()
+        val start = world.foes[0].pos
+        world.soldier.pos = Vec2(56.0, 50.0)
+        val ticks = (1..60).takeWhile { world.stay(1).none { event -> event is Danger } }.size
+        assertTrue(ticks in 10..40)
+        assertEquals(start, world.foes[0].pos)
     }
 }
