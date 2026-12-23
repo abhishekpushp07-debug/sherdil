@@ -75,3 +75,17 @@ fun arrive(world: World, squad: DueSquad, spots: List<Vec2>) {
     if (waiting.call != null) for (man in came.members) brief(world, checkNotNull(world.foe(man.id)), man, came, waiting.call)
     world.events += Arrived(squad.id, spots.first(), waiting.call)
 }
+
+/**
+ * Makes one squad of men who came in by themselves, and answers with its id. They must be in the world and in no squad yet,
+ * so it is for the tick in which they enter, before the AI stage gives each man left over a squad of his own.
+ */
+fun formSquad(world: World, men: List<Long>): Long {
+    // Without a plan nobody has a squad before the first tick, and these men must not get one each here.
+    val squads = world.parts[Squads.NAME] as Squads? ?: Squads(SquadPlan())
+    require(men.isNotEmpty() && men.distinct() == men) { "A squad needs men, each of them once: $men" }
+    val foes = men.sorted().map { id -> requireNotNull(world.foe(id)) { "Man $id is not in the world" } }
+    for (foe in foes) require(squads[foe] == null) { "Man ${foe.id} is in squad ${squads[foe]?.id} already" }
+    world.parts[Squads.NAME] = squads
+    return squads.freeId().also { id -> squads.add(Squad(id, foes.map { Member(it.id, it.kind.squad) })) }
+}
