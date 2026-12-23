@@ -271,7 +271,7 @@ private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
     trigger(gun, held = true) {
         gun.rounds--
         left--
-        if (blind) blindRound(world, foe, gun, threat) else shootAt(world, foe, gun.weapon, world.soldier, chance, gun.serial)
+        if (blind) blindRound(world, foe, gun, threat) else shootAt(world, foe, gun.weapon, world.soldier, chance, gun)
         left > 0 && gun.rounds > 0 && world.soldier.hp > 0.0
     }
     return plan.copy(fired = gun.weapon.burstRounds - left)

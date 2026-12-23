@@ -63,6 +63,15 @@ class DutiesTest {
     }
 
     @Test
+    fun `Duties · an order in a running world names the exact spot`() {
+        val world = yard.world(1)
+        val near = Place("near", gate.pos + Vec2(0.5, 0.0))
+        // A mission moves a group man by man, so one man's old post can lie close to the next man's new one.
+        world.assign(Roster(listOf(gate, near), mapOf(3L to Duty.Post("gate", 0.0), 4L to Duty.Post("near", 0.0), 5L to Duty.Sleep("gate"))))
+        assertEquals(listOf(listOf(gate.pos), listOf(near.pos), listOf(gate.pos)), world.foes.map { mindOf(world, it).route })
+    }
+
+    @Test
     fun `Duties · a fire with no free ground beside it is reported`() {
         val spot = Place("spot", Vec2(1.0, 1.0))
         val yard = yard.copy(cover = listOf(ScenarioCover(CoverKind.LOG_PILE, Shape.Box(0.5, 0.5, 3.0, 3.0))))
