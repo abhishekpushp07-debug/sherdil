@@ -3,6 +3,7 @@ package app.sherdil.rules.tools
 import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.DT
 import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Scenario
@@ -12,6 +13,7 @@ import app.sherdil.rules.Slot
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.World
 import app.sherdil.rules.fireOn
 import app.sherdil.rules.hitChance
 import app.sherdil.rules.ready
@@ -29,7 +31,11 @@ import kotlin.math.min
 import kotlin.system.exitProcess
 
 /** What many duels came to. The seconds are the mean time to kill, from the moment the gun comes up. */
-data class Measured(val shots: Long, val hits: Long, val seconds: Double) {
+data class Measured(
+    val shots: Long, val hits: Long, val seconds: Double,
+    /** Duels that ran out of time, so the seconds would be too few. */
+    val capped: Int = 0,
+) {
     val hitRate get() = hits.toDouble() / shots
 }
 
@@ -39,15 +45,22 @@ private const val LONGEST = 60 * TICKS_PER_SECOND
 /** More than a duel can use, because this measures the gun and not the reload. */
 private const val ROUNDS = 10_000
 
-/** Enough that chance alone moves a row by about 2 percent, well inside the 10 that are allowed. */
-private const val TRIALS = 2_000
+/** Enough that chance alone moves a row by about 1 percent, well inside the 10 that are allowed. */
+private const val TRIALS = 4_000
 private const val EXPECTED_TRIALS = 20_000
 private const val ALLOWED = 0.1
 
 /**
- * Shoots one man with 100 health in the open with the real rules of settling, firing and damage. The trigger is held for
- * the soldier, because at some of these distances he would not choose to fire: beyond his sight, or with a chance too low.
+ * One tick of the real trigger. It is held for the soldier, because at some of these distances he would not choose to
+ * fire: beyond his sight, or with a chance too low.
  */
+private fun pull(world: World, gun: Gun, foe: Foe) {
+    val soldier = world.soldier
+    settle(world)
+    if (soldier.ready) fireOn(world, gun, soldier, foe, hitChance(world, soldier, foe, gun.weapon, gun.bloom)) else trigger(gun, held = false)
+}
+
+/** Shoots one man with 100 health in the open with the real rules of settling, firing and damage. */
 fun measure(weapon: Weapon, metres: Double, trials: Int, vest: ArmourLevel? = null): Measured {
     require(weapon.rpm > 0.0) { "The ${weapon.id} does not fire by itself" }
     require(metres > 0.0 && metres.isFinite() && trials > 0) { "Cannot measure $trials trials at $metres metres" }
@@ -58,6 +71,7 @@ fun measure(weapon: Weapon, metres: Double, trials: Int, vest: ArmourLevel? = nu
     var shots = 0L
     var hits = 0L
     var ticks = 0L
+    var capped = 0
     for (seed in 1L..trials) {
         val world = lane.world(seed)
         val soldier = world.soldier
@@ -71,14 +85,14 @@ fun measure(weapon: Weapon, metres: Double, trials: Int, vest: ArmourLevel? = nu
         var tick = 0
         while (foe.hp > 0.0 && tick < LONGEST) {
             tick++
-            settle(world)
-            if (soldier.ready) fireOn(world, gun, soldier, foe, hitChance(world, soldier, foe, weapon, gun.bloom)) else trigger(gun, held = false)
+            pull(world, gun, foe)
         }
         shots += world.events.count { it is Event.Shot }
         hits += world.events.count { it is Event.Hit }
         ticks += tick
+        if (foe.hp > 0.0) capped++
     }
-    return Measured(shots, hits, ticks * DT / trials)
+    return Measured(shots, hits, ticks * DT / trials, capped)
 }
 
 /** One gun as its author wrote it. */
@@ -105,6 +119,10 @@ class Tables(folder: File) {
             head = row.number("head") * if (scoped) 2 else 1,
         )
     }
+
+    /** Every gun, or the one named. */
+    fun choose(only: String?) = guns.filter { only == null || it.id == only }
+        .also { require(it.isNotEmpty()) { "No gun $only. Choose from ${guns.map { gun -> gun.id }}" } }
 
     /** By level. Level 0 wears nothing. */
     val vests: List<VestRow?> = listOf(null) + (1..3).map { level ->
@@ -170,13 +188,15 @@ fun expect(gun: GunRow, metres: Double, vest: VestRow? = null, trials: Int = EXP
 data class KillTimeRow(val weapon: String, val metres: Double, val vest: Int, val real: Measured, val expected: Measured) {
     val problems get() = listOfNotNull(
         problem("hit rate", real.hitRate, expected.hitRate),
-        problem("seconds", real.seconds, expected.seconds),
+        problem("seconds", real.seconds, expected.seconds, least = DT),
+        if (real.capped == 0) null else "$label: ${real.capped} duels never ended",
     )
 
+    private val label get() = "$weapon at ${tidy(metres)} m, vest $vest"
+
     /** Written so that a value that is not a number fails too. */
-    private fun problem(what: String, real: Double, expected: Double) =
-        if (abs(real - expected) <= ALLOWED * expected) null
-        else "$weapon at ${tidy(metres)} m, vest $vest: $what $real, expected $expected"
+    private fun problem(what: String, real: Double, expected: Double, least: Double = 0.0) =
+        if (abs(real - expected) <= max(ALLOWED * expected, least)) null else "$label: $what $real, expected $expected"
 
     override fun toString() = "%-8s %6.1f m  vest %d  hits %5.1f%% of %5.1f%%  kills in %6.3f s of %6.3f s  %s".format(
         java.util.Locale.ROOT, weapon, metres, vest, 100 * real.hitRate, 100 * expected.hitRate, real.seconds, expected.seconds,
@@ -184,11 +204,18 @@ data class KillTimeRow(val weapon: String, val metres: Double, val vest: Int, va
     )
 }
 
+/** What is wrong with these rows. Each gun must have one for each of its distances. */
+fun killTimeProblems(guns: List<GunRow>, rows: List<KillTimeRow>): List<String> = guns.flatMap { gun ->
+    gun.distances.flatMap { metres ->
+        val found = rows.filter { it.weapon == gun.id && it.metres == metres }
+        if (found.size == 1) found[0].problems else listOf("${gun.id} at ${tidy(metres)} m: ${found.size} rows, expected 1")
+    }
+}
+
 /** Three distances for each gun of the table, or for the one named. */
 fun killTimes(tables: Tables, vest: Int, only: String? = null, trials: Int = TRIALS): List<KillTimeRow> {
     require(vest in tables.vests.indices) { "A vest has level 0 to 3, not $vest" }
-    val guns = tables.guns.filter { only == null || it.id == only }
-    require(guns.isNotEmpty()) { "No gun $only. Choose from ${tables.guns.map { it.id }}" }
+    val guns = tables.choose(only)
     // Every duel has its own seed, so the rows can be measured side by side and still come out the same.
     return guns.flatMap { gun -> gun.distances.map { gun to it } }.parallelStream().map { (gun, metres) ->
         val weapon = Weapon.entries.single { it.id == gun.id }
@@ -207,9 +234,10 @@ fun main(args: Array<String>) {
             requireNotNull(words.getOrNull(at)?.toIntOrNull()) { "--vest needs a level from 0 to 3" }.also { words.removeAt(at) }
         }
         require(words.size <= 1) { "Use: killTime [gun] [--vest 0..3] [--check]" }
-        val rows = killTimes(Tables(File(System.getProperty("repo"), "design2")), vest, words.firstOrNull())
+        val tables = Tables(File(System.getProperty("repo"), "design2"))
+        val rows = killTimes(tables, vest, words.firstOrNull())
         rows.forEach(::println)
-        val problems = rows.flatMap { it.problems }
+        val problems = killTimeProblems(tables.choose(words.firstOrNull()), rows)
         problems.forEach(System.err::println)
         if (check && problems.isNotEmpty()) exitProcess(1)
     } catch (problem: IllegalArgumentException) {

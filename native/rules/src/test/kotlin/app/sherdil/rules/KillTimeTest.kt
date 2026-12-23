@@ -1,8 +1,11 @@
 package app.sherdil.rules
 
+import app.sherdil.rules.tools.KillTimeRow
+import app.sherdil.rules.tools.Measured
 import app.sherdil.rules.tools.Tables
 import app.sherdil.rules.tools.VestRow
 import app.sherdil.rules.tools.expect
+import app.sherdil.rules.tools.killTimeProblems
 import app.sherdil.rules.tools.killTimes
 import app.sherdil.rules.tools.measure
 import java.io.File
@@ -24,7 +27,7 @@ class KillTimeTest {
 
         val rows = killTimes(tables, vest = 0)
         assertEquals(9 to 27, rows.map { it.weapon }.toSet().size to rows.size)
-        assertEquals(emptyList(), rows.flatMap { it.problems })
+        assertEquals(emptyList(), killTimeProblems(tables.guns, rows))
     }
 
     @Test
@@ -38,8 +41,30 @@ class KillTimeTest {
         val rows = killTimes(tables, vest = 2)
         assertEquals(27, rows.size)
         assertTrue(rows.all { " vest 2 " in it.toString() })
-        assertEquals(emptyList(), rows.flatMap { it.problems })
+        assertEquals(emptyList(), killTimeProblems(tables.guns, rows))
         // The check must notice a man who was dressed for only one of the two.
         assertTrue(rows.map { it.copy(expected = expect(gun(it.weapon), it.metres)) }.any { it.problems.isNotEmpty() })
+    }
+
+    @Test
+    fun `Range2 · the check names what is missing, unreal, unfinished or too far off`() {
+        val dmr = gun("dmr")
+        val said = Measured(shots = 100, hits = 50, seconds = 2.0)
+        fun problems(real: Measured) =
+            killTimeProblems(listOf(dmr), dmr.distances.map { KillTimeRow("dmr", it, vest = 0, if (it == 90.0) real else said, said) })
+
+        assertEquals(emptyList(), problems(said.copy(hits = 54, seconds = 2.19)), "Less than ten percent is allowed")
+        assertEquals(listOf("dmr at 90 m, vest 0: hit rate 0.56, expected 0.5"), problems(said.copy(hits = 56)))
+        assertEquals(listOf("dmr at 90 m, vest 0: seconds 1.79, expected 2.0"), problems(said.copy(seconds = 1.79)))
+        assertEquals(listOf("dmr at 90 m, vest 0: seconds NaN, expected 2.0"), problems(said.copy(seconds = Double.NaN)))
+        assertEquals(listOf("dmr at 90 m, vest 0: hit rate NaN, expected 0.5"), problems(said.copy(shots = 0, hits = 0)))
+        assertEquals(listOf("dmr at 90 m, vest 0: 3 duels never ended"), problems(said.copy(capped = 3)))
+        assertEquals(3, killTimeProblems(listOf(dmr), emptyList()).size)
+        assertEquals("dmr at 45 m: 0 rows, expected 1", killTimeProblems(listOf(dmr), emptyList()).first())
+
+        // A kill in a tenth of a second is judged by the tick, because ten percent of it is less than one.
+        val quick = said.copy(seconds = 0.1)
+        fun off(by: Double) = KillTimeRow("dmr", 90.0, vest = 0, quick.copy(seconds = 0.1 + by), quick).problems.size
+        assertEquals(0 to 1, off(0.033) to off(0.034))
     }
 }
