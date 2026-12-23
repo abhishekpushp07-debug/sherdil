@@ -28,6 +28,7 @@ import kotlin.math.sign
 /** An occupant owns its pose history. Never carry it across a checkpoint restore. */
 internal class PatrolPose(private val id: Long, private val player: Boolean) {
     private val walker = Walker(id)
+    private val lowStance = if (player) LowStancePose() else null
     private val recent = if (player) Recent(id) else null
     private val solved = Solved()
     private val skin = FloatArray(PALETTE_FLOATS)
@@ -60,6 +61,7 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         packed = false
         walker.observe(onSnow(world))
         recent?.observe(world)
+        lowStance?.observe(world)
     }
 
     /** The flash and the renderer share one solve, even when a frame covers several ticks. */
@@ -81,7 +83,9 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         check(id == body.id)
         val place = if (body.raised == 0.0) moment.placement else
             moment.placement.copy(feet = moment.placement.feet + Vec3.UP * body.raised)
-        val pose = signalClimbPose(moment.pose, place, body)
+        val posture = checkNotNull(lowStance)
+        val base = signalClimbPose(moment.pose, place, body)
+        val pose = posture.apply(base, body, place.heading)
         val weapon = body.gun?.weapon ?: return pack(pose, place, null)
         val history = recent!!
         val sinceShot = history.sinceShot
@@ -99,9 +103,14 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
             else -> 1.0
         }
         val stance = if (body.stance == Stance.STAND) 0.0 else 1.0
-        val hold = hold(weapon, pose, stance, pitch = aim?.pitch ?: 0.0,
-            bearing = Math.IEEEremainder(heading - Math.toDegrees(place.heading) - moment.pose.hips, 360.0),
-            raised = raised, dip = history.dip())
+        val pitch = aim?.pitch ?: .0
+        val direction = heading - Math.toDegrees(place.heading)
+        val dip = history.dip()
+        val low = if (body.hp <= 0 || upper == UpperPose.ROLLING || upper == UpperPose.CLIMBING) .0 else posture.prone
+        val upright = if (low >= 1.0) null else hold(weapon, pose, stance, pitch = pitch,
+            bearing = Math.IEEEremainder(direction - moment.pose.hips, 360.0), raised = raised, dip = dip)
+        val hold = if (low == .0) checkNotNull(upright)
+            else bracedHold(pose, weapon, low, direction, pitch, raised, dip, upright, posture.crawl, posture.slope)
         val hands = history.hands(hold.pouch)
         val man = if (hands == null) hold else hold.with(weapon, hands)
         val gun = if (upper == UpperPose.SHOOTING && (sinceShot ?: Long.MAX_VALUE) >= FLASH_TICKS &&
