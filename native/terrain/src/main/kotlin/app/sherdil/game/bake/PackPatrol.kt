@@ -1,6 +1,7 @@
 package app.sherdil.game.bake
 
 import app.sherdil.actors.hold.tools.blockGun
+import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.JOINTS
 import app.sherdil.actors.rig.Surface
@@ -17,6 +18,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 private const val STRIDE = 28
+private val SENTRY_DYE = intArrayOf(50, 42, 40)
 
 /** Host only. Sculpt once, then fit the patrol and optional opposing uniform to the same rig. */
 fun main(args: Array<String>) {
@@ -53,7 +55,7 @@ internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean
                     val p = mesh.places.vector(i, rigid, 1f)
                     val n = mesh.normals.vector(i, rigid, 0f)
                     vertices.putFloat(p.x.toFloat()).putFloat(p.y.toFloat()).putFloat(p.z.toFloat())
-                    vertices.shade(mesh, i, surface, n, weapon == Weapon.AK)
+                    vertices.shade(mesh, i, surface, n, rigid == null && weapon == Weapon.AK)
                     if (rigid == null) {
                         // The jacket shader must not print its braces on top of worn gear.
                         vertices.put((if (kit) 192 else 255).toByte())
@@ -122,10 +124,14 @@ private fun ByteBuffer.shade(mesh: Mesh, i: Int, surface: Surface, n: Vec3, foe:
     val uniform = surface == Surface.CAMOUFLAGE
     val green = if (uniform && !foe) 1.22 else 1.0
     val earth = if (uniform && foe) 1.75 else 1.0
+    // The jacket and trousers disappear against the dusk yard. Keep the lighter
+    // helmet cover, rigidly skinned to HEAD, above a darker earth print.
+    val darkCloth = uniform && foe && mesh.joints[4 * i] != Bone.HEAD.ordinal
     fun channel(k: Int, scale: Double) {
         val c = (mesh.colours[3 * i + k] * scale).coerceIn(0.0, 1.0)
         val srgb = if (c <= .0031308) 12.92 * c else 1.055 * c.pow(1.0 / 2.4) - .055
-        put((srgb * 255).roundToInt().toByte())
+        val code = (srgb * 255).roundToInt()
+        put((if (darkCloth) (code * SENTRY_DYE[k] + 50) / 100 else code).toByte())
     }
     channel(0, print.x * earth * (.93 * sky + 1.12 * sun))
     channel(1, print.y * green * (sky + .97 * sun))

@@ -1,6 +1,7 @@
 package app.sherdil.game.bake
 
 import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.JOINTS
 import app.sherdil.actors.rig.Surface
 import app.sherdil.actors.rig.Vec3
@@ -71,6 +72,26 @@ class PackPatrolTest {
             }
             assertEquals(0, data.remaining())
         }
+    }
+
+    @Test fun onlySentryClothIsDarkerThanItsMatchingHelmetPrint() {
+        // Same print coordinates, light and fabric. Only the controlling bone differs.
+        val swatch = MeshBuilder().apply {
+            val white = Vec3(1.0, 1.0, 1.0)
+            fun corner(at: Vec3, bone: Bone) = vertex(at, Vec3.UP, .02, .09, white, listOf(bone.ordinal to 1.0))
+            val chest = corner(Vec3.ZERO, Bone.CHEST)
+            val helmet = corner(Vec3.RIGHT, Bone.HEAD)
+            val hip = corner(Vec3.FORWARD, Bone.PELVIS)
+            triangle(Surface.CAMOUFLAGE, chest, helmet, hip)
+        }.build()
+        fun tints(weapon: Weapon): List<Int> {
+            val bytes = packPatrol(listOf(swatch), weapon, includeWeapon = false)
+            return List(3) { i -> (0..2).sumOf { k -> bytes[16 + i * 28 + 12 + k].toInt() and 255 } }
+        }
+        val (chest, helmet, hip) = tints(Weapon.AK)
+        assertEquals(chest, hip)
+        assertTrue("Distinct, visible sentry cloth", chest in helmet / 3..helmet * 3 / 5 && chest > 0)
+        assertEquals(1, tints(Weapon.INSAS).distinct().size)
     }
 
     @Test fun theTwoUniformsRemainDistinctAfterBaking() {
