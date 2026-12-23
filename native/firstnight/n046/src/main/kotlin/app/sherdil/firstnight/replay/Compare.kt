@@ -23,7 +23,7 @@ fun Mission.stepEnds(logs: RunLogs, log: RunLog, rules: Rules = FirstNight.rules
     watch(logs, log, rules) { world -> world.stepEnd()?.let { add(it) } }
 }
 
-/** Where one person stands in two runs, the soldier before all others. Null is somebody who is not there. */
+/** Where the soldier or a foe stands in two runs, the soldier before all others. Null is somebody who is not there. */
 data class Moved(val tick: Long, val who: Long, val here: Vec2?, val there: Vec2?)
 
 /** The first tick after which two runs are not the same, and the first place that differs then or later. */
@@ -53,8 +53,8 @@ fun Mission.divergence(logs: RunLogs, here: RunLog, there: RunLog, rules: Rules 
 
 private fun Mission.frames(logs: RunLogs, log: RunLog, rules: Rules): List<Frame> = buildList {
     watch(logs, log, rules) { world ->
-        val men = (listOf(world.soldier) + world.foes).associate { it.id to it.pos }
-        add(Frame(world.fingerprint(), men + world.civilians.associate { it.id to it.pos }))
+        // Civilians never move.
+        add(Frame(world.fingerprint(), (listOf(world.soldier) + world.foes).associate { it.id to it.pos }))
     }
 }
 

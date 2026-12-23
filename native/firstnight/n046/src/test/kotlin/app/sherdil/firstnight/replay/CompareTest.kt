@@ -75,7 +75,12 @@ class CompareTest {
     @Test
     fun `Compare · a log that stops early parts where it stops, and another seed at the start`() {
         val short = won.log.first(100)
-        assertEquals(101, night.divergence(logs, won.log, short)?.tick)
+        val found = assertNotNull(night.divergence(logs, won.log, short))
+        assertEquals(101, found.tick)
+        // The run that has ended stays where it was, so the first to differ is somebody who walks on.
+        val stays = play(short).world
+        val moved = assertNotNull(found.moved)
+        assertEquals((stays.foes + stays.soldier).first { it.id == moved.who }.pos, moved.there)
         assertEquals(101, night.divergence(logs, short, won.log)?.tick)
         val other = won.log.again(seed = won.log.identity.seed + 1) { it.take(5) }
         assertEquals(0, night.divergence(logs, other, won.log.first(5))?.tick)
