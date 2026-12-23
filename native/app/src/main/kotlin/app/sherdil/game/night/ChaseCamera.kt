@@ -13,6 +13,8 @@ internal data class ScreenPoint(val x: Float, val y: Float, val depth: Double)
  * East is +x and south is +z. North is zero degrees, turning clockwise.
  */
 internal class ChaseCamera {
+    var revision = 0L
+        private set
     var yawDegrees = 328.0
         private set
     private var pitchDegrees = -180.0 / 19.0
@@ -48,12 +50,15 @@ internal class ChaseCamera {
 
     fun turn(rightDegrees: Double, upDegrees: Double) {
         if (!rightDegrees.isFinite() || !upDegrees.isFinite()) return
+        if (rightDegrees == 0.0 && upDegrees == 0.0) return
+        revision++
         yawDegrees = (yawDegrees + rightDegrees).mod(360.0)
         pitchDegrees = (pitchDegrees + upDegrees).coerceIn(-44.0, 8.0)
     }
 
     fun face(x: Double, z: Double) {
         if (!x.isFinite() || !z.isFinite() || (x == foot.x && z == foot.y)) return
+        revision++
         yawDegrees = Math.toDegrees(atan2(x - foot.x, foot.y - z)).mod(360.0)
         pitchDegrees = -180.0 / 19.0
     }

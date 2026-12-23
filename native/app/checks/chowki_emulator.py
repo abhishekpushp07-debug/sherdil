@@ -9,7 +9,7 @@ import time
 APP = "app.sherdil.game"
 
 
-def smoke(serial, output, seconds):
+def smoke(serial, output, seconds, mission=False):
     if output.exists():
         raise FileExistsError(output)
     if not re.fullmatch(r"emulator-[0-9]+", serial):
@@ -50,13 +50,15 @@ def smoke(serial, output, seconds):
     if "Ready " in logs():
         raise RuntimeError("Use a fresh app process for this title test")
     foreground()
-    shell("input", "tap", str(width // 2), str(int(.86 * height)))
+    shell("input", "tap", str(width // 2), str(int((.735 if mission else .86) * height)))
     start = time.monotonic()
     while time.monotonic() - start < seconds:
         events = logs()
         if any(text in events for text in ("Fatal signal", "Precondition", "FATAL EXCEPTION", "Cannot ")):
             raise RuntimeError(events[-1500:])
         if "Ready " in events:
+            if mission and "PehliRaat" not in events:
+                raise RuntimeError("Mission selection opened the wrong scene")
             foreground()
             frame = screenshot()
             if frame == title or shell("pidof", "-s", APP) != pid:
@@ -75,5 +77,6 @@ if __name__ == "__main__":
     parser.add_argument("serial")
     parser.add_argument("output", type=Path)
     parser.add_argument("--timeout", type=int, default=150)
+    parser.add_argument("--mission", action="store_true")
     args = parser.parse_args()
-    smoke(args.serial, args.output, args.timeout)
+    smoke(args.serial, args.output, args.timeout, args.mission)

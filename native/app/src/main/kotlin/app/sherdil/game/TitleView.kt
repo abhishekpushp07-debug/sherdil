@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.view.View
+import android.view.MotionEvent
 import kotlin.math.ceil
 
 internal class TitleView(context: Context) : View(context) {
@@ -32,26 +33,51 @@ internal class TitleView(context: Context) : View(context) {
         color = 0xff132328.toInt()
         letterSpacing = 0.1f
     }
-    private var action = "EXPLORE CHOWKI 7"
+    private val primary = RectF()
+    var mission = true
+        private set
+    private var action = "PEHLI RAAT"
+    private var downOn = -1
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!isEnabled) return true
+        val at = when {
+            primary.contains(event.x, event.y) -> 0
+            button.contains(event.x, event.y) -> 1
+            else -> -1
+        }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> downOn = at
+            MotionEvent.ACTION_CANCEL -> downOn = -1
+            MotionEvent.ACTION_UP -> {
+                if (at >= 0 && downOn == at) {
+                    mission = at == 0
+                    performClick()
+                }
+                downOn = -1
+            }
+        }
+        return true
+    }
 
     fun loading() {
         isEnabled = false
-        update("LOADING VALLEY…")
+        update(if (mission) "LOADING PEHLI RAAT…" else "LOADING VALLEY…")
     }
 
     fun retry() {
         isEnabled = true
-        update("RETRY VALLEY")
+        update("RETRY PEHLI RAAT")
     }
 
     private fun update(value: String) {
         action = value
-        contentDescription = "$name. $action"
+        contentDescription = "$name. $action. Explore Chowki 7."
         invalidate()
     }
 
     init {
-        contentDescription = "$name. $action"
+        contentDescription = "$name. $action. Explore Chowki 7."
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -74,11 +100,13 @@ internal class TitleView(context: Context) : View(context) {
         lettering.textSize *= targetWidth / lettering.measureText(title)
         val bounds = Rect()
         lettering.getTextBounds(title, 0, title.length, bounds)
-        baseline = h * 0.69f - bounds.exactCenterY()
+        baseline = h * 0.57f - bounds.exactCenterY()
         val u = minOf(w, h) / 720f
         caption.textSize = 18 * u
         val y = h * 0.86f
-        button.set(w / 2f - 148*u, y - 31*u, w / 2f + 148*u, y + 31*u)
+        button.set(w / 2f - 166*u, y - 35*u, w / 2f + 166*u, y + 35*u)
+        primary.set(button)
+        primary.offset(0f, -h * .125f)
         buttonBaseline = y - (caption.ascent() + caption.descent()) / 2
     }
 
@@ -86,7 +114,12 @@ internal class TitleView(context: Context) : View(context) {
         valley.draw(canvas)
         canvas.drawPaint(shade)
         canvas.drawText(title, width * 0.5f, baseline, lettering)
-        canvas.drawRoundRect(button, 5f, 5f, gold)
-        canvas.drawText(action, width * 0.5f, buttonBaseline, caption)
+        canvas.drawRoundRect(primary, 5f, 5f, gold)
+        caption.color = 0xff132328.toInt()
+        canvas.drawText(action, width * 0.5f, buttonBaseline - height * .125f, caption)
+        if (isEnabled) {
+            caption.color = 0xffffefda.toInt()
+            canvas.drawText("EXPLORE CHOWKI 7", width * 0.5f, buttonBaseline, caption)
+        }
     }
 }

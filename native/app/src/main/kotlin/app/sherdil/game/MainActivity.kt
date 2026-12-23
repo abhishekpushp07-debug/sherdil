@@ -37,11 +37,12 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Chowki 7 needs OpenGL ES 3.0.", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
+            val mission = title.mission
             title.loading()
             val request = ++launchId
             val assets = applicationContext.assets
             Thread({
-                val data = runCatching { ValleyData.load(assets) }
+                val data = runCatching { ValleyData.load(assets, mission) }
                 runOnUiThread {
                     if (isDestroyed || isFinishing || request != launchId) return@runOnUiThread
                     val valley = data.getOrElse { error ->
@@ -56,6 +57,7 @@ class MainActivity : Activity() {
                     }
                     expedition = view
                     setContentView(view)
+                    view.keepTitleUntilReady(title)
                     if (foreground) view.resume()
                 }
             }, "ChowkiAssets").start()

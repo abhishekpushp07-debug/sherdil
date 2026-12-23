@@ -1,7 +1,18 @@
 package app.sherdil.game.expedition
 
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
 import android.view.Surface
+import app.sherdil.actors.rig.JOINTS
+import app.sherdil.game.night.ChaseCamera
+import app.sherdil.game.night.NightSession
+import app.sherdil.game.night.PatrolPose
+import app.sherdil.rules.World
+import app.sherdil.rules.Weapon
 import com.google.android.filament.*
 import com.google.android.filament.VertexBuffer.AttributeType
 import com.google.android.filament.VertexBuffer.VertexAttribute
@@ -17,13 +28,17 @@ internal inline fun <T> tryGraphics(open: () -> T): Result<T> = try {
 }
 
 /** Owns GPU objects only for the lifetime of the expedition. Called from the UI thread. */
-internal class ValleyRenderer(data: ValleyData) {
+internal class ValleyRenderer(data: ValleyData, session: NightSession? = null) {
     private val releases = ArrayDeque<() -> Unit>()
     private val engine = own(Engine.create(Engine.Backend.OPENGL), Engine::destroy)
     private val renderer: Renderer
     private val view: View
     private val camera: Camera
     private val floor = data.floor
+    private val landscape: MaterialInstance
+    private class Piece(val id: Long, val instance: Int, var shown: Boolean = true)
+    private val pieces = mutableListOf<Piece>()
+    private var patrol: Patrol? = null
     private var output: SwapChain? = null
 
     init {
@@ -40,8 +55,15 @@ internal class ValleyRenderer(data: ValleyData) {
             own(material, engine::destroyMaterial)
             val textures = data.maps.map(::upload)
             val instance = own(material.createInstance(), engine::destroyMaterialInstance)
+            landscape = instance
+            instance.setParameter("evening", if (data.mission != null) 1f else 0f)
+            instance.setParameter("boots", -500f, -500f)
             bindTextures(data.maps, textures, instance)
             data.meshes.forEach { addMesh(it, scene, instance) }
+            if (data.mission != null) {
+                patrol = Patrol(data.mission, scene)
+                attach(checkNotNull(session))
+            }
         } catch (error: Throwable) {
             destroy()
             throw error
@@ -82,8 +104,11 @@ internal class ValleyRenderer(data: ValleyData) {
             }
             val sampler = TextureSampler(TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
                 TextureSampler.MagFilter.LINEAR, wrap)
-            if (map.name == "gravel" || map.name == "meadow") sampler.anisotropy = 4f
+            if (map.name == "gravel" || map.name == "meadow" || map.name == "snowpack") sampler.anisotropy = 4f
             instance.setParameter(map.name, textures[index], sampler)
+            if (map.name == "meadow" && maps.none { it.name == "snowpack" }) {
+                instance.setParameter("snowpack", textures[index], sampler)
+            }
         }
     }
 
@@ -109,6 +134,149 @@ internal class ValleyRenderer(data: ValleyData) {
             .build(engine, id)
         scene.addEntity(id)
         releases.addFirst { scene.removeEntity(id) }
+        if (data.coverId != 0L) pieces.add(Piece(data.coverId, engine.renderableManager.getInstance(id)))
+    }
+
+    private inner class Uniform(mesh: PatrolMesh) {
+        val vertices = own(VertexBuffer.Builder().vertexCount(mesh.count).bufferCount(1)
+            .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3, 0, 28)
+            .attribute(VertexAttribute.COLOR, 0, AttributeType.UBYTE4, 12, 28)
+            .attribute(VertexAttribute.CUSTOM0, 0, AttributeType.UBYTE4, 16, 28)
+            .attribute(VertexAttribute.CUSTOM1, 0, AttributeType.USHORT4, 20, 28)
+            .normalized(VertexAttribute.COLOR).normalized(VertexAttribute.CUSTOM0)
+            .normalized(VertexAttribute.CUSTOM1).build(engine),
+            engine::destroyVertexBuffer)
+        val indices = own(IndexBuffer.Builder().indexCount(mesh.indexCount)
+            .bufferType(IndexBuffer.Builder.IndexType.USHORT).build(engine), engine::destroyIndexBuffer)
+        init {
+            vertices.setBufferAt(engine, 0, mesh.vertices)
+            indices.setBuffer(engine, mesh.indices)
+        }
+    }
+
+    private inner class Patrol(data: PatrolAssets, val scene: Scene) {
+        private val material = own(Material.Builder().payload(data.material, data.material.remaining()).build(engine),
+            engine::destroyMaterial)
+        private val handler = Handler(Looper.getMainLooper())
+        private val reusable = ArrayDeque<FloatBuffer>()
+        private val palettes = ArrayList<Texture>()
+        private val nearest = TextureSampler(TextureSampler.MinFilter.NEAREST,
+            TextureSampler.MagFilter.NEAREST, TextureSampler.WrapMode.CLAMP_TO_EDGE)
+        private val ours = Uniform(data.soldier)
+        private val theirs = Uniform(data.sentry)
+        private val weapons = data.weapons.mapValues { Uniform(it.value) }
+        private val equipped = ArrayList<Weapon>()
+        private val bodies = mutableMapOf<Long, PatrolPose>()
+        private val draws = ArrayList<Int>()
+        private var active = 0
+        private var lastTick = -1L
+        private var current: World? = null
+
+        private fun add(uniform: Uniform, weapon: Weapon): Int {
+            val gun = weapons.getValue(weapon)
+            val joints = own(Texture.Builder().width(4).height(JOINTS + 1).levels(1)
+                .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.RGBA32F)
+                .build(engine), engine::destroyTexture)
+            palettes.add(joints)
+            val cloth = own(material.createInstance(), engine::destroyMaterialInstance)
+            cloth.setParameter("joints", joints, nearest)
+            val id = entity()
+            RenderableManager.Builder(2)
+                .boundingBox(Box(80f, 4f, 110f, 84f, 12f, 114f)).culling(false)
+                .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, uniform.vertices, uniform.indices)
+                .geometry(1, RenderableManager.PrimitiveType.TRIANGLES, gun.vertices, gun.indices)
+                .material(0, cloth).material(1, cloth).castShadows(false).receiveShadows(false).build(engine, id)
+            scene.addEntity(id)
+            releases.addFirst { scene.removeEntity(id) }
+            return engine.renderableManager.getInstance(id)
+        }
+
+        // Filament holds the JNI buffer until its upload callback. A later frame can
+        // replace the pose before the render thread has consumed the preceding one.
+        private fun upload(slot: Int, matrices: FloatBuffer) {
+            val buffer = reusable.removeFirstOrNull() ?: ByteBuffer.allocateDirect(64 * (JOINTS + 1))
+                .order(ByteOrder.nativeOrder()).asFloatBuffer()
+            buffer.clear()
+            buffer.put(matrices)
+            buffer.flip()
+            palettes[slot].setImage(engine, 0, Texture.PixelBufferDescriptor(buffer, Texture.Format.RGBA,
+                Texture.Type.FLOAT, 1, 0, 0, 0, handler, Runnable { reusable.addLast(buffer) }))
+        }
+
+        fun observe(world: World) {
+            if (world !== current || world.tick < lastTick) {
+                bodies.clear()
+                lastTick = -1L
+                current = world
+            }
+            val hero = world.soldier.id
+            bodies.getOrPut(hero) { PatrolPose(hero, true) }.observe(world)
+            for (id in world.visible) {
+                val foe = world.foe(id) ?: continue
+                if (foe.hp > 0) bodies.getOrPut(id) { PatrolPose(id, false) }.observe(world)
+            }
+        }
+
+        fun update(world: World) {
+            if (world === current && world.tick == lastTick) return
+            if (world !== current || world.tick < lastTick) observe(world)
+            val manager = engine.renderableManager
+            var next = 0
+            fun submit(id: Long, weapon: Weapon?) {
+                // A missing gun collapses in the pose. Its slot is kept for the next pickup.
+                val held = weapon?.takeIf { it in weapons } ?: Weapon.INSAS
+                if (next == draws.size) {
+                    draws.add(add(if (next == 0) ours else theirs, held))
+                    equipped.add(held)
+                }
+                val draw = draws[next]
+                if (equipped[next] != held) {
+                    val gun = weapons.getValue(held)
+                    manager.setGeometryAt(draw, 1, RenderableManager.PrimitiveType.TRIANGLES, gun.vertices, gun.indices)
+                    equipped[next] = held
+                }
+                if (next >= active) manager.setLayerMask(draw, 255, 1)
+                upload(next, bodies.getValue(id).matrices(world))
+                next++
+            }
+            submit(world.soldier.id, world.soldier.gun?.weapon)
+            for (id in world.visible) {
+                val foe = world.foe(id) ?: continue
+                if (foe.hp > 0) submit(id, foe.kind.weapon)
+            }
+            for (i in next until active) manager.setLayerMask(draws[i], 255, 0)
+            active = next
+            lastTick = world.tick
+        }
+    }
+
+    private fun attach(session: NightSession) {
+        val actors = checkNotNull(patrol)
+        actors.observe(session.world)
+        session.afterTick = actors::observe
+    }
+
+    fun draw(session: NightSession, chase: ChaseCamera, frameTime: Long): Boolean {
+        val chain = output ?: return false
+        if (!renderer.beginFrame(chain, frameTime)) return false
+        val world = session.world
+        chase.follow(world)
+        camera.lookAt(chase.eyeX, chase.eyeY, chase.eyeZ, chase.eyeX + chase.forwardX,
+            chase.eyeY + chase.forwardY, chase.eyeZ + chase.forwardZ, 0.0, 1.0, 0.0)
+        val feet = world.soldier.pos
+        if (world.soldier.raised == 0.0) landscape.setParameter("boots", feet.x.toFloat(), feet.y.toFloat())
+        else landscape.setParameter("boots", -500f, -500f)
+        for (piece in pieces) {
+            val shown = if (piece.id >= 10_000L) world.items.any { it.id == piece.id - 10_000L }
+                else chase.showPiece(piece.id, world)
+            if (shown == piece.shown) continue
+            engine.renderableManager.setLayerMask(piece.instance, 255, if (shown) 1 else 0)
+            piece.shown = shown
+        }
+        patrol!!.update(world)
+        renderer.render(view)
+        renderer.endFrame()
+        return true
     }
 
     fun connect(surface: Surface) {
@@ -116,10 +284,11 @@ internal class ValleyRenderer(data: ValleyData) {
         output = engine.createSwapChain(surface)
     }
 
-    fun resize(width: Int, height: Int) {
+    fun resize(width: Int, height: Int, chase: ChaseCamera? = null) {
         view.viewport = Viewport(0, 0, width, height)
         val lens = framing(width, height)
-        camera.setProjection(lens.degrees, lens.aspect, 0.15, 1450.0, Camera.Fov.VERTICAL)
+        chase?.resize(width, height)
+        camera.setProjection(chase?.fov ?: lens.degrees, lens.aspect, 0.15, 1450.0, Camera.Fov.VERTICAL)
     }
 
     fun draw(walk: Walk, frameTime: Long): Boolean {

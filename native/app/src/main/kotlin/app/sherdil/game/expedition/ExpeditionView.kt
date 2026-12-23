@@ -7,6 +7,12 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
+import app.sherdil.game.TitleView
+import app.sherdil.game.night.ChaseCamera
+import app.sherdil.game.night.NightSession
+import app.sherdil.game.night.NightHud
+import app.sherdil.game.night.NightFrames
+import app.sherdil.rules.Status
 import app.sherdil.game.layout.layoutClass
 import app.sherdil.game.layout.needsTurn
 import com.google.android.filament.Filament
@@ -21,6 +27,11 @@ internal class ExpeditionView(
     FrameLayout(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
     private val surface = SurfaceView(context)
     private val walk = Walk()
+    private val session = if (data.mission != null) NightSession() else null
+    private val chase = if (session != null) ChaseCamera() else null
+    private val pictures = NightFrames()
+    private val hud = if (session != null) NightHud(context, session, chase!!, ::requestFrame) else null
+    private var loading: TitleView? = null
     private val overlay = SurveyOverlay(context, walk)
     private val frames = Choreographer.getInstance()
     private val renderer: ValleyRenderer
@@ -42,9 +53,15 @@ internal class ExpeditionView(
         Filament.init()
         surface.holder.addCallback(this)
         addView(surface)
+        if (hud != null) addView(hud)
         addView(overlay)
         isClickable = true
-        renderer = ValleyRenderer(data)
+        renderer = ValleyRenderer(data, session)
+    }
+
+    fun keepTitleUntilReady(title: TitleView) {
+        loading = title
+        addView(title)
     }
 
     private fun requestFrame() {
@@ -65,6 +82,7 @@ internal class ExpeditionView(
         moveId = -1
         turnId = -1
         walk.cancel()
+        hud?.cancelTouch()
         overlay.hideStick()
     }
 
@@ -97,8 +115,12 @@ internal class ExpeditionView(
         resetTouch()
         upright = needsTurn("play", layoutClass(width, height))
         overlay.turnCard(upright)
+        overlay.visibility = if (hud == null || upright) VISIBLE else GONE
+        hud?.visibility = if (upright) GONE else VISIBLE
+        loading?.visibility = if (upright) GONE else VISIBLE
         if (upright) return halt()
-        renderer.resize(width, height)
+        pictures.reset()
+        renderer.resize(width, height, chase)
         priming = 3
         requestFrame()
     }
@@ -112,15 +134,35 @@ internal class ExpeditionView(
     override fun doFrame(frameTimeNanos: Long) {
         queued = false
         if (!resumed || !ready || upright) return
-        if (last != 0L) walk.step((frameTimeNanos - last) / 1e9)
-        last = frameTimeNanos
-        val submitted = renderer.draw(walk, frameTimeNanos)
-        if (submitted && priming > 0 && --priming == 0) Log.i("SherdilValley", "Ready ${width}x$height")
-        if (!submitted || walk.moving || priming > 0) requestFrame() else last = 0L
+        val submitted = if (session == null) {
+            if (last != 0L) walk.step((frameTimeNanos - last) / 1e9)
+            last = frameTimeNanos
+            renderer.draw(walk, frameTimeNanos)
+        } else {
+            if (priming == 0) session.frame(frameTimeNanos)
+            val lens = checkNotNull(chase)
+            if (priming == 0 && !pictures.changed(session.run, session.world.tick, lens.revision)) {
+                if (session.world.status == Status.PLAYING) requestFrame()
+                return
+            }
+            renderer.draw(session, lens, frameTimeNanos).also {
+                if (it) {
+                    pictures.presented(session.run, session.world.tick, lens.revision)
+                    hud!!.refresh()
+                }
+            }
+        }
+        if (submitted && priming > 0 && --priming == 0) {
+            loading?.let { removeView(it) }
+            loading = null
+            val kind = if (session != null) "PehliRaat" else "Survey"
+            Log.i("SherdilValley", "Ready ${width}x$height $kind")
+        }
+        if (!submitted || session?.world?.status == Status.PLAYING || walk.moving || priming > 0) requestFrame() else last = 0L
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!ready || upright || !resumed) return false
+        if (!ready || upright || !resumed || session != null) return false
         val index = event.actionIndex
         val radius = min(width, height) * 0.13f
         when (event.actionMasked) {
