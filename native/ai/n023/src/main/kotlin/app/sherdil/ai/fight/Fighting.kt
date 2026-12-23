@@ -198,7 +198,7 @@ class Fighting internal constructor() : Part {
     /** One tick of changing his magazine. True once the gun is full. */
     internal fun reload(world: World, foe: Foe, gun: Gun): Boolean {
         val left = reloads[foe.id] ?: seconds(gun.weapon.run { if (feed == Feed.PER_ROUND) reload * magazine else reload }).also {
-            world.events += Event.Noise(foe.id, foe.pos, RELOAD_NOISE)
+            world.events += Event.Noise(foe.id, foe.pos, RELOAD_NOISE, foe.raised)
         }
         if (left > 1) {
             reloads[foe.id] = left - 1

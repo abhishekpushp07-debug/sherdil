@@ -2,12 +2,15 @@ package app.sherdil.checkpoint
 
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Part
+import app.sherdil.rules.scenarios.range
 import app.sherdil.save.PartCodec
 import app.sherdil.save.SaveReader
 import app.sherdil.save.SaveWriter
 import app.sherdil.save.assertPartIsSaved
+import app.sherdil.save.assertSameWorld
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 /** This build sees the save module only from outside, as the modules of the enemies do. */
@@ -43,5 +46,16 @@ class OutsideTest {
         }
         val message = assertFailsWith<AssertionError> { assertPartIsSaved(forgetful, squad()) }.message.orEmpty()
         assertContains(message, "Squad.alarm is not saved, so write and read it in the part's codec")
+    }
+
+    @Test
+    fun `Outside · a run saved for a test uses the owner's codec, and a stand-in only for the rest`() {
+        var asked = 0
+        val real = object : SquadCodec() {
+            override fun write(part: Squad, to: SaveWriter) = super.write(part, to).also { asked++ }
+        }
+        val live = world(rounds = 9).also { for (name in listOf("squad", "other")) it.parts[name] = squad() }
+        assertSameWorld(live, savedAndOpened(range(), live, listOf(real)))
+        assertEquals(1, asked)
     }
 }
