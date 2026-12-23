@@ -1,0 +1,122 @@
+package app.sherdil.ai.fight
+
+import app.sherdil.ai.minds.Act
+import app.sherdil.ai.minds.Tell
+import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
+import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.plus
+import kotlin.math.roundToInt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * Decision 87. What counts is where the soldier comes into sight, against the newest place the man knew in the tick before:
+ * one he saw, or one from which he heard a shot exactly.
+ */
+class ReactAgainTest {
+    private val place = Vec2(30.0, 10.0)
+    private val reaction = (FoeKind.BANDOOKCHI.react * TICKS_PER_SECOND).roundToInt()
+
+    /** The soldier behind a long low wall, and a man who fights him from sandbags or in the open. */
+    private fun duel(seed: Long, sandbags: Boolean = true) = Scenario(
+        "again", Size(60.0, 60.0), place,
+        cover = listOf(ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(15.0, 10.5, 30.0, 0.5), id = 50)) +
+            if (sandbags) listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(29.0, 33.0, 3.0, 0.8))) else emptyList(),
+        foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, Vec2(30.0, 37.0))),
+    ).world(seed).also { it.soldier.hp = 1e6 }
+
+    private fun World.play(stance: Stance, rules: Rules = Rules.BASE.withFighting()) {
+        soldier.stance = stance
+        rules.step(this, Input(holdFire = true))
+    }
+
+    private val World.sees get() = Senses.of(this)[foes[0]].seesNow
+    private val World.warns get() = events.any { it is Tell && it.act == Act.SHOT }
+
+    /** His shot, heard over the wall, while nobody sees him. */
+    private val shot = Rules.BASE.with(Stage.FIRE) {
+        it.events += Event.Noise(it.soldier.id, it.soldier.pos, 60.0, it.soldier.raised, height = 1.6)
+    }.withFighting()
+
+    /**
+     * The man fires at the soldier, who then ducks and comes up so many metres beside that place. For each run, the ticks from
+     * the sight to the next warning. Runs in which a warning was under way at that moment are left out.
+     */
+    private fun waits(metres: Double, fires: Boolean = false) = buildList {
+        for (seed in 1L..10L) for (hidden in listOf(20, 30, 40)) {
+            val world = duel(seed)
+            while (world.events.none { it is Event.Shot }) {
+                check(world.tick < 3000)
+                world.play(Stance.STAND)
+            }
+            repeat(hidden) { world.play(Stance.CROUCH) }
+            check(!world.sees)
+            world.soldier.pos = place + Vec2(metres, 0.0)
+            if (fires) world.play(Stance.CROUCH, shot)
+            check(!world.sees)
+            var ticks = 0
+            while (!world.sees && ticks++ < 300) world.play(Stance.STAND)
+            if (!world.sees || mindOf(world, world.foes[0]).telling && !world.warns) continue
+            ticks = 0
+            while (!world.warns && ticks < 300) {
+                world.play(Stance.STAND)
+                ticks++
+            }
+            add(ticks)
+        }
+    }
+
+    @Test
+    fun `Combat · who comes up at another place gives the man his reaction time before the warning`() {
+        val waits = waits(4.0)
+        assertTrue(waits.size >= 10, "$waits")
+        assertTrue(waits.all { it >= reaction }, "The reaction takes $reaction ticks: $waits")
+        assertTrue(waits.any { it < reaction + 15 }, "And not much longer: $waits")
+    }
+
+    @Test
+    fun `Combat · who comes up where he was, or where he was heard to fire, is warned of at once`() {
+        for (waits in listOf(waits(0.0), waits(2.0), waits(4.0, fires = true))) {
+            assertTrue(waits.size >= 10, "$waits")
+            assertTrue(waits.any { it < 10 }, "$waits")
+        }
+    }
+
+    @Test
+    fun `Combat · a soldier who walks in sight costs the man no reaction time`() {
+        for (seed in 1L..5L) {
+            val world = duel(seed, sandbags = false)
+            while (world.events.none { it is Event.Shot }) {
+                check(world.tick < 3000)
+                world.play(Stance.STAND)
+            }
+            var warnings = 0
+            repeat(300) {
+                val saw = world.sees
+                val ready = fighterOf(world, world.foes[0]).plan?.ready
+                // To and fro over 12 metres, faster than a run.
+                world.soldier.pos += Vec2(if (it / 60 % 2 == 0) 0.2 else -0.2, 0.0)
+                world.play(Stance.STAND)
+                if (saw && world.sees) assertEquals(ready, fighterOf(world, world.foes[0]).plan?.ready, "Seed $seed, tick ${world.tick}")
+                if (world.warns) warnings++
+            }
+            assertTrue(warnings >= 3, "$warnings warnings")
+        }
+    }
+}

@@ -5,10 +5,13 @@ import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.senses.Heard
+import app.sherdil.ai.senses.Hearing
 import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.Sense
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.senses.Sound
 import app.sherdil.ai.senses.raise
+import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -28,11 +31,13 @@ import app.sherdil.rules.distance
 import app.sherdil.rules.eyes
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
 import app.sherdil.rules.shootAt
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** At night a man sees half as far as by day, but he hears the soldier's rifle from 80 metres. */
@@ -59,6 +64,7 @@ class HeardTest {
 
     private val fires: World.() -> Unit = { shootAt(this, soldier, Weapon.INSAS, foes[0], chance = 0.0) }
     private fun World.sound(radius: Double) { events += Event.Noise(soldier.id, soldier.pos, radius, soldier.raised, height = soldier.eyes - soldier.raised) }
+    private val shot: World.() -> Unit = { sound(80.0) }
     private fun World.shout(at: Vec2) {
         Senses.of(this)[foes[0]].heard = Heard(at, tick, radius = 25.0, blur = 0.0)
         raise(this, foes[0], Notice.ALERT, at)
@@ -80,6 +86,99 @@ class HeardTest {
         var arrived = false
         world.wait(500) { arrived = arrived || !inFrontArc(place, 0.0, man.pos) && distance(man.pos, place) < 11 }
         assertTrue(arrived, "He is at ${man.pos}")
+    }
+
+    @Test
+    fun `Flank · stopped out of the dark, he goes round again once a shot comes from elsewhere`() {
+        for ((metres, goes) in listOf(1.9 to false, 2.1 to true)) {
+            val world = night(Vec2(50.0, 10.0))
+            val man = world.foes[0]
+            world.wait(20, 0 to fires)
+            world.wait(3, 0 to { events += Event.Hit(null, man.id, man.pos, 1.0, Cause.FALL, man.pos, null, null, false) })
+            assertEquals(false, Pressure.of(world).flanks[man.id]?.runs, "Something hit him")
+            world.soldier.pos = place + Vec2(metres, 0.0)
+            world.wait(5, 0 to fires)
+            assertTrue(world.neverSaw(man))
+            assertEquals(goes, Pressure.of(world).flanks[man.id]?.runs, "The shot came from $metres m beside the last one")
+        }
+    }
+
+    @Test
+    fun `Flank · a sound of forty metres is a shot`() {
+        val world = night(Vec2(50.0, 26.0))
+        world.wait(5, 0 to { sound(Hearing.ALARM_METRES) })
+        assertEquals(place, remembered(world, world.foes[0])?.at)
+    }
+
+    @Test
+    fun `Flank · after his search the shot is gone although it was the last sound he heard`() {
+        val world = night(Vec2(50.0, 24.0), kind = FoeKind.GOLABAAZ); val man = world.foes[0]
+        Pressure.of(world).hold = true
+        world.wait(2, 0 to shot)
+        assertEquals(1, Pressure.of(world).shots.size)
+        world.soldier.pos = Vec2(95.0, 95.0)
+        repeat(4000) { if (Minds.of(world)[man].state != State.Routine) world.wait(1) }
+        assertEquals(State.Routine, Minds.of(world)[man].state)
+        world.wait(3)
+        assertEquals(emptyMap(), Pressure.of(world).shots)
+    }
+
+    @Test
+    fun `Flank · who saw him but not his front takes it that he faced him`() {
+        val world = night(Vec2(50.0, 32.0)); val man = world.foes[0]
+        world.soldier.heading = 1.0
+        world.wait(20, ducks = false)
+        val sense = Senses.of(world)[man]
+        assertNotNull(sense.lastSeenHeading)
+        Sense::class.java.getDeclaredField("lastSeenHeading").also { it.isAccessible = true }.set(sense, null)
+        world.soldier.pos = Vec2(50.0, 20.0)
+        sense::class.java.getDeclaredField("lastSeen").also { it.isAccessible = true }.set(sense, Vec2(60.0, 32.0))
+        assertEquals(headingOf(man.pos - Vec2(60.0, 32.0)), newest(world, man)!!.front.heading, 1e-9)
+    }
+
+    @Test
+    fun `Flank · a hurt man who glimpsed him here and hears him fire there does not flee from here`() {
+        val world = night(Vec2(50.0, 32.0), kind = FoeKind.BANDOOKCHI); val man = world.foes[0]
+        // One look, too short to be sure.
+        repeat(20) { if (Senses.of(world)[man].lastSeen == null) world.wait(1, ducks = false) }
+        assertEquals(place, Senses.of(world)[man].lastSeen)
+        world.soldier.pos = Vec2(85.0, 50.0)
+        world.wait(1, 0 to shot)
+        man.hp = 20.0
+        world.wait(5) { assertEquals(emptyMap(), Pressure.of(this).hurt, "He is after the shot: ${Minds.of(this)[man].state}") }
+        assertTrue(Minds.of(world)[man].state is State.Alert)
+        assertEquals(Vec2(85.0, 50.0), quarry(world, man)?.at)
+    }
+
+    @Test
+    fun `Flank · two men push to the place of the shot and not to where he slipped away to`() {
+        val world = night(Vec2(47.0, 25.0), Vec2(53.0, 25.0), kind = FoeKind.BANDOOKCHI)
+        for (man in world.foes) Pressure.of(world).used[man.id] = 1
+        world.wait(1, 0 to shot)
+        world.soldier.pos = Vec2(75.0, 60.0)
+        var seen = false
+        world.wait(400) {
+            if (seen || Pressure.of(this).pushes.isEmpty()) return@wait
+            seen = true
+            assertEquals(2, Pressure.of(this).pushes.size, "Both go")
+            for (spot in Pressure.of(this).pushes.values) assertTrue(distance(spot.at, place) <= 8.0, "$spot")
+        }
+        assertTrue(seen)
+    }
+
+    @Test
+    fun `Flank · a hurt man whose warning is over throws before he falls back`() {
+        val world = night(Vec2(50.0, 32.0), kind = FoeKind.GOLABAAZ); val man = world.foes[0]
+        world.wait(1, 0 to shot)
+        man.hp = 20.0
+        repeat(400) { if (Pressure.of(world).windUp == null) world.wait(1) }
+        assertNotNull(Pressure.of(world).windUp)
+        assertNull(Senses.of(world)[man].lastSeen)
+        world.wait(10)
+        var thrown = 0
+        world.wait(40, ducks = false) { thrown += events.count { it is Danger && it.by == man.id } }
+        assertNotNull(Senses.of(world)[man].lastSeen, "He saw him")
+        assertEquals(1, thrown)
     }
 
     /** The first tick in which he throws, always unseen and at the place of the shots. */

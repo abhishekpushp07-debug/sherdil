@@ -59,13 +59,13 @@ class ContactTest {
         }
         val (still, after) = runs {}
         val (turned, _) = runs { soldier.heading = PI / 2 }
-        val (moved, afterMove) = runs { soldier.pos = Vec2(53.0, 47.0) }
+        val (moved, afterMove) = runs { soldier.pos = Vec2(50.0, 58.0) }
         val both = minOf(still.size, turned.size, moved.size)
         assertTrue(both > 60, "He runs for two seconds without seeing him: $both")
         assertEquals(still.take(both), turned.take(both))
         assertEquals(still.take(both), moved.take(both))
         assertEquals(place, after)
-        assertEquals(Vec2(53.0, 47.0), afterMove, "Seeing him again, he plans anew")
+        assertEquals(Vec2(50.0, 58.0), afterMove, "Seeing him again, he plans anew")
     }
 
     @Test

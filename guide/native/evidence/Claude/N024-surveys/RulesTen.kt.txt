@@ -1,0 +1,186 @@
+package app.sherdil.ai.pressure
+
+import app.sherdil.ai.fight.*
+import app.sherdil.ai.minds.*
+import app.sherdil.ai.senses.*
+import app.sherdil.rules.*
+import java.io.File
+import kotlin.math.*
+import kotlin.test.*
+
+class RulesTen {
+    private class Warned(val act: Act, val tick: Long) { var acted = -1L; val why = sortedSetOf<String>() }
+
+    private fun walk(t: Long) = if (t in 40..59) 1.0 else 0.0
+    private val pilots = listOf<Triple<String, String, () -> Pilot>>(
+        Triple("bare", "stands", Scenes10::stands), Triple("rocks", "peeks", Scenes10::peeks),
+        Triple("bare", "ducks", { { Input(mx = walk(it.tick), aad = it.tick >= 60, holdFire = true) } }),
+        Triple("rocks", "roams", { careful { val leg = it.tick / 75 % 4; Input(mx = if (leg == 0L) 1.0 else if (leg == 2L) -1.0 else 0.0, my = if (leg == 1L) -1.0 else if (leg == 3L) 1.0 else 0.0, stance = Stance.STAND) } }),
+        Triple("walls", "moves", { Scenes10.shootAndHide(true) }), Triple("long", "creeps", { Scenes10.shootAndHide(true, 240, "creeps") }),
+        // He runs in a circle of 4 m, always looks at them and holds his fire, once he has fired for five seconds. Nothing kills him.
+        Triple("bare", "turns", { { val a = it.tick * 2 * PI / 180; Input(mx = cos(a), my = sin(a), stance = Stance.STAND, holdFire = it.tick > 150) } }),
+        // He stands still, looks at them and holds his fire.
+        Triple("bare", "faces", { { Input(mx = walk(it.tick), stance = Stance.STAND, holdFire = it.tick > 150) } }),
+        Triple("rocks", "fireTurns", { { val a = it.tick * 2 * PI / 180; Input(mx = cos(a), my = sin(a), stance = Stance.STAND, holdFire = it.tick % 300 !in 0..20) } }),
+    )
+
+    @Test fun invariants() {
+        val rules = Rules.BASE.withPressure()
+        val bad = File(Scenes10.DIR, "bad.csv").printWriter(); val tells = File(Scenes10.DIR, "tells.csv").printWriter(); val runs = File(Scenes10.DIR, "runs.csv").printWriter(); val nades = File(Scenes10.DIR, "nades.csv").printWriter()
+        val head = "light,pilot,side,crew,cover,men,seed"
+        bad.println("what,$head,tick,who,kind,detail"); tells.println("$head,tick,who,kind,act,end,why"); runs.println("$head,who,start,end,running,spells,sweep,goals,flips,longest,timeouts,arrivals,stops,other,shots,gapsAfterTimeout"); nades.println("$head,tick,who,wind,hit,metres,known,truthGap,inside,need,fuse")
+        var fights = 0; val checks = sortedMapOf<String, Int>()
+        for (night in listOf(false, true)) for ((land, name, make) in pilots) for (side in listOf("front", "around")) for ((crew, kinds) in Scenes10.crews) for (kind in Scenes10.covers) for (men in 1..4) for (seed in 1L..3L) {
+            val world = Scenes10.world(night, land, side, kinds, kind, men, seed); val pilot = make(); fights++
+            val immortal = name.endsWith("urns") || name == "faces"
+            val where = listOf(if (night) "night" else "day", name, side, crew, kind.id, men, seed).joinToString(",")
+            val open = mutableMapOf<Long, Warned>(); val been = mutableListOf<Vec2>()
+            val lastShot = mutableMapOf<Long, Long>(); val lastTold = mutableMapOf<Long, Long>()
+            fun report(what: String, foe: Foe, detail: String) { bad.println("$what,$where,${world.tick - 1},${foe.id},${foe.kind.id},$detail") }
+            fun end(foe: Long, kindId: String, w: Warned, how: String) { tells.println("$where,${w.tick},$foe,$kindId,${w.act},$how,${w.why.joinToString("+")}"); open.remove(foe) }
+            fun roles(id: Long) = Pressure.of(world).let { p -> listOfNotNull("flank".takeIf { p.flanks[id]?.runs == true }, "push".takeIf { id in p.pushes }, "hurt".takeIf { id in p.hurt }, "windUp".takeIf { p.windUp?.by == id }).joinToString("+") }
+            // The latest tick at which this man saw him or exactly heard his shot, worked out here and not taken from the rule.
+            fun knownTick(id: Long) = max(Senses.of(world)[id].lastSeenTick ?: -1, lastShot[id] ?: -1)
+            /** A place he goes by must be where the soldier was at that tick. */
+            fun honest(what: String, foe: Foe, place: Vec2, slack: Double) {
+                checks.merge(what, 1, Int::plus)
+                val k = knownTick(foe.id); if (k < 0) return report("unknown-$what", foe, "")
+                fun gap(t: Int) = min(distance(been[t], place), distance(if (t + 1 < been.size) been[t + 1] else world.soldier.pos, place))
+                val now = gap(k.toInt()); val past = (0..k.toInt()).minOf { gap(it) }
+                if (past > slack + 0.01) report("FUTURE-$what", foe, "%.2f m from any place until then; known since %d".format(past, k).replace(",", "."))
+                else if (now > slack + 0.01) report("old-$what", foe, "%.2f m from the newest place; %s".format(now, Minds.of(world)[foe].state::class.simpleName).replace(",", "."))
+            }
+            class Chain(val start: Long) { var last = start; var running = 0; var spells = 1; var sweep = 0.0; var bearing: Double? = null; val goals = mutableListOf<Triple<Long, Vec2, Vec2>>(); var flips = 0; var spell = 0; var longest = 0; var timeouts = 0; var arrivals = 0; var stops = 0; var other = 0; var shots = 0; val gaps = mutableListOf<Long>(); var after = false }
+            val chains = mutableMapOf<Long, Chain>()
+            fun close(id: Long, c: Chain) { runs.println("$where,$id,${c.start},${c.last},${c.running},${c.spells},${"%.0f".format(Math.toDegrees(abs(c.sweep)))},${c.goals.size},${c.flips},${c.longest},${c.timeouts},${c.arrivals},${c.stops},${c.other},${c.shots},${c.gaps.joinToString("/")}"); chains.remove(id) }
+            var wind: WindUp? = null; val pushed = mutableMapOf<Long, Spot>(); val fronts = mutableMapOf<Long, Avoid>()
+            fun fighting() = world.foes.any { it.hostile && !Minds.of(world)[it].out }
+            while (world.tick < 1800 && world.status == Status.PLAYING && fighting()) {
+                if (immortal) world.soldier.hp = 100.0
+                val before = world.foes.associate { it.id to it.pos }; val rolesBefore = world.foes.associate { it.id to roles(it.id) }
+                val dead = world.foes.filter { it.hp <= 0 }.map { it.id }.toSet()
+                been += world.soldier.pos
+                rules.step(world, pilot(world))
+                val now = world.tick - 1; val me = world.soldier; val pressure = Pressure.of(world)
+                val shot = world.events.any { it is Event.Shot && it.who == 0L }
+                // What he acted on in this tick he knew before its end, so the sounds of this tick come last.
+                for (foe in world.foes) {
+                    val moved = distance(before.getValue(foe.id), foe.pos); val most = foe.kind.speed / 30
+                    if (!(foe.pos.x + foe.pos.y + foe.heading + foe.hp + foe.velocity.x + foe.velocity.y).isFinite()) report("nan", foe, "")
+                    if (moved > most * 1.01 + 1e-9) report("fast", foe, "%.4f times; %s > %s; %s".format(moved / most, rolesBefore[foe.id], roles(foe.id), Minds.of(world)[foe].state::class.simpleName).replace(",", "."))
+                    if (moved > 1e-9 && foe.id in dead) report("deadWalks", foe, "")
+                    val gap = world.cover.minOfOrNull { it.shape.metresTo(foe.pos) } ?: 9.0
+                    if (gap < 0.35 - 1e-6) report("inCover", foe, "%.3f".format(gap))
+                    if (foe.pos.x !in 0.0..100.0 || foe.pos.y !in 0.0..100.0) report("offMap", foe, "")
+                    if (foe.hp <= 0) continue
+                    val flank = pressure.flanks[foe.id]
+                    if (flank != null && flank.front != fronts[foe.id]) honest("flank", foe, flank.front.at, 0.0)
+                    if (flank != null) fronts[foe.id] = flank.front else fronts.remove(foe.id)
+                    val spot = pressure.pushes[foe.id]
+                    if (spot != null && spot != pushed[foe.id]) honest("push", foe, spot.at, 8.0)
+                    if (spot != null) pushed[foe.id] = spot else pushed.remove(foe.id)
+                    val c = chains[foe.id]
+                    if (flank?.runs == true) {
+                        val chain = c ?: Chain(now).also { chains[foe.id] = it }
+                        if (now - chain.last > 1) { chain.spells++; chain.bearing = null; if (chain.after) chain.gaps += now - chain.last; chain.after = false; chain.spell = 0 }
+                        chain.spell++; chain.longest = max(chain.longest, chain.spell)
+                        chain.last = now; chain.running++
+                        val bearing = headingOf(foe.pos - me.pos); chain.bearing?.let { chain.sweep += turn(it, bearing) }; chain.bearing = bearing
+                        val goal = flank.goal!!
+                        if (chain.goals.lastOrNull()?.second != goal) {
+                            chain.goals += Triple(now, goal, flank.front.at)
+                            val g = chain.goals; val n = g.size
+                            if (n > 2 && distance(g[n - 1].second, g[n - 3].second) < 1.0 && distance(g[n - 1].second, g[n - 2].second) > 3 && now - g[n - 3].first < 300) { chain.flips++; report(if (max(distance(g[n - 1].third, g[n - 2].third), distance(g[n - 1].third, g[n - 3].third)) < 2.5) "flipStill" else "flipMoving", foe, "fronts ${g[n - 3].third} ${g[n - 2].third} ${g[n - 1].third} goals %s > %s > %s in %d ticks".format(g[n - 3].second, g[n - 2].second, g[n - 1].second, now - g[n - 3].first).replace(",", ";")) }
+                        }
+                    } else if (c != null) {
+                        if (now - c.last == 1L) when {
+                            flank == null -> c.other++
+                            flank.goal != null -> c.arrivals++
+                            c.spell >= 599 -> { c.timeouts++; c.after = true }
+                            world.events.any { it is Event.Hit && it.target == foe.id } || isStartled(world, foe.id) -> c.stops++
+                            else -> c.other++
+                        }
+                        if (world.events.any { it is Event.Shot && it.who == foe.id }) c.shots++
+                        if (now - c.last > 90) close(foe.id, c)
+                    }
+                }
+                pressure.windUp?.let { w -> if (w != wind) world.foe(w.by)?.let { honest("grenade", it, w.target, 0.0) } }
+                val windBefore = wind; wind = pressure.windUp
+                for (e in world.events) {
+                    if (e is Tell) { val f = world.foe(e.who)!!; open[e.who]?.let { end(e.who, f.kind.id, it, "secondWarning") }; open[e.who] = Warned(e.act, now); if (e.act == Act.THROW) lastTold[e.who] = now }
+                    if (e is Acted) open[e.who]?.acted = now
+                    if (e is Danger) {
+                        val hit = world.events.any { it is Event.Hit && it.target == e.by }; val foe = world.foe(e.by)!!
+                        val inside = distance(e.at, me.pos) < Frag.RADIUS
+                        val grid = gridOf(world)
+                        val need = if (!inside) 0.0 else (1..12).flatMap { m -> (0 until 24).map { me.pos + forward(it * PI / 12) * m.toDouble() } }.filter { distance(it, e.at) >= Frag.RADIUS }.let { exits ->
+                            exits.firstOrNull { grid.clear(me.pos, it) }?.let { distance(it, me.pos) } ?: exits.mapNotNull { findPath(grid, me.pos, it)?.metres }.minOrNull() ?: 999.0 } / Player.RUN
+                        nades.println("$where,$now,${e.by},${now - (lastTold[e.by] ?: -999)},$hit,${"%.1f".format(distance(foe.pos, windBefore?.target ?: e.at))},${now - knownTick(e.by)},${"%.2f".format(windBefore?.let { w -> distance(w.target, e.at) } ?: -1.0)},$inside,${"%.2f".format(need)},${e.thrownTick - now}")
+                    }
+                }
+                for ((id, w) in open.toList()) {
+                    val foe = world.foe(id); val kindId = foe?.kind?.id ?: "?"
+                    if (foe == null || foe.hp <= 0) { w.why += "died"; end(id, kindId, w, "stopped"); continue }
+                    if (!foe.hostile || Minds.of(world)[foe].out) w.why += "gaveUp"
+                    if (Senses.of(world)[foe].far) w.why += "far"
+                    if (world.events.any { it is Event.Hit && it.target == id }) w.why += "hit"
+                    if (!Senses.of(world)[foe].seesNow) w.why += "lostSight"
+                    if (world.soldier.stance != Stance.STAND) w.why += "soldierDown"
+                    if (roles(id).isNotEmpty()) w.why += roles(id)
+                    val fired = world.events.any { it is Event.Shot && it.who == id || it is BlindShot && it.who == id }
+                    val threw = world.events.any { it is Danger && it.by == id }
+                    if (w.act == Act.THROW && fired) report(if (w.tick == now) "shootsAsWindUpBegins" else "shootsInWindUp", foe, "")
+                    if (w.act == Act.SHOT && threw) report("throwsInShotWarning", foe, "")
+                    when {
+                        w.act == Act.SHOT && fired && w.acted < 0 -> end(id, kindId, w, "shotTooEarly")
+                        w.act == Act.SHOT && fired || w.act == Act.THROW && threw && w.acted >= 0 -> end(id, kindId, w, "done")
+                        w.act == Act.THROW && threw -> end(id, kindId, w, "dropped")
+                        w.acted >= 0 && now - w.acted >= 5 -> end(id, kindId, w, "nothingAfterAct")
+                        w.acted < 0 && now - w.tick >= 60 -> end(id, kindId, w, "neverActed")
+                    }
+                }
+                // Now they have listened.
+                if (shot) for (foe in world.foes) Senses.of(world)[foe].heard?.let { if (it.tick == now && it.blur == 0.0 && it.radius in 40.0..149.0) lastShot[foe.id] = now }
+            }
+            for ((id, w) in open.toList()) { w.why += "runOver"; end(id, world.foe(id)?.kind?.id ?: "?", w, "stopped") }
+            for ((id, c) in chains.toList()) close(id, c)
+        }
+        println("TRACE fights $fights checks $checks")
+        bad.close(); tells.close(); runs.close(); nades.close()
+    }
+
+    /** From a moment in which nobody sees him, two copies: in one he is somewhere else. Until somebody sees or hears something new, every man must do the same. */
+    @Test fun twins() {
+        val rules = Rules.BASE.withPressure(); var pairs = 0; var ticks = 0L; val found = sortedMapOf<String, Int>(); var runs = 0; var pushes = 0; var throws = 0
+        val out = File(Scenes10.DIR, "twins.csv").printWriter()
+        for (night in listOf(false, true)) for ((land, name, make) in pilots) for (side in listOf("front", "around")) for ((crew, kinds) in Scenes10.crews) for (kind in Scenes10.covers) for (seed in 1L..2L) {
+            val world = Scenes10.world(night, land, side, kinds, kind, 4, seed); val pilot = make()
+            var next = 90L
+            while (world.tick < 1200 && world.status == Status.PLAYING) {
+                rules.step(world, pilot(world))
+                if (world.tick < next || world.foes.none { it.hostile } || world.foes.any { Senses.of(world)[it].seesNow }) continue
+                next = world.tick + 150
+                val a = world.copy(); val b = world.copy()
+                for (w in listOf(a, b)) { w.soldier.stance = Stance.PRONE; w.soldier.hp = 1e9 }
+                val corner = listOf(Vec2(1.0, 1.0), Vec2(99.0, 1.0), Vec2(1.0, 99.0), Vec2(99.0, 99.0)).maxByOrNull { c -> world.foes.minOf { f -> distance(f.pos, c) } }!!
+                b.soldier.pos = corner; pairs++
+                val lie = Input(holdFire = true, stance = Stance.PRONE)
+                for (t in 1..450) {
+                    val start = a.tick
+                    rules.step(a, lie); rules.step(b, lie)
+                    fun World.news() = foes.any { f -> Senses.of(this)[f].let { it.seesNow || (it.heard?.tick ?: -1) >= start } } || events.any { it is Event.Hit && it.target == 0L } || foes.any { distance(it.pos, soldier.pos) < 2 }
+                    if (a.news() || b.news()) break
+                    ticks++
+                    if (Pressure.of(a).flanks.values.any { it.runs }) runs++; if (Pressure.of(a).pushes.isNotEmpty()) pushes++; if (a.events.any { it is Danger }) throws++
+                    fun World.acts() = foes.map { listOf(it.id, it.pos, it.heading, it.stance) } to events.filter { it is Tell || it is Danger || it is Acted || it is BlindShot || it is Yell }
+                    if (a.acts() != b.acts()) {
+                        val f = a.foes.zip(b.foes).firstOrNull { (x, y) -> x.pos != y.pos || x.heading != y.heading || x.stance != y.stance }?.first
+                        val key = "diff " + (f?.let { Minds.of(a)[it].state::class.simpleName + if (Pressure.of(a).flanks[it.id]?.runs == true) " flank" else "" } ?: "events")
+                        found.merge(key, 1, Int::plus); out.println(listOf(night, name, side, crew, kind.id, seed, world.tick, t, key, f?.id, f?.pos, a.events.map { it::class.simpleName }, b.events.map { it::class.simpleName }).joinToString(" ")); break
+                    }
+                }
+            }
+        }
+        out.close(); println("TRACE twins pairs $pairs ticks $ticks flankTicks $runs pushTicks $pushes throws $throws found $found")
+    }
+}

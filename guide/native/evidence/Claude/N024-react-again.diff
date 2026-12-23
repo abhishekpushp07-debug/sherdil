@@ -1,0 +1,96 @@
+Decision 87, trial on d739f7e70. 3 m, warning only after the whole reaction time. Fights won of 240, sandbags unless noted.
+                      base  3 m, warning inside  3 m  5 m  3 m, double reaction
+day   4 s stays        130   130   130   130   130
+day   4 s runs         105   105   105   105   106
+day   4 s sprints      101   101   101   101   101
+day   8 s stays         72    72    72    72    72
+day   8 s runs          82    82    82    82    82
+day   8 s sprints      113   113   112   112   114
+night 4 s stays        226   226   226   226   226
+night 4 s runs         220   220   220   220   220
+night 4 s sprints      226   226   226   226   226
+night 8 s stays        163   163   163   163   163
+night 8 s runs         168   167   169   169   170
+night 8 s sprints      169   169   169   169   169
+long wall, day 4 s stays 125 125   125   125   125
+long wall, day 4 s creeps 127 134  144   144   151
+Open: Fighter.knew and Fighter.saw must go into the fingerprint and the save (SaveTest fails until then).
+
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+index e33c26b2e..bd7d588cf 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+@@ -10,7 +10,9 @@ import app.sherdil.ai.minds.cancelTell
+ import app.sherdil.ai.minds.face
+ import app.sherdil.ai.minds.mindOf
+ import app.sherdil.ai.minds.startTell
++import app.sherdil.ai.senses.Hearing
+ import app.sherdil.ai.senses.Senses
++import app.sherdil.ai.senses.Sound
+ import app.sherdil.rules.DT
+ import app.sherdil.rules.Digest
+ import app.sherdil.rules.Foe
+@@ -64,6 +66,9 @@ private const val AIMED_ANGLE = PI / 36
+ private const val LEAST_CHANCE = 0.02
+ private const val MOST_CHANCE = 0.95
+ 
++/** Who comes into sight farther than this from the newest place the man knew surprises him. */
++private const val ELSEWHERE_METRES = 3.0
++
+ /** What he is doing: on his way to cover, hidden, up and looking, up with his warning running, or firing. */
+ internal enum class Step { RUN, DOWN, LOOK, TELL, FIRE }
+ 
+@@ -116,6 +121,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
+     mind.taken = true
+     foe.velocity = Vec2(0.0, 0.0)
+     val fighter = fighting[foe]
++    noticeElsewhere(world, foe, fighter)
+     if (fighter.busy) {
+         pause(world, fighting, foe, threat)
+         return
+@@ -169,6 +175,27 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
+     foe.posture = if (now?.spot != null && now.step != Step.RUN && !hidden) Posture.PEEK else Posture.OPEN
+ }
+ 
++/**
++ * When the soldier comes into sight elsewhere, the man needs his reaction time again before he begins a warning. The newest place
++ * he knew is one he saw, or one from which he heard a shot exactly. What he has begun goes on, and whoever walks in sight surprises nobody.
++ */
++private fun noticeElsewhere(world: World, foe: Foe, fighter: Fighter) {
++    val sense = Senses.of(world)[foe]
++    val seen = sense.lastSeen
++    if (sense.seesNow && seen != null) {
++        val knew = fighter.knew
++        if (!fighter.saw && knew != null && distance(seen, knew) > ELSEWHERE_METRES) {
++            fighter.plan = fighter.plan?.let { it.copy(ready = maxOf(it.ready, world.tick + reaction(world, foe) + seconds(TELL_SECONDS))) }
++        }
++        fighter.knew = seen
++    } else {
++        // He listens at the end of a tick, so this is a shot of the tick before.
++        val shot = sense.heard?.takeIf { it.tick >= world.tick - 1 && it.blur == 0.0 && it.radius >= Hearing.ALARM_METRES && it.radius < Sound.BLAST.radius }
++        if (shot != null) fighter.knew = shot.at
++    }
++    fighter.saw = sense.seesNow
++}
++
+ /** What his eyes change in his plan before he does anything. */
+ private fun Plan.look(world: World, foe: Foe, fighter: Fighter, gun: Gun): Plan {
+     if (!Senses.of(world)[foe].seesNow) return if (foe.stance == Stance.STAND || spot == null) copy(unseen = unseen + 1) else this
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
+index dc91a48fe..ab01f060b 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
+@@ -58,7 +58,13 @@ class Fighter {
+     /** What he does under far shots, between two places. */
+     internal var dash: Dash? = null
+ 
++    /** The newest place he knew, and whether he saw the soldier in the last tick. TODO: into the fingerprint and the save. */
++    internal var knew: Vec2? = null
++    internal var saw = false
++
+     internal fun copy() = Fighter().also {
++        it.knew = knew
++        it.saw = saw
+         it.spot = spot
+         it.holds = holds
+         it.busy = busy

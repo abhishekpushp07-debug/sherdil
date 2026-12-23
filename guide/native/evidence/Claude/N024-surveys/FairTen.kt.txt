@@ -1,0 +1,39 @@
+package app.sherdil.ai.pressure
+
+import app.sherdil.ai.fight.*
+import app.sherdil.ai.minds.*
+import app.sherdil.ai.senses.*
+import app.sherdil.rules.*
+import java.io.File
+import kotlin.math.*
+import kotlin.test.*
+
+class FairTen {
+    @Test fun fair() {
+        val rules = Rules.BASE.withPressure()
+        val out = File(Scenes10.DIR, "fair.csv").printWriter()
+        out.println("light,land,pilot,side,crew,cover,men,seed,result,ticks,hp,left,front,flank,blast,fired,thrown,near,minLead,downed")
+        val pilots = listOf<Triple<String, String, () -> Pilot>>(Triple("bare", "stands", Scenes10::stands), Triple("bare", "peeks", Scenes10::peeks),
+            Triple("walls", "stays", { Scenes10.shootAndHide(false) }), Triple("walls", "moves", { Scenes10.shootAndHide(true) }))
+        for (night in listOf(false, true)) for ((land, name, make) in pilots) for (side in listOf("front", "around")) for ((crew, kinds) in Scenes10.crews) for (kind in Scenes10.covers) for (men in 1..4) for (seed in 1L..5L) {
+            val world = Scenes10.world(night, land, side, kinds, kind, men, seed); val pilot = make()
+            var front = 0; var flank = 0; var blast = 0; var fired = 0; var thrown = 0; var near = 0; var lead = 9999L
+            val warned = mutableMapOf<Long, Long>()
+            fun fighting() = world.foes.any { it.hostile && !Minds.of(world)[it].out }
+            while (world.tick < (if (night || land == "walls") 3600 else 1800) && world.status == Status.PLAYING && fighting()) {
+                val now = world.tick; val heading = world.soldier.heading; val at = world.soldier.pos
+                rules.step(world, pilot(world))
+                for (e in world.events) when (e) { is Tell -> warned.putIfAbsent(e.who, now); is Yell -> warned.putIfAbsent(e.who, now); is Danger -> { thrown++; if (distance(e.at, world.soldier.pos) < 6) near++ }; else -> {} }
+                for (e in world.events) {
+                    if (e is Event.Shot && e.who == 0L) fired++
+                    if (e is Event.Hit && e.target == 0L) {
+                        if (e.cause == Cause.BLAST) blast++ else if (abs(turn(heading, headingOf(e.from - at))) > PI / 3) { flank++; lead = min(lead, now - (warned[e.who ?: -1] ?: now)) } else front++
+                    }
+                }
+            }
+            val result = if (world.status == Status.LOST) "died" else if (!fighting()) "won" else "alive"
+            out.println(listOf(if (night) "night" else "day", land, name, side, crew, kind.id, men, seed, result, world.tick, "%.0f".format(world.soldier.hp), world.foes.count { it.hostile && !Minds.of(world)[it].out }, front, flank, blast, fired, thrown, near, lead, world.foes.count { it.hp <= 0 }).joinToString(","))
+        }
+        out.close()
+    }
+}
