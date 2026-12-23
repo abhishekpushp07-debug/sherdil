@@ -16,22 +16,25 @@ import kotlin.test.assertTrue
 
 private const val LATEST = "checkpoint.save"
 private const val PREVIOUS = "checkpoint.previous"
+private const val EARLIER = "checkpoint.earlier"
 private const val WAITING = "checkpoint.save.tmp"
 
-/** The game or the disk stops at every step of a save, from every pair of files that can be there. */
+/** The game or the disk stops at every step of a save, from every set of files that can be there. */
 class InterruptedSaveTest {
     /** The rounds in his hand tell the saves apart. */
     private val previous = RECORDS.write(capture(rounds = 11))
     private val latest = RECORDS.write(capture(rounds = 12))
+    private val earlier = RECORDS.write(capture(rounds = 10, attempt = 9))
     private val next = capture(rounds = 13)
+    private val nextRun = capture(rounds = 13, attempt = 2)
     private val newer = Records(rules = 2, { Place(range()) }).let { it.write(assertIs<Capture>(it.capture(world(rounds = 9), attempt = 1, step = 1))) }
 
     private fun states(good: ByteArray) = listOf(good, "damaged ${good.size}".toByteArray() + good, newer, null)
 
-    private val starts = states(latest).flatMap { a ->
+    private fun starts(left: List<ByteArray?>, before: List<ByteArray?>) = states(latest).flatMap { a ->
         states(previous).flatMap { b ->
-            listOf(null, "half a sa".toByteArray(), RECORDS.write(capture(rounds = 5))).map { c ->
-                listOf(LATEST to a, PREVIOUS to b, WAITING to c).mapNotNull { (name, bytes) -> bytes?.let { name to it } }.toMap()
+            left.flatMap { c -> before.map { d -> c to d } }.map { (c, d) ->
+                listOf(LATEST to a, PREVIOUS to b, WAITING to c, EARLIER to d).mapNotNull { (name, bytes) -> bytes?.let { name to it } }.toMap()
             }
         }
     }
@@ -41,14 +44,29 @@ class InterruptedSaveTest {
 
     @Test
     fun `Interrupted · whenever it stops, the next start finds the old save or the whole new one, and no file is lost`() {
+        val starts = starts(left = listOf(null, "half a sa".toByteArray(), RECORDS.write(capture(rounds = 5))), before = listOf(null))
         assertEquals(48, starts.size)
+        interrupt(starts, next, everyByte = true)
+    }
+
+    @Test
+    fun `Interrupted · the same with a save of an earlier attempt, and when a new attempt saves for the first time`() {
+        val starts = starts(left = listOf(null), before = states(earlier))
+        assertEquals(64, starts.size)
+        for (capture in listOf(next, nextRun)) interrupt(starts, capture, everyByte = false)
+    }
+
+    private fun interrupt(starts: List<Map<String, ByteArray>>, next: Capture, everyByte: Boolean) {
+        val size = RECORDS.write(next).size
         for ((index, start) in starts.withIndex()) {
             val before = MemoryFiles(start.toSortedMap()).found()
             val blocked = start.any { it.key != WAITING && it.value.contentEquals(newer) }
             val steps = FaultyFiles(MemoryFiles(start.toSortedMap()), at = Int.MAX_VALUE, Fault.DIES).also {
                 assertEquals(if (blocked) Saved.BlockedByNewer else Saved.Done, CheckpointStore(it, RECORDS).save(next), "Start $index")
             }.steps
-            for (fault in Fault.entries) for (at in 0 until steps) {
+            // The bytes of the new file are all alike, so the longer list of starts skips most of them.
+            val stops = (0 until steps).filter { everyByte || it < 20 || it > size - 20 || it % 97 == 0 }
+            for (fault in Fault.entries) for (at in stops) {
                 val disk = MemoryFiles(start.toSortedMap())
                 val saved = CheckpointStore(FaultyFiles(disk, at, fault), RECORDS).save(next)
                 val case = "Start $index, $fault at $at of $steps"
@@ -106,10 +124,12 @@ class InterruptedSaveTest {
         }
     }
 
-    /** A whole save may go once two newer ones follow it. Everything else is still there, perhaps under another name. */
+    /** A whole save may go once a newer one is there. Everything else is still there, perhaps under another name. */
     private fun assertKept(start: Map<String, ByteArray>, disk: MemoryFiles, case: String, twice: Boolean = false) {
+        val whole = listOf(latest, previous, earlier).filter { good -> start.values.any { it.contentEquals(good) } }
         for ((name, bytes) in start) {
-            val mayGo = name == WAITING || bytes.contentEquals(previous) && start[LATEST].contentEquals(latest) || twice && bytes.contentEquals(latest)
+            val good = whole.any { it.contentEquals(bytes) }
+            val mayGo = name == WAITING || good && (twice || !bytes.contentEquals(whole.first()))
             assertTrue(mayGo || disk.content.values.any { it.contentEquals(bytes) }, "$case: $name is lost")
         }
     }

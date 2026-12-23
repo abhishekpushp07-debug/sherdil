@@ -13,10 +13,6 @@ data class Worst(val value: Double, val frame: Int, val joint: Joint) {
 /** Shares of all frames in which each foot, both feet or neither foot carries weight. */
 data class Support(val left: Double, val right: Double, val both: Double, val neither: Double)
 
-infix fun P3.dot(o: P3) = x * o.x + y * o.y + z * o.z
-infix fun P3.cross(o: P3) = P3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x)
-fun P3.unit() = this * (1 / length)
-
 /** The part of this that is square to a direction of length 1. */
 private fun P3.squareTo(way: P3) = this - way * (this dot way)
 
@@ -25,19 +21,24 @@ fun Figure.front() = ((this[CHEST] - this[PELVIS]) cross (this[RIGHT_HIP] - this
 
 private val LEFT_FOOT = listOf(LEFT_HEEL, LEFT_BALL, LEFT_TOE)
 private val RIGHT_FOOT = listOf(RIGHT_HEEL, RIGHT_BALL, RIGHT_TOE)
+
+/** The joints of both boots. */
+val BOOTS = LEFT_FOOT + RIGHT_FOOT
 private val LEFT_LEG = listOf(LEFT_HIP, LEFT_KNEE, LEFT_ANKLE, LEFT_HEEL, LEFT_TOE)
 private val RIGHT_LEG = listOf(RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE, RIGHT_HEEL, RIGHT_TOE)
 
-/** Pairs of joints whose distance never changes. */
+/** Pairs of joints whose distance never changes. The back bends between pelvis and chest, and the boot bends at the ball. */
 val BONES = listOf(
-    PELVIS to CHEST, CHEST to NECK, NECK to HEAD, HEAD to CROWN, LEFT_HIP to RIGHT_HIP,
+    CHEST to NECK, NECK to HEAD, HEAD to CROWN, HEAD to FACE, LEFT_HIP to RIGHT_HIP,
     PELVIS to LEFT_HIP, LEFT_HIP to LEFT_KNEE, LEFT_KNEE to LEFT_ANKLE,
-    LEFT_ANKLE to LEFT_HEEL, LEFT_ANKLE to LEFT_BALL, LEFT_HEEL to LEFT_BALL, LEFT_BALL to LEFT_TOE,
+    LEFT_ANKLE to LEFT_HEEL, LEFT_BALL to LEFT_TOE,
     PELVIS to RIGHT_HIP, RIGHT_HIP to RIGHT_KNEE, RIGHT_KNEE to RIGHT_ANKLE,
-    RIGHT_ANKLE to RIGHT_HEEL, RIGHT_ANKLE to RIGHT_BALL, RIGHT_HEEL to RIGHT_BALL, RIGHT_BALL to RIGHT_TOE,
-    CHEST to LEFT_SHOULDER, LEFT_SHOULDER to LEFT_ELBOW, LEFT_ELBOW to LEFT_WRIST,
-    CHEST to RIGHT_SHOULDER, RIGHT_SHOULDER to RIGHT_ELBOW, RIGHT_ELBOW to RIGHT_WRIST,
+    RIGHT_ANKLE to RIGHT_HEEL, RIGHT_BALL to RIGHT_TOE,
+    LEFT_SHOULDER to LEFT_ELBOW, LEFT_ELBOW to LEFT_WRIST,
+    RIGHT_SHOULDER to RIGHT_ELBOW, RIGHT_ELBOW to RIGHT_WRIST,
 )
+
+private val SOLES = listOf(LEFT_HEEL to LEFT_BALL, RIGHT_HEEL to RIGHT_BALL)
 
 /**
  * Measures a take of figures [dt] seconds apart over a ground given as height at x and z.
@@ -68,10 +69,10 @@ class Measure(private val take: List<Figure>, private val dt: Double, private va
     }.maxBy { it.value }
 
     /** Speed relative to the pelvis, or in the world. */
-    fun speed(inWorld: Boolean = false): Worst = overJoints(1..take.lastIndex) { f, joint -> velocity(f, joint, inWorld).length }
+    fun speed(inWorld: Boolean = false, of: List<Joint> = Joint.entries): Worst = overJoints(1..take.lastIndex, of) { f, joint -> velocity(f, joint, inWorld).length }
 
     /** Metres per second squared. A pop shows as a spike that grows as the frames get closer. */
-    fun acceleration(inWorld: Boolean = false): Worst = overJoints(2..take.lastIndex) { f, joint ->
+    fun acceleration(inWorld: Boolean = false, of: List<Joint> = Joint.entries): Worst = overJoints(2..take.lastIndex, of) { f, joint ->
         (velocity(f, joint, inWorld) - velocity(f - 1, joint, inWorld)).length / dt
     }
 
@@ -92,7 +93,7 @@ class Measure(private val take: List<Figure>, private val dt: Double, private va
 
     /** The deepest point below ground. It looks along the bones too, because a stair edge can pass between heel and toe. */
     fun sunk(): Worst = take.indices.flatMap { f ->
-        BONES.map { (a, b) -> Worst(along(take[f][a], take[f][b]).maxOf(::depth).coerceAtLeast(0.0), f, b) }
+        (BONES + SOLES).map { (a, b) -> Worst(along(take[f][a], take[f][b]).maxOf(::depth).coerceAtLeast(0.0), f, b) }
     }.maxBy { it.value }
 
     fun support(): Support {
@@ -164,8 +165,8 @@ class Measure(private val take: List<Figure>, private val dt: Double, private va
         listOf(LEFT_LEG, RIGHT_LEG).map { Worst(value(figure, it), f, it[1]) }
     }
 
-    private fun overJoints(frames: IntRange, value: (Int, Joint) -> Double) =
-        frames.flatMap { f -> Joint.entries.map { Worst(value(f, it), f, it) } }.maxBy { it.value }
+    private fun overJoints(frames: IntRange, of: List<Joint>, value: (Int, Joint) -> Double) =
+        frames.flatMap { f -> of.map { Worst(value(f, it), f, it) } }.maxBy { it.value }
 
     private fun overLoaded(value: (Int, Joint) -> Double) =
         take.flatMapIndexed { f, figure -> figure.loaded.map { Worst(value(f, it), f, it) } }.maxByOrNull { it.value }

@@ -2,7 +2,18 @@ package app.sherdil.actors.walk
 
 import app.sherdil.actors.walk.Joint.*
 import app.sherdil.rules.Gait
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Input
+import app.sherdil.rules.Player
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Steps
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.forward
+import app.sherdil.rules.length
+import app.sherdil.rules.times
+import kotlin.math.max
 import kotlin.math.abs
+import kotlin.math.acos
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -49,6 +60,53 @@ class GaitTest {
         val stands = if (left.carries(take[lifts])) LEFT_ANKLE else RIGHT_ANKLE
         fun gap(frame: Int) = abs(take[frame][PELVIS].z - take[frame][stands].z)
         assertTrue(lifts > 0 && gap(lifts) < 0.12 - 0.004, "The gap to the standing foot is ${gap(lifts)} m at frame $lifts, from 0.12 m at rest")
+    }
+
+    @Test fun `in every direction he starts with a foot on the ground and never leans away from it`() {
+        for (eighth in 0..7) {
+            val way = forward(eighth * Math.PI / 4)
+            val take = film(field(Vec2(50.0, 50.0)), 45) { stick(Gait.WALK, way) }
+            assertEquals(0.0, take.measure.flight().value, "to $eighth: ${take.measure.flight()}")
+            val first = take.figures.take(take.figures.indexOfFirst { !left.carries(it) || !right.carries(it) } + 1)
+            val stands = if (left.carries(first.last())) LEFT_ANKLE else RIGHT_ANKLE
+            val side = (first[0][stands] - first[0][PELVIS]).let { Vec2(it.x, it.z) }
+            fun over(figure: Figure) = Vec2(figure[PELVIS].x - 50.0, figure[PELVIS].z - 50.0) dot side * (1 / side.length)
+            val push = way dot side * (1 / side.length)
+            // The rules carry him along at once. Across that way his weight may only go to the foot that stays.
+            if (abs(push) < 0.1) assertTrue(first.zipWithNext().all { (a, b) -> over(b) > over(a) - 5e-4 }, "to $eighth: ${first.map(::over)}")
+        }
+    }
+
+    @Test fun `every step takes the time that its length asks for`() {
+        for (gait in listOf(Gait.WALK, Gait.RUN, Gait.SPRINT)) {
+            val take = film(field(), 200) { stick(gait) }.ticks(30, 200).figures
+            val landings = (1..take.lastIndex).filter { f -> listOf(left, right).any { it.carries(take[f]) && !it.carries(take[f - 1]) } }
+            val speed = mapOf(Gait.WALK to Player.WALK, Gait.RUN to Player.RUN, Gait.SPRINT to Player.SPRINT).getValue(gait)
+            val due = Steps.length(Stance.STAND, gait) / speed * 30
+            for (gap in landings.zipWithNext { a, b -> (b - a) / 8.0 }) assertTrue(abs(gap - due) < 0.3, "$gait $gap ticks for $due")
+        }
+    }
+
+    @Test fun `wherever he starts his walk has no jerk`() {
+        for (x in 0 until 60) {
+            val pass = film(field(Vec2(20 + x * 0.37, 50.0)), 90) { stick(Gait.WALK) }.ticks(40, 90).measure
+            val jerk = pass.acceleration(true, BOOTS)
+            assertTrue(jerk.value < 700, "from $x: $jerk")
+        }
+    }
+
+    @Test fun `his knee is nearly straight at the landing, gives under the weight and folds in the swing`() {
+        fun knee(figure: Figure, leg: List<Joint>) = Math.toDegrees(
+            acos((figure[leg[1]] - figure[leg[0]]).unit() dot (figure[leg[2]] - figure[leg[1]]).unit()),
+        )
+        for ((leg, bones) in listOf(left to listOf(LEFT_HIP, LEFT_KNEE, LEFT_ANKLE), right to listOf(RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE))) {
+            for (plant in plants(level, leg)) {
+                val bend = plant.map { knee(level.figures[it], bones) }
+                assertTrue(bend.first() <= 12, "${bend.first()} degrees at the landing")
+                assertTrue(bend.take(bend.size / 3).max() in 14.0..25.0, "${bend.take(bend.size / 3).max()} degrees under the weight")
+            }
+            assertTrue(level.figures.maxOf { knee(it, bones) } in 55.0..75.0, "the swing")
+        }
     }
 
     @Test fun `a walking man always has a boot on the ground`() {
@@ -112,5 +170,25 @@ class GaitTest {
         sheet("walk-front", (0..23).map { "%.2f".format(33 + it / 2.0) to walk.figures[32 * 8 + it * 4] }, listOf(View.FRONT))
         sheet("start-front", (0..11).map { "%.2f".format(1 + it / 2.0) to walk.figures[it * 4] }, View.entries)
         sheet("roll", (0..23).map { "%.2f".format(33 + it / 2.0) to walk.figures[32 * 8 + it * 4] })
+    }
+
+    @Test fun `foes walk and run at their own speeds as surely as he does`() {
+        for ((speed, most) in listOf(2.8 to 0.0, 3.4 to 145.0)) {
+            val world = field(Vec2(5.0, 50.0))
+            val walker = Walker(world.soldier.id).also { it.observe(world) }
+            val figures = mutableListOf<Figure>()
+            for (tick in 1..90) {
+                Rules.BASE.step(world, Input())
+                world.soldier.pos = Vec2(5 + speed * tick / 30, 50.0)
+                world.soldier.heading = Math.PI / 2
+                walker.observe(world)
+                for (i in 1..8) figures += figure(walker.sample(i / 8.0))
+            }
+            val take = Measure(figures, 1 / 240.0)
+            // At 2.8 m/s from rest in one tick there is still a gap of 29 ms. Once he walks there is none.
+            take.flight().let { assertTrue(it.value <= max(most, 30.0), "at $speed m/s he sets off through the air for $it") }
+            Measure(figures.drop(120), 1 / 240.0).flight().let { assertTrue(it.value <= most, "at $speed m/s he is in the air for $it") }
+            take.slide().let { assertTrue(it.value < 3, "at $speed m/s: $it") }
+        }
     }
 }
