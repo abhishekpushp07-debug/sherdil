@@ -180,8 +180,10 @@ class ReplayTest {
     @Test
     fun `Replay · every control is recorded and heard by itself`() {
         val options = Options(Difficulty.SHERDIL, autoSidearm = true)
-        val turn = { tick: Long -> oneControlEach[(tick / 10).toInt()] }
-        val ticks = oneControlEach.size * 10
+        // He lets go between two controls, or the change of one would hide that the other is missing. A tap also moves straight to another man.
+        val turns = oneControlEach.flatMap { listOf(Input(), it) } + Input(tap = 5) + Input(tap = 6)
+        val turn = { tick: Long -> turns[(tick / 5).toInt()] }
+        val ticks = turns.size * 5
         val world = range.world(seed = 7, options)
         val log = InputLog(range.id, seed = 7, options = options)
         repeat(ticks) {
