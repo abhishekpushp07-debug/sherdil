@@ -194,15 +194,17 @@ private fun bulletReason(world: World, kill: Event.Kill): Reason? {
     val fired = world.events.takeWhile { it !== kill }.indexOfLast { it is Event.Shot && it.who == kill.who && it.target == man.id }
     val broken = world.events.take(maxOf(fired, 0)).filterIsInstance<Event.CoverBroken>()
     val cover = world.watch.cover.filter { piece -> broken.none { it.id == piece.id } }
-    fun Cover.metresAlongShot() = crossing(kill.at, kill.from, shape)?.times(kill.distance)
-    val besideHim = cover.any { piece -> piece.metresAlongShot()?.let { it <= SHELTER_METRES } ?: false }
-    // A wide hut has room for more than those metres, so a high wall that the round came through counts at any distance.
-    val inTheOpen = isOpen(kill.at, cover) && cover.none { it.kind.height != CoverHeight.LOW && it.metresAlongShot() != null }
+    // Low cover must be beside him to matter. A high wall counts wherever the round came through it, also his own long one.
+    val cameThrough = cover.any { piece ->
+        val metres = crossing(kill.at, kill.from, piece.shape)?.times(kill.distance)
+        metres != null && (metres <= SHELTER_METRES || piece.kind.height != CoverHeight.LOW)
+    }
+    val inTheOpen = isOpen(kill.at, cover) && !cameThrough
     // The rules keep him ducked when he walks away with the button held, so his cover must still be in reach.
     val behindCover = man.guard == Guard.DUCKED &&
         cover.any { it.id == man.shelter?.cover && it.shape.metresFrom(kill.at) <= COVER_REACH + ROUNDING }
     return when {
-        behindCover && !besideHim && !insideArc(world, man, kill.from) -> Reason.EXPOSED_SIDE
+        behindCover && !cameThrough && !insideArc(world, man, kill.from) -> Reason.EXPOSED_SIDE
         inTheOpen && man.action is Action.Reload -> Reason.RELOADING_IN_THE_OPEN
         inTheOpen && world.watch.openTicks > OPEN_TICKS -> Reason.OPEN_GROUND
         else -> null

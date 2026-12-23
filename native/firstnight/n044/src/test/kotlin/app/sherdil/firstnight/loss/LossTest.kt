@@ -623,15 +623,17 @@ class LossTest {
 
     @Test
     fun `Loss · the screen does not hear that a hidden man shot past the cover`() {
-        fun report(wall: Boolean): LossReport {
-            val world = yard().duckBehind()
-            if (wall) world.addCover(CoverKind.HUT_WALL, Shape.Box(20.0, 25.0, 0.3, 10.0))
-            return rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(world).also {
-                assertEquals(Reason.EXPOSED_SIDE, it.fall.reason)
-            }.lossReport(0.0)!!
+        fun report(hidden: Boolean): LossReport {
+            val rules = Rules.BASE
+                .with(Stage.SENSES) { if (hidden) it.visible.clear() }
+                .with(Stage.DAMAGE) { if (it.tick == 3L) { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) } }
+                .withLossRecord { null }
+            val world = rules.play(yard().duckBehind())
+            assertEquals(Reason.EXPOSED_SIDE, world.fall.reason)
+            return world.lossReport(0.0)!!
         }
-        assertEquals(Reason.EXPOSED_SIDE, report(wall = false).reason)
-        assertNull(report(wall = true).reason)
+        assertEquals(Reason.EXPOSED_SIDE, report(hidden = false).reason)
+        assertNull(report(hidden = true).reason)
     }
 
     @Test
@@ -790,5 +792,17 @@ class LossTest {
         assertFailsWith<IllegalStateException> { rules {}.withLossRecord { null }.step(yard(), Input()) }
         // The rules of the night bring their own record.
         assertFailsWith<IllegalStateException> { Rules.BASE.withMission().withLossRecord { null }.step(chowki7().start(seed = 7), Input()) }
+    }
+
+    @Test
+    fun `Loss · a round through his own long high wall did not come past his cover`() {
+        fun reason(degrees: Int, kind: CoverKind): Reason? {
+            // He ducks 0.8 m south of the wall.
+            val world = yard().duckBehind(kind, Shape.Box(20.0, 28.9, 20.0, 0.3))
+            val from = Vec2(30.0, 30.0) + forward(degrees * PI / 180) * 15.0
+            return rules { it.foe(WEST)!!.pos = from; it.kill(Cause.BULLET, WEST, Weapon.AK, from) }.play(world).fall.reason
+        }
+        for (degrees in listOf(61, 70, 80)) for (side in listOf(1, -1)) assertNull(reason(degrees * side, CoverKind.HUT_WALL), "$degrees")
+        for (degrees in listOf(95, 135, 180)) assertEquals(Reason.EXPOSED_SIDE, reason(degrees, CoverKind.HUT_WALL), "$degrees")
     }
 }
