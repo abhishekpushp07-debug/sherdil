@@ -5,9 +5,6 @@ enum class ItemKind(val id: String) {
     THROWABLE("throwable"), HEALTH("health"), INTEL("intel"), KEY("key"),
 }
 
-/** How rare a find is, from the plainest to the best. */
-enum class Tier(val id: String) { AAM("aam"), ACHHA("achha"), DURLABH("durlabh"), KHAAS("khaas") }
-
 /** Gear that has its own place on the body instead of in the bag. */
 enum class Wear(val id: String) { VEST("vest"), HELMET("helmet"), PACK("pack") }
 

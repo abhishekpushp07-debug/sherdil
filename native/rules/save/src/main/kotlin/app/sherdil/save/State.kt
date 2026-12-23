@@ -178,6 +178,7 @@ private fun SaveWriter.soldier(soldier: Soldier) {
     long(soldier.id)
     point(soldier.pos)
     double(soldier.hp)
+    double(soldier.lowestHp)
     body(soldier)
     choice(soldier.gait)
     optional(soldier.change) {
@@ -205,6 +206,7 @@ private fun SaveWriter.soldier(soldier: Soldier) {
 }
 
 private fun SaveReader.soldier(fromOlderRules: Boolean) = Soldier(id = long(), pos = point(), hp = double()).also {
+    it.lowestHp = double()
     body(it)
     it.gait = choice(Gait.entries)
     it.change = optional { StanceChange(to = choice(Stance.entries), ticksLeft = int()) }
@@ -322,6 +324,7 @@ private fun SaveWriter.aim(aim: Aim) {
     optional(aim.settledGun) { long(it) }
     optional(aim.tapped) { long(it) }
     int(aim.tappedHiddenTicks)
+    optional(aim.tappedAt) { point(it) }
 }
 
 private fun SaveReader.aim(aim: Aim) {
@@ -331,6 +334,7 @@ private fun SaveReader.aim(aim: Aim) {
     aim.settledGun = optional { long() }
     aim.tapped = optional { long() }
     aim.tappedHiddenTicks = int()
+    aim.tappedAt = optional { point() }
 }
 
 private fun SaveWriter.foe(foe: Foe) {

@@ -157,9 +157,10 @@ class ChainTest {
     @Test
     fun `Squad · an old report does not replace a newer sound`() {
         val world = ambush(first = FoeKind.RADIOWALA)
-        val second = Vec2(150.0, 20.0)
+        // Both shots fall on his side of the wall, which would muffle them.
+        val second = Vec2(150.0, 90.0)
         val shots = rules.with(Stage.FIRE) {
-            if (it.tick == 5L) it.events += Event.Noise(it.soldier.id, Vec2(140.0, 20.0), radius = 60.0)
+            if (it.tick == 5L) it.events += Event.Noise(it.soldier.id, Vec2(140.0, 90.0), radius = 60.0)
             if (it.tick == 60L) it.events += Event.Noise(it.soldier.id, second, radius = 60.0)
         }
         // Man 1 saw the soldier at tick 18. His report comes in after the second shot.
