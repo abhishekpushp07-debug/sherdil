@@ -21,7 +21,8 @@ private val Heard.isShot get() = blur == 0.0 && radius >= Hearing.ALARM_METRES &
 /** The senses keep only the last sound, so a step would hide the shot before it. Whoever hears one takes it that it was meant for him. */
 internal fun rememberShots(world: World) {
     val shots = Pressure.of(world).shots
-    shots -= shots.keys - world.foes.map { it.id }.toSet()
+    // When his search is over he forgets it.
+    shots -= shots.keys - world.foes.filter { isAlarmed(world, it) }.map { it.id }.toSet()
     for (foe in world.foes) {
         val heard = Senses.of(world)[foe].heard?.takeIf { it.tick == world.tick && it.isShot } ?: continue
         shots[foe.id] = Known(Avoid(heard.at, headingOf(foe.pos - heard.at)), heard.tick)

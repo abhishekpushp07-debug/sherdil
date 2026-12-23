@@ -54,15 +54,21 @@ fun grenadesLeft(world: World, foe: Foe): Int {
 }
 
 /** The newest place that a man in the fight knows, also while he searches. Null for everyone who has no part in it. */
-internal fun quarry(world: World, foe: Foe): Known? = newest(world, foe)?.takeIf { hunts(world, foe, it.at) }
-
-/** Whether he is after a soldier at this place. He is not when he only suspects something, gave up or is far away. */
-internal fun hunts(world: World, foe: Foe, place: Vec2): Boolean {
-    val state = Minds.of(world)[foe].state
-    if (!takesPart(world, foe) || state is State.Routine || state is State.Suspicious) return false
-    // A noise somewhere else can alarm a man who only glimpsed the soldier.
-    return state !is State.Alert || distance(place, state.lastKnown) <= SAME_PLACE
+internal fun quarry(world: World, foe: Foe): Known? = newest(world, foe)?.takeIf { known ->
+    // No step or shout after a shot makes him forget where it came from.
+    if (known == Pressure.of(world).shots[foe.id]) hunts(world, foe) else huntsWhereHeSaw(world, foe, known.at)
 }
+
+/** Whether he is after a soldier he saw at this place. A noise somewhere else can alarm a man who only glimpsed him. */
+internal fun huntsWhereHeSaw(world: World, foe: Foe, place: Vec2): Boolean {
+    val state = Minds.of(world)[foe].state
+    return hunts(world, foe) && (state !is State.Alert || distance(place, state.lastKnown) <= SAME_PLACE)
+}
+
+/** He is after nobody when he only suspects something, gave up or is far away. */
+private fun hunts(world: World, foe: Foe) = takesPart(world, foe) && isAlarmed(world, foe)
+
+internal fun isAlarmed(world: World, foe: Foe) = Minds.of(world)[foe].state.let { it !is State.Routine && it !is State.Suspicious }
 
 /** A man who is dead, gave up, runs for an exit, fell back or is far away has no part in the fight. */
 private fun takesPart(world: World, foe: Foe) = canFight(world, foe) && foe.id !in Pressure.of(world).hurt

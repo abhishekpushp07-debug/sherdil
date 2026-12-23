@@ -1,6 +1,8 @@
 package app.sherdil.ai.pressure
 
 import app.sherdil.ai.minds.Act
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
@@ -57,6 +59,11 @@ class HeardTest {
 
     private val fires: World.() -> Unit = { shootAt(this, soldier, Weapon.INSAS, foes[0], chance = 0.0) }
     private fun World.sound(radius: Double) { events += Event.Noise(soldier.id, soldier.pos, radius, soldier.raised, height = soldier.eyes - soldier.raised) }
+    private fun World.shout(at: Vec2) {
+        Senses.of(this)[foes[0]].heard = Heard(at, tick, radius = 25.0, blur = 0.0)
+        raise(this, foes[0], Notice.ALERT, at)
+    }
+
     private fun World.neverSaw(foe: Foe) = Senses.of(this)[foe].lastSeen == null
     private fun World.front(foe: Foe) = Pressure.of(this).flanks[foe.id]?.front
 
@@ -133,8 +140,7 @@ class HeardTest {
         assertEquals(null, after { sound(Sound.BLAST.radius) }, "A grenade that bursts")
         assertEquals(null, after(hears = false) { shootAt(this, foes[1], Weapon.AK, soldier, chance = 0.0) }, "The shot of a mate")
         assertEquals(null, after {
-            Senses.of(this)[foes[0]].heard = Heard(place, tick, radius = 25.0, blur = 0.0)
-            raise(this, foes[0], Notice.ALERT, place)
+            shout(place)
         }, "A shout")
         assertEquals(null, after {
             shootAt(this, soldier, Weapon.INSAS, foes[0], chance = 0.0)
@@ -211,5 +217,43 @@ class HeardTest {
         world.foes.clear()
         world.wait(1)
         assertEquals(emptyMap(), Pressure.of(world).shots)
+    }
+
+    @Test
+    fun `Flank · a shout or steps elsewhere after the shot do not make him forget it, and a later shot counts`() {
+        val away = Vec2(70.0, 20.0)
+        val step: World.() -> Unit = { events += Event.Step(soldier.id, away, Surface.WOOD, 30.0) }
+        for (later in listOf(step, { shout(away) })) {
+            val rusher = night(Vec2(50.0, 24.0))
+            rusher.wait(60, 0 to fires, 20 to later)
+            assertEquals(away, Senses.of(rusher)[rusher.foes[0]].heard?.at)
+            assertEquals(place, rusher.front(rusher.foes[0])?.at)
+
+            val thrower = night(Vec2(50.0, 24.0), kind = FoeKind.GOLABAAZ)
+            thrower.wait(186, 0 to fires, 60 to later)
+            assertEquals(place, Pressure.of(thrower).windUp?.target)
+        }
+
+        val world = night(Vec2(50.0, 24.0))
+        world.wait(30, 0 to fires, 10 to { shout(away) })
+        world.soldier.pos = Vec2(56.0, 50.0)
+        world.wait(2, 0 to { sound(80.0) })
+        assertEquals(world.soldier.pos, world.front(world.foes[0])?.at)
+    }
+
+    @Test
+    fun `Flank · once he has given up his search, a shout does not bring back the old shot`() {
+        val world = night(Vec2(50.0, 24.0), kind = FoeKind.GOLABAAZ)
+        val man = world.foes[0]
+        Pressure.of(world).hold = true
+        world.wait(1, 0 to fires)
+        // He searches, finds nothing and goes back to his work.
+        world.soldier.pos = Vec2(95.0, 95.0)
+        repeat(4000) { if (it == 0 || Minds.of(world)[man].state != State.Routine) world.wait(2) }
+        assertEquals(State.Routine, Minds.of(world)[man].state)
+        Pressure.of(world).hold = false
+        man.pos = Vec2(50.0, 24.0)
+        world.wait(60, 0 to { shout(Vec2(70.0, 20.0)) }) { assertEquals(null, Pressure.of(this).windUp) }
+        assertTrue(Minds.of(world)[man].state is State.Alert)
     }
 }
