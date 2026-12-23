@@ -23,17 +23,18 @@ fun stick(gait: Gait, way: Vec2 = Vec2(1.0, 0.0)): Input = when (gait) {
 
 /** Figures at even display times, with the contacts by tick. Frame f is f / perTick ticks after the first tick. */
 class Take(val figures: List<Figure>, val contacts: List<Contact>, val phases: List<Double>, private val perTick: Int) {
-    val measure get() = Measure(figures, 1 / (30.0 * perTick))
+    val dt = 1 / (30.0 * perTick)
+    val measure get() = Measure(figures, dt)
     fun atTick(tick: Int) = figures[(tick - 1) * perTick]
     fun ticks(from: Int, to: Int) = Take(figures.subList((from - 1) * perTick, (to - 1) * perTick + 1), contacts, phases, perTick)
 }
 
 /** Plays the rules for some ticks and films one body with several figures in every tick. */
 fun film(
-    world: World, ticks: Int, perTick: Int = 8, who: Long = world.soldier.id, seed: Long = 7, build: Build = Build(),
+    world: World, ticks: Int, perTick: Int = 8, who: Long = world.soldier.id, seed: Long = 7,
     input: (Int) -> Input,
 ): Take {
-    val walker = Walker(who, build, seed)
+    val walker = Walker(who, seed)
     walker.observe(world)
     val figures = mutableListOf<Figure>()
     val contacts = mutableListOf<Contact>()
@@ -43,7 +44,7 @@ fun film(
         walker.observe(world)
         contacts += walker.contacts
         phases += walker.phase
-        for (i in 1..perTick) if (tick > 1 || i == perTick) figures += walker.sample(i / perTick.toDouble())
+        for (i in 1..perTick) if (tick > 1 || i == perTick) figures += figure(walker.sample(i / perTick.toDouble()))
     }
     return Take(figures, contacts, phases, perTick)
 }

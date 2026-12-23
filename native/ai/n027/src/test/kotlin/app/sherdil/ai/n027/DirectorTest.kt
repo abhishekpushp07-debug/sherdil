@@ -733,15 +733,21 @@ class DirectorTest {
     }
 
     private val open = arrayOf(Vec2(200.0, 310.0), Vec2(208.0, 310.0), Vec2(208.0, 316.0), Vec2(201.0, 317.0))
-    private val near = Rules.BASE.withBeats()
-    private val sorted = near.direct(::walkBeat)
+    private val near = Rules.BASE.withRoutines()
+    private val sorted = near.direct(::walkRoutine)
 
     @Test
     fun `Director · far foes step at five hertz`() {
+        var strolls = 0
+        val sorted = near.direct { world, foe, ticks ->
+            strolls++
+            walkRoutine(world, foe, ticks)
+        }
         for (blocked in listOf(false, true)) {
             val world = beat(*open, blocked = blocked)
             val full = world.copy()
             val man = world.foes[0]
+            strolls = 0
             for (tick in 1..900) {
                 sorted.step(world, Input())
                 near.step(full, Input())
@@ -749,15 +755,15 @@ class DirectorTest {
                 assertTrue(distance(man.pos, full.foes[0].pos) <= 0.3, "Tick $tick: ${man.pos}, a near man is at ${full.foes[0].pos}")
                 assertTrue(world.cover.none { man.pos in it.shape })
             }
-            assertEquals(150, Beats.of(world).walks[man.id], "Five steps a second for thirty seconds")
+            assertEquals(150, strolls, "Five steps a second for thirty seconds")
         }
         // They take turns, so the work spreads over the ticks.
         val world = beat(*open)
         repeat(5) { world.addFoe(FoeKind.PEHREDAR, open[1], Routine.Patrol(open.toList())) }
         repeat(6) {
-            val before = Beats.of(world).walks.values.sum()
+            strolls = 0
             sorted.step(world, Input())
-            assertEquals(1, Beats.of(world).walks.values.sum() - before)
+            assertEquals(1, strolls)
         }
     }
 
