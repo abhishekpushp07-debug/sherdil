@@ -3,6 +3,7 @@ package app.sherdil.ai.minds
 import app.sherdil.rules.DT
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -65,18 +66,22 @@ private const val AHEAD_METRES = 0.3
 /** Ticks between two looks for a way round. */
 private const val ASIDE_EVERY = 10
 
-/** Half a turn takes a second. */
-private const val TURN_PER_TICK = PI / TICKS_PER_SECOND
+/** Radians a second. A machine gunner is so slow that the soldier can walk round behind him. */
+private const val TURN = 4 * PI / 3
+private const val MACHINEGUN_TURN = PI / 3
 
 /** He sets off once he faces his way to within 20 degrees, so he never walks backwards. */
 private const val SET_OFF_ANGLE = PI / 9
 
 internal val AT_REST = Vec2(0.0, 0.0)
 
-/** Turns him towards a heading for one tick. */
-internal fun face(foe: Foe, heading: Double) {
+/** Turns him towards a heading for one tick, at half his speed while rounds keep him down. */
+fun face(world: World, foe: Foe, heading: Double) {
     val rest = turn(foe.heading, heading)
-    foe.heading = if (abs(rest) <= TURN_PER_TICK) heading else foe.heading + sign(rest) * TURN_PER_TICK
+    val mind = Minds.of(world)[foe]
+    val speed = if (foe.kind == FoeKind.MACHINEGUN) MACHINEGUN_TURN else TURN
+    val most = speed * DT * if (mind.pinned || mind.slowed) 0.5 else 1.0
+    foe.heading = if (abs(rest) <= most) heading else foe.heading + sign(rest) * most
 }
 
 /**
@@ -100,13 +105,14 @@ fun walkTo(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
     val way = (around ?: to) - from
     val length = way.length
     var blocked = false
+    var ready = true
     if (length > 0.0) {
         val step = min(speed * DT, length)
         val end = slide(world, from, way * (step / length)).end
         blocked = distance(from, end) < step * BLOCKED_SHARE
         val heading = headingOf(if (blocked) way else end - from)
-        face(foe, heading)
-        val ready = abs(turn(foe.heading, heading)) <= SET_OFF_ANGLE
+        face(world, foe, heading)
+        ready = abs(turn(foe.heading, heading)) <= SET_OFF_ANGLE
         if (ready && !blocked) {
             foe.pos = end
             foe.velocity = (end - from) * TICKS_PER_SECOND.toDouble()
@@ -121,7 +127,8 @@ fun walkTo(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
     // He walks right onto the place, and stops short of it only where something is in the way.
     val arrived = left < ON_IT_METRES || blocked && left <= ARRIVAL_METRES
     val gained = progress.gained + before - left
-    val ticks = progress.ticks + 1
+    // A slow man who still turns round is not stuck.
+    val ticks = if (ready) progress.ticks + 1 else progress.ticks
     mind.progress = when {
         arrived -> Progress(to, foe.pos, arrived = true)
         gained >= STUCK_METRES -> Progress(to, foe.pos, around = around)

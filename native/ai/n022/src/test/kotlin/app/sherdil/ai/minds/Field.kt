@@ -58,7 +58,7 @@ internal fun Sense.hear(world: World, at: Vec2, tick: Long = world.tick, loud: D
 
 /**
  * Plays on and looks at one man after every tick, as a player would: he takes no longer step than his speed allows, turns
- * no faster than half a circle a second and walks the way he looks.
+ * no faster than 240 degrees a second and walks the way he looks.
  */
 internal fun World.watch(ticks: Int, foe: Foe = foes[0], speed: Double = 1.8, rules: Rules = RULES, look: (Int) -> Unit = {}) = repeat(ticks) { tick ->
     val from = foe.pos
@@ -66,7 +66,7 @@ internal fun World.watch(ticks: Int, foe: Foe = foes[0], speed: Double = 1.8, ru
     play(1, rules)
     // Where a box meets a circle, slide can push a body up to 2 cm farther than its step.
     assertTrue(distance(from, foe.pos) <= speed * DT + 0.02, "Foe ${foe.id} jumped from $from to ${foe.pos}")
-    assertTrue(abs(turn(heading, foe.heading)) <= PI * DT + 1e-9, "Foe ${foe.id} snapped round at ${foe.pos}")
+    assertTrue(abs(turn(heading, foe.heading)) <= 4 * PI / 3 * DT + 1e-9, "Foe ${foe.id} snapped round at ${foe.pos}")
     if (foe.pos != from) {
         val aside = abs(turn(foe.heading, headingOf(foe.pos - from)))
         assertTrue(aside <= PI / 9 + 1e-6, "Foe ${foe.id} walks ${aside * 180 / PI} degrees sideways at ${foe.pos}")

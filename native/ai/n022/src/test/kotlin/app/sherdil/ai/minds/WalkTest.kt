@@ -49,7 +49,7 @@ class WalkTest {
     @Test
     fun `Walk · he turns round before he walks back`() {
         val world = field(start)
-        world.walk(2.0, limit = 20) { Vec2(20.0, 30.0) }
+        world.walk(2.0, limit = 19) { Vec2(20.0, 30.0) }
         assertEquals(start, world.foes[0].pos)
         assertEquals(Walk.ARRIVED, world.walk(2.0) { Vec2(20.0, 30.0) }.first)
         assertEquals(PI, abs(world.foes[0].heading), 1e-6)

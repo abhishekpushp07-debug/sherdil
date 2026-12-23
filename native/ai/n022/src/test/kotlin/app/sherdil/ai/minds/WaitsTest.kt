@@ -157,9 +157,10 @@ class WaitsTest {
         val foe = world.foes[0]
         val start = foe.pos
         world.play()
-        assertEquals(PI / 30, abs(foe.heading), 1e-9, "Nobody turns at once")
-        world.play(29)
-        assertEquals(29 * PI / 30, abs(foe.heading), 1e-9)
+        assertEquals(8 * PI / 180, abs(foe.heading), 1e-9, "Nobody turns at once")
+        world.play(19)
+        assertEquals(160 * PI / 180, abs(foe.heading), 1e-9)
+        world.play(10)
         assertEquals(start, foe.pos, "In a fight his feet belong to the fighting rules")
         world.play(60)
         assertEquals(1.8 * 2, distance(start, foe.pos), 0.1)

@@ -31,6 +31,15 @@ class Mind {
      */
     var taken = false
 
+    /**
+     * A later phase sets this in every tick in which rounds keep the man down. He then turns at half his speed until the
+     * next tick is over. N022 clears the mark when it reads it.
+     */
+    var pinned = false
+
+    /** He was pinned when this tick began. A later phase may still turn him after N022 has cleared the mark. */
+    internal var slowed = false
+
     /** He runs for an exit and is done with all this. N022 leaves him alone, like a man who surrendered. */
     var out = false
 
@@ -91,6 +100,8 @@ class Mind {
         it.state = state
         it.pose = pose
         it.taken = taken
+        it.pinned = pinned
+        it.slowed = slowed
         it.out = out
         it.duty = duty
         it.route = route
@@ -109,6 +120,8 @@ class Mind {
         state.digest(this)
         add(pose)
         add(taken)
+        add(pinned)
+        add(slowed)
         add(out)
         addOptional(duty) { it.digest(this) }
         addAll(route) { add(it) }
@@ -162,14 +175,19 @@ internal fun minds(walker: Walker) = Rule { world ->
     val minds = Minds.own(world)
     for (foe in world.foes) {
         val sense = senses[foe]
-        if (!sense.far && foe.hostile && !minds[foe].out) {
+        val mind = minds[foe]
+        if (!sense.far) {
+            mind.slowed = mind.pinned
+            mind.pinned = false
+        }
+        if (!sense.far && foe.hostile && !mind.out) {
             live(world, foe, minds.own(foe), sense, walker)
             continue
         }
         // Whoever moves him instead does so in a later rule.
         foe.velocity = AT_REST
         // A far man still means to do what he announced. The others never will.
-        if (!sense.far) minds[foe].pending = null
+        if (!sense.far) mind.pending = null
     }
 }
 
@@ -221,7 +239,7 @@ private fun act(world: World, foe: Foe, mind: Mind, walker: Walker) {
         is State.Alert -> hold(foe, mind, Pose.AIM)
         is State.Combat -> {
             hold(foe, mind, Pose.AIM)
-            if (state.lastKnown != foe.pos) face(foe, headingOf(state.lastKnown - foe.pos))
+            if (state.lastKnown != foe.pos) face(world, foe, headingOf(state.lastKnown - foe.pos))
         }
         is State.Lost -> {
             hold(foe, mind, Pose.AIM)

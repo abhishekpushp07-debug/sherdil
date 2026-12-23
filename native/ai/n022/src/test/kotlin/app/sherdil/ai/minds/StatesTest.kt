@@ -351,6 +351,22 @@ class StatesTest {
     }
 
     @Test
+    fun `States · a warning that is taken back leads to nothing`() {
+        val world = field(Vec2(20.0, 20.0))
+        world.play(1, warnedBy(world))
+        world.play(5)
+        cancelTell(world, world.foes[0])
+        assertEquals(emptyList(), world.play(60))
+        // He is free to announce something else, and a man without a warning loses nothing.
+        cancelTell(world, world.foes[0])
+        assertEquals(true, startTell(world, world.foes[0], Act.DIVE, 0.5))
+        val before = field(Vec2(20.0, 20.0))
+        val print = before.fingerprint()
+        cancelTell(before, before.foes[0])
+        assertEquals(print, before.fingerprint())
+    }
+
+    @Test
     fun `States · the dead, the surrendered and those who run away do nothing they announced`() {
         val stops = listOf<(World) -> Unit>({ it.foes[0].hp = 0.0 }, { it.foes[0].surrendered = true }, { it.mind().out = true })
         for (stop in stops) {

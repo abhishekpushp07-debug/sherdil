@@ -67,14 +67,14 @@ private fun settled(world: World, foe: Foe, mind: Mind, walker: Walker): Boolean
 private fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose) {
     if (!settled(world, foe, mind, walker)) return
     hold(foe, mind, if (distance(foe.pos, mind.route[mind.leg]) <= ARRIVAL_METRES) pose else Pose.STAND)
-    face(foe, mind.facing)
+    face(world, foe, mind.facing)
 }
 
 private fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
     if (!settled(world, foe, mind, walker)) return
     hold(foe, mind, Pose.STAND)
     val more = mind.waits { SWEEP_TICKS }
-    face(foe, mind.facing + sweep(SWEEP_TICKS - mind.ticksLeft!!, SWEEP_TICKS))
+    face(world, foe, mind.facing + sweep(SWEEP_TICKS - mind.ticksLeft!!, SWEEP_TICKS))
     if (!more) mind.ticksLeft = null
 }
 
@@ -96,7 +96,7 @@ private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Do
     hold(foe, mind, Pose.STAND)
     val ticks = (pause * TICKS_PER_SECOND).roundToInt()
     val waits = mind.waits { ticks }
-    if (ticks > 0) face(foe, mind.facing + sweep(ticks - mind.ticksLeft!!, ticks))
+    if (ticks > 0) face(world, foe, mind.facing + sweep(ticks - mind.ticksLeft!!, ticks))
     if (!waits) nextLeg(mind)
 }
 
