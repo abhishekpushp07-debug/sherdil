@@ -354,7 +354,7 @@ private fun SaveWriter.aim(aim: Aim) {
     optional(aim.tapped) { long(it) }
     int(aim.tappedHiddenTicks)
     optional(aim.watched) { long(it) }
-    optional(aim.tappedAt) { point(it) }
+    optional(aim.seenAt) { point(it) }
 }
 
 private fun SaveReader.aim(aim: Aim) {
@@ -365,7 +365,7 @@ private fun SaveReader.aim(aim: Aim) {
     aim.tapped = optional { long() }
     aim.tappedHiddenTicks = int()
     aim.watched = optional { long() }
-    aim.tappedAt = optional { point() }
+    aim.seenAt = optional { point() }
 }
 
 private fun SaveWriter.foe(foe: Foe) {

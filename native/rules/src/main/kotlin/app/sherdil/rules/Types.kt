@@ -126,8 +126,8 @@ class Aim {
     /** The foe he keeps facing while a new magazine goes in, when he has no target. */
     var watched: Long? = null
 
-    /** Where the soldier last saw the one he chose or watches. */
-    var tappedAt: Vec2? = null
+    /** Where the soldier last saw the man he aims at or watches. */
+    var seenAt: Vec2? = null
 
     /** The next target or gun must settle from the beginning. */
     fun unsettle() {
@@ -144,7 +144,7 @@ class Aim {
         it.tapped = tapped
         it.tappedHiddenTicks = tappedHiddenTicks
         it.watched = watched
-        it.tappedAt = tappedAt
+        it.seenAt = seenAt
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -155,7 +155,7 @@ class Aim {
         addOptional(tapped) { add(it) }
         add(tappedHiddenTicks)
         addOptional(watched) { add(it) }
-        addOptional(tappedAt) { add(it) }
+        addOptional(seenAt) { add(it) }
     }
 }
 
