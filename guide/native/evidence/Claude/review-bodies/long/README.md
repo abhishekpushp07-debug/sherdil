@@ -17,3 +17,14 @@ Six seeds of one minute, 15 real foes, random thumbs, forced kills; two seeds fl
 For 2, tried on an older merge: `private val lies = (start.pose[Bone.PELVIS] * Vec3.UP).y < 0.5`, and `lies -> start` first in `at(seconds)`.
 
 Sound: no NaN and no exception. Two runs of the same input are equal to the last bit, also at 60 frames, uneven frames and with pauses. An hour of ticks kept no growing memory, but all foes were dead long before its end.
+
+## Again on `claude/sherdil-n006` at `e0a9547d3`
+
+`Walker.observe(world, recent)` turns the soldier's hips after his aim there, but only when it gets the `Recent`, which must observe the tick first. The first runs did not pass it. The same six seeds, out of about 25,700 frames with his gun up:
+
+| | Without `recent` | With it |
+|---|---|---|
+| His arms do not reach that far round | 6,663 | 2,647 |
+| A palm more than 1 cm off the gun | 3,670 | 1,352 |
+
+`Man.kt` in `native/watch` does not pass it either, so the films still show the old hips. `LongTest` passes it now, so it needs `e0a9547d3` or later.
