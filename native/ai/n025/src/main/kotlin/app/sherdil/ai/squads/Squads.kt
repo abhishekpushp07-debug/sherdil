@@ -2,6 +2,7 @@ package app.sherdil.ai.squads
 
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.pressure.withPressure
+import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
@@ -55,11 +56,15 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
         internal set
     internal var voice = Voice.QUIET
 
+    /** What tell() last put into his senses. Anything else there he heard himself. */
+    internal var words: Heard? = null
+
     internal fun copy() = Member(id, job).also {
         it.half = half
         it.order = order
         it.contact = contact
         it.voice = voice
+        it.words = words
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -69,6 +74,12 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
         add(order)
         addOptional(contact) { it.digest(this) }
         add(voice)
+        addOptional(words) {
+            add(it.at)
+            add(it.tick)
+            add(it.radius)
+            add(it.blur)
+        }
     }
 }
 
@@ -142,6 +153,13 @@ class Squads internal constructor(internal val plan: SquadPlan) : Part {
     /** The places the author chose where men may join the fight. */
     val entries: List<EntryPoint> get() = plan.entries
 
+    /** The calls that have brought help, by the ids of their contacts. They stay here after that help has arrived. */
+    internal val answered = mutableListOf<Long>()
+    internal val helpLeft get() = (plan.reinforcements?.cap ?: 0) - answered.size
+
+    /** Help on its way, oldest first. Each may come in from its tick on, and is due from then. */
+    internal val coming = mutableListOf<Waiting>()
+
     /** In id order. */
     val all: List<Squad> get() = inOrder
 
@@ -153,7 +171,7 @@ class Squads internal constructor(internal val plan: SquadPlan) : Part {
     internal val waiting = mutableListOf<Waiting>()
 
     /** The next id for a squad. The ids of squads that are still on their way are taken too. */
-    internal fun freeId() = maxOf(inOrder.lastOrNull()?.id ?: 0, waiting.maxOfOrNull { it.id } ?: 0) + 1
+    internal fun freeId() = maxOf(inOrder.lastOrNull()?.id ?: 0, (waiting + coming).maxOfOrNull { it.id } ?: 0) + 1
 
     internal fun add(squad: Squad) {
         inOrder.add(inOrder.count { it.id < squad.id }, squad)
@@ -183,6 +201,8 @@ class Squads internal constructor(internal val plan: SquadPlan) : Part {
         copy.messages += messages
         copy.waiting += waiting
         copy.aired = aired
+        copy.answered += answered
+        copy.coming += coming
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -192,6 +212,8 @@ class Squads internal constructor(internal val plan: SquadPlan) : Part {
         addAll(messages) { it.digest(this) }
         addAll(waiting) { it.digest(this) }
         add(aired)
+        addAll(answered) { add(it) }
+        addAll(coming) { it.digest(this) }
     }
 
     companion object {

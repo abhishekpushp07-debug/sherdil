@@ -24,8 +24,8 @@ object SavingGame {
 
 /**
  * A real process is killed with SIGKILL while it saves. A record goes out in one write, so a kill falls between the steps of a
- * save and not inside a file. InterruptedSaveTest cuts a file at every byte. The kernel keeps what the process had written, so this says nothing
- * about a loss of power, and the folder itself is never synced.
+ * save and not inside a file. InterruptedSaveTest cuts a file at every byte. The kernel keeps what the process had written, so
+ * this says nothing about a loss of power. PowerCutTest does that, on a disk made for the test.
  */
 class KilledGameTest {
     @TempDir

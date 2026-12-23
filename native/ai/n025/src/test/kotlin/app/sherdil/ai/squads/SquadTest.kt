@@ -154,4 +154,23 @@ class SquadTest {
         assertEquals(mapOf(1L to listOf(1L, 2L, 3L, 4L)), ids(Squads.of(more)))
         assertEquals(listOf(2L, 4L), play(more, 60).only<Told>().map { it.second.receiver })
     }
+
+    @Test
+    fun `Squad · reinforcements are checked and count in the state`() {
+        val yard = men()
+        val door = listOf(EntryPoint(1, Vec2(30.0, 30.0), EntryKind.DOOR))
+        val two = Reinforcements(listOf(listOf(FoeKind.DHAAVA), listOf(FoeKind.SARDAR)))
+        fun problems(help: Reinforcements, entries: List<EntryPoint> = door) = SquadPlan(entries = entries, reinforcements = help).problems(yard)
+        assertEquals(emptyList(), problems(two) + problems(two.copy(cap = 2)))
+        assertEquals(listOf("Reinforcements have no entry"), problems(two, entries = emptyList()))
+        assertEquals(listOf("Reinforcements have a cap of 3, but 2 squads"), problems(two.copy(cap = 3)))
+        assertEquals(listOf("Reinforcements have a cap of 0, but 2 squads"), problems(two.copy(cap = 0)))
+        assertEquals(
+            listOf("Reinforcements have a squad of 0 men, not 1 to 17", "Reinforcements have a squad of 18 men, not 1 to 17"),
+            problems(Reinforcements(listOf(emptyList(), List(18) { FoeKind.DHAAVA }))),
+        )
+        val prints = listOf(null, two, two.copy(cap = 2), two.copy(optional = false), two.copy(squads = two.squads.reversed()), two.copy(squads = listOf(two.squads.flatten())))
+            .map { yard.with(SquadPlan(entries = door, reinforcements = it)).world(1).fingerprint() }
+        assertEquals(prints.size, prints.toSet().size)
+    }
 }

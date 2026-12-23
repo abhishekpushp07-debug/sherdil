@@ -39,7 +39,7 @@ class World(
     val lamps = lamps.toList()
     private val pieces = cover.toMutableList()
 
-    /** Change it only through breakCover and addCover, so sight never uses a piece that is gone. */
+    /** Change it only through removeCover and addCover, so sight never uses a piece that is gone. */
     val cover: List<Cover> get() = pieces
     private var coverGrid: CoverGrid? = null
 
@@ -86,9 +86,9 @@ class World(
         return id
     }
 
-    fun addItem(itemId: String, pos: Vec2, count: Int = 1, gun: Gun? = null, left: Double? = null): Long {
+    fun addItem(itemId: String, pos: Vec2, count: Int = 1, gun: Gun? = null, left: Double? = null, raised: Double = 0.0): Long {
         val id = nextId++
-        items += Item(id, itemId, pos, count, gun, left)
+        items += Item(id, itemId, pos, count, gun, left).also { it.raised = raised }
         return id
     }
 
@@ -143,6 +143,7 @@ class World(
         for (civilian in civilians) if (civilian.pos !in size) return "Civilian ${civilian.id} is outside the map"
         for (item in items) {
             if (item.pos !in size) return "Item ${item.id} is outside the map"
+            if (!item.raised.isFinite() || item.raised < 0.0) return "Item ${item.id} lies at an impossible height"
             if (item.count < 0) return "Item ${item.id} has a negative count"
             // A gun under another name would be packed as that thing, and the gun lost.
             if (item.gun != null && item.gun.weapon.id != item.itemId) return "Item ${item.id} is a ${item.itemId} and holds a gun of another kind"
