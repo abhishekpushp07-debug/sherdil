@@ -135,6 +135,9 @@ class Fighting private constructor() : Part {
 
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
 
+    /** The place someone has claimed. Asking does not make a fighter of him. */
+    internal fun spotOf(foe: Foe) = fighters[foe.id]?.spot
+
     internal fun gridFor(world: World) = grid?.takeIf { it.matches(world) } ?: Grid(world.size, world.cover)
 
     /** Follows the cover. Men whose path new cover may block, and men who had no path at all, ask again. */
