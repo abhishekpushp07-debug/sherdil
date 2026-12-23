@@ -1,0 +1,152 @@
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+index 9a5a686a6..e5c8a4002 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+@@ -330,7 +330,7 @@ private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
+     trigger(gun, held = true) {
+         gun.rounds--
+         left--
+-        if (blind) blindRound(world, foe, gun, threat) else shootAt(world, foe, gun.weapon, world.soldier, chance, gun)
++        if (blind) blindRound(world, foe, gun, if (System.getenv("SPY_MUTANT") != null) world.soldier.pos else threat) else shootAt(world, foe, gun.weapon, world.soldier, chance, gun)
+         left > 0 && gun.rounds > 0 && world.soldier.hp > 0.0
+     }
+     return plan.copy(fired = gun.weapon.burstRounds - left)
+diff --git a/native/firstnight/n039/build.gradle.kts b/native/firstnight/n039/build.gradle.kts
+index ba747bfab..babcf94d1 100644
+--- a/native/firstnight/n039/build.gradle.kts
++++ b/native/firstnight/n039/build.gradle.kts
+@@ -7,6 +7,7 @@ configurations[tools.implementationConfigurationName].extendsFrom(configurations
+ 
+ dependencies {
+     "testImplementation"(tools.output)
++    "testImplementation"(project(":n044"))
+     "testImplementation"(testFixtures("app.sherdil:save:0.1.0"))
+ }
+ 
+@@ -36,3 +37,7 @@ goldenTask("goldenRecord", "Records the canonical night again, on purpose") {
+ tasks.named("check") {
+     dependsOn(golden)
+ }
++tasks.register<JavaExec>("spy") {
++    classpath = sourceSets.test.get().runtimeClasspath
++    mainClass = "app.sherdil.firstnight.Spy"
++}
+diff --git a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt
+index 3211b5e4c..9f2434306 100644
+--- a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt
++++ b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt
+@@ -58,6 +58,10 @@ class Player(private val attempt: Attempt) {
+     val left get() = Slot.entries.mapNotNull { world.soldier[it] }.let { guns -> guns.sumOf { it.rounds } + guns.map { it.weapon.calibre }.distinct().sumOf { it?.let(world.soldier.ammo::get) ?: 0 } }
+     val reloading get() = world.soldier.action is Action.Reload
+     val playing get() = world.status == Status.PLAYING
++    val seed get() = world.seed
++    val hint get() = world.healHint != null
++    val heals get() = world.soldier.action is Action.Heal
++    val shots get() = world.events.any { it is app.sherdil.rules.Event.Shot }
+     /** Whoever runs away is no danger any more. */
+     val enemies: List<Foe> get() = world.visible.mapNotNull { id -> world.foes.find { it.id == id } }.filter { it.hp > 0.0 && !it.leaving }
+     val nearest get() = enemies.minByOrNull { distance(it.pos, at) }
+@@ -402,7 +406,14 @@ private val SIDES = with(HUT) { listOf(Vec2(x + w + 1.5, y + h / 2), Vec2(x + w
+  * He goes to the trench when the screen sends him there. The text keeps him there, and only the falling bar of the
+  * hut calls him away. The two of them differ in where they look then.
+  */
+-class Beginner(private val me: Player) {
++class Beginner(private val me: Player, private val heals: Boolean = false) {
++    private val rng = app.sherdil.rules.Rng(me.seed * 6007 + 11)
++    /** MEASURING: 0.35 to 0.7 s, drawn anew at every hit and for every man he notices. */
++    private var react = draw()
++    private fun draw() = 11 + rng.below(11)
++    private var hinted = -1
++    private var healWait = 0
++    private var healing = false
+     private var health = me.health
+     private var sinceHit = Int.MAX_VALUE / 2
+     private var sinceSeen = Int.MAX_VALUE / 2
+@@ -415,10 +426,27 @@ class Beginner(private val me: Player) {
+     private suspend fun SequenceScope<Input>.act(input: Input) {
+         yield(input)
+         notice()
++        if (heals) bandage()
+     }
+ 
++    /** MEASURING: he notices the button 1.0 to 2.5 s after it began to pulse, presses it for one tick and stays behind his cover for the 4 s. */
++    private suspend fun SequenceScope<Input>.bandage() {
++        if (healing) return
++        if (!me.hint) { hinted = -1; return }
++        if (hinted < 0) { hinted = 0; healWait = 30 + rng.below(46) }
++        if (hinted++ < healWait) return
++        healing = true
++        yield(Input(heal = true, aad = true)); notice()
++        while (me.playing && me.heals) { yield(Input(aad = true, holdFire = true)); notice() }
++        healing = false; hinted = -1
++    }
++
++    private fun foeCameBack() = sinceSeen > react && me.enemies.any { it.hostile }
++
+     private fun notice() {
+-        sinceHit = if (me.health < health && sinceHit > REACTION) 0 else sinceHit + 1
++        val hit = me.health < health && sinceHit > react
++        if (hit || sinceHit > react + DOWN && foeCameBack()) react = draw()
++        sinceHit = if (hit) 0 else sinceHit + 1
+         health = me.health
+         // Nobody hides from a man with his hands up.
+         val foe = me.enemies.filter { it.hostile }.minByOrNull { distance(it.pos, me.at) }
+@@ -433,7 +461,7 @@ class Beginner(private val me: Player) {
+ 
+     /** Fights where he stands, and from cover once he has been hit. It ends when he is not in danger any more. */
+     private suspend fun SequenceScope<Input>.fight() {
+-        if (sinceHit == REACTION) {
++        if (sinceHit == react) {
+             me.shelter(danger ?: me.at)?.let {
+                 run(it)
+                 cover = it
+@@ -449,12 +477,12 @@ class Beginner(private val me: Player) {
+             act(Input())
+             act(Input(take = PISTOL.first))
+         }
+-        val duck = hiding && (me.reloading || empty || sinceHit in REACTION..<REACTION + DOWN)
++        val duck = hiding && (me.reloading || empty || sinceHit in react..<react + DOWN)
+         act(Input(aad = duck, reload = empty && me.spare > 0, swap = me.other.takeIf { empty && me.spare == 0 }))
+-        if (sinceSeen > CALM && sinceHit > REACTION + DOWN) hiding = false
++        if (sinceSeen > CALM && sinceHit > react + DOWN) hiding = false
+     }
+ 
+-    private val inTrouble get() = hiding || sinceHit <= REACTION
++    private val inTrouble get() = hiding || sinceHit <= react
+ 
+     /** Goes on with what he wants to do as soon as nobody hurts him. */
+     private suspend fun SequenceScope<Input>.reach(to: Vec2, until: () -> Boolean = { false }) {
+@@ -483,7 +511,7 @@ class Beginner(private val me: Player) {
+      * Places this many devices at first, and the rest only when the clock stands at zero for them.
+      * Defends the place he was sent to, or else the nearest of these, and goes on to the next one when the hut suffers and he sees nobody.
+      */
+-    suspend fun SequenceScope<Input>.play(places: List<Vec2>, devices: Int = SPOTS.size, comesBack: Boolean = true) {
++    suspend fun SequenceScope<Input>.play(places: List<Vec2>, devices: Int = SPOTS.size, comesBack: Boolean = true, quiet: Boolean = false) {
+         reach(checkNotNull(me.screen.target)) { me.screen.step !is Step.Reach }
+         // The text names a jacket, bandages, rounds and two claymores, and all of them lie here.
+         for ((id, at) in listOf(thing(301), thing(306), thing(303), thing(304))) take(id, at)
+@@ -497,11 +525,13 @@ class Beginner(private val me: Player) {
+         cover = null
+         var post = 0
+         var hut = 100.0
++        var still = 0
+         while (me.playing && (me.screen.step is Step.Plant || me.screen.step is Step.Defend)) {
+-            if (comesBack && me.screen.word == Word.CLOCK_WAITS) plant(SPOTS.size)
++            still = if (me.shots || sinceSeen == 0) 0 else still + 1
++            if (comesBack && me.screen.word == Word.CLOCK_WAITS && (!quiet || still >= 150)) { plant(SPOTS.size); if (quiet) cover = null }
+             val now = me.screen.hutHealth ?: 100.0
+             // The bar of the hut falls and he sees nobody from here, so he looks from the next place.
+-            if (now < hut && sinceSeen > REACTION) {
++            if (now < hut && sinceSeen > react) {
+                 post = (post + 1) % posts.size
+                 cover = null
+                 hut = 0.0
+@@ -531,3 +561,8 @@ val beginnerWhoForgets: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.
+ 
+ /** The same, but nothing ever makes him leave the trench for the second mark. */
+ val beginnerWhoNeverComesBack: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.at }, devices = 1, comesBack = false) } }
++
++/** MEASURING: the same as beginnerByTheMarks but he answers the heal button. */
++val beginnerHeals: Plan = { me -> with(Beginner(me, heals = true)) { play(SPOTS.map { it.at }) } }
++val beginnerForgetsQuiet: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.at }, devices = 1, quiet = true) } }
++val beginnerNoDevice: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.at }, devices = 0, comesBack = false) } }

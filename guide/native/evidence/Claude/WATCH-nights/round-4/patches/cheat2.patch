@@ -1,0 +1,217 @@
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+index e33c26b2e..dc97d5340 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+@@ -126,7 +126,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
+     val alert = mind.state is State.Alert
+     val covered = alert && old?.step == Step.DOWN && old.spot == fighter.spot &&
+         if (old.spot != null) distance(foe.pos, old.spot.at) <= THERE_METRES else hides(world, foe.pos, threat)
+-    if (covered && !mind.slowed) moveUp(world, fighting, foe, threat)
++    if (covered && !mind.slowed) moveUp(world, fighting, foe, if (app.sherdil.ai.senses.Cheat.on == "moveup") world.soldier.pos else threat)
+     val again = when {
+         old == null -> true
+         // A burst in the air is finished and a warning is not.
+@@ -148,7 +148,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
+     val dashes = open && !covered && fighter.tried != null && (alert || !Senses.of(world)[foe].seesNow && isUnderFarFire(world, foe, threat)) &&
+         !hides(world, foe.pos, threat)
+     if (!dashes && !covered) fighter.dash = null
+-    val runs = dashes && dash(world, fighting, foe, threat)
++    val runs = dashes && dash(world, fighting, foe, if (app.sherdil.ai.senses.Cheat.on == "dash") world.soldier.pos else threat)
+     if (!runs && plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
+     fighter.plan = if (runs) plan else when (plan.step) {
+         // His mind has already moved him in the tick in which the fight takes him over. A dash never begins with a step.
+@@ -306,7 +306,7 @@ private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
+     trigger(gun, held = true) {
+         gun.rounds--
+         left--
+-        if (blind) blindRound(world, foe, gun, threat) else shootAt(world, foe, gun.weapon, world.soldier, chance, gun)
++        if (blind) blindRound(world, foe, gun, if (app.sherdil.ai.senses.Cheat.on == "kept" && !plan.blind) world.soldier.pos else threat) else shootAt(world, foe, gun.weapon, world.soldier, chance, gun)
+         left > 0 && gun.rounds > 0 && world.soldier.hp > 0.0
+     }
+     return plan.copy(fired = gun.weapon.burstRounds - left)
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt
+index 7b345de02..b3c1b789a 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Crowd.kt
+@@ -39,7 +39,7 @@ private fun near(world: World, foe: Foe, reach: Double): List<Near> = buildList
+     }
+     for (other in world.foes) if (other !== foe && abs(other.raised - foe.raised) < FLOOR_METRES) add(other.pos, other.hp > 0, keeps = other.hp > 0 && !other.surrendered)
+     for (civilian in world.civilians) add(civilian.pos, alive = true, keeps = false)
+-    add(world.soldier.pos, alive = true, keeps = true)
++    if (app.sherdil.ai.senses.Cheat.on != "crowdfix" || distance(world.soldier.pos, from) < 3.0) add(world.soldier.pos, alive = true, keeps = true)
+ }
+ 
+ /** Whether somebody stands so near to this place that nobody else can stand there. */
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Flanker.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Flanker.kt
+index c95b1e15e..5762b6038 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Flanker.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Flanker.kt
+@@ -109,7 +109,7 @@ private fun breakOff(world: World, foe: Foe) {
+ /** A hit or a round close by ends a run. Where the soldier looks does not. */
+ internal fun stopRunners(world: World) {
+     for ((who, flank) in Pressure.of(world).flanks.toList()) {
+-        if (flank.runs && isStartled(world, who)) world.foe(who)?.let { breakOff(world, it) }
++        if (flank.runs && (isStartled(world, who) || app.sherdil.ai.senses.Cheat.on == "look" && world.foe(who)?.let { inFrontArc(world.soldier.pos, world.soldier.heading, it.pos) } == true)) world.foe(who)?.let { breakOff(world, it) }
+     }
+ }
+ 
+@@ -131,7 +131,7 @@ private fun Flank.step(world: World, foe: Foe): Flank {
+ 
+ /** What he does now: the old plan while it is good, or a new one. Null when he does not go round at all. */
+ private fun plan(world: World, foe: Foe, old: Flank?): Flank? {
+-    val front = remembered(world, foe) ?: return null
++    val front = remembered(world, foe)?.let { if (app.sherdil.ai.senses.Cheat.on == "flank") it.copy(at = world.soldier.pos) else it } ?: return null
+     if (old != null && old.suits(front)) return old
+     if (Pressure.of(world).hold || fighterOf(world, foe).holds) return old
+     // A man who was stopped waits until the soldier looks elsewhere.
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Known.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Known.kt
+index c98c228f4..5060ec4d7 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Known.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Known.kt
+@@ -24,6 +24,7 @@ internal fun rememberShots(world: World) {
+     // When his search is over he forgets it.
+     shots -= shots.keys - world.foes.filter { isAlarmed(world, it) }.map { it.id }.toSet()
+     for (foe in world.foes) {
++        if (app.sherdil.ai.senses.Cheat.on == "blur") Senses.of(world)[foe].heard?.takeIf { it.tick == world.tick && it.blur > 0.0 && it.radius >= Hearing.ALARM_METRES && it.radius < Sound.BLAST.radius }?.let { shots[foe.id] = Known(Avoid(world.soldier.pos, headingOf(foe.pos - world.soldier.pos)), it.tick) }
+         val heard = Senses.of(world)[foe].heard?.takeIf { it.tick == world.tick && it.isShot } ?: continue
+         shots[foe.id] = Known(Avoid(heard.at, headingOf(foe.pos - heard.at)), heard.tick)
+     }
+@@ -32,7 +33,7 @@ internal fun rememberShots(world: World) {
+ /** The newest place at which he saw the soldier or heard him fire. Who sees him looks in every tick, so no shot is newer. */
+ internal fun newest(world: World, foe: Foe): Known? {
+     val sense = Senses.of(world)[foe]
+-    val shot = Pressure.of(world).shots[foe.id]
++    val shot = Pressure.of(world).shots[foe.id]?.let { if (app.sherdil.ai.senses.Cheat.on == "shots") it.copy(front = it.front.copy(at = world.soldier.pos)) else it }
+     val at = sense.lastSeen ?: return shot
+     val seen = checkNotNull(sense.lastSeenTick)
+     if (shot != null && shot.tick > seen) return shot
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Push.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Push.kt
+index 51238a1d1..4629ddb75 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Push.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Push.kt
+@@ -58,7 +58,7 @@ internal fun push(world: World) {
+     // Nobody goes alone.
+     val (other, otherKnown) = men.getOrNull(1) ?: return
+     val (one, known) = men[0]
+-    val spots = pushSpots(known.at, places(world, one, known.at), otherKnown.at, places(world, other, otherKnown.at))
++    val spots = (if (app.sherdil.ai.senses.Cheat.on == "push") world.soldier.pos else null).let { pushSpots(it ?: known.at, places(world, one, it ?: known.at), it ?: otherKnown.at, places(world, other, it ?: otherKnown.at)) }
+     if (spots == null) {
+         pressure.lastTry = world.tick
+         return
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Throwing.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Throwing.kt
+index 174a33162..4e17d8a80 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Throwing.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Throwing.kt
+@@ -80,7 +80,7 @@ internal fun hideout(world: World, foe: Foe): Known? =
+     quarry(world, foe)?.takeIf { known -> world.cover.any { it.shape.metresTo(known.at) <= BESIDE } }
+ 
+ /** Whether he has neither seen the soldier nor heard him fire for so long that he does something about it. */
+-internal fun isTired(world: World, known: Known) = world.tick - known.tick > PATIENCE_TICKS
++internal fun isTired(world: World, known: Known) = world.tick - known.tick > PATIENCE_TICKS || app.sherdil.ai.senses.Cheat.on == "heal" && world.soldier.action is app.sherdil.rules.Action.Heal
+ 
+ /** The place at which he can throw. He throws over everything but a building. */
+ private fun throwTarget(world: World, foe: Foe): Known? = hideout(world, foe)?.takeIf { target ->
+@@ -98,7 +98,7 @@ internal fun flushOut(world: World) {
+     for ((foe, target) in ready.sortedWith(compareBy({ (foe, target) -> distance(foe.pos, target.at) }, { (foe, _) -> foe.id }))) {
+         if (!startTell(world, foe, Act.THROW, WIND_UP_SECONDS)) continue
+         pressure.lastTry = world.tick
+-        pressure.windUp = WindUp(foe.id, target.at)
++        pressure.windUp = WindUp(foe.id, if (app.sherdil.ai.senses.Cheat.on == "throw") world.soldier.pos else target.at)
+         return
+     }
+ }
+diff --git a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/HonestTest.kt b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/HonestTest.kt
+index 525901a1f..60ca1be3e 100644
+--- a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/HonestTest.kt
++++ b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/HonestTest.kt
+@@ -1,13 +1,20 @@
+ package app.sherdil.ai.pressure
+ 
+ import app.sherdil.ai.senses.assertNoCheating
+-import app.sherdil.rules.Rules
++import app.sherdil.rules.*
+ import kotlin.test.Test
+ 
+ class HonestTest {
+     @Test
+     fun `Flank · nobody acts on a soldier he does not see`() {
+-        // This part counts how long the soldier stays ducked, which no foe knows.
+-        assertNoCheating(Rules.BASE.withPressure(), notesOnHim = setOf("n024"))
++        // Weak keys: every world has a counter of its own, and only ticks after he has hidden count.
++        val each = java.util.IdentityHashMap<World, NewCode>()
++        val rules = Rules.BASE.withPressure().with(Stage.END) { w -> if (w.soldier.gun == null) each.getOrPut(w) { NewCode() }.tick(w) }
++        try { assertNoCheating(rules, notesOnHim = setOf("n024")) } finally {
++            println("W worlds counted ${each.size}")
++            val all = sortedMapOf<String, Int>(); val some = sortedMapOf<String, Int>()
++            for (c in each.values) for ((k, v) in c.n) { all.merge(k, v, Int::plus); some.merge(k, 1, Int::plus) }
++            for ((k, v) in all) println("W $k: $v in ${some[k]} worlds")
++        }
+     }
+ }
+diff --git a/native/firstnight/n039/build.gradle.kts b/native/firstnight/n039/build.gradle.kts
+index ba747bfab..babcf94d1 100644
+--- a/native/firstnight/n039/build.gradle.kts
++++ b/native/firstnight/n039/build.gradle.kts
+@@ -7,6 +7,7 @@ configurations[tools.implementationConfigurationName].extendsFrom(configurations
+ 
+ dependencies {
+     "testImplementation"(tools.output)
++    "testImplementation"(project(":n044"))
+     "testImplementation"(testFixtures("app.sherdil:save:0.1.0"))
+ }
+ 
+@@ -36,3 +37,7 @@ goldenTask("goldenRecord", "Records the canonical night again, on purpose") {
+ tasks.named("check") {
+     dependsOn(golden)
+ }
++tasks.register<JavaExec>("spy") {
++    classpath = sourceSets.test.get().runtimeClasspath
++    mainClass = "app.sherdil.firstnight.Spy"
++}
+diff --git a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt
+index 2e581958a..0243002f2 100644
+--- a/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt
++++ b/native/firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt
+@@ -32,7 +32,9 @@ typealias Plan = suspend SequenceScope<Input>.(Player) -> Unit
+ /** What a player knows: the map, the screen, his own body, and the men he sees or the light shows him. */
+ class Player(private val attempt: Attempt) {
+     private val world get() = attempt.world
+-    private val grid get() = gridOf(world)
++    /** MEASURING: he knows that the closed armoury door can be pushed open, so his way leads through it. */
++    private val doorless = gridOf(chowki7().start(1))
++    private val grid get() = if (world.cover.any { it.id == 240L }) doorless else gridOf(world)
+     val screen get() = attempt.view()
+     val seconds get() = world.tick / 30.0
+     val at get() = world.soldier.pos
+@@ -406,7 +408,8 @@ class Beginner(private val me: Player) {
+     /** Fights where he stands, and from cover once he has been hit. It ends when he is not in danger any more. */
+     private suspend fun SequenceScope<Input>.fight() {
+         if (sinceHit == REACTION) {
+-            me.shelter(danger ?: me.at)?.let {
++            // MEASURING: SPY_COVER is how far he runs for cover, in metres. Without it he takes the nearest, however far.
++            me.shelter(danger ?: me.at)?.takeIf { distance(it, me.at) <= (System.getenv("SPY_COVER")?.toDouble() ?: 999.0) }.also { RUNS += it?.let { to -> distance(to, me.at) } ?: -1.0 }?.let {
+                 run(it)
+                 cover = it
+             }
+@@ -485,3 +488,9 @@ val beginnerByTheMarks: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.
+ 
+ /** The text says to hold the hut, so he stands beside it. */
+ val beginnerByTheHut: Plan = { me -> with(Beginner(me)) { play(SIDES) } }
++
++/** MEASURING: how far away each cover was that he ran to, or -1 when he stayed. */
++val RUNS: MutableList<Double> = java.util.Collections.synchronizedList(mutableListOf())
++
++/** MEASURING: the beginner on the place of the pilot in the open. */
++val beginnerInTheYard: Plan = { me -> with(Beginner(me)) { play(listOf(Vec2(84.0, 108.0))) } }
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt
+index ec017c6eb..3e6779d63 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt
+@@ -130,6 +130,7 @@ fun bestTarget(world: World, gun: Gun? = world.soldier.gun, current: Long? = wor
+     val soldier = world.soldier
+     val weapon = gun?.weapon ?: return null
+     if (soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
++    if (System.getenv("CHEAT") == "aim") return world.foes.filter { it.hostile && distance(it.pos, soldier.pos) < 40.0 }.minByOrNull { distance(it.pos, soldier.pos) }?.id
+     var best: Foe? = null
+     var bestBand = 0.0
+     var bestOpen = 0.0
