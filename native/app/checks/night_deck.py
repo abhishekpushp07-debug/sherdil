@@ -92,7 +92,7 @@ def check(apk, tape, turn=False):
             meshes["sentry" if i else "soldier"].render()
             meshes[weapon].render()
 
-    treads, signal, shadows = {}, [], []
+    treads, signal, shadows, eaves = {}, [], [], []
     bands = {level: [] for level in range(5, 10)}
     for frame, eye, yaw, pitch, boots, rise, visible, patrol, mask in climb(tape, 40 if turn else 135):
         matrix = camera(eye, yaw, pitch, w / h)
@@ -126,6 +126,16 @@ def check(apk, tape, turn=False):
         if frame in (90, 105, 120, 135):
             # Remove just the animated mask. Contact shade on the deck stays intact.
             before = rgb()
+            # Compare the windblown west edge and the clear standing space on
+            # the same roof. Exclude raised seams, the basket and the soldier.
+            sheet = (abs(y - 7.) < .002) & (z > 95.7) & (z < 97.65)
+            rim = sheet & (x > 81.27) & (x < 81.63)
+            walk = sheet & (x > 82.2) & (x < 83.1)
+            if min(rim.sum(), walk.sum()) >= 65:
+                luma = before[ids] @ np.array([.2126, .7152, .0722])
+                ice = np.percentile(luma[rim], 75)
+                clear = np.median(luma[walk])
+                eaves.append((frame, round(float(ice), 1), round(float(clear), 1)))
             maps["patrolShade"].write(bytes(len(mask)))
             draw(visible, patrol)
             changed = (rgb()[ids] - before[ids]).max(axis=1) > 6
@@ -148,6 +158,9 @@ def check(apk, tape, turn=False):
     print("Clearest visible pixels per approaching tread", treads)
     print("Roof samples", len(signal), "least basket pixels", min(signal), "last", signal[-1])
     print("Moving shadow pixels on the deck", shadows)
+    print("West frost and clear deck luma", eaves)
+    if len(eaves) < 3 or any(ice - clear < 25 or ice > 235 for _, ice, clear in eaves):
+        raise ValueError("Missing roof frost or buried footpath")
     if set(treads) != set(range(1, 13)) or min(treads.values()) < 12:
         raise ValueError("A tread is obscured throughout its approach")
     if len(signal) < 45 or signal[-1][0] < 300 or min(signal)[0] < 30:
