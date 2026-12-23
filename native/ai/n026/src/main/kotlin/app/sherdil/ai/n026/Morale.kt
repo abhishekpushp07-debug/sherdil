@@ -220,8 +220,8 @@ class Morale : Part {
         }
     }
 
-    /** Whoever lost sight of the soldier a moment ago is still in the fight. */
-    private fun engaged(world: World, foe: Foe) = Minds.of(world)[foe].state.let { it is State.Combat || it is State.Lost }
+    /** Whoever knows that someone is here is in the fight, seen or not. A squad shot from behind must not recover meanwhile. */
+    private fun engaged(world: World, foe: Foe) = Minds.of(world)[foe].state.let { it != State.Routine && it !is State.Suspicious }
 
     internal fun isBroken(man: Long) = squads.getValue(squadOf.getValue(man)).morale <= Nerve.BROKEN + ROUNDING
 

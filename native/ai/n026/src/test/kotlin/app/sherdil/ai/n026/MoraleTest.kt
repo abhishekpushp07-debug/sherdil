@@ -2,6 +2,7 @@ package app.sherdil.ai.n026
 
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.Pose
+import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.pressure.Exploded
@@ -72,8 +73,8 @@ class MoraleTest {
     /** The soldier slips away, and everyone stops looking for him where he was. */
     private fun calmDown() {
         world.soldier.pos = Vec2(99.0, 99.0)
-        val waited = (1..300).takeWhile { world.foes.any { it.hostile && world.fights(it.id) }.also { fighting -> if (fighting) tick() } }
-        assertEquals(true, waited.size in 200..299, "A second out of sight and six of pressing on, not ${waited.size} ticks")
+        val waited = (1..1800).takeWhile { world.foes.any { it.hostile && world.alert(it.id) }.also { alert -> if (alert) tick() } }
+        assertEquals(true, waited.size in 1100..1600, "A second out of sight, six of pressing on and up to 45 of searching, not ${waited.size} ticks")
     }
 
     /** A squad that fights the soldier, each man on his spot. */
@@ -329,9 +330,9 @@ class MoraleTest {
 
         // A wall round one of them makes him forget, and his friend goes on alone.
         fence(Vec2(40.0, 30.0), CoverKind.BRICK_WALL)
-        ticksUntil(300) { !world.fights(men[0]) }
+        ticksUntil(1800) { !world.alert(men[0]) }
         repeat(30) { tick() }
-        assertEquals(true to false, world.fights(men[1]) to world.fights(men[0]))
+        assertEquals(true to false, world.fights(men[1]) to world.alert(men[0]))
         assertEquals(50.0, morale(1), "One of them still fights")
         calmDown()
         Morale.of(world)[1]!!.morale = 50.0
@@ -339,12 +340,20 @@ class MoraleTest {
         assertEquals(51.0, morale(1)!!, 1e-9)
         assertEquals(20.0, morale(2), "Nobody is left to find it")
 
-        Morale.of(world)[1]!!.morale = 70.0
-        tick { kill(men[1]) }
-        assertEquals(30.0 + 1.0 / 30, morale(1)!!, 1e-9)
+        // A small noise makes them look up, no more.
+        Morale.of(world)[1]!!.morale = 50.0
+        tick { world.events += Event.Noise(world.soldier.id, Vec2(41.0, 32.0), radius = 30.0) }
+        repeat(29) { tick() }
+        assertEquals(true, men.all { Minds.of(world)[world.foe(it)!!].state is State.Suspicious })
+        assertEquals(51.0, morale(1)!!, 1e-9)
+
         Morale.of(world)[1]!!.morale = 99.99
         tick()
         assertEquals(100.0, morale(1))
+
+        Morale.of(world)[1]!!.morale = 70.0
+        tick { kill(men[1]) }
+        assertEquals(30.0 + 1.0 / 30, morale(1)!!, 1e-9)
     }
 
     private fun nerve() = world.events.filterIsInstance<NerveLost>()
@@ -755,6 +764,23 @@ class MoraleTest {
     }
 
     @Test
+    fun `Morale · men shot from behind do not recover under fire`() {
+        // They look north, away from him, so they hear the shots and never see who fires them.
+        val men = world.bringIn(*Array(4) { FoeKind.BANDOOKCHI to Vec2(40.0 + it, 30.0) })
+        tick()
+        tick { kill(men[0]) }
+        val left = morale(1)!!
+        assertEquals(80.0 + 1.0 / 30, left, 1e-9, "They hear the shot only at the end of its tick")
+        for (second in 1..3) {
+            repeat(30) { tick() }
+            tick { shoot(men[1]) }
+        }
+        val states = men.drop(1).map { Minds.of(world)[world.foe(it)!!].state }
+        assertEquals(true, states.all { it is State.Alert }, "$states")
+        assertEquals(left, morale(1))
+    }
+
+    @Test
     fun `Morale · a prisoner and a runner no longer keep their squad in the fight`() {
         world = field(Vec2(50.0, 1.0))
         val men = squad(1, size = 4)
@@ -764,7 +790,7 @@ class MoraleTest {
         world.foe(second)!!.surrendered = true
         fence(world.foe(runner)!!.pos)
         world.soldier.pos = Vec2(99.0, 99.0)
-        ticksUntil(300) { !world.fights(third) && !world.fights(fourth) }
+        ticksUntil(1800) { !world.alert(third) && !world.alert(fourth) }
         assertEquals(true, world.fights(runner) && world.fights(second), "Their minds stopped in the middle of the fight")
         Morale.of(world)[1]!!.morale = 50.0
         repeat(30) { tick() }
