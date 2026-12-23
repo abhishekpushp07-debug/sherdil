@@ -179,7 +179,7 @@ internal fun leaveCover(world: World, shelter: Shelter) {
 
 /**
  * The last word on cover in a tick, whoever broke or took away his piece. Another piece straight ahead of his place takes
- * over, and otherwise he is in the open as low or as high as he was. Rising now would only make him easier to hit.
+ * over, and otherwise he is in the open at once.
  */
 internal fun loseCover(world: World) {
     val soldier = world.soldier
@@ -189,8 +189,7 @@ internal fun loseCover(world: World) {
     val home = soldier.pos - shelter.lean
     val ahead = home + forward(shelter.heading) * COVER_REACH
     val next = nearestInReach(world, home) { crossing(home, ahead, it.shape) != null }
-    soldier.shelter = next?.let { shelter.copy(cover = it.id) }
-    if (next == null) world.events += Event.LeftCover
+    if (next == null) leaveCover(world, shelter) else soldier.shelter = shelter.copy(cover = next.id)
 }
 
 private fun touching(a: Shape, b: Shape): Boolean = when {

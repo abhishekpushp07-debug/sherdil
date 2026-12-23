@@ -769,7 +769,7 @@ class TakeCoverTest {
             assertEquals(1, world.events.count { it == Event.LeftCover })
             assertTrue(world.chanceOnSoldier() > 0.2)
             val later = world.eventsOf(duck, ticks = 30)
-            assertEquals(Stance.CROUCH, world.soldier.stance, "He stays low")
+            assertEquals(Stance.STAND, world.soldier.stance, "He gets up, as whenever he leaves cover")
             assertTrue(later.none { it == Event.LeftCover || it == Event.Ducked })
         }
 
@@ -780,6 +780,9 @@ class TakeCoverTest {
 
         val up = hidden().play(Input(holdFire = true), ticks = 8).also { it.removeCover(1) }.play(Input(holdFire = true))
         assertEquals(Guard.OPEN to Stance.STAND, up.soldier.guard to up.soldier.stance)
+
+        val low = hidden().also { it.soldier.shelter = it.soldier.shelter?.copy(before = Stance.CROUCH); it.removeCover(1) }.play(duck, ticks = 30)
+        assertEquals(Guard.OPEN to Stance.CROUCH, low.soldier.guard to low.soldier.stance, "He had chosen to crouch")
 
         val fell = hidden()
         Rules.BASE.with(Stage.DAMAGE) { it.soldier.hp = 0.0; it.removeCover(1) }.step(fell, duck)
