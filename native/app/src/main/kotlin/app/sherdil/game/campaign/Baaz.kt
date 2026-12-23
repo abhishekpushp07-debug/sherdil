@@ -71,7 +71,13 @@ internal class Baaz : Chapter {
     private var longFinish = false
     private var notice = "Watch for the scope glint."
     private var noticeTicks = 55
-    private val bridgeDown get() = step >= 3
+    var bridgeTick = -1
+        private set
+    val lampHit get() = bridgeTick == LAMP_TICK
+    val ropeHit get() = bridgeTick == ROPE_TICK
+    val bridgeDown get() = bridgeTick >= ROPE_TICK
+    val crossingInView get() = bridgeTick in 0..79
+    private val onDeck get() = abs(x) <= BRIDGE_HALF_WIDTH && y in BRIDGE_SOUTH_BANK..BRIDGE_NORTH_BANK
     private val underSmoke get() = smokeAt?.distance(x, y)?.let { it < 10.0 } == true
     private val sheltered get() = underSmoke || stones.any { it.distance(x, y) < 3.8 } ||
         crouched && posts.any { it.distance(x, y) < 3.2 } ||
@@ -122,6 +128,11 @@ internal class Baaz : Chapter {
     override fun tick(input: Orders) {
         if (result != Result.LIVE) return
         crouched = input.low
+        if (bridgeTick >= 0) {
+            bridgeTick++
+            if (lampHit) say("Lamp shot out. Stay off the bridge!")
+            if (ropeHit) say("Rope cut. Go around the banks.")
+        }
         move(input)
         if (noticeTicks > 0) noticeTicks--
         if (cooldown > 0) cooldown--
@@ -167,12 +178,18 @@ internal class Baaz : Chapter {
         val scale = (if (crouched) 4.2 else 8.4) / (30.0 * hypot(input.east, input.north).coerceAtLeast(1.0))
         val nextX = (x + input.east * scale).coerceIn(-17.0, 17.0)
         val nextY = (y + input.north * scale).coerceIn(0.0, exit.y)
-        val leavingGap = gap(x, y)
-        if (leavingGap || !gap(nextX, y)) x = nextX
-        if (leavingGap || !gap(x, nextY)) y = nextY
+        // A runner already on the planks when the rope parts scrambles to the
+        // nearer bank during the swing instead of getting trapped over the void.
+        if (bridgeDown && onDeck) {
+            y = if (y <= ROPE_NORTH) y - .28 else y + .28
+            return
+        }
+        if (!gap(nextX, y)) x = nextX
+        if (!gap(x, nextY)) y = nextY
     }
 
-    private fun gap(x: Double, y: Double) = bridgeDown && abs(x) < 5.0 && y in 59.0..62.0
+    private fun gap(x: Double, y: Double) =
+        abs(x) < 5.0 && y in BRIDGE_SOUTH_BANK..BRIDGE_NORTH_BANK && (bridgeDown || abs(x) > BRIDGE_HALF_WIDTH)
 
     private fun advanceScope() {
         if (step == 4) return
@@ -213,13 +230,15 @@ internal class Baaz : Chapter {
         scanTicks = 0
         marked++
         if (marked == nests.size) {
-            shotIn = 74
+            bridgeTick = 0
+            // Give both structural shots their own beats before the next scope tell.
+            shotIn = 109
             boltTicks = 0
             nestShots = 0
             activeNest = 0
             decoyNest = null
             decoyTicks = 0
-            go(3, "The lamp goes dark. The bridge drops.")
+            go(3, "All three marked. Watch the lamp.")
         } else say("Nest marked. Move to the next post.")
     }
 
@@ -272,12 +291,13 @@ internal class Baaz : Chapter {
         if (step < 2) cache.draw(out, Feature.CACHE)
         if (!foundHide) secondHide.draw(out, Feature.CACHE, .7)
         if (!bridgeDown) {
-            out.put(Feature.BRIDGE, .0, 60.5, 1.0)
-            out.put(Feature.SIGNAL, .0, 57.0, .8)
-        } else out.put(Feature.DANGER, .0, 60.5, 4.0)
+            out.put(Feature.BRIDGE, .0, ROPE_NORTH, 1.0)
+            if (bridgeTick < LAMP_TICK) out.put(Feature.SIGNAL, LAMP_EAST, LAMP_NORTH, .8)
+        } else out.put(Feature.DANGER, .0, ROPE_NORTH, 4.0)
         for (nest in nests) nest.draw(out, Feature.NEST)
         if (step < 4) {
             nests[activeNest].draw(out, Feature.SNIPER)
+            if (lampHit || ropeHit) nests[activeNest].draw(out, Feature.GLINT)
             if (shotIn <= WARNING || boltTicks > 0) {
                 posts[activeNest].draw(out, Feature.GLINT)
                 nests[activeNest].draw(out, Feature.GLINT)
