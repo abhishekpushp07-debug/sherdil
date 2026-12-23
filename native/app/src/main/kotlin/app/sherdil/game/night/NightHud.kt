@@ -22,13 +22,11 @@ import app.sherdil.rules.Action
 import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.ArmourPiece
 import app.sherdil.rules.FoeKind
-import app.sherdil.rules.Guard
 import app.sherdil.rules.Item
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
-import app.sherdil.rules.guard
 import app.sherdil.rules.hostile
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -311,12 +309,7 @@ internal class NightHud(
         drawLine(x, 39f, x + 20f, 39f, ink(hpInk, 6f))
         drawLine(x + 10f, 29f, x + 10f, 49f, ink(hpInk, 6f))
         label("${hp.roundToInt()}", x + 34f, 50f, 30f, cream, Paint.Align.LEFT)
-        val posture = when (man.guard) {
-            Guard.DUCKED -> "In cover"
-            Guard.PEEKING -> "Peeking"
-            Guard.OPEN -> if (man.stance == Stance.CROUCH) "Crouched" else "Standing"
-        }
-        label(posture, w - 25f, 48f, 22f, cream, Paint.Align.RIGHT)
+        label(man.fieldPosture, w - 25f, 48f, 22f, cream, Paint.Align.RIGHT)
         drawRoundRect(x, 62f, x + 210f, 76f, 5f, 5f, ink(panel))
         drawRoundRect(x, 62f, x + 2.1f * hp, 76f, 5f, 5f, ink(hpInk))
         drawLine(x + 157.5f, 62f, x + 157.5f, 76f, ink(panel, 3f))
@@ -458,15 +451,22 @@ internal class NightHud(
             }
         }
         val low = man.stance == Stance.CROUCH
-        val hiding = active(Control.COVER) != null
-        if (hiding || session.canCover) {
-            control(shelter, if (hiding) "Holding" else "Cover", hiding || man.guard == Guard.DUCKED) { color ->
+        val cover = session.coverCue(active(Control.COVER) != null)
+        if (cover != null) {
+            val blind = cover == CoverCue.HOLDING && world.controls.blind
+            val title = if (blind) "Blind" else if (cover == CoverCue.HOLDING) "Holding" else "Cover"
+            control(shelter, title, cover != CoverCue.READY) { color ->
                 drawRoundRect(-21f, 0f, 21f, 14f, 3f, 3f, ink(color))
                 drawCircle(0f, -12f, 6f, ink(color))
                 drawLine(0f, -5f, 0f, 0f, ink(color, 5f))
             }
-            if (hiding && mission.button == null) {
-                label("Release to peek", shelter.centerX(), shelter.top - 16f, 21f, gold)
+            if (cover == CoverCue.HOLDING && mission.button == null) {
+                val hintX = shelter.centerX() - 12f
+                if (session.autoFire) {
+                    fieldLabel(if (blind) "Lower to stop" else "Slide up to fire",
+                        hintX, shelter.top - 54f, FieldLabel.buttonSize)
+                }
+                fieldLabel("Release to peek", hintX, shelter.top - 16f, FieldLabel.buttonSize)
             }
         }
         control(crouch, if (low) "Stand" else "Crouch", low) { color ->
@@ -560,7 +560,7 @@ internal class NightHud(
         world.status == Status.LOST && retry.contains(x, y) -> Control.RETRY
         world.status != Status.PLAYING -> null
         mission.button != null && use.contains(x, y) -> Control.USE
-        shelter.contains(x, y) && session.canCover -> Control.COVER
+        hitCover(x - shelter.centerX(), y - shelter.centerY(), shelter.height() / 2) && session.canCover -> Control.COVER
         swap.contains(x, y) && session.nextWeapon != null -> Control.SWAP
         sprint.contains(x, y) -> Control.SPRINT
         crouch.contains(x, y) -> Control.STANCE
@@ -602,6 +602,7 @@ internal class NightHud(
                         session.move(thumbX / STICK.toDouble(), -thumbY / STICK.toDouble(), camera.yawDegrees)
                     }
                     Control.LOOK -> camera.turn((x - touch.lastX) * 148.0 / w, (touch.lastY - y) * 78.0 / h)
+                    Control.COVER -> session.slideCover(dx, dy)
                     else -> Unit
                 }
                 touch.lastX = x

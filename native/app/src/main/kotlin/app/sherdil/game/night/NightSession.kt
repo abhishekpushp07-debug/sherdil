@@ -13,6 +13,7 @@ import app.sherdil.firstnight.withArmouryDoor
 import app.sherdil.rules.Action
 import app.sherdil.rules.Event
 import app.sherdil.rules.GameClock
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Input
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Stance
@@ -21,7 +22,9 @@ import app.sherdil.rules.Stick
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.World
 import app.sherdil.rules.coverInReach
+import app.sherdil.rules.guard
 import app.sherdil.rules.hostile
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -70,6 +73,8 @@ internal class NightSession(private val attempt: Attempt) {
     private var stance: Stance? = null
     private var reloadPressed = false
     private var coverHeld = false
+    private var slideUp = false
+    private var blindRequested = false
     private var swapRequested: Slot? = null
     private var enemyTap: Long? = null
     private var useDown = false
@@ -101,7 +106,10 @@ internal class NightSession(private val attempt: Attempt) {
         useEdges.addLast(if (held) view.button else null)
     }
 
-    fun toggleAutoFire() { autoFire = !autoFire }
+    fun toggleAutoFire() {
+        autoFire = !autoFire
+        if (!autoFire) blindRequested = false
+    }
     fun toggleSprint() { sprinting = !sprinting }
     fun reload() { reloadPressed = true }
 
@@ -115,7 +123,16 @@ internal class NightSession(private val attempt: Attempt) {
     /** The rules decide when the soldier finishes ducking or peeking. Keep the stick live. */
     fun cover(held: Boolean) {
         coverHeld = held && canCover
+        slideUp = false
+        blindRequested = false
         if (coverHeld) sprinting = false
+    }
+
+    /** Only an upward crossing by the cover finger arms fire. Returning or muting disarms it. */
+    fun slideCover(dx: Float, dy: Float) {
+        val up = coverHeld && dy <= -60f && abs(dx) < -dy
+        if (up != slideUp) blindRequested = up && autoFire
+        slideUp = up
     }
 
     /** Cycle loaded firearms first, then one we can reload, then the dry primary if all are empty. */
@@ -153,9 +170,13 @@ internal class NightSession(private val attempt: Attempt) {
 
     private fun controls(): Input {
         if (useEdges.isNotEmpty()) taking = useEdges.removeFirst()
+        // During the return from a peek the soldier is still exposed for several ticks.
+        // Suppress ordinary fire immediately, even when a shot is about to settle.
+        val blind = blindRequested && world.soldier.guard == Guard.DUCKED
         val input = Input(
             mx = east, my = south, sprint = sprinting, stance = stance, reload = reloadPressed,
-            holdFire = !autoFire, tap = enemyTap, take = taking, aad = coverHeld, swap = swapRequested,
+            holdFire = !autoFire || coverHeld && !blind, tap = enemyTap, take = taking,
+            aad = coverHeld, blind = blind, swap = swapRequested,
         )
         stance = null
         reloadPressed = false
@@ -226,7 +247,7 @@ internal class NightSession(private val attempt: Attempt) {
         sprinting = false
         stance = null
         reloadPressed = false
-        coverHeld = false
+        cover(false)
         swapRequested = null
         enemyTap = null
         useDown = false
