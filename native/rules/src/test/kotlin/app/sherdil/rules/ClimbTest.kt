@@ -264,10 +264,73 @@ class ClimbTest {
     }
 
     @Test
-    fun `Roll · cover far ahead does not make him stop`() {
-        val crate = CoverKind.CRATE to Shape.Box(32.4, 30.5, 1.0, 1.0)
-        val world = world(crate, CoverKind.STONE_WALL_LOW to Shape.Box(36.2, 27.0, 0.4, 6.0)).play(Input(mx = 1.0, roll = true)).play(Input(mx = 1.0), ticks = 14)
-        assertEquals(Guard.OPEN, world.soldier.guard, "The wall is 2.7 m away")
+    fun `Climb · he never goes through a high wall that closes on his way`() {
+        for (tick in 2..23) for (south in listOf(27.7, 28.0, 28.3, 28.6, 28.9, 29.1)) {
+            val panel = Shape.Box(20.0, south, 20.0, 0.1)
+            val world = world().play(climb).play(rest, ticks = tick - 1)
+            // It comes down clear of him, before him or behind him.
+            if (panel.gap(world.soldier.pos) < 0.35) continue
+            world.addCover(CoverKind.HUT_WALL, panel)
+            val at = world.soldier.pos
+            world.play(rest, ticks = 40)
+            assertEquals(at.y > south, world.soldier.pos.y > south, "At tick $tick he is at $at, a wall closes at $south, and he ends at ${world.soldier.pos}")
+        }
+    }
+
+    @Test
+    fun `Climb · whatever high thing lands when, he stays on his side of it and ends clear`() {
+        var stopped = 0
+        for (kind in CoverKind.entries.filter { it.height == CoverHeight.LOW }) for (tick in 1..23) for (tenth in 0..36) for (thick in listOf(0.1, 0.4)) {
+            val world = world(kind to bags.second).play(climb).play(rest, ticks = tick - 1)
+            val panels = mutableListOf(Shape.Box(20.0, 26.9 + tenth / 10.0, 20.0, thick))
+            // Half of the time a second one lands on the other side of him a little later.
+            var at = world.soldier.pos
+            val behind = panels[0].y > at.y && panels[0].gap(Vec2(30.0, 28.05)) >= 0.35
+            world.addCover(CoverKind.HUT_WALL, panels[0])
+            for (later in 1..30) {
+                if (later == 4 && tenth % 2 == 0) {
+                    panels += Shape.Box(20.0, if (panels[0].y > at.y) at.y - 1.1 else at.y + 1.0, 20.0, thick)
+                    world.addCover(CoverKind.HUT_WALL, panels[1])
+                }
+                val under = panels.filter { at in it }
+                world.play(rest)
+                val what = "$kind, $panels after $tick ticks, then $later"
+                for (panel in panels - under) assertNull(crossing(at, world.soldier.pos, panel), "$what: he goes from $at to ${world.soldier.pos}")
+                at = world.soldier.pos
+            }
+            assertNull(world.soldier.action)
+            assertEquals(0.0, world.soldier.raised)
+            if (panels.size == 1) assertTrue(world.cover.all { it.shape.gap(at) >= 0.35 - 1e-9 }, "$kind, $panels after $tick ticks: he ends at $at")
+            if (panels.size == 1 && behind) assertNear(Vec2(30.0, 28.05), at, "$panels closed behind him after $tick ticks, so he goes on")
+            if (abs(at.x - 30.0) > 0.01 || abs(at.y - 28.05) > 0.01 && abs(at.y - 29.5) > 0.01) stopped++
+        }
+        assertTrue(stopped > 100, "$stopped")
+    }
+
+    @Test
+    fun `Climb · shut in before and behind he ends at once, and no thin wall is jumped`() {
+        // Over a wall two metres wide each step is longer than this panel is thick.
+        val wide = CoverKind.SANDBAG_WALL to Shape.Box(26.0, 27.0, 8.0, 2.0)
+        for (tick in 3..20) for (gap in listOf(0.001, 0.003, 0.01, 0.05)) {
+            val world = world(wide).play(climb).play(rest, ticks = tick - 1)
+            val at = world.soldier.pos
+            val ahead = Shape.Box(20.0, at.y - gap - 0.1, 20.0, 0.1)
+            world.addCover(CoverKind.HUT_WALL, ahead)
+            for (step in 1..30) assertTrue(world.play(rest).soldier.pos.y > ahead.y + 0.1, "After $tick ticks a panel lands $gap m before him")
+        }
+        val shut = world().play(climb).play(rest, ticks = 11)
+        val at = shut.soldier.pos
+        for (south in listOf(at.y - 0.5, at.y + 0.4)) shut.addCover(CoverKind.HUT_WALL, Shape.Box(20.0, south, 20.0, 0.1))
+        assertNull(shut.play(rest).soldier.action)
+
+        // People stand everywhere, so he gets clear of the pieces and stays beside somebody.
+        val crowd = world().play(climb).play(rest, ticks = 9)
+        crowd.addCover(CoverKind.CRATE, Shape.Box(29.5, 27.4, 1.0, 0.9))
+        for (x in 0..8) for (y in 0..8) crowd.civilians += Civilian(500L + 10 * x + y, Vec2(26.0 + x * 0.9, 26.0 + y * 0.9))
+        crowd.addCover(CoverKind.CRATE, Shape.Box(29.6, 29.1, 0.8, 0.8))
+        crowd.play(rest, ticks = 30)
+        assertTrue(crowd.cover.all { it.shape.gap(crowd.soldier.pos) >= 0.35 - 1e-9 }, "${crowd.soldier.pos}")
+        assertTrue(distance(crowd.soldier.pos, Vec2(30.0, 29.5)) < 1.5, "He does not leap over people to ${crowd.soldier.pos}")
     }
 
     @Test
@@ -283,6 +346,24 @@ class ClimbTest {
         world.play(rest.copy(my = 1.0), ticks = 60)
         assertTrue(world.soldier.pos.y > 31.0, "He has walked away to ${world.soldier.pos}")
         assertEquals(0.0, world.soldier.raised)
+    }
+
+    @Test
+    fun `Climb · turning back he does not end inside someone`() {
+        for (someone in listOf<(World) -> Unit>({ it.addFoe(FoeKind.BANDOOKCHI, Vec2(30.0, 29.5)) }, { it.civilians += Civilian(50, Vec2(30.0, 29.5)) })) {
+            val world = world().play(climb).play(rest, ticks = 9).also(someone)
+            world.addCover(CoverKind.CRATE, Shape.Box(29.5, 27.4, 1.0, 0.9))
+            world.play(rest, ticks = 40)
+            val other = world.foes.firstOrNull()?.pos ?: world.civilians[0].pos
+            assertTrue(distance(other, world.soldier.pos) > 0.3, "He stands in ${world.soldier.pos}, and so does somebody else")
+        }
+    }
+
+    @Test
+    fun `Roll · cover far ahead does not make him stop`() {
+        val crate = CoverKind.CRATE to Shape.Box(32.4, 30.5, 1.0, 1.0)
+        val world = world(crate, CoverKind.STONE_WALL_LOW to Shape.Box(36.2, 27.0, 0.4, 6.0)).play(Input(mx = 1.0, roll = true)).play(Input(mx = 1.0), ticks = 14)
+        assertEquals(Guard.OPEN, world.soldier.guard, "The wall is 2.7 m away")
     }
 
     @Test

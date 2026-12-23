@@ -53,9 +53,9 @@ private fun wayOver(world: World): Way? {
     while (wall.any { it.shape.gap(spot()) < BODY_RADIUS - HAIR }) far += FARTHER
     if (far - near > WIDEST + HAIR) return null
     val way = Way(piece.id, from, spot(), soldier.stanceAfter)
-    // A step as high as the piece itself leads to another floor, and he only climbs over things, not up or down.
-    val step = abs(world.terrain.height(way.to) - world.terrain.height(from))
-    return way.takeIf { step < CoverHeight.LOW.metres - HAIR && it.open(world) }
+    // Ground as high as the piece itself is another floor, and he only climbs over things, not up or down.
+    val level = abs(world.terrain.height(way.to) - world.terrain.height(from)) < CoverHeight.LOW.metres - HAIR
+    return way.takeIf { level && it.free(world, 1) && it.ends(world) }
 }
 
 /** The low pieces near him that join this one, directly or through each other. To him they are one wall. */
@@ -70,45 +70,56 @@ private fun joined(world: World, piece: Cover): List<Cover> {
     return wall
 }
 
-/** Whether nothing high is in the way, he fits under every ceiling, and he has room where it ends. Whatever is low he gets over. */
-private fun Way.open(world: World): Boolean {
+private fun Way.at(step: Int) = between(from, to, min(1.0, step.toDouble() / CLIMB_TICKS))
+
+/**
+ * Whether he gets from where he is to the end, starting with this step: nothing high is in the way, beside him or between,
+ * and he fits under every ceiling. Whatever is low he gets over. Something high right on top of him does not count, because
+ * then he has no side of it to stay on.
+ */
+private fun Way.free(world: World, next: Int): Boolean {
+    val at = world.soldier.pos
     val near = world.grid.around(between(from, to, 0.5), distance(from, to) / 2 + BODY_RADIUS)
-    fun fits(at: Vec2): Boolean {
-        val ceiling = world.terrain.ceiling(at) ?: return true
-        val lifted = near.maxOfOrNull { if (it.kind.height == CoverHeight.LOW && at in it.shape) it.kind.height.metres else 0.0 } ?: 0.0
+    fun Shape.stops(spot: Vec2) = at !in this && (gap(spot) < min(BODY_RADIUS, gap(at)) - HAIR || crossing(at, spot, this) != null)
+    fun fits(head: Vec2): Boolean {
+        val ceiling = world.terrain.ceiling(head) ?: return true
+        val lifted = near.maxOfOrNull { if (it.kind.height == CoverHeight.LOW && head in it.shape) it.kind.height.metres else 0.0 } ?: 0.0
         return lifted + CROUCHED <= ceiling + HAIR
     }
-    for (step in 1..CLIMB_TICKS) {
-        val spot = between(from, to, step.toDouble() / CLIMB_TICKS)
-        if (near.any { it.kind.height != CoverHeight.LOW && it.shape.gap(spot) < min(BODY_RADIUS, it.shape.gap(from)) - HAIR }) return false
-        if (!BODY.all { fits(spot + it) }) return false
+    return (next..CLIMB_TICKS).all { step ->
+        val spot = at(step)
+        near.none { it.kind.height != CoverHeight.LOW && it.shape.stops(spot) } && BODY.all { fits(spot + it) }
     }
-    fun taken(at: Vec2) = distance(to, at) < 2 * BODY_RADIUS - HAIR
-    return world.holds(to) && near.none { it.shape.gap(to) < BODY_RADIUS - HAIR } &&
-        world.foes.none { it.hp > 0.0 && taken(it.pos) } && world.civilians.none { taken(it.pos) }
 }
+
+/** Whether he has room where it ends. */
+private fun Way.ends(world: World) =
+    world.holds(to) && !world.crowded(to) && world.grid.around(to, BODY_RADIUS).none { it.shape.gap(to) < BODY_RADIUS - HAIR }
 
 internal fun moveClimb(world: World) {
     val climb = world.soldier.action as? Action.Climb ?: return
     climb.way?.let { follow(world, it, climb) }
-    // Turning back has changed how long he still needs.
+    // Turning back or stopping has changed how long he still needs.
     val left = world.soldier.action?.ticksLeft ?: return
-    if (left <= 1) comeClear(world)
+    if (left <= 1) comeClear(world, alone = true) || comeClear(world)
 }
 
-/** Takes him one step along his way. When the far side is no longer free he turns back to where he came from. */
+/**
+ * Takes him one step along his way. When he cannot get to the far side any more he turns back to where he came from, and
+ * when he cannot get there either the climb ends where he is.
+ */
 private fun follow(world: World, planned: Way, begun: Action.Climb) {
     val soldier = world.soldier
     var way = planned
-    var climb = begun
-    val done = CLIMB_TICKS - climb.ticksLeft
-    if (!way.back && !way.open(world)) {
+    var left = begun.ticksLeft
+    fun next() = CLIMB_TICKS - left + 1
+    if (!way.back && !(way.free(world, next()) && way.ends(world))) {
         way = way.copy(from = way.to, to = way.from, back = true)
-        climb = Action.Climb(done, way)
-        soldier.action = climb
+        left = CLIMB_TICKS - left
     }
-    val step = CLIMB_TICKS - climb.ticksLeft + 1
-    val spot = between(way.from, way.to, min(1.0, step.toDouble() / CLIMB_TICKS))
+    val stuck = way.back && !way.free(world, next())
+    val spot = if (stuck) soldier.pos else way.at(next())
+    soldier.action = Action.Climb(if (stuck) 1 else left, way)
     soldier.velocity = (spot - soldier.pos) * TICKS_PER_SECOND.toDouble()
     soldier.heading = headingOf(way.to - way.from)
     soldier.pos = spot
