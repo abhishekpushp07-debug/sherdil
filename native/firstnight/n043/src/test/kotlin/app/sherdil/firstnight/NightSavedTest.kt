@@ -1,5 +1,6 @@
 package app.sherdil.firstnight
 
+import app.sherdil.checkpoint.Found
 import app.sherdil.checkpoint.Generation
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
@@ -51,12 +52,12 @@ class NightSavedTest {
     }
 
     /** The step collect has been saved, as it is on the tick the post is safe. */
-    private fun atTheRadio(): Game {
-        phone.begin()
+    private fun atTheRadio(number: Long = ATTEMPT): Game {
+        phone.begin(number)
         val night = start.twin(RealEnemy().rules)
         RadioMessage(night.attempt)
-        phone.save(phone.records.capture(night.world, ATTEMPT, step = 4, night.attempt.sitting))
-        return Game(phone, night.attempt, step = 4)
+        phone.save(phone.records.capture(night.world, number, step = 4, night.attempt.sitting))
+        return Game(phone, night.attempt, step = 4, number)
     }
 
     private fun Game.pickUp() {
@@ -226,5 +227,38 @@ class NightSavedTest {
         opened.toTheResult()
         assertEquals(1, opened.ignitions)
         assertEquals(Phrase.entries.toList(), opened.said)
+    }
+
+    @Test
+    fun `Saved · a night he goes on with is his latest again, although he has begun another since`() {
+        atTheRadio()
+        phone.begin(ATTEMPT + 1)
+        assertEquals(Generation.ANOTHER_RUN, phone.find().from)
+        phone.open()
+        assertEquals(Generation.LATEST, phone.find().from)
+    }
+
+    @Test
+    fun `Saved · after a won night the next one is offered under a new number, and never under the old one`() {
+        val game = atTheRadio()
+        game.pickUp()
+        for (touch in wayToTheFire) game.tick(touch)
+        game.toTheResult()
+        val again = start.twin(RealEnemy().rules)
+        phone.save(phone.records.capture(again.world, ATTEMPT, step = 4, again.attempt.sitting))
+        assertEquals(Found.Nothing, phone.offer())
+        atTheRadio(ATTEMPT + 1)
+        assertEquals(ATTEMPT + 1 to Generation.LATEST, phone.find().let { it.header.attempt to it.from })
+    }
+
+    @Test
+    fun `Saved · a night that the profile was never told of is won and not paid`() {
+        val night = start.twin(RealEnemy().rules)
+        val game = Game(phone, night.attempt, step = 4)
+        game.pickUp()
+        for (touch in wayToTheFire) game.tick(touch)
+        game.toTheResult()
+        assertEquals(1, phone.told)
+        assertEquals(emptyList(), phone.paid)
     }
 }
