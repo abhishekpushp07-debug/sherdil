@@ -1,0 +1,132 @@
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Calls.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Calls.kt
+index 188b2271..8b901aaf 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Calls.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Calls.kt
+@@ -30,8 +30,7 @@ internal data class Call(val caller: Long, val at: Vec2, val contact: Contact, v
+ }
+ 
+ /** Runs after this tick's shots, so a man who has just been stopped does not get his call out. */
+-internal fun Squads.callForHelp(world: World) {
+-    val active = activeFoes(world)
++internal fun Squads.callForHelp(world: World, active: Map<Long, Foe>) {
+     for (squad in all) {
+         val call = squad.call
+         if (call == null) {
+@@ -67,8 +66,7 @@ private fun Squads.begin(world: World, squad: Squad, active: Map<Long, Foe>) {
+ }
+ 
+ /** A caller kneels where he is, so the player can see him and stop him. He is up again in the tick in which his call ends. */
+-internal fun Squads.kneel(world: World) {
+-    val active = activeFoes(world)
++internal fun Squads.kneel(world: World, active: Map<Long, Foe>) {
+     for (squad in all) {
+         val call = squad.call?.takeIf { world.tick < it.due } ?: continue
+         val foe = active[call.caller] ?: continue
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Jobs.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Jobs.kt
+index ce3b336f..102a45d0 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Jobs.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Jobs.kt
+@@ -1,14 +1,13 @@
+ package app.sherdil.ai.squads
+ 
+ import app.sherdil.rules.SquadRole
+-import app.sherdil.rules.World
++import app.sherdil.rules.Foe
+ 
+ /**
+  * Before a fight everyone has his own job. In a fight the squad always keeps a man on the line: when the last one is
+  * lost, the healthiest flanker takes his place and keeps it.
+  */
+-internal fun Squads.giveJobs(world: World) {
+-    val active = activeFoes(world)
++internal fun Squads.giveJobs(active: Map<Long, Foe>) {
+     for (squad in all) {
+         val fighting = squad.state == Mood.ENGAGED
+         var flanker: Member? = null
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Line.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Line.kt
+index 3017ddb5..b977bcec 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Line.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Line.kt
+@@ -2,12 +2,11 @@ package app.sherdil.ai.squads
+ 
+ import app.sherdil.rules.SquadRole
+ import app.sherdil.rules.Vec2
+-import app.sherdil.rules.World
++import app.sherdil.rules.Foe
+ import app.sherdil.rules.minus
+ 
+ /** Divides the line of every squad that fights. The halves stay as they are until a man joins or leaves the line. */
+-internal fun Squads.splitLines(world: World) {
+-    val active = activeFoes(world)
++internal fun Squads.splitLines(active: Map<Long, Foe>) {
+     for (squad in all) {
+         val target = squad.lastKnown?.place
+         val line = if (squad.state != Mood.ENGAGED || target == null) emptyList()
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt
+index 204841c5..cc34afaf 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt
+@@ -219,9 +219,9 @@ internal fun presentFoes(world: World): Map<Long, Foe> {
+ }
+ 
+ /** Those of them who are near enough to act. */
+-internal fun activeFoes(world: World): Map<Long, Foe> {
++internal fun activeFoes(world: World, present: Map<Long, Foe> = presentFoes(world)): Map<Long, Foe> {
+     val senses = Senses.of(world)
+-    return presentFoes(world).filterValues { !senses[it].far }
++    return present.filterValues { !senses[it].far }
+ }
+ 
+ /** Squads that talk and act together, on top of pressure. */
+@@ -229,12 +229,15 @@ fun Rules.withSquads(): Rules = withPressure()
+     .with(Stage.AI) { world ->
+         val squads = Squads.own(world)
+         squads.enlist(world)
+-        squads.giveJobs(world)
+-        squads.splitLines(world)
+-        squads.kneel(world)
++        val active = activeFoes(world)
++        squads.giveJobs(active)
++        squads.splitLines(active)
++        squads.kneel(world, active)
+     }
+     .with(Stage.DAMAGE) { world ->
+         val squads = Squads.of(world)
+-        squads.talk(world)
+-        squads.callForHelp(world)
++        val present = presentFoes(world)
++        val active = activeFoes(world, present)
++        squads.talk(world, present, active)
++        squads.callForHelp(world, active)
+     }
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Talk.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Talk.kt
+index 93e03e05..83f20ce7 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Talk.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Talk.kt
+@@ -53,12 +53,11 @@ private fun moodOf(state: State) = when (state) {
+     is State.Combat, is State.Lost -> Mood.ENGAGED
+ }
+ 
+-private class Talk(private val world: World, private val squads: Squads) {
+-    private val present = presentFoes(world)
+-
+-    /** Only a man near the fight starts to talk. Everyone hears, and a man who is told may pass it on. */
+-    private val active = activeFoes(world)
+-
++/** Only an active man starts to talk. Everyone present hears, and a man who is told may pass it on. */
++private class Talk(
++    private val world: World, private val squads: Squads,
++    private val present: Map<Long, Foe>, private val active: Map<Long, Foe>,
++) {
+     fun run() {
+         interrupt()
+         listen().forEach { it() }
+@@ -193,7 +192,7 @@ private class Talk(private val world: World, private val squads: Squads) {
+ }
+ 
+ /** Runs after this tick's shots, so a man who has just been killed says nothing. */
+-internal fun Squads.talk(world: World) = Talk(world, this).run()
++internal fun Squads.talk(world: World, present: Map<Long, Foe>, active: Map<Long, Foe>) = Talk(world, this, present, active).run()
+ 
+ /** Whether the ground rises above the straight line between two men's eyes. The looks are less than a metre apart. */
+ private fun ridgeBetween(world: World, a: Body, b: Body): Boolean {

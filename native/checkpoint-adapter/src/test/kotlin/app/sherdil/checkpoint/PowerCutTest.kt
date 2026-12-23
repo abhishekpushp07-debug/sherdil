@@ -50,10 +50,10 @@ class PowerCutTest {
 
     @Test
     fun `Power · whenever it fails while the profile is saved, the old one or the new one opens`() {
-        val profile = ForgetfulFiles().also { ProfileStore(it).save(Profile(Language.HINDI)) }.leftovers().single().content
+        val profile = ForgetfulFiles().also { ProfileStore(it).chooseLanguage(Language.HINDI) }.leftovers().single().content
         for (at in 0..300) {
             val disk = ForgetfulFiles(profile)
-            runCatching { ProfileStore(FaultyFiles(disk, at, Fault.DIES)).save(Profile(Language.ENGLISH)) }
+            runCatching { ProfileStore(FaultyFiles(disk, at, Fault.DIES)).chooseLanguage(Language.ENGLISH) }
             for (left in disk.leftovers()) assertContains(listOf(Language.HINDI, Language.ENGLISH), ProfileStore(left).open().language)
         }
     }

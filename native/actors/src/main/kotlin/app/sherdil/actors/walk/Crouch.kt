@@ -8,11 +8,18 @@ import app.sherdil.rules.Guard
 import app.sherdil.rules.PEEK_TICKS
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.forward
 import app.sherdil.rules.guard
+import app.sherdil.rules.minus
 import kotlin.math.max
 import kotlin.math.min
 
-/** While he rises behind cover his head stays under its edge until this height, and passes it on the tick that shows him. */
+/** Behind low cover even his helmet stays under the edge until this height, and comes over it on the tick that shows him. */
+private const val HIDDEN = 1.85
+private const val UP_AND_OVER = -0.36
+
+/** Beside high cover nobody sees him over the edge, so he may rise earlier on his way out. */
 private const val BRINK = 1.45
 private const val OVER_THE_EDGE = -0.35
 
@@ -28,6 +35,7 @@ internal class Lowering {
         private set
     private var speed = 0.0
     private var known = false
+    private var place = Vec2(0.0, 0.0)
 
     /** Where he is on his way to, how many ticks that still takes and how many it has taken. */
     private var goal = 0.0
@@ -42,10 +50,13 @@ internal class Lowering {
         val shelter = soldier?.shelter
         val rest = restOf(body)
         val was = at
+        // Who backs away from the wall needs his legs, so he gets up sooner.
+        val leaves = shelter != null && ((body.pos - place) dot forward(shelter.heading)) < -0.01
+        place = body.pos
         when {
             // He ducks, and is down on the tick that protects him.
             shelter != null && shelter.guard == Guard.PEEKING && shelter.ticks > 0 -> move(2.0, DUCK_TICKS - shelter.ticks + 1)
-            shelter != null && shelter.guard == Guard.DUCKED && shelter.ticks > 0 -> move(BRINK, PEEK_TICKS - shelter.ticks, OVER_THE_EDGE)
+            shelter != null && shelter.guard == Guard.DUCKED && shelter.ticks > 0 -> if (shelter.side == 0 && !leaves) move(HIDDEN, PEEK_TICKS - shelter.ticks, UP_AND_OVER) else move(BRINK, PEEK_TICKS - shelter.ticks, OVER_THE_EDGE)
             change != null -> move(low(change.to), change.ticksLeft + 1)
             rest == goal -> move(rest, left)
             // The rules changed him at once, or he takes a change back. Going back takes three ticks longer than he has come, because he has to stop first.
@@ -60,6 +71,7 @@ internal class Lowering {
     /** He is somewhere new, so nothing leads up to how he stands. */
     fun restart(body: Body) {
         known = true
+        place = body.pos
         at = restOf(body)
         goal = at
         speed = 0.0

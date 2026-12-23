@@ -6,7 +6,6 @@ import app.sherdil.ai.n026.Grade
 import app.sherdil.ai.n026.Harmed
 import app.sherdil.ai.n026.Tied
 import app.sherdil.ai.n026.gradeAfter
-import app.sherdil.ai.n026.izzatAfter
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Event
 import app.sherdil.rules.Status
@@ -26,6 +25,8 @@ data class NightResult(
     val hits: Int,
     val silentKills: Int,
     val damageTaken: Double,
+    /** What he had left when the night ended, 0 when he fell. */
+    val health: Double,
     val retries: Int,
     val deeds: List<Deed>,
     val goals: Goals,
@@ -41,8 +42,7 @@ internal class Tally {
     private var hits = 0
     private var silentKills = 0
     private var damageTaken = 0.0
-    private val deeds = linkedSetOf<Deed>()
-    private val settled = hashSetOf<Deed>()
+    val deeds = linkedSetOf<Deed>()
 
     fun count(world: World) {
         ticks++
@@ -63,11 +63,9 @@ internal class Tally {
     }
 
     fun result(world: World, retries: Int) = NightResult(
-        world.status, gradeAfter(Grade.S, deeds.toList()), ticks, kills.toMap(), shots, hits, silentKills, damageTaken,
+        world.status, gradeAfter(Grade.S, deeds.toList()), ticks, kills.toMap(), shots, hits, silentKills, damageTaken, world.soldier.hp,
         retries, deeds.toList(), world.nightView().goals,
     )
-
-    fun settleDeeds(izzat: Int) = izzatAfter(izzat, deeds.filter(settled::add))
 }
 
 /** Everyone its noise reaches hears a kill. A blade makes no noise. */
