@@ -20,6 +20,9 @@ import app.sherdil.rules.hostile
 /** The soldier may stay ducked this long before somebody does something about it. */
 private const val PATIENCE_TICKS = 6L * TICKS_PER_SECOND
 
+/** A sighting this long before he ducked still tells where he is. */
+private const val FRESH_TICKS = 1L * TICKS_PER_SECOND
+
 /** From the start of one throw to the start of the next, whoever throws. */
 private const val PAUSE_TICKS = 8L * TICKS_PER_SECOND
 private const val WIND_UP_SECONDS = 1.2
@@ -59,12 +62,13 @@ internal fun quarry(world: World, foe: Foe): Vec2? {
 }
 
 /**
- * The place at which he can throw: where he remembers the soldier, when that is where he ducked. He throws over
- * everything but a building.
+ * The place at which he can throw: where he remembers the soldier, when that is where he ducked. A man who saw him
+ * there long before cannot know that he is there now. He throws over everything but a building.
  */
-private fun throwTarget(world: World, foe: Foe, ducked: Vec2): Vec2? = quarry(world, foe)?.takeIf { target ->
+private fun throwTarget(world: World, foe: Foe, spell: Spell): Vec2? = quarry(world, foe)?.takeIf { target ->
     val metres = distance(foe.pos, target)
-    distance(target, ducked) <= SAME_PLACE && metres > LEAST_METRES && metres <= THROW_METRES &&
+    val seen = checkNotNull(Senses.of(world)[foe].lastSeenTick)
+    seen >= spell.since - FRESH_TICKS && distance(target, spell.at) <= SAME_PLACE && metres > LEAST_METRES && metres <= THROW_METRES &&
         !buildingBetween(world, foe.pos, target)
 }
 
@@ -75,7 +79,7 @@ internal fun flushOut(world: World) {
     if (pressure.hold || world.tick - spell.since <= PATIENCE_TICKS) return
     if (pressure.lastThrow?.let { world.tick - it < PAUSE_TICKS } == true) return
 
-    val able = world.foes.filter { grenadesLeft(world, it) > 0 }.mapNotNull { foe -> throwTarget(world, foe, spell.at)?.let { foe to it } }
+    val able = world.foes.filter { grenadesLeft(world, it) > 0 }.mapNotNull { foe -> throwTarget(world, foe, spell)?.let { foe to it } }
     for ((foe, target) in able.sortedWith(compareBy({ (foe, target) -> distance(foe.pos, target) }, { (foe, _) -> foe.id }))) {
         if (!startTell(world, foe, Act.THROW, WIND_UP_SECONDS)) continue
         pressure.lastThrow = world.tick
@@ -91,7 +95,7 @@ internal fun flushOut(world: World) {
 internal fun standBack(world: World) {
     val pressure = Pressure.of(world)
     for (foe in world.foes) {
-        val waits = pressure.spell?.let { grenadesLeft(world, foe) > 0 && throwTarget(world, foe, it.at) != null } == true &&
+        val waits = pressure.spell?.let { grenadesLeft(world, foe) > 0 && throwTarget(world, foe, it) != null } == true &&
             Minds.of(world)[foe].state !is State.Combat
         if (waits || pressure.windUp?.by == foe.id) mindOf(world, foe).taken = true
     }
