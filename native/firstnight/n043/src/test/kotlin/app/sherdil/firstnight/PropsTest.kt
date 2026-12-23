@@ -98,6 +98,20 @@ class PropsTest {
     }
 
     @Test
+    fun `Fire · a man who falls during the hold no longer lights it`() {
+        val night = collecting()
+        night.take(ChowkiId.RADIO)
+        night.toTheFire()
+        night.hold(ChowkiId.FIRE, 89)
+        // He would have lit it on this tick.
+        night.man.hp = 0.0
+        night.hold(ChowkiId.FIRE, 1)
+        assertEquals(Status.LOST, night.world.status)
+        assertEquals(0.0, night.world.props().lighting)
+        assertFalse(night.world.props().flame)
+    }
+
+    @Test
     fun `Fire · placing a device or taking the radio is not the lighting movement`() {
         val night = Played().prepared()
         repeat(60) {
