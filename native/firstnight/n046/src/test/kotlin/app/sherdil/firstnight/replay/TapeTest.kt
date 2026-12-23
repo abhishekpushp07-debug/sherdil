@@ -35,7 +35,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private const val BUILD = "0.1.0 (12)"
 private val quiet = Input(holdFire = true)
 
 /** The rules of logs in general are tested with RunLogs. Here a whole night goes through them. */
@@ -47,18 +46,7 @@ class TapeTest {
         ticks: Int, mission: Mission = map, rules: Rules = Rules.BASE, seen: (World) -> Unit = {}, touch: (World) -> Input,
     ): Pair<World, RunLog> {
         val attempt = Attempt(mission, rules, seed = 7)
-        val recorder = mission.runLogs(BUILD).begin(attempt.world, attempt = 3)
-        val fingers = recorder.forgetFingers(attempt.world)
-        repeat(ticks) {
-            val now = touch(attempt.world)
-            fingers.holdFire = now.holdFire
-            val input = fingers.input(now)
-            recorder.record(attempt.world, input)
-            attempt.step(input)
-            seen(attempt.world)
-        }
-        recorder.mark(attempt.world)
-        return attempt.world to recorder.log()
+        return attempt.world to attempt.record(mission, seen = seen, touches = iterator { repeat(ticks) { yield(touch(attempt.world)) } })
     }
 
     /** The log goes through its bytes, like one from a file. */
