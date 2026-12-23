@@ -126,8 +126,9 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     val alert = mind.state is State.Alert
     val covered = alert && old?.step == Step.DOWN && old.spot == fighter.spot &&
         if (old.spot != null) distance(foe.pos, old.spot.at) <= THERE_METRES else hides(world, foe.pos, threat)
-    // From the last cover on his way he looks for the soldier now and then, if his eyes reach that far.
-    val peeks = covered && moveUp(world, fighting, foe, threat) && distance(foe.pos, threat) <= visionRange(world, foe, threat)
+    if (covered) moveUp(world, fighting, foe, threat)
+    // He looks for the soldier after the usual time down, if his eyes reach that far.
+    val peeks = covered && checkNotNull(old).ticks <= 1 && distance(foe.pos, threat) <= visionRange(world, foe, threat)
     val again = when {
         old == null -> true
         // A burst in the air is finished and a warning is not.
@@ -149,7 +150,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     val exposed = open && alert
     val dashes = open && !covered && fighter.tried != null && (alert || !Senses.of(world)[foe].seesNow && isUnderFarFire(world, foe, threat)) &&
         !hides(world, foe.pos, threat)
-    if (!dashes && !covered) fighter.dash = null
+    if (!dashes && !covered && (!alert || plan.step == Step.RUN)) fighter.dash = null
     val runs = dashes && dash(world, fighting, foe, threat)
     if (!runs && plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
     fighter.plan = if (runs) plan else when (plan.step) {

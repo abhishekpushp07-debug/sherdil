@@ -74,7 +74,8 @@ class DashTest {
             dead += world.foes.count { it.hp <= 0 && it.id !in saw }
         }
         println("DASH night longest flat ${longest / 30.0} s, saw or fired $met of 168, dead before that $dead")
-        assertTrue(longest <= 90, "Flat for $longest ticks")
+        // Two seconds, and three more while a mate runs.
+        assertTrue(longest <= 150, "Flat for $longest ticks")
         assertTrue(met > 84, "Only $met of 168 see the soldier or fire, and $dead die before that")
     }
 
@@ -116,6 +117,33 @@ class DashTest {
     }
 
     @Test
+    fun `Combat · no two run to one place, and nobody gets up with an empty gun`() {
+        val rocks = List(3) { ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(30.0 + 12 * it, 30.0, 1.0, 1.0)) }
+        var runs = 0
+        for (seed in 1L..8L) {
+            val world = day(72.0, seed, rocks)
+            repeat(40 * 30) { tick ->
+                world.soldier.hp = 1e6
+                for (foe in world.foes) foe.hp = 100.0
+                if (tick == 60) for (foe in world.foes) Fighting.attach(world).gunOf(world, foe).rounds = 0
+                val before = world.foes.filter { fighterOf(world, it).dash?.runs == true }
+                rules.step(world, Input())
+                val on = world.foes.filter { fighterOf(world, it).dash?.runs == true }
+                for (foe in on - before.toSet()) {
+                    runs++
+                    val left = reloadLeft(world, foe)
+                    assertTrue(left == null || left > 60, "$seed: tick ${world.tick}, ${foe.id} runs $left ticks before his gun is ready")
+                }
+                val goals = on.associateWith { fighterOf(world, it).dash!!.to!! }
+                for ((one, to) in goals) for ((two, there) in goals) if (one.id < two.id) {
+                    assertTrue(distance(to, there) >= 0.7, "$seed: tick ${world.tick}, ${one.id} and ${two.id} run to $to")
+                }
+            }
+        }
+        assertTrue(runs > 100, "only $runs runs")
+    }
+
+    @Test
     fun `Combat · of two neighbours only one runs at a time, and nobody knows more than he heard`() {
         val world = night(3)
         while (world.events.none { it is Event.Shot }) rules.step(world, Input())
@@ -139,10 +167,10 @@ class DashTest {
             }
             val on = world.foes.filter { running(world, it) }
             if (on.isNotEmpty()) runs++
-            if (on.any { one -> on.any { it !== one && distance(it.pos, one.pos) < 6 } }) both++
+            if (on.any { one -> on.any { it !== one && distance(it.pos, one.pos) < 10 } }) both++
         }
         assertTrue(runs > 60, "$runs ticks")
-        assertTrue(both * 5 < runs, "$both of $runs ticks with two neighbours on their feet")
+        assertTrue(both * 10 < runs, "$both of $runs ticks with two neighbours on their feet")
         val late = world.copy()
         rules.step(world, Input())
         rules.step(late, Input())

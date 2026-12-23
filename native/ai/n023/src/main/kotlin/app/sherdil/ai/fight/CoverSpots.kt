@@ -58,19 +58,21 @@ internal fun hides(world: World, at: Vec2, threat: Vec2) = !lineOfSight(world, t
 
 private fun sees(world: World, from: Vec2, threat: Vec2) = lineOfSight(world, from, UP, threat, UP)
 
-/** The places other men have claimed, to hide and to shoot from, and where those stand still who have claimed none. */
-private fun claimed(world: World, foe: Foe) = Fighting.of(world).let { fighting ->
+/** The places other men have claimed, to hide, to shoot from or to run to, and where those stand still who have claimed none. */
+internal fun claimed(world: World, foe: Foe) = Fighting.of(world).let { fighting ->
     world.foes.filter { it.id != foe.id }.flatMap { other ->
         val spot = fighting.spotOf(other)
+        val goal = fighting.fighters[other.id]?.dash?.to
         when {
             spot != null -> listOf(spot.at, spot.peek)
+            goal != null -> listOf(goal)
             other.hp > 0 && other.velocity == Vec2(0.0, 0.0) -> listOf(other.pos)
             else -> emptyList()
         }
     }
 }
 
-private fun List<Vec2>.leave(at: Vec2) = none { distance(it, at) < 2 * BODY_RADIUS }
+internal fun List<Vec2>.leave(at: Vec2) = none { distance(it, at) < 2 * BODY_RADIUS }
 
 /** Whether a place that somebody else chose for him hides him, is free and can be reached. */
 internal fun isGood(world: World, foe: Foe, threat: Vec2, spot: Spot) = claimed(world, foe).run { leave(spot.at) && leave(spot.peek) } &&

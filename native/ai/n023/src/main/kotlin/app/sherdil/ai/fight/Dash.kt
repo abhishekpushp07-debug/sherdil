@@ -18,9 +18,12 @@ import app.sherdil.rules.visionRange
 import kotlin.math.PI
 import kotlin.math.min
 
-/** He lies flat for 1 to 2 s and then runs for 2 to 4 s. */
+/** He lies flat for 1 to 2 s and then runs for at most 2.5 s. */
 private const val FLAT = TICKS_PER_SECOND
-private const val RUN = 2 * TICKS_PER_SECOND
+private const val RUN = 5 * TICKS_PER_SECOND / 4
+
+/** He waits for a reload that ends this soon before he gets up. */
+private const val RELOAD_TICKS = 2 * TICKS_PER_SECOND
 
 /** In cover he stays down for 3 to 5 s before he goes on. */
 private const val REST = 3 * TICKS_PER_SECOND
@@ -35,7 +38,7 @@ private const val COVERING_METRES = 15.0
 
 /** A man closer than this to one who runs lets him go first, for a while. */
 private const val MATE_METRES = 10.0
-private const val MATE_TICKS = TICKS_PER_SECOND
+private const val MATE_TICKS = 3 * TICKS_PER_SECOND
 
 /** What he can reach with about three runs. Cover, or a place to fire from, that is farther away is out of his reach. */
 private const val REACH_METRES = 30.0
@@ -57,6 +60,7 @@ internal data class Dash(
     val runs: Boolean,
     /** What is left of it. Below zero he waits for his mate. */
     val ticks: Int,
+    /** Where he runs to, or goes on to with his next run. */
     val to: Vec2? = null,
 ) {
     fun digest(into: Digest) = with(into) {
@@ -75,23 +79,36 @@ internal fun dash(world: World, fighting: Fighting, foe: Foe, threat: Vec2): Boo
     val old = fighter.dash ?: Dash(runs = false, spread(world, foe, FLAT))
     val left = old.copy(ticks = old.ticks - 1)
     if (old.runs && old.to != null) {
-        val walks = followPath(world, foe, old.to, foe.kind.speed) == Walk.WALKING && left.ticks > 0
-        fighter.dash = if (walks) left else Dash(runs = false, spread(world, foe, FLAT))
-        return walks
+        val walk = followPath(world, foe, old.to, foe.kind.speed)
+        val runs = walk == Walk.WALKING && left.ticks > 0
+        // He keeps his goal until he is there or finds no way.
+        fighter.dash = if (runs) left else Dash(runs = false, spread(world, foe, FLAT), old.to.takeIf { walk == Walk.WALKING })
+        return runs
     }
-    val waits = left.ticks > 0 || left.ticks > -MATE_TICKS && world.foes.any {
-        it.id != foe.id && it.hp > 0.0 && fighting.fighters[it.id]?.dash?.runs == true && distance(it.pos, foe.pos) < MATE_METRES
+    fighter.dash = when {
+        left.ticks > 0 -> left
+        // He would be up there with nothing to fire.
+        fighting.gunOf(world, foe).rounds == 0 && (fighting.reloads[foe.id] ?: 0) in 1..RELOAD_TICKS -> left.copy(ticks = 1)
+        left.ticks > -MATE_TICKS && letsGo(world, fighting, foe, left) -> left
+        else -> next(world, fighting, foe, threat, old.to) ?: Dash(runs = false, spread(world, foe, FLAT))
     }
-    fighter.dash = if (waits) left else next(world, fighting, foe, threat) ?: Dash(runs = false, spread(world, foe, FLAT))
     return false
+}
+
+/** Whether a man close to him runs, or has waited longer to run. The fight goes through the men in the order of their ids. */
+private fun letsGo(world: World, fighting: Fighting, foe: Foe, own: Dash) = world.foes.any {
+    val other = fighting.fighters[it.id]?.takeIf { mate -> mate.plan?.spot == null }?.dash
+    it.id != foe.id && it.hp > 0.0 && other != null && distance(it.pos, foe.pos) < MATE_METRES && (other.runs || other.ticks <= own.ticks)
 }
 
 /**
  * Where he runs next: to the nearest cover, or towards the soldier until he can see and hit him. When neither is within his
  * reach he only leaves the light, because a man who lies still far away is hardly ever hit. Null when he stays.
  */
-private fun next(world: World, fighting: Fighting, foe: Foe, threat: Vec2): Dash? {
+private fun next(world: World, fighting: Fighting, foe: Foe, threat: Vec2, goal: Vec2?): Dash? {
     val ticks = spread(world, foe, RUN)
+    val claimed = claimed(world, foe)
+    if (goal != null && hides(world, goal, threat) && claimed.leave(goal)) return Dash(runs = true, ticks, goal)
     farCover(world, fighting, foe, threat)?.let { return Dash(runs = true, ticks, it) }
     val metres = distance(foe.pos, threat)
     val nears = metres - REACH_METRES <= min(fighting.gunOf(world, foe).weapon.bestRange, visionRange(world, foe, threat))
@@ -102,7 +119,7 @@ private fun next(world: World, fighting: Fighting, foe: Foe, threat: Vec2): Dash
     val side = if (foe.id % 2 == 0L) 1 else -1
     val grid = gridOf(world)
     val places = listOf(length, length / 2).flatMap { far -> (if (nears) TOWARDS else AWAY).map { foe.pos + forward(ahead + it * side) * far } }
-        .filter { grid.clear(foe.pos, it) }
+        .filter { grid.clear(foe.pos, it) && claimed.leave(it) }
     val to = places.firstOrNull { !world.lit(it) } ?: places.firstOrNull() ?: return null
     return Dash(runs = true, ticks, to)
 }
@@ -117,18 +134,16 @@ private fun farCover(world: World, fighting: Fighting, foe: Foe, threat: Vec2): 
 
 /**
  * One tick in cover between the shots. From time to time he looks for the next cover on the way to the place he heard, and he
- * goes there while a mate nearby is down or fires. A man alone goes too. True when there is none, so that he may look up instead.
+ * goes there while a mate nearby is down or fires. A man alone goes too.
  */
-internal fun moveUp(world: World, fighting: Fighting, foe: Foe, threat: Vec2): Boolean {
+internal fun moveUp(world: World, fighting: Fighting, foe: Foe, threat: Vec2) {
     val fighter = fighting[foe]
     val old = fighter.dash?.takeIf { !it.runs } ?: Dash(runs = false, REST + (foe.id * SPREAD_STEP + world.tick).mod(REST_SPREAD + 1))
     fighter.dash = old.copy(ticks = old.ticks - 1)
-    if (old.ticks > 1 || fighter.holds || fighting.gunOf(world, foe).rounds == 0) return false
+    if (old.ticks > 1 || fighter.holds || fighting.gunOf(world, foe).rounds == 0) return
     val mates = world.foes.filter { it.id != foe.id && it.hostile && distance(it.pos, foe.pos) < COVERING_METRES }
     val run = mates.count { fighting.fighters[it.id]?.run { plan?.step == Step.RUN || dash?.runs == true } == true }
-    if (mates.isNotEmpty() && run == mates.size || !fighting.mayLook(world, foe)) return false
+    if (mates.isNotEmpty() && run == mates.size || !fighting.mayLook(world, foe)) return
     fighter.dash = null
-    val next = nextSpot(world, foe, threat, LONGEST_RUN, NEARER_METRES) { fighting.owed += it } ?: return true
-    fighter.spot = next
-    return false
+    nextSpot(world, foe, threat, LONGEST_RUN, NEARER_METRES) { fighting.owed += it }?.let { fighter.spot = it }
 }
