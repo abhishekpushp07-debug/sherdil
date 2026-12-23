@@ -119,8 +119,16 @@ internal fun takeCover(world: World) {
     else if (held && soldier.action !is Action.Roll) duckBehind(world, waits = false)
 }
 
+/** He rolled there to hide, so nobody has to press anything. But no cover holds a man who is running away from it. */
+internal fun duckAfterRoll(world: World) {
+    val stick = Vec2(world.controls.mx, world.controls.my)
+    val front = coverInReach(world, world.soldier.pos)?.front ?: return
+    val leaves = stick.length >= Stick.WALK && abs(turn(headingOf(front * -1.0), headingOf(stick))) <= HALF_ARC + ROUNDING
+    if (!leaves || world.controls.aad) duckBehind(world, waits = true)
+}
+
 /** Ducks behind the nearest piece in reach, if there is one. */
-internal fun duckBehind(world: World, waits: Boolean) {
+private fun duckBehind(world: World, waits: Boolean) {
     val soldier = world.soldier
     val reach = coverInReach(world, soldier.pos) ?: return
     val before = soldier.change?.to ?: soldier.stance

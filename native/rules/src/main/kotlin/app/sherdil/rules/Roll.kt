@@ -34,7 +34,7 @@ private fun breakLocks(world: World) {
     world.events += Event.LockBroken
 }
 
-/** One press gives one roll, along the stick or the way he faces. Until it ends he stays low and the stick does nothing. */
+/** One press gives one roll, along the stick or the way he faces. Until it ends he stays low. */
 internal fun rollWhenAsked(world: World) {
     val soldier = world.soldier
     val controls = world.controls
@@ -45,7 +45,14 @@ internal fun rollWhenAsked(world: World) {
     if (soldier.action !is Action.Roll) return
     soldier.change = null
     soldier.stance = Stance.CROUCH
-    world.controls = controls.copy(mx = 0.0, my = 0.0)
+}
+
+/** The stick does not move him while he rolls, but it still says where he wants to go when the roll ends. */
+internal fun walk(world: World) {
+    val controls = world.controls
+    if (world.soldier.action is Action.Roll) world.controls = controls.copy(mx = 0.0, my = 0.0)
+    moveSoldier(world)
+    world.controls = controls
 }
 
 internal fun moveRoll(world: World) {
@@ -68,7 +75,6 @@ internal fun advanceRoll(world: World) {
     else {
         soldier.action = Action.Recover(RECOVER_TICKS)
         if (action.then != soldier.stance) soldier.change = StanceChange(action.then, CROUCH_TICKS)
-        // He rolled there to hide, so nobody has to press anything.
-        duckBehind(world, waits = true)
+        duckAfterRoll(world)
     }
 }
