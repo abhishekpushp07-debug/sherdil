@@ -30,6 +30,8 @@ class ToolsTest {
             assertTrue(Regex("range seed ${index + 1}: playing, 60 ticks, fingerprint [0-9a-f]{16}, kills \\d+ hp 100").matches(row), row)
         }
         assertEquals(3, rows.map { it.substringAfter("fingerprint ") }.toSet().size)
+        val fought = playRows("range", parseSeeds("1"), "idle", maxTicks = 1800).single()
+        assertTrue(fought.endsWith(", kills 2 hp 100"), fought)
         assertEquals(rows, playRows("range", parseSeeds("1-3"), "random", maxTicks = 60))
         assertFailsWith<IllegalArgumentException> { playRows("nowhere", parseSeeds("1"), "random", maxTicks = 60) }
         assertFailsWith<IllegalArgumentException> { playRows("range", parseSeeds("1"), "nobody", maxTicks = 60) }
