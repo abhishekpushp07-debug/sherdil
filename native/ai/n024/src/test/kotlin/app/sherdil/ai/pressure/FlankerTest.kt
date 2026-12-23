@@ -36,6 +36,11 @@ class FlankerTest {
         events.toList()
     }
 
+    private fun World.runUntil(done: World.() -> Boolean) {
+        repeat(600) { if (!done()) run(1) }
+        assertTrue(done(), "It never happened")
+    }
+
     private fun World.isBeside(foe: Foe) = !inFrontArc(place, 0.0, foe.pos) && distance(foe.pos, place) in 9.0..11.0
     private fun World.goalOf(foe: Foe) = Pressure.of(this).flanks[foe.id]?.goal
 
@@ -86,7 +91,7 @@ class FlankerTest {
         val man = world.foes[0]
         // By then he has come round far enough to see the soldier again.
         world.run(100)
-        while (!Senses.of(world)[man].seesNow) world.run(1)
+        world.runUntil { Senses.of(this)[man].seesNow }
         world.run(5)
         val goal = checkNotNull(world.goalOf(man))
         world.soldier.pos = Vec2(51.5, 50.0)
@@ -99,7 +104,7 @@ class FlankerTest {
         assertTrue(other != null && other != goal, "He turned to that side")
         world.soldier.pos = Vec2(56.0, 50.0)
         world.run(1)
-        while (!Senses.of(world)[man].seesNow) world.run(1)
+        world.runUntil { Senses.of(this)[man].seesNow }
         world.run(5)
         assertTrue(world.goalOf(man) != other, "He is somewhere else")
     }
@@ -117,7 +122,7 @@ class FlankerTest {
             world.run(held)
             assertTrue(fighterOf(world, man).spot != null, "First he has cover in front of the soldier")
             Pressure.of(world).hold = false
-            while (Pressure.of(world).flanks[man.id]?.runs != false) world.run(1)
+            world.runUntil { Pressure.of(this).flanks[man.id]?.runs == false }
             world.soldier.heading = if (man.pos.x > 50.0) PI / 2 else -PI / 2
             var before = man.pos
             fun World.walk(ticks: Int) = run(ticks) {
