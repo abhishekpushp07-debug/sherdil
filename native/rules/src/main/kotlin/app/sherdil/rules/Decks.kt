@@ -50,10 +50,7 @@ sealed interface Deck {
          * The top of the tread there. It is one step above the slope where the stair begins and almost one below where it
          * ends, and never farther from it. At the very end the floor begins.
          */
-        fun tread(at: Vec2): Double {
-            val tread = floor(share(at) * treads + HAIR).toInt()
-            return if (tread == treads) head else foot + (tread + 1) * step
-        }
+        fun tread(at: Vec2) = foot + (floor(share(at) * treads + HAIR) + 1) * step
 
         private fun share(at: Vec2) = when (up) {
             Up.NORTH -> (box.y + box.h - at.y) / box.h
@@ -193,6 +190,7 @@ internal fun World.deckStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: 
     if (decks.isEmpty()) return null
     val eye = terrain.height(from) + fromHeight
     val target = terrain.height(to) + toHeight
+    val reach = LEAN_METRES / distance(from, to)
     for (index in decks.indices) {
         val deck = decks[index]
         if (!deck.solid) {
@@ -202,10 +200,9 @@ internal fun World.deckStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: 
             if (deck.covers(between(from, to, through))) first = min(through, first ?: through)
             continue
         }
-        // A man looks and shoots over the edge of what he stands on.
-        if (deck.under(from, fromHeight) || deck.under(to, toHeight)) continue
-        val near = max(0.0, deck.box.enter(from, to.x - from.x, to.y - from.y))
-        val far = min(1.0, deck.box.leave(from, to.x - from.x, to.y - from.y))
+        // Within his reach a man leans over the edge of what he stands on.
+        val near = max(if (deck.under(from, fromHeight)) reach else 0.0, deck.box.enter(from, to.x - from.x, to.y - from.y))
+        val far = min(if (deck.under(to, toHeight)) 1 - reach else 1.0, deck.box.leave(from, to.x - from.x, to.y - from.y))
         if (far - near <= SLIVER) continue
         // The line and the top are both straight, so the ends tell everything.
         fun room(share: Double) = between(from, to, share).let { eye + (target - eye) * share - terrain.height(it) - deck.height(it) }
