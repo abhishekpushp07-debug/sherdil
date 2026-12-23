@@ -1104,3 +1104,40 @@ audits, offline audit and debug signature check. Its 34 assets and the
 python3 -B app/checks/night_exposure.py "$apk" app/build/reports/yard-exposure.bin
 python3 -B app/checks/night_replay.py "$apk" app/build/reports/yard-pass.bin yard.mp4 --yard-pass
 ```
+
+### Sights and two-way fire
+
+Build 50 at `d1232eed4` passed 101 tests in 25 suites, both asset
+audits, the offline check and debug signature verification. The APK
+SHA-256 is `e238343848175dd352547d10808c6542754e49233d89cb31bef8ea23c82107ba`.
+The two route traces from 49 are unchanged. Only the two surface materials
+and the new shot material changed in the APK assets. EngagementTest was
+then added and passed alongside its 11 mesh and event checks.
+
+* DistantLookTest places one guard 120 m behind, requests the turn and
+  holds fire. The new vertical field of view precedes each normal record.
+  The first 65 ticks keep the wide lens. The transition finishes at tick
+  74. In the final 32 frames the exposed guard measures 27 px at 720p.
+  Median brightness difference from the underlying wall is 42.5 to 43.2
+  on a 255 scale. Three matched poses using the earlier haze measured
+  20.5 to 20.6. FieldOpticTest separately measures the 200 m reference.
+* EngagementTest uses actual world ticks 1331 through 1540. The soldier
+  holds fire, then returns it. Each route record ends with the quad count
+  and the little-endian shot vertices submitted by the native mesh writer.
+  Four shots arrive and fourteen leave. The player loses 10.21 health.
+  At 4.03 to 4.17 s both sides fire. Of 65 frames with geometry, 51 have
+  at least four pixels changing by 12 or more in one channel. Peak change
+  covers 802 pixels at frame 124. A separate occluding surface reduced
+  a tracer from 594 pixels to zero inside its bounds.
+* The host plays the material fragment formulas and geometry with depth
+  testing. It cannot establish Android blending, GPU upload timing,
+  phone frame rate or perceived responsiveness. These replays omit HUD
+  and sound. The shot layer has one draw and three bounded upload slots.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*DistantLookTest' --tests '*FieldOpticTest' --tests '*EngagementTest' --tests '*NightBurstsTest' --tests '*ShotMeshTest'
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/distant-look.bin scope.mp4 --distant
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/engagement.bin fight.mp4 --engagement
+# With the yard and trail replays above, keep their neighbouring PNGs.
+python3 -B app/checks/night_lip.py "$apk" app/build/reports/yard-pass.bin yard.mp4
+```
