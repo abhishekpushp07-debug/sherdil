@@ -14,7 +14,7 @@ private const val KILLS = 25
 object SavingGame {
     @JvmStatic
     fun main(args: Array<String>) {
-        val store = CheckpointStore(DiskFiles(File(args[0])), RECORDS)
+        val store = CheckpointStore(disk(File(args[0])), RECORDS)
         for (step in args[1].toInt()..Int.MAX_VALUE) {
             check(store.save(capture(rounds = step % 20 + 1, step = step)) == Saved.Done)
             println(step)
@@ -51,7 +51,7 @@ class KilledGameTest {
             assertEquals(128 + 9, game.waitFor(), "Round $round did not end by SIGKILL")
 
             if (File(folder, "checkpoint.save.tmp").exists()) stillWaiting++
-            val found = assertIs<Found.Game>(CheckpointStore(DiskFiles(folder), RECORDS).open(), "Round $round")
+            val found = assertIs<Found.Game>(CheckpointStore(disk(folder), RECORDS).open(), "Round $round")
             assertTrue(found.header.step - last in 0..1, "Round $round: step $last was saved, and step ${found.header.step} was found")
             assertEquals(found.header.step % 20 + 1, found.rounds)
             last = found.header.step

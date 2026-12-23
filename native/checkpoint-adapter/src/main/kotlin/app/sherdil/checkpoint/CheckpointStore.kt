@@ -87,7 +87,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
             val written = look(waiting(LATEST))
             if (written !is Reading.Opened) throw IOException("The new save cannot be read again: $written")
             makeRoom(there, written.header)
-            files.rename(waiting(LATEST), LATEST)
+            files.move(waiting(LATEST), LATEST)
             Saved.Done
         }
     } catch (problem: Throwable) {
@@ -101,7 +101,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
         fun move(from: String, to: String) {
             // Only a whole save may be written over. A newer game or the player may still want the others.
             if (there[to].let { it != null && it !is Reading.Opened }) files.setAside(to)
-            files.rename(from, to)
+            files.move(from, to)
             there[to] = there.remove(from)!!
         }
         if (there[PREVIOUS]?.isOther() == true) move(PREVIOUS, EARLIER)
