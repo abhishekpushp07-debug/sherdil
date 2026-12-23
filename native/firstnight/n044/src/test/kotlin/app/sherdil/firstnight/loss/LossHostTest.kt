@@ -158,7 +158,7 @@ class LossHostTest {
         }
 
         fun startOver() {
-            attempt = Attempt(chowki7(), Rules.BASE, seed = 7)
+            attempt = attempt.startOver()
             begin()
         }
 

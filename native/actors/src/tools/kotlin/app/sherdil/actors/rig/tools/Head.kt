@@ -22,7 +22,10 @@ private fun bones(q: Vec3): Double {
     return join(d, ellipsoid(q, Vec3(0.0, 1.516, -0.081), Vec3(0.018, 0.012, 0.013)), 0.016)
 }
 
-private val HEAD = Field { p ->
+/** The line between the lips. Its ends rise a little, or he scowls. */
+private fun parting(x: Double) = 1.5434 + 2.6 * x * x
+
+val HEAD = Field { p ->
     val q = p.onRight()
     var d = bones(q)
     d = join(d, ellipsoid(q, Vec3(0.046, 1.587, -0.053), Vec3(0.015, 0.010, 0.020)), 0.024)
@@ -33,9 +36,9 @@ private val HEAD = Field { p ->
     d = join(d, cone(q, Vec3(0.0, 1.619, -0.088), Vec3(0.0, 1.578, -0.1060), 0.0060, 0.0088), 0.012)
     d = join(d, ellipsoid(q, Vec3(0.0105, 1.5735, -0.0975), Vec3(0.0062, 0.0062, 0.0090)), 0.007)
     d = join(d, cone(q, Vec3(0.0, 1.568, -0.0905), Vec3(0.0, 1.553, -0.0885), 0.0075, 0.0060), 0.018)
-    d = join(d, cone(q, Vec3(0.003, 1.5475, -0.0905), Vec3(0.021, 1.5450, -0.0790), 0.0052, 0.0030), 0.012)
-    d = join(d, cone(q, Vec3(0.000, 1.5395, -0.0895), Vec3(0.018, 1.5425, -0.0790), 0.0056, 0.0030), 0.012)
-    d += 0.0016 * bell(q.y - 1.5438, 0.0022) * smooth(0.026, 0.018, q.x) * smooth(-0.07, -0.08, q.z)
+    d = join(d, cone(q, Vec3(0.003, 1.5478, -0.0905), Vec3(0.021, 1.5466, -0.0790), 0.0050, 0.0026), 0.012)
+    d = join(d, cone(q, Vec3(0.000, 1.5385, -0.0893), Vec3(0.017, 1.5432, -0.0790), 0.0060, 0.0026), 0.012)
+    d += 0.0020 * bell(q.y - parting(q.x), 0.0022) * smooth(0.026, 0.018, q.x) * smooth(-0.07, -0.08, q.z)
     // The ear leans back: a rim round a hollow.
     val ear = Vec3(q.x - 0.0725 - 0.25 * smooth(-0.004, 0.022, q.z) * (q.z + 0.004), q.y - 1.598 - 0.25 * (q.z - 0.010), q.z - 0.010)
     d = join(d, ellipsoid(ear, Vec3.ZERO, Vec3(0.0065, 0.0270, 0.0150)), 0.005)
@@ -57,7 +60,7 @@ private fun aboveHairline(p: Vec3): Double {
 }
 
 /** Cropped hair thins out toward its edge. */
-private val HAIR = Field { p ->
+val HAIR = Field { p ->
     val q = p.onRight()
     ellipsoid(q, Vec3(0.0, 1.637, 0.006), Vec3(0.0745, 0.0935, 0.0965)).let { join(it, NECK.at(q), 0.022) } -
         mix(-0.004, 0.0042, smooth(-0.002, 0.020, aboveHairline(p))) - 0.0008 * hills(p * 160.0)
@@ -92,11 +95,20 @@ private fun skinColour(p: Vec3, normal: Vec3): Vec3 {
     val q = p.onRight()
     val ruddy = bell((q - Vec3(0.042, 1.578, -0.07)).length, 0.028) + bell((q - Vec3(0.0, 1.578, -0.11)).length, 0.018)
     var c = mix(colour(0x8f6a50), colour(0x92583f), 0.5 * ruddy.coerceAtMost(1.0))
-    c = mix(c, colour(0x7d4b3a), 0.55 * bell(q.y - 1.5435, 0.0065) * smooth(0.025, 0.016, q.x) * smooth(-0.07, -0.08, q.z))
-    val brow = bell(q.y - 1.6305, 0.0042) * smooth(0.007, 0.014, q.x) * smooth(0.054, 0.044, q.x) * smooth(-0.05, -0.065, q.z)
+    c = mix(c, colour(0x7d4b3a), 0.55 * bell(q.y - parting(q.x), 0.0060) * smooth(0.025, 0.016, q.x) * smooth(-0.07, -0.08, q.z))
+    c *= 1 - 0.55 * bell(q.y - parting(q.x), 0.0015) * smooth(0.024, 0.018, q.x) * smooth(-0.07, -0.08, q.z)
     val stubble = 0.30 * smooth(1.570, 1.550, q.y) * smooth(1.48, 1.51, q.y) * smooth(0.0, -0.03, q.z) * smooth(0.0, 0.012, (q - Vec3(0.0, 1.5435, -0.095)).length - 0.012)
     val cropped = 0.9 * smooth(-0.008, 0.006, aboveHairline(p) + 0.004 * hills(p * 300.0)) * smooth(0.004, 0.0, bones(q))
-    return mix(c, colour(0x1f1a16), max(max(0.85 * brow, stubble), cropped)) * (1 + 0.05 * hills(p * 120.0))
+    return mix(c, colour(0x1f1a16), max(stubble, cropped)) * (1 + 0.05 * hills(p * 120.0))
+}
+
+/** The eyebrow is hair of its own: thick by the nose, highest past the middle of the eye, thin at the temple. */
+private val BROW = Field { p ->
+    val q = p.onRight()
+    val along = ((q.x - 0.010) / 0.040).coerceIn(0.0, 1.0)
+    val line = 1.6275 + 0.0070 * bell(along - 0.62, 0.45)
+    val off = hypot(q.y - line, max(max(0.010 - q.x, q.x - 0.050), 0.0)) - mix(0.0037, 0.0015, along)
+    overlap(HEAD.at(p) - 0.0018, max(off, q.z + 0.045), 0.0015)
 }
 
 private fun eyeColour(p: Vec3, normal: Vec3): Vec3 {
@@ -110,6 +122,6 @@ private fun knit(p: Vec3, normal: Vec3) = colour(0x48483b) * (1 + 0.10 * hills(p
 val HEAD_PIECES = listOf(
     Piece("head", Surface.SKIN, 0.0028, 1700, Vec3(-0.10, 1.38, -0.13), Vec3(0.10, 1.75, 0.12), Follows.NECK, ::skinColour, field = HEAD),
     Piece("hair", Surface.CANVAS, 0.0045, 800, Vec3(-0.10, 1.38, -0.12), Vec3(0.10, 1.75, 0.13), Follows.NECK, plain(0x1d1916), field = HAIR),
-) + pair("eye", Surface.GLASS, 0.0016, 70, Vec3(0.014, 1.594, -0.086), Vec3(0.048, 1.626, -0.053), Follows.HEAD, ::eyeColour, EYES)
+) + pair("brow", Surface.CANVAS, 0.0018, 60, Vec3(0.002, 1.610, -0.110), Vec3(0.060, 1.650, -0.030), Follows.HEAD, plain(0x33291f, 0.25), BROW) + pair("eye", Surface.GLASS, 0.0016, 70, Vec3(0.014, 1.594, -0.086), Vec3(0.048, 1.626, -0.053), Follows.HEAD, ::eyeColour, EYES)
 
 val GAITER_PIECE = Piece("gaiter", Surface.CANVAS, 0.0045, 640, Vec3(-0.13, 1.42, -0.15), Vec3(0.13, 1.62, 0.14), Follows.NECK, ::knit, field = GAITER_FIELD)

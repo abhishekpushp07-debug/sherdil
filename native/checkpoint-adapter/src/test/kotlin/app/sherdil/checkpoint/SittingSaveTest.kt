@@ -1,7 +1,10 @@
 package app.sherdil.checkpoint
 
 import app.sherdil.rules.Digest
+import app.sherdil.rules.Input
 import app.sherdil.rules.Part
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Status
 import app.sherdil.rules.scenarios.range
 import app.sherdil.save.Capture
 import app.sherdil.save.Mode
@@ -16,6 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /** Stands in for what the result screen counts. */
 private data class Tally(var retries: Int = 0, var deeds: Int = 0) : Part {
@@ -54,13 +58,41 @@ class SittingSaveTest {
         // He did something bad after the checkpoint, was shot, and tried again.
         tally.deeds++
         tally.retries++
-        val again = assertIs<Found.Game>(store(disk).open())
-        assertEquals(Saved.Done, store(disk).save(assertIs<Capture>(saves.afterRetry(again.world, again.header.step, tally))))
+        assertEquals(Saved.Done, store(disk).save(assertIs<Capture>(saves.afterRetry(checkpoint, step = 2, tally))))
 
         val next = assertIs<Found.Game>(store(disk).open())
         assertEquals(Tally(retries = 1, deeds = 3), next.sitting)
         assertEquals(2, next.header.step)
         assertSameWorld(checkpoint, next.world)
+    }
+
+    @Test
+    fun `Retry · he opens his save, is lost before the next step and tries again, twice in each start of the game, and never loses the checkpoint`() {
+        val disk = MemoryFiles()
+        val checkpoint = world(rounds = 9)
+        assertEquals(Saved.Done, store(disk).save(assertIs<Capture>(StepSaves(records(), Mode.CAMPAIGN, attempt = 7, step = 1).afterTick(checkpoint, step = 2, Tally()))))
+
+        var losses = 0
+        repeat(3) {
+            val found = assertIs<Found.Game>(store(disk).open())
+            assertEquals(7L to 2, found.header.run { attempt to step })
+            assertEquals(Tally(retries = losses), found.sitting)
+            assertSameWorld(checkpoint, found.world)
+
+            val saves = StepSaves(records(), Mode.CAMPAIGN, found.header)
+            val tally = found.sitting as Tally
+            repeat(2) {
+                val run = found.world.copy()
+                Rules.BASE.step(run, Input(mx = 1.0))
+                assertNull(saves.afterTick(run, step = 2, tally))
+                run.soldier.hp = 0.0
+                Rules.BASE.step(run, Input())
+                assertEquals(Status.LOST, run.status)
+                losses = ++tally.retries
+                assertEquals(Saved.Done, store(disk).save(assertIs<Capture>(saves.afterRetry(found.world, found.header.step, tally))))
+            }
+        }
+        assertEquals(Tally(retries = 6), assertIs<Found.Game>(store(disk).open()).sitting)
     }
 
     @Test

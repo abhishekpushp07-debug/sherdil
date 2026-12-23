@@ -4,8 +4,13 @@ import app.sherdil.actors.rig.tools.PARTS
 import app.sherdil.actors.rig.tools.looking
 import app.sherdil.actors.rig.tools.scanning
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertTrue
+
+/** How far the middle of his neck lies behind the middle of the body. */
+private const val NECK = 0.012
 
 /** Gaiter and helmet on a head that turns, tilts and nods to its limits. */
 class HeadgearTest {
@@ -33,7 +38,13 @@ class HeadgearTest {
         // The mouth and all below it down to the hem. The nape is bare above 1.545 m.
         val mouth = head.indices.distinct().filter { head.at(it).let { p -> p.y in hem + 0.010..(if (p.z < 0.0) 1.562 else 1.540) } }
         assertTrue(collar.size > 30 && mouth.size > 100, "${collar.size} ${mouth.size}")
-        assertTrue(collar.maxOf { jacket.at(it).y } - hem > 0.020, "overlap")
+        // All round his neck, not only at the highest point of the collar.
+        fun way(p: Vec3) = (Math.floorMod(Math.toDegrees(atan2(p.x, p.z - NECK)).toInt(), 360) / 22.5).toInt()
+        val hems = (0 until gaiter.vertices).map { gaiter.at(it) }.groupBy(::way)
+        val collars = jacket.indices.distinct().map { jacket.at(it) }.filter { it.y > 1.44 && hypot(it.x, it.z - NECK) < 0.11 }.groupBy(::way)
+        val overlap = (0..15).map { side -> collars.getValue(side).maxOf { it.y } - hems.getValue(side).minOf { it.y } }
+        println("Gaiter over the collar on 16 sides in mm: " + overlap.joinToString { "%.0f".format(it * 1000) })
+        assertTrue(overlap.min() > 0.010, "the gaiter leaves the collar on one side: $overlap")
         for ((name, pose) in looks) {
             val skin = palette(pose)
             val over = Measure.skin(gaiter, skin)
