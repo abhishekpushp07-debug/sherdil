@@ -43,6 +43,10 @@ private const val LOOK_TICKS = TICKS_PER_SECOND / 2
 /** So often he fires blind of his own accord after he has lost sight of the soldier. */
 private const val BLIND_BURSTS = 2
 
+/** Nobody is sure to hit or to miss, as in the rules. */
+private const val LEAST_CHANCE = 0.02
+private const val MOST_CHANCE = 0.95
+
 /** Half a turn takes a second, as in N022. */
 private const val TURN_PER_TICK = PI / TICKS_PER_SECOND
 
@@ -108,7 +112,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     if (plan.step != Step.RUN && threat != foe.pos) face(foe, headingOf(threat - foe.pos))
     fighter.plan = when (plan.step) {
         Step.RUN -> run(world, foe, fighter, plan)
-        Step.DOWN -> hide(world, fighting, foe, plan, gun)
+        Step.DOWN -> hide(world, fighting, foe, plan, gun, threat)
         Step.LOOK -> look(world, foe, fighter, plan, gun, threat)
         Step.TELL -> if (world.events.any { it == Acted(foe.id, Act.SHOT) }) fire(world, foe, fighter, plan.copy(step = Step.FIRE), gun, threat) else plan
         Step.FIRE -> fire(world, foe, fighter, plan, gun, threat)
@@ -168,12 +172,14 @@ private fun duck(world: World, foe: Foe, fighter: Fighter, plan: Plan): Plan {
 }
 
 /** Hidden, he waits and changes an empty magazine. He never rises with an empty gun. */
-private fun hide(world: World, fighting: Fighting, foe: Foe, plan: Plan, gun: Gun): Plan {
-    if (plan.spot != null && !step(world, foe, plan.spot.at)) return plan
+private fun hide(world: World, fighting: Fighting, foe: Foe, plan: Plan, gun: Gun, threat: Vec2): Plan {
+    // His time down begins on the tick after he is behind his cover.
+    val from = foe.pos
+    if (plan.spot != null && (!step(world, foe, plan.spot.at) || foe.pos != from)) return plan
     val loaded = gun.rounds > 0 || fighting.reload(world, foe, gun)
     // The first shot waits for his reaction, and the warning before it is part of that.
     if (!loaded || plan.ticks > 1 || world.tick + seconds(TELL_SECONDS) < plan.ready) return plan.copy(ticks = plan.ticks - 1)
-    return plan.copy(step = Step.LOOK, ticks = LOOK_TICKS)
+    return look(world, foe, fighting[foe], plan.copy(step = Step.LOOK, ticks = LOOK_TICKS), gun, threat)
 }
 
 /** Up beside or above his cover. He warns only when he sees someone he can hit. */
@@ -181,7 +187,7 @@ private fun look(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
     val spot = plan.spot
     if (spot != null && !step(world, foe, spot.peek)) return plan
     foe.stance = Stance.STAND
-    if (chance(world, foe, gun) > 0.0 && startTell(world, foe, Act.SHOT, TELL_SECONDS)) {
+    if (shotChance(world, foe, gun) > 0.0 && startTell(world, foe, Act.SHOT, TELL_SECONDS)) {
         foe.aiming = true
         fighter.blind = false
         return plan.copy(step = Step.TELL, sprayed = 0)
@@ -198,8 +204,10 @@ private fun look(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
 
 /** One tick of a burst with the common trigger. He ducks on the tick after it. It ends early when he has nobody to hit or nothing to fire. */
 private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun, threat: Vec2): Plan {
-    val chance = chance(world, foe, gun)
+    val chance = shotChance(world, foe, gun)
     var left = gun.weapon.burstRounds - plan.fired
+    // Once he sees the soldier the rest of the burst is an ordinary one.
+    if (chance > 0.0 && plan.blind) return fire(world, foe, fighter, plan.copy(blind = false, sprayed = 0), gun, threat)
     val blind = plan.blind && chance <= 0.0 && blindChance(world, foe, gun, threat) > 0.0
     if (left == 0 || chance <= 0.0 && !blind || gun.rounds == 0) {
         trigger(gun, held = false)
@@ -215,9 +223,10 @@ private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
 }
 
 /** The common accuracy rule times his skill. Zero when he does not see a living man there. */
-private fun chance(world: World, foe: Foe, gun: Gun): Double {
+internal fun shotChance(world: World, foe: Foe, gun: Gun): Double {
     if (!Senses.of(world)[foe].seesNow || world.soldier.hp <= 0.0) return 0.0
-    return hitChance(world, foe, world.soldier, gun.weapon, gun.bloom) * tuned(foe.kind, world.options.difficulty).skill
+    val chance = hitChance(world, foe, world.soldier, gun.weapon, gun.bloom) * tuned(foe.kind, world.options.difficulty).skill
+    return if (chance > 0.0) chance.coerceIn(LEAST_CHANCE, MOST_CHANCE) else 0.0
 }
 
 /** Steps sideways without turning. True once he is there. */

@@ -14,6 +14,19 @@ class DamageTest {
         checkNotNull(Regex("$word (\\d+)").find(sentence)) { "No $word in: $sentence" }.groupValues[1].toDouble()
 
     @Test
+    fun `Difficulty · one table equals the design`() {
+        val levels = Design.table("difficulty").asJsonArray.map { it.asJsonObject }
+        val table = levels.associate { row ->
+            row.need("id").asString to listOf("enemy_damage", "reaction", "skill").map { row.need(it).asDouble }
+        }
+        assertEquals(table, Difficulty.entries.associate { it.name.lowercase() to listOf(it.damage, it.reaction, it.skill) })
+        for (kind in FoeKind.entries) for (level in Difficulty.entries) {
+            val (_, reaction, skill) = table.getValue(level.name.lowercase())
+            assertEquals(Tuned(kind.react * reaction, kind.skill * skill), tuned(kind, level), "$kind $level")
+        }
+    }
+
+    @Test
     fun `Damage · armour numbers match the gear table`() {
         val table = Design.table("gear").asJsonObject.need("gear").asJsonArray.map { it.asJsonObject }
             .filter { it.need("id").asString.matches(Regex("(vest|helmet)\\d+")) }
