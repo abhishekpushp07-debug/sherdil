@@ -48,7 +48,7 @@ fun Mesh.without(hidden: (Vec3) -> Boolean): Mesh {
 
 private val BODY_PIECES = listOf(JACKET_PIECE, TROUSERS_PIECE) + BOOT_PIECES + GLOVE_PIECES + HEAD_PIECES
 
-private fun sculpted(pieces: List<Piece>, trim: MeshBuilder.() -> Unit = {}) = MeshBuilder().apply {
+internal fun sculpted(pieces: List<Piece>, trim: MeshBuilder.() -> Unit = {}) = MeshBuilder().apply {
     val near = (BODY_PIECES + pieces).distinct()
     for (piece in pieces) sculpt(piece) { at, normal -> openness(near, at, normal) }
     trim()

@@ -21,7 +21,7 @@ import app.sherdil.rules.World
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The waiting list, the entries and the arrival are those of N025. The rule that calls for help and lets it in is ours, because N025 has none yet. */
+/** The waiting list, the entries and the arrival are those of N025. A small rule here lets the help in at random, so that the random number counts too. In PlaysOnTest N027 decides. */
 class ArrivalTest {
     private val east = Vec2(90.0, 20.0)
     private val west = Vec2(10.0, 20.0)

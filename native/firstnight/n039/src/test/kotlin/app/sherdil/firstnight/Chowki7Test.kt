@@ -1,5 +1,7 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.fight.findPath
+import app.sherdil.ai.fight.gridOf
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.CoverKind
@@ -347,6 +349,18 @@ class Chowki7Test {
             if (way.length > 0.1) foe.pos = slide(world, foe.pos, way * (3.0 * DT / way.length)).end
         }
     }.withMission()
+
+    @Test
+    fun `Chowki7 · walls on the slope hide the second group until it is near the trench`() {
+        val group = Night.of(world).defend.probes[1]
+        val corners = listOf(group.men[0].pos) + assertNotNull(findPath(gridOf(world), group.men[0].pos, group.goal)).points
+        val way = corners.zipWithNext().flatMap { (from, to) -> (0..<100).map { between(from, to, it / 100.0) } }
+        for ((name, place, metres) in listOf(Triple("the middle", Vec2(84.0, 114.3), 40.0), Triple("the east end", Vec2(94.5, 114.3), 30.0))) {
+            val seen = way.filter { distance(it, place) < 60.0 && lineOfSight(world, place, Stance.STAND.row.eyes, it, Stance.STAND.row.eyes) }
+            assertTrue(seen.isNotEmpty())
+            assertTrue(seen.all { distance(it, place) < metres }, "From $name he sees them ${seen.maxOf { distance(it, place) }} m away")
+        }
+    }
 
     @Test
     fun `Chowki7 · in the dark the west group hides behind the ridge until it comes`() {

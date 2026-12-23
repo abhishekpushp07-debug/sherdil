@@ -98,9 +98,20 @@ class ScoutTest {
     }
 
     @Test
+    fun `Scout · he ran and then gave up, so he leaves it where he was tied and not where he began to run`() {
+        runsAway()
+        scout.surrendered = true
+        tick()
+        world.foes -= scout
+        tick()
+        assertEquals(farther, night.radioAt)
+    }
+
+    @Test
     fun `Scout · a prisoner nobody has tied has it with him until the post is safe`() {
         scoutAt(here)
         scout.surrendered = true
+        mindOf(world, scout).out = true
         scoutAt(farther)
         assertNull(night.radioAt)
         postIsSafe()

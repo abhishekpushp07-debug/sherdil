@@ -106,7 +106,7 @@ class WildTest {
         val records = Records(RULES, { Place(yard) })
         val seen = sortedSetOf<String>()
         // He leans out from behind high cover only in the last of these runs.
-        for (seed in (1L..16) + 33L) {
+        for (seed in (1L..16) + 29L) {
             val pilot = wild(seed)
             val live = yard.world(seed, Options(Difficulty.entries[(seed % 3).toInt()], autoReload = seed % 2 == 0L, autoSidearm = seed % 3 == 0L))
             var resumed = live.copy()
