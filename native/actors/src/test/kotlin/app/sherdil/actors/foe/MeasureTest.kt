@@ -63,7 +63,8 @@ class MeasureTest {
         val up = Measure(plank(), ground = { at -> 0.3 * at.y })
         assertTrue(up.sunk(72..72).value > 300, "${up.sunk(72..72)}")
         val down = Measure(plank(), ground = { at -> -0.3 * at.y })
-        assertEquals("HEAD", down.floats().part)
+        // Head and forearm stick out over the edge together, and the jacket decides which of them is higher.
+        assertTrue(down.floats().part in listOf("HEAD", "FOREARM_L"), "${down.floats()}")
         assertTrue(down.floats().value > 300, "${down.floats()}")
         // A gun laid level lies wrong on ground that tips along its barrel.
         assertEquals(16.7, up.gunTilt()!!, 0.1)

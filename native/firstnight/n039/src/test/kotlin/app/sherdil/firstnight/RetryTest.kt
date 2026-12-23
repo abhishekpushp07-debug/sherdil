@@ -184,7 +184,10 @@ class RetryTest {
         addToBag(attempt.world.soldier, DEVICE, 2)
         Night.of(attempt.world).arrived = -1760
         val press = Input(take = spot.id, holdFire = true)
-        while (attempt.view().step?.id != "defend") attempt.step(press)
+        while (attempt.view().step?.id != "defend") {
+            attempt.step(press)
+            assertEquals(Status.PLAYING, attempt.world.status, "The night ended before the attack")
+        }
         val held = Night.of(attempt.world).heldTicks
         assertTrue(held in 1..59)
         attempt.world.status = Status.LOST

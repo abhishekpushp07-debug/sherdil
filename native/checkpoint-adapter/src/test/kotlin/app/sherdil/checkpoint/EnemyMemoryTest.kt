@@ -29,7 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 
-/** The senses, the minds and the squads are the real ones. Only their codecs stand in, until their owners write them. */
+/** The senses, the minds and the squads are the real ones, saved by their owners' codecs. */
 class EnemyMemoryTest {
     /** A guard to the north of him, a long wall to hide behind, and a second man who only hears what the first one shouts. */
     private val yard = Scenario(

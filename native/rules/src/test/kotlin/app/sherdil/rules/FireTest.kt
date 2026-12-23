@@ -486,7 +486,8 @@ class FireTest {
                     world.soldier[Slot.LONG0] = world.newGun(Weapon.AK)
                     if (input == blind) world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(18.0, 299.0, 4.0, 0.4))
                     if (protected) {
-                        world.civilians += Civilian(90, Vec2(20.0 - aside, 300.0 - metres - behind))
+                        val left = Vec2(20.0 - aside, 300.0 - metres - behind)
+                        if (seed % 2 == 0L) world.civilians += Civilian(90, left) else world.tied += left
                         world.foes += Foe(91, FoeKind.BANDOOKCHI, Vec2(20.0 + aside, 300.0 - metres - behind), 100.0, Routine.Stand).apply { surrendered = true }
                     }
                 }
@@ -498,7 +499,7 @@ class FireTest {
                     val (end, free) = listOf(world, open).map { each -> each.events.filterIsInstance<Event.Miss>().map { it.at } }
                     for ((at, usual) in end.zip(free)) {
                         wide++
-                        for (man in world.civilians.map { it.pos } + world.foes[1].pos) assertTrue(distanceToLine(man, world.soldier.pos, at) >= 0.5, "Seed $seed, man at $man, round to $at")
+                        for (man in world.civilians.map { it.pos } + world.foes[1].pos + world.tied) assertTrue(distanceToLine(man, world.soldier.pos, at) >= 0.5, "Seed $seed, man at $man, round to $at")
                         val target = world.foes[0].pos
                         assertEquals(headingOf(usual - target), headingOf(at - target), 1e-9, "The same direction as without them")
                     }
@@ -525,6 +526,11 @@ class FireTest {
             assertEquals(1, held.shots(1) { input }.size, "Nobody waits for a dead man")
             assertEquals(null, held.soldier.holding)
             assertTrue(world().also { it.prisoner(2.0) }.shots(40) { input }.isNotEmpty(), "Two metres aside is far enough")
+
+            val tied = world()
+            tied.tied += Vec2(20.5, 295.0)
+            assertEquals(emptyList(), tied.shots(40) { input }, "A tied man is no foe any more and still counts")
+            assertEquals(Holding.PRISONER, tied.soldier.holding)
         }
 
         // A man beside the line gives up between two rounds of a burst.
@@ -535,6 +541,46 @@ class FireTest {
         beside.surrendered = true
         assertEquals(emptyList(), burst.shots(30))
         assertEquals(5, burst.soldier.aim.target)
+    }
+
+    @Test
+    fun `Fire · somebody behind his back does not hold his fire`() {
+        // The soldier stands at (20, 300) and fires north, so a greater y is behind him.
+        val holds = listOf(
+            Vec2(20.0, 300.9) to false, Vec2(20.0, 299.1) to true,
+            Vec2(20.9, 300.001) to false, Vec2(20.9, 300.0) to true, Vec2(20.9, 299.999) to true, Vec2(20.9, 290.0) to true,
+        )
+        val people = listOf<(World, Vec2) -> Unit>(
+            { world, at -> world.civilians += Civilian(90, at) },
+            { world, at -> world.foes += Foe(90, FoeKind.BANDOOKCHI, at, 100.0, Routine.Stand).apply { surrendered = true } },
+            { world, at -> world.tied += at },
+        )
+        for (add in people) for ((at, held) in holds) {
+            val world = lane(metres = 20.0)
+            add(world, at)
+            assertEquals(held, world.shots(20).isEmpty(), "At $at")
+            assertEquals(held, world.soldier.holding != null, "At $at")
+        }
+    }
+
+    @Test
+    fun `Fire · a wide round at a near man reaches nobody behind him`() {
+        for (metres in listOf(0.0, 0.3, 0.5, 0.7, 1.0, 2.0, 20.0)) for (degrees in 0 until 360 step 15) for (away in listOf(0.6, 0.75, 0.9, 1.3)) {
+            val world = lane(metres)
+            val soldier = world.soldier.pos
+            val at = soldier + forward(degrees * PI / 180) * away
+            world.civilians += Civilian(90, at)
+            world.controls = Input()
+            val gun = world.soldier.gun!!
+            repeat(40) {
+                world.events.clear()
+                gun.cooldown = 0.0
+                fireOn(world, gun, world.soldier, world.foes[0], chance = 0.0)
+                for (miss in world.events.filterIsInstance<Event.Miss>()) {
+                    assertTrue(distanceToLine(at, soldier, miss.at) >= 0.5, "Man at $metres m, civilian $away m away at $degrees degrees, round to ${miss.at}")
+                }
+            }
+        }
     }
 
     @Test

@@ -28,7 +28,10 @@ enum class FoeKind(
     TOPWALA("topwala", 90.0, Weapon.PISTOL, 0.4, 1.2, 50.0, 120.0, 3.4, SquadRole.CREW),
     DRONEWALA("dronewala", 80.0, Weapon.PISTOL, 0.4, 1.2, 45.0, 110.0, 3.6, SquadRole.CREW),
     SARDAR("sardar", 110.0, Weapon.CARBINE, 0.7, 0.7, 50.0, 120.0, 4.0, SquadRole.COMMAND),
-    BHAARI("bhaari", 420.0, Weapon.LMG, 0.5, 1.0, 45.0, 100.0, 1.6, SquadRole.PUSH),
+    BHAARI("bhaari", 420.0, Weapon.LMG, 0.5, 1.0, 45.0, 100.0, 1.6, SquadRole.PUSH);
+
+    /** The gun he leaves behind. */
+    val drops get() = if (this == NISHANCHI) Weapon.DMR else weapon
 }
 
 /** Metres from the ground to the top. */

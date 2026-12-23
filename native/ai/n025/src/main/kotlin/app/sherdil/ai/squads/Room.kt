@@ -4,7 +4,6 @@ import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
-import app.sherdil.rules.contains
 import app.sherdil.rules.distance
 import app.sherdil.rules.forward
 import app.sherdil.rules.lineOfSight
@@ -15,13 +14,20 @@ import kotlin.math.PI
 /** A man who appears beside another place stands this many metres from it. */
 const val APART = 2.0
 
+/** Places along a border differ by this much at most, because sines are not exact. */
+private const val ROUNDING = 1e-9
+
 /** The directions tried round a place, clockwise from north. */
 const val DIRECTIONS = 8
 
 fun beside(at: Vec2, metres: Double, direction: Int) = at + forward(direction % DIRECTIONS * 2 * PI / DIRECTIONS) * metres
 
-/** A man fits here, on the map, clear of cover and of other people. The soldier is never this near a new man. */
-fun fits(world: World, at: Vec2) = at in world.size &&
+/** The nearest place to this one on the map where a whole man is clear of the border. */
+internal fun insideBorder(world: World, at: Vec2) =
+    Vec2(at.x.coerceIn(BODY_RADIUS, world.size.w - BODY_RADIUS), at.y.coerceIn(BODY_RADIUS, world.size.h - BODY_RADIUS))
+
+/** A man fits here, wholly on the map, clear of cover and of other people. The soldier is never this near a new man. */
+fun fits(world: World, at: Vec2) = distance(at, insideBorder(world, at)) < ROUNDING &&
     world.cover.none { it.shape.gap(at) < BODY_RADIUS } &&
     world.civilians.none { distance(it.pos, at) < 2 * BODY_RADIUS } &&
     world.foes.none { it.hp > 0.0 && distance(it.pos, at) < 2 * BODY_RADIUS }
