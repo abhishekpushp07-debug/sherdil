@@ -147,6 +147,12 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 61. **A gun that settles keeps its man.** Nobody who only comes first in the order takes the target while the gun is still settling on a man he may shoot. A tap, a death, hands up, hiding, or a man very near change it at once. (N008)
 62. **When the post is safe, attackers who are not fighting break off and leave.** Those in a fight go on. (N039)
 63. **The first duck protects at once**, though his body needs four ticks: doubt goes to the player. Coming back from a peek he waits the five ticks, and from the tick he goes down he starts no new shot. (N012)
+64. **He can heal himself.** The first night gives him two bandages, but no pocket built the rule. Input `heal`, a press: the smallest item that still helps, with the numbers of `design2/gear.json`. It is spent at the start and health rises evenly. His gun stays silent meanwhile, he walks at most; behind cover it goes on. As the scorecard asks, being hit breaks it off, and so do sprint, roll, climb, swap, take, tie and a shot he asks for (tap, blind fire). What he has gained stays. (native/rules, built by N034's machine)
+65. **A man who runs away is no target.** His own aim leaves him out, like a man who has given up, and a tap cannot mark him. A round in the air or a blast can still hit him. The mark is `leaving` on `Foe`. (N026 sets it, N008 reads it)
+66. **A stair is walked, not jumped.** On it his height grows evenly with the way he has gone; sight, sound and rounds use the real height. On Chowki 7 it runs straight along the east wall of the hut, 18 treads of 0.30 m. (rule N012, map N039, legs N019)
+67. **Izzat of a mission counts for its first won night only**, like the completion credit. A lost or restarted night did not happen. (N044, N034)
+68. **A man may flank, rush and throw at the newest place he knows**, seen by himself or heard exactly by a shot, not by footsteps. The grenade keeps its 6 s, its warning and its way out. Measured before: three players who stay in one place of the trench never died on any level, and nobody flanked them or threw a grenade. (N024)
+69. **A flanker breaks off when he is hit or rounds pass close**, not because the soldier's gun turns towards him. (N024)
 
 ## From stand-ins to one real enemy
 

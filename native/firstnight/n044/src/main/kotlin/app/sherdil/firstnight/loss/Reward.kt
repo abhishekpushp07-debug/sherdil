@@ -4,14 +4,12 @@ import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.SaveSlot
 import app.sherdil.rules.Status
 import app.sherdil.save.Claim
-import app.sherdil.save.Profile
 
 /**
- * What belongs to the player after this night. The first win of a mission is claimed, with the number the host gave the
- * attempt. A later win of the same mission adds nothing, whatever its number, and neither does a defeat or a practice night.
+ * What the host gives to ProfileStore.claim after this night. The number is the one it began the attempt with, and claimed
+ * is that of the stored profile. Null for a loss, a practice night, or a mission that was paid before under any number.
  */
-fun Profile.afterNight(attempt: Attempt, number: Long): Profile {
-    val won = "${checkNotNull(attempt.world.scenarioId)}_won"
-    val nothing = attempt.slot == SaveSlot.PRACTICE || attempt.world.status != Status.WON || claimed.any { it.result == won }
-    return if (nothing) this else copy(claimed = claimed + Claim(number, won))
+fun Attempt.claim(number: Long, claimed: Set<Claim>): Claim? {
+    val won = Claim(number, "${checkNotNull(world.scenarioId)}_won")
+    return won.takeIf { slot != SaveSlot.PRACTICE && world.status == Status.WON && claimed.none { it.result == won.result } }
 }

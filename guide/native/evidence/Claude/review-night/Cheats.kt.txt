@@ -1,0 +1,22 @@
+package app.sherdil.checkpoint.flow
+
+import app.sherdil.firstnight.FirstNight
+import app.sherdil.firstnight.Night
+import app.sherdil.rules.World
+import app.sherdil.save.Place
+import app.sherdil.save.Records
+import app.sherdil.firstnight.TallyCodec
+
+val RECORDS7 = Records(rules = FirstNight.REVISION, { id -> Place(FirstNight.mission.scenario).takeIf { id == FirstNight.mission.scenario.id } }, FirstNight.codecs, TallyCodec)
+
+/** Sets a field of the night that only its own module can set. */
+fun Night.force(name: String, value: Any?) {
+    val field = Night::class.java.getDeclaredField(name)
+    field.isAccessible = true
+    field.set(this, value)
+}
+
+fun World.keepAlive() {
+    soldier.hp = 100.0
+    Night.of(this).force("hutLoss", 0)
+}

@@ -10,12 +10,13 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Zone
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.Test
 
 class TalkTest {
     private fun pair() = Trial(field(man(1, 100.0, 100.0), man(2, 105.0, 100.0)), listOf(1, 2))
@@ -146,10 +147,11 @@ class TalkTest {
 
     @Test
     fun `Squad · only high ground stops a shout`() {
-        fun hears(zones: List<Zone> = emptyList(), cover: List<ScenarioCover> = emptyList()): Boolean {
+        fun hears(zones: List<Zone> = emptyList(), cover: List<ScenarioCover> = emptyList(), stance: Stance = Stance.STAND): Boolean {
             // Both ways round must agree.
             val answers = listOf(1L to 2L, 2L to 1L).map { (from, to) ->
                 val trial = Trial(field(man(1, 100.0, 100.0), man(2, 110.0, 100.0), zones = zones).copy(cover = cover), listOf(1, 2))
+                trial.stance = stance
                 trial.notices(from, 150.0, 90.0)
                 trial.step()
                 trial.member(to).contact != null
@@ -164,6 +166,11 @@ class TalkTest {
         // A ridge one metre wide, next to one of them. Then a bank lower than their eyes, and a hill beside the line.
         assertEquals(false, hears(rise(101.0, 80.0, 1.0, 40.0, 5.0)))
         assertEquals(true, hears(rise(101.0, 80.0, 1.0, 40.0, 1.5)))
+        // A man who kneels or lies down is heard just as far.
+        for (stance in Stance.entries) {
+            assertEquals(true, hears(rise(101.0, 80.0, 1.0, 40.0, 1.5), stance = stance), "$stance")
+            assertEquals(false, hears(rise(101.0, 80.0, 1.0, 40.0, 5.0), stance = stance), "$stance")
+        }
         assertEquals(true, hears(rise(101.0, 101.0, 8.0, 40.0, 5.0)))
         // Both on top, then one at the edge of the high ground and the other below, then one hidden far behind the edge.
         assertEquals(true, hears(rise(90.0, 80.0, 40.0, 40.0, 5.0)))
