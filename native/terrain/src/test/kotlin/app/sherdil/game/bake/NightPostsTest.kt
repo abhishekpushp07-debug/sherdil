@@ -34,6 +34,85 @@ class NightPostsTest {
         return List(indices / 3) { List(3) { points[data.short.toInt() and 65535] } }
     }
 
+    @Test fun tankRestsOnFourBuriedFeetAndKeepsItsFoldedShellInsideSteelCover() {
+        val world = chowki7().withArmouryDoor().start(7L)
+        val tank = world.cover.single { it.id == ChowkiId.TANK }
+        val site = tank.shape as Shape.Circle
+        val faces = nightPosts(world).getValue(tank.id).triangles()
+        val points = faces.flatten()
+        fun radius(p: Corner) = kotlin.math.hypot(p.x - site.x, p.z - site.y)
+        assertTrue("Keep the walk around the tank clear", points.all { radius(it) <= site.r + .00001 })
+        assertEquals(tank.kind.height.metres, points.maxOf { it.y }, .00001)
+
+        val base = points.filter { radius(it) > site.r - .12 }.minOf { it.y }
+        assertTrue("Room for the outlet below the vessel", base in .30.. .49)
+        for (east in listOf(-1, 1)) for (south in listOf(-1, 1)) {
+            val leg = faces.filter { face -> face.all {
+                (it.x - site.x) * east in .48..1.06 && (it.z - site.y) * south in .48..1.06
+            } }.flatten()
+            val foot = leg.filter { it.y < -.04 }
+            val seat = leg.filter { it.y >= base && it.y < base + .08 }
+            for (end in listOf(foot, seat)) {
+                assertTrue("Bearing at ($east, $south) from soil to tank floor", end.isNotEmpty() &&
+                    end.maxOf { it.x } - end.minOf { it.x } > .14 &&
+                    end.maxOf { it.z } - end.minOf { it.z } > .14)
+            }
+        }
+
+        // Sample every meridian of the pressed sheet. Painted stripes on a straight
+        // cylinder should fail even if it has a lid, support legs and a rolled edge.
+        val sheet = points.filter { it.y in .60..1.70 && radius(it) > site.r - .15 }
+        val profiles = sheet.groupBy {
+            kotlin.math.round(1000 * (it.x - site.x) / radius(it)) to
+                kotlin.math.round(1000 * (it.z - site.y) / radius(it))
+        }
+        assertTrue("Continuous metal around the vessel", profiles.size >= 16)
+        for (profile in profiles.values) {
+            val radii = profile.distinctBy { it.y }.sortedBy { it.y }.map(::radius)
+            assertTrue("Three pressed ribs", radii.windowed(3).count { (a, b, c) ->
+                b - maxOf(a, c) > .025
+            } >= 3)
+        }
+        val lip = points.filter { it.y in 1.71..1.91 && radius(it) > site.r - .016 }
+        assertTrue("Rolled rim projects beyond the steel", lip.isNotEmpty() &&
+            lip.maxOf { it.y } - lip.minOf { it.y } > .04)
+        val hatch = points.filter { it.y > 2.12 && radius(it) < .46 }
+        assertTrue("Raised access lid", hatch.distinctBy { it.x to it.z }.size >= 8)
+    }
+
+    @Test fun tankHasASealedFloorAndABuriedServiceLineWithAMetalStopcock() {
+        val world = chowki7().withArmouryDoor().start(7L)
+        val site = world.cover.single { it.id == ChowkiId.TANK }.shape as Shape.Circle
+        val faces = nightPosts(world).getValue(ChowkiId.TANK).triangles()
+        val line = faces.filter { face -> face.all {
+            kotlin.math.abs(it.x - site.x) < .2 && it.z - site.y in 1.1..1.48 && it.y < .46
+        } }.flatten()
+        assertTrue("Pipe overlaps the floor and sinks into the ground",
+            line.any { it.y < -.04 } && line.any { it.y > .38 })
+        val handle = line.filter { it.r - it.b > 40 }
+        assertTrue("Brass handle catches the light", handle.isNotEmpty() && handle.all { it.finish == 8 } &&
+            handle.maxOf { it.x } - handle.minOf { it.x } > .21)
+
+        // Follow the outer shell by position. The material changes at the hoops
+        // duplicate vertices, but the two halves of every seam still have to meet.
+        fun point(p: Corner) = Triple(p.x, p.y, p.z)
+        val adjacent = faces.flatMap { face -> face.map { point(it) to face } }.groupBy({ it.first }, { it.second })
+        val rim = faces.flatten().maxBy { it.x }
+        val shell = mutableSetOf<List<Corner>>()
+        val queue = ArrayDeque(adjacent.getValue(point(rim)))
+        while (queue.isNotEmpty()) {
+            val face = queue.removeFirst()
+            if (shell.add(face)) for (p in face) queue.addAll(adjacent.getValue(point(p)))
+        }
+        assertTrue("The roof and underside join the rim", shell.flatten().let { points ->
+            points.any { it.y > 2.0 } && points.any { it.y < .45 }
+        })
+        val edges = shell.flatMap { face ->
+            face.indices.map { i -> point(face[i]) to point(face[(i + 1) % 3]) }
+        }.toSet()
+        assertTrue("Gap or inverted panel", edges.all { (a, b) -> (b to a) in edges })
+    }
+
     @Test fun onlyTheCacheHasASlippedUpperBoardWithOneEndStillNailedToThePost() {
         val scene = chowki7().scenario
         val crate = scene.cover.single { it.id == ChowkiId.CACHE }

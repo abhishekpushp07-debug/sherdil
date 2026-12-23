@@ -34,6 +34,7 @@ private const val SPLIT_CEDAR = 0xCE9257
 private const val HEARTWOOD = 0x513529
 private const val HOAR = 0xD0DEEA
 private const val IRON = 0x464947
+private const val BRASS = 0xBD7F43
 private const val SLATE = 0x70695E
 private const val STAIR_PLANK = 0x886644
 private val south = -Vec3.FORWARD
@@ -80,7 +81,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 maxOf(abs(a.x), abs(b.x), abs(c.x), abs(a.z), abs(b.z), abs(c.z))) .1f else .2f
             SPLIT_CEDAR -> .2f
             HOAR -> .7f
-            IRON -> .8f
+            IRON, BRASS -> .8f
             STAIR_PLANK -> .9f
             else -> 0f
         }
@@ -885,23 +886,80 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
 
     private fun tank(x: Double, y: Double, z: Double, w: Double, h: Double) {
         val base = Vec3(x, y, z)
-        rounded(base - Vec3.UP * .14, w, w, .57, 0x655F55, 20)
-        val bands = listOf(.26 to IRON, .46 to 0x566763, 1.12 to 0xAB9E7D, 1.29 to 0x4A5D59, 1.98 to IRON)
-        for (i in 0 until 20) {
-            fun at(k: Int, dy: Double, r: Double): Vec3 {
-                val a = PI * k / 10
-                return base + Vec3(r * cos(a), dy, r * sin(a))
-            }
-            val r = w / 2 - .07
-            for ((j, band) in bands.withIndex()) {
-                val low = band.first
-                val high = bands.getOrNull(j + 1)?.first ?: h - .14
-                quad(at(i, low, r), at(i, high, r), at(i + 1, high, r), at(i + 1, low, r), tone(band.second, 1 + .08 * noise()))
-            }
-            quad(at(i, h - .14, r), at(i, h - .03, .48), at(i + 1, h - .03, .48), at(i + 1, h - .14, r), IRON)
-            if (i % 4 == 0) beam(at(i, .4, r), at(i, 2.0, r), .063, IRON)
+        val radius = w * .5
+        val sides = 16
+        val outward = Array(sides) { i ->
+            val a = 2 * PI * i / sides
+            Vec3(cos(a), .0, sin(a))
         }
-        rounded(base + Vec3.UP * (h - .10), 1.12, 1.12, .10, 0x67675D, 14)
+
+        // Fold the zinc sheet between the hoops. Shared vertices keep each pressed
+        // ridge continuous, including the weathering down the overlapping panels.
+        val wear = DoubleArray(sides) { .98 + .09 * noise() }
+        fun ring(level: Double, r: Double, tint: Int, finish: Float = .8f, stride: Int = 1): Int {
+            val start = mesh.size
+            for (i in outward.indices step stride) {
+                val p = base + outward[i] * r + Vec3.UP * level
+                vertex(p, tone(tint, wear[i] + .04 * noise()), finish)
+            }
+            return start
+        }
+        fun join(low: Int, high: Int, count: Int = sides) {
+            for (i in 0 until count) {
+                val j = (i + 1) % count
+                mesh.face(low + i, high + i, high + j)
+                mesh.face(low + i, high + j, low + j)
+            }
+        }
+        val floor = ring(.365, radius - .02, 0x292723)
+        for (i in 1 until sides - 1) mesh.face(floor, floor + i, floor + i + 1)
+        join(floor, ring(.50, radius - .02, 0x79533D))
+        var edge = ring(.50, radius - .02, 0x87928A)
+        for (i in 1..7) {
+            val fold = if (i % 2 == 0) ring(.50 + .17 * i, radius - .065, 0xAFB6AC)
+                else ring(.50 + .17 * i, radius - .115, 0x687573)
+            join(edge, fold)
+            edge = fold
+        }
+        val lip = ring(1.745, radius, 0x292E2D)
+        join(edge, lip)
+        join(lip, ring(1.825, radius, 0x665349))
+
+        // Pitched cover with a rolled edge and an overlapping inspection lid.
+        val eave = ring(1.825, radius, 0x89928F, .6f)
+        val apex = vertex(base + Vec3.UP * (h - .09), 0xC6C6AF, .6f)
+        for (i in outward.indices) mesh.face(apex, eave + (i + 1) % sides, eave + i)
+        val neck = ring(h - .195, .35, IRON, stride = 2)
+        val lid = ring(h, .38, 0x918570, stride = 2)
+        join(neck, lid, sides / 2)
+        for (i in 1 until sides / 2 - 1) mesh.face(lid, lid + i + 1, lid + i)
+
+        // The straps seat in both hoops. The feet flare out onto cut stone,
+        // with the top and bottom end faces inside the vessel and the soil.
+        for (i in 1 until sides step 4) {
+            val strip = (outward[i] cross Vec3.UP) * .071
+            val seat = base + outward[i] * (radius - .076) + Vec3.UP * .43
+            prism(seat - strip * .5, strip, outward[i] * .024, Vec3.UP * 1.34, IRON, embeddedEnds = true)
+        }
+        for (east in listOf(-.77, .77)) for (south in listOf(-.77, .77)) {
+            fun corner(i: Int, half: Double, level: Double) = base + Vec3(
+                east + if (i == 1 || i == 2) half else -half, level, south + if (i < 2) -half else half,
+            )
+            for (i in 0..3) {
+                val j = (i + 1) % 4
+                val a = corner(i, .146, .15)
+                val b = corner(j, .146, .15)
+                quad(corner(i, .21, -.10), a, b, corner(j, .21, -.10), SLATE, .3f)
+                quad(a, corner(i, .113, .405), corner(j, .113, .405), b, IRON, .8f)
+            }
+        }
+
+        // Buried service line and a short stopcock on the cache side.
+        val pipe = base + south * 1.24
+        val valve = pipe + Vec3.UP * .185
+        beam(pipe - Vec3.UP * .08, pipe + Vec3.UP * .41, .107, IRON, embeddedEnds = true)
+        beam(valve, valve + south * .19, .055, IRON, embeddedEnds = true)
+        box(x, y + .15, z + 1.43, .269, .07, .075, BRASS)
     }
 
     // The sill remains when the roof is cut away. Keep the warm pool inside the door jambs.
