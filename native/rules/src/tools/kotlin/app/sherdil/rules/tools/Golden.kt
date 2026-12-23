@@ -2,7 +2,9 @@ package app.sherdil.rules.tools
 
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
 import app.sherdil.rules.Status
+import app.sherdil.rules.Weather
 import app.sherdil.rules.World
 import app.sherdil.rules.fighter
 import app.sherdil.rules.fingerprint
@@ -21,11 +23,14 @@ private fun goldenRows(): List<String> = (SCENARIOS - "crowd").flatMap { (name, 
             "$name $pilot $seed ${scenario().run(seed, Rules.BASE, player(seed), TICKS).fingerprint}"
         }
     }
-} + (1L..5L).map { "range fighter $it ${shortFight(it).fingerprint()}" }
+} + (1L..5L).flatMap { seed -> listOf(range(), nightRange()).map { "${it.id} fighter $seed ${shortFight(seed, it).fingerprint()}" } }
+
+/** The range by night. A lamp shines on the second target only, so he can shoot at that one from as far as by day. */
+fun nightRange() = range().let { it.copy(id = "night", weather = Weather.NIGHT, lamps = listOf(it.foes[1].pos)) }
 
 /** The fighter on the range with seven rounds for his rifle, so he has to load it once and then turn to the pistol. */
-fun shortFight(seed: Long, watch: (World) -> Unit = {}): World {
-    val world = range().world(seed)
+fun shortFight(seed: Long, scenario: Scenario = range(), watch: (World) -> Unit = {}): World {
+    val world = scenario.world(seed)
     val soldier = world.soldier
     checkNotNull(soldier.gun).rounds = 3
     soldier.ammo.take(Calibre.MM556, soldier.ammo[Calibre.MM556] - 4)
