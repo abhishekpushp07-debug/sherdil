@@ -433,6 +433,20 @@ class MoraleTest {
     }
 
     @Test
+    fun `Morale · a squad that searches does not recover`() {
+        val men = squad(1, size = 3)
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(0.0, 40.0, 100.0, 1.0))
+        fun searches() = men.all { Minds.of(world)[world.foe(it)!!].state is State.Alert }
+        ticksUntil(600) { searches() }
+        Morale.of(world)[1]!!.morale = 50.0
+        repeat(30) {
+            tick()
+            assertEquals(true, searches())
+        }
+        assertEquals(50.0, morale(1))
+    }
+
+    @Test
     fun `Morale · help in the same tick comes too late to hide a break`() {
         val men = squad(1, size = 2)
         val shaken = NerveLost(1, NerveLevel.SHAKEN)
@@ -446,12 +460,12 @@ class MoraleTest {
         tick()
         assertEquals(emptyList(), nerve())
 
-        // Calm is slower than help, and just as late.
+        // Calm does not come at all in the tick of a loss.
         calmDown()
         Morale.of(world)[1]!!.morale = 40.0
         tick { world.events += listOf(blast(world.foe(men[1])!!.pos)) }
         assertEquals(listOf(shaken), nerve())
-        assertEquals(30.0 + 1.0 / 30, morale(1)!!, 1e-9)
+        assertEquals(30.0, morale(1))
     }
 
     /** The soldier's blast at the first man brings his squad to exactly this. */
@@ -557,6 +571,27 @@ class MoraleTest {
         // Thirteen metres to the end of the wall and thirteen more to the door take 200 ticks, and he turns and searches first.
         val gone = ticksUntil(280) { Escaped(runner) in world.events }
         assertEquals(true, gone > 180, "He cannot walk through it in $gone ticks")
+    }
+
+    @Test
+    fun `Morale · a squad that an escape breaks stays broken for ten seconds`() {
+        world = field(Vec2(50.0, 0.0))
+        // They look away and know of nobody, so nothing but the loss itself keeps them from calming down.
+        val (runner) = world.bringIn(*listOf(1.5, 20.0, 21.0, 22.0).map { FoeKind.BANDOOKCHI to Vec2(50.0, it) }.toTypedArray())
+        tick()
+        Morale.of(world)[1]!!.morale = 30.0
+        tick()
+        assertEquals(true, out(runner))
+        // The half share of ten takes them from here to exactly fifteen.
+        (1..60).first {
+            Morale.of(world)[1]!!.morale = 25.0
+            tick()
+            Escaped(runner) in world.events
+        }
+        assertEquals(listOf(NerveLevel.BROKEN), nerve().map { it.level })
+        assertEquals(15.0, morale(1))
+        assertEquals(true, Morale.of(world).fleeing.isNotEmpty())
+        assertEquals(true, Morale.of(world).fleeing.keys.all(Morale.of(world)::isBroken), "They are still broken men")
     }
 
     @Test
@@ -1077,12 +1112,12 @@ class MoraleTest {
 
     @Test
     fun `Morale · tying yields intel once`() {
-        val men = squad(1, size = 6)
-        val (knows, silent, running, dead, tiedBefore) = men
-        squad(2, size = 3)
+        val foes = List(9) { ScenarioFoe(it + 1L, FoeKind.BANDOOKCHI, Vec2(40.0 + it, 30.0), always = it == 0) }
+        val squads = SquadPlan(listOf(PlannedSquad(1, (1L..6L).toList()), PlannedSquad(2, (7L..9L).toList())))
+        val (knows, silent, running, dead, tiedBefore) = foes.map { it.id }
+        world = Scenario("intel", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = foes, setups = listOf(squads, Knowledge(mapOf(knows to "bridge")))).world(7)
         // Behind a long wall nobody can hit the soldier, which would undo his knots.
         world.addCover(CoverKind.BRICK_WALL, Shape.Box(0.0, 40.0, 100.0, 1.0))
-        Morale.of(world).intel[knows] = "bridge"
         for (man in listOf(knows, silent, tiedBefore)) {
             world.foe(man)!!.surrendered = true
             world.foe(man)!!.pos = Vec2(50.0, 49.0)
@@ -1340,6 +1375,41 @@ class MoraleTest {
         world.addCover(CoverKind.BRICK_WALL, Shape.Box(10.0, 30.1, 20.0, 1.0))
         free(world, civilian = 80, shelter = Vec2(20.0, 30.0))
         assertEquals(true, ticksUntil(90) { Sheltered(80) in world.events } > 0)
+    }
+
+    @Test
+    fun `Morale · a shelter just behind a wall is reached on its own side`() {
+        // He comes from its side, and then from behind the wall, where the nearest free place is the wrong one.
+        for ((from, seconds) in listOf(45.0 to 4, 20.0 to 8)) {
+            world = field()
+            world.civilians += Civilian(80, Vec2(20.0, from))
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(10.0, 29.86, 20.0, 0.1))
+            free(world, civilian = 80, shelter = Vec2(20.0, 30.0))
+            assertEquals(true, ticksUntil(30 * seconds) { Sheltered(80) in world.events } > 0)
+            assertEquals(true, world.civilians[0].pos.y > 29.96)
+        }
+    }
+
+    @Test
+    fun `Morale · a way out in a narrow gap works from both sides`() {
+        for (from in listOf(20.0, 40.0)) {
+            // Nobody fits through forty centimetres.
+            val gap = Vec2(20.0, 30.0)
+            world = field(gap)
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(0.0, 29.7, 19.8, 0.6))
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(20.2, 29.7, 79.8, 0.6))
+            world.soldier.pos = Vec2(90.0, 90.0)
+            world.civilians += Civilian(80, Vec2(22.0, from))
+            free(world, civilian = 80, shelter = gap)
+            val (man) = world.bringIn(FoeKind.BANDOOKCHI to Vec2(18.0, from))
+            tick()
+            Morale.of(world)[1]!!.morale = 10.0
+            val events = (1..150).flatMap {
+                tick()
+                world.events.toList()
+            }
+            assertEquals(true, Sheltered(80) in events && Escaped(man) in events, "From $from")
+        }
     }
 
     @Test
@@ -1669,6 +1739,8 @@ class MoraleTest {
             "his ways" to { fleeing[1] = Flight(listOf(b, a)) },
             "his way" to { fleeing[1] = Flight(listOf(a, b), way = 1) },
             "his next try" to { fleeing[1] = Flight(listOf(a, b), nextTry = 9) },
+            "his place" to { fleeing[1] = Flight(listOf(a, b), place = a) },
+            "another place" to { fleeing[1] = Flight(listOf(a, b), place = b) },
             "a prisoner" to { prisoners[1] = Prisoner(5, 2) },
             "which prisoner" to { prisoners[2] = Prisoner(5, 2) },
             "since when" to { prisoners[1] = Prisoner(6, 2) },

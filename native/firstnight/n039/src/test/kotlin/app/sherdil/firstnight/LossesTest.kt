@@ -117,7 +117,7 @@ class LossesTest {
         assertNull(report.shooter)
         val post = (report.loss.causes.single() as LossCause.PostFell).post
         assertEquals(listOf(0.0, 100.0), listOf(post.hp, post.maxHp))
-        assertEquals("Signal kamra", post.name)
+        assertEquals("Signal jhopdi", post.name)
     }
 
     @Test

@@ -14,6 +14,7 @@ import app.sherdil.rules.fingerprint
 import app.sherdil.save.Place
 import app.sherdil.save.Records
 import app.sherdil.save.assertPartIsSaved
+import app.sherdil.save.forgetFingers
 import app.sherdil.save.saveAndOpen
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,13 +31,16 @@ class SaveTest {
                 morale = 40.0 + squad
                 remember()
                 morale = 20.0 + squad
-                harmed(tick = 6 + squad)
+                shock(tick = 6 + squad)
                 crossfire(tick = 3, from = Vec2(40.0, 10.0), centre = Vec2(40.0, 30.0))
                 crossfire(tick = 4 + squad, from = Vec2(60.0, 30.0), centre = Vec2(40.0, 30.0))
             }
             for (man in listOf(sardar, second)) {
                 val at = Vec2(man.toDouble(), 1.0)
-                fleeing[man] = Flight(listOf(at, Vec2(2.0, 2.0), Vec2(3.0, 3.0))).also { it.turnBack(tick = man) }
+                fleeing[man] = Flight(listOf(at, Vec2(2.0, 2.0), Vec2(3.0, 3.0))).also {
+                    it.turnBack(tick = man)
+                    if (man == sardar) it.place = Vec2(4.0, man.toDouble())
+                }
                 prisoners[man] = Prisoner(since = 5 + man, dropped = (6 + man).takeIf { man == sardar }, alone = 7 + man.toInt())
                 tied[man] = TiedMan(at, heading = 1.0 + man)
                 freed[80 + man] = Errand(at, corners = listOf(at, Vec2(7.0, 7.0)), nextTry = 9 + man, wait = 10 + man)
@@ -86,5 +90,25 @@ class SaveTest {
         hurt(opened, second)
         assertEquals(50, izzatAfter(Izzat.START, Morale.of(opened).deeds))
         assertEquals(75, izzatAfter(Izzat.START, Morale.of(world).deeds), "The first run is a run of its own")
+    }
+
+    @Test
+    fun `Morale · a new press ties from the beginning, also after loading`() {
+        val rules = Rules.BASE.withMorale()
+        val world = field().also { it.soldier.hp = Player.HP }
+        val man = world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 49.0))
+        world.foe(man)!!.surrendered = true
+        fun World.hold(ticks: Int) = repeat(ticks) { rules.step(this, Input(tie = true)) }
+        world.hold(59)
+
+        val pressed = checkpoint(world).also { it.forgetFingers() }
+        assertEquals(0.0, tiePrompt(pressed)?.progress, "The ring is empty before the first tick")
+        pressed.hold(59)
+        assertEquals(1, pressed.foes.size, "The old press does not count")
+        pressed.hold(1)
+        assertEquals(0, pressed.foes.size)
+
+        val held = checkpoint(world).also { it.hold(1) }
+        assertEquals(0, held.foes.size, "A finger that never left the button goes on")
     }
 }

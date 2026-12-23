@@ -209,7 +209,7 @@ class BlindTest {
                 return seen
             }
             val gun = duel(7).newGun(FoeKind.BANDOOKCHI.weapon)
-            val usual = outcomes { shootAt(it, it.foes[0], gun.weapon, it.soldier, chance = 0.05, gun = gun.serial) }
+            val usual = outcomes { shootAt(it, it.foes[0], gun.weapon, it.soldier, chance = 0.05, gun = gun) }
             assertEquals(2, usual.size, "One for the body and one for the head")
             assertEquals(usual, outcomes { blindRound(it, it.foes[0], gun, old) })
         }

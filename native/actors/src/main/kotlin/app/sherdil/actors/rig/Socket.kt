@@ -26,6 +26,7 @@ enum class Socket(val bone: Bone, val rest: Frame) {
     HOLSTER(Bone.THIGH_R, Frame(Vec3(0.20, 0.83, 0.0), BARREL_DOWN)),
     PATCH(Bone.UPPER_ARM_L, Frame(Vec3(-0.240, 1.30, 0.015), turnY(90.0))),
     HEEL_R(Bone.FOOT_R, Frame(Vec3(0.09, 0.0, 0.09))),
+    /** The tread really ends 18 mm further on. The walk of N019 has to be tuned again before this moves there (N018.10). */
     TOE_R(Bone.TOE_R, Frame(Vec3(0.095, 0.0, -0.165))),
     HEEL_L(Bone.FOOT_L, HEEL_R.rest.mirrored()),
     TOE_L(Bone.TOE_L, TOE_R.rest.mirrored());

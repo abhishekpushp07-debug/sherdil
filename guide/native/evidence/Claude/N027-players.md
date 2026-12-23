@@ -85,3 +85,59 @@ One map, 15 pieces of cover, eight men on patrol scaled by level, starting 25 to
 | DUCKS_STAYS | JAWAN | 8 | 2 | 8 | 0 | 86.9 | 66.0 | 0.0 | 1.7 | 4 | 0.9 | 0.0 | 4.1 | 14.4 | 60.5 |
 | DUCKS_STAYS | COMMANDO | 9 | 3 | 5 | 2 | 58.7 | 104.0 | 0.0 | 1.0 | 1 | 0.2 | 0.0 | 4.7 | 39.2 | 96.8 |
 | DUCKS_STAYS | SHERDIL | 10 | 0 | 8 | 2 | 80.0 | 90.4 | 0.0 | 0.8 | 3 | 0.4 | 0.0 | 2.6 | 14.5 | 53.3 |
+
+# Can anybody win Sherdil by day?
+
+**Yes.** A strong player without armour, 40 seeds at acb86ed8, won / died / timed out:
+
+| player | Commando | Sherdil |
+|---|---|---|
+| v2, starts at the rear berm, never hunts | 15 / 1 / 24 | 11 / 1 / 28 |
+| v10, sandbags, hunts the last men | 11 / 26 / 3 | 8 / 28 / 4 |
+| v11, berm, hunts the last men | 15 / 25 / 0 | 9 / 30 / 1 |
+
+He is an upper bound: he answers every warning in 0.23 s, and the versions were chosen after seeing seeds 1 to 10. On the 30 other seeds he won Sherdil 7, 6 and 5 times. He never heals, because no such rule was found.
+
+**The berm is a safe place.** It lies beyond the riflemen's 45 m sight, while the INSAS picks targets up to 80 m. He lost almost no health there. A real map should not start him beside such a place.
+
+Again with newer rules, 10 seeds (`--tests '*StrongRun'`):
+
+| no armour, 10 seeds | level | won | died | time out | health lost | he fires | he hits | left | bullet hits | blasts | kills | nearest man | seconds |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| v2 berm | RANGROOT | 10 | 0 | 0 | 0.0 | 49.8 | 33.1 | 60.2 | 0.0 | 0.0 | 7.0 | 45.2 | 20.1 |
+| v2 berm | JAWAN | 8 | 0 | 2 | 0.0 | 54.0 | 36.0 | 56.0 | 0.0 | 0.0 | 7.8 | 45.0 | 52.6 |
+| v2 berm | COMMANDO | 7 | 0 | 3 | 0.0 | 58.5 | 40.6 | 51.5 | 0.0 | 0.0 | 8.6 | 44.2 | 74.1 |
+| v2 berm | SHERDIL | 2 | 0 | 8 | 1.8 | 63.6 | 42.2 | 46.4 | 0.1 | 0.0 | 9.2 | 40.8 | 148.2 |
+| v10 v1, then hunts | RANGROOT | 4 | 5 | 1 | 64.3 | 57.0 | 34.3 | 53.0 | 6.2 | 0.0 | 6.0 | 30.7 | 91.1 |
+| v10 v1, then hunts | JAWAN | 5 | 5 | 0 | 56.5 | 54.5 | 36.2 | 55.5 | 3.4 | 0.0 | 7.4 | 41.9 | 38.7 |
+| v10 v1, then hunts | COMMANDO | 7 | 3 | 0 | 32.2 | 62.7 | 41.3 | 47.3 | 1.9 | 0.0 | 8.4 | 41.9 | 45.1 |
+| v10 v1, then hunts | SHERDIL | 2 | 8 | 0 | 80.0 | 63.0 | 41.6 | 47.0 | 3.4 | 0.0 | 8.6 | 40.0 | 51.6 |
+| v11 v2, hunts any number | RANGROOT | 10 | 0 | 0 | 0.0 | 49.8 | 33.1 | 60.2 | 0.0 | 0.0 | 7.0 | 45.2 | 20.1 |
+| v11 v2, hunts any number | JAWAN | 8 | 2 | 0 | 20.0 | 54.0 | 36.0 | 56.0 | 1.7 | 0.0 | 7.8 | 44.2 | 25.5 |
+| v11 v2, hunts any number | COMMANDO | 6 | 4 | 0 | 40.0 | 57.8 | 40.0 | 52.2 | 2.1 | 0.0 | 8.4 | 43.3 | 29.6 |
+| v11 v2, hunts any number | SHERDIL | 3 | 7 | 0 | 79.4 | 62.8 | 41.6 | 47.2 | 3.6 | 0.0 | 9.0 | 40.5 | 52.5 |
+
+# What is cover worth?
+
+At acb86ed8, 60 seeds, level 2 armour, the player in the open won 45, 7, 0, 0 and the one who stays in cover 44, 5, 0, 0. So the open was not really better; ten seeds were too few. Cover gained him nothing because this simple player ducks 1.5 s after every hit: he fired 1.60 rounds a second against 2.93, and lived twice as long under half the hit chance. Without that duck he won 53, 21 and 1 on Rangroot, Jawan and Sherdil. No rule change is suggested.
+
+Again with newer rules, 20 seeds (`--tests '*CoverRun'`):
+
+| player | level | won of 20 | seconds | ducked % | he fires a second | rounds at him | hits on him |
+|---|---|---|---|---|---|---|---|
+| in the open | RANGROOT | 15 | 47.9 | 0 | 1.34 | 26.8 | 7.2 |
+| in the open | JAWAN | 4 | 30.9 | 0 | 1.90 | 36.8 | 10.0 |
+| in the open | COMMANDO | 2 | 12.3 | 0 | 3.08 | 19.8 | 7.4 |
+| in the open | SHERDIL | 0 | 8.2 | 0 | 3.15 | 17.1 | 6.2 |
+| sandbags, ducks 1.5 s after a hit | RANGROOT | 10 | 91.7 | 18 | 0.82 | 53.6 | 6.3 |
+| sandbags, ducks 1.5 s after a hit | JAWAN | 6 | 50.3 | 30 | 1.17 | 53.4 | 8.0 |
+| sandbags, ducks 1.5 s after a hit | COMMANDO | 2 | 24.3 | 48 | 1.73 | 50.1 | 7.5 |
+| sandbags, ducks 1.5 s after a hit | SHERDIL | 0 | 17.1 | 47 | 1.72 | 37.3 | 6.0 |
+| sandbags, ducks only to reload | RANGROOT | 14 | 83.3 | 10 | 0.89 | 35.5 | 3.3 |
+| sandbags, ducks only to reload | JAWAN | 7 | 72.2 | 12 | 1.03 | 55.6 | 7.5 |
+| sandbags, ducks only to reload | COMMANDO | 3 | 31.5 | 21 | 1.85 | 55.9 | 7.7 |
+| sandbags, ducks only to reload | SHERDIL | 0 | 14.3 | 26 | 2.53 | 40.5 | 6.7 |
+| sandbags, ducks at each warning | RANGROOT | 8 | 129.8 | 63 | 0.52 | 61.9 | 2.5 |
+| sandbags, ducks at each warning | JAWAN | 5 | 112.6 | 71 | 0.54 | 85.7 | 4.5 |
+| sandbags, ducks at each warning | COMMANDO | 0 | 88.9 | 76 | 0.59 | 107.5 | 3.3 |
+| sandbags, ducks at each warning | SHERDIL | 0 | 45.7 | 75 | 0.71 | 105.7 | 4.4 |

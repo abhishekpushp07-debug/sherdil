@@ -1,0 +1,72 @@
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt
+index 2472c111a..5db97f2c1 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Aim.kt
+@@ -131,7 +131,7 @@ fun bestTarget(world: World, weapon: Weapon? = world.soldier.gun?.weapon, curren
+     for (id in world.visible) {
+         val foe = world.foe(id)?.takeIf { it.hostile } ?: continue
+         val metres = distance(soldier.pos, foe.pos)
+-        if (metres > weapon.sight.limit) continue
++        if (metres > weapon.sight.limit * gunLight(world, foe.pos)) continue
+         val band = floor(metres / BAND)
+         // Sight costs far more than the rest, so he looks only at a man who would come first or level.
+         val order = if (best == null) 1 else urgency(foe, band, best, bestBand, current)
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Fire.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Fire.kt
+index 0f000d75a..f7e55bf55 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Fire.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Fire.kt
+@@ -101,7 +101,7 @@ fun fireWhen(world: World, fireAt: Double, limit: Double) {
+     if (blindFire(world, gun)) return
+     val foe = if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.ready) null
+     else soldier.aim.target?.let(world::foe)?.takeIf {
+-        it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= limit
++        it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= limit * gunLight(world, it.pos)
+     }
+     val aim = if (foe == null) 0.0 else aimChance(world, soldier, foe, gun.weapon, gun.bloom)
+     if (foe == null || aim <= 0.0 || aim < fireAt) {
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Hands.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Hands.kt
+index 0534a24a0..212ced1a8 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Hands.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Hands.kt
+@@ -164,7 +164,7 @@ internal fun drawOnDry(world: World) {
+ 
+ /** Whether he would fire this gun at him from where he is, at his present gait. */
+ private fun inReach(world: World, foe: Foe, weapon: Weapon) =
+-    distance(world.soldier.pos, foe.pos) <= weapon.sight.limit &&
++    distance(world.soldier.pos, foe.pos) <= weapon.sight.limit * gunLight(world, foe.pos) &&
+         aimChance(world, world.soldier, foe, weapon) >= weapon.fireAt
+ 
+ // The ground
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Sight.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Sight.kt
+index 41aabb5e0..92f6c5f3f 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Sight.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Sight.kt
+@@ -162,6 +162,15 @@ fun heightFactor(world: World, from: Body, to: Body) = if (highGround(world, fro
+ fun World.lit(at: Vec2) =
+     lamps.any { distance(it, at) <= LAMP_METRES + HAIR } || lights.any { tick < it.until && distance(it.at, at) <= it.radius + HAIR }
+ 
++/** TRIAL of decision 52: metres of an 80 m iron sight at an unlit man at night. 80 leaves the game as it was. */
++private val TRIAL_NIGHT = (System.getenv("SPY_NIGHT") ?: "80").toDouble() / 80
++
++/** What the light and the weather at a place leave of the sight of a gun. */
++internal fun gunLight(world: World, at: Vec2): Double {
++    val dark = world.weather == Weather.DUSK || world.weather == Weather.NIGHT
++    return if (dark && world.lit(at)) 1.0 else if (world.weather == Weather.NIGHT) TRIAL_NIGHT else if (TRIAL_NIGHT == 1.0) 1.0 else world.weather.sight
++}
++
+ /** Metres at which this viewer can see something at a place. A lamp or a light on it makes night as good as day. */
+ fun visionRange(world: World, viewer: Body, at: Vec2): Double {
+     val dark = world.weather == Weather.DUSK || world.weather == Weather.NIGHT
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/TakeCover.kt b/native/rules/src/main/kotlin/app/sherdil/rules/TakeCover.kt
+index d4e7d8b44..3cc96b6d2 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/TakeCover.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/TakeCover.kt
+@@ -302,7 +302,7 @@ internal fun blindAim(world: World, weapon: Weapon, bloom: Double = 0.0): Pair<S
+     if (world.controls.holdFire || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
+     val risen = standing(world, shelter, bestSide(world, shelter))
+     fun chance(foe: Foe) =
+-        if (!foe.hostile || distance(risen.pos, foe.pos) > weapon.sight.limit || !canSee(world, risen, foe)) 0.0
++        if (!foe.hostile || distance(risen.pos, foe.pos) > weapon.sight.limit * gunLight(world, foe.pos) || !canSee(world, risen, foe)) 0.0
+         else hitChance(world, risen, foe, weapon, bloom, soldier.gait)
+ 
+     var target = shelter.mark?.let(world::foe)?.takeIf { chance(it) > 0.0 }
