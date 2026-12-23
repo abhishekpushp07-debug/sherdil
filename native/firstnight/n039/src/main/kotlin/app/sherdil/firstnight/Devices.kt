@@ -1,5 +1,6 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.minds.Minds
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -36,12 +37,13 @@ internal fun Soldier.spendDevice() {
     if (stack.count == 0) bag -= stack
 }
 
-/** An armed device goes off once, at the first armed man in front of it, and catches everyone with him there. */
+/** An armed device goes off once, at the first man who still attacks in front of it, and catches everyone with him there. */
 internal fun fireDevices(world: World) {
     val night = Night.of(world)
+    val minds = Minds.of(world)
     night.plant.spots.forEachIndexed { index, spot ->
         if (night.spots[index] != SpotState.ARMED) return@forEachIndexed
-        val caught = world.foes.filter { it.hostile && spot.faces(world, it) }
+        val caught = world.foes.filter { it.hostile && !minds[it].out && spot.faces(world, it) }
         if (caught.isEmpty()) return@forEachIndexed
         night.spotStates[index] = SpotState.SPENT
         world.events += NightEvent.DeviceFired(spot.id)

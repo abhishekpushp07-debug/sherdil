@@ -164,7 +164,7 @@ internal fun drawOnDry(world: World) {
 
 /** Whether he would fire this gun at him from where he is, at his present gait. */
 private fun inReach(world: World, foe: Foe, gun: Gun) =
-    distance(world.soldier.pos, foe.pos) <= gun.weapon.sight.limit &&
+    distance(world.soldier.pos, foe.pos) <= sightLimit(world, gun.weapon, foe.pos) &&
         aimChance(world, world.soldier, foe, gun.weapon, range = gun.range) >= gun.weapon.fireAt
 
 // The ground

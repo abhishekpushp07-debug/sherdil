@@ -110,7 +110,7 @@ class Sense {
 
 /** What every foe knows. Later phases ask here and never look at the soldier themselves. */
 class Senses : Part {
-    internal val byFoe = sortedMapOf<Long, Sense>()
+    internal val byFoe = hashMapOf<Long, Sense>()
 
     /** The soldier was rolling at the end of the last tick, so that roll has made its noise. */
     internal var rolling = false
@@ -141,7 +141,7 @@ class Senses : Part {
 
     /** Asking about a foe may give him an empty memory. That is not a change, so empty ones are left out. */
     override fun digest(into: Digest) = with(into) {
-        addAll(byFoe.entries.filter { it.value.mark != EMPTY }) { (id, sense) ->
+        addAll(byFoe.toSortedMap().entries.filter { it.value.mark != EMPTY }) { (id, sense) ->
             add(id)
             sense.digest(this)
         }
