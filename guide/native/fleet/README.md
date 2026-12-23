@@ -98,6 +98,12 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 13. **`world.death` belongs to the current fall.** A man who comes back from 0 comes back through `revive`, which clears it. (N010)
 14. **High ground beats low cover.** The rule that hard cover gives chance 0 from inside its arc holds against everyone except a shooter who stands 3 m or more higher and has a clear line to the man. N007 already looks over cover from there (S004.09), and one height must not mean two things. This narrows the acceptance line of N012.05.
 15. **A scenario can carry what other modules author.** `Scenario` holds a list of setups, each with the name of its `Part` and a function that makes that part for a new world. `Scenario.world` runs them, so `run`, `InputLog.play`, `atLevel` and checkpoints all start from the same squads and missions without a special case. N025 adds it in `native/rules` and uses it for its `SquadPlan`.
+    A setup also has `withMen(gone, copies)`, so a squad plan follows when the level removes or copies men.
+16. **The shield man is the one exception to decision 2.** With his shield towards the soldier he cannot be hit from the front, but he can shoot past its edge. His flank and a blast are his weakness. (N008)
+17. **One table of levels.** Reaction, skill, numbers and eases stand beside `Difficulty.damage` in `native/rules`, with one `tuned(kind, difficulty)`. Nobody types them again. (N027 made it, N023 uses it)
+18. **A man can stand above the ground.** `Body.raised` is the height in metres of the roof or floor under his feet, 0 on the ground. Sight, bullets and the height rule add it to the ground's height. A mission sets it, saves and fingerprints keep it. (N007 adds it, N039 uses it)
+19. **A light can last for a time.** The world holds timed lights with a place, a radius and the tick when they end. They count for the soldier's eyes and the foes' alike, through the same question that asks about lamps. (N007 adds it, N021 asks it, N039 fires the flare)
+20. **A man who is `out` takes no part.** `Mind.out` ends his radio call, his job, his wind-up and his grenade, and nobody counts him, throws for him or plans around him. He still sees and hears, so he can run from the soldier. Each phase stops its own part for him. (N021 to N027)
 
 ## From stand-ins to one real enemy
 

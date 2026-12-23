@@ -33,6 +33,8 @@ val Found.rounds get() = assertIs<Found.Game>(this).world.soldier.gun!!.rounds
 fun savedAndOpened(scenario: Scenario, world: World, codecs: List<PartCodec<*>> = emptyList()): World {
     val standIns = (world.parts.keys - codecs.map { it.name }.toSet()).map(::StandInCodec)
     val records = Records(rules = 1, { Place(scenario) }, codecs + standIns)
-    val bytes = records.write(assertIs<Capture>(records.capture(world, attempt = 1, step = 1)))
-    return assertIs<Reading.Opened>(records.read(bytes)).world
+    val captured = records.capture(world, attempt = 1, step = 1)
+    val bytes = records.write(assertIs<Capture>(captured, "The world was not saved: $captured"))
+    val reading = records.read(bytes)
+    return assertIs<Reading.Opened>(reading, "The save did not open: $reading").world
 }
