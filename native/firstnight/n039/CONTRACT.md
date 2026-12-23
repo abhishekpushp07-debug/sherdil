@@ -30,7 +30,7 @@ izzat = night.settleDeeds(izzat)
 | Which floor is he on? | The mission keeps `Night.floor`. The stairs change it. Below the fire he is on the ground floor, whatever the map distance says. |
 | Who are the fifteen? | Ids 101 to 115 for the whole run. Two guards walk at the armoury. South: 1 pehredar, 3 bandookchi at 0 s. South-east: 1 and 4 at 70 s. West: 1 bandookchi and 3 dhaava enter at 0 s, stand in the saddle while the flare burns, hide behind the ridge in the dark, and advance at 140 s. A man who falls early never comes back. |
 | How do they enter? | At their own entry, only when it is 25 m or more from the soldier and out of his clear sight within 150 m. Otherwise they wait, and after 10 s they try another group's entry. N027 can take this over through `arrive`. |
-| How do foes know where to go? | `Night.of(world).orders[foe]` names a goal. It says nothing about the soldier. `withOrders()`, which is part of `NIGHT_RULES`, runs calm men there. The order is also their post, so they go back to it when they have given up. A man with an order is never far for the director. |
+| How do foes know where to go? | `Night.of(world).orders[foe]` names a goal. It says nothing about the soldier. `withOrders()`, which is part of `NIGHT_RULES`, runs calm men there. The order is also their post, so they go back to it when they have given up. A man with an order is never far for the director. Give an order only to a man as he enters: one who was far before still owes the director ticks, and would walk them all at once later. |
 
 ## What a caller must know
 
