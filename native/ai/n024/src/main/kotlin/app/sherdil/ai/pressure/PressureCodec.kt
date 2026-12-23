@@ -27,6 +27,7 @@ object PressureCodec : PartCodec<Pressure> {
             point(it.at)
             long(it.since)
             long(it.lastDown)
+            flag(it.pushed)
         }
         optional(part.lastThrow) { long(it) }
         optional(part.windUp) {
@@ -43,6 +44,12 @@ object PressureCodec : PartCodec<Pressure> {
             double(flank.front.heading)
             optional(flank.goal) { point(it) }
             flag(flank.runs)
+            int(flank.ticks)
+            flag(flank.yelled)
+        }
+        list(part.pushes.entries) { (who, goal) ->
+            long(who)
+            point(goal)
         }
     }
 
@@ -51,11 +58,12 @@ object PressureCodec : PartCodec<Pressure> {
             it.hold = flag()
             it.strains += list { long() to Strain(double(), long()) }
             it.live += list { Grenade(long(), point(), point(), long()) }
-            it.spell = optional { Spell(point(), long(), long()) }
+            it.spell = optional { Spell(point(), long(), long(), flag()) }
             it.lastThrow = optional { long() }
             it.windUp = optional { WindUp(long(), point()) }
             it.used += list { long() to int() }
-            it.flanks += list { long() to Flank(Avoid(point(), double()), optional { point() }, flag()) }
+            it.flanks += list { long() to Flank(Avoid(point(), double()), optional { point() }, flag(), int(), flag()) }
+            it.pushes += list { long() to point() }
         }
     }
 }

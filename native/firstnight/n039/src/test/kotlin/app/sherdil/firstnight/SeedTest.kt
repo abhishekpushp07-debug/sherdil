@@ -9,7 +9,6 @@ import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Input
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Options
-import app.sherdil.rules.Rules
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.fingerprint
@@ -22,7 +21,7 @@ import kotlin.test.assertTrue
 class SeedTest {
     /** Plays the walk and records every input. It loses once on purpose when asked to, and goes on from the retry. */
     private fun record(seed: Long, loseAt: Long? = null): Pair<Attempt, InputLog> {
-        val attempt = Attempt(chowki7(), Rules.BASE, seed)
+        val attempt = Attempt(chowki7(), NIGHT_RULES, seed)
         var log = InputLog("chowki7", seed)
         val walker = Walker()
         val progress = mutableMapOf(0L to walker.progress)
@@ -51,11 +50,11 @@ class SeedTest {
         assertEquals("chowki7_defend", night.step?.id)
         assertTrue(night.ready, "Both devices stand")
         val played = attempt.world.fingerprint()
-        assertEquals(played, chowki7().replay(log, Rules.BASE).fingerprint())
+        assertEquals(played, chowki7().replay(log, NIGHT_RULES).fingerprint())
         assertEquals(played, goldenNight(), "The golden file watches this same night")
 
         val late = InputLog(log.scenario, log.seed, log.entries + (1799L to Input(mx = 0.5)), log.end)
-        assertNotEquals(played, chowki7().replay(late, Rules.BASE).fingerprint())
+        assertNotEquals(played, chowki7().replay(late, NIGHT_RULES).fingerprint())
         assertNotEquals(played, record(2000).first.world.fingerprint())
     }
 
@@ -73,13 +72,19 @@ class SeedTest {
         assertEquals(1, attempt.run)
         val straight = record(1999).first.world.fingerprint()
         assertEquals(straight, attempt.world.fingerprint())
-        assertEquals(straight, chowki7().replay(log, Rules.BASE).fingerprint(), "The log is one straight line")
+        assertEquals(straight, chowki7().replay(log, NIGHT_RULES).fingerprint(), "The log is one straight line")
     }
 
     @Test
     fun `Chowki7 · a log of another map is refused`() {
-        assertFailsWith<IllegalArgumentException> { chowki7().replay(InputLog("yard", 1), Rules.BASE) }
+        assertFailsWith<IllegalArgumentException> { chowki7().replay(InputLog("yard", 1), NIGHT_RULES) }
         val hard = Options(Difficulty.SHERDIL)
-        assertEquals(hard, chowki7().replay(InputLog("chowki7", 1, end = 3, options = hard), Rules.BASE).options)
+        assertEquals(hard, chowki7().replay(InputLog("chowki7", 1, end = 3, options = hard), NIGHT_RULES).options)
+    }
+
+    @Test
+    fun `Chowki7 · a log that began in another start is refused`() {
+        val (_, log) = record(1999)
+        assertFailsWith<IllegalArgumentException> { chowki7().replay(InputLog(log.scenario, log.seed, log.entries, log.end, start = "false"), NIGHT_RULES) }
     }
 }

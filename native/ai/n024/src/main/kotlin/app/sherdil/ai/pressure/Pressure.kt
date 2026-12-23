@@ -5,6 +5,7 @@ import app.sherdil.rules.Digest
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 
 /** What this phase remembers about a run. */
@@ -31,6 +32,9 @@ class Pressure : Part {
     /** Every man who goes round the soldier, by id. */
     internal val flanks = sortedMapOf<Long, Flank>()
 
+    /** Where each man who closes in is going, by id. */
+    internal val pushes = sortedMapOf<Long, Vec2>()
+
     override fun copy() = Pressure().also {
         it.hold = hold
         it.strains += strains
@@ -40,6 +44,7 @@ class Pressure : Part {
         it.windUp = windUp
         it.used += used
         it.flanks += flanks
+        it.pushes += pushes
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -64,6 +69,10 @@ class Pressure : Part {
             add(who)
             flank.digest(this)
         }
+        addAll(pushes.entries) { (who, goal) ->
+            add(who)
+            add(goal)
+        }
     }
 
     companion object {
@@ -82,6 +91,7 @@ fun Rules.withPressure(): Rules = withFighting()
     .with(Stage.AI, ::standStill)
     .with(Stage.AI, ::slowPinned)
     .with(Stage.AI, ::goRound)
+    .with(Stage.AI, ::closeIn)
     .with(Stage.FIRE, ::burnFuses)
     .with(Stage.DAMAGE, ::fumble)
     .with(Stage.DAMAGE, ::suppress)
