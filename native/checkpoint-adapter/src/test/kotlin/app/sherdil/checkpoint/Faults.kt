@@ -18,6 +18,7 @@ class MemoryFiles(val content: MutableMap<String, ByteArray> = sortedMapOf()) : 
         }
     }
 
+    override fun syncFolder() {}
     override fun rename(from: String, to: String) {
         content[to] = content.remove(from) ?: throw IOException("There is no $from")
     }
@@ -76,8 +77,46 @@ class FaultyFiles(private val real: Files, private val at: Int, private val faul
         }
     }
 
+    override fun syncFolder() {
+        step()
+        real.syncFolder()
+    }
+
     override fun rename(from: String, to: String) {
         step()
         real.rename(from, to)
+    }
+}
+
+/**
+ * A disk that forgets its newest changes when the power fails. A new file or a new name is safe only once the folder is
+ * synced, or once a later sync of any file has carried it along.
+ */
+class ForgetfulFiles(start: Map<String, ByteArray> = emptyMap()) : Files {
+    /** What the folder was after each change since it was last safe, the oldest first. The power may leave any of these. */
+    private val after = mutableListOf(start.toMap())
+    private val now get() = after.last()
+
+    /** All that a power cut at this moment may leave. */
+    fun leftovers() = after.map { MemoryFiles(it.toSortedMap()) }
+
+    private fun change(to: Map<String, ByteArray>) {
+        after += to
+    }
+
+    override fun size(name: String) = now[name]?.size?.toLong()
+    override fun read(name: String) = now[name] ?: throw IOException("There is no $name")
+    override fun rename(from: String, to: String) = change(now - from + (to to read(from)))
+    override fun syncFolder() {
+        after.subList(0, after.size - 1).clear()
+    }
+
+    override fun create(name: String): Output {
+        change(now + (name to ByteArray(0)))
+        return object : Output {
+            override fun write(bytes: ByteArray) = change(now + (name to read(name) + bytes))
+            override fun sync() = syncFolder()
+            override fun close() {}
+        }
     }
 }
