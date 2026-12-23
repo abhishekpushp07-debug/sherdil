@@ -76,6 +76,46 @@ class RaisedTest {
     }
 
     @Test
+    fun `Raised · a wide round from a roof or at one flies over the wall as well`() {
+        for (outward in listOf(true, false)) for ((roof, meetsWall) in listOf(0.0 to true, 3.0 to false)) {
+            val world = yard().also { it.soldier.raised = roof }
+            val (shooter, target) = if (outward) world.soldier to world.foes[0] else world.foes[0] to world.soldier
+            repeat(20) {
+                world.events.clear()
+                shootAt(world, shooter, Weapon.INSAS, target, chance = 0.0)
+                val impact = world.events.filterIsInstance<Event.Impact>().single()
+                assertEquals(if (meetsWall) CoverMaterial.THINWALL else null, impact.material, "from $roof m, outward $outward, $impact")
+            }
+        }
+    }
+
+    @Test
+    fun `Raised · a wide round knows high ground too`() {
+        val world = yard(Vec2(84.0, 102.0), listOf(ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(80.0, 100.5, 8.0, 0.3), 20)))
+        val foe = world.foes[0].also { it.stance = Stance.PRONE }
+        for ((roof, open) in listOf(3.0 to true, 2.9 to false)) {
+            world.soldier.raised = roof
+            assertEquals(open, !bulletPath(world, world.soldier, foe, penetration = 0, end = foe.pos + Vec2(0.2, 0.0)).blocked)
+        }
+    }
+
+    @Test
+    fun `Raised · steps and shots sound from the floor he is on`() {
+        for (floor in listOf(0.0, 3.0)) {
+            val world = yard(cover = emptyList()).also { it.soldier.raised = floor }
+            val heard = mutableListOf<Double>()
+            repeat(60) {
+                Rules.BASE.step(world, Input(mx = 1.0, holdFire = true))
+                world.events.filterIsInstance<Event.Step>().mapTo(heard) { it.raised }
+            }
+            assertTrue(heard.isNotEmpty())
+            shootAt(world, world.soldier, Weapon.INSAS, world.foes[0], chance = 1.0)
+            heard += world.events.filterIsInstance<Event.Noise>().last().raised
+            assertEquals(setOf(floor), heard.toSet())
+        }
+    }
+
+    @Test
     fun `Raised · the walls below his feet are no cover to duck behind`() {
         val world = yard(cover = hut).also { it.soldier.pos = Vec2(84.0, 98.2) }
         assertNotNull(coverInReach(world, world.soldier.pos, world.soldier.raised))

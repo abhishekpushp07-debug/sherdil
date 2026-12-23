@@ -1,6 +1,5 @@
 package app.sherdil.ai.senses
 
-import app.sherdil.rules.Action
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
@@ -109,31 +108,40 @@ class NoiseTest {
 
     @Test
     fun `Noise · a roll is heard once, a step from where it began`() {
-        val world = duel(30.0).also { it.foes[0].heading = 0.0 }
-        assertEquals(emptyList(), noises(world, 1))
-        world.soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
-        // He moves before anyone listens: 3.5 metres in 15 ticks.
-        fun assertHeard(tick: Long, from: Vec2, heard: List<Pair<Long, Event>>) {
-            val (at, noise) = heard.single()
-            noise as Event.Noise
-            assertEquals(Triple(tick, world.soldier.id, 14.0), Triple(at, noise.who, noise.radius))
-            assertEquals(from.x, noise.at.x, 1e-9)
-            assertEquals(from.y - 3.5 / 15, noise.at.y, 1e-9)
+        for ((kind, light) in listOf(FoeKind.BANDOOKCHI to Weather.CLEAR, FoeKind.PEHREDAR to Weather.NIGHT, FoeKind.BHAARI to Weather.FOG)) {
+            val world = duel(12.0, kind, weather = light).also { it.foes[0].heading = 0.0 }
+            val east = Input(mx = 1.0, roll = true)
+            assertEquals(emptyList(), noises(world, 1))
+
+            // He has moved a little before anyone listens. The foe hears that place and no later one.
+            val heard = noises(world, 1, east)
+            val at = world.soldier.pos
+            assertEquals(3.5 / 15, distance(SOLDIER_AT, at), 1e-9)
+            assertEquals(listOf(2L to Event.Noise(0, at, 14.0)), heard)
+            assertEquals(at, world.sense.heard?.at, "$kind")
+
+            // A copy in the middle of a roll knows that this one was already heard, and so does the fingerprint.
+            assertEquals(emptyList(), noises(world.copy(), 5, east))
+            val fresh = world.copy()
+            fresh.parts.remove("n021")
+            assertNotEquals(world.fingerprint(), fresh.also { Senses.of(it) }.fingerprint())
+
+            // Holding the button through the roll and the rest makes no more noise. A new press after it does.
+            val rest = Input(roll = true)
+            assertEquals(emptyList(), noises(world, 15 + 9 - 1, rest))
+            assertEquals(null, world.soldier.action)
+            assertEquals(emptyList(), noises(world, 5, rest) + noises(world, 1))
+            val second = noises(world, 1, rest)
+            assertEquals(listOf(32L to Event.Noise(0, world.soldier.pos, 14.0)), second)
+            // Pressing again and again is heard only when the rest is over, so on the first press after 24 ticks.
+            val presses = (1..26).flatMap { noises(world, 1, Input(roll = it % 2 == 0)) }
+            assertEquals(listOf(56L), presses.map { it.first })
         }
-        assertHeard(2, SOLDIER_AT, noises(world, 1))
 
-        // A copy in the middle of a roll knows that this one was already heard, and so does the fingerprint.
-        val copy = world.copy()
-        assertEquals(emptyList(), noises(copy, 5))
-        val fresh = world.copy()
-        fresh.parts.remove("n021")
-        assertNotEquals(world.fingerprint(), fresh.also { Senses.of(it) }.fingerprint())
-
-        world.soldier.action = null
-        assertEquals(emptyList(), noises(world, 5))
-        val second = world.soldier.pos
-        world.soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
-        assertHeard(8, second, noises(world, 5))
+        // Without stamina he does not roll, so there is nothing to hear.
+        val tired = duel(12.0, FoeKind.DHAAVA).also { it.soldier.stamina = 0.0 }
+        assertEquals(emptyList(), noises(tired, 1, Input(roll = true)))
+        assertEquals(null, tired.soldier.action)
     }
 
     private fun noise(at: Vec2, radius: Double, who: Long = 0) = Event.Noise(who, at, radius)
@@ -141,6 +149,18 @@ class NoiseTest {
     /** One tick in which only these things are heard. */
     private fun World.hears(vararg sounds: Event) =
         Rules.EMPTY.with(Stage.NOISE) { it.events += sounds }.with(Stage.END, ::hear).step(this, Input())
+
+    @Test
+    fun `Noise · a sound on a roof is heard over the wall below, and so is any sound by a man up there`() {
+        val wall = Cover(9, CoverKind.HUT_WALL, Shape.Box(40.0, 247.0, 20.0, 0.3), hp = 100.0)
+        fun exact(floor: Double, ear: Double): Boolean {
+            val world = duel(20.0, cover = listOf(wall))
+            world.foes[0].raised = ear
+            world.hears(Event.Noise(0, SOLDIER_AT, 80.0, raised = floor))
+            return checkNotNull(world.sense.heard).blur == 0.0
+        }
+        assertEquals(listOf(false, true, true), listOf(exact(0.0, ear = 0.0), exact(4.0, ear = 0.0), exact(0.0, ear = 40.0)))
+    }
 
     @Test
     fun `Noise · heard memory keeps the noise spot`() {

@@ -30,7 +30,7 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
             .with(Stage.STANCE, ::changeStance)
             .with(Stage.STANCE, ::rollWhenAsked)
             .with(Stage.STANCE, ::takeCover)
-            .with(Stage.MOVE, ::moveSoldier)
+            .with(Stage.MOVE, ::walk)
             .with(Stage.MOVE, ::followCover)
             .with(Stage.MOVE, ::moveRoll)
             .with(Stage.STAMINA, ::spendStamina)
@@ -50,6 +50,9 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
             .with(Stage.ITEMS, ::dropFromPack)
             .with(Stage.ITEMS, ::takeItem)
             .with(Stage.ITEMS, ::walkOver)
+            // Only now is it certain what this tick left in his reserve.
+            .with(Stage.ITEMS, ::endEmptyReload)
+            .with(Stage.END, ::loseCover)
             .with(Stage.END, ::endRun)
     }
 }
