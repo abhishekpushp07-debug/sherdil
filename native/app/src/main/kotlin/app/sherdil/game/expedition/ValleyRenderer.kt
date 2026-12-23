@@ -12,6 +12,8 @@ import app.sherdil.firstnight.ARMOURY_DOOR
 import app.sherdil.game.night.ChaseCamera
 import app.sherdil.game.night.NightSession
 import app.sherdil.game.night.GuardShadows
+import app.sherdil.game.night.Sling
+import app.sherdil.rules.Slot
 import app.sherdil.rules.World
 import app.sherdil.rules.Weapon
 import com.google.android.filament.*
@@ -231,17 +233,71 @@ internal class ValleyRenderer(data: ValleyData) {
         private var lastTick = -1L
         private var current: World? = null
 
+        // Reuse the hand weapon buffers. A single fixed palette makes both
+        // slings rigid so only the small model transforms change each tick.
+        private val slingCloth by lazy {
+            val joints = own(Texture.Builder().width(4).height(JOINTS + 1).levels(1)
+                .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.RGBA32F)
+                .build(engine), engine::destroyTexture)
+            val bind = ByteBuffer.allocateDirect(64 * (JOINTS + 1)).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            for (i in 0..3) bind.put(JOINTS * 16 + i * 5, 1f)
+            joints.setImage(engine, 0, Texture.PixelBufferDescriptor(bind, Texture.Format.RGBA, Texture.Type.FLOAT))
+            cloth(joints)
+        }
+        private val left = Spare(Slot.LONG0)
+        private val right = Spare(Slot.LONG1)
+
+        private inner class Spare(slot: Slot) {
+            private val sling = Sling(slot)
+            private var held: Weapon? = null
+            private var draw = 0
+            private var transform = 0
+
+            fun update(world: World, pose: FloatBuffer) {
+                val man = world.soldier
+                val weapon = sling.weapon(man)
+                if (weapon != held) {
+                    val manager = engine.renderableManager
+                    if (weapon != null) {
+                        val mesh = weapons.getValue(weapon)
+                        if (draw == 0) {
+                            val cloth = slingCloth
+                            val id = entity()
+                            RenderableManager.Builder(1)
+                                .boundingBox(Box(0f, 0f, 0f, 1f, 1f, 1f)).culling(false)
+                                .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, mesh.vertices, mesh.indices)
+                                .material(0, cloth).castShadows(false).receiveShadows(false).build(engine, id)
+                            val transforms = engine.transformManager
+                            transform = if (transforms.hasComponent(id)) transforms.getInstance(id) else transforms.create(id)
+                            draw = manager.getInstance(id)
+                            scene.addEntity(id)
+                            releases.addFirst { scene.removeEntity(id) }
+                        } else manager.setGeometryAt(draw, 0, RenderableManager.PrimitiveType.TRIANGLES,
+                            mesh.vertices, mesh.indices)
+                    }
+                    manager.setLayerMask(draw, 255, if (weapon == null) 0 else 1)
+                    held = weapon
+                }
+                if (weapon != null) engine.transformManager.setTransform(transform, sling.matrix(pose, man, weapon))
+            }
+        }
+
+        private fun cloth(joints: Texture): MaterialInstance {
+            val cloth = own(material.createInstance(), engine::destroyMaterialInstance)
+            cloth.setParameter("joints", joints, nearest)
+            flare.attach { x, z, inverseRadius, strength ->
+                cloth.setParameter("flare", x, z, inverseRadius, strength)
+            }
+            return cloth
+        }
+
         private fun add(uniform: Uniform, weapon: Weapon): Int {
             val gun = weapons.getValue(weapon)
             val joints = own(Texture.Builder().width(4).height(JOINTS + 1).levels(1)
                 .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.RGBA32F)
                 .build(engine), engine::destroyTexture)
             palettes.add(joints)
-            val cloth = own(material.createInstance(), engine::destroyMaterialInstance)
-            cloth.setParameter("joints", joints, nearest)
-            flare.attach { x, z, inverseRadius, strength ->
-                cloth.setParameter("flare", x, z, inverseRadius, strength)
-            }
+            val cloth = cloth(joints)
             val id = entity()
             RenderableManager.Builder(2)
                 .boundingBox(Box(80f, 4f, 110f, 84f, 12f, 114f)).culling(false)
@@ -283,7 +339,12 @@ internal class ValleyRenderer(data: ValleyData) {
                     equipped[next] = held
                 }
                 if (next >= active) manager.setLayerMask(draw, 255, 1)
-                upload(next, start.pose(id).matrices(world))
+                val pose = start.pose(id).matrices(world)
+                if (next == 0) {
+                    left.update(world, pose)
+                    right.update(world, pose)
+                }
+                upload(next, pose)
                 next++
             }
             cast()

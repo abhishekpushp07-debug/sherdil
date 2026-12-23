@@ -64,7 +64,7 @@ internal fun shoulderRoll(body: Soldier, weapon: Weapon?, low: Double, facing: D
     val height = when {
         prone > .0 -> lowLift[t]
         crouch > .0 -> bentLift[t]
-        else -> lift[t] + if (body.pack > 0) carry else 0
+        else -> lift[t] + maxOf(if (body.pack > 0) carry else 0, slingLift(body, t))
     } * .001
     val radius = rollTurn * Vec3(.0, .07, -.19)
     p.pelvis = slope * Vec3(-radius.x, height, -radius.z) - PELVIS.rest
