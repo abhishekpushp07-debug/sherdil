@@ -129,7 +129,8 @@ fun itemRow(id: String): ItemRow? = ROW_BY_ID[id]
 private fun Soldier.squaredTo(item: Item): Double {
     val dx = item.pos.x - pos.x
     val dy = item.pos.y - pos.y
-    return dx * dx + dy * dy
+    val dz = item.raised - raised
+    return dx * dx + dy * dy + dz * dz
 }
 
 /** Also false for a place that is not a number. */
@@ -167,7 +168,7 @@ internal fun dropFromPack(world: World) {
 
 /** Puts something at the soldier's feet as a new thing on the ground. */
 internal fun putDown(world: World, itemId: String, count: Int = 1, gun: Gun? = null, left: Double? = null) {
-    world.addItem(itemId, world.soldier.pos, count, gun, left)
+    world.addItem(itemId, world.soldier.pos, count, gun, left, world.soldier.raised)
     world.items.last().held = true
     world.events += Event.Dropped(itemId, count)
 }

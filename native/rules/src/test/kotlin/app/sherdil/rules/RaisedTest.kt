@@ -242,7 +242,35 @@ class RaisedTest {
     }
 
     @Test
+    fun `Raised · on a roof he takes what lies there and nothing from the room below`() {
+        fun roof(raised: Double, act: (World) -> Unit): World = field(Vec2(50.0, 50.0), Vec2(100.0, 50.0)).also {
+            it.soldier[Slot.LONG0] = it.newGun(Weapon.INSAS)
+            it.soldier.raised = raised
+            it.addItem("ammo_5.56_ball", Vec2(50.0, 50.5), count = 20)
+            it.addItem("bandage", Vec2(51.0, 50.0))
+            act(it)
+        }
+        fun taken(raised: Double, id: String) = roof(raised) { world ->
+            Rules.BASE.step(world, Input(take = world.items.first { it.itemId == "bandage" }.id))
+        }.items.none { it.itemId == id }
+        for (id in listOf("ammo_5.56_ball", "bandage")) {
+            assertTrue(taken(0.0, id), "$id from the floor beside him")
+            assertFalse(taken(3.0, id), "$id from the room below")
+        }
+        // What he puts down on the roof stays up there.
+        val gun = roof(3.0) { dropGun(it) }
+        val dropped = gun.items.last()
+        assertEquals(3.0, dropped.raised)
+        assertEquals(3.0, gun.copy().items.last().raised)
+        gun.soldier.raised = 0.0
+        assertFalse(takeGun(gun, dropped))
+        gun.soldier.raised = 3.0
+        assertTrue(takeGun(gun, dropped))
+    }
+
+    @Test
     fun `Raised · an impossible height is a problem`() {
+        assertNotNull(yard().also { it.addItem("bandage", Vec2(1.0, 1.0), raised = -1.0) }.problem())
         for (height in listOf(-0.1, Double.NaN, Double.POSITIVE_INFINITY)) {
             assertNotNull(yard().also { it.foes[0].raised = height }.problem())
         }

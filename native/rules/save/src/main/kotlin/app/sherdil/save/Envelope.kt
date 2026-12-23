@@ -7,10 +7,13 @@ import java.util.zip.CRC32
  * This layout is the same in every format for ever, so an old game can tell a newer file from a damaged one.
  *
  * Another module may keep its own kind of file in it. Such a kind needs a magic number and a format number of its own.
- * Both open() and SaveReader throw on bad bytes, so the caller must turn that into a result.
+ * Both open() and SaveReader throw on bad bytes, so the caller must turn that into a result. Compare the size of the file with
+ * Records.MAX_BYTES before you read it into memory.
+ *
+ * Magic numbers in use: 0x53485244 for checkpoints and 0x53485052 for profiles. Add yours here.
  */
 class Envelope(val format: Int, val header: ByteArray, val payload: ByteArray) {
-    /** The whole file. The magic number says which kind it is. */
+    /** The whole file. The magic number says which kind it is. Throws when it is larger than Records.MAX_BYTES. */
     fun seal(magic: Int): ByteArray = with(SaveWriter()) {
         int(magic)
         int(format)

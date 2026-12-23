@@ -46,7 +46,7 @@ class RealTest {
             val world = sandbags.world(seed)
             val rules = Rules.BASE.withPressure()
             // He stands up now and then, so there is somebody to shoot at as well.
-            val pilot: Pilot = { Input(aad = it.tick >= 60 && it.tick % 100 !in 0..13, holdFire = true) }
+            val pilot: Pilot = { Input(aad = it.tick >= 60 && it.tick % 250 !in 0..13, holdFire = true) }
             var start: Vec2? = null
             var throws = 0
             while (world.tick < 1000 && world.status == Status.PLAYING) {
