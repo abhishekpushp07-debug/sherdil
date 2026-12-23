@@ -18,14 +18,16 @@ class HonestyTest {
     /** Where the soldier is, whom he sees, what his player presses, and what happened where no foe may have noticed. */
     private val secrets = Regex("""\b(soldier|visible|controls|lastControls|canSee|Step|Noise|Shot)\b|\bevents\b(?!\s*\+=)""")
 
+    /** A map is plain data. It names the soldier once, to say where he starts, and touches no world that is being played. */
+    private fun mapFaults(source: String) = leaks(source).drop(1) + Regex("\\b([Ww]orld|Rule)\\b").findAll(source.replace(comments, "")).map { it.value }
+
     private fun leaks(source: String) = secrets.findAll(source.replace(comments, "")).map { it.value }.toList()
 
     @Test
     fun `Honesty · the code of the minds never reads the soldier`() {
         val main = File(System.getProperty("repo"), "native/ai/n022/src/main")
-        // A map says where the soldier starts. It is plain data, so it may not touch a world that is being played.
         val (maps, sources) = main.walk().filter { it.extension == "kt" }.partition { it.parentFile.name == "scenarios" }
-        for (map in maps) assertTrue("World" !in map.readText(), "$map does more than place things")
+        for (map in maps) assertEquals(emptyList(), mapFaults(map.readText()), "$map does more than place things")
         assertTrue(sources.any { it.name == "Minds.kt" }, "The scan found no code in $main")
         for (source in sources) assertEquals(emptyList(), leaks(source.readText()), "$source looks at the soldier")
     }
@@ -36,6 +38,15 @@ class HonestyTest {
         assertEquals(listOf("soldier"), leaks("with(world) { soldier.pos }"))
         assertEquals(listOf("events", "Shot"), leaks("world.events.filterIsInstance<Event.Shot>()"))
         assertEquals(emptyList(), leaks("/** The soldier\n * is visible. */ val soldiers = 1"))
+    }
+
+    @Test
+    fun `Honesty · a map that moves men to the soldier is caught`() {
+        val camp = File(System.getProperty("repo"), "native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/scenarios/Camp.kt").readText()
+        assertEquals(emptyList(), mapFaults(camp))
+        val cheat = "Rule { world -> for (foe in world.foes) foe.pos = world.soldier.pos }"
+        assertEquals(listOf("soldier", "Rule", "world", "world", "world"), mapFaults(camp + cheat))
+        assertEquals(listOf("soldier"), mapFaults(camp + "val hook = with(live) { soldier.pos }"))
     }
 
     @Test
