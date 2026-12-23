@@ -79,4 +79,25 @@ class ChangeTest {
             }
         }
     }
+
+    // N019.10
+
+    @Test fun `in a sidestep his hips go with his feet and his chest keeps the aim`() {
+        for (gait in listOf(Gait.WALK, Gait.RUN)) for (side in listOf(90, 270)) {
+            val take = aiming(gait, side).ticks(40, 90)
+            for (man in take.figures) {
+                val aim = (P3(50.0, 0.0, 25.0) - man[PELVIS]).bearing()
+                // Farther on the target lies behind him, and there he backs away.
+                if (abs(aim) > 15) continue
+                val hips = off(man.faces(LEFT_HIP, RIGHT_HIP), aim)
+                val chest = man.faces(LEFT_SHOULDER, RIGHT_SHOULDER)
+                assertTrue(hips in 50.0..100.0, "$gait to $side: the hips turn $hips")
+                assertTrue(off(man.looks(), aim) < 5, "$gait to $side: the head looks ${man.looks()}")
+                assertTrue(off(chest, man.faces(LEFT_HIP, RIGHT_HIP)) < 45, "$gait to $side: his back twists ${off(chest, man.faces(LEFT_HIP, RIGHT_HIP))}")
+                for (boot in listOf("LEFT", "RIGHT")) if (man.down(boot)) assertTrue(off(man.toes(boot), side.toDouble()) < 15, "$gait to $side: the $boot toes point ${man.toes(boot)}")
+            }
+        }
+    }
+
+    private fun Figure.looks() = (this[FACE] - this[HEAD]).bearing()
 }

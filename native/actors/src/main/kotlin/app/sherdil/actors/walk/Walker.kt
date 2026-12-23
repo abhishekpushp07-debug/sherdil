@@ -112,7 +112,7 @@ class Walker(val id: Long, seed: Long = 0) {
             calm = if (still && (body as? Soldier)?.aim?.target == null) min(1.0, calm + 0.05) else max(0.0, calm - 0.15)
             // The chest goes round with the hips and the head with the chest, so that his back and neck never wring.
             fun Spring.near(base: Spring, heading: Double, most: Double) = follow(base.at + turn(base.at, heading).coerceIn(-most, most))
-            chest.near(course.hips, course.aim + 0.2 * course.twist, 0.7)
+            chest.near(course.hips, course.aim + 0.2 * course.twist, 0.57)
             head.near(chest, course.aim + calm * habits.glance(tick), 1.2)
             ground.follow(world.terrain.height(course.root))
             val beat = 2 * PI * (legs.left.cycle + 0.05)
