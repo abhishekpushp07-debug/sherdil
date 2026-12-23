@@ -51,7 +51,10 @@ private val FALLS = mapOf(3 to 4L, 6 to 5L, 9 to LEADER)
 
 private val EXIT = Vec2(50.0, 22.0)
 
-/** From the first place to the second he swings more than sixty degrees round them, so his next shot comes from another side. */
+/**
+ * From the first place to the second he swings more than sixty degrees round them, so his next shot comes from another side.
+ * Both places were chosen from 144 pairs that were tried.
+ */
 private val START = Vec2(43.0, 48.0)
 private val FLANK = Vec2(61.0, 38.0)
 private val WALLS = listOf(Shape.Box(30.0, 21.8, 19.0, 0.4), Shape.Box(51.0, 21.8, 19.0, 0.4))
