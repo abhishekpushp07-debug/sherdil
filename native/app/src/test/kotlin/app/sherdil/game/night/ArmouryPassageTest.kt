@@ -62,7 +62,7 @@ class ArmouryPassageTest {
                     assertTrue("Camera above the entrance on $frame", camera.eyeY < 6.25)
                     assertTrue("Missing gable on $frame", camera.showPiece(-3L, world))
                 }
-                checkNotNull(recorder).write(tape, camera, frame)
+                checkNotNull(recorder).write(tape, camera, frame, armoury = true)
             }
         }
         fun go(x: Double, z: Double) {
@@ -114,6 +114,7 @@ class ArmouryPassageTest {
         val report = File("build/reports/armoury.bin")
         checkNotNull(report.parentFile).mkdirs()
         DataOutputStream(report.outputStream().buffered()).use { tape ->
+            tape.writeBytes("SDH1")
             assertEquals(travel(true), travel(true, tape = tape))
         }
     }

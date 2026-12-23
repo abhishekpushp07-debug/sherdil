@@ -8,22 +8,40 @@ import numpy as np
 
 from chowki_orbit import camera, landscape
 from night_assets import read
-from night_replay import cloth, rig_mesh
+from night_replay import cloth, door_transform, render_leaf, rig_mesh
 
 
 def snapshots(path, armoury):
     with path.open("rb") as tape:
+        if armoury and tape.read(4) != b"SDH1":
+            raise ValueError("Expected the hinged armoury take")
+        previous = 0.
+        gaps = []
         for frame in range(1, 241 if armoury else 421):
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
             assert tick == frame and 1 <= people <= 3
+            door = door_transform(tape) if armoury else None
             count, = read(tape, ">I")
             assert 1 <= count <= 128
             shown = set(read(tape, f">{count}q"))
             if armoury:
-                # The live north door interaction resolves at frame 199. The
-                # roof and bank must remain in the scene on this approach.
-                if not {-3, -1, 203} <= shown or (240 in shown) != (tick < 199):
+                if not {-3, -1, 203, 240} <= shown:
                     raise ValueError(f"Lost roof, bank or door state at frame {tick}")
+                rot = door[:3, :3]
+                anchor = np.array([55.27, 4., 92.25, 1.])
+                if not (np.allclose(door @ anchor, anchor, atol=2e-5, rtol=0) and
+                        np.allclose(rot.T @ rot, np.eye(3), atol=1e-6) and np.linalg.det(rot) > .99999):
+                    raise ValueError(f"Moving hinge or deformed panel at {tick}")
+                angle = np.degrees(np.arctan2(rot[0, 2], rot[0, 0]))
+                if not (0 <= angle - previous <= 32 and (tick < 199) == (angle == 0.) and
+                        (tick >= 210) == (angle >= 179.99)):
+                    raise ValueError(f"Wrong hinge motion at {tick}: {previous} to {angle}")
+                previous = angle
+                # Measure the swept timber and hardware envelope in local space.
+                local = rot.T @ (np.array([x, 4., z]) - door[:3, 3])
+                dx = max(0., abs(local[0] - 54.3) - .79)
+                dz = max(0., abs(local[2] - 92.15) - .065)
+                gaps.append((np.hypot(dx, dz) - .35, tick))
             else:
                 assert {-2, -1, 230, 231, 232, 233} <= shown
             tape.read(128 * 112)
@@ -33,8 +51,13 @@ def snapshots(path, armoury):
                 if not i:
                     bones = np.frombuffer(raw, dtype=">f4").astype("f4").tobytes()
             if armoury or 244 <= tick <= 411:
-                yield frame, (ex, ey, ez), yaw, pitch, (x, z), bones, shown
+                yield frame, (ex, ey, ez), yaw, pitch, (x, z), bones, shown, door
         assert not tape.read(1)
+        if gaps:
+            gap, frame = min(gaps)
+            print(f"Closest panel to body clearance {gap:.3f} m on frame {frame}")
+            if gap < -.0001:
+                raise ValueError("Door crosses the player cylinder")
 
 
 def check(apk, tape, armoury=False):
@@ -57,7 +80,7 @@ def check(apk, tape, armoury=False):
 
     blocked = []
     solid = []
-    for tick, eye, yaw, pitch, feet, bones, shown in snapshots(tape, armoury):
+    for tick, eye, yaw, pitch, feet, bones, shown, door in snapshots(tape, armoury):
         matrix = camera(eye, yaw, pitch, width / height)
         for program in (ground, actors):
             program["eye"].value = eye
@@ -76,7 +99,9 @@ def check(apk, tape, armoury=False):
                 pieces[key].render()
         solid.append((int(np.sum(depth() < 1.)), tick))
         for key in nearby:
-            if key in shown:
+            if key == 240:
+                render_leaf(ground, pieces[key], door)
+            elif key in shown:
                 pieces[key].render()
         # Compare the body, not the muzzle or its weapons. Ignore the last
         # few mm of depth precision where the boots touch the floorboards.

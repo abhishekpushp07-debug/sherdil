@@ -89,12 +89,29 @@ def inspect_trench(target, deferred, width, height, subject):
     print(f"Clear lateral separation {gap}px")
 
 
+IDENTITY = np.eye(4, dtype="f4").tobytes()
+
+
+def door_transform(tape):
+    # Filament and desktop GL both take a column-major, single precision matrix.
+    return np.array(read(tape, ">16f"), dtype="f4").reshape(4, 4).T
+
+
+def render_leaf(program, vao, model):
+    program["model"].write(model.T.tobytes())
+    vao.render()
+    program["model"].write(IDENTITY)
+
+
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False):
     route = bunker or ascent or armoury
     width, height = (vista or trench, 720) if (vista or trench) else (960, 540)
     if armoury:
         if trace.name != "armoury.bin":
             raise ValueError("Expected the snowbank take from ArmouryPassageTest")
+        with trace.open("rb") as source:
+            if source.read(4) != b"SDH1":
+                raise ValueError("Regenerate the armoury take with the moving door")
         limit = 240
     if ascent:
         if trace.name != "ascent.bin":
@@ -157,10 +174,13 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
     risers = 0
     peak_step, peak_frame = 0.0, 0
     with BytesIO(trace.read_bytes()) as tape, writer as encoder:
+        if armoury:
+            tape.read(4)
         for frame in range(1, limit + 1):
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
             assert tick == frame and 1 <= people <= 3
             rise = read(tape, ">f")[0] if ascent else 0.0
+            door = door_transform(tape) if armoury else None
             if ascent:
                 if not last_rise <= rise <= min(3., last_rise + .09001):
                     raise ValueError(f"Unexpected stair jump at frame {frame}")
@@ -192,9 +212,15 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             for box, vao, key in batches:
                 if (route or trench) and key and key not in shown:
                     continue
+                if key == 240 and door is not None:
+                    # The moving leaf's local box follows its entity on Android.
+                    rot = door[:3, :3]
+                    box = np.r_[rot @ box[:3] + door[:3, 3], np.abs(rot) @ box[3:]]
                 if not np.any(planes[:, :3] @ box[:3] + planes[:, 3] + np.abs(planes[:, :3]) @ box[3:] < 0):
                     if trench and (key in (-3, -2, 240) or 230 <= key <= 238):
                         deferred.append((key, vao))
+                    elif key == 240 and door is not None:
+                        render_leaf(ground, vao, door)
                     else:
                         vao.render()
             for i in range(people):

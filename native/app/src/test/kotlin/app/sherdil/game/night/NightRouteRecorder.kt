@@ -1,5 +1,6 @@
 package app.sherdil.game.night
 
+import app.sherdil.firstnight.ARMOURY_DOOR
 import app.sherdil.firstnight.Floor
 import app.sherdil.firstnight.Night
 import app.sherdil.rules.fingerprint
@@ -10,9 +11,11 @@ import org.junit.Assert.assertEquals
 /** A read-only capture of the same world, joint palette and visible batch IDs as the Android frame. */
 internal class NightRouteRecorder(private val patrol: PatrolStart) {
     private val shade = PatrolShadow()
+    private val matrix = FloatArray(16)
 
     /** NightApproach header, followed by a counted list of signed 64-bit visible batch keys. */
-    fun write(out: DataOutputStream, lens: ChaseCamera, index: Int, climbing: Boolean = false) {
+    fun write(out: DataOutputStream, lens: ChaseCamera, index: Int, climbing: Boolean = false,
+              armoury: Boolean = false) {
         val world = patrol.session.world
         val man = world.soldier
         val before = world.fingerprint()
@@ -22,9 +25,19 @@ internal class NightRouteRecorder(private val patrol: PatrolStart) {
             Math.toDegrees(asin(lens.forwardY)), man.pos.x, man.pos.y)) out.writeFloat(value.toFloat())
         out.writeInt(visible.size + 1)
         if (climbing) out.writeFloat(man.raised.toFloat())
+        val door = patrol.session.armouryLeaf
+        if (armoury) {
+            // Use the Android matrix, including the anchored translation.
+            door.writeMatrix(matrix)
+            matrix.forEach(out::writeFloat)
+        }
         val keys = buildList {
             for (id in -3L..-1L) if (lens.showPiece(id, world)) add(id)
-            for (piece in world.cover) if (lens.showPiece(piece.id, world)) add(piece.id)
+            for (piece in world.cover) {
+                if (piece.id != ARMOURY_DOOR && lens.showPiece(piece.id, world)) add(piece.id)
+                if (piece.id == ARMOURY_DOOR && door.shown(lens, world)) add(piece.id)
+            }
+            if (armoury && door.radians != 0.0 && door.shown(lens, world)) add(ARMOURY_DOOR)
             for (item in world.items) add(10_000L + item.id)
         }
         out.writeInt(keys.size)

@@ -40,10 +40,11 @@ def material(context):
         out vec3 world;
         out vec4 tint;
         uniform mat4 m;
+        uniform mat4 model = mat4(1.0);
         void main() {
-            gl_Position=m*vec4(point,1.);
+            world=(model*vec4(point,1.)).xyz;
+            gl_Position=m*vec4(world,1.);
             uv0=texCoord/65535.;
-            world=point;
             tint=color;
         }
     """, fragment_shader="""#version 330
