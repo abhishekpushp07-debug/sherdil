@@ -34,6 +34,8 @@ java {
 
 tasks.test {
     useJUnitPlatform()
+    // One machine for all classes, so each mesh is sculpted once, with room for the raw clay of several at a time.
+    maxHeapSize = "1500m"
     testLogging.events("passed", "failed", "skipped")
     systemProperty("repo", rootDir.resolve("../..").canonicalPath)
 }
