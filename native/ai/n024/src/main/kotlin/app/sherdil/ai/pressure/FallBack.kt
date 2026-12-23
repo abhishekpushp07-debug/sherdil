@@ -43,7 +43,7 @@ internal fun fallBack(world: World) {
     hurt -= hurt.keys - world.foes.filter { canFight(world, it) }.map { it.id }.toSet()
     for (foe in world.foes) {
         // Only his eyes tell him where to flee from.
-        val known = Senses.of(world)[foe].lastSeen?.takeIf { hunts(world, foe, it) }
+        val known = Senses.of(world)[foe].lastSeen?.takeIf { huntsWhereHeSaw(world, foe, it) }
         // First the shot he has warned of. The fight has moved him already in the tick in which he decides.
         if (known != null && foe.id !in Pressure.of(world).healed && foe.hp < HURT * foe.kind.hp && foe.kind.squad != SquadRole.PUSH && !mindOf(world, foe).telling) {
             hurt[foe.id] = Hurt(coverBehind(world, foe, known), quiet = 0)
@@ -80,12 +80,12 @@ private fun patchUp(world: World, foe: Foe) {
 /** A hit or a round close by, and a hurt man begins his wait again. */
 internal fun startle(world: World) {
     val pressure = Pressure.of(world)
-    for ((who, hurt) in pressure.hurt.toList()) {
-        // His strain starts with the next tick when a round has just passed.
-        val near = pressure.strains[who]?.since == world.tick + 1
-        if (near || world.events.any { it is Event.Hit && it.target == who }) pressure.hurt[who] = hurt.copy(quiet = 0)
-    }
+    for ((who, hurt) in pressure.hurt.toList()) if (isStartled(world, who)) pressure.hurt[who] = hurt.copy(quiet = 0)
 }
+
+/** Whether he was hit in this tick or a round passed close to him. His strain then starts with the next tick. */
+internal fun isStartled(world: World, who: Long) =
+    Pressure.of(world).strains[who]?.since == world.tick + 1 || world.events.any { it is Event.Hit && it.target == who }
 
 /** The best cover that is far enough from the soldier. The fight then takes it as his own. */
 private fun coverBehind(world: World, foe: Foe, known: Vec2): Vec2? {
