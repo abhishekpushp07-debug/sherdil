@@ -55,9 +55,9 @@ internal fun push(world: World) {
         .mapNotNull { foe -> hideout(world, foe)?.let { foe to it } }
         .filter { (foe, _) -> isTired(world, foe) && Senses.of(world)[foe].lastSeenTick!! > (pressure.lastPush ?: -1) }
         .sortedWith(compareBy({ (foe, place) -> distance(foe.pos, place) }, { (foe, _) -> foe.id }))
-    if (men.size < 2) return
+    // Nobody goes alone.
+    val (other, otherKnown) = men.getOrNull(1) ?: return
     val (one, known) = men[0]
-    val (other, otherKnown) = men[1]
     val spots = pushSpots(known, places(world, one, known), otherKnown, places(world, other, otherKnown))
     if (spots == null) {
         pressure.lastTry = world.tick

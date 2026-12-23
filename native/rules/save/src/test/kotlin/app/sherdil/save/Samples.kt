@@ -14,12 +14,15 @@ import kotlin.test.fail
 const val RULES = 9
 
 fun records(rules: Int = RULES, scenario: Scenario = range()) =
-    Records(rules, { id -> listOf(scenario, SAMPLE).find { it.id == id }?.let { Place(it) } }, listOf(MemoryCodec()))
+    Records(rules, { id -> listOf(scenario, SAMPLE).find { it.id == id }?.let { Place(it) } }, listOf(MemoryCodec()), sittings = MemoryCodec("sitting"))
 
 fun played(ticks: Int, options: Options = Options(), seed: Long = 7_000_000_001): World =
     range().world(seed, options).also { world -> repeat(ticks) { Rules.BASE.step(world, Input(mx = 1.0)) } }
 
 fun Records.save(world: World, attempt: Long = 41, step: Int = 3): ByteArray = write(assertIs<Capture>(capture(world, attempt, step)))
+
+/** With a sitting as well, so that the frozen records hold everything a record can. */
+fun Records.saveFull(world: World): ByteArray = write(assertIs<Capture>(capture(world, attempt = 41, step = 3, Memory(sortedMapOf(1L to 2.0)))))
 
 /** What a bug would write, because capture refuses such a world. */
 fun bypass(world: World) = Capture(world, range().map, attempt = 1, step = 1)

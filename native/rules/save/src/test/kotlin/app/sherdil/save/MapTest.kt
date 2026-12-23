@@ -8,6 +8,8 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weather
 import app.sherdil.rules.Zone
 import java.lang.reflect.Modifier
+import app.sherdil.rules.scenarios.range
+import kotlin.test.assertIs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -59,6 +61,25 @@ class MapTest {
     @Test
     fun `Map · any change to the ground, the light or the air is noticed`() {
         for ((name, changed) in hashed) assertNotEquals(map.map, changed.map, "$name can change without anybody noticing")
+    }
+
+    @Test
+    fun `Map · a mission with other content is noticed, and without any the number is the scenario's own`() {
+        val numbers = listOf(0L, 1L, 2L, -1L).map { Place(map, content = it).map }
+        assertEquals(map.map, numbers.first())
+        assertEquals(4, numbers.toSet().size)
+    }
+
+    @Test
+    fun `Map · a save of a mission that has been edited since is refused before any codec is called`() {
+        val world = played(ticks = 3).also { it.parts["n021"] = Memory() }
+        fun game(content: Long, codec: MemoryCodec) = Records(RULES, { Place(range(), content = content) }, listOf(codec))
+        val saved = game(content = 5, MemoryCodec()).save(world)
+        val silent = object : MemoryCodec() {
+            override fun read(from: SaveReader, version: Int) = error("Nobody may ask me")
+        }
+        assertIs<Reading.Opened>(game(content = 5, MemoryCodec()).read(saved))
+        for (content in listOf(0L, 6L)) assertEquals("range", assertIs<Reading.MapChanged>(game(content, silent).read(saved)).header.scenario)
     }
 
     @Test
