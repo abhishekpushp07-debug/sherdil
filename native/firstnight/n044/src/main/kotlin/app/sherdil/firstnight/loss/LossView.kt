@@ -4,7 +4,6 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.forward
 import app.sherdil.rules.minus
 import kotlin.math.PI
-import kotlin.math.atan2
 
 /**
  * A picture of the field. The place is in metres and the height is above the ground the soldier stands on. The heading
@@ -29,7 +28,7 @@ fun LossReport.viewAfter(seconds: Double, last: View, lessMotion: Boolean = fals
     val ahead = forward(last.heading)
     val metres = away.x * ahead.x + away.y * ahead.y
     // His far side is the highest in the picture when the camera is above his head, and his near side when it is below.
-    val highest = maxOf(atan2(TOP - last.height, metres - SIDE), atan2(TOP - last.height, metres + SIDE))
+    val highest = maxOf(StrictMath.atan2(TOP - last.height, metres - SIDE), StrictMath.atan2(TOP - last.height, metres + SIDE))
     // Straight up is the end. Only a camera closer than about a metre and below his head still sees him there.
     val clear = minOf(highest + last.angle / 2, PI / 2)
     val turned = last.pitch + seconds * if (lessMotion) TURN / 2 else TURN

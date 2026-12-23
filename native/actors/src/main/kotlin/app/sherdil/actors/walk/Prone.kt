@@ -19,6 +19,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.forward
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
 import app.sherdil.rules.times
 import app.sherdil.rules.turn
 import kotlin.math.abs
@@ -68,6 +69,9 @@ internal class Prone : Floor() {
     private var stance = Stance.STAND
     private lateinit var terrain: Terrain
 
+    /** How he sets his feet when he is up again. */
+    private var feet = Feet()
+
     override var owns = false
         private set
 
@@ -81,6 +85,7 @@ internal class Prone : Floor() {
         start = null
         if (owns) {
             stance = wanted
+            if (known == null) feet = from.feet
             now = follow(body, root, known ?: if (isNew && body.stance == Stance.PRONE) found(body, root) else entry(body, root, from), goal)
         }
         isNew = false
@@ -147,17 +152,18 @@ internal class Prone : Floor() {
 
     /** How he stands when he is up again, seen from his root. */
     private fun top(stance: Stance) = standing(Placement(), stance) { side ->
-        Foot(right(0.0) * (side.sign * strideAt(stance.low, Gait.STILL).width), side.sign * 0.12, 0.0, 0.0)
+        Foot(right(0.0) * (side.sign * (strideAt(stance.low, Gait.STILL).width + feet.wider)) + forward(0.0) * feet.on(side), side.sign * feet.out(side), 0.0, 0.0)
     }.moment.low(Frame(Vec3.ZERO))
 
     private fun standing(place: Placement, stance: Stance, boot: (Side) -> Foot): Handover {
         val still = strideAt(stance.low, Gait.STILL)
         val ahead = forward(place.heading)
-        val hips = Vec2(place.feet.x, place.feet.z) - ahead * backAt(stance.low)
+        val root = Vec2(place.feet.x, place.feet.z)
+        val back = ahead * -(backAt(stance.low) + SITS * stance.low)
         val bow = bowAt(stance.low)
-        val man = Handover(boot(Side.LEFT), boot(Side.RIGHT), hips.at(place.feet.y + still.hips), place.heading, ahead * (still.lean + bow), bow)
-        // His arms are where the walker will hold them.
-        return Handover(man.left, man.right, man.hips, man.heading, man.lean, bow, man.plan().copy(arms = still.arms, elbow = still.elbow))
+        val man = Handover(boot(Side.LEFT), boot(Side.RIGHT), (root + back).at(place.feet.y + still.hips), place.heading, ahead * (still.lean + bow), bow)
+        // His arms are where the walker will hold them, and his hips are behind his place and not his place itself.
+        return Handover(man.left, man.right, man.hips, man.heading, man.lean, bow, man.plan().copy(root = root, drift = back, arms = still.arms, elbow = still.elbow))
     }
 
     private val Stance.low get() = if (this == Stance.CROUCH) 1.0 else 0.0
@@ -215,7 +221,7 @@ private class Way(val top: Low, private val first: Side) {
         val here = if (held(boot.toeHeld)) start else landed ?: start
         val way = here.inverse() * wish.at
         val foot = keys.first { it.first == STANDS }.second.legs.getValue(standing.side).print.z
-        val ahead = if (rises) -foot..0.05 - foot else if (held(boot.toeHeld)) boot.print.z - 0.05..boot.print.z else if (landed != null) -0.12..0.0 else -0.35..0.0
+        val ahead = if (rises) -0.10 - foot..0.05 - foot else if (held(boot.toeHeld)) boot.print.z - 0.05..boot.print.z else if (landed != null) -0.12..0.0 else -0.35..0.0
         val most = turn(0.0, (here.turn.inverse() * wish.turn).heading()).coerceIn(-MOST_TURN, MOST_TURN)
         // Over a boot that points elsewhere his knee would not bend.
         val twist = if (held(boot.toeHeld)) turn(0.0, boot.turn.heading()) else 0.0

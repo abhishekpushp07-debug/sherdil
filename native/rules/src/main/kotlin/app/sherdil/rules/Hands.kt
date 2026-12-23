@@ -28,8 +28,10 @@ internal fun startReload(world: World) {
     val gun = soldier.gun ?: return
     val asked = world.controls.reload || world.options.autoReload && gun.rounds == 0
     val calibre = gun.weapon.calibre ?: return
-    if (!asked || soldier.hp <= 0.0 || soldier.action != null) return
-    if (soldier.ammo[calibre] == 0 || gun.rounds >= gun.weapon.magazine) return
+    if (!asked || soldier.hp <= 0.0 || soldier.ammo[calibre] == 0 || gun.rounds >= gun.weapon.magazine) return
+    // Only a new press breaks healing off. A button held down, or an empty gun, waits for its end.
+    if (world.controls.reload && !world.lastControls.reload) stopHealing(world)
+    if (soldier.action != null) return
     soldier.action = Action.Reload(gun.serial, ReloadStage.START, reloadTicks(gun.weapon))
     world.events += Event.ReloadStarted(gun.weapon)
 }
@@ -53,10 +55,10 @@ fun cancelReload(world: World): Boolean {
 }
 
 /**
- * Clears his hands for something else, and gives up a reload to do it. True when they are idle now.
- * Ask it last, once everything else allows the action, because the reload is gone once it answers. A belt past its middle answers false, and so does any other action.
+ * Clears his hands for something else, and gives up a reload or healing to do it. True when they are idle now.
+ * Ask it last, once everything else allows the action, because what he did is gone once it answers. A belt past its middle answers false, and so does any other action.
  */
-fun freeHands(world: World) = world.soldier.action == null || cancelReload(world)
+fun freeHands(world: World) = world.soldier.action == null || stopHealing(world) || cancelReload(world)
 
 internal fun advanceReload(world: World) {
     // Something between two ticks may have emptied his reserve.
@@ -194,11 +196,12 @@ fun takeGun(world: World, item: Item): Boolean {
     val soldier = world.soldier
     val gun = item.gun ?: return false
     if (soldier.hp <= 0.0 || item !in world.items || !soldier.near(item, REACH)) return false
-    if (soldier.action != null && soldier.action !is Action.Reload) return false
+    if (soldier.action != null && soldier.action !is Action.Reload && !soldier.healing) return false
 
     val places = Slot.entries.filter { it.fits(gun.weapon) }
     val slot = places.find { soldier[it] == null } ?: places.find { it == soldier.hand } ?: places.first()
     if (slot == soldier.hand && !freeHands(world)) return false
+    stopHealing(world)
 
     world.items -= item
     soldier[slot]?.let { putDown(world, it.weapon.id, gun = it) }

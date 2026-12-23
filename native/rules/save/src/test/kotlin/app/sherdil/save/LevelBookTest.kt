@@ -7,16 +7,16 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class LevelBookTest {
-    private val book = LevelBook(Difficulty.COMMANDO, mapOf("camp" to Best(ticks = 3_000, kills = 6, Difficulty.RANGROOT), "chowki7" to Best(ticks = 9_000, kills = 11)))
+    private val book = LevelBook(Difficulty.COMMANDO, mapOf("camp" to Best(ticks = 3_000, Difficulty.RANGROOT), "chowki7" to Best(ticks = 9_000)))
 
     @Test
     fun `Levels · a win replaces the best one only when it is better`() {
         fun after(win: Best) = book.record("camp", win)
-        for (worse in listOf(Best(3_001, 9, Difficulty.RANGROOT), Best(3_000, 5, Difficulty.RANGROOT), book.best.getValue("camp"))) assertEquals(book, after(worse))
-        for (better in listOf(Best(9_000, 0, Difficulty.JAWAN), Best(2_999, 0, Difficulty.RANGROOT), Best(3_000, 7, Difficulty.RANGROOT))) {
+        for (worse in listOf(Best(3_001, Difficulty.RANGROOT), book.best.getValue("camp"))) assertEquals(book, after(worse))
+        for (better in listOf(Best(9_000, Difficulty.JAWAN), Best(2_999, Difficulty.RANGROOT))) {
             assertEquals(book.copy(best = book.best + ("camp" to better)), after(better))
         }
-        assertEquals(3, book.record("ridge", Best(1, 0)).best.size)
+        assertEquals(3, book.record("ridge", Best(1)).best.size)
     }
 
     @Test
@@ -32,8 +32,8 @@ class LevelBookTest {
 
     @Test
     fun `Levels · an impossible win and a mission that stands there twice are refused`() {
-        for ((ticks, kills) in listOf(0L to 1, -5L to 1, 5L to -1)) assertFailsWith<IllegalArgumentException> { Best(ticks, kills) }
-        val bytes = Profile(levels = LevelBook(best = mapOf("aa" to Best(5, 1), "bb" to Best(5, 1)))).write()
+        for (ticks in listOf(0L, -5L)) assertFailsWith<IllegalArgumentException> { Best(ticks) }
+        val bytes = Profile(levels = LevelBook(best = mapOf("aa" to Best(5), "bb" to Best(5)))).write()
         val at = (0 until bytes.size - 1).single { bytes[it] == 'b'.code.toByte() && bytes[it + 1] == 'b'.code.toByte() }
         assertNull(Profile.read(bytes.copyOf().also { it.fill('a'.code.toByte(), at, at + 2) }.resealed()))
     }

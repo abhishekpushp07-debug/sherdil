@@ -117,9 +117,14 @@ private fun urgency(a: Foe, bandA: Double, b: Foe, bandB: Double, current: Long?
     return bandB.compareTo(bandA)
 }
 
+/** Whether he would fire at this man if he stood still: the chance is good enough and nobody he must spare is in the line. */
+private fun wouldShoot(world: World, foe: Foe, gun: Gun) =
+    aimChance(world, world.soldier, foe, gun.weapon, gait = Gait.STILL, range = gun.range) >= gun.weapon.fireAt &&
+        protectedInLine(world, world.soldier.pos, foe.pos) == null
+
 /**
- * First whoever aims at him, then the foe he already has, then the nearest, then the most exposed, then the lowest id.
- * It can also tell whom he would choose with another weapon in his hand.
+ * First the men he would shoot. Among those, and among the rest, first whoever aims at him, then the foe he already has, then the
+ * nearest, then the most exposed, then the lowest id. It can also tell whom he would choose with another weapon in his hand.
  */
 fun bestTarget(world: World, gun: Gun? = world.soldier.gun, current: Long? = world.soldier.aim.target): Long? {
     val soldier = world.soldier
@@ -128,18 +133,24 @@ fun bestTarget(world: World, gun: Gun? = world.soldier.gun, current: Long? = wor
     var best: Foe? = null
     var bestBand = 0.0
     var bestOpen = 0.0
+    var bestShot = false
     for (id in world.visible) {
         val foe = world.foe(id)?.takeIf { it.hostile } ?: continue
         val metres = distance(soldier.pos, foe.pos)
         if (metres > sightLimit(world, weapon, foe.pos)) continue
         val band = floor(metres / BAND)
-        // Sight costs far more than the rest, so he looks only at a man who would come first or level.
+        // Sight costs far more than the rest, so with somebody to shoot he looks only at a man who would come first or level.
         val order = if (best == null) 1 else urgency(foe, band, best, bestBand, current)
-        if (order < 0 || reach(soldier, foe, weapon, soldier.gait, heightFactor(world, soldier, foe), gun.range) <= 0.0) continue
+        if (bestShot && order < 0) continue
+        if (reach(soldier, foe, weapon, soldier.gait, heightFactor(world, soldier, foe), gun.range) <= 0.0) continue
         val open = targetFactor(world, soldier, foe)
         if (open <= 0.0) continue
-        if (order == 0 && best != null && (open < bestOpen || open == bestOpen && foe.id > best.id)) continue
+        val shot = wouldShoot(world, foe, gun)
+        if (bestShot && !shot) continue
+        val level = order == 0 && best != null && (open < bestOpen || open == bestOpen && foe.id > best.id)
+        if (shot == bestShot && (order < 0 || level)) continue
         best = foe
+        bestShot = shot
         bestBand = band
         bestOpen = open
     }
@@ -149,7 +160,10 @@ fun bestTarget(world: World, gun: Gun? = world.soldier.gun, current: Long? = wor
 internal fun chooseTarget(world: World) {
     val aim = world.soldier.aim
     val tap = world.controls.tap
-    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) aim.tapped = tap
+    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) {
+        aim.tapped = tap
+        stopHealing(world)
+    }
     val chosen = aim.tapped?.let(world::foe)
     if (chosen != null && chosen.hostile) {
         if (chosen.id in world.visible) aim.tappedHiddenTicks = 0 else aim.tappedHiddenTicks++
@@ -162,9 +176,9 @@ internal fun chooseTarget(world: World) {
     }
     aim.tapped = null
     aim.tappedHiddenTicks = 0
-    // A magazine keeps him from aiming, so until it is in he only watches the man he aimed at last.
-    val reloading = world.soldier.action is Action.Reload && !world.soldier.actionAllowsAim
-    val watched = (aim.target ?: aim.watched)?.takeIf { reloading }?.let(world::foe)?.takeIf { it.hostile }
+    // A magazine or healing keeps him from aiming, so until it is over he only watches the man he aimed at last.
+    val watching = world.soldier.healing || world.soldier.action is Action.Reload && !world.soldier.actionAllowsAim
+    val watched = (aim.target ?: aim.watched)?.takeIf { watching }?.let(world::foe)?.takeIf { it.hostile }
     aim.watched = watched?.id
     aim.target = bestTarget(world)
     rememberPlace(world, aim.target ?: aim.watched)
@@ -183,13 +197,13 @@ private fun rememberPlace(world: World, faced: Long?) {
  */
 internal fun faceTarget(world: World) {
     val soldier = world.soldier
-    if (soldier.gait == Gait.SPRINT || soldier.guard == Guard.DUCKED || soldier.action is Action.Roll || soldier.action is Action.Climb) return
+    if (soldier.gait == Gait.SPRINT || soldier.goesDown || soldier.action is Action.Roll || soldier.action is Action.Climb) return
     val target = (soldier.aim.target ?: soldier.aim.watched)?.let(world::foe) ?: return faceStick(world)
     val at = soldier.aim.seenAt ?: target.pos
     if (at != soldier.pos) soldier.heading = headingOf(at - soldier.pos)
 }
 
-private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim && guard != Guard.DUCKED
+private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim && !goesDown
 
 /** Counts down before the first shot at a new target or from a new gun. Busy hands start it again. */
 internal fun settle(world: World) {

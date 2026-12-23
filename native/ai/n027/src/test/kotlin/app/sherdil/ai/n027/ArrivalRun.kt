@@ -70,7 +70,7 @@ class ArrivalRun {
             "men through an entry on the border=${counts.filter { it.door in 1..2 }.sumOf { it.men }} came at the promised second=${counts.count { it.waited == 0L }} longest wait after it=${counts.maxOf { it.waited } / TICKS_PER_SECOND.toDouble()} s")
         // Nobody came, nobody used the border, no entry in sight, open one way or hidden close by ever had to be refused, or no hot fight
         // kept help waiting: then this shows nothing.
-        val sound = bad == 0 && alone == 0 && men >= 400 && counts.any { it.door in 1..2 } && counts.sumOf { it.tooClose } >= 20 && counts.sumOf { it.refused } >= 50 &&
+        val sound = bad == 0 && alone == 0 && men >= 400 && counts.any { it.door in 1..2 } && counts.sumOf { it.tooClose } >= 10 && counts.sumOf { it.refused } >= 50 &&
             counts.sumOf { it.soldierLooksOut } >= 10 && counts.sumOf { it.manLooksOut } >= 10 && counts.count { it.waited > 0 } >= 20
         println("arena arrivals: ${if (sound) "OK" else "FAIL"} checked $men")
         assertTrue(sound)

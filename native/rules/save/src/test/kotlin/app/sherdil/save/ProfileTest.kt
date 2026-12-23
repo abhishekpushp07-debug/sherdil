@@ -16,7 +16,11 @@ class ProfileTest {
     fun `Profile · a damaged or newer profile is not read, and neither is a checkpoint`() {
         val bytes = profile.write()
         for (at in bytes.indices) assertNull(Profile.read(bytes.copyOf().also { it[at] = (it[at] + 1).toByte() }), "Byte $at")
-        assertNull(Profile.read(bytes.withInt(FORMAT_AT, 2).resealed()))
+        val newer = bytes.withInt(FORMAT_AT, 2).resealed()
+        assertNull(Profile.read(newer))
+        for ((file, isNewer) in listOf(newer to true, bytes to false, bytes.withInt(FORMAT_AT, 2) to false, records().save(played(ticks = 1)) to false)) {
+            assertEquals(isNewer, Profile.isNewer(file))
+        }
         assertNull(Profile.read(records().save(played(ticks = 1))))
         assertNull(Profile.read(ByteArray(0)))
     }
@@ -25,6 +29,11 @@ class ProfileTest {
     fun `Profile · an attempt number above 32 bits comes back whole`() {
         val profile = Profile(Language.ENGLISH, setOf(Claim(attempt = 5_000_000_007, "step 3")))
         assertEquals(profile, Profile.read(profile.write()))
+    }
+
+    @Test
+    fun `Profile · the attempt that began last is still the last one after loading, whatever its number`() {
+        assertEquals(listOf(8L, 3L, 5L), Profile.read(Profile(attempts = setOf(8, 3, 5)).write())!!.attempts.toList())
     }
 
     @Test

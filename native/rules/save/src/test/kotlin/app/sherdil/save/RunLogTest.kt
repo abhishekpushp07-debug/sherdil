@@ -14,6 +14,7 @@ import app.sherdil.rules.fingerprint
 import app.sherdil.rules.scenarios.range
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -109,6 +110,45 @@ class RunLogTest {
         world.soldier.sprintArmed = !world.soldier.sprintArmed
         recorder.mark(world)
         assertEquals(listOf(Mark(45, before), Mark(55, last)), recorder.log().marks)
+    }
+
+    @Test
+    fun `Log · a log that was handed out stays as it was while the recording goes on`() {
+        val (world, recorder) = goneOn()
+        recorder.mark(world)
+        recorder.forgetFingers(world)
+        recorder.play(world, ticks = 30)
+        val early = recorder.log()
+        val bytes = logs().write(early)
+        recorder.mark(world)
+        recorder.forgetFingers(world)
+        recorder.play(world, ticks = 30)
+        assertContentEquals(bytes, logs().write(early))
+    }
+
+    @Test
+    fun `Log · he leaves twice before the next tick, and the log can still be written and played`() {
+        val (world, recorder) = goneOn()
+        repeat(2) { recorder.forgetFingers(world) }
+        recorder.play(world, ticks = 30)
+        recorder.mark(world)
+        val played = done(logs().play(logs().readBack(recorder.log()), Rules.BASE))
+        assertNull(played.wrong)
+        assertSameWorld(world, played.world)
+    }
+
+    @Test
+    fun `Log · a button that says the same before and after he left is still held in the replay`() {
+        val (world, recorder) = goneOn()
+        val controls = ArrayList<Input>()
+        val held = Input(holdFire = true, mx = 0.5)
+        repeat(20) { tick ->
+            if (tick == 10) recorder.forgetFingers(world)
+            recorder.record(world, held)
+            Rules.BASE.step(world, held)
+        }
+        assertSameWorld(world, done(logs().play(logs().readBack(recorder.log()), Rules.BASE, afterTick = { controls += it.lastControls })).world)
+        assertEquals(List(20) { held }, controls)
     }
 
     @Test

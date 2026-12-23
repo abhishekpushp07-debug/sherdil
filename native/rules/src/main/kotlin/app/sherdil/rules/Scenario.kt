@@ -59,6 +59,8 @@ data class Scenario(
     /** The level that the number of foes was scaled for. Null as the author wrote it. */
     val level: Difficulty? = null,
     val setups: List<Setup> = emptyList(),
+    /** Floors and stairs above the ground. */
+    val decks: List<Deck> = emptyList(),
 ) {
     private val placedIds get() = cover.mapNotNull { it.id } + items.map { it.id } + foes.map { it.id } + civilians.map { it.id }
 
@@ -100,6 +102,18 @@ data class Scenario(
             zones.forEachIndexed { index, zone ->
                 if (!zone.shape.isSolid() || !zone.shape.fitsIn(map)) add("Zone #${index + 1} does not fit the map")
             }
+            decks.forEachIndexed { index, deck ->
+                val label = "Deck #${index + 1}"
+                val problem = deck.problem(map)
+                if (problem != null) add("$label $problem")
+                else if (deck.corners.map(ZoneTerrain(zones)::height).distinct().size > 1) add("$label needs level ground below it")
+                if (deck.solid) {
+                    if (deck.covers(soldier)) add("Soldier starts inside deck #${index + 1}")
+                    for (foe in foes) if (deck.covers(foe.pos)) add("Foe ${foe.id} starts inside deck #${index + 1}")
+                    for (civilian in civilians) if (deck.covers(civilian.pos)) add("Civilian ${civilian.id} starts inside deck #${index + 1}")
+                    for (item in items) if (deck.covers(item.pos)) add("Item ${item.id} lies inside deck #${index + 1}")
+                }
+            }
             setups.groupingBy { it.name }.eachCount().filterValues { it > 1 }.keys.forEach { add("Duplicate setup $it") }
             for (setup in setups) addAll(setup.problems(this@Scenario))
         }
@@ -136,6 +150,7 @@ data class Scenario(
             options = options,
             weather = weather,
             lamps = lamps,
+            decks = decks,
         )
         for (setup in setups) world.parts[setup.name] = setup.make(world)
         world.authored = setups.mapTo(hashSetOf()) { it.name }

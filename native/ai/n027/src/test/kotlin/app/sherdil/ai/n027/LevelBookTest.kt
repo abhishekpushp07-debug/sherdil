@@ -20,28 +20,28 @@ class LevelBookTest {
         assertEquals(LevelBook(Difficulty.JAWAN, emptyMap()), Profile.read(Profile(Language.HINDI).write())?.levels)
         for (level in Difficulty.entries) assertEquals(level, kept(assertNotNull(LevelBook().choose(level, inMission = false)))?.chosen)
 
-        val old = LevelBook(best = mapOf("chowki7" to Best(ticks = 9_000, kills = 11)))
+        val old = LevelBook(best = mapOf("chowki7" to Best(ticks = 9_000)))
         val book = old.copy(chosen = Difficulty.COMMANDO)
-        val easy = book.record("camp", Best(ticks = 3_000, kills = 6, Difficulty.RANGROOT))
+        val easy = book.record("camp", Best(ticks = 3_000, Difficulty.RANGROOT))
         assertEquals(Difficulty.RANGROOT, easy.best.getValue("camp").level, "The level he played on, not the one he has chosen")
         assertEquals(Difficulty.COMMANDO, easy.chosen)
         assertEquals(old.best["chowki7"], easy.best["chowki7"], "The other missions keep theirs")
         assertEquals(easy, kept(easy), "Every win keeps its level on disk")
 
-        // A harder level counts first, however slow the win was. On the same level it is the time, and then the kills.
-        val best = Best(ticks = 3_000, kills = 6, Difficulty.JAWAN)
+        // A harder level counts first, however slow the win was. On the same level it is the time.
+        val best = Best(ticks = 3_000, Difficulty.JAWAN)
         fun after(result: Best) = book.record("camp", best).record("camp", result).best.getValue("camp")
-        for (worse in listOf(Best(1, 99, Difficulty.RANGROOT), Best(3_001, 99, Difficulty.JAWAN), Best(3_000, 5, Difficulty.JAWAN))) {
+        for (worse in listOf(Best(1, Difficulty.RANGROOT), Best(3_001, Difficulty.JAWAN))) {
             assertEquals(best, after(worse), "$worse must not wipe it out")
         }
-        for (better in listOf(Best(9_000, 0, Difficulty.COMMANDO), Best(2_999, 0, Difficulty.JAWAN), Best(3_000, 7, Difficulty.JAWAN))) {
+        for (better in listOf(Best(9_000, Difficulty.COMMANDO), Best(2_999, Difficulty.JAWAN))) {
             assertEquals(better, after(better))
         }
     }
 
     @Test
     fun `Director · the level changes only between missions`() {
-        val book = LevelBook(best = mapOf("camp" to Best(ticks = 3_000, kills = 6)))
+        val book = LevelBook(best = mapOf("camp" to Best(ticks = 3_000)))
         for (level in Difficulty.entries) {
             assertEquals(book.copy(chosen = level), book.choose(level, inMission = false))
             assertNull(book.choose(level, inMission = true), "$level is refused, even the one he plays on")
@@ -66,16 +66,16 @@ class LevelBookTest {
     fun `Director · records show the level`() {
         // He has chosen another level since.
         val book = LevelBook(Difficulty.RANGROOT)
-            .record("chowki7", Best(ticks = 9_000, kills = 11, Difficulty.COMMANDO))
-            .record("camp", Best(ticks = 3_000, kills = 6, Difficulty.SHERDIL))
+            .record("chowki7", Best(ticks = 9_000, Difficulty.COMMANDO))
+            .record("camp", Best(ticks = 3_000, Difficulty.SHERDIL))
         assertEquals(
             listOf("Commando", "कमांडो", "Commando"),
             Language.entries.map { book.recordRow("chowki7", it)?.level }, "In Hinglish, Hindi and English",
         )
-        assertEquals(RecordRow(ticks = 3_000, kills = 6, "शेरदिल"), book.recordRow("camp", Language.HINDI))
+        assertEquals(RecordRow(ticks = 3_000, "शेरदिल"), book.recordRow("camp", Language.HINDI))
         for (language in Language.entries) {
             assertNull(book.recordRow("yard", language), "A mission he never won has no row and names no level")
-            assertEquals(Difficulty.JAWAN.text.title.of(language), LevelBook(best = mapOf("old" to Best(1, 1))).recordRow("old", language)?.level)
+            assertEquals(Difficulty.JAWAN.text.title.of(language), LevelBook(best = mapOf("old" to Best(1))).recordRow("old", language)?.level)
         }
         val words = Words("a", "b", "c")
         assertEquals(listOf("a", "b", "c"), Language.entries.map { words.of(it) })

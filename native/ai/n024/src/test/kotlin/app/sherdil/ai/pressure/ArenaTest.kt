@@ -108,12 +108,22 @@ class ArenaTest {
 
     private fun World.isQuiet() = events.none { it is Event.Shot } && Pressure.of(this).grenades.isEmpty()
 
-    /** He shows himself for two seconds and ducks. If he moves, he creeps behind the sandbags to a new place once it is quiet for a second. */
+    /** He shows himself for two seconds, ducks and waits for the first grenade. If he moves, he then creeps on behind his sandbags. */
     private fun ducks(moves: Boolean): Pilot {
-        var quiet = 0
+        var burst = false
         return { world ->
-            if (quiet <= 30) quiet = if (world.tick >= 60 && world.isQuiet()) quiet + 1 else 0
-            Input(mx = if (moves && quiet > 30 && world.soldier.pos.x < 55.5) 1.0 else 0.0, aad = world.tick >= 60, holdFire = true)
+            burst = burst || world.events.any { it is Exploded }
+            Input(mx = if (moves && burst && world.soldier.pos.x < 55.5) 1.0 else 0.0, aad = world.tick >= 60, holdFire = true)
+        }
+    }
+
+    /** Plays until the second grenade bursts, and gives his health after each of the two. */
+    private fun World.twoGrenades(pilot: Pilot, log: InputLog? = null): List<Double> = buildList {
+        while (size < 2 && tick < 900 && status == Status.PLAYING) {
+            val input = pilot(this@twoGrenades)
+            log?.record(this@twoGrenades, input)
+            rules.step(this@twoGrenades, input)
+            if (events.any { it is Exploded }) add(soldier.hp)
         }
     }
 
@@ -126,30 +136,26 @@ class ArenaTest {
             }
             val world = scenario.world(seed)
             val log = InputLog(scenario.id, seed)
-            val pilot = ducks(moves = true)
-            while (world.tick < 600 && world.status == Status.PLAYING) {
-                val input = pilot(world)
-                log.record(world, input)
-                rules.step(world, input)
-            }
+            val health = world.twoGrenades(ducks(moves = true), log)
+            assertEquals(2, health.size, "Seed $seed: two grenades")
             assertTrue(world.soldier.pos.x - scenario.soldier.x > 6, "Seed $seed: he is at ${world.soldier.pos}")
-            assertEquals(100.0, world.soldier.hp, "Seed $seed: unhurt")
+            assertEquals(health[0], health[1], "Seed $seed: unhurt since the first")
 
-            // The replay shows the lull: no shot and no grenade on the ground.
+            // The replay shows the lull after the first grenade: no shot and no grenade on the ground.
             val replay = scenario.world(seed)
+            var burst = false
             var lull = 0
             var longest = 0
             log.play(replay, rules.with(Stage.END) {
-                lull = if (it.tick >= 60 && it.isQuiet()) lull + 1 else 0
+                lull = if (burst && it.isQuiet()) lull + 1 else 0
                 longest = maxOf(longest, lull)
+                burst = burst || it.events.any { event -> event is Exploded }
             })
             assertEquals(world.fingerprint(), replay.fingerprint())
             assertTrue(longest >= 90, "Seed $seed: $longest quiet ticks")
 
-            val stays = scenario.world(seed)
-            val still = ducks(moves = false)
-            while (stays.tick < 600 && stays.status == Status.PLAYING) rules.step(stays, still(stays))
-            assertTrue(stays.soldier.hp < 100, "Seed $seed: who stays is hurt")
+            val stays = scenario.world(seed).twoGrenades(ducks(moves = false))
+            assertEquals(listOf(health[0], 0.0), stays, "Seed $seed: who stays dies of the second")
         }
     }
 }

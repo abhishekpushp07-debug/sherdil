@@ -126,4 +126,57 @@ class DarkTest {
         val flank = ducked(20.0).also { it.foes[0].pos = Vec2(145.0, 300.0) }
         assertEquals(0 to null, flank.play(input = Input(aad = true)), "nor at a man on his flank")
     }
+
+    @Test
+    fun `Dark · a man in the line comes before the dark, whoever stands first`() {
+        fun beside(id: Long, metres: Double) = Foe(id, FoeKind.BANDOOKCHI, north(metres) + Vec2(12.0, 0.0), 1e9, Routine.Stand)
+        fun why(turned: Boolean, change: (World) -> Unit): Holding? {
+            val world = world(41.0).also { it.foes += beside(6, 41.0) }.also(change)
+            if (turned) world.foes.reverse()
+            return world.play().second
+        }
+        for (turned in listOf(false, true)) {
+            assertEquals(Holding.TOO_DARK, why(turned) {})
+            assertEquals(Holding.CIVILIAN, why(turned) { it.civilians += Civilian(90, north(20.0)) })
+            assertEquals(Holding.PRISONER, why(turned) { it.tied += north(20.0) })
+            val both: (World) -> Unit = {
+                it.tied += north(20.0)
+                it.civilians += Civilian(90, soldier + (beside(6, 41.0).pos - soldier) * 0.5)
+            }
+            assertEquals(Holding.CIVILIAN, why(turned, both), "Between the two the civilian comes first")
+        }
+    }
+
+    @Test
+    fun `Dark · while he loads the dark is not what keeps him silent`() {
+        val wall = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 299.0, 4.0, 0.4)))
+        val world = world(41.0, cover = wall)
+        val blind = Input(aad = true, blind = true)
+        world.soldier.gun!!.rounds = 1
+        world.soldier.ammo.add(Weapon.INSAS.calibre!!, 10)
+        assertDark(world, "before", blind)
+        world.play(ticks = 1, input = blind.copy(reload = true))
+        assertTrue(world.soldier.action is Action.Reload)
+        assertEquals(Guard.DUCKED, world.soldier.guard)
+        assertEquals(0 to null, world.play(ticks = 5, input = blind))
+    }
+
+    @Test
+    fun `Dark · the test player walks until the light lets him shoot`() {
+        for (weather in Weather.entries) for (weapon in listOf(Weapon.INSAS, Weapon.LMG, Weapon.DMR)) {
+            val world = world(78.0, weather, weapon = weapon)
+            world.foes[0].hp = 100.0
+            repeat(60 * TICKS_PER_SECOND) { if (world.foes[0].hp > 0.0) Rules.BASE.step(world, fighter(world)) }
+            assertEquals(0.0, world.foes[0].hp, "$weather, ${weapon.id}")
+        }
+    }
+
+    @Test
+    fun `Dark · a quiet gun that would not reach him by day either does not blame the dark`() {
+        fun why(quiet: Boolean) = world(33.0, Weather.STORM, weapon = Weapon.SMG).also {
+            if (quiet) it.soldier.gun!!.attachments += SUPPRESSOR
+        }.play()
+        assertEquals(0 to Holding.TOO_DARK, why(quiet = false))
+        assertEquals(0 to null, why(quiet = true))
+    }
 }
