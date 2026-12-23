@@ -154,7 +154,7 @@ internal class Course(body: Body, place: Vec2 = body.pos, facing: Double = body.
     }
 
     /** The most that a foot points away from the hips where it lands. Under a gun the hips have to be able to follow it. */
-    val footTurn get() = min(0.75, hipTurn - if (reach == null) -0.04 else 0.1)
+    val footTurn get() = min(0.75, hipTurn + if (reach == null) 0.04 else -0.1)
 
     /** How far the hips turn from a boot that carries. */
     val hipTurn get() = HIP_TURN - SQUAT * min(1.0, low.at)
