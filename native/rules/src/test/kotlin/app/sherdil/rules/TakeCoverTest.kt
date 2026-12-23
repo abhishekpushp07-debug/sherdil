@@ -164,6 +164,25 @@ class TakeCoverTest {
     }
 
     @Test
+    fun `Cover · low cover does not hide him from high ground`() {
+        fun ducked(ground: Double, vararg more: ScenarioCover, guard: Guard = Guard.DUCKED) = Scenario(
+            id = "ledge", size = Size(60.0, 60.0), soldier = Vec2(30.0, 29.0),
+            cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 28.0, 4.0, 0.4), id = 1)) + more,
+            foes = listOf(ScenarioFoe(9, FoeKind.BANDOOKCHI, Vec2(30.0, 22.0))),
+            zones = listOf(Zone(Shape.Box(20.0, 10.0, 20.0, 14.0), Surface.GROUND, ground)),
+        ).world(seed = 7).play(Input(aad = true, holdFire = true)).also { it.soldier.shelter = it.soldier.shelter?.copy(guard = guard) }
+
+        assertEquals(0.0, ducked(2.9).chanceOnSoldier())
+        val high = ducked(3.0)
+        val open = high.copy().also { it.soldier.shelter = null }
+        assertEquals(Stance.CROUCH, open.soldier.stance)
+        assertTrue(high.chanceOnSoldier() > 0.2)
+        assertEquals(open.chanceOnSoldier(), high.chanceOnSoldier(), "As a man who crouches in the open")
+        assertEquals(open.chanceOnSoldier() / 2, ducked(3.0, guard = Guard.PEEKING).chanceOnSoldier(), 1e-12, "Up, he keeps his half")
+        assertEquals(0.0, ducked(3.0, ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(28.0, 23.0, 4.0, 0.4), id = 2)).chanceOnSoldier(), "No clear line")
+    }
+
+    @Test
     fun `Cover · a foe on his own side of the wall can hit him`() {
         // The wall ends at y = 28.4. The foe leans on it from the south too, so nothing stands between them.
         val world = world(sandbags(4.0), Vec2(30.0, 29.2), foe = Vec2(30.7, 28.75)).play(Input(aad = true, holdFire = true))

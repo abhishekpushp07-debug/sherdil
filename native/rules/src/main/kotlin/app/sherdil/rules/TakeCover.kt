@@ -292,7 +292,8 @@ internal fun shelterFactor(world: World, soldier: Soldier, from: Vec2): Double? 
     if (ahead.x * front.x + ahead.y * front.y <= distance(home, piece.shape.nearest(home))) return null
     return when {
         shelter.guard == Guard.PEEKING -> Accuracy.PEEKING
-        piece.kind.material.hard -> 0.0
+        // From high ground the line of sight alone decides.
+        piece.kind.material.hard && !highGround(world, from, soldier.pos) -> 0.0
         else -> null
     }
 }
