@@ -57,7 +57,9 @@ internal class ChapterRun(val operation: Int, private val onWin: (ChapterRun) ->
             count++
             // A skipped GPU submission or immediate Back must never discard a resolved victory.
             if (chapter.result == Result.WON) onWin(this)
-            lens.frame(chapter.x, chapter.y, gait, input.escort && canCheckEscort)
+            if (chapter is Baaz && chapter.crossingInView) {
+                lens.crossing(chapter.x, chapter.y, chapter.bridgeTick)
+            } else lens.frame(chapter.x, chapter.y, gait, input.escort && canCheckEscort)
             observe(input)
             debt -= 1_000_000_000L
         }
@@ -99,6 +101,22 @@ internal class RouteLens : ShotLens {
     fun follow(x: Double, y: Double) {
         east = x
         north = y
+    }
+
+    /** Keep the hero and the crossing in the same north-facing view. On a
+     * square screen a little more distance leaves both banks inside the frame. */
+    fun crossing(x: Double, y: Double, age: Int) {
+        val t = minOf(age / 14.0, (79 - age) / 20.0).coerceIn(.0, 1.0)
+        val blend = t * t * (3.0 - 2.0 * t)
+        val aspect = if (cy > 0) cx / cy else 1.0
+        val back = maxOf(7.9, 10.6 / aspect, kotlin.math.abs(x) * 1.06 / aspect)
+        east = x * (1.0 - .40 * blend)
+        north = y
+        behind = 4.3 + (back - 4.3) * blend
+        eyeHeight = 2.72 + (2.2 + .19 * (back - 7.9)) * blend
+        pitch = Math.toRadians(14.5 - 1.5 * blend)
+        c = cos(pitch)
+        s = sin(pitch)
     }
 
     /** Pull back over the actual formation. The view stays aligned with the stick
@@ -144,6 +162,11 @@ internal class RouteLens : ShotLens {
     fun screenX(x: Double, y: Double) = (cx + (x - east) * focal / maxOf(.15, depth(y))).toFloat()
     fun screenY(y: Double) = (cy + (eyeHeight * c - (y - north + behind) * s) *
         focal / maxOf(.15, depth(y))).toFloat()
+
+    fun elevatedX(x: Double, y: Double, lift: Double) =
+        (cx + (x - east) * focal / maxOf(.15, depth(y) - lift * s)).toFloat()
+    fun elevatedY(y: Double, lift: Double) = (cy + ((eyeHeight - lift) * c - (y - north + behind) * s) *
+        focal / maxOf(.15, depth(y) - lift * s)).toFloat()
 
     fun groundY(py: Float): Double {
         val slope = (py - cy) / focal
