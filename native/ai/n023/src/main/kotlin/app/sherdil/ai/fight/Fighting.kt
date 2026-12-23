@@ -4,6 +4,8 @@ import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
+import app.sherdil.rules.Event
+import app.sherdil.rules.Feed
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Part
@@ -135,6 +137,9 @@ private const val LOOKING_ROUND = 200
 /** Naming the areas of a grid again takes as long as one node for this many cells. */
 private const val CELLS_PER_NODE = 35
 
+/** A reload carries this many metres. */
+private const val RELOAD_NOISE = 5.0
+
 private const val PART = "n023"
 
 /** The fighting state of every foe. */
@@ -144,6 +149,8 @@ class Fighting private constructor() : Part {
 
     /** Everyone who has fought has a gun of his own, and it stays as he left it. */
     private val guns = sortedMapOf<Long, Gun>()
+    /** Ticks left of a reload that someone has begun. Whatever interrupts him, he still has to do the rest. */
+    private val reloads = sortedMapOf<Long, Int>()
     private val requests = ArrayDeque<Request>()
     private val seeker = PathSearch()
 
@@ -160,6 +167,21 @@ class Fighting private constructor() : Part {
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
 
     internal fun gunOf(world: World, foe: Foe) = guns.getOrPut(foe.id) { world.newGun(foe.kind.weapon) }
+
+    /** One tick of changing his magazine. True once the gun is full. */
+    internal fun reload(world: World, foe: Foe, gun: Gun): Boolean {
+        val left = reloads[foe.id] ?: seconds(gun.weapon.run { if (feed == Feed.PER_ROUND) reload * magazine else reload }).also {
+            world.events += Event.Noise(foe.id, foe.pos, RELOAD_NOISE)
+        }
+        if (left > 1) {
+            reloads[foe.id] = left - 1
+            return false
+        }
+        reloads -= foe.id
+        gun.rounds = gun.weapon.magazine
+        gun.warned = false
+        return true
+    }
 
     /** His fight is over, so his body and his place are free again. */
     internal fun standDown(foe: Foe) {
@@ -292,6 +314,7 @@ class Fighting private constructor() : Part {
         it.owed = owed
         for ((id, fighter) in fighters) it.fighters[id] = fighter.copy()
         for ((id, gun) in guns) it.guns[id] = gun.copy()
+        it.reloads.putAll(reloads)
         for (request in requests) it.requests += request.copy()
     }
 
@@ -308,6 +331,10 @@ class Fighting private constructor() : Part {
             add(gun.bloomIdleTicks)
             add(gun.cooldown)
             add(gun.burstShots)
+        }
+        addAll(reloads.entries) { (id, left) ->
+            add(id)
+            add(left)
         }
         addAll(requests) { it.digest(this) }
         add(owed)
