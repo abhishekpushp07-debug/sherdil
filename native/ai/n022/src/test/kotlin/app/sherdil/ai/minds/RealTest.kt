@@ -2,6 +2,7 @@ package app.sherdil.ai.minds
 
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Event
 import app.sherdil.rules.Input
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
@@ -12,6 +13,14 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
+import app.sherdil.rules.forward
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.hostile
+import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
+import app.sherdil.rules.turn
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.test.Test
@@ -63,5 +72,33 @@ class RealTest {
         assertTrue(visited.size >= 3 && visited.any { distance(it, lost) < 0.3 }, "He searched only $visited")
         assertEquals(State.Routine, world.mind().state)
         assertTrue(abs(foe.pos.x - 20.0) < 0.5 && foe.pos.y in 19.0..37.0, "He is not back on his beat but at ${foe.pos}")
+    }
+
+    @Test
+    fun `Real · eight men who look away are on alert a tick after the first shot and face it within a second`() {
+        val middle = Vec2(60.0, 60.0)
+        val men = List(8) { ScenarioFoe(it + 1L, FoeKind.PEHREDAR, middle + forward(it * PI / 4) * 35.0) }
+        for (seed in 1L..5L) {
+            val world = Scenario("camp", Size(120.0, 120.0), middle, foes = men).world(seed)
+            world.foes.forEachIndexed { index, foe -> foe.heading = index * PI / 4 }
+            val rules = Rules.BASE.withMinds()
+            repeat(60) { rules.step(world, Input(holdFire = true)) }
+            assertTrue(world.foes.all { world.mind(it).state == State.Routine }, "Nobody knows about him yet")
+            var shot: Event.Shot? = null
+            repeat(90) {
+                if (shot == null) {
+                    rules.step(world, Input())
+                    shot = world.events.filterIsInstance<Event.Shot>().firstOrNull()
+                }
+            }
+            val from = checkNotNull(shot) { "He did not shoot" }.from
+            // In one tick the men think first and the soldier shoots last, so they know it with the next one.
+            rules.step(world, Input(holdFire = true))
+            for (foe in world.foes) if (foe.hostile) assertTrue(world.mind(foe).state is State.Alert, "Foe ${foe.id} is ${world.mind(foe).state}")
+            repeat(29) { rules.step(world, Input(holdFire = true)) }
+            for (foe in world.foes) if (foe.hostile) {
+                assertEquals(0.0, turn(foe.heading, headingOf(from - foe.pos)), PI / 12, "Foe ${foe.id} looks past the shot")
+            }
+        }
     }
 }

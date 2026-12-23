@@ -3,6 +3,7 @@ package app.sherdil.ai.fight
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Walk
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -16,12 +17,12 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -90,14 +91,48 @@ class OutTest {
         assertTrue(mindOf(world, foe).state is State.Combat, "He still sees the soldier")
         assertEquals(world.fingerprint(), copy.fingerprint())
 
-        giveGun(world, foe, gun)
+        assertTrue(giveGun(world, foe, gun))
         assertNotEquals(world.fingerprint(), copy.fingerprint())
-        assertFailsWith<IllegalStateException> { giveGun(world, foe, gun) }
+        assertEquals(false, giveGun(world, foe, gun), "He has one")
         var shots = 0
         world.play(300) { events ->
             if (shots == 0 && events.any { it is Event.Shot }) assertEquals(rounds - events.count { it is Event.Shot }, gun.rounds)
             shots += events.count { it is Event.Shot }
         }
         assertTrue(shots > 0, "He fights again")
+    }
+
+    @Test
+    fun `Combat · a foe is given only a gun that he can use and that nobody else has`() {
+        val world = map(60.0, 60.0)
+        val (one, two) = List(2) { world.bandookchi(20.0 + it, 40.0) }
+        val gun = takeGun(world, one)!!
+        takeGun(world, two)
+        for (weapon in Weapon.entries.filter { it.firstMode != null }) {
+            val given = giveGun(world, one, world.newGun(weapon))
+            assertEquals(weapon.rpm > 0.0, given, "$weapon")
+            if (given) takeGun(world, one)
+        }
+        assertTrue(giveGun(world, one, gun))
+        assertEquals(false, giveGun(world, two, gun), "It is in the other man's hands")
+        assertTrue(takeGun(world, one) === gun)
+        one.hp = 0.0
+        assertEquals(false, giveGun(world, one, gun), "He is dead")
+        assertTrue(giveGun(world, two, gun))
+    }
+
+    @Test
+    fun `Combat · a man without a gun still finds his way round a wall`() {
+        val world = map(60.0, 60.0, CoverKind.BRICK_WALL to Shape.Box(14.0, 41.0, 12.0, 0.6))
+        val foe = world.bandookchi(20.0, 38.0)
+        takeGun(world, foe)
+        val goal = Vec2(20.0, 44.0)
+        val walking = Rules.EMPTY.withFighting().with(Stage.AI) {
+            Senses.of(it)[foe].asleep = true
+            mindOf(it, foe).taken = true
+            followPath(it, foe, goal, 4.0)
+        }
+        world.play(300, walking)
+        assertEquals(goal, foe.pos)
     }
 }

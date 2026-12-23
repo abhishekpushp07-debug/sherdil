@@ -112,7 +112,8 @@ private fun SaveReader.part(codecs: Map<String, PartCodec<*>>): Pair<String, Par
     }
 }
 
-private fun SaveWriter.input(input: Input) {
+/** All controls of one tick, also for other kinds of files. A new field of Input is a new format for each of them. */
+fun SaveWriter.input(input: Input) {
     double(input.mx)
     double(input.my)
     flag(input.sprint)
@@ -135,7 +136,7 @@ private fun SaveWriter.input(input: Input) {
     }
 }
 
-private fun SaveReader.input() = Input(
+fun SaveReader.input() = Input(
     mx = double(),
     my = double(),
     sprint = flag(),
@@ -412,11 +413,15 @@ private fun SaveWriter.item(item: Item) {
     optional(item.gun) { gun(it) }
     optional(item.left) { double(it) }
     flag(item.held)
+    double(item.raised)
 }
 
 private fun SaveReader.item() =
     Item(id = long(), itemId = text(), pos = point(), count = int(), gun = optional { gun() }, left = optional { double() })
-        .also { it.held = flag() }
+        .also {
+            it.held = flag()
+            it.raised = double()
+        }
 
 /** Kind and shape are saved too, because a piece can be added during play. */
 private fun SaveWriter.cover(piece: Cover) {

@@ -4,6 +4,7 @@ import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.CoverHeight
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Scenario
+import app.sherdil.rules.Setup
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
@@ -107,6 +108,9 @@ internal fun fits(at: Vec2, size: Size, shapes: Sequence<Shape>) =
 
 /** A man warms himself this far from the fire, or a little farther where the ground is not free. */
 private const val FIRE_METRES = 1.2
+
+/** A man at work stands close to his bench. */
+private const val WORK_METRES = 0.8
 private const val FARTHEST_METRES = 1.5
 private const val FARTHER_METRES = 0.1
 
@@ -136,16 +140,36 @@ private fun beside(place: Vec2, from: Vec2, metres: Double, size: Size, cover: L
 }
 
 /** Where this duty takes a man who starts here, or null when there is no free ground beside his place. */
-private fun Duty.route(from: Vec2, places: List<Vec2>, size: Size, cover: List<Shape>, taken: List<Vec2>): List<Vec2>? = when (this) {
+private fun Duty.route(id: Long, from: Vec2, places: List<Vec2>, size: Size, cover: List<Shape>, taken: List<Vec2>): List<Vec2>? = when (this) {
     is Duty.Fire -> beside(places.single(), from, FIRE_METRES, size, cover, taken)?.let { listOf(it) }
+    is Duty.Work -> beside(places.single(), from, WORK_METRES, size, cover, taken)?.let { listOf(it) }
+    // A second man for the same post or bed takes the ground beside it.
+    is Duty.Post, is Duty.Sleep -> {
+        val at = places.single()
+        val spot = if (taken.all { distance(it, at) >= ELBOW_METRES }) at else beside(at, from, WORK_METRES, size, cover, taken)
+        spot?.let { listOf(it) }
+    }
+    // The one with the lower number stands to the west.
+    is Duty.Chat -> listOf(footing(places.single())[if (id < with) 0 else 1])
     // A man who names no place keeps the one where he stands.
     else -> places.ifEmpty { listOf(from) }
 }
 
-/** Who does what in one scenario, by foe id. */
-data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) {
+/** Who does what in one scenario, by foe id. The scenario carries it among its setups, so everyone knows his duty before the first tick. */
+data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup {
+    override val name get() = Minds.KEY
+
+    override fun make(world: World) = Minds().also { give(world, it) }
+
+    /** A copy does the work of his original. Only two men can talk, so a copy of one, or one left alone, stands where he starts. */
+    override fun withMen(gone: Set<Long>, copies: Map<Long, Long>): Roster {
+        val stay = duties.filterKeys { it !in gone }.mapValues { (_, duty) -> if (duty is Duty.Chat && duty.with in gone) Duty.Stand else duty }
+        val more = copies.toSortedMap().mapNotNull { (id, first) -> duties[first]?.let { id to if (it is Duty.Chat) Duty.Stand else it } }
+        return copy(duties = stay + more)
+    }
+
     /** Everything that keeps these men from their work, in words an author can act on. */
-    fun problems(scenario: Scenario): List<String> = buildList {
+    override fun problems(scenario: Scenario): List<String> = buildList {
         places.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys.forEach { add("Place \"$it\" is named twice") }
         for (place in places) if (place.pos !in scenario.size) add("Place \"${place.id}\" is outside the map")
         for (fire in duties.values.filterIsInstance<Duty.Fire>().map { it.place }.distinct()) {
@@ -170,8 +194,9 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) {
             val from = scenario.foes.find { it.id == id }?.pos
             val stops = duty.stops.mapNotNull { stop -> places.find { it.id == stop }?.pos }
             if (from != null && stops.size == duty.stops.size) {
-                val route = duty.route(from, stops, scenario.size, cover, taken)
-                if (route == null) add("Foe $id finds no free ground within $FARTHEST_METRES m of \"${duty.stops.single()}\"") else taken += route
+                val route = duty.route(id, from, stops, scenario.size, cover, taken)
+                if (route == null) add("Foe $id finds no free ground within $FARTHEST_METRES m of \"${duty.stops.single()}\"")
+                else if (duty !is Duty.Patrol) taken += route
             }
             when (duty) {
                 is Duty.Patrol -> {
@@ -190,26 +215,28 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) {
             }
         }
     }
-}
 
-/** Gives the men of a new world their duties. Roster.problems says beforehand whether they can do them. */
-fun World.assign(roster: Roster) {
-    val cover = cover.map { it.shape }
-    val minds = Minds.own(this)
-    for ((id, duty) in roster.duties) {
-        val foe = requireNotNull(foe(id)) { "Foe $id has a duty but is not in the world" }
-        val mind = mindOf(this, foe)
-        val stops = duty.stops.map { stop -> requireNotNull(roster.places.find { it.id == stop }) { "There is no place $stop" }.pos }
-        mind.duty = duty
-        val taken = foes.filter { it !== foe }.flatMap { minds[it].route }
-        mind.route = requireNotNull(duty.route(foe.pos, stops, size, cover, taken)) { "Foe $id finds no free ground for his duty" }
-        mind.facing = when (duty) {
-            is Duty.Post -> duty.facing
-            is Duty.Fire -> headingOf(stops.single() - mind.route.single())
-            else -> foe.heading
+    internal fun give(world: World, minds: Minds) {
+        val cover = world.cover.map { it.shape }
+        for ((id, duty) in duties) {
+            val foe = requireNotNull(world.foe(id)) { "Foe $id has a duty but is not in the world" }
+            val mind = minds.own(foe)
+            val stops = duty.stops.map { stop -> requireNotNull(places.find { it.id == stop }) { "There is no place $stop" }.pos }
+            // A man on his beat only passes by.
+            val taken = world.foes.filter { it !== foe && minds[it].duty !is Duty.Patrol }.flatMap { minds[it].route }
+            mind.duty = duty
+            mind.route = requireNotNull(duty.route(id, foe.pos, stops, world.size, cover, taken)) { "Foe $id finds no free ground for his duty" }
+            mind.facing = when (duty) {
+                is Duty.Post -> duty.facing
+                is Duty.Fire, is Duty.Work, is Duty.Chat -> headingOf(stops.single() - mind.route.single())
+                else -> foe.heading
+            }
+            mind.leg = 0
+            // He leaves the pause or the walk of the old duty. A man on alert goes on with that first.
+            if (mind.state == State.Routine) mind.enter(State.Routine)
         }
-        mind.leg = 0
-        // He leaves the pause or the walk of the old duty. A man on alert goes on with that first.
-        if (mind.state == State.Routine) mind.enter(State.Routine)
     }
 }
+
+/** Relieves men in a world that runs already. */
+fun World.assign(roster: Roster) = roster.give(this, Minds.own(this))
