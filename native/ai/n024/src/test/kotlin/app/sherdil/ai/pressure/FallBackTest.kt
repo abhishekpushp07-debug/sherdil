@@ -4,6 +4,7 @@ import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -14,8 +15,11 @@ import app.sherdil.rules.Slot
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.minus
+import app.sherdil.rules.plus
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -109,11 +113,12 @@ class FallBackTest {
         // He hears one shot from there.
         val noisy = rules.with(Stage.FIRE) { if (it.tick == 291L) it.events += Event.Noise(0, it.soldier.pos, 60.0) }
         var shots = 0
-        repeat(200) {
+        repeat(400) {
             noisy.step(world, Input(holdFire = true))
             shots += world.events.count { it is Event.Shot && it.who == man.id }
         }
         assertTrue(shots > 0)
+        assertEquals(34.0, man.hp, "He has no quiet to dress his wounds")
     }
 
     @Test
@@ -130,5 +135,70 @@ class FallBackTest {
         }
         assertEquals(null, Pressure.of(world).lastTry)
         assertEquals(null, Pressure.of(world).lastPush)
+    }
+
+    /** A hurt man is down behind his rock. The soldier cannot see him. */
+    private fun down(kind: FoeKind = FoeKind.BANDOOKCHI, hp: Double = 30.0) = fight(kind).also {
+        it.run(90)
+        it.foes[0].hp = hp
+        repeat(300) { _ -> if (Pressure.of(it).hurt[it.foes[0].id]?.goal != null || it.tick < 100) it.run(1) }
+        assertEquals(it.tick - 1, Pressure.of(it).hurt.getValue(it.foes[0].id).since, "He has just arrived")
+    }
+
+    @Test
+    fun `Flank · healing needs eight quiet seconds`() {
+        val world = down()
+        val man = world.foes[0]
+        val began = mutableListOf<Long>()
+        val start = world.tick - 1
+        world.run(239) { assertEquals(30.0, man.hp, "Tick $tick") }
+        val health = mutableListOf<Double>()
+        world.run(180) {
+            health += man.hp
+            if (events.any { it == PatchesUp(man.id) }) began += tick - 1
+        }
+        assertEquals(listOf(start + 240), began, "One event, when he begins")
+        assertEquals(listOf(31.0, 31.0, 32.0, 36.0), listOf(0, 5, 6, 30).map { health[it] }, "Five a second")
+        assertEquals(60.0, health.last(), "Up to 60 percent")
+        assertEquals(60.0, health[29 * 6])
+        assertEquals(0, Pressure.of(world).hurt.size, "He is in the fight again")
+
+        val rusher = down(FoeKind.DHAAVA, 25.5)
+        rusher.run(600)
+        assertEquals(54.0, rusher.foes[0].hp, "60 percent of his own 90")
+
+        val well = fight()
+        well.run(90)
+        well.foes[0].hp = 40.0
+        well.run(600)
+        assertEquals(40.0, well.foes[0].hp, "Who did not fall back does not heal")
+    }
+
+    @Test
+    fun `Flank · a hit or a near round starts the eight seconds again`() {
+        val hit = rules.with(Stage.FIRE) { world ->
+            val man = world.foes[0]
+            if (world.tick == 500L) world.events += Event.Hit(null, man.id, man.pos, 0.0, Cause.BLAST, man.pos, null, null, false)
+        }
+        val round = rules.with(Stage.FIRE) { world ->
+            val past = world.foes[0].pos + Vec2(1.0, 0.0)
+            if (world.tick == 500L) {
+                world.events += Event.Shot(0, Weapon.INSAS, past + Vec2(0.0, 20.0), past - Vec2(0.0, 5.0), 0)
+                world.events += Event.Impact(past - Vec2(0.0, 5.0), null)
+            }
+        }
+        for ((name, disturbed) in listOf("hit" to hit, "round" to round)) {
+            val world = down()
+            while (world.tick < 500) {
+                // Nothing heals him before.
+                Pressure.of(world).hurt[world.foes[0].id] = Hurt(goal = null, since = 290)
+                disturbed.step(world, Input(holdFire = true))
+            }
+            world.foes[0].hp = 30.0
+            repeat(240) { disturbed.step(world, Input(holdFire = true)) }
+            assertEquals(30.0, world.foes[0].hp, name)
+            disturbed.step(world, Input(holdFire = true))
+            assertEquals(31.0, world.foes[0].hp, name)
+        }
     }
 }

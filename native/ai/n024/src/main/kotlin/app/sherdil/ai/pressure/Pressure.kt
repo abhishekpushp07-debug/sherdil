@@ -87,6 +87,7 @@ class Pressure : Part {
         addAll(hurt.entries) { (who, one) ->
             add(who)
             addOptional(one.goal) { add(it) }
+            add(one.since)
         }
     }
 
@@ -111,3 +112,4 @@ fun Rules.withPressure(): Rules = withFighting()
     .with(Stage.FIRE, ::burnFuses)
     .with(Stage.DAMAGE, ::fumble)
     .with(Stage.DAMAGE, ::suppress)
+    .with(Stage.DAMAGE, ::patchUp)
