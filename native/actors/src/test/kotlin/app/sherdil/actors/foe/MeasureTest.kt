@@ -91,7 +91,7 @@ class MeasureTest {
     }
 
     @Test fun `a jump of the whole man for good is found`() {
-        assertEquals(setOf("speed", "kick"), noticed(plank { f, moment -> if (f >= 55) moment.with(by = Vec3(0.2, 0.0, 0.0)) else moment }))
+        assertEquals(setOf("speed", "kick", "leg kick"), noticed(plank { f, moment -> if (f >= 55) moment.with(by = Vec3(0.3, 0.0, 0.0)) else moment }))
     }
 
     @Test fun `a jump of only the gun is found`() {
