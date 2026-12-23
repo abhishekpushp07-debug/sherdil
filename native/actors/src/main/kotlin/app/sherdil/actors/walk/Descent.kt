@@ -119,18 +119,18 @@ internal fun descent(top: Low, first: Side): List<Pair<Double, Low>> {
     val between = HANGING.copy(wrist = Vec3(0.22, 0.44, -0.06), elbow = Vec3(0.33, 0.57, 0.10))
     // His hands go down with his hips.
     fun hanging(hips: Double) = Vec3(0.0, hips - 0.5, 0.0).let { HANGING.copy(wrist = HANGING.wrist + it, elbow = HANGING.elbow + it) }
-    val sinking = low(0.14, 0.555 + 0.275 * tall - 0.11 * tuck, 30.0 - 10 * tall + 2 * tuck, 34.0 - 12 * tall + 20 * tuck, FIRST_SWING, standing, hanging(0.555 + 0.275 * tall - 0.11 * tuck))
+    val sinking = low(0.14, 0.555 + 0.275 * tall - 0.11 * tuck, 30.0 - 10 * tall + 2 * tuck, 34.0 - 12 * tall + 29 * tuck, FIRST_SWING, standing, hanging(0.555 + 0.275 * tall - 0.11 * tuck))
         // The arms of a sprinting man need longer.
         .let { Low(it.root, it.axis, it.hips, it.back, it.neck, it.legs, low(top) { of -> mix(of(top), of(it), 0.6) }.arms) }
     return listOf(
         0.0 to top,
         1.2 to sinking,
-        KNEELS to low(0.19, 0.52 + 0.06 * tall - 0.08 * tuck, 26.0 - 6 * tall + 7 * tuck, 44.0 - 20 * tall + 10 * tuck, STEPPED.copy(heelUp = 58.0 + 9 * tuck), standing, hanging(0.52 + 0.06 * tall - 0.08 * tuck)),
-        3.15 to low(0.26, 0.466 - 0.025 * tuck, 24.0 - 6 * tall + 20 * tuck, 50.0 - 22 * tall, KNEELING, standing, HANGING, over = 0.03),
-        STANDS to low(0.30, 0.476 - 0.03 * tuck, 24.0 + 16 * tuck, 54.0 - 16 * tall, KNEELING, standing, HANGING, over = 0.05),
-        4.4 to low(0.35, 0.480 - 0.01 * tuck, 26.0 + 20 * tuck, 52.0, KNEELING, LIFTED, between, over = 0.09),
-        5.5 to low(0.38, 0.479, 40.0 + 10 * tuck, 38.0, KNEELING, SECOND_SWING, REACHING.copy(wrist = Vec3(0.21, 0.36, -0.14)), over = 0.09),
-        6.6 to low(0.38, 0.479, 54.0, 22.0, KNEELING, KNEELING, REACHING, over = 0.03),
+        KNEELS to low(0.19, 0.52 + 0.06 * tall - 0.08 * tuck, 26.0 - 6 * tall + 7 * tuck, 44.0 - 20 * tall + 19 * tuck, STEPPED.copy(heelUp = 58.0 + 9 * tuck), standing, hanging(0.52 + 0.06 * tall - 0.08 * tuck)),
+        3.15 to low(0.26, 0.466 - 0.025 * tuck, 24.0 - 6 * tall + 20 * tuck, 50.0 - 22 * tall + 6 * tuck, KNEELING, standing, HANGING, over = 0.03),
+        STANDS to low(0.30, 0.476 - 0.03 * tuck, 24.0 + 16 * tuck, 54.0 - 16 * tall + 9 * tuck, KNEELING, standing, HANGING, over = 0.05),
+        4.4 to low(0.35, 0.480 - 0.01 * tuck, 26.0 + 20 * tuck, 52.0 + 7 * tuck, KNEELING, LIFTED, between, over = 0.09),
+        5.5 to low(0.38, 0.479, 40.0 + 10 * tuck, 38.0 + 11 * tuck, KNEELING, SECOND_SWING, REACHING.copy(wrist = Vec3(0.21, 0.36, -0.14)), over = 0.09),
+        6.6 to low(0.38, 0.479, 54.0, 22.0 + 12 * tuck, KNEELING, KNEELING, REACHING, over = 0.03),
         7.8 to low(0.33, 0.480, 87.0, -7.0, KNEELING, KNEELING, NEAR_PALM, REACHING.copy(wrist = Vec3(0.20, 0.14, -0.34))),
         8.5 to low(0.30, 0.477, 90.0, -12.0, KNEELING, KNEELING, NEAR_PALM),
         8.8 to low(0.265, 0.470, 92.0, -15.0, KNEELING, KNEELING, NEAR_PALM),
