@@ -9,7 +9,6 @@ import android.view.SurfaceView
 import android.widget.FrameLayout
 import app.sherdil.game.TitleView
 import app.sherdil.game.night.ChaseCamera
-import app.sherdil.game.night.NightSession
 import app.sherdil.game.night.NightHud
 import app.sherdil.game.night.NightFrames
 import app.sherdil.rules.Status
@@ -27,7 +26,7 @@ internal class ExpeditionView(
     FrameLayout(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
     private val surface = SurfaceView(context)
     private val walk = Walk()
-    private val session = if (data.mission != null) NightSession() else null
+    private val session = data.mission?.start?.session
     private val chase = if (session != null) ChaseCamera() else null
     private val pictures = NightFrames()
     private val hud = if (session != null) NightHud(context, session, chase!!, ::requestFrame) else null
@@ -56,7 +55,7 @@ internal class ExpeditionView(
         if (hud != null) addView(hud)
         addView(overlay)
         isClickable = true
-        renderer = ValleyRenderer(data, session)
+        renderer = ValleyRenderer(data)
     }
 
     fun keepTitleUntilReady(title: TitleView) {

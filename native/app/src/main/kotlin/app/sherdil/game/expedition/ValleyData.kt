@@ -4,6 +4,7 @@ import android.content.res.AssetManager
 import android.graphics.BitmapFactory
 import app.sherdil.actors.rig.JOINTS
 import app.sherdil.rules.Weapon
+import app.sherdil.game.night.PatrolStart
 import java.io.DataInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -19,6 +20,7 @@ internal class Batch(
 
 internal class PatrolMesh(val count: Int, val indexCount: Int, val vertices: ByteBuffer, val indices: ByteBuffer)
 internal class PatrolAssets(
+    val start: PatrolStart,
     val soldier: PatrolMesh, val sentry: PatrolMesh, val weapons: Map<Weapon, PatrolMesh>, val material: ByteBuffer,
 )
 
@@ -75,7 +77,7 @@ internal class ValleyData(
             }
             val patrol = if (mission) {
                 val weapons = Weapon.entries.filter { it.firstMode != null }.associateWith { person(it.id) }
-                PatrolAssets(person("soldier"), person("sentry"), weapons, read("patrol.filamat"))
+                PatrolAssets(PatrolStart(), person("soldier"), person("sentry"), weapons, read("patrol.filamat"))
             } else null
             val file = if (mission) "pehli" else "chowki7"
             return DataInputStream(assets.open("landscape/$file.bin").buffered()).use { input ->

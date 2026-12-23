@@ -10,7 +10,6 @@ import android.view.Surface
 import app.sherdil.actors.rig.JOINTS
 import app.sherdil.game.night.ChaseCamera
 import app.sherdil.game.night.NightSession
-import app.sherdil.game.night.PatrolPose
 import app.sherdil.rules.World
 import app.sherdil.rules.Weapon
 import com.google.android.filament.*
@@ -28,7 +27,7 @@ internal inline fun <T> tryGraphics(open: () -> T): Result<T> = try {
 }
 
 /** Owns GPU objects only for the lifetime of the expedition. Called from the UI thread. */
-internal class ValleyRenderer(data: ValleyData, session: NightSession? = null) {
+internal class ValleyRenderer(data: ValleyData) {
     private val releases = ArrayDeque<() -> Unit>()
     private val engine = own(Engine.create(Engine.Backend.OPENGL), Engine::destroy)
     private val renderer: Renderer
@@ -62,7 +61,7 @@ internal class ValleyRenderer(data: ValleyData, session: NightSession? = null) {
             data.meshes.forEach { addMesh(it, scene, instance) }
             if (data.mission != null) {
                 patrol = Patrol(data.mission, scene)
-                attach(checkNotNull(session))
+                patrol!!.update(data.mission.start.session.world)
             }
         } catch (error: Throwable) {
             destroy()
@@ -166,7 +165,7 @@ internal class ValleyRenderer(data: ValleyData, session: NightSession? = null) {
         private val theirs = Uniform(data.sentry)
         private val weapons = data.weapons.mapValues { Uniform(it.value) }
         private val equipped = ArrayList<Weapon>()
-        private val bodies = mutableMapOf<Long, PatrolPose>()
+        private val start = data.start
         private val draws = ArrayList<Int>()
         private var active = 0
         private var lastTick = -1L
@@ -203,28 +202,8 @@ internal class ValleyRenderer(data: ValleyData, session: NightSession? = null) {
                 Texture.Type.FLOAT, 1, 0, 0, 0, handler, Runnable { reusable.addLast(buffer) }))
         }
 
-        fun observe(world: World) {
-            if (world !== current || world.tick < lastTick) {
-                bodies.clear()
-                lastTick = -1L
-                current = world
-            }
-            val hero = world.soldier.id
-            bodies.getOrPut(hero) { PatrolPose(hero, true) }.observe(world)
-            for (id in world.visible) {
-                val foe = world.foe(id) ?: continue
-                if (foe.hp > 0) bodies.getOrPut(id) { PatrolPose(id, false) }.observe(world)
-            }
-        }
-
-        // A sentry removed from sight on this tick has no current pose to sample.
-        fun muzzle(id: Long, world: World) =
-            if (id == world.soldier.id || id in world.visible && world.foe(id)?.let { it.hp > 0 } == true)
-                bodies[id]?.muzzle(world) else null
-
         fun update(world: World) {
             if (world === current && world.tick == lastTick) return
-            if (world !== current || world.tick < lastTick) observe(world)
             val manager = engine.renderableManager
             var next = 0
             fun submit(id: Long, weapon: Weapon?) {
@@ -241,7 +220,7 @@ internal class ValleyRenderer(data: ValleyData, session: NightSession? = null) {
                     equipped[next] = held
                 }
                 if (next >= active) manager.setLayerMask(draw, 255, 1)
-                upload(next, bodies.getValue(id).matrices(world))
+                upload(next, start.pose(id).matrices(world))
                 next++
             }
             submit(world.soldier.id, world.soldier.gun?.weapon)
@@ -251,17 +230,9 @@ internal class ValleyRenderer(data: ValleyData, session: NightSession? = null) {
             }
             for (i in next until active) manager.setLayerMask(draws[i], 255, 0)
             active = next
+            current = world
             lastTick = world.tick
         }
-    }
-
-    private fun attach(session: NightSession) {
-        val actors = checkNotNull(patrol)
-        // Prime the body and its joint texture outside the first render pass.
-        actors.observe(session.world)
-        actors.update(session.world)
-        session.afterTick = actors::observe
-        session.muzzle = { id -> actors.muzzle(id, session.world) }
     }
 
     fun draw(session: NightSession, chase: ChaseCamera, frameTime: Long): Boolean {
