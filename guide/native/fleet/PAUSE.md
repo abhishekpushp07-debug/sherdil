@@ -4,7 +4,7 @@
 
 - `claude/sherdil-native` holds the last state on which every build was green, plus the newest notes.
 - `claude/sherdil-next` holds everything the twenty machines pushed, joined and compiling. It has red tests, so it is not published.
-- `STATUS.md` counts the pockets, `README.md` holds the decisions, `AUDIT-1.md` and `AUDIT-2.md` the independent audits.
+- `STATUS.md` counts the pockets on `claude/sherdil-next`, `README.md` holds the decisions, `AUDIT-1.md` and `AUDIT-2.md` the independent audits.
 
 ## Red on `claude/sherdil-next`
 
@@ -26,6 +26,11 @@
 5. One tap of Aad lifts a prone man in 7 ticks instead of 18. Decision 85, M07.
 6. The three wrong pockets of N021 in `AUDIT-2.md`. M11.
 
+## To decide when work goes on
+
+- Should the pistol come by itself in the first night? Decision 71 wants it, but `autoSidearm` is off by default there. `N046-cases.patch` has two cases that wait for the answer.
+- M13 has not yet reviewed M16's repair of the man who steps to and fro (N023).
+
 ## Next step of each machine
 
 Each one is written out in the evidence of its phase, `guide/native/evidence/Claude/N0xx.md`.
@@ -43,11 +48,11 @@ Each one is written out in the evidence of its phase, `guide/native/evidence/Cla
 | M09 N019 | StartTest, then the height reads on raised ground |
 | M10 N020 | The ducked reload from its patch, then FrontTest |
 | M11 N021, N041 | OverlapTest, then the list of the audit |
-| M12 N022 | See N022.md |
+| M12 N022 | GuardsTest of N041 with M11, one repair in .10, then `N022-waiting.patch.txt` |
 | M13 N023 | The strict OpenTest and .09, then the two patches |
 | M14 N024 | The flanker's count, .30, then the bounds; 80 and 87 stay parked |
 | M15 N025 | `N025.17-place-in-cover`, then .11 |
-| M16 N046 | See N046.md; the replays, taken over from M07 |
+| M16 N046 | Repair .05 (a log with an unknown item still opens), judge the 29 built pockets, and find out with M18 why nobody is tied in WildPlayTest any more |
 | M17 N027 | CoverRun, the ladder and RadioRun once, now that 82 is in |
 | M18 N034 | Four faults (187, 191, 194, 195), then the auditor's small tests |
 | M19 N039 | 91, then the open review of 62 and 83 |
