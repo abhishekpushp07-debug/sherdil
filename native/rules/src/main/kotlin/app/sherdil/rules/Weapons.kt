@@ -128,6 +128,11 @@ enum class Weapon(
     fun accepts(rounds: Calibre) = rounds == calibre
 }
 
+const val SUPPRESSOR = "att_suppressor"
+
+/** The guns it fits, from design2/attachments.json. */
+private val SUPPRESSED = setOf(Weapon.PISTOL, Weapon.SMG, Weapon.DMR, Weapon.SNIPER)
+
 /** One real gun. The serial tells it from every other gun of the same model. */
 class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazine) {
     var mode = requireNotNull(weapon.firstMode) { "A ${weapon.id} is not a gun" }
@@ -148,6 +153,15 @@ class Gun(val serial: Long, val weapon: Weapon, var rounds: Int = weapon.magazin
     /** The special rounds loaded in it, or null for ball. These two only travel with the gun and change nothing yet. */
     var ammoType: String? = null
     var attachments: List<String> = emptyList()
+
+    val suppressed get() = SUPPRESSOR in attachments
+    val noise get() = if (suppressed) weapon.noise / 4 else weapon.noise
+
+    /** What a part leaves of both ranges. */
+    val range get() = if (suppressed) 0.9 else 1.0
+
+    /** Whether this part can go on this gun now. N064 adds the other parts, and only the suppressor does anything yet. */
+    fun takes(part: String) = part == SUPPRESSOR && !suppressed && weapon in SUPPRESSED
 
     fun copy() = Gun(serial, weapon, rounds).also {
         it.mode = mode

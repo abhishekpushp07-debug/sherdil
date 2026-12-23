@@ -112,4 +112,31 @@ class RealTest {
             assertTrue(hits > 0, "Seed $seed")
         }
     }
+
+    @Test
+    fun `Real · a rusher who comes round a long wall fires soon after his yell`() {
+        for (seed in 1L..5L) {
+            val world = longWall.world(seed)
+            val rules = Rules.BASE.withPressure()
+            var yell: Long? = null
+            var shot: Long? = null
+            while (world.tick < 960 && world.status == Status.PLAYING) {
+                rules.step(world, slips(world))
+                if (world.events.any { it is Yell }) yell = yell ?: world.tick
+                if (yell != null && world.events.any { it is Event.Shot }) shot = shot ?: world.tick
+            }
+            val wait = assertNotNull(shot, "Seed $seed: no shot") - assertNotNull(yell, "Seed $seed: no yell")
+            assertTrue(wait < 90, "Seed $seed: $wait ticks after his yell")
+        }
+    }
+
+    /** The soldier goes behind the west end of a long wall while a rusher sees him. */
+    private val longWall = Scenario(
+        id = "long wall",
+        size = Size(100.0, 100.0),
+        soldier = Vec2(33.5, 40.0),
+        cover = listOf(ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(35.0, 40.7, 30.0, 0.6))),
+        foes = listOf(ScenarioFoe(10, FoeKind.DHAAVA, Vec2(48.0, 64.0))),
+    )
+    private val slips: Pilot = { Input(mx = if (it.tick in 40..75) 1.0 else 0.0, aad = it.tick > 75, holdFire = true) }
 }

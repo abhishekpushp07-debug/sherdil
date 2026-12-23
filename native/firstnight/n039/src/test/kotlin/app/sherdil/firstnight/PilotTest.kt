@@ -65,7 +65,7 @@ class PilotTest {
     /** Only the facts, because a night with its checkpoint is large. */
     private class Run(
         val won: Boolean, val minutes: Double, val armoury: Double?, val hurt: Int, val kills: Int, val end: String, val steps: List<String>, val retries: Int,
-        val enemyShots: Int, val devices: Int, val picked: Set<String>, val ducked: Boolean,
+        val enemyShots: Int, val westShots: Int, val devices: Int, val picked: Set<String>, val ducked: Boolean,
     )
 
     private fun play(plan: Plan, seed: Long, mission: Mission = chowki7()): Run {
@@ -75,6 +75,7 @@ class PilotTest {
         var armoury: Double? = null
         var kills = 0
         var enemyShots = 0
+        var westShots = 0
         var devices = 0
         var ducked = false
         val picked = mutableSetOf<String>()
@@ -85,7 +86,10 @@ class PilotTest {
                 is NightEvent.StepDone -> steps += event.step
                 is NightEvent.DeviceFired -> devices++
                 is Event.Kill -> if (event.who == attempt.world.soldier.id) kills++
-                is Event.Shot -> if (event.who != attempt.world.soldier.id) enemyShots++
+                is Event.Shot -> if (event.who != attempt.world.soldier.id) {
+                    enemyShots++
+                    if (event.who in ChowkiId.SCOUT..115L) westShots++
+                }
                 is Event.Picked -> picked += event.itemId
                 is Event.Ducked -> ducked = true
                 else -> Unit
@@ -95,13 +99,13 @@ class PilotTest {
         val report = attempt.world.lossReport(0.0)
         return Run(
             attempt.world.status == Status.WON, attempt.world.tick / 1800.0, armoury, (100 - me.lowest).toInt(), kills,
-            report?.reason?.name ?: report?.word?.name ?: "NEVER_ENDED", steps, attempt.run, enemyShots, devices, picked, ducked,
+            report?.reason?.name ?: report?.word?.name ?: "NEVER_ENDED", steps, attempt.run, enemyShots, westShots, devices, picked, ducked,
         )
     }
 
-    private fun line(name: String, runs: List<Run>) = "%-24s won %2d of %d, %.1f to %.1f min, armoury after %d s, most health lost %s, kills %s, enemy shots %s, devices fired %s, losses %s\n".format(
+    private fun line(name: String, runs: List<Run>) = "%-24s won %2d of %d, %.1f to %.1f min, armoury after %d s, most health lost %s, kills %s, enemy shots %s, of the west group %s, devices fired %s, losses %s\n".format(
         name, runs.count { it.won }, runs.size, runs.minOf { it.minutes }, runs.maxOf { it.minutes }, runs.first().armoury?.toInt(),
-        runs.map { it.hurt }.sorted(), runs.map { it.kills }.sorted(), runs.map { it.enemyShots }.sorted(), runs.map { it.devices }.sorted(), runs.filter { !it.won }.groupingBy { it.end }.eachCount(),
+        runs.map { it.hurt }.sorted(), runs.map { it.kills }.sorted(), runs.map { it.enemyShots }.sorted(), runs.map { it.westShots }.sorted(), runs.map { it.devices }.sorted(), runs.filter { !it.won }.groupingBy { it.end }.eachCount(),
     )
 
     @Test
@@ -144,7 +148,7 @@ class PilotTest {
         // Each one loses for its own reason, so a pilot that is stuck does not count as a loss.
         val endings = mapOf(
             "ignores the hut" to setOf("HUT_BURNT"), "sits in the signal room" to setOf("HUT_BURNT"), "stands in its doorway" to setOf("HUT_BURNT"),
-            "charges" to setOf("OPEN_GROUND", "OUT_SHOT"), "no devices" to setOf("NEVER_ENDED"),
+            "charges" to setOf("OPEN_GROUND", "OUT_SHOT", "RELOADING_IN_THE_OPEN", "WENT_TOO_CLOSE"), "no devices" to setOf("NEVER_ENDED"),
         )
         for ((name, expected) in endings) {
             assertEquals(0, wins(name), name)

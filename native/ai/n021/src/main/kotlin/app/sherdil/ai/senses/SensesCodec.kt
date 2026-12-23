@@ -10,7 +10,7 @@ object SensesCodec : PartCodec<Senses> {
     override val version get() = 1
 
     override fun write(part: Senses, to: SaveWriter) = with(to) {
-        list(part.byFoe.entries) { (id, sense) ->
+        list(part.byFoe.toSortedMap().entries) { (id, sense) ->
             long(id)
             sense(sense)
         }
