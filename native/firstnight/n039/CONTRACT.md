@@ -8,7 +8,7 @@ Pure Kotlin, package `app.sherdil.firstnight`. `n039` holds the mission, the map
 val night = FirstNight.attempt(seed, options, slot)  // M20's, beside N044. Start kit and mission state included
 night.step(input)        // one tick
 night.world              // draw it, and read its events
-night.view()             // step, target, metres, seconds left, hut health, spots, the Uthao button, goals
+night.view()             // step, its text, target, metres, seconds left, hut health, spots, the Uthao button, goals
 night.retry()            // Rangroot, Jawan and Commando: the last step. Sherdil: the whole operation. Only after a loss.
 night.run                // 0, then 1 more for each retry
 night.sitting            // what a save keeps beside the world
@@ -67,7 +67,9 @@ M20's `FirstNight` beside N044 is what the campaign offers. `Attempt(..., slot =
 ## The view
 
 - `button` is what `Uthao` sends as `Input.take` for as long as the finger stays down. Null hides it. The nearer thing wins, equal distances go to the lower id, and a running hold keeps its id. A spot is offered only while he carries a device.
-- `target` is the marker, the nearest open spot (or the nearest device on the ground while he carries none), the radio, the foot of the stair and then the fire. It is null in the defence once both spots are filled.
+- `target` is the marker, the nearest open spot (or the nearest device on the ground while he carries none), the trench, the radio, the foot of the stair and then the fire.
+- **The trench.** When the attack has begun and he has nothing to place, the marker leads to `Step.Defend.trench`. It goes when he has been within 1 m of it, or when the first enemy sees him. After that there is no marker, or the one for a device that is still missing, because where he stands is his own choice. This is advice, and nothing waits for him there. A retry of the defence gives it again.
+- `word` is what the screen tells him to do now. It is the text of the step, and `Word.TRENCH` for as long as the marker leads to the trench.
 - `goals` has the lowest health of the night, whether he has pressed the button on the thing in the hidden crate, even with a full bag, and his kills with a bullet while the rules hold him in cover. A retry takes all three back with the world.
 
 ## A loss
