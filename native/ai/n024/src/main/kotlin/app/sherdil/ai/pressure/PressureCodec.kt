@@ -54,6 +54,10 @@ object PressureCodec : PartCodec<Pressure> {
             point(spot.at)
             point(spot.peek)
         }
+        list(part.hurt.entries) { (who, hurt) ->
+            long(who)
+            optional(hurt.goal) { point(it) }
+        }
     }
 
     override fun read(from: SaveReader, version: Int) = Pressure().also {
@@ -68,6 +72,7 @@ object PressureCodec : PartCodec<Pressure> {
             it.used += list { long() to int() }
             it.flanks += list { long() to Flank(Avoid(point(), double()), optional { point() }, flag(), int(), flag()) }
             it.pushes += list { long() to Spot(long(), point(), point()) }
+            it.hurt += list { long() to Hurt(optional { point() }) }
         }
     }
 }
