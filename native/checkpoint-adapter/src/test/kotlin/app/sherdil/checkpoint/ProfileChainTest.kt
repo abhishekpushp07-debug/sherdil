@@ -12,6 +12,7 @@ import java.nio.ByteBuffer
 import java.util.zip.CRC32
 import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -81,18 +82,19 @@ class ProfileChainTest {
         var faults = 0
 
         // What the disk must still have. A file that is spoilt from outside may take it away.
-        var choices: Profile? = null
+        val choices = HashMap<Class<*>, Enum<*>>()
         var levels = LevelBook()
 
         /** An attempt whose begin failed is asked for again, because no tick of it has been played. */
         var retry: Long? = null
         repeat(80) {
             disk.start(if (chance.nextInt(3) == 0) chance.nextInt(45) else Int.MAX_VALUE)
-            var told: Profile? = null
+            var told: Enum<*>? = null
             var won: Best? = null
             val call: Pair<String, ProfileStore.() -> Set<Claim>> = when (chance.nextInt(10)) {
                 0 -> (retry ?: next++.also { open += it }).let { "begin $it" to { begin(it) } }
-                1 -> (Language.entries.random(chance) to Difficulty.entries.random(chance)).let { (language, level) -> "save $language $level" to { save(Profile(language, levels = LevelBook(level)).also { told = it }) } }
+                1 -> if (chance.nextBoolean()) Language.entries.random(chance).let { "choose $it" to { chooseLanguage(it.also { told = it }) } }
+                    else Difficulty.entries.random(chance).let { "choose $it" to { chooseLevel(it.also { told = it }) } }
                 2 -> names.random(chance).let { name ->
                     val old = disk.files[name]?.takeIf { it.isNotEmpty() }
                     when (chance.nextInt(4)) {
@@ -116,12 +118,12 @@ class ProfileChainTest {
             val profile = ProfileStore(disk).open()
             assertEquals(MOST_IZZAT - profile.counted.size, profile.izzat, "Seed $seed: izzat and its count do not fit\n${story.takeLast(25).joinToString("\n")}")
             if (call.first.startsWith("spoilt")) levels = LevelBook()
-            if (pays == null || call.first.startsWith("spoilt")) choices = null
+            if (pays == null || call.first.startsWith("spoilt")) choices.clear()
             if (pays != null) {
-                told?.let { choices = it }
+                told?.let { choices[it.javaClass] = it }
                 won?.let { levels = levels.record("camp", it) }
             }
-            choices?.let { assertEquals(it.language to it.levels.chosen, profile.language to profile.levels.chosen, "Seed $seed: a choice is lost") }
+            for (kept in choices.values) assertContains(listOf<Any>(profile.language, profile.levels.chosen), kept, "Seed $seed: a choice is lost")
             levels.best["camp"]?.let { assertEquals(profile.levels, profile.levels.record("camp", it), "Seed $seed: a win is lost") }
             for (claim in pays.orEmpty()) assertTrue(paid.add(claim), "Seed $seed paid twice: $claim\n${story.takeLast(25).joinToString("\n")}")
         }

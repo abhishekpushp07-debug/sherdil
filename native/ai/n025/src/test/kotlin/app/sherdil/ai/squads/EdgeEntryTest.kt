@@ -53,4 +53,14 @@ class EdgeEntryTest {
         // An entry outside the map is a mistake, not a place to move inwards.
         assertNull(fairEntry(world, expectSquad(world, listOf(FoeKind.DHAAVA), Vec2(0.0, 0.0), listOf(Vec2(-5.0, 100.0)))))
     }
+
+    @Test
+    fun `Entry · an entry whose first place is inside cover is refused`() {
+        // The entry itself is free, but no man fits before he is in the crate.
+        val crate = ScenarioCover(CoverKind.CRATE, Shape.Box(0.2, 99.5, 1.0, 1.0))
+        val scenario = Scenario("crate", Size(size, size), soldier = Vec2(100.0, 100.0), cover = listOf(crate))
+        fun problems(y: Double) = SquadPlan(entries = listOf(EntryPoint(1, Vec2(0.0, y), EntryKind.EDGE))).problems(scenario)
+        assertEquals(listOf("Entry 1 is inside cover"), problems(100.0))
+        assertEquals(emptyList(), problems(103.0))
+    }
 }

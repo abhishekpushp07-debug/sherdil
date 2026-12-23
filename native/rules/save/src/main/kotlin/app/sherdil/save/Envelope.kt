@@ -10,7 +10,7 @@ import java.util.zip.CRC32
  * Both open() and SaveReader throw on bad bytes, so the caller must turn that into a result. Compare the size of the file with
  * Records.MAX_BYTES before you read it into memory.
  *
- * Magic numbers in use: 0x53485244 for checkpoints and 0x53485052 for profiles. Add yours here.
+ * Magic numbers in use: 0x53485244 for checkpoints, 0x53485052 for profiles and 0x5348524C for run logs. Add yours here.
  */
 class Envelope(val format: Int, val header: ByteArray, val payload: ByteArray) {
     /** The whole file. The magic number says which kind it is. Throws when it is larger than Records.MAX_BYTES. */

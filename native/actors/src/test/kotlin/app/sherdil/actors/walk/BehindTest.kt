@@ -131,6 +131,21 @@ class BehindTest {
         }
     }
 
+    @Test fun `Cover · his back takes the end of the drop`() {
+        val world = wall(CoverKind.SANDBAG_WALL, 40.0, 60.0)
+        val walker = Walker(world.soldier.id).also { it.observe(world) }
+        val heads = (1..25).map {
+            Rules.BASE.step(world, Input(aad = true))
+            walker.observe(world)
+            figure(walker.sample(1.0))[Joint.HEAD].y
+        }
+        println("    heads " + heads.joinToString(" ") { "%.3f".format(it) })
+        // He is hidden on tick 5 and sinks a little further, more slowly in every tick.
+        assertTrue(heads[4] < 0.83 && heads[4] - heads.last() in 0.03..0.08, "$heads")
+        for (tick in 5..14) assertTrue(heads[tick] <= heads[tick - 1] + 1e-3, "$heads")
+        assertTrue(heads[4] - heads[5] > 0.007, "He stops dead: $heads")
+    }
+
     private data class Edge(val name: String, val from: Double, val to: Double, val foe: Double)
 
     private companion object {
