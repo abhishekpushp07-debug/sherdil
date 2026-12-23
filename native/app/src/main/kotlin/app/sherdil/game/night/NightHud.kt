@@ -17,6 +17,7 @@ import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Action
 import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.ArmourPiece
+import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Player
 import app.sherdil.rules.Status
@@ -39,7 +40,10 @@ internal fun pressControl(area: Control, busy: Boolean, warning: Long?): Control
 internal fun Control.releasesOn(area: Control?): Boolean =
     this == area || this == Control.WARNING && (area == Control.MOVE || area == Control.LOOK)
 
-internal class FieldTouch(val control: Control, val x: Float, val y: Float, val warning: Long?, val scale: Float = 1f) {
+internal class FieldTouch(
+    val control: Control, val x: Float, val y: Float, val actor: Foe?, val scale: Float = 1f,
+    val edge: Boolean = false,
+) {
     var lastX = x
     var lastY = y
     var dragged = false
@@ -736,9 +740,9 @@ internal class NightHud(
                 val y = event.getY(index) / scale
                 val area = controlAt(x, y) ?: return true
                 // A warning can move to a different lane, or into the world, before release.
-                val warning = if (area == Control.MOVE || area == Control.LOOK) edges.idAt(x, y) else null
-                val control = pressControl(area, active(area) != null, warning) ?: return true
-                touches.put(event.getPointerId(index), FieldTouch(control, x, y, warning, scale))
+                val warning = if (area == Control.MOVE || area == Control.LOOK) edges.foeAt(x, y) else null
+                val control = pressControl(area, active(area) != null, warning?.id) ?: return true
+                touches.put(event.getPointerId(index), session.beginTouch(control, x, y, warning, scale, camera))
                 if (control == Control.STANCE) session.pressStance(event.getPointerId(index), event.eventTime, focused)
                 if (control == Control.USE) session.use(true)
                 if (control == Control.COVER) session.cover(true)
@@ -796,10 +800,7 @@ internal class NightHud(
                         session.retry()
                         wake()
                     }
-                    Control.MOVE, Control.LOOK, Control.WARNING -> {
-                        if (touch.warning != null) session.faceWarning(touch.warning, camera)
-                        else session.selectFigure(camera, scale, x, y)
-                    }
+                    Control.MOVE, Control.LOOK, Control.WARNING -> session.tapField(touch, camera, x, y)
                     Control.STANCE, Control.USE, Control.COVER -> Unit
                 }
             }

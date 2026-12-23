@@ -41,10 +41,12 @@ internal class EdgeWarnings {
 
     fun clear() { size = 0 }
 
-    fun idAt(x: Float, y: Float): Long? {
+    fun idAt(x: Float, y: Float): Long? = foeAt(x, y)?.id
+
+    fun foeAt(x: Float, y: Float): Foe? {
         for (i in 0 until size) {
             val mark = marks[i]
-            if (abs(mark.x - x) <= mark.halfWidth && abs(mark.y - y) <= mark.halfHeight) return mark.foe.id
+            if (abs(mark.x - x) <= mark.halfWidth && abs(mark.y - y) <= mark.halfHeight) return mark.foe
         }
         return null
     }
