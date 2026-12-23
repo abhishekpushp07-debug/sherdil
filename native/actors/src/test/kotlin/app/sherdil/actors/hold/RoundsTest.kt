@@ -7,7 +7,9 @@ import app.sherdil.actors.hold.tools.stand
 import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Action
+import app.sherdil.rules.DropPack
 import app.sherdil.rules.Event
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
@@ -21,6 +23,7 @@ import app.sherdil.rules.Weapon.SHOTGUN
 import app.sherdil.rules.Weapon.SNIPER
 import app.sherdil.rules.Weapon.UBGL
 import app.sherdil.rules.Zone
+import app.sherdil.rules.guard
 import app.sherdil.rules.reloadTicks
 import app.sherdil.rules.scenarios.range
 import kotlin.math.hypot
@@ -207,6 +210,29 @@ class RoundsTest {
             }
         }
         fail("He never fired")
+    }
+
+    /** Blind fire waits for no steady gun. He puts his spare rounds down in the middle of a reload, and fires a tick later. */
+    @Test
+    fun `Belt · an open cover is also shut when he fires blind at once`() {
+        for (cut in 60..88 step 4) {
+            val world = range().copy(soldier = Vec2(28.0, 108.2), foes = range().foes.take(1)).world(seed = 7, Options(autoReload = false))
+            world.arm(LMG, 40)
+            world.foes[0].hp = 1e9
+            world.soldier.hp = 1e9
+            val spare = world.soldier.ammo[LMG.calibre!!]
+            val behind = Input(aad = true, blind = true, holdFire = true)
+            world.stepUntil(behind) { soldier.guard == Guard.DUCKED }
+            var shot: Int? = null
+            val film = Film(world, cut + 10, pouch = pouchFrom(LMG)) {
+                // These are the events of the tick before.
+                if (shot == null && it > cut && world.events.any { event -> event is Event.Shot && event.who == world.soldier.id }) shot = it - 1
+                behind.copy(reload = it == 1, holdFire = it < cut, dropPack = if (it == cut) DropPack("ammo_7.62_ball", spare) else null)
+            }
+            assertEquals(cut + 1, shot, "Rounds put down on $cut")
+            assertTrue(film[cut].lid > 0.9, "Rounds put down on $cut: the cover was only ${film[cut].lid} open")
+            for (tick in cut + 1..cut + 10) assertEquals(0.0, film[tick].lid, "Rounds put down on $cut, tick $tick")
+        }
     }
 
     @Test
