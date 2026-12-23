@@ -306,10 +306,13 @@ internal class NightHud(
         val hp = man.hp.coerceIn(0.0, 100.0).toFloat()
         val x = w - 235f
         val hpInk = if (hp < 30f) danger else green
-        drawLine(x, 39f, x + 20f, 39f, ink(hpInk, 6f))
-        drawLine(x + 10f, 29f, x + 10f, 49f, ink(hpInk, 6f))
-        label("${hp.roundToInt()}", x + 34f, 50f, 30f, cream, Paint.Align.LEFT)
-        label(man.fieldPosture, w - 25f, 48f, 22f, cream, Paint.Align.RIGHT)
+        val cross = x + StatusHeader.crossCentre
+        val arm = StatusHeader.crossRadius
+        drawLine(cross - arm, 39f, cross + arm, 39f, ink(hpInk, 6f))
+        drawLine(cross, 39f - arm, cross, 39f + arm, ink(hpInk, 6f))
+        label("${hp.roundToInt()}", x + StatusHeader.numberX, 50f, 30f, cream, Paint.Align.LEFT)
+        stance(man.stanceIcon, x)
+        label(man.fieldPosture, x + StatusHeader.captionRight, 48f, StatusHeader.captionSize, cream, Paint.Align.RIGHT)
         drawRoundRect(x, 62f, x + 210f, 76f, 5f, 5f, ink(panel))
         drawRoundRect(x, 62f, x + 2.1f * hp, 76f, 5f, 5f, ink(hpInk))
         drawLine(x + 157.5f, 62f, x + 157.5f, 76f, ink(panel, 3f))
@@ -338,6 +341,59 @@ internal class NightHud(
         restore()
         fieldLabel("${distance(man.pos, target).roundToInt()} m", markerX,
             FieldLabel.distanceBaseline(markerX, markerY, w), FieldLabel.distanceSize)
+    }
+
+    /** The status silhouette shows the resolved pose, independent of the action available below. */
+    private fun Canvas.stance(icon: StanceIcon, barX: Float) {
+        save()
+        translate(barX + StatusHeader.iconLeft, StatusHeader.iconTop)
+        val limb = ink(cream, 4f)
+        when (icon) {
+            StanceIcon.STANDING -> {
+                drawLine(20f, 13f, 17f, 25f, limb)
+                drawLine(20f, 14f, 11f, 22f, limb)
+                drawLine(20f, 14f, 26f, 21f, limb)
+                drawLine(26f, 21f, 34f, 18f, limb)
+                drawLine(17f, 25f, 10f, 38f, limb)
+                drawLine(17f, 25f, 29f, 38f, limb)
+                drawCircle(22f, 6f, 5f, ink(cream))
+            }
+            StanceIcon.CROUCHED -> {
+                drawLine(22f, 18f, 12f, 28f, limb)
+                drawLine(20f, 21f, 34f, 21f, limb)
+                drawLine(12f, 28f, 29f, 28f, limb)
+                drawLine(29f, 28f, 32f, 37f, limb)
+                drawLine(12f, 28f, 16f, 36f, limb)
+                drawLine(5f, 36f, 16f, 36f, limb)
+                drawCircle(25f, 11f, 5f, ink(cream))
+            }
+            StanceIcon.PRONE -> {
+                drawLine(3f, 32f, 15f, 29f, limb)
+                drawLine(15f, 29f, 26f, 26f, limb)
+                drawLine(26f, 26f, 31f, 32f, limb)
+                drawLine(31f, 32f, 38f, 32f, limb)
+                drawCircle(31f, 20f, 5f, ink(cream))
+            }
+            StanceIcon.ROLLING -> {
+                drawArc(3f, 3f, 38f, 38f, -34f, 270f, false, limb)
+                drawLine(4f, 6f, 12f, 6f, limb)
+                drawLine(12f, 6f, 12f, 14f, limb)
+                drawArc(13f, 15f, 28f, 29f, 10f, 245f, false, limb)
+                drawCircle(26f, 16f, 4f, ink(cream))
+            }
+            StanceIcon.DUCKED, StanceIcon.PEEKING -> {
+                if (icon == StanceIcon.PEEKING) {
+                    drawLine(23f, 13f, 16f, 26f, limb)
+                    drawLine(21f, 17f, 36f, 17f, limb)
+                    drawCircle(26f, 6f, 5f, ink(cream))
+                } else {
+                    drawCircle(18f, 19f, 5f, ink(cream))
+                }
+                drawRoundRect(2f, 25f, 39f, 39f, 3f, 3f, ink(cream))
+                drawLine(8f, 32f, 32f, 32f, ink(dark, 2f))
+            }
+        }
+        restore()
     }
 
     private fun Canvas.armour(badge: ArmourPanel) {
