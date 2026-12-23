@@ -52,13 +52,20 @@ def inspect(path, grid):
     weights = np.maximum(y[visible] - (low[visible, None] + high[visible, None]) * .5, 0)
     centres = (weights * x[visible]).sum(axis=1) / weights.sum(axis=1)
     bend = np.ptp(centres) if len(centres) else 0.
+    # At z=44,46,48 just three pixel rows resolve both banks before the
+    # armoury overlaps the western one. Compare the dimmer bank to the gap.
+    def strip(left):
+        return np.median(y[-3:, (left <= x[0]) & (x[0] <= left + 2)], axis=1)
+
+    channel = np.minimum(strip(36), strip(46)) - strip(40)
     print(f"{path.name} | {np.unique(v).size} pixel rows | median p90-p10 {np.median(span):.2f}/255 | "
-          f"{visible.sum()}/{len(span)} sections >=20 | bright centre range {bend:.2f} m")
+          f"{visible.sum()}/{len(span)} sections >=20 | bright centre range {bend:.2f} m | "
+          f"bar minus gap {channel.round(1).tolist()}/255")
     # Foreshortening puts several cross-sections on the same image row.
     # Require evidence on a majority of actual rows as well as world samples.
     rows = v[:, v.shape[1] // 2]
     return (visible.sum() >= 9 and np.unique(rows[visible]).size > np.unique(rows).size / 2
-            and bend >= 4.)
+            and bend >= 4. and np.unique(rows[-3:][channel >= 20]).size >= 2)
 
 
 if __name__ == "__main__":
@@ -71,4 +78,4 @@ if __name__ == "__main__":
     if args.baseline:
         inspect(args.baseline, grid)
     if not inspect(args.frame, grid):
-        raise SystemExit("Western drift lacks visible contrast or meander")
+        raise SystemExit("Check western drift contrast, meander and split bars")
