@@ -1,5 +1,7 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.coverSpots
+import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Acted
 import app.sherdil.ai.minds.Minds
@@ -96,7 +98,7 @@ class SiegeTest {
     fun `Flank · when the nearest is busy the next man throws`() {
         val world = fight(Vec2(45.0, 28.0), Vec2(55.0, 31.0))
         world.up(60)
-        world.duck(179)
+        world.duck(178)
         assertTrue(startTell(world, world.foes[1], Act.CALL, 3.0))
         assertEquals(listOf(2 to world.foes[0].id), world.duck(30))
     }
@@ -135,7 +137,7 @@ class SiegeTest {
         val hit = Rules.BASE.with(Stage.FIRE) { applyHit(it, Hit(Pressure.of(it).windUp!!.by, 1.0, Cause.BULLET, place, by = 0)) }.withPressure()
         hit.step(world, Input(aad = true, holdFire = true))
         assertEquals(1, Pressure.of(world).grenades.size)
-        assertEquals(listOf(235), world.duck(300).map { it.first })
+        assertEquals(listOf(234), world.duck(300).map { it.first })
     }
 
     @Test
@@ -150,30 +152,39 @@ class SiegeTest {
     }
 
     @Test
-    fun `Flank · he does not know that the soldier came back`() {
-        val world = fight(Vec2(50.0, 30.0))
-        world.pen(world.foes[0].pos)
-        world.up(60)
-        world.duck(1)
-        world.sleep(true)
-        world.up(100, east = 1.0)
-        world.up(100, east = -1.0)
-        assertTrue(distance(world.soldier.pos, place) < 1.0, "He is back at the old place")
-        assertEquals(emptyList(), world.duck(300), "Nobody saw him go or come")
-        world.sleep(false)
-        world.up(20)
-        assertNotNull(Pressure.of(world).lastThrow, "One look is enough, for he has been there long enough")
+    fun `Flank · he throws where he lost the soldier, whether he is still there or not`() {
+        fun throws(leaves: Boolean): Pair<List<Pair<Int, Long>>, Vec2?> {
+            val world = fight(Vec2(50.0, 30.0))
+            world.up(60)
+            world.duck(20)
+            if (leaves) world.soldier.pos = Vec2(80.0, 50.0)
+            return world.duck(170) to Pressure.of(world).windUp?.target
+        }
+        assertEquals(listOf(160 to 2L) to place, throws(leaves = false))
+        assertEquals(throws(leaves = false), throws(leaves = true), "Nobody saw him go")
     }
 
     @Test
-    fun `Flank · he saw the soldier at most a second before he ducked`() {
+    fun `Flank · six seconds run from the last tick in which he saw the soldier`() {
         fun throwsAfter(unseen: Int) = fight(Vec2(50.0, 30.0)).run {
             up(60)
             sleep(true)
             up(unseen)
-            duck(200).size
+            duck(200).single().first
         }
-        assertEquals(listOf(1, 0), listOf(29, 30).map(::throwsAfter))
+        assertEquals(listOf(180, 150, 80), listOf(0, 30, 100).map(::throwsAfter))
+
+        // The soldier looks over the wall for a moment, and the man sees it.
+        val peeks = fight(Vec2(50.0, 30.0))
+        peeks.up(60)
+        peeks.duck(100)
+        peeks.up(12)
+        // It takes him a few ticks to get down again.
+        peeks.duck(10)
+        val seen = checkNotNull(Senses.of(peeks)[peeks.foes[0]].lastSeenTick)
+        assertTrue(seen > 160)
+        val start = peeks.tick
+        assertEquals(seen + 181, start + peeks.duck(200).single().first)
     }
 
     private fun hitting(who: Long) = Rules.BASE.with(Stage.FIRE) { applyHit(it, Hit(who, 1.0, Cause.BULLET, place, by = 0)) }.withPressure()
@@ -309,25 +320,23 @@ class SiegeTest {
 
     @Test
     fun `Flank · he stops on his way to cover to throw, and walks on afterwards`() {
-        for (unseen in listOf(100, 120, 140)) {
-            // His cover is far off on the other side, and he does not look until later.
-            val world = field().also {
-                it.piece(CoverKind.SANDBAG_WALL, 10.0, 50.6, 90.0, 51.2)
-                it.piece(CoverKind.STONE_WALL_HIGH, 56.0, 28.0, 57.0, 29.0)
-                it.soldier.hp = 1e9
-                it.man(70.0, 30.0, FoeKind.GOLABAAZ).heading = PI
-            }
-            val man = world.foes[0]
-            world.sleep(true)
-            world.duck(unseen)
-            world.sleep(false)
-            while (world.stay(1).none { it is Tell && it.act == Act.THROW }) assertTrue(world.tick < 400)
-            val at = man.pos
-            while (world.stay(1).none { it is Danger }) assertEquals(at, man.pos, "After $unseen ticks")
-            assertEquals(at, man.pos)
-            world.stay(60)
-            assertNotEquals(at, man.pos, "After $unseen ticks")
-        }
+        val world = fight(Vec2(50.0, 30.0))
+        val man = world.foes[0]
+        // It is his last one, so afterwards he has nothing to wait for.
+        Pressure.of(world).used[man.id] = 2
+        world.piece(CoverKind.ROCK, 49.0, 31.0, 51.0, 32.0)
+        world.piece(CoverKind.ROCK, 60.0, 30.0, 62.0, 31.0)
+        world.up(60)
+        world.duck(170)
+        fighterOf(world, man).spot = coverSpots(world, man, place).first { it.at.x > 59.0 }
+        var before = man.pos
+        while (world.stay(1).none { it is Tell && it.act == Act.THROW }) before = man.pos
+        val at = man.pos
+        assertNotEquals(before, at, "He was on his way")
+        while (world.stay(1).none { it is Danger }) assertEquals(at, man.pos)
+        assertEquals(at, man.pos)
+        world.stay(60)
+        assertNotEquals(at, man.pos)
     }
 
     @Test

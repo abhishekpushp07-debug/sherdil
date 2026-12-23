@@ -17,8 +17,13 @@ import kotlin.math.min
 /** A freed person has reached shelter. */
 data class Sheltered(val who: Long) : Event
 
-/** Where a freed person goes, the corners still before him, and from when on he may look for a way again. */
-internal data class Errand(val shelter: Vec2, val corners: List<Vec2> = emptyList(), val nextTry: Long = 0)
+/** The longest anyone waits before he looks for a way again. */
+private const val LONGEST_WAIT = 8L * TICKS_PER_SECOND
+
+/** Where a freed person goes, the corners still before him, from when on he may look for a way again, and how long he waits after that look. */
+internal data class Errand(
+    val shelter: Vec2, val corners: List<Vec2> = emptyList(), val nextTry: Long = 0, val wait: Long = TICKS_PER_SECOND.toLong(),
+)
 
 /** Sends someone who was held to a safe place. He stays a civilian all the way. */
 fun free(world: World, civilian: Long, shelter: Vec2) {
@@ -28,18 +33,22 @@ fun free(world: World, civilian: Long, shelter: Vec2) {
 /** Metres per second. */
 private const val RUN = 5.0
 
-/** Less than this in one tick is no progress. */
-private const val HALTED = 0.001
+/** This near he stands on a corner. */
+private const val AT_CORNER = 0.001
 
+/** A search is dear, so in one tick only the first who needs one looks for a way. The others look in the next ticks. */
 internal fun Morale.walkFreed(world: World) {
+    var searched = false
     for ((id, errand) in freed.toList()) {
         val person = world.civilians.find { it.id == id }
         if (person == null) {
             freed -= id
             continue
         }
-        val next = step(world, person, errand)
-        if (distance(person.pos, errand.shelter) > ARRIVED) freed[id] = next
+        val looks = !searched && errand.corners.isEmpty() && world.tick >= errand.nextTry
+        if (looks) searched = true
+        val next = step(world, person, if (looks) search(world, person, errand) else errand)
+        if (!isThere(world, person.pos, errand.shelter)) freed[id] = next
         else {
             freed -= id
             world.events += Sheltered(id)
@@ -47,20 +56,25 @@ internal fun Morale.walkFreed(world: World) {
     }
 }
 
-/** One tick of his way. A search is dear, so he keeps the way he found until something stops him, and looks again at most once a second. */
+/** He keeps the way he finds until something stops him. Each time there is none he waits twice as long. */
+private fun search(world: World, person: Civilian, errand: Errand): Errand {
+    val way = findPath(gridOf(world), person.pos, footing(world, errand.shelter))?.points?.drop(1).orEmpty()
+    return errand.copy(
+        corners = way, nextTry = world.tick + errand.wait,
+        wait = if (way.isEmpty()) min(2 * errand.wait, LONGEST_WAIT) else TICKS_PER_SECOND.toLong(),
+    )
+}
+
+/** One tick of his way. Whoever gets less than half as far as he should is held up, and looks for another way. */
 private fun step(world: World, person: Civilian, errand: Errand): Errand {
-    if (errand.corners.isEmpty()) {
-        if (world.tick < errand.nextTry) return errand
-        val way = findPath(gridOf(world), person.pos, errand.shelter)?.points?.drop(1).orEmpty()
-        return errand.copy(corners = way, nextTry = world.tick + TICKS_PER_SECOND).let { if (way.isEmpty()) it else step(world, person, it) }
-    }
+    val corner = errand.corners.firstOrNull() ?: return errand
     val from = person.pos
-    val corner = errand.corners.first()
     val left = distance(from, corner)
-    if (left > HALTED) person.pos = slide(world, from, (corner - from) * min(RUN * DT / left, 1.0)).end
+    val stride = min(RUN * DT, left)
+    if (left > AT_CORNER) person.pos = slide(world, from, (corner - from) * (stride / left)).end
     return when {
-        distance(person.pos, corner) <= HALTED -> errand.copy(corners = errand.corners.drop(1))
-        distance(person.pos, from) < HALTED -> errand.copy(corners = emptyList())
+        distance(person.pos, corner) <= AT_CORNER -> errand.copy(corners = errand.corners.drop(1))
+        distance(person.pos, from) < stride / 2 -> errand.copy(corners = emptyList())
         else -> errand
     }
 }

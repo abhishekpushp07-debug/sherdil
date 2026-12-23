@@ -189,7 +189,6 @@ class SlotsTest {
         repeat(200) { drawn.play() }
         assertEquals(Slot.SIDE, drawn.soldier.hand, "It never goes back by itself")
 
-        ranDry { it.foes[0].pos = Vec2(30.0, 1.0) }.assertDraws("A foe in sight counts even beyond the pistol's 30 metres")
         lastRoundKills { it.addFoe(FoeKind.BANDOOKCHI, Vec2(33.0, 25.0)) }.assertDraws("The last round killed one foe and another is in sight")
         ranDry(Input(swap = Slot.LONG0)).assertDraws("He asks for the gun he already holds")
         ranDry(Input(swap = Slot.LONG1)).assertDraws("A held button that swaps nothing is no choice")
@@ -197,8 +196,60 @@ class SlotsTest {
 
         ranDry(options = Options(autoSidearm = false)).assertStays("The setting is off")
         lastRoundKills().assertStays("The last round killed the only foe")
+        lastRoundKills { world ->
+            world.foe(world.addFoe(FoeKind.BANDOOKCHI, Vec2(33.0, 25.0)))!!.surrendered = true
+        }.assertStays("The only man left has given up")
         ranDry { it.soldier[Slot.SIDE]!!.rounds = 0 }.assertStays("The pistol is empty")
         ranDry { it.soldier[Slot.SIDE] = null }.assertStays("There is no pistol")
+    }
+
+    /** The foe stands this far ahead. The pistol is good enough up to 23.87 metres, by its own numbers. */
+    private fun World.ahead(metres: Double) {
+        foes[0].pos = Vec2(30.0, 40.0 - metres)
+    }
+
+    @Test
+    fun `Slots · he draws the pistol only at a man it can reach`() {
+        fun World.assertDrawsAndFires(why: String, at: Long = 1) {
+            assertDraws(why)
+            val shots = (1..60).flatMap { play() }.filterIsInstance<Event.Shot>()
+            assertTrue(shots.isNotEmpty() && shots.all { it.weapon == Weapon.PISTOL && it.target == at }, "$why, and he fires: $shots")
+        }
+        ranDry { it.ahead(23.8) }.assertDrawsAndFires("Just near enough")
+        ranDry(Input(mx = 0.4)) { it.ahead(22.0) }.assertDrawsAndFires("Near enough once he stands still")
+        ranDry {
+            it.ahead(20.0)
+            it.foes[0].posture = Posture.PEEK
+        }.assertDrawsAndFires("A man who peeks is worth a shot")
+
+        for (metres in listOf(23.9, 33.0, 39.0)) {
+            val far = ranDry { it.ahead(metres) }
+            assertNull(far.soldier.action)
+            assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), far.play(), "At $metres metres he loads the rifle instead")
+            far.assertReloads()
+        }
+
+        // He has the far man in his sights when another steps out twenty metres away.
+        // At 39 metres no pistol round can hit, so he passes the far man over, unless the player chose him.
+        for (metres in listOf(33.0, 39.0)) for (why in listOf("seen first", "aiming at him", "tapped")) {
+            val two = duel(Options(autoSidearm = true)).also { it.ahead(metres) }
+            two.foes[0].aiming = why == "aiming at him"
+            repeat(30) { two.play(Input(holdFire = true, tap = if (why == "tapped" && it == 0) 1 else null)) }
+            val near = two.addFoe(FoeKind.BANDOOKCHI, Vec2(33.0, 20.2)).also { two.foe(it)!!.hp = 1e6 }
+            two.soldier.gun!!.rounds = 1
+            assertTrue(two.play().any { it is Event.Shot && it.target == 1L }, "The last rifle round goes to the far man")
+            val name = "A near man beside one $metres metres away, $why"
+            if (why == "seen first" || why == "aiming at him" && metres == 39.0) two.assertDrawsAndFires(name, at = near)
+            else {
+                assertNull(two.soldier.action, name)
+                two.assertReloads()
+            }
+        }
+    }
+
+    private fun World.assertReloads() {
+        repeat(reloadTicks(Weapon.INSAS) + 1) { play(Input(holdFire = true)) }
+        assertEquals(Slot.LONG0 to 20, soldier.hand to soldier.gun!!.rounds)
     }
 
     @Test

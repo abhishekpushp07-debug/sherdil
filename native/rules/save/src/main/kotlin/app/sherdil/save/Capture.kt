@@ -2,6 +2,7 @@ package app.sherdil.save
 
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.World
+import java.util.concurrent.atomic.AtomicLong
 
 sealed interface Captured {
     /** This world could not be played on, so it must not replace a save. The reason is for developers. */
@@ -9,7 +10,14 @@ sealed interface Captured {
 }
 
 /** A world frozen after a completed tick. The live world plays on without touching it, so any thread may write it. */
-class Capture internal constructor(internal val world: World, internal val map: Long, val attempt: Long, val step: Int) : Captured
+class Capture internal constructor(internal val world: World, internal val map: Long, val attempt: Long, val step: Int) : Captured {
+    /** Later captures have a higher number. It counts within this start of the game only, so it is never saved. */
+    val order = MADE.incrementAndGet()
+
+    private companion object {
+        val MADE = AtomicLong()
+    }
+}
 
 enum class Mode { CAMPAIGN, PRACTICE, ROYALE }
 
