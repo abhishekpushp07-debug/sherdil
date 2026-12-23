@@ -42,6 +42,7 @@ class FeelTest {
         val off = abs(turn(headingOf(felt.at - foe.pos), headingOf(world.soldier.pos - foe.pos)))
         assertTrue(off <= PI / 24 + 1e-9, "$what: $off off")
         assertTrue(felt.blur > 0.0 && distance(felt.at, world.soldier.pos) > 1.0, "$what: he knows the very place, $felt")
+        assertEquals(0.0, felt.radius, "$what: N022 and N023 know a felt round by this")
         assertNull(world.sense.lastSeen)
     }
 
