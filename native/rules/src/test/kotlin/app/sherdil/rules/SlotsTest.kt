@@ -294,6 +294,10 @@ class SlotsTest {
         // With rounds in reserve it is the player who loads, as before.
         val loads = leftDry(Options(autoSidearm = true, autoReload = false)) { it.soldier.ammo.add(Calibre.MM556, 1) }
         loads.comesNear(ticks = 30).assertRifle("He can still load")
+        val loading = leftDry(Options(autoSidearm = true, autoReload = false)) { it.soldier.ammo.add(Calibre.MM556, 1) }
+        loading.play(Input(reload = true))
+        loading.comesNear(ticks = 5)
+        assertTrue(loading.soldier.action is Action.Reload, "A man in reach does not make him give up a reload")
         // The very last of them fall away.
         loads.soldier.ammo.take(Calibre.MM556, 1000)
         repeat(20) { loads.play() }
