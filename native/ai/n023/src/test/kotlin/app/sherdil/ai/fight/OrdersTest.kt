@@ -101,6 +101,25 @@ class OrdersTest {
     }
 
     @Test
+    fun `Orders · a man whose place is cleared chooses again once`() {
+        val world = line()
+        val foe = world.foes[0]
+        // Planks right beside his sandbags.
+        val planks = world.addCover(CoverKind.CRATE, Shape.Box(foe.pos.x + 2.5, foe.pos.y - 1.0, 1.0, 1.0))
+        val own = assertNotNull(world.fighter(foe).spot)
+        val order = coverSpots(world, foe, soldier).first { it.cover == planks }
+        world.fighter(foe).spot = order
+        world.play(240)
+        assertTrue(distance(foe.pos, order.at) < 0.002)
+        assertEquals(own.cover, assertNotNull(bestSpot(world, foe, soldier)).cover)
+        world.fighter(foe).spot = null
+        world.play(90)
+        val chosen = assertNotNull(world.fighter(foe).spot)
+        assertEquals(own.cover, chosen.cover)
+        world.play(200) { assertEquals(chosen, world.fighter(foe).spot) }
+    }
+
+    @Test
     fun `Orders · a man told before the fight goes there once it begins, and the dead give everything back`() {
         val world = line()
         val foe = world.foe(world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 45.0)))!!

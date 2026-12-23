@@ -162,13 +162,17 @@ fun heightFactor(world: World, from: Body, to: Body) = if (highGround(world, fro
 fun World.lit(at: Vec2) =
     lamps.any { distance(it, at) <= LAMP_METRES + HAIR } || lights.any { tick < it.until && distance(it.at, at) <= it.radius + HAIR }
 
-/** Metres at which this viewer can see something at a place. A lamp or a light on it makes night as good as day. */
-fun visionRange(world: World, viewer: Body, at: Vec2): Double {
-    val dark = world.weather == Weather.DUSK || world.weather == Weather.NIGHT
-    val lit = dark && world.lit(at)
-    val sight = if (viewer is Foe) viewer.kind.sight else SOLDIER_SIGHT
-    return sight * (if (lit) Weather.CLEAR else world.weather).sight
+/** How far anyone sees something at this place, as a share of a clear day. A lamp or a light on it makes night as good as day. */
+internal fun World.clearness(at: Vec2): Double {
+    val dark = weather == Weather.DUSK || weather == Weather.NIGHT
+    return (if (dark && lit(at)) Weather.CLEAR else weather).sight
 }
+
+/** Metres at which this viewer can see something at a place. */
+fun visionRange(world: World, viewer: Body, at: Vec2) = (if (viewer is Foe) viewer.kind.sight else SOLDIER_SIGHT) * world.clearness(at)
+
+/** Metres at which the soldier picks and shoots a man at this place with this gun. He may see him farther off. */
+fun sightLimit(world: World, weapon: Weapon, at: Vec2) = weapon.sight.limit * world.clearness(at)
 
 /** The one answer to who sees whom, for the soldier and for every foe. */
 fun canSee(world: World, viewer: Body, target: Body): Boolean {

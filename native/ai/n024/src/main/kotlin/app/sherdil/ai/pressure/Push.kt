@@ -7,6 +7,7 @@ import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.fight.followPath
 import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.minds.Walk
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Foe
 import app.sherdil.rules.SquadRole
@@ -51,13 +52,13 @@ internal fun pushSpots(known: Vec2, first: List<Spot>, otherKnown: Vec2, second:
  */
 internal fun push(world: World) {
     val pressure = Pressure.of(world)
-    val men = world.foes.filter { it.kind.squad == SquadRole.LINE && !fighterOf(world, it).holds }
+    val men = world.foes.filter { it.kind.squad == SquadRole.LINE && !mindOf(world, it).telling && !fighterOf(world, it).holds }
         .mapNotNull { foe -> hideout(world, foe)?.let { foe to it } }
         .filter { (foe, _) -> isTired(world, foe) && Senses.of(world)[foe].lastSeenTick!! > (pressure.lastPush ?: -1) }
         .sortedWith(compareBy({ (foe, place) -> distance(foe.pos, place) }, { (foe, _) -> foe.id }))
-    if (men.size < 2) return
+    // Nobody goes alone.
+    val (other, otherKnown) = men.getOrNull(1) ?: return
     val (one, known) = men[0]
-    val (other, otherKnown) = men[1]
     val spots = pushSpots(known, places(world, one, known), otherKnown, places(world, other, otherKnown))
     if (spots == null) {
         pressure.lastTry = world.tick
@@ -96,6 +97,8 @@ internal fun closeIn(world: World) {
             continue
         }
         keep(world, foe)
+        // The search or the fight has moved him already in the tick in which he is sent.
+        if (Pressure.of(world).lastPush == world.tick) continue
         val walk = followPath(world, foe, spot.at, foe.kind.speed)
         if (walk == Walk.WALKING) continue
         pushes -= who

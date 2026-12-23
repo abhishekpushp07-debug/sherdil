@@ -3,6 +3,7 @@ package app.sherdil.firstnight.tools
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.NIGHT_RULES
 import app.sherdil.firstnight.chowki7
+import app.sherdil.rules.Status
 import app.sherdil.rules.fingerprint
 import java.io.File
 import kotlin.system.exitProcess
@@ -14,7 +15,11 @@ const val GOLDEN_TICKS = 1800L
 fun goldenNight(legs: List<Leg> = WALK): String {
     val attempt = Attempt(chowki7(), NIGHT_RULES, GOLDEN_SEED)
     val walker = Walker(legs)
-    while (attempt.world.tick < GOLDEN_TICKS) attempt.step(walker.next(attempt.world))
+    while (attempt.world.tick < GOLDEN_TICKS) {
+        attempt.step(walker.next(attempt.world))
+        // A night that is over stands still, and this loop would never end.
+        check(attempt.world.status == Status.PLAYING) { "The golden walk loses this night at tick ${attempt.world.tick}" }
+    }
     return attempt.world.fingerprint()
 }
 

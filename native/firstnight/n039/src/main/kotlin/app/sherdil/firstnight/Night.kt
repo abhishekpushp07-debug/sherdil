@@ -1,7 +1,9 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.firstnight.loss.Post
 import app.sherdil.firstnight.loss.withLossRecord
+import app.sherdil.rules.Action
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
@@ -87,6 +89,9 @@ class Night(val mission: Mission) : Part {
         internal set
     var radioAt: Vec2? = null
         internal set
+
+    /** Where the radio would lie if the scout were gone now. A man who runs away drops it where he begins to run. */
+    internal var scoutAt: Vec2? = null
     var clueSeen = false
         internal set
     var radioHeld = false
@@ -129,6 +134,7 @@ class Night(val mission: Mission) : Part {
         it.givenOrders.putAll(orders)
         it.postHeld = postHeld
         it.radioAt = radioAt
+        it.scoutAt = scoutAt
         it.clueSeen = clueSeen
         it.radioHeld = radioHeld
         it.lit = lit
@@ -151,6 +157,7 @@ class Night(val mission: Mission) : Part {
         }
         add(postHeld)
         addOptional(radioAt) { add(it) }
+        addOptional(scoutAt) { add(it) }
         add(clueSeen)
         add(radioHeld)
         add(lit)
@@ -256,21 +263,25 @@ private fun Night.finishHold(world: World) {
     }
 }
 
-/** A push on the stick counts even when a wall stops him. Lying down does not disturb the work. */
+/** A push on the stick or a roll counts even when a wall stops him. Lying down does not disturb the work. */
 private fun Night.disturbed(world: World): Boolean {
     val soldier = world.soldier
-    return Vec2(world.controls.mx, world.controls.my).length >= Stick.WALK || soldier.velocity.length > 0.0 ||
+    return Vec2(world.controls.mx, world.controls.my).length >= Stick.WALK || soldier.velocity.length > 0.0 || soldier.action is Action.Roll ||
         soldier.hp < health || world.events.any { it is Event.Hit && it.target == soldier.id }
 }
 
 /**
- * The radio lies where the scout fell, or where he stands when the post is safe.
+ * The radio lies where the scout fell or was tied, or where he began to run if he got away. If none of this has happened
+ * when the post is safe, it lies where he stands then.
  * He takes it by pressing the button beside it and letting go there. Before the post is safe the button only shows him the clue.
  */
 private fun Night.takeRadio(world: World) {
     val scout = world.foe(collect.scout)
-    if (radioAt == null && scout != null && scout.hp <= 0.0) radioAt = scout.pos
-    if (radioAt == null && step === collect) radioAt = scout?.pos ?: mission.roster.first { it.id == collect.scout }.pos
+    if (scout != null && (scout.hp <= 0.0 || !mindOf(world, scout).out)) scoutAt = scout.pos
+    // A man who was tied or has got away is not among the foes any more.
+    val gone = scout == null || scout.hp <= 0.0
+    if (radioAt == null && gone) radioAt = scoutAt
+    if (radioAt == null && step === collect) radioAt = scoutAt ?: mission.roster.first { it.id == collect.scout }.pos
     val at = radioAt ?: return
     val near = inReach(collect.radio) && distance(world.soldier.pos, at) <= REACH
     if (step === defend && near && !clueSeen && world.presses(collect.radio)) {

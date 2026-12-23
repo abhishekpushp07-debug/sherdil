@@ -36,8 +36,13 @@ private fun clear(world: World, point: Vec2): Boolean {
 fun fairEntry(world: World, squad: DueSquad): List<Vec2>? =
     squad.entries.sortedBy { distance(it, squad.caller) }.firstNotNullOfOrNull { fairSpots(world, it, squad.men) }
 
-/** The entry itself and then the places round it, nearest first. Someone may still stand in the entry. */
-private fun fairSpots(world: World, entry: Vec2, men: Int): List<Vec2>? {
+/**
+ * The entry itself and then the places round it, nearest first. Someone may still stand in the entry. An entry on the
+ * border counts as the nearest place where a man is wholly on the map.
+ */
+private fun fairSpots(world: World, chosen: Vec2, men: Int): List<Vec2>? {
+    if (chosen !in world.size) return null
+    val entry = insideBorder(world, chosen)
     if (!fairPoint(world, entry)) return null
     val spots = mutableListOf<Vec2>()
     for (place in 0 until DueSquad.MOST_MEN) {

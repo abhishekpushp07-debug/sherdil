@@ -1,0 +1,26 @@
+package app.sherdil.ai.squads
+
+import app.sherdil.ai.fight.*
+import app.sherdil.ai.minds.*
+import app.sherdil.rules.*
+import kotlin.test.Test
+
+class ReviewEdgeTest {
+    @Test fun `a squad comes in on the very edge`() {
+        for (x in listOf(0.0, 0.2, 0.35, 1.0)) {
+            val plan = SquadPlan(emptyList(), listOf(EntryPoint(1, Vec2(x, 100.0), EntryKind.EDGE)))
+            val world = Scenario("edge", Size(200.0, 200.0), Vec2(100.0, 100.0), cover = listOf(ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(50.0, 40.0, 1.0, 120.0))), setups = listOf(plan)).world(1)
+            expectSquad(world, List(6) { FoeKind.BANDOOKCHI }, Vec2(5.0, 100.0), listOf(Vec2(x, 100.0)))
+            val due = Squads.of(world).due.single()
+            val spots = fairEntry(world, due)
+            println("RV x=$x spots=$spots")
+            arrive(world, due, spots ?: continue)
+            val grid = gridOf(world)
+            println("RV off the map for n023: ${world.foes.count { !grid.clear(it.pos, it.pos) }} of ${world.foes.size}")
+            var jump = 0.0
+            val rules = Rules.EMPTY.withFighting().with(Stage.AI) { w -> for (f in w.foes) { mindOf(w, f).taken = true; val b = f.pos; followPath(w, f, Vec2(20.0, 90.0 + f.id % 20), 4.0); jump = maxOf(jump, distance(b, f.pos)) } }
+            repeat(500) { rules.step(world, Input()) }
+            println("RV after: ${world.foes.map { it.pos }} longest step $jump")
+        }
+    }
+}

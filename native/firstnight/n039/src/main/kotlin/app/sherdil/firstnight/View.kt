@@ -69,14 +69,21 @@ internal fun World.ticksLeft(since: Long?, length: Int) = max(0, checkNotNull(si
 private fun World.secondsLeft(since: Long?, seconds: Int) = (ticksLeft(since, ticks(seconds)) + ticks(1) - 1) / ticks(1)
 
 private fun Night.target(world: World): Vec2? {
-    val openSpot = plant.spots.filterIndexed { index, _ -> spots[index] == SpotState.EMPTY }.minByOrNull { distance(world.soldier.pos, it.at) }
     return when (step) {
         reach -> reach.at
-        plant, defend -> openSpot?.at
+        plant, defend -> openSpot(world)
         collect -> radioAt
         mark -> if (floor == Floor.ROOF) mark.at else defend.hut.foot
         else -> null
     }
+}
+
+/** Where the next device goes. When he carries none he must fetch one first. None is ever lost, so there is always one to fetch. */
+private fun Night.openSpot(world: World): Vec2? {
+    val open = plant.spots.filterIndexed { index, _ -> spots[index] == SpotState.EMPTY }.map { it.at }
+    if (open.isEmpty()) return null
+    val lying = world.items.filter { it.itemId == DEVICE }.map { it.pos }
+    return (if (world.soldier.devices > 0) open else lying.ifEmpty { open }).minByOrNull { distance(world.soldier.pos, it) }
 }
 
 /** The nearest thing he can use now. What he already holds the button for keeps it until he lets go. */

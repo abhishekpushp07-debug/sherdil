@@ -9,6 +9,7 @@ import app.sherdil.ai.n026.Tied
 import app.sherdil.ai.n026.TookUpArms
 import app.sherdil.ai.pressure.Exploded
 import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Cause
 import app.sherdil.rules.DT
 import app.sherdil.rules.Event
@@ -16,6 +17,7 @@ import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
@@ -188,7 +190,8 @@ class BreakOrdersTest {
             if (turns.isEmpty() || distance(turns.last().second, now) > 0.01) turns += raid.world.tick - 1 - raid.night.pressure!! to now
         }
         assertEquals(listOf(0L, 600L, 4200L), turns.map { it.first })
-        for ((turn, place) in turns.zip(listOf(west.wait, west.hide, west.goal))) assertTrue(distance(turn.second, place) < 1e-6)
+        // Two of the four burn the hut and two guard them, 3 m farther west.
+        for ((turn, place) in turns.zip(listOf(west.wait, west.hide, west.goal + Vec2(-1.5, 0.0)))) assertTrue(distance(turn.second, place) < 1e-6)
     }
 
     @Test
@@ -256,5 +259,144 @@ class BreakOrdersTest {
         raid.play(ticks(5)) {
             assertEquals(Pose.WALK to Stance.STAND, mindOf(raid.world, raid.man(104)).pose to raid.man(104).stance)
         }
+    }
+
+    /** The men here whose order lies at the hut. */
+    private fun Raid.burners() = world.foes.map { it.id }.filter { id -> night.orders[id]?.let(night::isAtHut) == true }.sorted()
+
+    private fun Raid.kill(vararg ids: Long) {
+        act = { for (id in ids) foe(id)!!.hp = 0.0 }
+        step()
+    }
+
+    @Test
+    fun `Break · whenever both burners of every group fall in one tick, the next two come, down to the last man`() {
+        val raid = Raid()
+        raid.play(ticks(190))
+        val left = raid.night.defend.probes.map { probe -> probe.men.map { it.id }.toMutableList() }
+        while (left.any { it.isNotEmpty() }) {
+            assertEquals(left.flatMap { it.take(2) }.sorted(), raid.burners())
+            val living = left.flatten().map(raid::man)
+            for (man in living) assertTrue(raid.toOrder(man.id) < 0.05, "Man ${man.id} is ${raid.toOrder(man.id)} m from his place")
+            for (a in living) for (b in living) if (a.id < b.id) assertTrue(distance(a.pos, b.pos) >= 2 * BODY_RADIUS, "Men ${a.id} and ${b.id}")
+            raid.kill(*raid.burners().toLongArray())
+            left.forEach { men -> repeat(minOf(2, men.size)) { men.removeFirst() } }
+            raid.play(ticks(6))
+        }
+        assertEquals(emptyList(), raid.burners())
+    }
+
+    @Test
+    fun `Break · a burner who gave up and takes up arms again guards the man who came for him, and is the next to move up`() {
+        val raid = Raid(only = (103L..106L).toSet())
+        raid.play(ticks(45))
+        assertEquals(listOf(103L, 104L), raid.burners())
+        raid.world.soldier.pos = raid.man(103).pos + Vec2(0.0, 6.0)
+        while (!Senses.of(raid.world)[raid.man(103)].seesNow && raid.world.tick < ticks(50)) raid.step()
+        raid.act = { repeat(9) { events += Exploded(soldier.id, foe(103)!!.pos, 0.5, tick) } }
+        raid.step()
+        assertTrue(Surrendered(103) in raid.log, "${raid.state(103)}")
+        raid.step()
+        assertEquals(listOf(104L, 105L), raid.burners())
+        raid.world.soldier.pos = farAway
+        while (TookUpArms(103) !in raid.log && raid.world.tick < ticks(150)) raid.step().also { assertEquals(listOf(104L, 105L), raid.burners()) }
+        raid.play(ticks(90))
+        assertEquals(listOf(104L, 105L), raid.burners())
+        assertFalse(raid.night.isAtHut(raid.man(103).pos), "He is at ${raid.man(103).pos}")
+        raid.kill(104)
+        raid.play(ticks(10))
+        assertEquals(listOf(103L, 105L), raid.burners())
+        assertTrue(raid.night.isAtHut(raid.man(103).pos))
+    }
+
+    @Test
+    fun `Break · a guard called up in the middle of a fight fights on, and comes to the hut when it is over`() {
+        val raid = Raid(at = Vec2(84.0, 113.0), only = (103L..106L).toSet())
+        while (raid.world.tick < ticks(60) && raid.world.foe(105)?.let { raid.state(105) is State.Combat } != true) raid.step()
+        assertTrue(raid.state(105) is State.Combat)
+        val pinned = raid.burners()
+        raid.kill(103, 104)
+        raid.play(30)
+        assertEquals(listOf(103L, 104L) to listOf(105L, 106L), pinned to raid.burners())
+        assertTrue(raid.state(105) is State.Combat)
+        raid.world.soldier.pos = farAway
+        raid.play(ticks(150))
+        for (id in raid.burners()) assertTrue(raid.night.isAtHut(raid.man(id).pos), "Man $id is at ${raid.man(id).pos}, ${raid.state(id)}")
+    }
+
+    @Test
+    fun `Break · a group that comes in by another group's entry burns the hut with two men as well`() {
+        val raid = Raid(at = Vec2(150.0, 178.0), only = (107L..111L).toSet())
+        raid.play(ticks(79))
+        assertEquals(emptySet(), raid.world.foes.map { it.id }.toSet())
+        raid.play(ticks(3))
+        assertTrue(raid.world.foes.isNotEmpty() && raid.world.foes.all { it.pos.x < 100 }, "${raid.world.foes.map { it.id to it.pos }}")
+        raid.world.soldier.pos = farAway
+        raid.play(ticks(70))
+        assertEquals((107L..111L).toSet(), raid.world.foes.map { it.id }.toSet())
+        assertEquals(2, raid.burners().size)
+        for (id in 107L..111L) assertTrue(raid.toOrder(id) < 0.05, "Man $id")
+    }
+
+    @Test
+    fun `Break · a night copied while a man moves up goes on the same`() {
+        val raid = Raid()
+        raid.play(ticks(45))
+        raid.kill(103)
+        for (after in listOf(0, 1, 10)) {
+            raid.play(after)
+            val twin = Raid().also { it.world = raid.world.copy() }
+            twin.play(60)
+            val copy = Raid().also { it.world = raid.world.copy() }
+            raid.play(60)
+            assertEquals(twin.world.fingerprint(), raid.world.fingerprint())
+            copy.play(60)
+            assertEquals(raid.world.fingerprint(), copy.world.fingerprint())
+        }
+        assertTrue(raid.night.isAtHut(raid.man(105).pos))
+    }
+
+    @Test
+    fun `Break · after a burnt hut the last step begins with the first two men again`() {
+        val attempt = Attempt(chowki7(), NIGHT_RULES, 5)
+        with(attempt.world) {
+            foes.clear()
+            soldier.pos = farAway
+            Night.of(this).arrived = 0
+            Night.of(this).spotStates.fill(SpotState.SPENT)
+        }
+        fun lose(): List<Set<Long>> {
+            val pairs = mutableListOf<Set<Long>>()
+            while (attempt.world.status == Status.PLAYING && attempt.world.tick < ticks(120)) {
+                attempt.step(Input(holdFire = true))
+                val night = Night.of(attempt.world)
+                night.orders.filter { night.isAtHut(it.value) }.keys.let { if (it != pairs.lastOrNull()) pairs += it.toSet() }
+                if (night.hutLoss == 10) attempt.world.foe(103)?.hp = 0.0
+            }
+            assertEquals(Status.LOST, attempt.world.status)
+            return pairs
+        }
+        val first = lose()
+        assertTrue(first.containsAll(listOf(setOf(103L, 104L), setOf(104L, 105L))), "$first")
+        attempt.retry()
+        assertEquals(first, lose())
+    }
+
+    @Test
+    fun `Break · the scout burns the hut, and his radio can be taken where he falls there`() {
+        val raid = Raid(only = setOf(112))
+        raid.play(ticks(190))
+        assertEquals(listOf(112L), raid.burners())
+        val at = raid.man(112).pos
+        assertTrue(raid.night.isAtHut(at))
+        raid.kill(112)
+        raid.step()
+        assertEquals(at, raid.night.radioAt)
+        raid.night.pressure = raid.world.tick - ticks(210)
+        raid.world.soldier.pos = at + Vec2(-1.0, 0.0)
+        raid.play(2)
+        raid.step(Input(take = ChowkiId.RADIO, holdFire = true))
+        raid.step()
+        assertTrue(raid.night.radioHeld)
     }
 }
