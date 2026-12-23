@@ -33,8 +33,9 @@ game around it, so these rules are the host's.
 - Every start of a mission is an attempt of its own, because the profile keeps which attempts are won.
 - After a won night make this one call: `win(attempt, scenario, best) { izzat -> ... }`. One write keeps the reward for completing the
   mission, its izzat, the better win, and that this attempt is over. Only the first won night of a mission is paid and changes the izzat.
-  The store decides that, so do not ask the profile yourself. `Won.counted` says whether this night is the one, also when you ask again
-  or after a new start. Lost nights and nights that he leaves need no call.
+  The store decides that, so do not ask the profile yourself. `Won.counted` says whether this night is the one, and `Won.later`
+  whether another night was. When both are false, the profile was lost and does not know this night. The answers stay the same when you
+  ask again or after a new start. Lost nights and nights that he leaves need no call.
 - Call it when the result screen appears, and not on the tick in which he wins. It also marks the night as over. A game that is closed
   during the ending then still offers the night from its last checkpoint, and he sees the ending after all.
 - If `win` throws, call it again until it answers. If he leaves before that, the night is still on offer, so he can win it again.

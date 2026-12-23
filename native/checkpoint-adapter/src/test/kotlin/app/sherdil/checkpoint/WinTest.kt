@@ -111,7 +111,7 @@ class WinTest {
     @Test
     fun `Win · a night of an attempt that the profile does not know pays nothing, and it is over`() {
         val disk = played(begun = false)
-        repeat(2) { assertEquals(Won(izzat = 100, counted = false, emptySet()), ProfileStore(disk).win()) }
+        repeat(2) { assertEquals(Won(izzat = 100, counted = false, later = false, emptySet()), ProfileStore(disk).win()) }
         assertEquals(best, ProfileStore(disk).open().levels.best["camp"])
         assertTrue(!offered(disk))
     }
@@ -141,15 +141,16 @@ class WinTest {
         val disk = played()
         for (attempt in 6L..8L) ProfileStore(disk).begin(attempt)
         // Attempt 6 was lost, and nobody tells the profile. The first won night comes after it.
-        repeat(2) { again -> assertEquals(Won(izzat = 90, counted = true, if (again == 0) setOf(reward) else emptySet()), ProfileStore(disk).win()) }
-        val none = Won(izzat = 90, counted = false, emptySet())
+        repeat(2) { again -> assertEquals(Won(izzat = 90, counted = true, later = false, if (again == 0) setOf(reward) else emptySet()), ProfileStore(disk).win()) }
+        val none = Won(izzat = 90, counted = false, later = true, emptySet())
         // Another night of the same mission, with a better time, and one on another level.
         for ((attempt, win) in mapOf(7L to Best(ticks = 5, Difficulty.COMMANDO), 8L to Best(ticks = 4, Difficulty.SHERDIL))) {
             repeat(2) { assertEquals(none, ProfileStore(disk).win(attempt, "camp", win) { error("The izzat of this mission is counted") }) }
             assertEquals(win, ProfileStore(disk).open().levels.best["camp"])
         }
-        assertEquals(setOf(5L, 7L, 8L), ProfileStore(disk).open().counted, "These nights are over, and the lost one is not")
+        repeat(2) { assertEquals(none, ProfileStore(disk).win(77, "camp", best) { error("Nobody knows this attempt") }) }
+        assertEquals(setOf(5L, 7L, 8L, 77L), ProfileStore(disk).open().counted, "These nights are over, and the lost one is not")
         ProfileStore(disk).begin(9)
-        assertEquals(Won(izzat = 91, counted = true, setOf(Claim(9, "ridge_won"))), ProfileStore(disk).win(9, "ridge", best) { it + 1 })
+        assertEquals(Won(izzat = 91, counted = true, later = false, setOf(Claim(9, "ridge_won"))), ProfileStore(disk).win(9, "ridge", best) { it + 1 })
     }
 }

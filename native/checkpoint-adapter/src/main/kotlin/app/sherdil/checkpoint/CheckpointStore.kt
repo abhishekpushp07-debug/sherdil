@@ -287,8 +287,11 @@ class CheckpointStore(private val files: Files, private val records: Records, pr
     }
 }
 
-/** His izzat now, whether this night is the one that counted for it, and the results to pay now. */
-data class Won(val izzat: Int, val counted: Boolean, val pay: Set<Claim>)
+/**
+ * His izzat now, whether this night is the one that counted for it, whether another night of this mission was that one, and the
+ * results to pay now. When neither night counted, this profile does not know the attempt.
+ */
+data class Won(val izzat: Int, val counted: Boolean, val later: Boolean, val pay: Set<Claim>)
 
 /**
  * The player's profile, in two files with the same content. One sound file is enough to go on.
@@ -396,7 +399,8 @@ class ProfileStore(private val files: Files) {
             )
             after
         }
-        return Won(after.izzat, Claim(attempt, completion) in after.claimed, pay)
+        val paid = after.claimed.filter { it.result == completion }.map { it.attempt }
+        return Won(after.izzat, counted = attempt in paid, later = paid.any { it != attempt }, pay)
     }
 
     /** With two sound files, a failure between them shows later that a result was not paid. */
