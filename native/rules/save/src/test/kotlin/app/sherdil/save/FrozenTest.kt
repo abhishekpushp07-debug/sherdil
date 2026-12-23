@@ -8,9 +8,9 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 
 /**
- * Records that were written once and are never written again, exactly as a player's phone would hold them.
- * When one stops opening, players lose their saves. After a change to the layout, add a step to MIGRATIONS
- * and freeze one record of the new format beside the old ones.
+ * Records exactly as a player's phone would hold them. Until N034.30 the freeze task may write them again, because no
+ * player has one yet. After that they are never written again, and when one stops opening, players lose their saves.
+ * A change to the layout then needs a step in MIGRATIONS and one more frozen record beside the old ones.
  */
 class FrozenTest {
     private fun frozen(format: Int) = checkNotNull(javaClass.getResource("/format$format.save")).readBytes()

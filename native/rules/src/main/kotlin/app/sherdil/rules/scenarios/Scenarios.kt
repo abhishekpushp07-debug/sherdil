@@ -7,5 +7,6 @@ val SCENARIOS: Map<String, () -> Scenario> = mapOf(
     "range" to ::range,
     "sight" to ::sight,
     "loot" to ::loot,
+    "takecover" to ::takeCover,
     "crowd" to ::crowd,
 )
