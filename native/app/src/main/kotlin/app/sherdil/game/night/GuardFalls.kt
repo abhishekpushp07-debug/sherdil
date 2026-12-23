@@ -1,11 +1,27 @@
 package app.sherdil.game.night
 
 import app.sherdil.actors.rig.Bone
+import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.bend
+import app.sherdil.actors.rig.forearm
+import app.sherdil.actors.rig.heel
+import app.sherdil.actors.rig.shin
+import app.sherdil.actors.rig.smooth
+import app.sherdil.actors.rig.solve
+import app.sherdil.actors.rig.thigh
+import app.sherdil.actors.rig.toeTip
+import app.sherdil.actors.rig.upperArm
+import app.sherdil.rules.Cover
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.canSee
+import app.sherdil.rules.gap
+import kotlin.math.abs
 
 /** A render-only handoff. The simulation can drop the target immediately. */
 internal class FallenGuard(
@@ -14,6 +30,7 @@ internal class FallenGuard(
     val impact: GuardImpact,
     val style: FallStyle,
     private val source: GuardSample,
+    cover: List<Cover> = emptyList(),
 ) {
     private val duration = impact.duration(style)
     private val side = when (style) {
@@ -24,11 +41,29 @@ internal class FallenGuard(
     private var packedTick = -1
     var age = 0
         private set
+    private val sourceFeet = Vec2(source.place.feet.x, source.place.feet.z)
+    private val walls = cover.asSequence()
+        .filter { it.kind == CoverKind.BRICK_WALL || it.kind == CoverKind.SANDBAG_WALL }
+        .mapNotNull { wall ->
+            val gap = wall.shape.gap(sourceFeet)
+            if (gap <= 2.1) gap to wall else null
+        }
+        .sortedBy { it.first }
+        .take(4)
+        .map { FallWall(it.second) }
+        .toList()
+
+    private val path = when {
+        walls.isEmpty() || clears(BodyFall.NORMAL) -> BodyFall.NORMAL
+        clears(BodyFall.REVERSE) -> BodyFall.REVERSE
+        else -> BodyFall.KNEEL
+    }
     private val landing = sample(duration)
-    private val wound = landing.place.frame * landing.pose.frame(impact.zone.bone).at
+    private val wound = if (path == BodyFall.KNEEL) source.place.feet
+        else landing.place.frame * landing.pose.frame(impact.zone.bone).at
     val contact = Vec3(wound.x, snowHeight(wound.z) + foe.raised, wound.z)
 
-    private fun sample(frame: Int): GuardSample {
+    private fun body(frame: Int, path: BodyFall): GuardSample {
         if (frame == 0) return source
         val elapsed = (frame.toDouble() / duration).coerceIn(.0,1.0)
         val t = when (style) {
@@ -36,11 +71,60 @@ internal class FallenGuard(
             FallStyle.BUCKLE -> elapsed + .28 * elapsed * (1.0 - elapsed)
             else -> elapsed
         }
-        val place = impact.placement(source.place, style, t)
+        if (path == BodyFall.KNEEL) return kneeDrop(t)
+        val reverse = path == BodyFall.REVERSE
+        val place = if (reverse) source.place else impact.placement(source.place, style, t)
         val start = impact.recoil(source.pose, frame)
-        val pose = fallenGuardPose(start, place, t, side, impact.forward)
+        val pose = fallenGuardPose(start, place, t, if (reverse) -side else side, impact.forward != reverse)
+        return GuardSample(pose, place, source.gun)
+    }
+
+    private fun kneeDrop(t: Double): GuardSample {
+        // Keep the horizontal root fixed if neither full-length fall fits.
+        val drop = smooth(.0, .76, t)
+        val pose = source.pose.copy()
+        pose.pelvis -= Vec3.UP * (.36 * drop)
+        for (limb in Side.entries) {
+            pose.bend(thigh(limb), flex = 51.0 * drop)
+            pose.bend(shin(limb), flex = -79.0 * drop)
+            pose.bend(upperArm(limb), flex = 20.0 * drop)
+            pose.bend(forearm(limb), flex = 33.0 * drop)
+        }
+        val rig = solve(pose, source.place)
+        val raised = source.place.feet.y - snowHeight(source.place.feet.z)
+        var gap = Double.POSITIVE_INFINITY
+        for (limb in Side.entries) {
+            val a = rig[heel(limb)].at
+            val b = rig[toeTip(limb)].at
+            gap = minOf(gap, a.y - raised - snowHeight(a.z), b.y - raised - snowHeight(b.z))
+        }
+        pose.pelvis -= Vec3.UP * (gap * drop)
+        return GuardSample(pose, source.place, source.gun)
+    }
+
+    /** No collision solve each frame. Test the two trajectories once, at most nine samples each. */
+    private fun clears(path: BodyFall): Boolean {
+        var prior = footprint(source)
+        for (step in 1..8) {
+            val next = footprint(body((duration * step + 7) / 8, path))
+            for (i in next.indices) {
+                if (walls.any { it.crosses(prior[i], next[i], FOOTPRINT[i].second) }) return false
+            }
+            prior = next
+        }
+        return true
+    }
+
+    private fun footprint(sample: GuardSample) = FOOTPRINT.map { (bone, _) ->
+        val p = sample.place.frame * sample.pose.frame(bone).at
+        p.copy(y = p.y - snowHeight(p.z))
+    }
+
+    internal fun sample(frame: Int): GuardSample {
+        val placed = body(frame, path)
+        if (frame == 0) return placed
         val gun = source.gun?.let { droppedWeapon(it, foe.kind.weapon, source.place, frame, side) }
-        return GuardSample(pose, place, gun)
+        return placed.copy(gun = gun)
     }
 
     fun advance(tick: Long) {
@@ -49,6 +133,47 @@ internal class FallenGuard(
         if (packedTick == next) return
         rig.settle(if (next == duration) landing else sample(next))
         packedTick = next
+    }
+}
+
+private enum class BodyFall { NORMAL, REVERSE, KNEEL }
+
+private val FOOTPRINT = listOf(Bone.PELVIS to .15, Bone.CHEST to .16, Bone.HEAD to .13)
+
+/** Shape bounds expanded by the body probe. Heights are relative to the terrain. */
+private class FallWall(wall: Cover) {
+    private val x: ClosedFloatingPointRange<Double>
+    private val z: ClosedFloatingPointRange<Double>
+    private val height = wall.kind.height.metres
+
+    init {
+        when (val shape = wall.shape) {
+            is Shape.Box -> {
+                x = shape.x..shape.x + shape.w
+                z = shape.y..shape.y + shape.h
+            }
+            is Shape.Circle -> {
+                x = shape.x - shape.r..shape.x + shape.r
+                z = shape.y - shape.r..shape.y + shape.r
+            }
+        }
+    }
+
+    fun crosses(from: Vec3, to: Vec3, radius: Double): Boolean {
+        var entry = .0
+        var exit = 1.0
+        fun clip(a: Double, b: Double, low: Double, high: Double): Boolean {
+            val change = b - a
+            if (abs(change) < 1e-8) return a in low..high
+            val near = (low - a) / change
+            val far = (high - a) / change
+            entry = maxOf(entry, minOf(near, far))
+            exit = minOf(exit, maxOf(near, far))
+            return entry <= exit
+        }
+        return clip(from.x, to.x, x.start - radius, x.endInclusive + radius) &&
+            clip(from.y, to.y, -radius, height + radius) &&
+            clip(from.z, to.z, z.start - radius, z.endInclusive + radius)
     }
 }
 
@@ -101,7 +226,7 @@ internal class GuardFalls {
             if (world.events.lastOrNull { it is Event.Hit && it.target == foe.id } !== event) continue
             val style = impact.style(last)
             if (recent.size == 4) recent.removeAt(0)
-            recent.add(FallenGuard(foe, rig, impact, style, source))
+            recent.add(FallenGuard(foe, rig, impact, style, source, world.cover))
             last = style
         }
         for (i in recent.indices) recent[i].advance(world.tick)
