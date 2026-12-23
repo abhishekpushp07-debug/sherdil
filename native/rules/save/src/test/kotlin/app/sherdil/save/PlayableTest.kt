@@ -59,6 +59,8 @@ class PlayableTest {
         "rounds" to { it.soldier.gun!!.rounds = Int.MAX_VALUE },
         "rounds" to { it.soldier[Slot.SIDE]!!.rounds = -1 },
         "not fit" to { it.addCover(CoverKind.FENCE, Shape.Circle(0.0, 0.0, 1.0)) },
+        "lowest health" to { it.soldier.lowestHp = Double.NaN },
+        "tapped" to { it.soldier.aim.tappedAt = Vec2(Double.NaN, 0.0) },
         "bag" to { it.soldier.bag += Stack("no such thing", 1) },
         "bag" to { it.soldier.bag += Stack("bandage", 6) },
         "use cover" to { it.soldier.shelter = Shelter(1, heading = 0.0, Guard.DUCKED, lean = Vec2(1e9, 0.0)) },
