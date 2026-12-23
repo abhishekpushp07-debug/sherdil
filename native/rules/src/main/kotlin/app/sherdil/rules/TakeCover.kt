@@ -66,10 +66,14 @@ val Soldier.guard get() = shelter?.guard ?: Guard.OPEN
 /** A piece of cover close enough to use, and the direction to its nearest point, one metre long. */
 class Reach(val piece: Cover, val front: Vec2)
 
-/** The nearest piece whose edge is within reach and whose top is above his feet. The lowest id wins a tie. */
-fun coverInReach(world: World, at: Vec2, raised: Double = 0.0): Reach? = nearestInReach(world, at) { it.kind.height.metres > raised }?.let { Reach(it, it.frontFrom(at)) }
+/** Whether it rises at least as far above his feet as low cover does. On a roof the walls below him do not. */
+private fun Cover.shields(raised: Double) = kind.height.metres - raised >= CoverHeight.LOW.metres - ROUNDING
 
-private inline fun nearestInReach(world: World, at: Vec2, fits: (Cover) -> Boolean): Cover? {
+/** The nearest piece that shields him and whose edge is within reach. The lowest id wins a tie. */
+fun coverInReach(world: World, at: Vec2, raised: Double = 0.0): Reach? =
+    nearestInReach(world, at, raised) { true }?.let { Reach(it, it.frontFrom(at)) }
+
+private inline fun nearestInReach(world: World, at: Vec2, raised: Double, fits: (Cover) -> Boolean): Cover? {
     var best: Cover? = null
     var least = 0.0
     val reach = COVER_REACH + ROUNDING
@@ -78,7 +82,7 @@ private inline fun nearestInReach(world: World, at: Vec2, fits: (Cover) -> Boole
         val y = at.y + side * reach
         for (piece in world.grid.along(Vec2(at.x - reach, y), Vec2(at.x + reach, y))) {
             val gap = distance(at, piece.shape.nearest(at))
-            if (gap > reach || !fits(piece)) continue
+            if (gap > reach || !piece.shields(raised) || !fits(piece)) continue
             if (best == null || gap < least - ROUNDING || gap <= least + ROUNDING && piece.id < best.id) {
                 best = piece
                 least = gap
@@ -112,6 +116,8 @@ internal fun takeCover(world: World) {
     val soldier = world.soldier
     val held = world.controls.aad
     val old = soldier.shelter
+    // A floor may have lifted him above it.
+    if (old != null && world.cover.find { it.id == old.cover }?.shields(soldier.raised) == false) return leaveCover(world, old)
     val shelter = if (old == null) {
         val reach = (if (held && soldier.action !is Action.Roll) coverInReach(world, soldier.pos, soldier.raised) else null) ?: return
         Shelter(reach.piece.id, headingOf(reach.front), Guard.DUCKED, before = soldier.change?.to ?: soldier.stance, mark = soldier.aim.target)
@@ -140,8 +146,8 @@ internal fun followCover(world: World) {
 private fun settleAt(world: World, shelter: Shelter) {
     val soldier = world.soldier
     val old = world.cover.find { it.id == shelter.cover }
-    val piece = nearestInReach(world, soldier.pos) { old != null && touching(old.shape, it.shape) }
-        ?: if (world.controls.aad) nearestInReach(world, soldier.pos) { true } else null
+    val piece = nearestInReach(world, soldier.pos, soldier.raised) { old != null && touching(old.shape, it.shape) }
+        ?: if (world.controls.aad) nearestInReach(world, soldier.pos, soldier.raised) { true } else null
     if (piece == null) leaveCover(world, shelter)
     else soldier.shelter = shelter.copy(cover = piece.id, heading = headingOf(piece.frontFrom(soldier.pos)), side = 0, lean = Vec2(0.0, 0.0))
 }
