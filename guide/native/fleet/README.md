@@ -174,6 +174,7 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 88. **M16 has finished N026 and takes over N046** (Combat replay integrity) from M07, and goes on pushing to `claude/sherdil-n026`.
 89. **For a man whom a civilian hides, the soldier waits half a second,** or the time his gun needs to settle when that is longer (DMR 0.75, .338 1.6, LMG 0.6 s). A man he no longer sees he leaves at once. Not built yet. (M03)
 90. **A tap does not bind blind fire.** Ducked, he takes the marked man first and another when the marked one is out of reach or covered by a civilian. Not joined yet. (M03)
+91. **After zero the men who are left go for the hut.** 83 still leaves nights without an end when the last attacker never comes, for example while the player stays ducked in the trench. This keeps the danger, a fixed time would not. Not built yet. (M19)
 
 ## From stand-ins to one real enemy
 
