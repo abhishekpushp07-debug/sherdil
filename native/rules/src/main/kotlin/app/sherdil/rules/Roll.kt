@@ -41,6 +41,7 @@ internal fun moveRoll(world: World) {
     val end = slide(world, soldier.pos, forward(roll.heading) * (Player.ROLL_METRES / ROLL_TICKS)).end
     soldier.velocity = (end - soldier.pos) * TICKS_PER_SECOND.toDouble()
     soldier.pos = end
+    comeClear(world)
     soldier.heading = roll.heading
 }
 

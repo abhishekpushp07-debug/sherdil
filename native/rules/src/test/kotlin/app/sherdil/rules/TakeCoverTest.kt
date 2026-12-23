@@ -695,6 +695,34 @@ class TakeCoverTest {
     }
 
     @Test
+    fun `Cover · a piece that comes down on him pushes him clear of it`() {
+        val high = CoverKind.STONE_WALL_HIGH to Shape.Box(28.0, 28.0, 2.0, 0.4)
+        val up = Input(holdFire = true)
+        val world = world(Vec2(29.7, 29.0), high, foe = Vec2(29.7, 10.0)).play(Input(aad = true)).play(up, ticks = 10)
+        world.addCover(CoverKind.CRATE, Shape.Box(29.9, 28.6, 0.8, 0.8))
+        val was = world.soldier.pos
+        world.play(up)
+        val at = world.soldier.pos
+        assertTrue(distance(at, Vec2(at.x.coerceIn(29.9, 30.7), at.y.coerceIn(28.6, 29.4))) >= 0.35 - 1e-9, "$at")
+        assertTrue(distance(was, at) < 0.85, "It is the nearest free place")
+        assertEquals((at - was).x * 30, world.soldier.velocity.x, 1e-9)
+        assertNull(world.soldier.shelter, "It pushed him out of reach of his wall")
+
+        val edge = world(Vec2(29.7, 0.5), CoverKind.STONE_WALL_HIGH to Shape.Box(28.0, 1.2, 2.0, 0.4)).play(Input(aad = true))
+        edge.addCover(CoverKind.CRATE, Shape.Box(29.3, 0.3, 0.6, 0.6))
+        edge.play(Input(aad = true))
+        assertTrue(edge.soldier.pos.y >= 0.35 - 1e-9 && abs(edge.soldier.pos.x - 29.7) > 0.5, "The map ends there: ${edge.soldier.pos}")
+        val duck = Input(aad = true)
+        val ducked = world(Vec2(29.0, 29.0), high).play(duck)
+        ducked.addCover(CoverKind.CRATE, Shape.Box(28.7, 28.6, 0.8, 0.8))
+        ducked.play(duck)
+        assertEquals(Guard.DUCKED, ducked.soldier.guard)
+        val rests = ducked.soldier.pos
+        assertTrue(rests != Vec2(29.0, 29.0))
+        assertEquals(rests, ducked.play(duck, ticks = 20).soldier.pos)
+    }
+
+    @Test
     fun `Cover · a quick leave and return does not leave him crouched`() {
         val duck = Input(aad = true, holdFire = true)
         val world = world(sandbags(4.0), Vec2(30.0, 29.0)).play(duck)

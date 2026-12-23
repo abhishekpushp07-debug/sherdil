@@ -1,6 +1,7 @@
 package app.sherdil.rules
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -48,6 +49,47 @@ class RollTest {
         assertNear(Vec2(33.5, 30.0), prone.play(Input(mx = 1.0, roll = true), ticks = 15).soldier.pos)
         val tried = world(CoverKind.CRATE to Shape.Box(31.0, 30.5, 1.0, 1.0)).play(Input(mx = 1.0, roll = true, aad = true), ticks = 10)
         assertEquals(Guard.OPEN, tried.soldier.guard, "He does not stop at cover on the way")
+    }
+
+    private fun clear(world: World) = world.cover.all { piece -> (0 until 64).all { world.soldier.pos + forward(it * PI / 32) * 0.349 !in piece.shape } }
+
+    @Test
+    fun `Roll · walls stop the roll`() {
+        val wall = CoverKind.HUT_WALL to Shape.Box(31.0, 20.0, 0.2, 20.0)
+        for (degrees in 45..135 step 15) for (metres in listOf(0.35, 0.4, 1.0)) {
+            val world = world(wall, at = Vec2(31.0 - metres, 30.0))
+            startRoll(world, degrees * PI / 180)
+            repeat(15) {
+                assertTrue(world.soldier.action is Action.Roll, "A wall does not end the roll")
+                world.play(Input())
+            }
+            assertTrue(world.soldier.action is Action.Recover)
+            assertEquals(30.65, world.soldier.pos.x, 1e-9, "$degrees degrees from $metres m")
+            assertEquals(degrees == 90, abs(world.soldier.pos.y - 30.0) < 1e-9, "He slides along it")
+        }
+        val corner = world(at = Vec2(1.0, 1.0)).also { startRoll(it, -PI / 4) }.play(Input(), ticks = 15)
+        assertNear(Vec2(0.35, 0.35), corner.soldier.pos, "The map ends here")
+    }
+
+    @Test
+    fun `Roll · a piece that comes down on him leaves him clear on his side of the wall`() {
+        val wall = Shape.Box(20.0, 28.0, 20.0, 0.2)
+        val rng = Rng(3)
+        repeat(400) {
+            val at = Vec2(rng.between(25.0, 35.0), rng.between(28.55, 29.5))
+            val w = rng.between(0.1, 2.5)
+            val h = rng.between(0.1, 2.5)
+            val fallen = Shape.Box(at.x - w * rng.next(), at.y - h * rng.next(), w, h)
+            for (rolls in listOf(true, false)) {
+                val world = world(CoverKind.HUT_WALL to wall, at = at)
+                if (rolls) startRoll(world, rng.between(-PI, PI))
+                world.play(Input(aad = !rolls, holdFire = true), ticks = 3)
+                world.addCover(CoverKind.CRATE, fallen)
+                world.play(Input(aad = !rolls, holdFire = true))
+                assertTrue(clear(world), "Rolls: $rolls, he is at ${world.soldier.pos} with $fallen on him")
+                assertTrue(world.soldier.pos.y > 28.5, "He went through the wall to ${world.soldier.pos}")
+            }
+        }
     }
 
     @Test

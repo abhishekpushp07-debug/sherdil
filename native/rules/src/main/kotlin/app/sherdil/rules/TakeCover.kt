@@ -102,7 +102,7 @@ private val Shape.middle get() = when (this) {
 }
 
 /** The closest place in or on the shape. */
-private fun Shape.nearest(to: Vec2) = when (this) {
+internal fun Shape.nearest(to: Vec2) = when (this) {
     is Shape.Circle -> if (to in this) to else between(middle, to, r / distance(middle, to))
     is Shape.Box -> Vec2(to.x.coerceIn(x, x + w), to.y.coerceIn(y, y + h))
 }
@@ -133,6 +133,7 @@ internal fun followCover(world: World) {
     // Wherever he walks to is his new place, so he never comes back through a wall.
     val resting = world.controls.aad || Vec2(world.controls.mx, world.controls.my).length < Stick.WALK
     if (soldier.gait != Gait.STILL) settleAt(world, shelter) else if (resting) stepAside(world, shelter)
+    if (comeClear(world)) soldier.shelter?.let { settleAt(world, it) }
     soldier.shelter?.let { if (it.guard == Guard.DUCKED) soldier.heading = it.heading }
 }
 
