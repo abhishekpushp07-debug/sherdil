@@ -13,7 +13,7 @@ data class Miss(val metres: Double, val degrees: Double)
 val ARM_REACH = Bone.FOREARM_R.offset.length + Bone.HAND_R.offset.length
 val LEG_REACH = (Bone.SHIN_R.offset + Bone.FOOT_R.offset).length
 
-/** Knees point forward and a little outward. */
+/** Straight ahead and a little outward, where the knees of a standing man point. */
 fun kneePole(side: Side) = Vec3(0.08 * side.sign, 0.0, -1.0)
 
 /**
@@ -22,9 +22,16 @@ fun kneePole(side: Side) = Vec3(0.08 * side.sign, 0.0, -1.0)
  */
 fun Pose.reachWrist(side: Side, target: Vec3, pole: Vec3? = null) = (arm(frame(Bone.CHEST), side, target, pole).at - target).length
 
-/** Puts the ankle at a point in model space, with the knee toward [pole], and returns the gap in metres. */
-fun Pose.reachAnkle(side: Side, target: Vec3, pole: Vec3 = kneePole(side)) =
-    (fold(frame(Bone.PELVIS), foot(side), target, pole, bend = -1.0).at - target).length
+/** Puts the ankle at a point in model space, with the knee toward [pole] or where it goes by itself, and returns the gap in metres. */
+fun Pose.reachAnkle(side: Side, target: Vec3, pole: Vec3? = null) = (leg(side, target, pole).at - target).length
+
+private fun Pose.leg(side: Side, target: Vec3, pole: Vec3?): Frame {
+    val pelvis = frame(Bone.PELVIS)
+    return fold(pelvis, foot(side), target, pole ?: (pelvis.turn * kneeBy(side, pelvis.turn.inverse() * (target - pelvis * thigh(side).offset))), bend = -1.0)
+}
+
+/** Where a knee goes by itself, seen from the pelvis: ahead under a standing man, and up as the leg along [aim] comes forward. */
+private fun kneeBy(side: Side, aim: Vec3) = (if (aim.length < 1e-6) -Vec3.UP else aim.unit()).let { Vec3(0.08 * side.sign, -it.z, it.y - 0.05) }
 
 /**
  * Points the upper arm, given its attitude against the chest, and lets the shoulder girdle follow as it does in life:
@@ -82,13 +89,13 @@ fun Pose.reachHand(side: Side, grip: Frame, pole: Vec3? = null): Miss {
  * [heelUp] lifts the heel by so many degrees while the toes stay in the print, so the boot pivots on its forefoot.
  * If the ankle cannot bend far enough the toes still lie flat as well as they can.
  */
-fun Pose.plantFoot(side: Side, sole: Frame, heelUp: Double = 0.0, pole: Vec3 = kneePole(side)): Miss {
+fun Pose.plantFoot(side: Side, sole: Frame, heelUp: Double = 0.0, pole: Vec3? = null): Miss {
     val foot = foot(side)
     val toe = toe(side)
     val turn = sole.turn * turnX(-heelUp)
     val ball = sole * (toe.offset + Vec3(0.0, foot.rest.y, 0.0))
     val wanted = Frame(ball - turn * toe.offset, turn)
-    val shin = fold(frame(Bone.PELVIS), foot, wanted.at, pole, bend = -1.0)
+    val shin = leg(side, wanted.at, pole)
     this[foot] = shin.turn.inverse() * turn
     clamp(foot)
     val boot = Frame(shin.at, shin.turn * this[foot])
@@ -128,8 +135,8 @@ private fun elbowBy(shoulder: Shoulder, aim: Vec3, side: Side): Vec3 {
     val arm = if (aim.length < 1e-6) -Vec3.UP else aim.unit()
     val hangs = max(0.0, -arm.y)
     val out = -40 * (1 - hangs * hangs) + 25 * smooth(0.0, 0.6, arm.y)
-    // A hand that goes over its own shoulder to the back takes the elbow up beside the head.
-    val over = 130 * smooth(0.4, 0.65, arm.z) * smooth(0.2, 0.5, arm.y) * smooth(0.0, 0.3, -arm.x * side.sign)
+    // A hand that goes over its own shoulder to the back takes the elbow up beside the head, little by little all the way.
+    val over = 130 * smooth(0.20, 0.70, arm.z) * smooth(0.1, 0.5, arm.y) * smooth(-0.15, 0.30, -arm.x * side.sign)
     val own = shoulder.unrolled(arm) * (turnY((out - over) * side.sign) * -Vec3.FORWARD)
     // A hand across the front swings the elbow out and ahead, round the belly and whatever is worn on it.
     val round = smooth(-0.05, 0.35, -arm.x * side.sign) * smooth(0.0, 0.3, -arm.z) * smooth(0.5, 0.1, arm.y)
