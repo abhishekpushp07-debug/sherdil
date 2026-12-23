@@ -168,6 +168,14 @@ class EntryTest {
     }
 
     @Test
+    fun `Squad · a roof shows him places that a wall hides from the ground`() {
+        val world = field(CoverKind.HUT_WALL to Shape.Box(170.0, 197.0, 60.0, 0.3))
+        assertTrue(fairPoint(world, north(40.0)))
+        world.soldier.raised = 3.0
+        assertFalse(fairPoint(world, north(40.0)))
+    }
+
+    @Test
     fun `Squad · everything about a squad on its way is part of the state`() {
         val here = Vec2(10.0, 10.0)
         val there = Vec2(20.0, 20.0)

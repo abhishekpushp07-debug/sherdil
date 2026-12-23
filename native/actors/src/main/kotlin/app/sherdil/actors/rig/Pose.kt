@@ -72,7 +72,7 @@ private fun mixHinge(a: Quat, b: Quat, t: Double): Quat {
 }
 
 /** Fingers fold across the palm. The thumb folds over them. */
-fun curlAxis(digit: Digit) = if (digit == Digit.THUMB) Vec3(-0.35, 0.55, -0.75).unit() else Vec3.FORWARD
+fun curlAxis(digit: Digit) = if (digit == Digit.THUMB) Vec3(-0.80, 0.30, -0.50).unit() else Vec3.FORWARD
 
 /** Where a man stands: [feet] is the ground between his soles in world axes, [heading] is clockwise from north in radians. */
 data class Placement(val feet: Vec3 = Vec3.ZERO, val heading: Double = 0.0) {

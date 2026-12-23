@@ -27,6 +27,9 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
     var heading = 0.0
     var stance = Stance.STAND
 
+    /** Metres of roof or floor under his feet, above the ground of the map. 0 on the ground. */
+    var raised = 0.0
+
     /** Metres per second over the last tick, set by whatever moved this body. */
     var velocity = Vec2(0.0, 0.0)
 
@@ -47,6 +50,7 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
     protected fun copyBody(from: Body) {
         heading = from.heading
         stance = from.stance
+        raised = from.raised
         velocity = from.velocity
         vest = from.vest
         helmet = from.helmet
@@ -58,6 +62,7 @@ sealed class Body(val id: Long, var pos: Vec2, var hp: Double) {
         add(hp)
         add(heading)
         add(stance)
+        add(raised)
         add(velocity)
         addOptional(vest) { it.digest(this) }
         addOptional(helmet) { it.digest(this) }
@@ -399,9 +404,10 @@ interface Event {
 
     /** Someone was aiming at the soldier and lost him when he rolled. */
     data object LockBroken : Event
-    data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double) : Event
 
-    data class Noise(val who: Long, val at: Vec2, val radius: Double) : Event
+    /** Raised is the height of the floor it comes from, above the ground there, as for a body. */
+    data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double, val raised: Double = 0.0) : Event
+    data class Noise(val who: Long, val at: Vec2, val radius: Double, val raised: Double = 0.0) : Event
     data class Shot(val who: Long, val weapon: Weapon, val from: Vec2, val to: Vec2, val target: Long) : Event
 
     /** Someone was hurt. The damage is the health he really lost, and nobody is named for a fall. */

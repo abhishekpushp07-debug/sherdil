@@ -62,8 +62,11 @@ private fun Solved.turn(helper: Helper): Quat {
     val twist = moved.twistAbout(HELPER_AXIS[helper.ordinal])
     val turn = when (helper) {
         Helper.SHOULDER_R, Helper.SHOULDER_L, Helper.ELBOW_R, Helper.ELBOW_L -> half(moved * twist.inverse())
-        Helper.UPPER_ARM_TOP_R, Helper.UPPER_ARM_TOP_L, Helper.FOREARM_TOP_R, Helper.FOREARM_TOP_L -> moved * twist.inverse()
-        Helper.UPPER_ARM_MIDDLE_R, Helper.UPPER_ARM_MIDDLE_L, Helper.FOREARM_MIDDLE_R, Helper.FOREARM_MIDDLE_L -> moved * half(twist).inverse()
+        // A raised arm may roll by a right angle. Shoulder, top and middle share it, or the sleeve would wring itself thin.
+        Helper.UPPER_ARM_TOP_R, Helper.UPPER_ARM_TOP_L -> moved * slerp(Quat.IDENTITY, twist, 2 / 3.0).inverse()
+        Helper.UPPER_ARM_MIDDLE_R, Helper.UPPER_ARM_MIDDLE_L -> moved * slerp(Quat.IDENTITY, twist, 1 / 3.0).inverse()
+        Helper.FOREARM_TOP_R, Helper.FOREARM_TOP_L -> moved * twist.inverse()
+        Helper.FOREARM_MIDDLE_R, Helper.FOREARM_MIDDLE_L -> moved * half(twist).inverse()
         Helper.HIP_R, Helper.HIP_L, Helper.KNEE_R, Helper.KNEE_L -> half(moved)
     }
     return parent * turn * bind
