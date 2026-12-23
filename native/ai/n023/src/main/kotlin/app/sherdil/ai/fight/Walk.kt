@@ -16,7 +16,10 @@ import app.sherdil.rules.times
 import kotlin.math.min
 
 /** This close he is there. Walking onto a place never leaves a larger rest. */
-private const val THERE_METRES = 0.001
+internal const val THERE_METRES = 0.001
+
+/** walkTo is content this close to a place, and that is not close enough for a corner. */
+private const val NEAR_METRES = 0.3
 
 private val AT_REST = Vec2(0.0, 0.0)
 
@@ -58,8 +61,8 @@ private fun step(world: World, foe: Foe, fighting: Fighting, to: Vec2, speed: Do
     val corner = points.getOrNull(route.next) ?: return Walk.WALKING
     if (fighting.waits(foe) && !gridOf(world).clear(foe.pos, corner)) return Walk.WALKING
     val rest = distance(foe.pos, corner)
-    val walk = if (rest <= speed * DT + THERE_METRES) Walk.ARRIVED else walkTo(world, foe, corner, speed)
-    // walkTo is content 0.3 m away. He takes the rest without turning, so he neither cuts the corner nor stops short.
+    val walk = if (rest <= NEAR_METRES) Walk.ARRIVED else walkTo(world, foe, corner, speed)
+    // He takes the last bit without turning, so he neither cuts the corner nor stops short.
     val halted = walk == Walk.ARRIVED && !sidestep(world, foe, corner, min(1.0, speed * DT / rest))
     if (halted || walk == Walk.STUCK) {
         route.goal = null
@@ -70,7 +73,7 @@ private fun step(world: World, foe: Foe, fighting: Fighting, to: Vec2, speed: Do
 }
 
 /** Moves him this share of the way to a corner. False if something holds him. */
-private fun sidestep(world: World, foe: Foe, corner: Vec2, share: Double): Boolean {
+internal fun sidestep(world: World, foe: Foe, corner: Vec2, share: Double): Boolean {
     val from = foe.pos
     foe.pos = slide(world, from, (corner - from) * share).end
     foe.velocity = (foe.pos - from) * TICKS_PER_SECOND.toDouble()
