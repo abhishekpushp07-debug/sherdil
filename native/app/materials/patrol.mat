@@ -177,6 +177,11 @@ fragment {
                 cloth += falloff * sky * vec3(.70,.68,.59) * cloth * max(vec3(.0), 1.0 - cloth);
             }
         }
-        material.baseColor = vec4(mix(cloth, vec3(0.39,0.52,0.63), smoothstep(12.0,95.0,length(ray)) * 0.63), 1.0);
+        // Retain the dark folds against pale stone even at the far end of
+        // the southern approach. Leave the nearby patrol lighting alone.
+        float haze = .63 * smoothstep(12.0,95.0,length(ray));
+        float excess = max(.0, haze - .17);
+        haze -= excess * excess / (excess + .295);
+        material.baseColor = vec4(mix(cloth, vec3(.39,.52,.63), haze), 1.0);
     }
 }

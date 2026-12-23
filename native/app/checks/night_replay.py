@@ -193,6 +193,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             raise ValueError("Expected DistantLookTest's live camera trace")
         width, height, limit = 1280, 720, 105
         distant_heights = []
+        distant_contrast = []
         previous_fov = 46.
     if sights:
         if trace.name != "sights.bin":
@@ -393,6 +394,8 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                         raise ValueError(f"Failed to stand at {frame}")
                 if bank or yard_pass or distant:
                     poses.append(pose)
+                if distant and tick >= 74 and i == 1:
+                    background = target.read(components=3, alignment=1)
                 joints.write(pose)
                 level = draw_kit(equipment, weapon, i != 0)
                 if tank_return and not i and level != 1:
@@ -456,7 +459,12 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 equipment["sentry"].render()
                 depth = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
                 visible = (depth < 1.) & (depth == np.frombuffer(finished, np.float32))
-                rows, cols = np.nonzero(visible.reshape(height, width))
+                rows, _ = np.nonzero(visible.reshape(height, width))
+                if len(rows):
+                    # Compare exactly the body pixels against what they covered.
+                    def luma(frame_bytes):
+                        return np.frombuffer(frame_bytes, np.uint8).reshape(-1, 3)[visible] @ [.2126, .7152, .0722]
+                    distant_contrast.append(float(np.median(np.abs(luma(pixels) - luma(background)))))
                 distant_heights.append((len(rows), int(np.ptp(rows)) + 1 if len(rows) else 0))
             if route:
                 # Check every rendered frame, including the cutaway transitions. A
@@ -517,6 +525,9 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             print(f"Marksman pixels {min(pixels)} to {max(pixels)}, height {min(heights)} to {max(heights)}")
             if len(heights) != 32 or min(pixels) < 40 or min(heights) < 20:
                 raise ValueError("The magnified view lost the guard")
+            print(f"Median marksman contrast {min(distant_contrast):.1f} to {max(distant_contrast):.1f} of 255")
+            if min(distant_contrast) < 32:
+                raise ValueError("The marksman blends into the wall")
         if yard_pass:
             pair = [min(counts[1:]) for counts in patrol_pixels if len(counts) == 3]
             close = [counts[1] for counts in patrol_pixels[990-758:1016-758]]
