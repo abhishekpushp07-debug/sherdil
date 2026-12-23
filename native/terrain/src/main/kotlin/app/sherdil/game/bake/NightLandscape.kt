@@ -29,27 +29,7 @@ internal fun nightLandscape(world: World): NightLandscape {
         return (nightLevel(z.toDouble()) + slope.up).toFloat()
     }
 
-    // Shared rows at both ends of the incline keep the face planes exact. The intermediate
-    // rows are the authored levels, with no vertical faces or colour seams between them.
-    val cuts = sortedSetOf<Double>()
-    for (z in -64..284 step 2) cuts.add(z.toDouble())
-    for (step in 0..8) cuts.add(118.5 + 3 * step)
-    val land = Geometry(layer = 155)
-    for (z in cuts) {
-        val first = land.size
-        for (x in -64..224 step 2) {
-            val slope = apron.floor(x + 64.0, z + 64.0)!!
-            land.vertex(x.toFloat(), (nightLevel(z) + slope.up).toFloat(), z.toFloat(),
-                diffuse(x.toDouble(), z, slope.normal))
-        }
-        if (first > 0) for (col in 0 until apron.columns - 1) {
-            val sw = first + col
-            val nw = sw - apron.columns
-            land.face(nw, sw, nw + 1)
-            land.face(sw + 1, nw + 1, sw)
-        }
-    }
-
+    val shade = ForestShade()
     val forest = mutableListOf<Geometry>()
     val live = Geometry(layer = 255)
     for (cover in world.cover) if (cover.kind == CoverKind.TREE) {
@@ -62,7 +42,10 @@ internal fun nightLandscape(world: World): NightLandscape {
     // and leave the western saddle and both southern entry bearings open.
     fun grove(vararg sites: Int) {
         val batch = Geometry(layer = 255)
-        for (i in sites.indices step 2) deodar(sites[i], sites[i + 1], false, batch, ::root)
+        for (i in sites.indices step 2) {
+            deodar(sites[i], sites[i + 1], false, batch, ::root)
+            shade.mark(sites[i].toFloat(), sites[i + 1].toFloat())
+        }
         forest.add(batch)
     }
     grove(
@@ -81,8 +64,55 @@ internal fun nightLandscape(world: World): NightLandscape {
         12, 235, 22, 232, 27, 239, 37, 233, 51, 232, 55, 237, 61, 231,
         103, 236, 108, 231, 120, 232, 127, 238, 136, 233, 149, 237,
     )
-    forest += treeBelts(::root)
+    forest += treeBelts(::root, shade)
+
+    // Shared rows at both ends of the incline keep the face planes exact. The intermediate
+    // rows are the authored levels, with no vertical faces or colour seams between them.
+    val cuts = sortedSetOf<Double>()
+    for (z in -64..284 step 2) cuts.add(z.toDouble())
+    for (step in 0..8) cuts.add(118.5 + 3 * step)
+    val land = Geometry(layer = 155)
+    for (z in cuts) {
+        val first = land.size
+        for (x in -64..224 step 2) {
+            val slope = apron.floor(x + 64.0, z + 64.0)!!
+            land.vertex(x.toFloat(), (nightLevel(z) + slope.up).toFloat(), z.toFloat(),
+                shade.apply(x, z, diffuse(x.toDouble(), z, slope.normal)))
+        }
+        if (first > 0) for (col in 0 until apron.columns - 1) {
+            val sw = first + col
+            val nw = sw - apron.columns
+            land.face(nw, sw, nw + 1)
+            land.face(sw + 1, nw + 1, sw)
+        }
+    }
+
     return NightLandscape(ground, land, forest)
+}
+
+/** The live canopy map stops at the playable edge. Bake soft contacts into
+ * the existing green light channel on the outer two-metre apron grid. */
+private class ForestShade {
+    private val cover = Array(175) { FloatArray(145) }
+
+    fun mark(x: Float, z: Float) {
+        if (z <= 130f) return
+        val col = ((x + 64f) * .5f).roundToInt()
+        val row = ((z + 64f) * .5f).roundToInt()
+        for (j in row - 2..row + 2) for (i in col - 2..col + 2) {
+            val dx = 2 * i - 64 - x
+            val dz = 2 * j - 64 - z
+            val weight = maxOf(0f, 1f - .06f * (dx * dx + dz * dz))
+            cover[j][i] = maxOf(cover[j][i], weight * weight)
+        }
+    }
+
+    fun apply(x: Int, z: Double, rgb: Int): Int {
+        if (z <= 126 || (x in -6..166 && z <= 226)) return rgb
+        val shade = cover[((z + 64) * .5).roundToInt()][(x + 64) / 2]
+        val light = (((rgb ushr 8) and 255) * (1f - .74f * shade)).roundToInt()
+        return (rgb and 0xff00ff) or (light shl 8)
+    }
 }
 
 private fun smooth(t: Double): Double {
@@ -192,7 +222,7 @@ private fun diffuse(x: Double, z: Double, n: TerrainPoint): Int {
 
 /** Eight separately cullable groups. The same spruce mask as the distant ridge costs two
  * faces per tree. Jittered contours and broad gaps in the timber expose the drainage cuts. */
-private fun treeBelts(root: (Float, Float) -> Float): List<Geometry> = List(8) { sector ->
+private fun treeBelts(root: (Float, Float) -> Float, shade: ForestShade): List<Geometry> = List(8) { sector ->
     val trees = Geometry(232)
     val random = Random(9151L + sector)
     val edge = sector / 2
@@ -221,6 +251,7 @@ private fun treeBelts(root: (Float, Float) -> Float): List<Geometry> = List(8) {
         }
         if (random.nextFloat() > density) continue
 
+        shade.mark(x, z)
         val r = hypot(80f - x, 110f - z)
         val tx = (110f - z) / r
         val tz = (x - 80f) / r

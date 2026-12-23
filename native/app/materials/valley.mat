@@ -389,12 +389,22 @@ fragment {
                 float spray = texture(materialParams_bough, getUV0(), -0.45).b;
                 opacity = spray;
                 col *= 0.55 + 0.51 * spray;
+                if (night) {
+                    // Baked sun spans the crown. Leave its spine in shade and
+                    // catch light along the thin outer sprays of each tier.
+                    vec2 fan = getUV0();
+                    float spine = 1.0 - abs(fan.x * 2.0 - 1.0);
+                    float tier = clamp(1.0 - fan.y - .59 * spine + .42 * (1.0 - spray), .0, 1.);
+                    col *= .77 + .85*tier;
+                    col += vec3(.18,.14,.10)*tier;
+                }
             } else if (layer > 0.95) {
                 highp vec2 fan = getUV0();
                 float needles = texture(materialParams_bough, fan, -0.65).r;
                 if (fan.x + fan.y > 0.0) {
                     opacity = smoothstep(0.26,0.44,needles);
                     col *= 0.68 + 0.37 * needles;
+                    if (night) col *= .72 + .61*fan.x;
                 } else {
                     float bark = variation(vec2(dot(pos.xz, vec2(1.257,0.91)), pos.y * 0.12));
                     col *= 0.90 + 0.84 * bark;
@@ -566,6 +576,9 @@ fragment {
             if (night) {
                 float low = 1.0 - smoothstep(8.0,36.0,pos.y);
                 haze += low * smoothstep(73.0,167.0,dist) * .115;
+                // Let foreground deodars stay darker than the distant firs.
+                if (layer > .95) haze *= 1.0 - .63 * smoothstep(47.,132.,dist);
+                else if (layer > .87) haze += .084 * smoothstep(152.,198.,dist) - .061;
             }
             col = mix(col, vec3(0.57, 0.66, 0.71), haze);
         }

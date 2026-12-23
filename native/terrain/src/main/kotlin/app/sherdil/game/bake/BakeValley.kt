@@ -3,6 +3,7 @@ package app.sherdil.game.bake
 import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.withArmouryDoor
 import app.sherdil.game.ridges.KashmirRidges
+import app.sherdil.game.ridges.RidgeMesh
 import app.sherdil.game.terrain.Chowki7
 import app.sherdil.game.terrain.HeightField
 import java.io.DataOutputStream
@@ -101,6 +102,27 @@ private fun writeScene(
     println("${target.name}: ${meshes.size + pieces.size} batches, ${target.length()} bytes")
 }
 
+/** The independent ridge feet used to break through the flat southern orbit.
+ * Let the planted snow apron carry the foreground. Keep every crest and
+ * the rear skirt fixed, and anchor the distant trees to this same surface. */
+internal fun nightSkirt(ridge: RidgeMesh): RidgeMesh {
+    val columns = ridge.indices[2].toInt() and 65535
+    val p = ridge.positions.copyOf()
+    fun smooth(t: Float): Float {
+        val u = t.coerceIn(0f, 1f)
+        return u * u * (3f - 2f * u)
+    }
+    for (i in 3 * columns until p.size - 6 * columns step 3) {
+        val x = p[i]
+        val z = p[i + 2]
+        val edge = maxOf(maxOf(-x, x - 160f), maxOf(-z, z - 220f))
+        if (z <= 110f || edge >= 44f) continue
+        val weight = smooth((z - 110f) / 24f) * (1f - smooth((edge - 16f) / 28f))
+        p[i + 1] -= (p[i + 1] + 8f) * weight
+    }
+    return RidgeMesh(p, ridge.colors, ridge.indices, ridge.duskUv)
+}
+
 fun main(args: Array<String>) {
     require(args.size in 1..2)
     val ground = Chowki7.create()
@@ -120,7 +142,7 @@ fun main(args: Array<String>) {
         val grass = nightGrass()
         val chips = trailFragments(world)
         require(posts.isNotEmpty() && 0L !in posts)
-        val dusk = duskShadows(KashmirRidges.build(dusk = true))
+        val dusk = duskShadows(KashmirRidges.build(dusk = true)).map(::nightSkirt)
         val duskRidges = dusk.flatMap(::ridgeSectors)
         val duskSkyLine = listOf(treeline(dusk.first()), skyBox)
         writeScene(File(args[1]), night.ground, listOf(night.land) + duskRidges + night.forest +
