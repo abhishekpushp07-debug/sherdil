@@ -194,7 +194,7 @@ class Mind {
 }
 
 class Minds internal constructor() : Part {
-    private val byFoe = sortedMapOf<Long, Mind>()
+    internal val byFoe = sortedMapOf<Long, Mind>()
 
     /**
      * Looking never stores anything, so a picture or a log cannot change the run. Before a man's first tick this
