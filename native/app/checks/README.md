@@ -498,3 +498,29 @@ the picture at 225° and 231°. The square view needs its own turn check.
 The hinged-door build reached the Android mission on the software
 emulator before the lighting, contact and runner changes. That launch
 does not verify the updated package or performance on a physical phone.
+
+### Both display shapes and physical cover
+
+Use `625fdf818` or later for the expanded 18-bearing supply probe. The
+two lenses share a verified eye position and pitch in this room. Their
+vertical fields of view are 46° and 54°. Regenerate the recordings.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*ArmouryPassageTest' --tests '*ArmourySurveyTest'
+python3 -B app/checks/night_supplies.py "$apk" "$reports/supplies.bin" "$reports/wide"
+python3 -B app/checks/night_supplies.py "$apk" "$reports/supplies.bin" "$reports/fold" --fold
+```
+
+The 864 × 720 projection showed the five items together at 221° and
+222°. The smallest visible area was 308 samples on the ammunition.
+The outer case still touches the left edge. Farther in, 229°, 230°
+and 233° retained all five on this projection, with the camera behind
+the soldier and inside the walls. The wider view retained its original
+doorway bearings. The near jamb can still disappear on the threshold turn.
+
+`ArmourySurveyTest` approached each of the 30 authored shapes plus the
+extra door with a 28 cm motion starting 16 cm short of contact. All 31
+blocked at 16 cm. Removing the corresponding piece from a copy restored
+28 cm of free travel each time. Moving trench 200 by a metre without
+changing its ID cleared the original site and blocked the new one. The
+seven matched departures still reached the same indoor point by both routes.
