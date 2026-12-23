@@ -159,6 +159,12 @@ class RadioMessageTest {
     }
 
     @Test
+    fun `Radio message · Sargana calls the hut what the game calls it`() {
+        val line = Phrase.MEN.line
+        assertTrue(Word.HUT.hinglish in line.hinglish && Word.HUT.hindi in line.hindi && Word.HUT.english in line.english, "$line")
+    }
+
+    @Test
     fun `Radio message · every phrase stays long enough to be read and said slowly`() {
         for (phrase in Phrase.entries) for (language in languages) {
             val text = language(phrase.line)

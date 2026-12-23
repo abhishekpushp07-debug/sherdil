@@ -19,7 +19,7 @@ enum class Speaker(val line: Line) {
  */
 enum class Phrase(val key: String, val speaker: Speaker, val line: Line, val ticks: Int, val static: Double) {
     POST("radio.post", Speaker.SARGANA, Line("Chowki Saat, raat ki duty.", "चौकी सात, रात की ड्यूटी।", "Post Seven, night duty."), 70, 0.35),
-    MEN("radio.men", Speaker.SARGANA, Line("Khandak: Bhola. Signal kamra: Sherdil.", "खंदक: भोला। सिग्नल कमरा: शेरदिल।", "Trench: Bhola. Signal hut: Sherdil."), 82, 0.35),
+    MEN("radio.men", Speaker.SARGANA, Line("Khandak: Bhola. Signal jhopdi: Sherdil.", "खंदक: भोला। सिग्नल झोपड़ी: शेरदिल।", "Trench: Bhola. Signal hut: Sherdil."), 86, 0.35),
     INSIDE("radio.inside", Speaker.SARGANA, Line("Yeh list humein andar ke aadmi ne di.", "यह लिस्ट हमें अंदर के आदमी ने दी।", "A man inside gave us this list."), 110, 0.15),
     FIRE_SEEN("radio.fire_seen", Speaker.GURU, Line("Aag dikh gayi, puttar. Shabash.", "आग दिख गई, पुत्तर। शाबाश।", "I see the fire, puttar. Well done."), 100, 0.2),
     DAWN("radio.dawn", Speaker.GURU, Line("Chowki khadi hai. Subah baat karenge.", "चौकी खड़ी है। सुबह बात करेंगे।", "The post stands. We talk at dawn."), 100, 0.2),
