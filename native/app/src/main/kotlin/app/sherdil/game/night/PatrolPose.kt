@@ -9,6 +9,7 @@ import app.sherdil.firstnight.STAIR_FOOT
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
@@ -100,12 +101,25 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         // last bearing while the flash is visible, then lower over seven ticks.
         val release = if (upper == UpperPose.IDLE && body.action == null && sinceShot != null)
             (1 - (sinceShot + 1 - FLASH_TICKS) / 7.0).coerceIn(0.0, 1.0) else 0.0
-        val raised = when (upper) {
+        val posted = body.shelter?.let { it.guard == Guard.PEEKING && it.ticks == 0 } == true &&
+            (weapon == Weapon.INSAS || weapon == Weapon.AK) && body.action == null &&
+            body.hp > .0 && body.stance == Stance.STAND && sinceShot != null
+        // The next shot always starts on its true sight line. Let the stock
+        // move against the shoulder during the intervening ticks, then lower
+        // from that hold rather than dipping between rounds of one burst.
+        val reaction = if (!posted) .0 else when (sinceShot) {
+            1L -> if (weapon == Weapon.AK) 3.25 else 2.65
+            2L -> 1.18
+            3L -> .34
+            else -> .0
+        }
+        val brace = if (posted) (1.0 - ((sinceShot ?: 0L) - 4L) / 9.0).coerceIn(.0, 1.0) else .0
+        val raised = maxOf(brace, when (upper) {
             UpperPose.IDLE -> release
             UpperPose.ROLLING, UpperPose.CLIMBING, UpperPose.DOWN -> 0.0
             UpperPose.SETTLING -> (1 - body.aim.settle / ceil(weapon.settle / DT).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
             else -> 1.0
-        }
+        })
         val low = if (body.hp <= 0 || upper == UpperPose.ROLLING || upper == UpperPose.CLIMBING) .0 else posture.prone
         // Share a prone pistol turn over four of its six settling ticks.
         // Both hands can then follow the sights with two ticks left to aim.
@@ -114,7 +128,7 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         val aim = history.aim(1.0 - trail)
         val heading = aim?.heading ?: Math.toDegrees(body.heading)
         val stance = if (body.stance == Stance.STAND) 0.0 else 1.0
-        val pitch = aim?.pitch ?: .0
+        val pitch = (aim?.pitch ?: .0) + reaction
         val direction = heading - Math.toDegrees(place.heading)
         val dip = history.dip()
         val shelter = body.shelter?.takeIf { edge ->

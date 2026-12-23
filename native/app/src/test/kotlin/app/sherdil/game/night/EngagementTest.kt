@@ -3,6 +3,8 @@ package app.sherdil.game.night
 import app.sherdil.rules.Event
 import app.sherdil.rules.Status
 import app.sherdil.rules.fingerprint
+import app.sherdil.actors.hold.Recent
+import app.sherdil.actors.rig.PALETTE_FLOATS
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -14,7 +16,10 @@ class EngagementTest {
         val game = NightSession()
         val world = game.world
         val man = world.soldier
-        val recorder = GuardRecorder(PatrolStart(game))
+        val patrol = PatrolStart(game)
+        val recorder = GuardRecorder(patrol)
+        val recent = Recent(man.id)
+        val recovery = mutableMapOf<Int, Double>()
         val lens = ChaseCamera().apply { resize(960, 540) }
         val effects = ShotMesh()
         val bytes = ByteBuffer.allocate(ShotMesh.QUADS * 4 * ShotMesh.STRIDE).order(ByteOrder.LITTLE_ENDIAN)
@@ -42,6 +47,7 @@ class EngagementTest {
                     game.cover(tick < 295)
                 }
                 assertEquals(1, game.frame(time))
+                recent.observe(world)
                 assertEquals(Status.PLAYING, world.status)
                 val frame = tick - first + 1
                 fun ease(start: Int, span: Int) = ((frame - start).toDouble() / span).coerceIn(.0, 1.0).let {
@@ -54,6 +60,15 @@ class EngagementTest {
                 assertEquals(46.0, lens.fov, .0)
                 val before = world.fingerprint()
                 snapshot(lens, frame)
+                // Sample the actual bore while the first patrol returns fire.
+                // The flash tick must stay true to the shot. The support hand
+                // then raises the barrel and settles back before the next burst.
+                if (frame in 79..85) {
+                    val shot = requireNotNull(recent.aim())
+                    val pose = patrol.pose(man.id).matrices(world)
+                    val bore = Math.toDegrees(kotlin.math.asin(-pose[PALETTE_FLOATS + 9].toDouble()))
+                    recovery[frame] = bore - shot.pitch
+                }
                 val quads = effects.write(game.bursts.effects, lens, bytes)
                 tape.writeInt(quads)
                 tape.write(bytes.array(), 0, bytes.remaining())
@@ -77,6 +92,14 @@ class EngagementTest {
             }
         }
         assertTrue(incoming.size >= 3 && outgoing.size >= 10 && damage > 0)
+        println("Gun over aim $recovery")
+        for (shot in listOf(79, 81)) {
+            assertEquals("clear bore on shot $shot", .0, recovery.getValue(shot), .15)
+            assertTrue("no shoulder response $recovery", recovery.getValue(shot + 1) in 1.8..3.5)
+        }
+        assertTrue(recovery.getValue(83) in .55..1.7)
+        assertTrue(recovery.getValue(84) in .0.. .65)
+        assertEquals(.0, recovery.getValue(85), .15)
         assertTrue(active >= 50 && peak in 1..ShotMesh.QUADS)
         println("Incoming $incoming, return $outgoing, damage $damage, $active active frames, peak $peak quads")
     }
