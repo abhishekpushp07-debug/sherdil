@@ -99,6 +99,8 @@ class ReplayTest {
     @Test
     fun `Fingerprint · the place and the watch count`() {
         val zone = Zone(Shape.Box(1.0, 1.0, 3.0, 3.0), Surface.SNOW, ground = 12.0)
+        val floor = Deck.Floor(Shape.Box(1.0, 1.0, 6.0, 6.0), height = 3.0)
+        val stair = Deck.Stair(floor.box, Up.EAST, foot = 0.0, head = 3.0, treads = 17)
         fun patrol(vararg points: Vec2) = range.copy(foes = range.foes.map { it.copy(routine = Routine.Patrol(points.toList())) })
         val places = listOf(
             range,
@@ -107,6 +109,15 @@ class ReplayTest {
             range.copy(zones = listOf(zone)),
             range.copy(zones = listOf(zone.copy(surface = Surface.WOOD))),
             range.copy(zones = listOf(zone.copy(ground = 13.0))),
+            range.copy(decks = listOf(floor)),
+            range.copy(decks = listOf(floor.copy(height = 2.0))),
+            range.copy(decks = listOf(floor.copy(solid = true))),
+            range.copy(decks = listOf(floor.copy(box = floor.box.copy(h = 6.1)))),
+            range.copy(decks = listOf(stair)),
+            range.copy(decks = listOf(stair.copy(up = Up.WEST))),
+            range.copy(decks = listOf(stair.copy(foot = 0.1))),
+            range.copy(decks = listOf(stair.copy(head = 2.9))),
+            range.copy(decks = listOf(stair.copy(treads = 18))),
             range.copy(weather = Weather.FOG),
             range.copy(cover = range.cover.map { it.copy(shape = Shape.Circle(5.0, 5.0, 1.0)) }),
             range.copy(cover = range.cover.map { it.copy(kindId = CoverKind.SANDBAG_WALL.id) }),
@@ -124,6 +135,7 @@ class ReplayTest {
     fun `World · a copy lives its own life`() {
         val rich = range.copy(
             zones = listOf(Zone(Shape.Box(1.0, 1.0, 3.0, 3.0), Surface.SNOW, ground = 12.0)), weather = Weather.FOG, lamps = listOf(Vec2(1.0, 1.0)),
+            decks = listOf(Deck.Floor(Shape.Box(1.0, 1.0, 2.0, 2.0), height = 3.0)),
             items = range.items + ScenarioItem(9, "ak", Vec2(31.0, 60.0)),
         )
         val world = rich.world(seed = 7, Options(Difficulty.SHERDIL, autoSidearm = true))
@@ -139,7 +151,7 @@ class ReplayTest {
         world.visible += 5
         world.events += Event.Lost()
         world.status = Status.WON
-        fun World.passing() = listOf(status, controls, lastControls, visible.toList(), lights.toList(), events.toList(), scenarioId, options, weather, lamps, zones)
+        fun World.passing() = listOf(status, controls, lastControls, visible.toList(), lights.toList(), events.toList(), scenarioId, options, weather, lamps, zones, decks)
         val finished = world.copy()
         assertEquals(world.passing(), finished.passing())
         assertEquals(world.fingerprint(), finished.fingerprint())

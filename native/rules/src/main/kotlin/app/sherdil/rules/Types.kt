@@ -165,7 +165,7 @@ class Aim {
     }
 }
 
-/** Why the soldier holds his fire although his target is good enough to shoot. */
+/** Why the soldier holds his fire although his target is good enough to shoot. The one that matters most to the player comes first. */
 enum class Holding { CIVILIAN, PRISONER, TOO_DARK }
 
 /** The soldier the player controls. */

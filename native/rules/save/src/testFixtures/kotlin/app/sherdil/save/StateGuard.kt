@@ -14,7 +14,9 @@ import kotlin.test.fail
 
 /** The record takes these from the scenario or the run itself, and capture refuses a world where they differ. */
 private val FIXED = setOf(
-    "World.scenarioId", "World.size", "World.zones", "World.lamps", "World.weather", "World.terrain", "World.status",
+    "World.scenarioId", "World.size", "World.zones", "World.decks", "World.lamps", "World.weather", "World.terrain", "World.status",
+    // The world works it out from its decks.
+    "World.highestStep",
     // Capture refuses a dead man, so every world that can be saved has none.
     "World.death",
     // Always the same object as lastControls between two ticks, so the guard changes both together.

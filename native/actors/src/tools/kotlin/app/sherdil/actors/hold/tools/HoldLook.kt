@@ -332,6 +332,8 @@ fun hidden(eye: (Double) -> Vec3) = listOf(45.0, 90.0, 135.0, 180.0).joinToStrin
         }
     },
     "behind" to { sheet("hold-behind", 7, behind(Weapon.INSAS, listOf(1, 3, 5, 8, 20, 29, 31, 33, 36, 40, 45, 60, 71, 73, 75, 78, 86, 95, 110, 125, 140))) },
+    // As near as he may stand, at rest, on his way up and while he loads, from both sides and from behind.
+    "close" to { sheet("hold-close", 7, listOf(Weapon.INSAS, Weapon.SNIPER, Weapon.PISTOL).flatMap { gun -> listOf(90.0, 215.0).flatMap { behind(gun, listOf(20, 34, 36, 38, 45, 73, 110), 0.5, it) } }) },
     "sweep" to { sweep("hold-sweep", Weapon.INSAS, from = 40.0) },
     // The support arm is seen from his left, on the gun that asks most of it.
     "elbow" to { sweep("hold-elbow", Weapon.SHOTGUN, from = 300.0) },

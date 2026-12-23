@@ -74,7 +74,7 @@ internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, 
         header.seed, scenario.size, nextId = long(), soldier = soldier(fromOlderRules),
         foes = list { foe() }, civilians = list { civilian() }, items = list { item() }, cover = list { cover() },
         zones = scenario.zones, scenarioId = scenario.id, options = options,
-        weather = scenario.weather, lamps = scenario.lamps, terrain = place.terrain,
+        weather = scenario.weather, lamps = scenario.lamps, terrain = place.terrain, decks = scenario.decks,
     )
     world.resumeAt(moment)
     world.controls = moment.lastControls

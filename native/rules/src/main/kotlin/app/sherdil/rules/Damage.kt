@@ -86,6 +86,7 @@ fun applyHit(world: World, hit: Hit) {
     world.events += Event.Hit(
         hit.by, target.id, target.pos, before - target.hp, hit.cause, hit.from, hit.weapon, hit.gun, hit.head,
     )
+    if (target is Soldier) stopHealing(world)
     if (worn != null) {
         target[piece] = if (saved) null else worn.after(absorbed)
         if (target[piece] == null) world.events += Event.ArmourBroken(target.id, piece)

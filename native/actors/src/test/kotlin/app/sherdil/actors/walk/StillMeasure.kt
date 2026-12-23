@@ -101,6 +101,13 @@ class StillMeasure(
     /** The deepest skin below ground, and the joint it hangs on most. */
     fun sunk() = skins.withIndex().map { (f, it) -> Fault(max(0.0, -it.lowest) * 1000, f, jointName(SKIN.owner[it.lowestAt])) }.worst()
 
+    /** How high the lowest skin of a boot is above the ground in the last frame. */
+    fun lowestBoot(side: BodySide): Double {
+        val skin = SKIN.posed(palettes.last())
+        return (0 until SKIN.vertices).filter { v -> boneOf(SKIN.owner[v]).let { it == foot(side) || it == toe(side) } }
+            .minOf { v -> skin.at(v).let { it.y - ground(it.x, it.z) } }
+    }
+
     /** The deepest skin inside something solid. [depth] says how many metres a place in the world lies inside it, and less than 0 outside. */
     fun into(depth: (Vec3) -> Double) = take.indices.map { f ->
         val skin = SKIN.posed(palettes[f])
