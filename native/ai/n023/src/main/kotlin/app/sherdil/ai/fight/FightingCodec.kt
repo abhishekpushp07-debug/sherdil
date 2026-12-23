@@ -185,12 +185,14 @@ private fun SaveWriter.plan(plan: Plan) {
     flag(plan.blind)
     int(plan.sprayed)
     int(plan.unseen)
+    int(plan.seen)
+    flag(plan.kept)
     long(plan.ready)
 }
 
 private fun SaveReader.plan() = Plan(
     step = choice(Step.entries), spot = optional { spot() }, ticks = int(), fired = int(), blind = flag(),
-    sprayed = int(), unseen = int(), ready = long(),
+    sprayed = int(), unseen = int(), seen = int(), kept = flag(), ready = long(),
 )
 
 private fun SaveWriter.request(request: Request) {

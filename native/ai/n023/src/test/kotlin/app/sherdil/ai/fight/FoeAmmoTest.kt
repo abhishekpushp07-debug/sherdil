@@ -20,12 +20,12 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.reloadTicks
 import app.sherdil.save.Place
 import app.sherdil.save.Records
 import app.sherdil.save.SAMPLE
 import app.sherdil.save.sampleWorld
 import app.sherdil.save.saveAndOpen
-import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -41,7 +41,7 @@ class FoeAmmoTest {
         .saveAndOpen(sampleWorld().also { it.parts[PART] = part }).parts.getValue(PART)
 
     private val usable = Weapon.entries.filter { it.rpm > 0.0 }
-    private fun ticks(weapon: Weapon) = ((if (weapon.feed == Feed.PER_ROUND) weapon.reload * weapon.magazine else weapon.reload) * 30).roundToInt()
+    private fun ticks(weapon: Weapon) = reloadTicks(weapon) * if (weapon.feed == Feed.PER_ROUND) weapon.magazine else 1
 
     /** Every foe's gun and every gun on the ground, with its rounds. No serial may turn up twice, the soldier's included. */
     private fun guns(world: World): Map<Long, Int> {

@@ -18,6 +18,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
+import app.sherdil.rules.reloadTicks
 
 /** What one foe does in the fight. */
 class Fighter {
@@ -247,7 +248,7 @@ class Fighting internal constructor() : Part {
 
     /** One tick of changing his magazine. True once the gun is full. */
     internal fun reload(world: World, foe: Foe, gun: Gun): Boolean {
-        val left = reloads[foe.id] ?: seconds(gun.weapon.run { if (feed == Feed.PER_ROUND) reload * magazine else reload }).also {
+        val left = reloads[foe.id] ?: (reloadTicks(gun.weapon) * if (gun.weapon.feed == Feed.PER_ROUND) gun.weapon.magazine else 1).also {
             world.events += Event.Noise(foe.id, foe.pos, RELOAD_NOISE, foe.raised)
         }
         if (left > 1) {
@@ -512,6 +513,25 @@ fun takeGun(world: World, foe: Foe): Gun? = Fighting.attach(world).disarm(world,
  * launcher. From then on it is his, so whoever gives it must take it off the ground or out of the hands it was in.
  */
 fun giveGun(world: World, foe: Foe, gun: Gun): Boolean = Fighting.attach(world).arm(foe, gun)
+
+/** Ticks left of a reload that he has begun, or null. It stands still while something keeps him from it. Looking changes nothing. */
+fun reloadLeft(world: World, foe: Foe): Int? = Fighting.of(world).reloads[foe.id]
+
+/** What a foe has in his hands. A man who has not fought yet still has the gun of his kind, and nobody has counted it. */
+sealed interface InHand {
+    data object Nothing : InHand
+    data object Untouched : InHand
+
+    /** Only for reading. */
+    data class Held(val gun: Gun) : InHand
+}
+
+/** For a picture of him. Looking changes nothing, not even the serial of the next gun. */
+fun inHand(world: World, foe: Foe): InHand {
+    val fighting = Fighting.of(world)
+    val gun = fighting.guns[foe.id]
+    return if (!fighting.isArmed(foe)) InHand.Nothing else if (gun == null) InHand.Untouched else InHand.Held(gun)
+}
 
 /** Adds the fight, with the senses and the minds under it. */
 fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world ->
