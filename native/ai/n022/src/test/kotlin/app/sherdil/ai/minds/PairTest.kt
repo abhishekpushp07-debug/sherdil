@@ -16,6 +16,7 @@ import app.sherdil.rules.fingerprint
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
@@ -362,7 +363,7 @@ class PairTest {
         for (change in listOf<Mind.() -> Unit>({ enter(State.Alert(Vec2(15.0, 30.0))) }, { follow(State.Alert(Vec2(15.0, 30.0))) })) {
             val twin = world.copy()
             assertTrue(twin.mind().way!!.x > 0.0)
-            twin.mind().change()
+            change(twin.mind())
             assertNull(twin.mind().way)
         }
     }
@@ -445,5 +446,100 @@ class PairTest {
             world.play()
         }
         assertTrue(world.mind().state is State.Alert)
+    }
+
+    private val here = Vec2(50.0, 80.0)
+    private val there = Vec2(50.0, 10.0)
+    private fun World.known(foe: Foe) = (mind(foe).state as State.Alert).lastKnown
+
+    /** A pair 5 m or so apart, or as far as asked, and one of the two hears something new. */
+    private fun told(metres: Double, hears: Int, wall: CoverKind? = null, change: (World, Foe) -> Unit = { world, foe -> world.sense(foe).hear(world, there) }): World {
+        val world = alarmed(Vec2(50.0, 40.0), Vec2(50.0, 40.0 - metres), at = here)
+        world.play()
+        assertEquals(listOf<Long?>(2, 1), world.partners)
+        if (wall != null) world.addCover(wall, Shape.Box(40.0, 40.0 - metres / 2 - 0.2, 20.0, 0.4))
+        change(world, world.foes[hears])
+        world.play(2)
+        return world
+    }
+
+    @Test
+    fun `Pair · one man tells the other only what he can say to him`() {
+        for (hears in 0..1) {
+            for (wall in listOf(null, CoverKind.CRATE)) {
+                val near = told(5.5, hears, wall)
+                assertEquals(listOf(there, there), near.foes.map { near.known(it) }, "Man $hears, $wall")
+                assertEquals(listOf<Long?>(2, 1), near.partners)
+                // Against a third man the place counts as new as it is, whoever tells it.
+                assertEquals(near.minds[hears].newsTick, near.minds[1 - hears].newsTick)
+            }
+            for ((metres, wall) in listOf(6.6 to null, 15.0 to null, 5.5 to CoverKind.BRICK_WALL)) {
+                val world = told(metres, hears, wall)
+                val case = "Man $hears, $metres m, $wall"
+                assertEquals(there to here, world.known(world.foes[hears]) to world.known(world.foes[1 - hears]), case)
+                // They look in different places now, so each goes his own way.
+                assertEquals(listOf<Long?>(null, null), world.partners, case)
+                assertTrue(world.minds.none { it.covers }, case)
+            }
+            // While he sees the soldier he tells nothing. As soon as he does not, the other learns where he believes him.
+            val world = told(5.0, hears) { world, foe -> world.sense(foe).see(world, there, now = true) }
+            assertEquals(there to here, world.known(world.foes[hears]) to world.known(world.foes[1 - hears]))
+            world.sense(world.foes[hears]).see(world, there)
+            world.play(2)
+            assertEquals(listOf(there, there), world.foes.map { world.known(it) })
+        }
+    }
+
+    @Test
+    fun `Pair · the newer place counts and not that of the nearer man`() {
+        for (first in 0..1) for (metres in listOf(4.0, 12.0)) {
+            val world = field(Vec2(50.0, 30.0), Vec2(50.0, 30.0 + metres))
+            // One hears a step in the north. Later the other one, who is nearer to that place, hears one in the south.
+            val (north, south) = Vec2(50.0, 5.0) to Vec2(50.0, 55.0)
+            fun hears(index: Int, at: Vec2) = world.sense(world.foes[index]).let {
+                it.aware = 75.0
+                it.hear(world, at)
+            }
+            hears(first, north)
+            world.sense(world.foes[1 - first]).far = true
+            world.play(20)
+            world.sense(world.foes[1 - first]).far = false
+            hears(1 - first, south)
+            world.play(3)
+            if (metres < 6.0) {
+                assertEquals(listOf(south, south), world.foes.map { world.known(it) }, "Man $first heard it first")
+                assertEquals(listOf<Long?>(2, 1), world.partners)
+            } else {
+                assertEquals(north to south, world.known(world.foes[first]) to world.known(world.foes[1 - first]))
+                assertEquals(listOf<Long?>(null, null), world.partners)
+            }
+        }
+    }
+
+    @Test
+    fun `Pair · a step at the same place gives both more time, whoever hears it`() {
+        for (hears in 0..1) {
+            val world = alarmed(Vec2(50.0, 40.0), Vec2(50.0, 37.0), cover = crates)
+            world.play(560)
+            val left = world.minds.maxOf { it.ticksLeft!! }
+            world.sense(world.foes[hears]).hear(world, last + Vec2(0.2, 0.0))
+            world.play(3)
+            assertTrue(world.minds.all { it.ticksLeft!! >= left + 300 }, "Man $hears: from $left to ${world.minds.map { it.ticksLeft }}")
+        }
+    }
+
+    @Test
+    fun `Pair · whoever becomes the second man leaves his own search behind`() {
+        val world = alarmed(Vec2(50.0, 50.0), Vec2(50.0, 15.0), cover = crates)
+        world.sense(world.foes[1]).far = true
+        world.play(400)
+        assertTrue(world.minds[0].way != null && (world.minds[0].state as State.Alert).points.isNotEmpty())
+        // The other one starts right at the place, so he leads.
+        world.foes[1].pos = last
+        world.sense(world.foes[1]).far = false
+        world.play(2)
+        assertTrue(world.minds[0].covers)
+        assertEquals(State.Alert(last), world.minds[0].state)
+        assertTrue(!world.minds[0].there && world.minds[0].way == null)
     }
 }

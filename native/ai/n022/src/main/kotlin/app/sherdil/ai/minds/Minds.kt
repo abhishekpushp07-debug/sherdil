@@ -15,6 +15,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
 import app.sherdil.rules.minus
+import kotlin.math.max
 
 /** What the body shows. The renderer draws it. */
 enum class Pose { STAND, WALK, SIT, WARM, LIE, TALK, WORK, AIM, POINT, KNEEL }
@@ -124,6 +125,9 @@ class Mind {
     /** The tick of the newest noise he dealt with. */
     internal var noiseTick = -1L
 
+    /** The tick in which he, or the man who told him, last saw or heard anything. Of two places the one with the newer tick counts. */
+    internal var newsTick = -1L
+
     /** The tick of the last shot or blast he heard, or round he felt. The next quiet sound takes its place among his senses. */
     internal var alarmTick: Long? = null
 
@@ -224,6 +228,7 @@ class Mind {
         it.progress = progress
         it.thoughtTick = thoughtTick
         it.noiseTick = noiseTick
+        it.newsTick = newsTick
         it.alarmTick = alarmTick
     }
 
@@ -258,6 +263,7 @@ class Mind {
         addOptional(progress) { it.digest(this) }
         add(thoughtTick)
         add(noiseTick)
+        add(newsTick)
         addOptional(alarmTick) { add(it) }
     }
 }
@@ -336,6 +342,7 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
     mind.thoughtTick = world.tick
     mind.noiseTick = noise?.tick ?: mind.noiseTick
     if (noise?.alarms == true) mind.alarmTick = noise.tick
+    if (sight || noise != null) mind.newsTick = max(noise?.tick ?: -1, sense.lastSeenTick ?: -1)
 
     countDown(world, foe, mind)
     if (free) foe.velocity = AT_REST

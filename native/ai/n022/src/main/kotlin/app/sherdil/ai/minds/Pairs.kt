@@ -62,16 +62,44 @@ private fun World.justNow(alarm: Long?) = alarm != null && tick - alarm < UNDER_
 private fun World.searches(foe: Foe) =
     near(foe) && Minds.of(this)[foe].let { it.state is State.Alert && !it.taken && !it.busy } && !underFire(foe)
 
+/** Two men this close can whisper, when nothing high stands between them. */
+private const val WHISPER_METRES = 6.0
+
+/** What a man on alert believes. */
+private val Mind.believed get() = (state as State.Alert).lastKnown
+
 /**
- * The man he searches with. A pair stays as it is until one of them is gone, fights, is under fire, is far away or is moved
- * by another phase. Then the other goes on alone: in the time that is left when his partner is only far away or has just given up, and otherwise all over again.
+ * Two men search one place, or the one with the older news can hear the newer place from the other. Nobody tells where
+ * the soldier is while he sees him, because then the other would aim at a man only his partner can see.
+ */
+private fun World.agree(foe: Foe, other: Foe): Boolean {
+    val (mine, his) = Minds.of(this).let { it[foe] to it[other] }
+    if (distance(mine.believed, his.believed) < APART_METRES) return true
+    val teller = if (mine.newsTick >= his.newsTick) foe else other
+    return distance(foe.pos, other.pos) <= WHISPER_METRES && clear(this, foe.pos, other.pos) && !Senses.of(this)[teller].seesNow
+}
+
+/** Both know the newer place from now on. */
+private fun share(one: Mind, other: Mind) {
+    if (distance(one.believed, other.believed) < APART_METRES) return
+    val (newer, older) = if (one.newsTick >= other.newsTick) one to other else other to one
+    older.follow(State.Alert(newer.believed))
+    older.newsTick = newer.newsTick
+}
+
+/**
+ * The man he searches with. A pair stays as it is until one of them is gone, fights, is under fire, is far away, is moved by
+ * another phase or knows of another place and cannot tell it. Then the other goes on alone: in the time that is left when his partner is only far away or has just given up, and otherwise all over again.
  */
 internal fun partner(world: World, foe: Foe, mind: Mind): Mind? {
     val minds = Minds.of(world)
     val old = mind.partner ?: return if (world.searches(foe)) pair(world, foe, mind) else null
     val other = world.foe(old)
     val his = other?.let { minds[it] }
-    if (other != null && his?.partner == foe.id && world.searches(other) && world.searches(foe)) return his
+    if (other != null && his?.partner == foe.id && world.searches(other) && world.searches(foe) && world.agree(foe, other)) {
+        share(mind, his)
+        return his
+    }
     val state = mind.state as State.Alert
     val left = mind.ticksLeft
     // The leader has his own search already. The second man begins one.
@@ -90,20 +118,21 @@ private fun pair(world: World, foe: Foe, mind: Mind): Mind? {
     for (other in world.foes) {
         val away = distance(foe.pos, other.pos)
         val first = away < metres || away == metres && other.id < (best?.id ?: Long.MAX_VALUE)
-        if (first && other !== foe && minds[other].partner == null && world.searches(other)) {
+        if (first && other !== foe && minds[other].partner == null && world.searches(other) && world.agree(foe, other)) {
             best = other
             metres = away
         }
     }
     val other = best ?: return null
     val his = minds.own(other)
-    val mine = (mind.state as State.Alert).lastKnown
+    share(mind, his)
+    val mine = mind.believed
     val order = compareBy<Foe>({ distance(it.pos, mine) }, { it.id })
     val leads = order.compare(foe, other) < 0
     val (leader, second) = if (leads) mind to his else his to mind
     // The one with more time left gives it to both. Null is a whole search.
     val left = mind.ticksLeft?.let { a -> his.ticksLeft?.let { b -> max(a, b) } }
-    second.follow(State.Alert((leader.state as State.Alert).lastKnown))
+    second.follow(State.Alert(second.believed))
     second.covers = true
     mind.partner = other.id
     his.partner = foe.id

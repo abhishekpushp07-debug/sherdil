@@ -165,11 +165,11 @@ private fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, sense
     val partner = partner(world, foe, mind)
     val spot = sense.clue
     if (news && spot != null) {
-        for (one in if (partner == null) listOf(mind) else listOf(mind, partner)) {
-            // He is at this place already. More sound gives him more time, but does not make him start again.
-            if (one.there && one.point == 0 && distance(spot, state.lastKnown) < LOOK_METRES) one.ticksLeft = null
-            else one.follow(State.Alert(spot))
-        }
+        // He is at this place already. More sound gives him more time, but does not make him start again.
+        if (mind.there && mind.point == 0 && distance(spot, state.lastKnown) < LOOK_METRES) mind.ticksLeft = null
+        else mind.follow(State.Alert(spot))
+        // The two share their time. The place he tells his partner in the next tick, when he can.
+        partner?.ticksLeft = null
         return null
     }
     if (partner != null && partner.thoughtTick == world.tick) {
