@@ -129,7 +129,7 @@ private class Hand(val r: Random, val ground: Ground) {
         if (tie > 0) { tie--; return Deed(Input(tie = true, holdFire = true), null) }
         when {
             !calm -> {}
-            given.isNotEmpty() && r.nextInt(120) == 0 -> { val m = given.random(r); go(Vec2(m.pos.x + 0.9, m.pos.y)); tie = 20 + r.nextInt(120); left = 0; return Deed(Input(tie = true, holdFire = true), act) }
+            given.isNotEmpty() && r.nextInt(8) == 0 -> { val m = given.random(r); go(Vec2(m.pos.x + 0.9, m.pos.y)); tie = 20 + r.nextInt(120); left = 0; return Deed(Input(tie = true, holdFire = true), act) }
             ground.name == "chowki7" && r.nextInt(150) == 0 -> go(listOf(Vec2(54.0, 96.0), Vec2(79.0, 118.5), Vec2(98.0, 107.0), Vec2(84.0, 101.0), Vec2(61.0, 87.0)).random(r)).also { left = 90; mx = 0.0; my = 0.0; take = listOf(1L, 2L, 3L, 303L, 304L).random(r); hold = 70 }
             r.nextInt(150) == 0 -> w.foes.filter { it.hp > 0 }.randomOrNull(r)?.let { m -> val a = m.heading + r.nextDouble(-0.6, 0.6); val dd = r.nextDouble(3.0, 22.0); Vec2(m.pos.x + kotlin.math.sin(a) * dd, m.pos.y - kotlin.math.cos(a) * dd).takeIf(::open)?.let(::go) }
             r.nextInt(150) == 0 -> w.cover.filter { it.kind.height == CoverHeight.LOW && it.shape is Shape.Box && (it.shape as Shape.Box).h < 1.3 }.randomOrNull(r)?.let { c -> val b = c.shape as Shape.Box; Vec2(b.x + b.w / 2, b.y + b.h + 0.45).takeIf { it.x in 1.0..w.size.w - 1 && it.y in 1.0..w.size.h - 1 }?.let { p -> go(p); mx = 0.0; my = -1.0; left = 40; return Deed(Input(my = -1.0), act) } }
