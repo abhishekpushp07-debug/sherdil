@@ -234,8 +234,8 @@ internal fun minds(walker: Walker) = Rule { world ->
         }
         // Whoever moves him instead does so in a later rule.
         foe.velocity = AT_REST
-        // A far man still means to do what he announced. The others never will.
-        if (!sense.far) mind.pending = null
+        // He never does what he announced. For a far man it would come much later, when nobody remembers the warning.
+        mind.pending = null
     }
 }
 
