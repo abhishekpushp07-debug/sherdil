@@ -1,10 +1,12 @@
 package app.sherdil.actors.walk
 
 import app.sherdil.actors.walk.Joint.*
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.plus
 import app.sherdil.rules.times
@@ -15,6 +17,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** From one way of moving to another: faster, slower, sideways, backwards and against a wall. */
@@ -131,5 +134,41 @@ class ChangeTest {
             take.measure.slide().let { assertTrue(it.value < 2.0, "to $bearing, a target at $at: $it") }
             take.measure.boneError().let { assertTrue(it.value < 0.5, "to $bearing, a target at $at: $it") }
         }
+    }
+
+    // N019.12
+
+    private fun walled(push: Vec2, wall: Shape) = field(Vec2(50.0, 50.0)).also { it.addCover(CoverKind.BRICK_WALL, wall) }.let { world ->
+        film(world, 140, 2) { Input(mx = push.x, my = push.y, sprint = true) }
+    }
+
+    @Test fun `against a wall his legs stand still`() {
+        for (tilt in listOf(0.0, 0.0025)) {
+            val take = walled(Vec2(cos(tilt), sin(tilt)), Shape.Box(53.0, 40.0, 1.0, 20.0))
+            val stop = (1..120).first { take.phases[it] > 0.5 && take.phases[it + 1] - take.phases[it] < 1e-3 } + 12
+            assertTrue(stop < 80, "He reaches the wall")
+            assertTrue(take.phases[stop + 60] - take.phases[stop] < 1e-9, "The phase grows ${take.phases[stop + 60] - take.phases[stop]} at a tilt of $tilt")
+            assertEquals(emptyList(), take.contacts.filter { it.tick in stop..stop + 60 }, "No feet land at a tilt of $tilt")
+        }
+    }
+
+    @Test fun `along a wall he steps for the ground he really covers`() {
+        for (degrees in listOf(30, 60, 80)) {
+            val push = Vec2(cos(Math.toRadians(90.0 - degrees)), sin(Math.toRadians(90.0 - degrees)))
+            val take = walled(push, Shape.Box(51.0, 30.0, 1.0, 60.0))
+            val from = 40
+            val far = abs(take.atTick(140)[PELVIS].z - take.atTick(from)[PELVIS].z)
+            val landings = take.contacts.count { it.tick in from..140 }
+            assertTrue(landings <= far / 0.45 + 2, "at $degrees: $landings landings for $far m")
+        }
+    }
+
+    @Test fun `sheets of the changes`() {
+        fun Take.cells(from: Int, count: Int = 24) = (from until from + count).map { "$it" to atTick(it) }
+        sheet("faster", film(field(), 80) { stick(if (it < 24) Gait.WALK else if (it < 36) Gait.RUN else Gait.SPRINT) }.cells(22))
+        sheet("release", film(field(), 80) { if (it < 40) stick(Gait.SPRINT) else Input() }.cells(36))
+        sheet("sidestep", aiming(Gait.WALK, 90).cells(40, 12), View.entries)
+        sheet("backing", aiming(Gait.WALK, 180).cells(40, 12), View.entries)
+        sheet("wall", walled(Vec2(1.0, 0.0), Shape.Box(53.0, 40.0, 1.0, 20.0)).cells(10))
     }
 }
