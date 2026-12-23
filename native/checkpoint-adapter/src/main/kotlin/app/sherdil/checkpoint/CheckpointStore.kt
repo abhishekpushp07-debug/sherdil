@@ -120,8 +120,17 @@ class CheckpointStore(private val files: Files, private val records: Records) {
         return records.read(files.read(name)).also { if (it is Reading.CouldNotLook) throw IOException(it.reason) }
     }
 
-    /** The player chose to begin again. The saves that were in the way are moved aside and kept. */
-    fun startFresh(): Unit = TODO("N034.25")
+    /**
+     * The player chose to begin again, although there are saves that cannot be opened. They are kept under other names, so
+     * the game can save again. Whole saves stay where they are.
+     */
+    fun startFresh(): Saved = try {
+        val there = GENERATIONS.keys.associateWith(::look)
+        for ((name, reading) in there) if (reading != null && reading !is Reading.Opened) files.setAside(name)
+        Saved.Done
+    } catch (problem: IOException) {
+        Saved.Failed(Notice.SAVE_FAILED, problem.toString())
+    }
 
     private companion object {
         const val LATEST = "checkpoint.save"

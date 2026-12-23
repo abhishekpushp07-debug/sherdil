@@ -36,7 +36,11 @@ game around it, so these rules are the host's.
   stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
   knows leave the bag. A changed map does not open.
 
+- When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player. Call `startFresh()` only when he
+  chooses it. It deletes nothing. `CouldNotRead` is no reason to begin again, so offer to try once more.
+
 ## Messages
 
 - When a save fails, show `notice.text(language)` once, with the language of the profile, and let him play on. The saves
   from before are still whole. The reason beside the notice is for developers and is never shown.
+- When `ProfileStore` throws, show `noticeOf(problem)` in the same way.
