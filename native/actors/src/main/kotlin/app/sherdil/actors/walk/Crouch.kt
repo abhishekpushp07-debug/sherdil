@@ -128,7 +128,7 @@ internal class Lowering {
 }
 
 private val CROUCHED = stride(1.12, 0.0, 0.15, 0.56, 0.000, 0.56, 0.000, 0.05, 0.00, -0.30, 0.0, 0.20, 0.90)
-private val CROUCHING = stride(1.20, 0.27, 0.12, 0.60, 0.008, 0.60, 0.030, 0.07, 0.15, -0.90, 0.05, 0.35, 0.90)
+private val CROUCHING = stride(1.20, 0.27, 0.12, 0.595, 0.008, 0.60, 0.030, 0.07, 0.15, -0.90, 0.05, 0.35, 0.90)
 private val TUCKED = CROUCHED.copy(hips = 0.365, width = 0.16)
 private val TUCKING = CROUCHING.copy(hips = 0.47, width = 0.14)
 

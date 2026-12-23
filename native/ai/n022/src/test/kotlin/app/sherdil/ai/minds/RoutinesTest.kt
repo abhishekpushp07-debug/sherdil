@@ -346,4 +346,19 @@ class RoutinesTest {
         assertEquals(before, far.fingerprint(), "Only a calm man goes about his job")
         assertTrue(distance(near.foes[0].pos, a.pos) < 10.0)
     }
+
+    @Test
+    fun `Routines · a man who is pinned in the tick he goes far away does his job at full speed`() {
+        val ends = listOf(false, true).map { pinned ->
+            val world = field(Vec2(20.0, 20.0))
+            world.play()
+            world.mind().pinned = pinned
+            world.sense().far = true
+            world.play()
+            world.assign(Roster(listOf(Place("post", Vec2(20.0, 30.0))), mapOf(1L to Duty.Post("post", 0.0))))
+            walkRoutine(world, world.foes[0], 60)
+            world.foes[0].pos
+        }
+        assertEquals(ends[0], ends[1])
+    }
 }

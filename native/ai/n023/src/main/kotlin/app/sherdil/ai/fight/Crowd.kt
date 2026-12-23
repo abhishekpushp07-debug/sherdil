@@ -1,0 +1,94 @@
+package app.sherdil.ai.fight
+
+import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.Foe
+import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.distance
+import app.sherdil.rules.minus
+import app.sherdil.rules.slide
+import app.sherdil.rules.times
+import kotlin.math.abs
+
+/** Two men this close touch each other. */
+internal const val APART_METRES = 2 * BODY_RADIUS
+
+/** Two men on different floors are not in each other's way. */
+private const val FLOOR_METRES = 1.0
+
+/** So long he tries to get round somebody. Then he squeezes through, or a full doorway would hold everybody for ever. */
+private const val SQUEEZE_TICKS = 3 * TICKS_PER_SECOND
+
+/** He gives the other so long to go away. */
+private const val MAKE_WAY_TICKS = TICKS_PER_SECOND / 2
+
+/** As far as a crowd round one place reaches. */
+private const val CROWD_METRES = 4.0
+
+/** Ways round somebody, as parts of the straight way and of the way to its right. Everybody keeps right, so two who meet pass each other. */
+private val ROUND = listOf(Vec2(0.7, 0.7), Vec2(0.0, 1.0), Vec2(-0.5, 0.8))
+
+/** Whoever keeps his place lets nobody else stand there. Prisoners and civilians may stand in a door for good, so they keep none. */
+private class Near(val at: Vec2, val alive: Boolean, val keeps: Boolean = false)
+
+private fun near(world: World, foe: Foe, reach: Double): List<Near> = buildList {
+    val from = foe.pos
+    fun add(at: Vec2, alive: Boolean, keeps: Boolean) {
+        if (abs(at.x - from.x) < reach && abs(at.y - from.y) < reach) add(Near(at, alive, keeps))
+    }
+    for (other in world.foes) if (other !== foe && abs(other.raised - foe.raised) < FLOOR_METRES) add(other.pos, other.hp > 0, keeps = other.hp > 0 && !other.surrendered)
+    for (civilian in world.civilians) add(civilian.pos, alive = true, keeps = false)
+    add(world.soldier.pos, alive = true, keeps = true)
+}
+
+/** Whether somebody stands so near to this place that nobody else can stand there. */
+private fun isTaken(world: World, foe: Foe, at: Vec2) =
+    near(world, foe, distance(foe.pos, at) + APART_METRES).any { it.keeps && distance(it.at, at) < APART_METRES }
+
+/** Whether a prisoner or a civilian stands on his goal and he is already beside them. He does not wait for them to go. */
+private fun meetsHarmless(who: List<Near>, foe: Foe, goal: Vec2) =
+    distance(foe.pos, goal) < 2 * APART_METRES && who.any { it.alive && !it.keeps && distance(it.at, goal) < APART_METRES }
+
+/** Whether he is as near to a place as others let him come. Those who stand round it can keep him a little farther off. */
+internal fun isKeptFrom(world: World, foe: Foe, at: Vec2, route: Route): Boolean {
+    val close = if (route.crowded > SQUEEZE_TICKS) CROWD_METRES else 2 * APART_METRES
+    return route.crowded > MAKE_WAY_TICKS && distance(foe.pos, at) < close && isTaken(world, foe, at)
+}
+
+/**
+ * Corrects the step that a man has just made from one place towards the next corner of his way, so that he goes round others
+ * or waits for them. He may always step away from somebody. The dead he goes round only where there is room.
+ */
+internal fun keepApart(world: World, foe: Foe, from: Vec2, corner: Vec2, route: Route) {
+    val to = foe.pos
+    val step = distance(from, to)
+    if (step == 0.0) return
+    val others = near(world, foe, APART_METRES + 2 * step)
+    fun inWay(at: Vec2, who: List<Near>) = who.any { distance(it.at, at) < APART_METRES && distance(it.at, at) < distance(it.at, from) }
+    if (!inWay(to, others)) {
+        if (others.isEmpty()) route.crowded = 0
+        return
+    }
+    val living = others.filter { it.alive }
+    route.crowded++
+    val goal = checkNotNull(route.goal)
+    val patience = if (meetsHarmless(others, foe, goal)) MAKE_WAY_TICKS else SQUEEZE_TICKS
+    if (route.crowded > patience && !isTaken(world, foe, goal)) return
+    val ahead = (to - from) * (1 / step)
+    val right = Vec2(-ahead.y, ahead.x)
+    val grid = gridOf(world)
+    for (side in listOf(1.0, -1.0)) for (way in ROUND) {
+        val move = Vec2(ahead.x * way.x + right.x * way.y * side, ahead.y * way.x + right.y * way.y * side)
+        val end = slide(world, from, move * step).end
+        // He keeps his way: from there he must still see the corner.
+        if (distance(from, end) < step / 2 || inWay(end, others) || !grid.clear(end, corner)) continue
+        return moveTo(foe, from, end)
+    }
+    if (inWay(to, living)) moveTo(foe, from, from)
+}
+
+private fun moveTo(foe: Foe, from: Vec2, end: Vec2) {
+    foe.pos = end
+    foe.velocity = (end - from) * TICKS_PER_SECOND.toDouble()
+}

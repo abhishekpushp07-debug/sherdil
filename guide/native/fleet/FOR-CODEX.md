@@ -19,6 +19,28 @@ Collected by the Claude lead from all machines. Every line comes from a test, a 
 - `soldier.holding` says why his gun is silent: a civilian or a prisoner in the line, and soon darkness. Without a sign for it the silence looks like a fault.
 - When help is called, `HelpCall.eta` gives the seconds until it comes.
 
+## A full bag (N011.25)
+
+Without this the player only reads that there is no room, and never that a mission item would fit after an exchange.
+
+- `offeredItem(world)` names the thing for the take button. `Input(take = item.id)` takes it. What fits is taken, and the rest stays on the ground.
+- When nothing fits, the event `PackRefused(itemId, reason)` comes. `refusalText(reason)` says why, and `itemName(itemId)` gives the name, both in three languages.
+- On `Refusal.HEAVY` ask `roomFor(world.soldier, itemId, count)`. It changes nothing and never names a mission item. The count is 1, or 2 for the claymores of a mission.
+  - An empty list: it fits now. Take it.
+  - One `DropPack(itemId, count)`: offer the exchange, "put down 2 medkits, take the radio". When the player agrees, send **one** input with both: `Input(dropPack = drop, take = item.id)`. Rounds underfoot fill any room that is free for even one tick.
+  - More than one: send only the first, then `Input()` for one tick, and ask again.
+  - Null: no exchange helps. Say so, and point to a bigger pack.
+- On `Refusal.LIMIT` offer nothing. He already carries as many rounds of that calibre as he may.
+- The first press must be over before the exchange: one tick with neither `take` nor `dropPack`. Ask again if he has moved or anything changed while he was reading. The fight goes on meanwhile.
+- `PackTest` plays this example from the refusal to the exchange.
+
+## Small things the host calls or draws
+
+- **Warning mark.** `Minds.of(world)[foe].pending` is `Pending(act, ticksLeft)?`, null when no warning runs, and it is saved. Draw the mark while `foe.hostile && pending != null`.
+- **Camera push (decision 74).** 0.15 to 0.2 degrees up for each of the soldier's rounds, back in 3 to 4 ticks. It never moves the aim, never adds up in a burst and can be switched off.
+- **After a won night (N034).** Call `ProfileStore.win` once, when the result screen appears, and again if it throws. Call `ProfileStore.begin` only for a new attempt and `ProfileStore.resume` when he goes on with a save. Show totals from `profile.claimed`.
+- **Save, resume, retry.** The order of the calls stands in the last section of `guide/native/evidence/Claude/N044.md`.
+
 ## Bodies and pictures (N028, N030)
 
 - `Walker` (legs), `Recent` and `hold` (arms and gun) and `FoeBody` (foes) take the finished world once after each tick, and a fraction for each frame between two ticks.

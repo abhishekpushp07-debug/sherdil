@@ -13,7 +13,6 @@ import app.sherdil.rules.hostile
 import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /** Metres per second of a man who suspects nothing. */
 private const val CALM_SPEED = 1.4
@@ -32,11 +31,25 @@ private const val RISE_TICKS = 3 * TICKS_PER_SECOND / 2
 private const val SWEEP_TICKS = 6 * TICKS_PER_SECOND
 
 /** Remembers where he began. It happens before anything can move him, and only once. */
-internal fun settle(foe: Foe, mind: Mind) {
+internal fun settle(world: World, foe: Foe, mind: Mind) {
     if (mind.route.isNotEmpty()) return
     val routine = foe.routine
-    mind.route = if (routine is Routine.Patrol && routine.points.isNotEmpty()) routine.points else listOf(foe.pos)
-    mind.facing = foe.heading
+    if (routine !is Routine.Patrol || routine.points.isEmpty()) return mind.stand(foe, foe.pos)
+    // All men of one beat get their lanes together, so it does not matter which of them is near first.
+    val minds = Minds.own(world)
+    val men = world.foes.filter { it.routine == routine && minds[it].duty == null }.sortedBy { it.id }
+    val lanes = men.map { minds[it].route }.filter { it.size == routine.points.size }.toMutableList()
+    for (man in men) {
+        val his = minds.own(man)
+        if (his.route.isNotEmpty()) continue
+        if (his.walkLane(man, routine.points, lanes, world, emptyList())) lanes += his.route else his.stand(man, man.pos)
+    }
+}
+
+/** He stays at this place and looks the way he looks now. */
+internal fun Mind.stand(foe: Foe, at: Vec2) {
+    route = listOf(at)
+    facing = foe.heading
 }
 
 /** One tick of his job. */
@@ -56,7 +69,7 @@ internal fun work(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walk
 
 /** One calm step towards a place. */
 internal fun stroll(world: World, foe: Foe, mind: Mind, to: Vec2, walker: Walker): Walk {
-    val walk = walker(world, foe, to, CALM_SPEED)
+    val walk = walker.go(world, foe, to, CALM_SPEED)
     // He turns on the spot before he sets off, and that is not walking.
     hold(foe, mind, if (foe.velocity == AT_REST) Pose.STAND else Pose.WALK)
     return walk
@@ -85,7 +98,7 @@ internal fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose
 /** He is blind only while he lies on his bed. On the way there he sees like anyone else. */
 private fun sleep(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
     // Someone may have moved him while he was far away.
-    if (distance(foe.pos, mind.route.single()) > ARRIVAL_METRES) getUp(mind, sense)
+    if (distance(foe.pos, mind.route.single()) > ON_IT_METRES) getUp(mind, sense)
     stay(world, foe, mind, walker, Pose.LIE)
     if (mind.pose != Pose.LIE) return
     sense.asleep = true
@@ -120,8 +133,12 @@ internal fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
 
 private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Double) {
     if (!mind.there) {
-        val walk = stroll(world, foe, mind, mind.route[mind.leg], walker)
+        val walk = stroll(world, foe, mind, mind.entry ?: mind.route[mind.leg], walker)
         if (walk == Walk.WALKING) return
+        if (mind.entry != null) {
+            mind.entry = null
+            return
+        }
         if (walk == Walk.STUCK && !mind.balked) {
             // One blocked point costs him that point. After two in a row he rests, so he does not push at walls all day.
             nextLeg(foe, mind)
@@ -152,7 +169,7 @@ private fun nextLeg(foe: Foe, mind: Mind) {
  * One look to the right, one to the left and back to the middle. In a short time, or when he turns slowly, he looks less
  * far aside, so that he can follow it and ends in the middle.
  */
-internal fun sweep(foe: Foe, tick: Int, ticks: Int) = min(LOOK_ANGLE, foe.turnPerTick * ticks / (2 * PI)) * sin(2 * PI * tick / ticks)
+internal fun sweep(foe: Foe, tick: Int, ticks: Int) = min(LOOK_ANGLE, foe.turnPerTick * ticks / (2 * PI)) * StrictMath.sin(2 * PI * tick / ticks)
 
 /**
  * Lets a calm man who is far away go on with his job for so many ticks at once, on the same path and with the same
@@ -163,7 +180,7 @@ fun walkRoutine(world: World, foe: Foe, ticks: Int, walker: Walker = ::walkTo) {
     if (!foe.hostile || mind.out || mind.state != State.Routine) return
     val own = mindOf(world, foe)
     val sense = Senses.of(world)[foe]
-    settle(foe, own)
+    settle(world, foe, own)
     // He has lived these ticks, so he misses none when he is near again.
     own.thoughtTick += ticks
     repeat(ticks) {
