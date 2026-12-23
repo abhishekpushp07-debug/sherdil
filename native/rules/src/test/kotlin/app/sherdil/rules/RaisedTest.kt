@@ -153,6 +153,34 @@ class RaisedTest {
     }
 
     @Test
+    fun `Raised · a foe who stands above him hurts him more from far away, and nobody else does`() {
+        /** What the first round of a foe 80 metres away takes from a man on the standard level, as a hit to the body. */
+        fun lost(foeRoof: Double, roof: Double, hill: Double = 0.0): Double {
+            val zones = listOf(Zone(Shape.Box(90.0, 0.0, 30.0, 120.0), Surface.GROUND, hill))
+            val world = field(Vec2(20.0, 50.0), Vec2(100.0, 50.0), zones = zones)
+            world.soldier.raised = roof
+            world.foes[0].raised = foeRoof
+            val gun = world.newGun(Weapon.INSAS)
+            val rules = Rules.BASE.with(Stage.AI) { if (gun.rounds-- == 20) shootAt(it, it.foes[0], gun.weapon, it.soldier, chance = 1.0, gun) }
+            rules.step(world, Input(holdFire = true))
+            val hit = world.events.filterIsInstance<Event.Hit>().single()
+            assertEquals(5L to 0L, hit.who to hit.target)
+            return hit.damage / if (hit.head) 2.2 else 1.0
+        }
+        // The rifle does 27, and he takes half. It fades from 45 to 110 metres, or from 51.75 to 126.5 from above.
+        val level = 13.5 * (1 - 0.65 * 35 / 65)
+        val above = 13.5 * (1 - 0.65 * 28.25 / 74.75)
+        assertTrue(above > level * 1.15)
+        assertEquals(above, lost(foeRoof = 3.0, roof = 0.0), 1e-9, "He stands on a roof")
+        assertEquals(above, lost(foeRoof = 0.0, roof = 0.0, hill = 3.0), 1e-9, "He stands on a hill")
+        assertEquals(above, lost(foeRoof = 1.0, roof = 0.0, hill = 2.0), 1e-9, "Both together")
+        assertEquals(level, lost(foeRoof = 0.0, roof = 0.0), 1e-9, "On the same ground")
+        assertEquals(level, lost(foeRoof = 2.9, roof = 0.0), 1e-9, "Not high enough")
+        assertEquals(level, lost(foeRoof = 3.0, roof = 3.0), 1e-9, "On two roofs of the same height")
+        assertEquals(level, lost(foeRoof = 0.0, roof = 3.0), 1e-9, "The soldier stands above")
+    }
+
+    @Test
     fun `Raised · he leans over the edge of a roof as over the edge of a hill`() {
         val bank = Zone(Shape.Box(20.5, 40.0, 0.4, 20.0), Surface.GROUND, 2.9)
         val hill = Zone(Shape.Box(19.9, 40.0, 0.2, 20.0), Surface.GROUND, 3.0)
