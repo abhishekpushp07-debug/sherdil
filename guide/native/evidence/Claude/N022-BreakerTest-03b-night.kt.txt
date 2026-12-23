@@ -1,0 +1,20 @@
+package app.sherdil.firstnight
+
+import app.sherdil.ai.minds.*
+import app.sherdil.rules.*
+import kotlin.math.*
+import kotlin.test.*
+
+/** The real night: nobody ever turns faster than his kind can. */
+class BreakerTest {
+    @Test fun `T4 through whole nights on Chowki 7 nobody turns more than once in a tick`() {
+        val bad = mutableMapOf<String, Int>(); var fast = 0; var n = 0L; val first = mutableListOf<String>()
+        for (seed in 1L..5L) { val (mission, night) = nightWithDoor(); val attempt = Attempt(mission, night, seed); val p = Player(attempt)
+            val steps = iterator { clearYard(p); go(p, Vec2(54.3, 91.2)); repeat(30) { if (attempt.world.cover.any { it.id == ARMOURY_DOOR }) yield(Input(my = 1.0, stance = Stance.STAND)) }; val me = Player(attempt); equip(me); place(me); secondRifle(me); hold(me, listOf(Vec2(84.0, 114.3), Vec2(74.0, 105.0), Vec2(103.0, 107.0))); finish(me) }
+            while (p.playing && attempt.world.tick < 15 * 60 * 30) { val h = attempt.world.foes.associate { it.id to it.heading }; val tick = attempt.world.tick; attempt.step(if (steps.hasNext()) steps.next() else Input()); if (attempt.world.tick != tick + 1) continue
+                for (f in attempt.world.foes) { val a = abs(turn(h[f.id] ?: continue, f.heading)); n++; val most = (if (f.kind == FoeKind.MACHINEGUN) PI / 3 else 4 * PI / 3) / 30; if (a > most * 0.99) fast++
+                    if (a > most + 1e-9) { val m = mindOf(attempt.world, f); val k = "${m.state::class.simpleName} out ${m.out} given up ${f.surrendered} taken ${m.taken}"; bad.merge(k, 1, Int::plus); if (first.size < 4) first += "seed $seed tick $tick ${f.id} ${f.kind}: ${"%.2f".format(a / most)} turns, $k" } } }
+            println("TMP T4 seed $seed ${attempt.world.status} at ${attempt.world.tick}") }
+        println("TMP T4 $n man-ticks, $fast at full speed, bad $bad $first"); assertTrue(bad.isEmpty(), "$bad $first")
+    }
+}

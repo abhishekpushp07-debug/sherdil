@@ -1,0 +1,37 @@
+package app.sherdil.firstnight
+
+import app.sherdil.ai.minds.*
+import app.sherdil.ai.senses.*
+import app.sherdil.rules.*
+import kotlin.math.*
+import kotlin.test.*
+
+/** The two real sentries of Chowki 7 for whole nights. */
+class BreakerTest {
+    @Test fun `N1 the sentries 101 and 102 never stand long, turn their back or stop in the armoury doorway`() {
+        val bad = mutableListOf<String>(); val gap = Vec2(54.3, 92.15)
+        for ((place, at) in listOf("trench" to Vec2(84.0, 113.0), "below" to Vec2(78.7, 121.0), "far" to Vec2(80.0, 200.0))) for (seed in 1L..4L) {
+            val (mission, night) = nightWithDoor(); val w = mission.start(seed); val rules = night.withMission(); w.soldier.pos = at; val calm = Input(holdFire = true, stance = Stance.CROUCH)
+            val still = HashMap<Long, Int>(); val longest = HashMap<Long, Int>(); val at0 = HashMap<Long, Vec2>(); var tells = 0; var pair = 99.0; var farTicks = 0; val back = HashMap<Long, Int>(); val backMost = HashMap<Long, Int>(); var near = 99.0; val steps = HashMap<Long, MutableSet<Int>>(); var alarm = -1; var stops = 0
+            for (t in 0 until 12 * 60 * 30) { val p = w.foes.associate { it.id to it.pos }; rules.step(w, calm); if (w.status != Status.PLAYING) break
+                val g = listOf(101L, 102L).mapNotNull { w.foe(it) }; if (g.size < 2 || g.any { mindOf(w, it).state != State.Routine }) { alarm = t; break }
+                tells += w.events.count { it is Tell }; pair = min(pair, distance(g[0].pos, g[1].pos))
+                for (f in g) { if (Senses.of(w)[f].far) farTicks++; near = min(near, distance(f.pos, gap)); val beat = (f.routine as Routine.Patrol).points; beat.forEachIndexed { i, b -> if (distance(b, f.pos) < 0.31) steps.getOrPut(f.id) { mutableSetOf() } += i }
+                    val stands = p[f.id] == f.pos; if (stands) { if (still.merge(f.id, 1, Int::plus) == 30 && beat.none { distance(it, f.pos) < 0.31 }) stops++ } else still[f.id] = 0; if (still[f.id]!! > (longest[f.id] ?: 0)) { longest[f.id] = still[f.id]!!; at0[f.id] = f.pos } } }
+            println("TMP N1 $place seed $seed: alarm $alarm, words $tells, stops $stops, far $farTicks, longest $longest at $at0, guards nearest $pair, doorway $near, ends $steps")
+            if (longest.values.any { it > 160 }) bad += "$place $seed: stands $longest"; if (near < 1.5) bad += "$place $seed: $near m from the doorway"; if (steps.values.any { it.size < 2 }) bad += "$place $seed: $steps" }
+        assertTrue(bad.isEmpty(), "$bad")
+    }
+    @Test fun `N2 what the soldier in the trench hears and sees when a sentry warns`() {
+        val (mission, night) = nightWithDoor(); val w = mission.start(1); val rules = night.withMission(); w.soldier.pos = Vec2(78.7, 121.0); val at = mutableListOf<String>()
+        repeat(6000) { rules.step(w, Input(holdFire = true, stance = Stance.CROUCH)); for (e in w.events) if (e is Acted) w.foe(e.who)!!.let { at += "%d (%.1f,%.1f)".format(it.id, it.pos.x, it.pos.y) } }; println("TMP N2 $at")
+    }
+    @Test fun `N3 on Chowki 7 the sentries look at open ground`() {
+        val (mission, night) = nightWithDoor(); val out = mutableListOf<String>()
+        for (seed in 1L..6L) { val w = mission.start(seed); val rules = night.withMission(); w.soldier.pos = Vec2(78.7, 121.0)
+            repeat(9000) { val h0 = w.foes.associate { it.id to it.heading }; rules.step(w, Input(holdFire = true, stance = Stance.CROUCH)); for (e in w.events) if (e is Acted) { val f = w.foe(e.who)!!; val look = Mind::class.java.getDeclaredField("look").also { it.isAccessible = true }.getDouble(mindOf(w, f)); val way = h0[f.id]!!
+                fun metres(h: Double) = (1..150).takeWhile { n -> w.cover.none { it.kind.height != CoverHeight.LOW && crossing(f.pos, f.pos + forward(h) * (n * 0.2), it.shape) != null } }.size * 0.2
+                val a = metres(look); val b = metres(2 * way - look); if (a < 6 && b > 12) out += "%d at (%.1f, %.1f) looks %.1f m far, the other side is %.0f m open".format(f.id, f.pos.x, f.pos.y, a, b) } } }
+        println("TMP N3 ${out.size}: ${out.take(4)}")
+    }
+}

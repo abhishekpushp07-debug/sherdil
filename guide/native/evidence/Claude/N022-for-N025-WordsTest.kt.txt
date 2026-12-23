@@ -1,0 +1,89 @@
+package app.sherdil.ai.squads
+
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.senses.Heard
+import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.senses.raise
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.distance
+import kotlin.math.min
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Two men of two squads search together. One was told of a place, and later the other one hears a step elsewhere. */
+class WordsTest {
+    private fun man(id: Long, x: Double) = ScenarioFoe(id, FoeKind.BANDOOKCHI, Vec2(x, 100.0))
+
+    private fun two(): World {
+        val plan = SquadPlan(listOf(PlannedSquad(1, listOf(1)), PlannedSquad(2, listOf(2))))
+        return walled("two", man(1, 100.0), man(2, 104.0)).with(plan).world(1).also { play(it, 3) }
+    }
+
+    /** What a shout or a radio does. */
+    private fun World.tell(id: Long, at: Vec2) {
+        val foe = foe(id)!!
+        val squad = Squads.of(this)[foe]!!
+        assertTrue(brief(this, foe, squad.members.single { it.id == id }, squad, Contact(at, seen = tick, message = 99)))
+    }
+
+    private fun World.hears(id: Long, at: Vec2) {
+        val foe = foe(id)!!
+        Senses.of(this)[foe].heard = Heard(at, tick, radius = 6.0, blur = 0.0)
+        raise(this, foe, Notice.ALERT, at)
+    }
+
+    private fun World.places() = foes.map { (state(it.id) as? State.Alert)?.lastKnown }
+
+    /** Both walk to the place one was told of. Then the other hears a step, and for so long neither may go back to the old place. */
+    private fun check(told: Long, old: Vec2, step: Vec2, ticks: Int) {
+        val world = two()
+        world.tell(told, old)
+        world.hears(3 - told, old)
+        play(world, 30)
+        assertEquals(listOf<Vec2?>(old, old), world.places())
+        world.hears(3 - told, step)
+        play(world, 4)
+        assertEquals(listOf<Vec2?>(step, step), world.places(), "Both know of the step")
+        repeat(ticks) {
+            play(world, 1)
+            assertTrue(old !in world.places(), "Man $told was told: ${it + 1} ticks after the step they go to ${world.places()}")
+        }
+    }
+
+    @Test
+    fun `Words · old words do not call two men back from a newer step nearby`() {
+        for (told in 1L..2L) check(told, old = Vec2(100.0, 150.0), step = Vec2(110.0, 90.0), ticks = 900)
+    }
+
+    @Test
+    fun `Words · old words do not call two men back while they still walk to a newer step`() {
+        // They walk for more than 29 seconds, after which a man is reminded of what he was told.
+        for (told in 1L..2L) check(told, old = Vec2(20.0, 100.0), step = Vec2(192.0, 100.0), ticks = 1100)
+    }
+
+    @Test
+    fun `Words · a man walks all the way to a place he was told of, also when it lies in a crate`() {
+        // The middle of a square, as a report about a mere noise names it. At searching speed he needs 45 seconds.
+        val place = Vec2(183.0, 99.0)
+        for (crate in listOf(false, true)) {
+            val plan = SquadPlan(listOf(PlannedSquad(1, listOf(1))))
+            val world = walled("far", man(1, 100.0)).with(plan).world(1)
+            if (crate) world.addCover(CoverKind.CRATE, Shape.Box(182.0, 98.0, 2.0, 2.0))
+            play(world, 3)
+            world.tell(1, place)
+            var nearest = 99.0
+            repeat(2000) {
+                play(world, 1)
+                nearest = min(nearest, distance(world.foes[0].pos, place))
+            }
+            assertTrue(nearest <= 3.0, "Crate $crate: he turns back $nearest m before the place")
+        }
+    }
+}

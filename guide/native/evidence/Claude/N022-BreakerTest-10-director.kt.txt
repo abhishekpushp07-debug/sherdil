@@ -1,0 +1,20 @@
+package app.sherdil.ai.n027
+
+import app.sherdil.ai.minds.*
+import app.sherdil.ai.senses.*
+import app.sherdil.rules.*
+import kotlin.test.*
+
+/** A sentry who only looks aside takes no place from a man who hunts the soldier. */
+class BreakerTest {
+    @Test fun `D1 the look aside of a calm sentry pushes nobody who is alarmed out of the fight`() {
+        val w = World(3, Size(200.0, 200.0), Soldier(0, Vec2(100.0, 100.0), Player.HP), nextId = 1)
+        repeat(Near.MOST_FULL) { w.addFoe(FoeKind.BANDOOKCHI, Vec2(60.0 + 3 * it, 80.0)) }
+        w.addFoe(FoeKind.PEHREDAR, Vec2(100.0, 160.0))
+        for (f in w.foes.dropLast(1)) raise(w, f, Notice.ALERT, w.soldier.pos)
+        sortFoes(w); val before = w.foes.filter { Senses.of(w)[it].far }.map { it.id }
+        Senses.of(w)[w.foes.last()].far = false; assertTrue(startTell(w, w.foes.last(), Act.TURN, 1.0)); sortFoes(w)
+        val after = w.foes.filter { Senses.of(w)[it].far }.map { it.id }; println("TMP D1 far before $before, while the sentry warns $after")
+        assertEquals(listOf(25L), after)
+    }
+}
