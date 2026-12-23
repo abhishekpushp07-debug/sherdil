@@ -1,9 +1,12 @@
 package app.sherdil.game.night
 
+import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
 
 /**
  * Built by ChowkiAssets with the offline map. Only plain Kotlin state and joint buffers
@@ -18,6 +21,7 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
             return fallen
         }
     private val bodies = mutableMapOf<Long, PatrolPose>()
+    private val guardPositions = mutableMapOf<Long, Vec2>()
     private val roster = ArrayList<Foe>()
     private var current: World? = null
     private var observed = -1L
@@ -69,6 +73,7 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
     private fun observe(world: World) {
         if (world !== current || world.tick < observed) {
             bodies.clear()
+            guardPositions.clear()
             fallen.clear()
             shown = 0
             fraction = 0L
@@ -80,7 +85,10 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
         // body's rig and weapon even if a replacement reuses its numeric id.
         // The identity scan only runs when the roster actually changes.
         if (roster != world.foes) {
-            for (old in roster) if (old !in world.foes) bodies.remove(old.id)
+            for (old in roster) if (old !in world.foes) {
+                bodies.remove(old.id)
+                guardPositions.remove(old.id)
+            }
             roster.clear()
             roster.addAll(world.foes)
         }
@@ -88,11 +96,25 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
         bodies.getOrPut(hero) { PatrolPose(hero, true) }.observe(world)
         for (id in world.visible) {
             val foe = world.foe(id) ?: continue
-            if (foe.hp > 0) bodies.getOrPut(id) { PatrolPose(id, false) }.observe(world)
+            if (foe.hp > 0) {
+                bodies.getOrPut(id) { PatrolPose(id, false) }.observe(world)
+                guardPositions[id] = foe.pos
+            }
+        }
+        // A guard can be killed before his first living pose at a new position.
+        // Preserve normal death poses within a single stride, otherwise start the fall at the new site.
+        for (event in world.events) if (event is Event.Kill) {
+            val at = guardPositions[event.target] ?: continue
+            val foe = world.foe(event.target) ?: continue
+            if (foe.hp <= .0 && distance(at, foe.pos) > 1.0) bodies.remove(foe.id)
         }
         fallen.observe(world, bodies)
         confirmations.observe(world, fallen::point)
-        for (i in roster.indices) if (roster[i].hp <= 0.0) bodies.remove(roster[i].id)
+        for (index in roster.indices) if (roster[index].hp <= .0) {
+            val id = roster[index].id
+            bodies.remove(id)
+            guardPositions.remove(id)
+        }
         observed = world.tick
     }
 
