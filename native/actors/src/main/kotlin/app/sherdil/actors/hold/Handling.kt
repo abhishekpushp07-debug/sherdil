@@ -27,10 +27,13 @@ data class Handling(
 
     /** How far back the bolt, the slide or the pump is, from 0 for closed to 1. */
     val bolt: Double = 0.0,
+
+    /** How far the feed cover of a belt gun stands open, from 0 to 1. */
+    val lid: Double = 0.0,
 )
 
 /**
- * The one box in view, in the gun or in his left hand. It turns about the point that meets the feed socket. It is fresh
+ * The one box, loose round or end of a belt in view, in the gun or in his left hand. It turns about the point that meets the feed socket. It is fresh
  * from the pouch until it has gone in. Empty means that the picture shows no round in it.
  */
 data class Box(val place: Frame, val fresh: Boolean, val empty: Boolean) {
@@ -45,20 +48,26 @@ internal data class Reach(val at: Vec3, val pouch: Double = 0.0) {
     fun on(pouch: Vec3) = at + pouch * this.pouch
 }
 
-private fun mix(a: Reach, b: Reach, share: Double) = Reach(mix(a.at, b.at, share), mix(a.pouch, b.pouch, share))
-private val POUCH_REACH = Reach(Vec3.ZERO, 1.0)
+internal fun mix(a: Reach, b: Reach, share: Double) = Reach(mix(a.at, b.at, share), mix(a.pouch, b.pouch, share))
+internal val POUCH_REACH = Reach(Vec3.ZERO, 1.0)
 
 /** What the hands do on one tick. */
 internal data class Work(
     val left: Reach,
     val grasp: Double = 0.0,
 
-    /** The box is in his hand and not in the well. */
-    val carried: Boolean = false,
+    /** Where the box, the round or the end of the belt is. */
+    val part: Part,
     val fresh: Boolean = false,
     val empty: Boolean = false,
+
+    /** The palm of the right hand, which leaves the grip only for the bolt. */
+    val right: Vec3 = Vec3.ZERO,
     val bolt: Double = 0.0,
+    val lid: Double = 0.0,
 )
+
+internal enum class Part { UNSEEN, IN_HAND, IN_GUN }
 
 /** Follows one soldier's hands from tick to tick. Each piece of work starts where the hands really were. */
 internal class HandWork {
@@ -69,6 +78,7 @@ internal class HandWork {
     /** The hands when the present piece of work began, and the ticks since a reload ended. */
     private var from: Work? = null
     private var idle = 0
+    private var wasSeated = false
 
     private var dipBefore = 0.0
     private var dipNow = 0.0
@@ -87,23 +97,27 @@ internal class HandWork {
             dipNow = 0.0
             return
         }
-        // He keeps his aim between single rounds and fires as soon as one is in, so the gun comes up along with it.
-        val down = loading != null && !(soldier.aim.settledOn != null && (held.rounds > 0 || loading.stage != ReloadStage.START))
-        dipNow = if (shot) 0.0 else (dipNow + if (down) DIP_STEP else -1 / (settleTicks(held.weapon) - 1.0)).coerceIn(0.0, 1.0)
-        if (!seated && wasLoading != (loading != null)) {
+        // He feeds single rounds with the gun up, because the rules may fire as soon as one is in.
+        val down = loading != null && held.weapon.feed != Feed.PER_ROUND
+        dipNow = (dipNow + if (down) DIP_STEP else -1 / (settleTicks(held.weapon) - 1.0)).coerceIn(0.0, 1.0)
+        if (!seated && !wasSeated && wasLoading != (loading != null)) {
             from = now
             idle = 0
         }
         val start = from!!
-        now = when {
+        val next = when {
             seated -> reloading(held, Loading(ReloadStage.END, 1.0), start)
             loading != null -> reloading(held, loading, start)
             else -> returning(held, start, ++idle)
         }
-        if (seated) {
-            from = now
+        // A gun never fires with its action open or without his hand on the grip. Nobody knows of a shot before it leaves.
+        now = if (shot) next.copy(right = Vec3.ZERO, bolt = atWork(held).bolt, lid = 0.0) else next
+        if (seated || shot) {
+            // A round that is in the gun is no longer in his hand.
+            from = if (seated) now!!.copy(part = atWork(held).part) else now
             idle = 0
         }
+        wasSeated = seated
     }
 
     /** How far the gun has come down from his eye to be loaded, from 0 to 1. */
@@ -118,13 +132,22 @@ internal class HandWork {
             else -> from.copy(
                 left = mix(from.left, to.left, fraction),
                 grasp = mix(from.grasp, to.grasp, fraction),
-                // On its way in or out the box goes with the palm, also through the tick on which it seats.
-                carried = from.carried || to.carried,
+                part = between(from.part, to.part),
+                right = mix(from.right, to.right, fraction),
                 bolt = mix(from.bolt, to.bolt, fraction),
+                lid = mix(from.lid, to.lid, fraction),
             )
         }
         return place(gun!!.weapon, work, pouch)
     }
+}
+
+/** On its way in or out a part goes with the palm, also through the tick on which it seats. */
+private fun between(from: Part, to: Part) = when {
+    from == Part.IN_GUN && to == Part.UNSEEN -> from
+    from == Part.UNSEEN || to == Part.UNSEEN -> Part.UNSEEN
+    from == Part.IN_HAND || to == Part.IN_HAND -> Part.IN_HAND
+    else -> Part.IN_GUN
 }
 
 /** The gun comes down in a third of a second. It is back at his eye a tick before he can have settled. */
@@ -144,38 +167,55 @@ private const val RUN_UP = 0.04
 /** The parts by which he has changed boxes in the pouch, and has drawn the new one up and out of it. */
 private const val CHANGE_SHARE = 0.42
 private const val DRAWN_SHARE = 0.55
-private val DRAWN = Reach(Vec3(0.0, 0.05, -0.06), 1.0)
+internal val DRAWN = Reach(Vec3(0.0, 0.05, -0.06), 1.0)
 
 /** The AK's box hangs on a catch at its front, so its foot swings ahead by this many degrees as it comes out. At the pouch it hangs straight again. */
 private const val ROCK = 25.0
 
-/** The left hand on an upright box: fingers ahead round it, thumb toward the gun. The SMG's box lies on its side, so he takes it from behind and above. */
-private fun boxHold(weapon: Weapon) =
-    if (weapon == Weapon.SMG) turnX(40.0) * Quat.ofAxes(-Vec3.UP, Vec3.RIGHT, -Vec3.FORWARD) else turnY(-20.0)
+/** The left hand on what it carries. Upright boxes, cartridges and belts: fingers ahead round it, thumb up. */
+private fun partHold(weapon: Weapon) = when (weapon) {
+    // The box lies on its side, so he takes it from behind and above.
+    Weapon.SMG -> turnX(65.0) * Quat.ofAxes(-Vec3.UP, Vec3.RIGHT, -Vec3.FORWARD)
+    // A shell goes in from below, on an open palm.
+    Weapon.SHOTGUN, Weapon.UBGL -> SOCKETS.getValue(weapon).support!!.turn
+    // The work is on top of these guns, so the fingers point up to it.
+    Weapon.SNIPER, Weapon.LMG -> UPRIGHT * turnX(25.0)
+    else -> UPRIGHT
+}
+private val UPRIGHT = turnY(-20.0)
 
-/** Puts the hands and the box where they are drawn. */
+/** Puts the hands and the part where they are drawn. */
 private fun place(weapon: Weapon, work: Work, pouch: Vec3): Handling {
     val sockets = SOCKETS.getValue(weapon)
-    val support = sockets.support!!
     val palm = work.left.on(pouch)
-    val well = sockets.feed.takeIf { weapon.feed == Feed.CLOSED_BOLT } ?: return Handling(Frame(palm, support.turn), sockets.grip.at, work.grasp, bolt = work.bolt)
-    val grip = boxGrip(weapon)
-    val top = if (work.carried) palm - grip else well
+    val grip = partGrip(weapon)
+    val well = sockets.feed!!
+    // On its way to the pouch a part comes upright, and his wrist with it, whichever way it sits in the gun.
+    val atPouch = if (weapon == Weapon.PISTOL) turnX(-PISTOL_UP) * UPRIGHT else UPRIGHT
+    val upright = slerp(Quat.IDENTITY, atPouch * partHold(weapon).inverse(), work.left.pouch)
+    val top = if (work.part == Part.IN_HAND) palm - upright * grip else well
     val out = ((top - well) dot grip.unit()) / boxDepth(weapon)
-    val rock = if (weapon == Weapon.AK && work.carried) turnX(ROCK * out.coerceIn(0.0, 1.0) * (1 - work.left.pouch)) else Quat.IDENTITY
+    val rock = if (weapon == Weapon.AK && work.part == Part.IN_HAND) turnX(ROCK * out.coerceIn(0.0, 1.0) * (1 - work.left.pouch)) else Quat.IDENTITY
     return Handling(
-        left = Frame(palm + (rock * grip - grip), slerp(support.turn, rock * boxHold(weapon), work.grasp)),
-        right = sockets.grip.at,
+        left = Frame(palm + (rock * grip - grip), slerp(sockets.support!!.turn, rock * upright * partHold(weapon), work.grasp)),
+        right = work.right,
         grasp = work.grasp,
-        box = Box(Frame(top, rock), work.fresh, work.empty),
+        box = if (work.part == Part.UNSEEN) null else Box(Frame(top, rock * upright), work.fresh, work.empty),
         bolt = work.bolt,
+        lid = work.lid,
     )
 }
 
 internal fun atRest(weapon: Weapon) = SOCKETS.getValue(weapon).let { Handling(it.support!!, it.grip.at) }
 
-private fun atWork(gun: Gun) = Work(
+internal fun atWork(gun: Gun) = Work(
     left = Reach(SOCKETS.getValue(gun.weapon).support!!.at),
+    part = when (gun.weapon.feed) {
+        Feed.CLOSED_BOLT -> Part.IN_GUN
+        Feed.BELT -> if (gun.rounds > 0) Part.IN_GUN else Part.UNSEEN
+        // Rounds in a tube, under a bolt or in a barrel are out of sight.
+        else -> Part.UNSEEN
+    },
     empty = gun.rounds == 0,
     // The slide stays back after the last round and runs forward on the tick that brings new ones.
     bolt = if (gun.weapon == Weapon.PISTOL && gun.rounds == 0) 1.0 else 0.0,
@@ -183,13 +223,19 @@ private fun atWork(gun: Gun) = Work(
 
 private fun reloading(gun: Gun, loading: Loading, from: Work) = when (gun.weapon.feed) {
     Feed.CLOSED_BOLT -> changeBox(gun, loading, from)
-    else -> atWork(gun)
+    Feed.PER_ROUND -> if (gun.weapon == Weapon.SNIPER) feedBolt(gun, loading, from) else feedShell(gun, loading, from)
+    // The rocket comes in from behind him, which no pose does yet.
+    Feed.WHOLE -> if (gun.weapon == Weapon.UBGL) feedShell(gun, loading, from) else atWork(gun)
+    Feed.BELT -> layBelt(gun, loading, from)
 }
 
-/** From the gun's edge to the palm on a seated box. The SMG's lies on its side, and only the pistol's foot sticks out. */
-private fun boxGrip(weapon: Weapon) = when (weapon) {
+/** From a part to the palm that holds it. The SMG's box lies on its side, and only the foot of the pistol's sticks out. */
+internal fun partGrip(weapon: Weapon) = when (weapon) {
     Weapon.SMG -> Vec3(-0.08, 0.0, 0.0)
     Weapon.PISTOL -> Vec3(0.0, -0.03, 0.0)
+    Weapon.SHOTGUN, Weapon.UBGL -> Vec3(0.0, -0.035, 0.0)
+    Weapon.SNIPER -> Vec3(-0.05, 0.0, 0.0)
+    Weapon.LMG -> Vec3(-0.07, 0.0, 0.0)
     else -> Vec3(0.0, -0.08, 0.0)
 }
 
@@ -199,12 +245,12 @@ private fun boxGrip(weapon: Weapon) = when (weapon) {
  */
 private fun changeBox(gun: Gun, loading: Loading, from: Work): Work {
     val rest = atWork(gun)
-    val grip = boxGrip(gun.weapon)
+    val grip = partGrip(gun.weapon)
     val seated = SOCKETS.getValue(gun.weapon).feed!! + grip
     val clear = Reach(seated + grip.unit() * boxDepth(gun.weapon))
     val below = Reach(seated + grip.unit() * (boxDepth(gun.weapon) + RUN_UP))
     val share = loading.share
-    val old = rest.copy(grasp = 1.0, carried = true)
+    val old = rest.copy(grasp = 1.0, part = Part.IN_HAND)
     val new = old.copy(fresh = true, empty = false)
     return when (loading.stage) {
         ReloadStage.START -> smooth(share).let { rest.copy(left = mix(from.left, Reach(seated), it), grasp = mix(from.grasp, 1.0, it)) }
@@ -217,16 +263,17 @@ private fun changeBox(gun: Gun, loading: Loading, from: Work): Work {
             else -> new.copy(left = mix(DRAWN, below, ((share - DRAWN_SHARE) / (1 - DRAWN_SHARE)).let { (it + smooth(it)) / 2 }))
         }
         // It goes in faster and faster, so it is plainly open until the tick that seats it.
-        ReloadStage.END -> new.copy(left = mix(below, Reach(seated), share.pow(1.5)), carried = share < 1.0)
+        ReloadStage.END -> new.copy(left = mix(below, Reach(seated), share.pow(1.5)), part = if (share < 1.0) Part.IN_HAND else Part.IN_GUN)
     }
 }
 
 /** The way home after a reload, whether it was finished or given up. */
 private fun returning(gun: Gun, from: Work, ticks: Int): Work {
+    if (gun.weapon.feed != Feed.CLOSED_BOLT) return leaving(gun, from, ticks)
     val rest = atWork(gun)
-    if (!from.carried) return rest.copy(left = steps(ticks, from.left, rest.left to 4), grasp = from.grasp * (1 - ticks / 4.0).coerceAtLeast(0.0))
+    if (from.part != Part.IN_HAND) return rest.copy(left = steps(ticks, from.left, rest.left to 4), grasp = from.grasp * (1 - ticks / 4.0).coerceAtLeast(0.0))
 
-    val grip = boxGrip(gun.weapon)
+    val grip = partGrip(gun.weapon)
     val seated = SOCKETS.getValue(gun.weapon).feed!! + grip
     val clear = Reach(seated + grip.unit() * boxDepth(gun.weapon))
     val inside = from.left.pouch == 0.0 && (from.left.at - seated).length <= boxDepth(gun.weapon) + 1e-9
