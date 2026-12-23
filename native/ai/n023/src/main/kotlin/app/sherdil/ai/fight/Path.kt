@@ -147,7 +147,7 @@ internal class PathSearch {
     }
 
     private fun findEnds() {
-        val near = grid.cellsAround(from)
+        val near = grid.cellsAround(from).ifEmpty { grid.cellsOut(from) }
         val far = grid.cellsAround(to)
         starts = ends(from, near.filter { cell -> far.any { grid.area(it) == grid.area(cell) } })
         goals = ends(to, far.filter { cell -> near.any { grid.area(it) == grid.area(cell) } })

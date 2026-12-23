@@ -30,6 +30,7 @@ import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
 import app.sherdil.rules.TAPPED_HIDDEN_TICKS
+import app.sherdil.rules.Tuned
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weather
@@ -46,6 +47,7 @@ import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.plus
 import app.sherdil.rules.randomPilot
 import app.sherdil.rules.times
+import app.sherdil.rules.tuned
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.roundToInt

@@ -33,13 +33,17 @@ interface Terrain {
 }
 
 class ZoneTerrain(zones: List<Zone>) : Terrain {
-    private val zones = zones.toList()
+    /** An array, because going through a list makes garbage every time. */
+    private val zones = zones.toTypedArray()
     override val level = this.zones.all { it.ground == 0.0 }
+    private val highest = this.zones.maxOfOrNull { it.ground }?.coerceAtLeast(0.0) ?: 0.0
     override fun height(at: Vec2) = zones.find { at in it.shape }?.ground ?: 0.0
     override fun surface(at: Vec2) = zones.find { at in it.shape }?.surface ?: Surface.GROUND
 
     /** Goes from one change of ground to the next, so no ridge is too narrow. Flat ground lies between them. */
     override fun meets(from: Vec2, fromZ: Double, to: Vec2, toZ: Double, above: Double, start: Double, end: Double): Double? {
+        // Nothing on the map is as high as the lowest part of the line.
+        if (min(fromZ + (toZ - fromZ) * start, fromZ + (toZ - fromZ) * end) > highest + above + HAIR) return null
         val dx = to.x - from.x
         val dy = to.y - from.y
         var t = start

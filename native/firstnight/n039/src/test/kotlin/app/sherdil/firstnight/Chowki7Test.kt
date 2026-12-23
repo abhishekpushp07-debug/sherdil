@@ -1,7 +1,5 @@
 package app.sherdil.firstnight
 
-import app.sherdil.ai.n027.Tuned
-import app.sherdil.ai.n027.tuned
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.CoverKind
@@ -16,6 +14,7 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Tuned
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
@@ -29,6 +28,7 @@ import app.sherdil.rules.itemRow
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
 import app.sherdil.rules.row
+import app.sherdil.rules.tuned
 import app.sherdil.rules.turn
 import com.google.gson.JsonParser
 import java.io.File
