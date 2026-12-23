@@ -82,7 +82,8 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         val moment = walker!!.sample(1.0)
         val place = if (body.raised == 0.0) moment.placement else
             moment.placement.copy(feet = moment.placement.feet + Vec3.UP * body.raised)
-        val weapon = body.gun?.weapon ?: return pack(moment.pose, place, null)
+        val pose = signalClimbPose(moment.pose, place, body)
+        val weapon = body.gun?.weapon ?: return pack(pose, place, null)
         val history = recent!!
         val aim = history.aim()
         val heading = aim?.heading ?: Math.toDegrees(body.heading)
@@ -92,7 +93,7 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
             else -> 1.0
         }
         val stance = if (body.stance == Stance.STAND) 0.0 else 1.0
-        val hold = hold(weapon, moment.pose, stance, pitch = aim?.pitch ?: 0.0,
+        val hold = hold(weapon, pose, stance, pitch = aim?.pitch ?: 0.0,
             bearing = Math.IEEEremainder(heading - Math.toDegrees(place.heading) - moment.pose.hips, 360.0),
             raised = raised, dip = history.dip())
         val hands = history.hands(hold.pouch)
