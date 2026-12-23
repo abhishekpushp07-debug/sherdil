@@ -149,6 +149,10 @@ class ClimbTest {
             val centre = high.soldier.pos + forward(degrees * PI / 180) * metres
             assertEquals(1.0, bulletPath(high, centre, 0.2, high.soldier.pos, high.soldier.eyes, penetration = 0).scale, "$metres m at $degrees degrees")
         }
+        // A mission that puts him on another floor on the way is right.
+        val roof = Rules.BASE.with(Stage.MOVE) { if (it.tick > 9) it.soldier.raised = 3.0 }
+        val lifted = world()
+        for (tick in 1..30) roof.step(lifted, if (tick == 1) climb else rest).also { if (tick > 12) assertEquals(3.0, lifted.soldier.raised, "Tick $tick") }
         // The piece breaks under him.
         val falls = world().play(climb).play(rest, ticks = 11)
         assertEquals(1.0, falls.soldier.raised)
@@ -264,6 +268,21 @@ class ClimbTest {
         val crate = CoverKind.CRATE to Shape.Box(32.4, 30.5, 1.0, 1.0)
         val world = world(crate, CoverKind.STONE_WALL_LOW to Shape.Box(36.2, 27.0, 0.4, 6.0)).play(Input(mx = 1.0, roll = true)).play(Input(mx = 1.0), ticks = 14)
         assertEquals(Guard.OPEN, world.soldier.guard, "The wall is 2.7 m away")
+    }
+
+    @Test
+    fun `Climb · when it is over he stands on the ground, even shut in`() {
+        val world = world().play(climb).play(rest, ticks = 9)
+        world.addCover(CoverKind.CRATE, Shape.Box(29.5, 27.4, 1.0, 0.9))
+        // A crate takes the place he came from, and high walls stand round that.
+        world.addCover(CoverKind.CRATE, Shape.Box(29.6, 29.1, 0.8, 0.8))
+        val walls = listOf(Shape.Box(29.0, 29.0, 0.6, 2.0), Shape.Box(30.4, 29.0, 0.6, 2.0), Shape.Box(29.0, 29.9, 2.0, 0.6)).map { world.addCover(CoverKind.HUT_WALL, it) }
+        world.play(rest, ticks = 40)
+        assertNull(world.soldier.action)
+        walls.forEach(world::removeCover)
+        world.play(rest.copy(my = 1.0), ticks = 60)
+        assertTrue(world.soldier.pos.y > 31.0, "He has walked away to ${world.soldier.pos}")
+        assertEquals(0.0, world.soldier.raised)
     }
 
     @Test

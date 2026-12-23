@@ -115,14 +115,19 @@ private fun follow(world: World, planned: Way, begun: Action.Climb) {
 }
 
 /**
- * On top of the piece his feet are as high as it is, so everyone sees him and can hit him. This comes after he and the
- * mission have moved him, because a mission may say every tick which floor he is on. He only climbs from the ground.
+ * On top of a piece his feet are as high as it is, so everyone sees him and can hit him. This comes after he and the mission
+ * have moved him, because a mission may say every tick which floor he is on. That floor stays as it is.
  */
 internal fun standOnTop(world: World) {
     val soldier = world.soldier
     if (soldier.action !is Action.Climb) return
-    val under = world.grid.along(soldier.pos, soldier.pos).find { it.kind.height == CoverHeight.LOW && soldier.pos in it.shape }
-    soldier.raised = under?.kind?.height?.metres ?: 0.0
+    val onTop = world.grid.along(soldier.pos, soldier.pos).any { it.kind.height == CoverHeight.LOW && soldier.pos in it.shape }
+    if (onTop && soldier.raised == 0.0) soldier.raised = CoverHeight.LOW.metres else if (!onTop) getDown(soldier)
+}
+
+/** He only climbs from the ground, so this height came from the piece and not from the mission. */
+private fun getDown(soldier: Soldier) {
+    if (soldier.raised == CoverHeight.LOW.metres) soldier.raised = 0.0
 }
 
 internal fun advanceClimb(world: World) {
@@ -131,6 +136,7 @@ internal fun advanceClimb(world: World) {
     if (climb.ticksLeft > 1) soldier.action = climb.copy(ticksLeft = climb.ticksLeft - 1)
     else {
         soldier.action = null
+        getDown(soldier)
         val then = climb.way?.then ?: Stance.STAND
         if (then != soldier.stance) soldier.change = StanceChange(then, CROUCH_TICKS)
     }
