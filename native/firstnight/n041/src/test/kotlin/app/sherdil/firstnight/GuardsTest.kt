@@ -9,21 +9,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The west end of the snowbank, on the quiet way to the armoury. */
-private val BANK_END = Vec2(53.0, 104.8)
-
 /** The trench, where most players look into the yard for the first time. */
 private val LIP = Vec2(84.0, 116.3)
-
-/** STAND-IN. The mission keeps its own beats until its owner decides. In these the second guard also goes behind the signal hut. */
-private val OTHER_BEATS = mapOf(
-    101L to listOf(Vec2(61.0, 89.0), Vec2(61.0, 98.0)),
-    102L to listOf(Vec2(70.0, 97.0), Vec2(84.0, 90.5)),
-)
-
-private fun Mission.withBeats(beats: Map<Long, List<Vec2>>) = copy(scenario = scenario.copy(foes = scenario.foes.map { guard ->
-    beats[guard.id]?.let { guard.copy(pos = it[0], routine = Routine.Patrol(it)) } ?: guard
-}))
 
 class GuardsTest {
     /** Watches two rounds of each guard, and writes the times to build/ and a picture for each second. */
@@ -53,10 +40,20 @@ class GuardsTest {
     }
 
     @Test
-    fun `Guards · each rests 4 s at both ends, and from the end of the snowbank only one is seen at times`() =
-        watch("guards", chowki7(), BANK_END, Stance.CROUCH)
+    fun `Guards · each rests 4 s at both ends, and from the trench only one is seen at times`() =
+        watch("guards", NEW_BEAT, LIP, Stance.STAND)
 
+    // Goes with everything below it, once the map has the new beat. Then NEW_BEAT above becomes chowki7().
     @Test
-    fun `Guards · with a beat behind the signal hut only one is seen from the trench at times too`() =
-        watch("guards-other", chowki7().withBeats(OTHER_BEATS), LIP, Stance.STAND)
+    fun `Guards · with the beats of today only one is seen from the end of the snowbank at times`() =
+        watch("guards-today", chowki7(), BANK_END, Stance.CROUCH)
+}
+
+/** The west end of the snowbank, on the quiet way to the armoury. */
+private val BANK_END = Vec2(53.0, 104.8)
+
+/** STAND-IN for the map with the new beat: the second guard also goes behind the signal hut. */
+private val NEW_BEAT = chowki7().let { night ->
+    val beat = listOf(Vec2(70.0, 97.0), Vec2(84.0, 90.5))
+    night.copy(scenario = night.scenario.copy(foes = night.scenario.foes.map { if (it.id == 102L) it.copy(pos = beat[0], routine = Routine.Patrol(beat)) else it }))
 }

@@ -91,7 +91,13 @@ sealed interface Action {
 
     /** Without a way, as in a save that did not know it, he waits where he is until the time is up. */
     data class Climb(override val ticksLeft: Int, val way: Way? = null) : Action
+
+    /** He uses something from his bag, which left it at the start. Left is the health still to come, and it never lifts him above the limit. */
+    data class Heal(val itemId: String, val limit: Double, val left: Double, override val ticksLeft: Int) : Action
 }
+
+/** Why a press of the heal button began nothing. Healthy means that no thing in the game could raise his health. */
+enum class NoHealing { HEALTHY, NOTHING_THAT_HELPS, BUSY }
 
 /** A climb over one piece, from the place it started to the place it ends. */
 data class Way(
@@ -126,8 +132,8 @@ class Aim {
     /** The foe he keeps facing while a new magazine goes in, when he has no target. */
     var watched: Long? = null
 
-    /** Where the soldier last saw the one he chose or watches. */
-    var tappedAt: Vec2? = null
+    /** Where the soldier last saw the man he aims at or watches. */
+    var seenAt: Vec2? = null
 
     /** The next target or gun must settle from the beginning. */
     fun unsettle() {
@@ -144,7 +150,7 @@ class Aim {
         it.tapped = tapped
         it.tappedHiddenTicks = tappedHiddenTicks
         it.watched = watched
-        it.tappedAt = tappedAt
+        it.seenAt = seenAt
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -155,7 +161,7 @@ class Aim {
         addOptional(tapped) { add(it) }
         add(tappedHiddenTicks)
         addOptional(watched) { add(it) }
-        addOptional(tappedAt) { add(it) }
+        addOptional(seenAt) { add(it) }
     }
 }
 
@@ -257,6 +263,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
                 is Action.Roll -> { add(2); add(it.heading); add(it.then) }
                 is Action.Climb -> { add(3); addOptional(it.way) { way -> way.digest(this) } }
                 is Action.Recover -> add(4)
+                is Action.Heal -> { add(5); add(it.itemId); add(it.limit); add(it.left) }
             }
             add(it.ticksLeft)
         }
@@ -399,6 +406,8 @@ data class Input(
     val roll: Boolean = false,
     val climb: Boolean = false,
     val dropPack: DropPack? = null,
+    /** One press uses what suits his health best. */
+    val heal: Boolean = false,
 ) {
     internal fun digest(into: Digest) = with(into) {
         add(mx)
@@ -421,6 +430,7 @@ data class Input(
             add(it.itemId)
             add(it.count)
         }
+        add(heal)
     }
 }
 
@@ -440,7 +450,8 @@ interface Event {
 
     /** Raised is the height of the floor it comes from, above the ground there, as for a body. */
     data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double, val raised: Double = 0.0) : Event
-    data class Noise(val who: Long, val at: Vec2, val radius: Double, val raised: Double = 0.0) : Event
+    /** Height is how far above that floor it sounds. Most noises come from near the ground, and a shot from the gun. */
+    data class Noise(val who: Long, val at: Vec2, val radius: Double, val raised: Double = 0.0, val height: Double = 0.3) : Event
     /** A suppressor takes the flash away. */
     data class Shot(val who: Long, val weapon: Weapon, val from: Vec2, val to: Vec2, val target: Long, val flash: Boolean = true) : Event
 
@@ -488,6 +499,12 @@ interface Event {
     data class Picked(val itemId: String, val count: Int) : Event
     data class Dropped(val itemId: String, val count: Int) : Event
     data class PackRefused(val itemId: String, val reason: Refusal) : Event
+
+    data class HealStarted(val itemId: String, val ticks: Int) : Event
+
+    /** Done is false when something broke it off. He keeps the health he has gained, and the item is gone. */
+    data class HealEnded(val itemId: String, val done: Boolean) : Event
+    data class HealRefused(val reason: NoHealing) : Event
 }
 
 /** Light and air decide how far anyone sees. The factor scales sight in the open. */

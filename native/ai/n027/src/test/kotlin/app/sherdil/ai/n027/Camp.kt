@@ -24,6 +24,7 @@ import app.sherdil.rules.fighter
 import app.sherdil.rules.hostile
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
+import app.sherdil.rules.sightLimit
 
 /** Two hidden places in the camp where a wave can come in: behind the wall in the north and behind the one in the west. */
 val CAMP_ENTRIES = listOf(Vec2(100.0, 25.0), Vec2(25.0, 110.0))
@@ -62,9 +63,9 @@ fun camp(men: List<FoeKind>, help: Reinforcements? = null, squads: List<List<Lon
  */
 val hunter: Pilot = { world ->
     val here = world.soldier.pos
-    val reach = world.soldier.gun?.weapon?.bestRange ?: 0.0
+    val weapon = world.soldier.gun?.weapon
     val foe = world.foes.filter { it.hostile }.minByOrNull { distance(here, it.pos) }
-    val inReach = world.visible.any { id -> world.foe(id)?.let { it.hostile && distance(here, it.pos) <= reach } ?: false }
+    val inReach = world.visible.any { id -> world.foe(id)?.let { it.hostile && weapon != null && distance(here, it.pos) <= minOf(weapon.bestRange, sightLimit(world, weapon, it.pos)) } ?: false }
     val corner = if (foe == null || inReach) null else findPath(gridOf(world), here, foe.pos)?.points?.find { distance(here, it) > 0.2 }
     val way = corner?.minus(here)
     fighter(world).copy(mx = way?.let { it.x / it.length } ?: 0.0, my = way?.let { it.y / it.length } ?: 0.0)

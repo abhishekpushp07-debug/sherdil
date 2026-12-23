@@ -16,6 +16,7 @@ import app.sherdil.rules.bulletPath
 import app.sherdil.rules.damageAt
 import app.sherdil.rules.damageCover
 import app.sherdil.rules.distance
+import app.sherdil.rules.eyes
 import app.sherdil.rules.forward
 import app.sherdil.rules.guard
 import app.sherdil.rules.headChance
@@ -66,7 +67,7 @@ internal fun blindRound(world: World, foe: Foe, gun: Gun, at: Vec2) {
     val head = world.rng.next() < headChance(foe, weapon)
     world.events += Event.Shot(foe.id, weapon, foe.pos, at, soldier.id)
     world.events += BlindShot(foe.id, at)
-    world.events += Event.Noise(foe.id, foe.pos, weapon.noise, foe.raised)
+    world.events += Event.Noise(foe.id, foe.pos, weapon.noise, foe.raised, height = foe.eyes - foe.raised)
 
     fun land(place: Vec2, material: CoverMaterial?) {
         world.events += Event.Miss(foe.id, weapon, soldier.id, place)

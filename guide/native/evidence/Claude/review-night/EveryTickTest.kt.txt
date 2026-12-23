@@ -1,0 +1,58 @@
+package app.sherdil.checkpoint.flow
+
+import app.sherdil.firstnight.*
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import kotlin.test.*
+
+/** The whole real night. Every tick must be one that can be saved, and a save must play on like the run that never stopped. */
+class EveryTickTest {
+    @Test
+    fun `Every tick of the night can be saved, opened and played on`() {
+        val seed = (System.getenv("SEED") ?: "7").toLong()
+        val night = FirstNight.attempt(seed)
+        val player = Player()
+        val refused = sortedMapOf<String, MutableList<Long>>()
+        val wrong = ArrayList<String>()
+        val shadows = ArrayList<Pair<Long, Attempt>>()
+        val saw = sortedSetOf<String>()
+        var lastSave = 0L
+        while (night.world.status == Status.PLAYING && night.world.tick < 14_000) {
+            val world = night.world
+            world.keepAlive()
+            val before = Night.of(world).step?.id
+            // The way through the door is not what this looks at.
+            if (world.tick == 900L && before == "chowki7_reach") { world.soldier.pos = ARMOURY; for ((_, other) in shadows) other.world.soldier.pos = ARMOURY }
+            for ((_, other) in shadows) other.world.keepAlive()
+            val input = if (before == "chowki7_defend" && Night.of(world).ready && world.tick % 400 < 200) player.hunt(world) else player.work(world)
+            night.step(input)
+            val live = night.world.fingerprint()
+            shadows.removeAll { (from, other) ->
+                other.step(input)
+                val same = other.world.fingerprint() == live && other.world.status == night.world.status
+                if (!same) wrong += "saved at $from, differs at ${night.world.tick}"
+                !same || night.world.tick - from > 60
+            }
+            if (night.world.status != Status.PLAYING) break
+            night.world.soldier.action.let { if (it != null) saw += it::class.simpleName!! }
+            when (val it = RECORDS7.capture(night.world, 1, 1, night.sitting)) {
+                is Captured.Refused -> refused.getOrPut(it.reason) { ArrayList() } += night.world.tick
+                is Capture -> if (night.world.tick - lastSave >= 41 || Night.of(night.world).step?.id != before) {
+                    lastSave = night.world.tick
+                    val read = RECORDS7.read(RECORDS7.write(it))
+                    if (read !is Reading.Opened) wrong += "${night.world.tick}: $read"
+                    else {
+                        if (read.world.fingerprint() != live) wrong += "${night.world.tick}: opened differently"
+                        if (Digest0(read.sitting!!) != Digest0(night.sitting)) wrong += "${night.world.tick}: sitting"
+                        shadows += night.world.tick to Attempt.resume(FirstNight.mission, FirstNight.rules, read.world, read.sitting!!)
+                    }
+                }
+            }
+        }
+        println("SEED $seed end ${night.world.status} tick ${night.world.tick} step ${Night.of(night.world).step?.id} saw $saw result ${night.result()}")
+        println("REFUSED ${refused.mapValues { (_, at) -> "${at.size} from ${at.first()} to ${at.last()}" }}")
+        println("WRONG ${wrong.size} ${wrong.take(8)}")
+        assertEquals("" to 0, refused.keys.joinToString() to wrong.size)
+    }
+}
+fun Digest0(part: Part): Long = Digest().also { part.digest(it) }.value

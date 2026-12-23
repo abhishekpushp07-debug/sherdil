@@ -23,9 +23,11 @@ private val MISSION = nightWithDoor().first
 private val NIGHT = nightWithDoor().second
 private val GAP = Vec2(54.3, 92.15)
 
-/** Below the lip, where nobody can see him. Then along the snowbank and round the back of the armoury. */
+/** Below the lip, where nobody can see him. Then along the snowbank to the west wall of the armoury, where nobody sees him either. */
 private val BELOW = Vec2(78.7, 121.0)
-private val TO_THE_CORNER = listOf(Vec2(78.7, 113.8), Vec2(75.0, 104.8), Vec2(53.0, 104.8), Vec2(48.7, 101.0), Vec2(48.7, 91.0))
+private val TO_THE_WALL = arrayOf(Vec2(78.7, 113.8), Vec2(75.0, 104.8), Vec2(53.0, 104.8), Vec2(48.7, 101.0), Vec2(48.7, 95.0))
+
+private const val STARTS = 120
 
 private val World.closed get() = cover.any { it.id == ARMOURY_DOOR }
 private fun low(way: Vec2 = Vec2(0.0, 0.0)) = Input(mx = way.x, my = way.y, stance = Stance.CROUCH, holdFire = true)
@@ -65,7 +67,7 @@ class ArmouryDoorTest {
     }
 
     private fun Sneak.enter(kick: Boolean) {
-        go(Vec2(54.3, 91.4))
+        go(Vec2(48.7, 91.2), Vec2(54.3, 91.4))
         // He gets up in front of it for a kick, and waits just as long for a push.
         repeat(15) { step(low().copy(stance = if (kick) Stance.STAND else Stance.CROUCH)) }
         repeat(5) { if (world.closed) step(low(Vec2(0.0, 1.0)).copy(stance = if (kick) Stance.STAND else Stance.CROUCH)) }
@@ -74,24 +76,40 @@ class ArmouryDoorTest {
         go(Vec2(54.3, 93.5), Vec2(51.0, 96.5))
     }
 
-    @Test
-    fun `Armoury · from the same start the quiet way slips in, and a kick brings a guard to the doorway`() {
-        val below = Sneak(MISSION.start(seed = 1)).go(BELOW)
-        val corner = assertNotNull(below.whenClear { go(*TO_THE_CORNER.toTypedArray()) }, "The bank is never clear").go(*TO_THE_CORNER.toTypedArray())
-        val start = assertNotNull(corner.whenClear { enter(kick = false); rest(450) }, "The door is never clear")
-        assertTrue(start.world.closed)
+    private class Start(val quiet: Sneak, val loud: Sneak, val nearest: Double)
 
-        val quiet = start.copy()
+    /** The same way in twice from one moment. The nearest is how close a guard came to the doorway in 15 s after the kick. */
+    private fun Sneak.bothWays(): Start {
+        val quiet = copy()
         quiet.enter(kick = false)
         quiet.rest(450)
-        assertEquals("chowki7_plant", Night.of(quiet.world).step?.id, "He is inside")
-        assertFalse(quiet.noticed)
-
-        val loud = start.copy()
+        val loud = copy()
         loud.enter(kick = true)
-        assertTrue(loud.noticed, "Nobody heard the kick")
-        val nearest = (1..450).minOf { loud.rest(1); loud.world.foes.minOf { foe -> distance(foe.pos, GAP) } }
-        assertTrue(nearest <= 1.5, "Nobody came nearer to the doorway than $nearest m")
+        return Start(quiet, loud, (1..450).minOf { loud.rest(1); loud.world.foes.minOf { foe -> distance(foe.pos, GAP) } })
+    }
+
+    @Test
+    fun `Armoury · whenever the quiet way slips in, a kick is heard, and often it brings a guard to the doorway`() {
+        val below = Sneak(MISSION.start(seed = 1)).go(BELOW)
+        val wall = assertNotNull(below.whenClear { go(*TO_THE_WALL) }, "The bank is never clear").go(*TO_THE_WALL)
+        // One moment does not count, because it hangs on where the guards are. These cover several rounds of both.
+        val pool = Executors.newFixedThreadPool(3)
+        val starts = List(STARTS) {
+            val from = wall.copy()
+            wall.rest(5 * TICKS_PER_SECOND)
+            pool.submit(Callable { from.bothWays() })
+        }.map { it.get() }
+        pool.shutdown()
+        assertFalse(wall.noticed, "Somebody noticed him while he waited")
+
+        val clear = starts.filter { !it.quiet.noticed }
+        val visited = clear.count { it.nearest <= 1.5 }
+        File("build/kicks.txt").writeText("From $STARTS moments ${clear.size} pushes go unnoticed. From these a kick is heard ${clear.count { it.loud.noticed }} times and brings a guard into the doorway $visited times.\n" +
+            clear.map { "%.1f".format(it.nearest) })
+        assertTrue(clear.size >= STARTS / 3, "Only ${clear.size} of $STARTS pushes go unnoticed")
+        for (start in clear) assertEquals("chowki7_plant", Night.of(start.quiet.world).step?.id, "He is inside")
+        assertTrue(clear.all { it.loud.noticed }, "A kick went unheard")
+        assertTrue(visited >= clear.size / 5, "Only $visited of ${clear.size} kicks bring a guard to the doorway")
     }
 
     @Test

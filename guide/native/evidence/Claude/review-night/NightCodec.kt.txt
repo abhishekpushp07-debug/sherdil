@@ -1,0 +1,58 @@
+package app.sherdil.firstnight
+
+import app.sherdil.save.PartCodec
+import app.sherdil.save.SaveReader
+import app.sherdil.save.SaveWriter
+
+/** Keeps what has happened in the mission in a saved run. Raise the version when the order below changes. */
+class NightCodec(private val mission: Mission) : PartCodec<Night> {
+    override val name = Night.NAME
+    override val version = 1
+
+    override fun write(part: Night, to: SaveWriter) = with(to) {
+        optional(part.arrived) { long(it) }
+        optional(part.pressure) { long(it) }
+        list(part.spots) { choice(it) }
+        int(part.hutLoss)
+        list(part.orders.entries) { (foe, goal) ->
+            long(foe)
+            point(goal)
+        }
+        flag(part.postHeld)
+        optional(part.radioAt) { point(it) }
+        optional(part.scoutAt) { point(it) }
+        flag(part.clueSeen)
+        flag(part.radioHeld)
+        flag(part.lit)
+        choice(part.floor)
+        optional(part.holding) { long(it) }
+        int(part.heldTicks)
+        double(part.health)
+        flag(part.cacheFound)
+        int(part.coverKills)
+    }
+
+    override fun read(from: SaveReader, version: Int) = Night(mission).also {
+        with(from) {
+            it.arrived = optional { long() }
+            it.pressure = optional { long() }
+            val spots = list { choice(SpotState.entries) }
+            require(spots.size == it.spotStates.size) { "The mission has ${it.spotStates.size} spots, but ${spots.size} were saved" }
+            spots.forEachIndexed { index, spot -> it.spotStates[index] = spot }
+            it.hutLoss = int()
+            it.givenOrders += list { long() to point() }
+            it.postHeld = flag()
+            it.radioAt = optional { point() }
+            it.scoutAt = optional { point() }
+            it.clueSeen = flag()
+            it.radioHeld = flag()
+            it.lit = flag()
+            it.floor = choice(Floor.entries)
+            it.holding = optional { long() }
+            it.heldTicks = int()
+            it.health = double()
+            it.cacheFound = flag()
+            it.coverKills = int()
+        }
+    }
+}
