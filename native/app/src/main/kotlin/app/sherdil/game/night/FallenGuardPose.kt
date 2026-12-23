@@ -72,6 +72,7 @@ internal fun fallenGuardPose(
         target.bend(forearm(limb), flex = mix(47.0, 19.0 - 6.0 * lead, loose), twist = 26.0 * loose)
         target.bend(hand(limb), flex = 7.0, aside = -6.0 * loose)
     }
+    target.releaseArms(t, hit, forward, 1.0 - .85 * bentStart)
     // The hit leg loses support first, even if the bearing forces the torso
     // the other way. Let the floor solve below see the articulated boots.
     val failing = when (zone) {
@@ -88,6 +89,19 @@ internal fun fallenGuardPose(
         flex(thigh(failing), 11.0)
         flex(shin(failing), -24.0)
         flex(foot(failing), 13.0)
+    }
+    // The buckling leg no longer bears weight. Its heel swings behind the
+    // knee until the seat or knee pads take the load. Keep a crouched boot low.
+    val looseLeg = failing ?: if (hit < .0) Side.LEFT else Side.RIGHT
+    val release = (1.0 - bentStart) * smooth(.07, .29, elapsed) *
+        (1.0 - smooth(.325, .54, elapsed)) * (.52 + .48 * kotlin.math.abs(hit))
+    if (release > .0) {
+        val shin = shin(looseLeg)
+        val foot = foot(looseLeg)
+        target[shin] = turnX(-(if (forward) 32.0 else 24.0) * release) * target[shin]
+        target[foot] = turnX(11.0 * release) * target[foot]
+        target.clamp(shin)
+        target.clamp(foot)
     }
     val take = smooth(.0, .29, elapsed)
     val body = if (take == 1.0) target else start.blend(target, take)
@@ -113,4 +127,39 @@ internal fun fallenGuardPose(
     }
     body.pelvis -= Vec3.UP * (gap * smooth(.0, .12, elapsed))
     return body
+}
+
+/** As the shoulder falls away, the trailing arm carries on outwards. Estimate
+ * its drop from release on the one-second fall clock, then hand the end of
+ * the arc back to the grounded pose. No Verlet history on a replay or pause. */
+private fun Pose.releaseArms(t: Double, hit: Double, forward: Boolean, support: Double) {
+    val trail = if (hit < .0) Side.RIGHT else Side.LEFT
+    val lead = if (trail == Side.LEFT) Side.RIGHT else Side.LEFT
+    val open = smooth(.04, .41, t)
+    val fall = smooth(.41, .736, t)
+    val spread = support * open * (1.0 - fall) * (.65 + .35 * kotlin.math.abs(hit))
+    if (spread <= .0) return
+    val tuck = spread * (if (forward) 1.0 else .76)
+    this[Bone.NECK] = this[Bone.NECK] * turnZ(-7.0 * hit * tuck) * turnX(-10.0 * tuck)
+    this[Bone.HEAD] = this[Bone.HEAD] * turnY(13.0 * hit * tuck) * turnX(-6.0 * tuck)
+    this[Bone.CHEST] = this[Bone.CHEST] * turnZ(-10.0 * hit * tuck)
+    val arm = turnZ(trail.sign * mix(48.0, 91.0, open)) *
+        turnX(mix(24.0, -7.0, open)) * turnY(-trail.sign * 18.0)
+    val seconds = (t - .30).coerceIn(.0, .31)
+    val down = frame(Bone.CHEST).turn.inverse() * -Vec3.UP
+    val axis = arm * -Vec3.UP
+    val direction = (axis * ARM_REACH + down * (4.905 * seconds * seconds)).unit()
+    val carried = Quat.arc(axis, direction) * arm
+    val girdle = this[clavicle(trail)] * this[upperArm(trail)]
+    this[clavicle(trail)] = turnZ(trail.sign * 14.0 * spread)
+    this[upperArm(trail)] = this[clavicle(trail)].inverse() * slerp(girdle, carried, spread)
+    clamp(upperArm(trail))
+    val elbow = forearm(trail)
+    val straighten = support * smooth(.15, .36, t) * (1.0 - smooth(.42, .76, t))
+    this[elbow] = turnX(-(if (forward) 51.0 else 31.0) * straighten) * this[elbow]
+    clamp(elbow)
+    this[forearm(lead)] = turnX(14.0 * spread) * this[forearm(lead)]
+    val lag = support * smooth(.20, .43, t) * (1.0 - smooth(.47, .73, t))
+    this[hand(trail)] = turnX(-17.0 * lag) * this[hand(trail)]
+    clamp(hand(trail))
 }

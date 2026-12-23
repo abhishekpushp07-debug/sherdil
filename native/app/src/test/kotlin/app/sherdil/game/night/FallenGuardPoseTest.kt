@@ -8,6 +8,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FallenGuardPoseTest {
+    @Test fun lossOfBalanceLeavesOneBootLoadedBeforeTheKneesDrop() {
+        val at = Placement(Vec3(80.0, snowHeight(112.0), 112.0), .0)
+        for (side in Side.entries) for (forward in listOf(false, true)) {
+            val support = if (side == Side.LEFT) Side.RIGHT else Side.LEFT
+            val body = fallenGuardPose(AT_EASE, at, .30, side.sign, forward)
+            val rig = solve(body, at)
+            fun gap(which: Side) = minOf(rig[heel(which)].at.y, rig[toeTip(which)].at.y) - at.feet.y
+            assertTrue("sliding both feet $side $forward", gap(side) > .070)
+            assertTrue("lost supporting boot $side $forward", gap(support) in -.002.. .03)
+            for (limb in Side.entries) {
+                assertTrue(body[shin(limb)].degreesTo(Quat.IDENTITY) <= 150.001)
+            }
+        }
+    }
+
     @Test fun theHitKneeFoldsEarlierEvenWhenTheTorsoFallsToTheOtherSide() {
         for ((zone, limb) in listOf(StrikeZone.LEFT_LEG to Side.LEFT, StrikeZone.RIGHT_LEG to Side.RIGHT)) {
             val other = if (limb == Side.LEFT) Side.RIGHT else Side.LEFT
