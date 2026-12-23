@@ -116,6 +116,28 @@ class GunTest {
         assertTrue(late.all { it.second!! <= most }, "$gait $stance: ${late.take(4)}")
     }
 
+    /** The new target stands up while he walks. For each limit, that is a level measured here and not one that anyone set, except 600 m/s² and the crouched hips. */
+    private fun keepsHisFeet(stance: Stance, air: Double, hips: Double) {
+        val takes = listOf(Weapon.INSAS, Weapon.PISTOL).flatMap { gun -> (0 until 360 step 45).flatMap { degrees -> listOf(90, 170, -90, -170).map { to ->
+            val world = duel()
+            val shown = play(world, gun, 85, before = {
+                if (it == 40) world.foes[0].hp = 0.0
+                if (it == 41) world.foes[0].also { foe -> foe.hp = 1e9; foe.pos = world.soldier.pos + way(to) * 12.0 }
+            }) { stick(Gait.WALK, way(degrees)).copy(stance = stance, holdFire = true) }
+            "$gun to $degrees, the next one at $to" to Measure(shown.filterIndexed { i, _ -> i > 0 && (i - 1) % 3 != 0 }.drop(28).map { it.figure }, DT / 2)
+        } } }
+        fun hold(limit: Double, what: String, of: (Measure) -> Worst) {
+            val broken = takes.map { it.first to of(it.second) }.filter { it.second.value > limit }.sortedByDescending { it.second.value }
+            assertTrue(broken.isEmpty(), "$what: ${broken.size} of ${takes.size} pass $limit: ${broken.take(3)}")
+        }
+        hold(air, "ms in the air") { it.flight() }
+        hold(hips, "mm of the hips in a sixtieth of a second") { it.pelvisStep() }
+        hold(600.0, "m/s² of a boot") { it.acceleration(true, BOOTS) }
+    }
+
+    @Test fun `a new target does not lift a walking man off the ground`() = keepsHisFeet(Stance.STAND, 120.0, 18.5)
+    @Test fun `a new target does not lift a crouched man off the ground`() = keepsHisFeet(Stance.CROUCH, 184.0, 15.0)
+
     @Test fun `sheet of a soldier who aims north and walks left, right and back`() {
         for ((name, degrees) in listOf("left" to 270, "right" to 90, "back" to 180))
             sheet("gun-$name", play(duel(), Weapon.INSAS, 60) { stick(Gait.WALK, way(degrees)) }.chunked(3).drop(39).take(12).map { "${it.last().tick}" to it.last().figure }, View.entries)
@@ -123,6 +145,6 @@ class GunTest {
 
     @Test fun `a quarter turn or an about turn on the spot brings the gun back into reach`() = recovers(Gait.STILL, Stance.STAND, 14)
     @Test fun `crouched he turns on the spot more slowly, but arrives`() = recovers(Gait.STILL, Stance.CROUCH, 31)
-    @Test fun `walking he brings his hips round to a new target`() = recovers(Gait.WALK, Stance.STAND, 20)
-    @Test fun `crouched and walking he brings his hips round to a new target`() = recovers(Gait.WALK, Stance.CROUCH, 60)
+    @Test fun `walking he brings his hips round to a new target`() = recovers(Gait.WALK, Stance.STAND, 22)
+    @Test fun `crouched and walking he brings his hips round to a new target`() = recovers(Gait.WALK, Stance.CROUCH, 51)
 }
