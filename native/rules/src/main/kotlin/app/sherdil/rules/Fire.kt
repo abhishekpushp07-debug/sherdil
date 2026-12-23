@@ -78,6 +78,15 @@ internal fun civilianInLine(world: World, from: Vec2, to: Vec2): Boolean {
 
 /** The soldier fires by himself: at the target he has, once he is steady, when the chance is good enough. */
 internal fun fire(world: World) {
+    val weapon = world.soldier.gun?.weapon
+    fireWhen(world, weapon?.fireAt ?: 0.0, weapon?.sight?.limit ?: 0.0)
+}
+
+/**
+ * One tick of his guns, with the chance he waits for and the farthest target. The range tool asks for other numbers here, so
+ * its trials pass every check of the game. Blind fire keeps the numbers of the gun.
+ */
+fun fireWhen(world: World, fireAt: Double, limit: Double) {
     val soldier = world.soldier
     soldier.holding = null
     soldier.gun?.let { chooseMode(world, it) }
@@ -87,10 +96,10 @@ internal fun fire(world: World) {
     if (blindFire(world, gun)) return
     val foe = if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.ready) null
     else soldier.aim.target?.let(world::foe)?.takeIf {
-        it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= gun.weapon.sight.limit
+        it.hostile && it.id in world.visible && distance(soldier.pos, it.pos) <= limit
     }
     val aim = if (foe == null) 0.0 else aimChance(world, soldier, foe, gun.weapon, gun.bloom)
-    if (foe == null || aim <= 0.0 || aim < gun.weapon.fireAt) {
+    if (foe == null || aim <= 0.0 || aim < fireAt) {
         trigger(gun, held = false)
         return
     }
