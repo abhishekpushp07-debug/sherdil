@@ -4,6 +4,8 @@ import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.n027.withDirector
 import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.squads.DueSquad
+import app.sherdil.ai.squads.fairEntry
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
@@ -45,11 +47,11 @@ private val RULES = Rules.BASE.withDirector().with(Stage.END) { world ->
 }
 
 /** So many men on one map with cover, half of them on patrol. */
-private fun yard(men: Int, size: Size, covers: Int): Scenario {
+private fun yard(men: Int, size: Size, covers: Int, walls: List<ScenarioCover> = emptyList()): Scenario {
     val rng = Rng(3)
     fun spot() = Vec2(rng.between(2.0, size.w - 4.0), rng.between(2.0, size.h - 4.0))
     val kinds = listOf(CoverKind.SANDBAG_WALL, CoverKind.BRICK_WALL, CoverKind.CRATE, CoverKind.STONE_WALL_HIGH)
-    val cover = List(covers) { ScenarioCover(kinds[it % kinds.size], spot().let { at -> Shape.Box(at.x, at.y, 3.0, 0.6) }) }
+    val cover = List(covers) { ScenarioCover(kinds[it % kinds.size], spot().let { at -> Shape.Box(at.x, at.y, 3.0, 0.6) }) } + walls
     fun free(at: Vec2) = cover.none { val box = it.shape as Shape.Box; at.x in box.x - 1..box.x + box.w + 1 && at.y in box.y - 1..box.y + box.h + 1 }
     fun open() = generateSequence(::spot).first(::free)
     val foes = List(men) { index ->
@@ -86,8 +88,22 @@ private class Sampler(private val runner: Thread) {
     }
 }
 
-/** Plays a man who runs about and shoots. Answers with the p99 of its own processor time in milliseconds. */
-private fun time(name: String, scenario: Scenario): Double {
+private val EDGES = List(8) { Vec2(20.0 + it % 4 * 40, if (it < 4) 1.5 else 218.5) }
+
+/** A long wall hides each place at the edges. A squad of four has room there and one of seventeen never. */
+private fun walled() = yard(
+    60, Size(160.0, 220.0), 150,
+    EDGES.map { ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(it.x - 15, if (it.y < 9) 4.5 else 214.5, 30.0, 1.0)) },
+)
+
+private fun waiting(squads: Int, men: Int) = List(squads) { DueSquad(1_000L + it, EDGES[it % EDGES.size], EDGES, men, since = 0) }
+
+/**
+ * Plays a man who runs about and shoots. Answers with the p99 of its own processor time in milliseconds. A place is looked
+ * for in every tick for the squads that wait, but nobody lets them in, so the fight is the same without them.
+ */
+private fun time(name: String, scenario: Scenario, waiting: List<DueSquad> = emptyList()): Double {
+    val rules = if (waiting.isEmpty()) RULES else RULES.with(Stage.DAMAGE) { world -> for (squad in waiting) fairEntry(world, squad) }
     val world = scenario.world(seed = 1).also { it.soldier.hp = 10_000.0 }
     val times = LongArray(SAMPLES)
     val own = LongArray(SAMPLES)
@@ -103,7 +119,7 @@ private fun time(name: String, scenario: Scenario): Double {
         sampler.on = step >= 0
         val busy = CLOCK.currentThreadCpuTime
         val start = System.nanoTime()
-        RULES.step(world, input)
+        rules.step(world, input)
         val took = System.nanoTime() - start
         val worked = CLOCK.currentThreadCpuTime - busy
         check(world.status == Status.PLAYING) { "$name: the run ended at tick ${world.tick}, so later samples would be empty" }
@@ -135,6 +151,9 @@ fun main(args: Array<String>) {
     val slowest = maxOf(
         time("Fight of 16", yard(16, Size(90.0, 90.0), 40)),
         time("Sixty", yard(60, Size(160.0, 220.0), 150)),
+        time("Sixty and hidden edges", walled()),
+        time("Two squads of four look for room there", walled(), waiting(2, men = 4)),
+        time("Eight squads of seventeen find none", walled(), waiting(8, men = DueSquad.MOST_MEN)),
         time("Crowd", SCENARIOS.getValue("crowd")()),
     )
     println("Slowest p99 of processor time: %.3f ms, limit %.3f ms".format(slowest, limit))

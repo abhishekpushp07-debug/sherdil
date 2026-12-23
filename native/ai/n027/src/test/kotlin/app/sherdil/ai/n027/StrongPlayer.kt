@@ -42,10 +42,12 @@ class Style(
     val few: Int = 2,
     /** He hunts from cover to cover instead of walking at the man, and waits [bold] seconds at each. */
     val hops: Boolean = false,
+    /** He also ducks at the warning of a man he cannot see, which costs him wins. */
+    val fears: Boolean = true,
 )
 
 /**
- * The best player we could write, as an upper bound. He fights from the best cover for the men he sees or saw a moment
+ * The strongest player tried so far, and no upper bound: a better one may win more. He fights from the best cover for the men he sees or saw a moment
  * ago, ducks under every warned shot, reloads down, changes to the pistol, moves when someone comes beside him and runs
  * out of grenade circles. He uses the map, visible men, events and grenade circles, which the screen shows.
  */
@@ -83,7 +85,7 @@ class StrongPlayer(private val style: Style) : Pilot {
 
     private fun heeds(world: World, who: Long): Boolean {
         val foe = world.foe(who) ?: return true
-        if (who !in world.visible) return true
+        if (who !in world.visible) return style.fears
         if (distance(foe.pos, world.soldier.pos) > style.heeds) return false
         return !(seen(world).size == 1 && world.soldier.hp >= style.trades)
     }
@@ -182,4 +184,6 @@ val STRONG = linkedMapOf(
     "v10 v1, then hunts" to Style(SANDBAGS, bold = 12),
     "v11 v2, hunts any number" to Style(BERM, bold = 15, few = 4),
     "v12 v11 from cover to cover" to Style(BERM, bold = 10, few = 4, hops = true),
+    "v13 v2, fears only whom he sees" to Style(BERM, fears = false),
+    "v14 v10, fears only whom he sees" to Style(SANDBAGS, bold = 12, fears = false),
 )

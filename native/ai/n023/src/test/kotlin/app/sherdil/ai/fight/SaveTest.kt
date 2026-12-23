@@ -9,6 +9,7 @@ import app.sherdil.rules.Gun
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
@@ -17,6 +18,8 @@ import app.sherdil.rules.fingerprint
 import app.sherdil.save.Place
 import app.sherdil.save.Records
 import app.sherdil.save.SAMPLE
+import app.sherdil.save.SaveReader
+import app.sherdil.save.SaveWriter
 import app.sherdil.save.assertPartIsSaved
 import app.sherdil.save.sampleWorld
 import app.sherdil.save.saveAndOpen
@@ -34,6 +37,7 @@ class SaveTest {
         it.holds = true
         it.busy = true
         it.avoid = a
+        it.role = SquadRole.LINE
         it.blind = true
         it.route.goal = Vec2(seed, 8.0)
         it.route.avoid = b
@@ -78,6 +82,17 @@ class SaveTest {
         part.spentLastTick = 7
         // The grid and the search are made anew from what the save holds of them.
         assertPartIsSaved(FightingCodec, part, rebuilt = setOf("Fighting.grid", "Fighting.seeker", "Fighting.seeking"))
+    }
+
+    @Test
+    fun `Combat · a save from before the roles can still be read`() {
+        val part = Fighting().also { it.fighters[100] = fighter(100.0).also { man -> man.role = null } }
+        val now = SaveWriter().also { FightingCodec.write(part, it) }.done().toList()
+        // Version 1 had no byte for a missing role. Everything after it is empty here and takes 33 bytes.
+        val old = SaveReader((now.dropLast(34) + now.takeLast(33)).toByteArray())
+        val read = FightingCodec.read(old, version = 1)
+        old.finish("It")
+        assertEquals(Digest().also(part::digest).value, Digest().also(read::digest).value)
     }
 
     /** Another world carries this part alone through the bytes of a save. */

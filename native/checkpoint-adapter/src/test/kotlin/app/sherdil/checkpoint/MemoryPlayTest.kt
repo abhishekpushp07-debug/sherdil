@@ -44,7 +44,7 @@ class MemoryPlayTest {
     @Test
     fun `Memory · a fight with a patrol, a call on the radio and help on its way goes on alike from every save`() {
         val place = Scenario(
-            "field", Size(100.0, 100.0), Vec2(50.0, 60.0), cover = listOf(ScenarioCover(CoverKind.HUT_WALL, Shape.Box(54.0, 52.0, 16.0, 0.5), id = 1)),
+            "field", Size(100.0, 100.0), Vec2(50.0, 60.0), cover = listOf(ScenarioCover(CoverKind.HUT_WALL, Shape.Box(54.0, 52.0, 16.0, 0.5), id = 1), ScenarioCover(CoverKind.ROCK, Shape.Circle(40.0, 48.0, 0.8), id = 2)),
             setups = listOf(SquadPlan(listOf(PlannedSquad(1, listOf(5, 6)), PlannedSquad(2, listOf(7, 8))), listOf(EntryPoint(1, Vec2(0.5, 5.0), EntryKind.EDGE)), Reinforcements(listOf(listOf(FoeKind.DHAAVA))))),
             foes = listOf(
                 ScenarioFoe(5, FoeKind.RADIOWALA, Vec2(50.0, 40.0)), ScenarioFoe(6, FoeKind.BANDOOKCHI, Vec2(44.0, 36.0), Routine.Patrol(listOf(Vec2(44.0, 36.0), Vec2(44.0, 44.0)))),

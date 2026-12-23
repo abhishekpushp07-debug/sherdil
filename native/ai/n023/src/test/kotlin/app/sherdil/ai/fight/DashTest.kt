@@ -117,6 +117,46 @@ class DashTest {
     }
 
     @Test
+    fun `Combat · far away he only leaves the light`() {
+        for (lamps in listOf(true, false)) {
+            val lamp = Vec2(50.0, 50.0)
+            val world = Scenario(
+                "lamp", Size(120.0, 140.0), Vec2(50.0, 125.0), foes = listOf(ScenarioFoe(1, FoeKind.BANDOOKCHI, lamp)),
+                weather = if (lamps) Weather.NIGHT else Weather.CLEAR, lamps = if (lamps) listOf(lamp) else emptyList(),
+            ).world(4)
+            val foe = world.foes.single()
+            var last = 0L
+            while (world.tick < 900 && (last == 0L || world.tick < last + 240)) {
+                world.soldier.hp = 1e6
+                foe.hp = 100.0
+                rules.step(world, Input())
+                if (world.events.any { it is Event.Shot }) last = world.tick
+            }
+            assertTrue(last > 0)
+            assertEquals(lamps, distance(foe.pos, lamp) > 10, "He is at ${foe.pos}")
+            assertEquals(Stance.PRONE, foe.stance)
+        }
+    }
+
+    @Test
+    fun `Combat · on open ground he runs at once, and looking for far cover costs its time`() {
+        val rocks = List(5) { ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(20.0 + 14 * it, 28.0, 1.0, 1.0)) }
+        val world = day(75.0, 2, rocks)
+        val before = mutableSetOf<Long>()
+        var runs = 0
+        repeat(30 * 30) {
+            world.soldier.hp = 1e6
+            rules.step(world, Input())
+            val on = world.foes.filter { it.hp > 0 && fighterOf(world, it).dash?.runs == true }
+            for (foe in on) if (before.add(foe.id)) {
+                runs++
+                assertTrue(Fighting.of(world).spentLastTick >= 2 * 40, "${Fighting.of(world).spentLastTick}")
+            } else assertTrue(!Fighting.of(world).waits(foe), "tick ${world.tick}: ${foe.id} waits for a way")
+        }
+        assertTrue(runs >= 6, "$runs")
+    }
+
+    @Test
     fun `Combat · no two run to one place, and nobody gets up with an empty gun`() {
         val rocks = List(3) { ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(30.0 + 12 * it, 30.0, 1.0, 1.0)) }
         var runs = 0
@@ -177,18 +217,17 @@ class DashTest {
         assertEquals(world.fingerprint(), late.fingerprint())
     }
 
-    /** Eight men 45 m from the soldier at night, and rows of boxes between them and him. */
+    /** Eight men 45 m from the soldier, who lies, so they see him from 22.5 m. Rows of boxes stand between them. */
     private fun rows(seed: Long, boxes: Boolean = true) = Scenario(
         "rows", Size(100.0, 100.0), Vec2(50.0, 70.0),
         if (boxes) List(15) { ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(33.0 + 7 * (it % 5) + 3 * (it / 5 % 2), 30.0 + 10 * (it / 5), 2.0, 1.0)) } else emptyList(),
-        foes = List(8) { ScenarioFoe(100L + it, FoeKind.BANDOOKCHI, Vec2(36.0 + 4 * it, 25.0)) }, weather = Weather.NIGHT,
+        foes = List(8) { ScenarioFoe(100L + it, FoeKind.BANDOOKCHI, Vec2(36.0 + 4 * it, 25.0)) },
     ).world(seed)
 
     @Test
     fun `Combat · whoever is shot at does not walk, and goes on from cover to cover`() {
         for (boxes in listOf(true, false)) {
             var met = 0
-            var alive = 0
             val waits = mutableListOf<Int>()
             for (seed in 1L..12L) {
                 val world = rows(seed, boxes)
@@ -198,8 +237,11 @@ class DashTest {
                 repeat(60 * 30) {
                     val from = world.foes.associate { it.id to it.pos }
                     world.soldier.hp = 1e6
+                    world.soldier.stance = Stance.PRONE
+                    // This is about where they go. How many live depends on his aim.
+                    for (foe in world.foes) foe.hp = 100.0
                     rules.step(world, Input())
-                    for (foe in world.foes) if (foe.hp > 0) {
+                    for (foe in world.foes) {
                         if (Senses.of(world)[foe].seesNow) saw += foe.id
                         val metres = distance(foe.pos, from.getValue(foe.id))
                         // A shot from very far away, or from behind walls, may not reach his ears.
@@ -217,11 +259,9 @@ class DashTest {
                     }
                 }
                 met += saw.size
-                alive += world.foes.count { it.hp > 0 }
             }
-            println("DASH rows $boxes: see him $met of 96, alive after 60 s $alive, shortest time down ${waits.minOrNull()}")
-            // The soldier here never dies, never misses a chance and stands still. Before, not one of them came so far.
-            assertTrue(!boxes || met >= 12, "Only $met of 96 get so near that they see him")
+            println("DASH rows $boxes: see him $met of 96, shortest time down ${waits.minOrNull()}")
+            assertTrue(met >= 60, "$boxes: only $met of 96 get so near that they see him")
             assertTrue(waits.count { it < 85 } * 10 <= waits.size, "$waits")
         }
     }

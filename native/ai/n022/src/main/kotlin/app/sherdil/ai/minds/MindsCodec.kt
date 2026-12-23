@@ -11,7 +11,7 @@ object MindsCodec : PartCodec<Minds> {
     /** Raise it when anything below is added, removed or moved. */
     override val version = 1
 
-    override fun write(part: Minds, to: SaveWriter) = to.list(part.byFoe.entries) { (id, mind) ->
+    override fun write(part: Minds, to: SaveWriter) = to.list(part.byFoe.toSortedMap().entries) { (id, mind) ->
         long(id)
         mind(mind)
     }

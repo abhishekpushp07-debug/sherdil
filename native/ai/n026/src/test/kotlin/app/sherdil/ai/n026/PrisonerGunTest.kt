@@ -89,4 +89,17 @@ class PrisonerGunTest {
         assertEquals(Weapon.DMR, shot.weapon)
         assertEquals(gun.serial, takeGun(world, world.foe(man)!!)?.serial)
     }
+
+    @Test
+    fun `Morale · his gun lies on the floor he stands on`() {
+        val world = field()
+        val man = world.bringIn(FoeKind.BANDOOKCHI to Vec2(50.0, 40.0)).single()
+        world.foe(man)!!.raised = 3.0
+        world.alarm(man)
+        rules.step(world, Input())
+        Morale.of(world)[world.squadOf(man)]!!.morale = 10.0
+        rules.step(world, Input())
+        assertEquals(true, world.foe(man)!!.surrendered)
+        assertEquals(3.0, world.items.single().raised)
+    }
 }

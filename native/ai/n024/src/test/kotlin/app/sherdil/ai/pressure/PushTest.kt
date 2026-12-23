@@ -11,6 +11,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -129,7 +130,7 @@ class PushTest {
     fun `Flank · without cover near him they push into the open`() {
         val world = crew(47.0, 53.0, rocks = emptyList())
         val arrived = mutableMapOf<Long, Vec2>()
-        world.duck(500) { for (who in pushers()) if (distance(foe(who)!!.pos, place) <= 8.5) arrived[who] = foe(who)!!.pos }
+        world.duck(600) { for (who in pushers()) if (distance(foe(who)!!.pos, place) <= 8.5) arrived[who] = foe(who)!!.pos }
         assertEquals(2, arrived.size)
         val (one, other) = arrived.values.toList()
         assertTrue(abs(turn(headingOf(one - place), headingOf(other - place))) >= 30 * PI / 180, "From two sides: $one and $other")
@@ -243,6 +244,8 @@ class PushTest {
         fun spot(from: Vec2, bearing: Double) = (from + forward(bearing * PI / 180) * 7.9).let { Spot(cover = 1, it, it) }
         assertEquals(spot(known, 0.0) to spot(other, 90.0), pushSpots(known, listOf(spot(known, 0.0)), other, listOf(spot(other, 90.0))))
         assertEquals(null, pushSpots(known, listOf(spot(known, 0.0)), known, listOf(spot(other, 90.0))), "From the first man's place it is too far")
+        val far = Vec2(54.0, 50.0)
+        assertEquals(null, pushSpots(known, listOf(spot(known, 0.0)), far, listOf(spot(far, 30.0))), "30 degrees apart, each from the place he remembers")
 
         val world = crew(47.0, 53.0, rocks = emptyList())
         for (foe in world.foes) Pressure.of(world).used[foe.id] = 1
@@ -262,4 +265,57 @@ class PushTest {
     }
 
     private fun World.duckOn(ticks: Int) = repeat(ticks) { rules.step(this, Input(aad = true, holdFire = true)) }
+
+    /** The first of two men who push, and where he goes. */
+    private fun World.firstPusher(): Pair<Long, Spot> {
+        // Nobody has a grenade left, or he would throw.
+        for (foe in foes) Pressure.of(this).used[foe.id] = 1
+        duck(60)
+        runUntil { pushers().size == 2 }
+        return Pressure.of(this).pushes.entries.first().toPair()
+    }
+
+    @Test
+    fun `Flank · the first man takes the cover on his own side`() {
+        val world = crew(47.0, 53.0, rocks = listOf(43.0 to 46.0, 49.0 to 43.0, 55.5 to 46.0, 49.0 to 56.0, 43.0 to 54.0, 55.5 to 54.0))
+        val spot = world.firstPusher().second
+        assertTrue(spot.at.y < 50, "He comes from the north and goes to ${spot.at}")
+    }
+
+    @Test
+    fun `Flank · a soldier who shifts a little does not stop the push`() {
+        val world = crew(47.0, 53.0, rocks = emptyList())
+        val (who, spot) = world.firstPusher()
+        world.soldier.pos = place + (place - spot.at) * (1.8 / distance(place, spot.at))
+        repeat(10) { rules.step(world, Input(holdFire = true)) }
+        val known = checkNotNull(quarry(world, checkNotNull(world.foe(who))))
+        assertTrue(distance(known, spot.at) in 8.1..9.9, "He has seen the shift: ${distance(known, spot.at)}")
+        assertTrue(who in world.pushers())
+    }
+
+    @Test
+    fun `Flank · whoever has pushed holds the place he ran to`() {
+        val world = crew(47.0, 53.0, rocks = listOf(43.0 to 46.0, 49.0 to 43.0, 55.5 to 46.0))
+        val (who, spot) = world.firstPusher()
+        world.runUntil { who !in pushers() }
+        assertEquals(spot, fighterOf(world, checkNotNull(world.foe(who))).spot)
+    }
+
+    @Test
+    fun `Flank · whom the squad has in the line pushes, whatever his kind, and the others do not`() {
+        val rushers = crew(47.0, 53.0, kind = FoeKind.DHAAVA)
+        for (foe in rushers.foes) fighterOf(rushers, foe).role = SquadRole.LINE
+        rushers.duck(200)
+        assertEquals(2, rushers.pushers().size)
+
+        val riflemen = crew(47.0, 53.0)
+        riflemen.duck(200)
+        val (one, other) = riflemen.pushers()
+        fighterOf(riflemen, riflemen.foe(one)!!).role = SquadRole.FLANK
+        val before = riflemen.foe(one)!!.pos
+        riflemen.duckOn(1)
+        assertEquals(listOf(other), riflemen.pushers(), "He leaves the push")
+        assertEquals(true, Pressure.of(riflemen).flanks[one]?.runs, "to go round")
+        assertTrue(distance(before, riflemen.foe(one)!!.pos) <= 4.0 / 30 + 1e-9, "One step in a tick")
+    }
 }

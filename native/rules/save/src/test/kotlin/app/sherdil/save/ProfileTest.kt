@@ -31,7 +31,8 @@ class ProfileTest {
     fun `Profile · izzat outside its range is refused`() {
         for (izzat in listOf(-1, 101)) assertFailsWith<IllegalArgumentException> { Profile(izzat = izzat) }
         val bytes = Profile(izzat = 64).write()
-        val at = bytes.size - Int.SIZE_BYTES * 3
+        // After it come the counted attempts, the chosen level, the wins and the checksum.
+        val at = bytes.size - Int.SIZE_BYTES * 5 - "JAWAN".length
         assertEquals(64, bytes.intAt(at))
         assertNull(Profile.read(bytes.withInt(at, 101).resealed()))
     }

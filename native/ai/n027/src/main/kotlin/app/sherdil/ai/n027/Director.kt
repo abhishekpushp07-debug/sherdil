@@ -26,6 +26,8 @@ internal fun Rules.direct(stroll: Stroll): Rules = this
         sortFoes(world)
         catchUp(world, stroll)
     }
+    // A mission may keep a man near by its own rule, in NOISE. He pays what he owes before he thinks, or he would start afresh.
+    .with(Stage.SENSES) { catchUp(it, stroll) }
     .with(Stage.AI) { walkFar(it, stroll) }
     // After damage the whole tick is known, and nothing moves the soldier or breaks cover before the player sees it.
     .with(Stage.DAMAGE) { world ->

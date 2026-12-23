@@ -61,7 +61,7 @@ class StrongRun {
     /** The versions that did best. Give another filter to repeat an older one. */
     @Test
     fun `Run · the strong player by day`() {
-        val won = table(Kit(), 1L..10L, Difficulty.entries) { it.substringBefore(' ') in setOf("v2", "v10", "v11") }
+        val won = table(Kit(), 1L..10L, Difficulty.entries) { it.substringBefore(' ') in setOf("v2", "v10", "v13", "v14") }
         assertTrue(won.getValue(Difficulty.SHERDIL) > 0, "nobody won the hardest level")
     }
 }
