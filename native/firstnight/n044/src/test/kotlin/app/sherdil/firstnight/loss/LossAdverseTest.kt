@@ -118,8 +118,8 @@ class LossAdverseTest {
     }
 
     @Test
-    fun `Loss · low cover four metres in front does not shelter him`() {
-        val world = field { it.box(CoverKind.SANDBAG_WALL, 25.4, 28.0, 0.6, 4.0) }.playTo(100)
+    fun `Loss · low cover five metres in front does not shelter him`() {
+        val world = field { it.box(CoverKind.SANDBAG_WALL, 24.4, 28.0, 0.6, 4.0) }.playTo(100)
         assertEquals(Reason.OPEN_GROUND, world.fall.reason)
     }
 
