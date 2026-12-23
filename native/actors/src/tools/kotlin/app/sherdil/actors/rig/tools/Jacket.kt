@@ -19,7 +19,7 @@ private val TRUNK = Limb(
     Section(0.885, 0.189, 0.137, z = 0.010), Section(0.935, 0.185, 0.137, z = 0.011), Section(0.990, 0.175, 0.128, z = 0.006),
     Section(1.050, 0.166, 0.121, z = 0.000), Section(1.130, 0.171, 0.124, z = -0.002), Section(1.220, 0.1970, 0.134, z = -0.001),
     Section(1.300, 0.190, 0.138, z = 0.003), Section(1.365, 0.162, 0.127, z = 0.009), Section(1.415, 0.130, 0.105, z = 0.016),
-    Section(1.450, 0.088, 0.086, z = 0.017), Section(1.485, 0.071, 0.075, z = 0.011), Section(1.515, 0.069, 0.074, z = 0.004),
+    Section(1.450, 0.088, 0.086, z = 0.017), Section(1.475, 0.069, 0.074, z = 0.013), Section(1.492, 0.064, 0.070, z = 0.010),
     square = 2.35,
 )
 private val SLEEVE = Limb(
@@ -44,7 +44,7 @@ val JACKET = Field { p ->
     val down = -arm.y
     var d = TRUNK.at(q)
     // One line runs from the neck over the trapezius into the deltoid. Chest and shoulder blade carry the armhole.
-    d = join(d, cone(q, Vec3(0.030, 1.448, 0.024), Vec3(0.166, 1.373, 0.016), 0.050, 0.056), 0.060)
+    d = join(d, cone(q, Vec3(0.030, 1.424, 0.020), Vec3(0.166, 1.373, 0.016), 0.050, 0.056), 0.060)
     d = join(d, cone(q, Vec3(0.070, 1.345, -0.045), Vec3(0.166, 1.361, 0.000), 0.070, 0.058), 0.045)
     d = join(d, cone(q, Vec3(0.070, 1.360, 0.055), Vec3(0.166, 1.361, 0.028), 0.066, 0.056), 0.045)
     d = join(d, SLEEVE.at(q), 0.035)
@@ -58,8 +58,8 @@ val JACKET = Field { p ->
     cloth += onArm * (ELBOWS[side].at(down, angle) + WRISTS[side].at(down, angle) + ARMPITS[side].at(down, angle))
     cloth += (1 - onArm) * WAIST.at(-p.y, around(p)) * smooth(0.90, 0.93, p.y)
     // Collar, cuffs and hem are sewn double and stay flat.
-    cloth *= smooth(0.006, 0.03, min(min(abs(down - ELBOW - 0.231), abs(p.y - 0.895)), abs(p.y - 1.50)))
-    cloth += 0.0035 * smooth(0.030, 0.022, abs(p.x)) * front * smooth(1.52, 1.50, p.y)
+    cloth *= smooth(0.006, 0.03, min(min(abs(down - ELBOW - 0.231), abs(p.y - 0.895)), abs(p.y - 1.48)))
+    cloth += 0.0035 * smooth(0.030, 0.022, abs(p.x)) * front * smooth(1.495, 1.48, p.y)
     cloth += sewn(panel(q.x - POCKET_X, q.y - POCKET_Y, 0.048, 0.062), 0.0060) * front
     cloth += sewn(panel(q.x - POCKET_X, q.y - POCKET_Y - 0.047, 0.051, 0.020), 0.0035) * front
     cloth += sewn(hypot(turned(angle - PI) * 0.055 / 0.046, (down - ELBOW) / 0.066) * 0.05 - 0.05, 0.0010) * onArm
