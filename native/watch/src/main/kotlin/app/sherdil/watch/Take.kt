@@ -7,6 +7,7 @@ import app.sherdil.ai.n027.withDirector
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.NIGHT_RULES
 import app.sherdil.firstnight.chowki7
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
@@ -17,6 +18,9 @@ import app.sherdil.rules.Pilot
 import app.sherdil.rules.Player
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
@@ -42,6 +46,7 @@ val TAKES: Map<String, () -> Take> = mapOf(
     // One soldier behind sandbags against a squad of eight under their lamps.
     "breaking" to { fight("breaking", 14, breakingScene().world(14), 80.0, steadyPlayer()) },
     "slope" to { fight("slope", 1, hillside(), 170.0, ::upAndDown) },
+    "shuffle" to { fight("shuffle", 1, wall(), 170.0, ::alongTheWall) },
     // Nobody knows of the soldier, and he keeps still.
     "camp" to { fight("camp", 1, camp().world(1), 150.0) { Input(holdFire = true) } },
     // Pehli Raat. One player holds his fire until they are within 25 metres, the other shoots as soon as he sees them.
@@ -63,6 +68,14 @@ private fun hillside() = World(
         Foe(i + 1L, FoeKind.PEHREDAR, beat[0], FoeKind.PEHREDAR.hp, Routine.Patrol(beat))
     },
 )
+
+/** One soldier behind a low wall twenty metres long, and nobody else. */
+private fun wall() = Scenario(
+    "shuffle", Size(40.0, 30.0), soldier = Vec2(20.0, 15.1), cover = listOf(ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(10.0, 14.0, 20.0, 0.6))), foes = emptyList(),
+).world(1)
+
+/** He holds the button that keeps him down: a second at rest, two to the right, one at rest, two to the left and one at rest. */
+private fun alongTheWall(world: World) = Input(mx = when (world.tick / 30) { 1L, 2L -> 1.0; 4L, 5L -> -1.0; else -> 0.0 }, aad = true, holdFire = true)
 
 /** Three seconds each: he walks up, stands, runs up, runs along the slope, runs down and walks down. */
 private fun upAndDown(world: World): Input {

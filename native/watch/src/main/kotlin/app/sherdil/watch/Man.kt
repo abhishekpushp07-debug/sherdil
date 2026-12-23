@@ -65,6 +65,9 @@ class Man(val id: Long) {
     private val walker = Walker(id)
     private val recent = Recent(id)
 
+    /** The feet of the soldier that met the ground in the last tick. */
+    val landed get() = walker.contacts
+
     fun observe(world: World, cues: Cues) {
         recent.observe(world)
         if (id == world.soldier.id) walker.observe(world) else foe.observe(world, cues[id])
