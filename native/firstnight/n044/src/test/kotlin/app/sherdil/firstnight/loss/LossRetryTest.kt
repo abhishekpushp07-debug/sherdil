@@ -13,7 +13,6 @@ import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Goals
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.NightEvent
-import app.sherdil.firstnight.SaveSlot
 import app.sherdil.firstnight.Shelf
 import app.sherdil.firstnight.SpotState
 import app.sherdil.firstnight.Word
@@ -37,9 +36,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
 import app.sherdil.rules.fingerprint
-import app.sherdil.save.Claim
 import app.sherdil.save.Language
-import app.sherdil.save.Profile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -56,9 +53,6 @@ private val DEVICES = listOf(303L, 304L)
 private val SPOTS = listOf(ChowkiId.SOUTH_SPOT, ChowkiId.EAST_SPOT)
 
 private val quiet = Input(holdFire = true)
-
-/** What the host has stored after this night. NightPayTest uses the real store. */
-private fun Profile.after(attempt: Attempt, number: Long) = copy(claimed = claimed + setOfNotNull(attempt.claim(number, claimed)))
 
 /** The real night. Nobody thinks in it, so the men stand where they come in and the test decides what happens. */
 private fun night(difficulty: Difficulty = Difficulty.JAWAN, rules: Rules = Rules.BASE) =
@@ -103,7 +97,7 @@ private fun Attempt.playTo(goal: String) {
 }
 
 /** Plays the rest of the night and lights the fire on the roof. */
-private fun Attempt.win() {
+internal fun Attempt.win() {
     playTo("mark")
     world.soldier.pos = Vec2(86.85, 98.05) // On the stair, which leads to the roof.
     step(quiet)
@@ -413,53 +407,6 @@ class LossRetryTest {
     }
 
     @Test
-    fun `Loss retry · three defeats and a win pay once, and the defeats pay nothing`() {
-        for (difficulty in listOf(Difficulty.JAWAN, Difficulty.SHERDIL)) {
-            val attempt = night(difficulty)
-            var profile = Profile(Language.HINDI)
-            for (step in listOf("reach", "plant", "defend")) {
-                attempt.playTo(step)
-                attempt.fall()
-                repeat(2) { profile = profile.after(attempt, number = 5) }
-                assertEquals(Profile(Language.HINDI), profile)
-                attempt.retry()
-            }
-            assertEquals(profile, profile.after(attempt, number = 5), "Nothing is paid while he still plays")
-            attempt.win()
-            assertEquals(3, attempt.run)
-            // The last tick comes again, also after the game was closed and opened.
-            profile = profile.after(attempt, number = 5)
-            val opened = assertNotNull(Profile.read(profile.write()))
-            assertEquals(1, opened.claimed.size)
-            assertEquals(opened, opened.after(attempt, number = 5))
-
-            // An older checkpoint of this attempt is won again.
-            val again = night(difficulty).apply { win() }
-            assertEquals(opened, opened.after(again, number = 5))
-        }
-    }
-
-    @Test
-    fun `Loss retry · a mission pays once whatever number the attempt has, and another mission pays too`() {
-        val lost = night().apply { fall() }
-        val won = night().apply { win() }
-        val nobody = Profile()
-
-        // The number changes on the retry, and later he plays the same night from the start.
-        val paid = nobody.after(lost, number = 1).after(won, number = 2)
-        assertEquals(setOf(Claim(2, "chowki7_won")), paid.claimed)
-        assertEquals(paid, paid.after(won, number = 3))
-
-        // A number that a lost night or another result has used already still pays.
-        val used = nobody.copy(claimed = setOf(Claim(1, "chowki7_crate")))
-        assertEquals(used.claimed + Claim(1, "chowki7_won"), used.after(lost, number = 1).after(won, number = 1).claimed)
-
-        val again = chowki7()
-        val other = Attempt(again.copy(scenario = again.scenario.copy(id = "other")), Rules.BASE, seed = 7).apply { win() }
-        assertEquals(paid.claimed + Claim(2, "other_won"), paid.after(other, number = 2).claimed)
-    }
-
-    @Test
     fun `Loss retry · tying the same man again and again pays nothing until the night is won, and then once`() {
         // The button alone ties him here. How a man is tied is tested where that rule lives.
         val ties = Rules.BASE.with(Stage.ITEMS) { if (it.controls.tie) it.events += Tied(101) }
@@ -512,16 +459,6 @@ class LossRetryTest {
         }
         attempt.fall()
         assertTrue(attempt.startOver().world.cover.any { it.id == ARMOURY_DOOR }, "A new night has the door shut")
-    }
-
-    @Test
-    fun `Loss retry · a win in practice pays nothing and leaves the pay for the campaign`() {
-        val practice = Attempt(chowki7(), Rules.BASE, seed = 7, slot = SaveSlot.PRACTICE).apply { win() }
-        val practised = Profile().after(practice, number = 1)
-        assertEquals(Profile(), practised)
-        val paid = practised.after(night().apply { win() }, number = 2)
-        assertEquals(setOf(Claim(2, "chowki7_won")), paid.claimed)
-        assertEquals(paid, paid.after(practice, number = 3))
     }
 
     @Test
@@ -578,16 +515,5 @@ class LossRetryTest {
         }
         assertTrue(shots > 0, "Nobody shot at him")
         assertTrue(nights[1].world.status != Status.PLAYING, "It never ended")
-    }
-
-    @Test
-    fun `Loss retry · a mission that was paid pays nothing more after starting over`() {
-        val lost = night().apply { playTo("defend"); fall() }
-        val won = night().apply { win() }
-        val paid = Profile().after(lost, number = 1).after(won, number = 2)
-        assertEquals(1, paid.claimed.size)
-        val again = won.startOver().apply { fall() }
-        val over = again.startOver().apply { win() }
-        assertEquals(paid, paid.after(again, number = 3).after(over, number = 4))
     }
 }
