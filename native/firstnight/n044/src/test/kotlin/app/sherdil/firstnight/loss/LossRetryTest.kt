@@ -4,22 +4,22 @@ import app.sherdil.firstnight.ARMOURY
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.ChowkiId
 import app.sherdil.firstnight.DEVICE
+import app.sherdil.firstnight.Goals
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.NightEvent
 import app.sherdil.firstnight.SpotState
 import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.devices
 import app.sherdil.firstnight.hutHealth
+import app.sherdil.firstnight.nightView
 import app.sherdil.firstnight.shownByFlare
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Difficulty
-import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
-import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
@@ -28,8 +28,8 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
 import app.sherdil.rules.fingerprint
-import app.sherdil.save.Profile
 import app.sherdil.save.Language as SavedLanguage
+import app.sherdil.save.Profile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -48,7 +48,7 @@ private val quiet = Input(holdFire = true)
 
 /** The real night. Nobody thinks in it, so the men stand where they come in and the test decides what happens. */
 private fun night(difficulty: Difficulty = Difficulty.JAWAN, rules: Rules = Rules.BASE) =
-    Attempt(chowki7(), rules.withLossRecord { null }, seed = 7, Options(difficulty))
+    Attempt(chowki7(), rules, seed = 7, Options(difficulty))
 
 private val Attempt.night get() = Night.of(world)
 private val Attempt.stepId get() = night.step?.id?.removePrefix("chowki7_")
@@ -344,50 +344,53 @@ class LossRetryTest {
         }
     }
 
-    /** Stands in for the kill count of N043, which does not exist yet. It counts every man he kills. */
-    private class CoverKills(var count: Int = 0) : Part {
-        override fun copy() = CoverKills(count)
-        override fun digest(into: Digest) = into.add(count)
-    }
-
-    private val World.coverKills get() = parts.getOrPut("goals") { CoverKills() } as CoverKills
-
-    private val counting = Rules.BASE.with(Stage.DAMAGE) { world ->
-        world.coverKills.count += world.events.count { it is Event.Kill && it.who == world.soldier.id }
-    }
-
-    /** He kills this man and is wounded down to this health on the same tick, then heals. */
-    private fun Rules.with(tick: () -> Boolean, man: Long, health: Double) = with(Stage.AI) { world ->
-        if (tick()) {
-            applyHit(world, Hit(man, 1000.0, Cause.BULLET, world.soldier.pos, by = world.soldier.id))
-            applyHit(world, Hit(world.soldier.id, world.soldier.hp - health, Cause.BULLET, world.soldier.pos, by = null))
-        }
-    }.with(Stage.ITEMS) { if (it.soldier.hp > 0.0) it.soldier.hp = 100.0 }
-
     @Test
-    fun `Loss retry · his lowest health and his kills from cover are those of the checkpoint`() {
-        var first = false
-        var second = false
-        val attempt = night(rules = counting.with({ first }, man = 101, health = 60.0).with({ second }, man = 102, health = 20.0))
-        fun goals() = attempt.world.soldier.lowestHp to attempt.world.coverKills.count
+    fun `Loss retry · his lowest health, the crate and his kills from cover are those of the checkpoint`() {
+        var strike: (World) -> Unit = {}
+        val attempt = night(rules = Rules.BASE.with(Stage.AI) { world -> strike(world).also { strike = {} } })
+        fun goals() = attempt.world.nightView().goals
+
+        /** Ducked behind the sandbags of the trench he shoots this man, and is wounded down to this health. */
+        fun killFromCover(man: Long, health: Double) {
+            attempt.world.soldier.pos = Vec2(73.0, 114.5)
+            attempt.pass(1)
+            strike = {
+                applyHit(it, Hit(man, 1000.0, Cause.BULLET, it.soldier.pos, by = it.soldier.id))
+                applyHit(it, Hit(it.soldier.id, it.soldier.hp - health, Cause.BULLET, it.soldier.pos, by = null))
+            }
+            attempt.step(quiet.copy(aad = true))
+        }
         attempt.playTo("plant")
-        first = true
-        attempt.step(quiet)
-        first = false
-        assertEquals(60.0 to 1, goals())
+        killFromCover(man = 101, health = 60.0)
+        val kept = Goals(lowestHealth = 60.0, cacheFound = false, coverKills = 1)
+        assertEquals(kept, goals())
         attempt.playTo("defend")
         val boundary = attempt.world.fingerprint()
         repeat(2) {
-            assertEquals(60.0 to 1, goals())
-            second = true
-            attempt.step(quiet)
-            second = false
-            assertEquals(20.0 to 2, goals())
+            assertEquals(kept, goals())
+            killFromCover(man = 102, health = 20.0)
+            attempt.world.soldier.pos = Vec2(112.5, 119.4) // Beside the hidden crate.
+            attempt.pass(1)
+            assertEquals(Goals(lowestHealth = 20.0, cacheFound = true, coverKills = 2), goals())
             attempt.fall()
             attempt.retry()
             assertEquals(boundary, attempt.world.fingerprint())
         }
-        assertEquals(60.0 to 1, goals())
+        assertEquals(kept, goals())
+    }
+
+    @Test
+    fun `Loss retry · a hut that burns is named, and a retry forgets it`() {
+        val attempt = Attempt(chowki7(), Rules.BASE, seed = 7, hut = "Signal hut")
+        attempt.playTo("defend")
+        attempt.world.foe(102)!!.pos = Vec2(84.0, 91.0)
+        while (attempt.world.status == Status.PLAYING) attempt.step(quiet)
+        val post = Post(ChowkiId.FIRE, "Signal hut", hp = 0.0, maxHp = 100.0)
+        assertEquals(listOf<LossCause>(LossCause.PostFell(post)), attempt.world.loss?.causes)
+        assertEquals(1, attempt.world.events.count { it is PostLost })
+        assertEquals(LossText("The post is lost", listOf("Signal hut: health 0 / 100"), advice = null), attempt.world.lossReport(0.0)?.text(Language.ENGLISH))
+        attempt.retry()
+        assertNull(attempt.world.loss)
     }
 
     @Test

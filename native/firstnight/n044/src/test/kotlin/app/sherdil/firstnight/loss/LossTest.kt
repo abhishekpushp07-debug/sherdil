@@ -2,6 +2,7 @@ package app.sherdil.firstnight.loss
 
 import app.sherdil.firstnight.ARMOURY
 import app.sherdil.firstnight.chowki7
+import app.sherdil.firstnight.withMission
 import app.sherdil.rules.Action
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Cause
@@ -40,6 +41,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -781,5 +783,12 @@ class LossTest {
         assertNull(nightShot(ARMOURY, guard = Vec2(61.0, 91.0)), "The guard shoots through the door")
         val start = chowki7().scenario.soldier
         assertEquals(Reason.OPEN_GROUND, nightShot(start, guard = start + Vec2(10.0, 0.0)))
+    }
+
+    @Test
+    fun `Loss · adding the record twice is refused on the first tick`() {
+        assertFailsWith<IllegalStateException> { rules {}.withLossRecord { null }.step(yard(), Input()) }
+        // The rules of the night bring their own record.
+        assertFailsWith<IllegalStateException> { Rules.BASE.withMission().withLossRecord { null }.step(chowki7().start(seed = 7), Input()) }
     }
 }

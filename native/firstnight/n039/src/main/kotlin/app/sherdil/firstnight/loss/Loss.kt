@@ -84,7 +84,10 @@ data class Loss(val tick: Long, val causes: List<LossCause>) {
 /** Null while the run goes on, and when it was won or lost for a reason that is not listed here. */
 val World.loss: Loss? get() = (parts[PART] as LossWatch?)?.loss
 
-/** Add it last, after every rule of SENSES and every rule that can end the run. It explains a loss and never decides one. */
+/**
+ * Add it last, after every rule of SENSES and every rule that can end the run. It explains a loss and never decides
+ * one. A mission adds it itself, and a second one is refused, because it would count the time in the open twice.
+ */
 fun Rules.withLossRecord(post: (World) -> Post?): Rules = Stage.entries
     .fold(this) { rules, stage -> rules.with(stage) { it.watch.checkAlive(it) } }
     .with(Stage.SENSES) { it.watch.look(it) }
@@ -121,7 +124,11 @@ private class LossWatch : Part {
         if (world.soldier.hp > 0.0) healedFrom = world.death
     }
 
+    private var lookedAt = -1L
+
     fun look(world: World) {
+        check(lookedAt != world.tick) { "The loss record was added twice" }
+        lookedAt = world.tick
         cover = world.cover.toList()
         foes = world.foes.toList()
         visible = world.visible.toList()
