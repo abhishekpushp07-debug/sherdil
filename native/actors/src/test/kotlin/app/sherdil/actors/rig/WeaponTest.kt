@@ -1,5 +1,6 @@
 package app.sherdil.actors.rig
 
+import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.rig.tools.GUNS
 import app.sherdil.actors.rig.tools.Mesh
 import app.sherdil.rules.Gun
@@ -7,16 +8,21 @@ import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.WeaponClass
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Every weapon of the rules has one mesh that is known by its outline. */
+/** Every weapon of the rules has one mesh that fits its sockets and is known by its outline. */
 class WeaponTest {
     private fun Mesh.points(chosen: Iterable<Int> = 0 until vertices) = chosen.map { Vec3(places[it * 3].toDouble(), places[it * 3 + 1].toDouble(), places[it * 3 + 2].toDouble()) }
     private val Mesh.corners get() = parts.values.flatMap { it.asList() }.toIntArray()
+
+    /** Metres from a point to the metal, and nothing for a point inside it. */
+    private fun Mesh.gap(p: Vec3) = corners.let { if (Measure.winding(places, it, p.array()) > 0.5) 0.0 else Measure.distance(places, it, p.array()) }
 
     @Test
     fun `every weapon has a mesh of its own and an empty place shows nothing`() {
@@ -41,6 +47,35 @@ class WeaponTest {
     fun `near meshes keep to about 1500 triangles and far ones to about 300`() {
         println(Weapon.entries.joinToString(prefix = "Weapon triangles: ") { "${it.id} ${GUNS.getValue(it).whole.triangles}/${GUNS.getValue(it).far.triangles}" })
         for ((weapon, gun) in GUNS) assertTrue(gun.whole.triangles <= 1550 && gun.far.triangles <= 330, "$weapon ${gun.whole.triangles} ${gun.far.triangles}")
+    }
+
+    @Test
+    fun `hands, eye and shoulder find the part that each socket names`() {
+        for ((weapon, sockets) in SOCKETS) {
+            val gun = GUNS.getValue(weapon)
+            val named = listOf("grip" to sockets.grip.at, "support" to sockets.support?.at, "butt" to sockets.butt, "feed" to sockets.feed, "bolt" to sockets.bolt, "rear" to sockets.sight?.rear, "front" to sockets.sight?.front)
+            for ((name, at) in named) if (at != null) gun.whole.gap(at).let { assertTrue(it < 0.015, "$weapon: $name lies ${it * 1000} mm off the metal") }
+            gun.action?.gap(sockets.bolt!!)?.let { assertTrue(it < 0.015, "$weapon: he pulls ${it * 1000} mm beside the bolt") }
+            gun.box?.gap(Vec3.ZERO)?.let { assertTrue(it < 0.015, "$weapon: the box hangs ${it * 1000} mm from the feed") }
+            if (weapon == Weapon.SMG) assertTrue(gun.box!!.points().all { it.x < 0.01 } && gun.box!!.points().minOf { it.x } < -0.15, "the box goes in from the left")
+            if (weapon == Weapon.LMG) assertTrue(gun.body.points(gun.body.parts.getValue(Surface.CANVAS).asList()).map { it.x }.average() < -0.03, "the belt comes from the left")
+        }
+    }
+
+    @Test
+    fun `every muzzle sits just outside the bore`() {
+        for ((weapon, sockets) in SOCKETS) if (weapon.type != WeaponClass.MELEE) {
+            fun fault(muzzle: Vec3): String? {
+                val barrel = GUNS.getValue(weapon).whole.points().filter { hypot(it.x - muzzle.x, it.y - muzzle.y) < 0.08 }
+                val out = barrel.minOf { it.z } - muzzle.z
+                val crown = barrel.filter { it.z < barrel.minOf { p -> p.z } + 0.0005 }
+                val centre = crown.reduce { a, b -> a + b } * (1.0 / crown.size)
+                val aside = hypot(centre.x - muzzle.x, centre.y - muzzle.y)
+                return if (out !in 0.0..0.010 || aside > 0.003) "$weapon: muzzle ${out * 1000} mm out and ${aside * 1000} mm aside" else null
+            }
+            assertNull(fault(sockets.muzzle))
+            for (wrong in listOf(Vec3(0.0, 0.0, 0.02), Vec3(0.0, 0.0, -0.05), Vec3(0.0, 0.03, 0.0))) assertTrue(fault(sockets.muzzle + wrong) != null, "$weapon: a muzzle $wrong off must be caught")
+        }
     }
 
     @Test
