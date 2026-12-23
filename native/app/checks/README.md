@@ -950,3 +950,19 @@ hut retreat are byte-identical. All 50 selected app tests passed with
 no skips, including CrowdedBearingTest, BrokenCoverTest, LowCountTest,
 HealthBarTest and FieldControlsTest. The debug signature, offline DEX
 audit and both geometry audits passed. Android capture is still due for 43.
+
+### Stair pivot
+
+For 44 run SignalDescentPoseTest, night_flight.py as above and
+`python3 -B app/checks/night_pivot.py "$apk" app/build/reports/signal-flight.bin`.
+The latter tracks the same tread-contacting vertices across ticks. A turn
+on the centre line went from 93.1 to 37.7 mm peak travel. The four extra
+side runs used offsets of ±18 and ±19.9 cm. The northern case went from
+137.9 to 35.4 mm. All eight runs passed the board, boot and rail probes.
+The turning swing increased from 261.7 to 297.6 mm in one tick.
+Visual review is still needed.
+
+All 17 affected tests passed. All 34 assets match 43. Ascent, exit,
+loaded return, noise and hut recordings still match the previous build.
+The signed debug APK passed the offline and geometry checks. Its SHA-256 is
+`fa9954386f18c9a4b27fe2357fd277bec80bc7a81973d1eb6151f510828f487f`.
