@@ -33,6 +33,7 @@ import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -113,7 +114,9 @@ class ChainTest {
             shot.step(world, Input(holdFire = true))
             shouts += world.events.filterIsInstance<Shout>()
         }
-        val contact = Contact(world.soldier.pos, seen = 9, message = 1)
+        val heard = assertNotNull(Senses.of(world)[1].heard)
+        assertEquals(Vec2(51.0, 39.0), heard.at)
+        val contact = Contact(heard.at, seen = 9, message = 1, blur = heard.blur)
         assertEquals(listOf(1L to contact), shouts.map { it.who to it.contact })
         assertEquals(contact, Squads.of(world).all.single().members.last().contact)
         for (id in 1L..2L) assertEquals(contact.place, assertIs<State.Alert>(world.state(id)).lastKnown)
