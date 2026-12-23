@@ -131,7 +131,7 @@ fun bestTarget(world: World, weapon: Weapon? = world.soldier.gun?.weapon, curren
     for (id in world.visible) {
         val foe = world.foe(id)?.takeIf { it.hostile } ?: continue
         val metres = distance(soldier.pos, foe.pos)
-        if (metres > weapon.sight.limit) continue
+        if (metres > sightLimit(world, weapon, foe.pos)) continue
         val band = floor(metres / BAND)
         // Sight costs far more than the rest, so he looks only at a man who would come first or level.
         val order = if (best == null) 1 else urgency(foe, band, best, bestBand, current)

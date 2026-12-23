@@ -295,17 +295,22 @@ private fun standing(world: World, shelter: Shelter, side: Int): Soldier {
     return Soldier(soldier.id, slide(world, soldier.pos - shelter.lean, shelter.aside(side)).end, soldier.hp).also { it.raised = soldier.raised }
 }
 
-/** The stand-in who holds this weapon out from behind cover, and the man he would fire it at. Null when nobody can be shot at this way. */
+/** The stand-in who holds his gun out from behind cover, or null when he stays down without trying. */
+internal fun blindShooter(world: World): Soldier? {
+    val shelter = world.soldier.shelter?.takeIf { it.guard == Guard.DUCKED && world.controls.blind } ?: return null
+    return standing(world, shelter, bestSide(world, shelter))
+}
+
+/** The stand-in and the man he would fire this weapon at. Null when nobody can be shot at this way. */
 internal fun blindAim(world: World, weapon: Weapon, bloom: Double = 0.0): Pair<Soldier, Foe>? {
     val soldier = world.soldier
-    val shelter = soldier.shelter?.takeIf { it.guard == Guard.DUCKED && world.controls.blind } ?: return null
     if (world.controls.holdFire || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
-    val risen = standing(world, shelter, bestSide(world, shelter))
+    val risen = blindShooter(world) ?: return null
     fun chance(foe: Foe) =
-        if (!foe.hostile || distance(risen.pos, foe.pos) > weapon.sight.limit || !canSee(world, risen, foe)) 0.0
+        if (!foe.hostile || distance(risen.pos, foe.pos) > sightLimit(world, weapon, foe.pos) || !canSee(world, risen, foe)) 0.0
         else hitChance(world, risen, foe, weapon, bloom, soldier.gait)
 
-    var target = shelter.mark?.let(world::foe)?.takeIf { chance(it) > 0.0 }
+    var target = soldier.shelter?.mark?.let(world::foe)?.takeIf { chance(it) > 0.0 }
     if (target == null) {
         var least = Double.MAX_VALUE
         for (foe in world.foes) {
