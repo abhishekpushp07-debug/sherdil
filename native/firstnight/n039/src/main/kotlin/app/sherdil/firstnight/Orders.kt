@@ -48,12 +48,14 @@ private fun followOrders(world: World) {
         val mind = mindOf(world, foe)
         if (!foe.hostile || mind.out) continue
         val order = night.orders[foe.id]
+        val isPosted = (mind.duty as? Duty.Post)?.place == ORDER
         if (order == null) {
             // The post is safe, so nothing calls him back to it any more.
-            if ((mind.duty as? Duty.Post)?.place == ORDER) world.assign(Roster(emptyList(), mapOf(foe.id to Duty.Stand)))
+            if (isPosted) world.assign(Roster(emptyList(), mapOf(foe.id to Duty.Stand)))
             continue
         }
-        if (mind.route.singleOrNull() != order) world.assign(Roster(listOf(Place(ORDER, order)), mapOf(foe.id to Duty.Post(ORDER, night.lookout(order)))))
+        // A bed or a talk may lie at that very place, so the place alone does not say that he keeps the post.
+        if (!isPosted || mind.route.singleOrNull() != order) world.assign(Roster(listOf(Place(ORDER, order)), mapOf(foe.id to Duty.Post(ORDER, night.lookout(order)))))
         if (mind.state != State.Routine || distance(foe.pos, order) <= NEAR_METRES) continue
         // This keeps his own mind from moving him in the next tick, so he moves once in each.
         mind.taken = true
@@ -63,8 +65,8 @@ private fun followOrders(world: World) {
     }
 }
 
-/** At the hut he keeps his back to it. Anywhere else he looks towards it. */
+/** At the hut and around it he keeps his back to it. Anywhere else he looks towards it. */
 private fun Night.lookout(order: Vec2): Double {
     val hut = defend.hut.walls.nearest(order)
-    return headingOf(if (isAtHut(order)) order - hut else hut - order)
+    return headingOf(if (isAround(order)) order - hut else hut - order)
 }
