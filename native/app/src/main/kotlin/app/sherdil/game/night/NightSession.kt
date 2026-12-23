@@ -289,9 +289,13 @@ internal class NightSession(private val attempt: Attempt) {
         return steps
     }
 
+    private var pulse = FieldPulse.NONE
+    fun takePulse(): Int = pulse.also { pulse = FieldPulse.NONE }
+
     private fun observe() {
         noise.observe(world)
         for (event in world.events) {
+            pulse = maxOf(pulse, FieldPulse.forEvent(event, world.soldier.id))
             if (event is DoorOpened) armouryLeaf.open(world, event)
             if (event !is Event.Shot) continue
             if (event.who == world.soldier.id) {
@@ -323,6 +327,7 @@ internal class NightSession(private val attempt: Attempt) {
 
     /** Blur, cancel and resize discard pending gestures, retaining only the fire preference. */
     fun pause() {
+        pulse = FieldPulse.NONE
         stanceFinger = -1
         proneAt = Long.MAX_VALUE
         previousFrame = null

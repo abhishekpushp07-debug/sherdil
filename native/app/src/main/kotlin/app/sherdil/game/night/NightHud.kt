@@ -8,7 +8,9 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.os.Build
 import android.util.SparseArray
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import app.sherdil.rules.Action
@@ -144,6 +146,17 @@ internal class NightHud(
     }
 
     fun refresh() {
+        // Consume even when muted. Android honours the global preference with no override flags.
+        val pulse = session.takePulse()
+        if (pulse != FieldPulse.NONE && hasWindowFocus() && isHapticFeedbackEnabled) {
+            val effect = when (pulse) {
+                FieldPulse.HURT -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT
+                    else HapticFeedbackConstants.CONTEXT_CLICK
+                FieldPulse.BOOM -> HapticFeedbackConstants.LONG_PRESS
+                else -> HapticFeedbackConstants.CLOCK_TICK
+            }
+            performHapticFeedback(effect)
+        }
         if (thumbX != 0f || thumbY != 0f) steer(moved = false)
         invalidate()
     }
@@ -155,7 +168,7 @@ internal class NightHud(
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
         // A system overlay can take focus without pausing the activity.
-        if (!hasWindowFocus) cancelTouch()
+        if (!hasWindowFocus) cancelTouch() else session.takePulse()
     }
 
     fun cancelTouch() {
