@@ -12,10 +12,13 @@ import kotlin.math.sin
 /** Shallow shale chips, baked together with no collision bodies or runtime updates. */
 internal fun trailFragments(world: World): Geometry {
     val mesh = Geometry(216)
+    val access = world.lamps + world.items.map { it.pos }
     fun clear(x: Double, z: Double, radius: Double): Boolean {
         // Allow for the bend across the footprint. Avoid spanning a change of gradient.
         if (abs(x - nightRoute(z)) < 1.31 + 1.3 * radius ||
             abs(z - 118.5) < radius || abs(z - 142.5) < radius) return false
+        if (!clearOfStair(x - radius, z - radius, x + radius, z + radius) ||
+            access.any { hypot(it.x - x, it.y - z) < .56 + radius }) return false
         return world.cover.none { piece ->
             when (val s = piece.shape) {
                 is Shape.Circle -> hypot(x - s.x, z - s.y) <= s.r + radius
@@ -78,6 +81,10 @@ internal fun trailFragments(world: World): Geometry {
         }
     }
 
+    // Split slabs sit upslope of the sedge. The last trail breaks off the east rock.
+    fan(89.25, 94.79, .58)
+    fan(88.67, 100.11, .83)
+    fan(102.36, 106.79, -.96)
     fan(72.42, 116.16, .58)
     fan(76.88, 116.18, -.28)
     fan(81.12, 116.13, .79)

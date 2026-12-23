@@ -37,6 +37,7 @@ class NightGrassTest {
         val silver = IntArray(2)
         val stalks = IntArray(2)
         val farther = IntArray(2)
+        val eastPockets = IntArray(4)
         repeat(count) { card ->
             val from = 8 + card * 80
             fun axis(offset: Int) = List(4) { data.getFloat(from + it * 20 + offset).toDouble() }
@@ -50,6 +51,18 @@ class NightGrassTest {
                 farther[if (east < 77.7) 0 else 1]++
                 assertTrue("No tall silhouettes in the distance", axis(4).max() < 4.30)
                 return@repeat
+            }
+            if (east > 88.5 && west < 105 && top < 110.0) {
+                assertTrue("Keep the stair approach open", west > 92 || bottom < 96.6 || top > 99.6)
+                assertTrue("Low growth along the dry approach", axis(4).max() in 4.12..4.30)
+                for (p in access) assertTrue("Clear access to $p", hypot(p.x - p.x.coerceIn(west, east),
+                    p.y - p.y.coerceIn(top, bottom)) >= .55)
+                when {
+                    east < 95 && bottom < 92 -> eastPockets[0]++
+                    east < 92 && top > 94 && bottom < 96.6 -> eastPockets[1]++
+                    east < 93 && top > 99.6 && bottom < 103 -> eastPockets[2]++
+                    west > 100 && east < 104 && top > 106.4 -> eastPockets[3]++
+                }
             }
             val index = when {
                 west < 59.5 && east > 48.5 && bottom > 91.0 && top < 101.0 -> 0
@@ -81,6 +94,7 @@ class NightGrassTest {
             assertTrue("Seed stalks within silver grass", silver[i] > 20 && stalks[i] >= 3)
             assertTrue("Patchy distant field on either bank", farther[i] >= 24)
         }
+        assertTrue("Broken sedge on both sides of the stairs and below the east rock", eastPockets.all { it >= 6 })
     }
 
     @Test fun theFirstSnowbanksCarrySilverSedgeWithVisibleAnchorsInsteadOfLooseSeedHeads() {

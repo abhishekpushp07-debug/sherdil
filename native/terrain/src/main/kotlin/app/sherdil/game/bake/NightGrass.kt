@@ -84,6 +84,13 @@ internal fun nightGrass(): List<Geometry> {
     cover.tuft(80.73, 96.42, .36, 9, alongZ = true)
     cover.tuft(80.62, 94.14, .53, 11, alongZ = true)
     cover.tuft(86.02, 90.02, .57, 13)
+    // Dry hollows in the shale on either side of the well-trodden stair approach.
+    cover.tuft(92.11, 90.61, .69, 9)
+    cover.tuft(88.84, 95.03, .28, 6)
+    cover.tuft(89.46, 95.42, .54, 12, alongZ = true)
+    cover.tuft(89.12, 100.68, .71, 15)
+    cover.tuft(90.54, 101.84, .38, 8)
+    cover.tuft(101.81, 106.91, .75, 12)
     // Wind-scoured gaps cross the open yard behind the buildings.
     cover.tuft(38.76, 81.32, 1.82, 14)
     cover.tuft(40.21, 82.01, .73, 9)
@@ -105,6 +112,9 @@ internal fun nightRoute(z: Double): Double {
     return 78.65 + 1.86 * blend(116.0, 130.0) +
         1.43 * sin((z - 136.0) * .132) * blend(136.0, 146.0) - .95 * (1.0 - blend(102.0, 115.0))
 }
+
+internal fun clearOfStair(west: Double, north: Double, east: Double, south: Double) =
+    east < 86.5 || west > 89.2 || south < 96.6 || north > 99.6
 
 private class WinterBank {
     val mesh = Geometry(176)
@@ -148,7 +158,7 @@ private class WinterBank {
             east >= x0 && west <= x1 && south >= z0 && north <= z1
         if (intersects(49.41, 91.91, 58.59, 100.09) || intersects(80.91, 92.91, 87.09, 99.09) ||
             intersects(52.7, 90.0, 55.9, 92.0) || intersects(80.6, 91.0, 83.3, 93.0) ||
-            intersects(86.5, 96.6, 89.2, 99.6)) return false
+            !clearOfStair(west, north, east, south)) return false
         if (access.any { hypot(it.x - it.x.coerceIn(west, east), it.y - it.y.coerceIn(north, south)) < .56 })
             return false
         return clear(west, north, east, south) &&
