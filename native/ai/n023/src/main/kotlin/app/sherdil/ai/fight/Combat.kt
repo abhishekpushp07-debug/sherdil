@@ -182,7 +182,7 @@ private fun Plan.look(world: World, foe: Foe, fighter: Fighter, gun: Gun): Plan 
     if (unseen < FORGOTTEN_TICKS) return aimed.copy(unseen = 0)
     // After so long it is as if he noticed him for the first time, and an old warning is worth nothing.
     if (step in UP) foe.aiming = false
-    return aimed.copy(step = if (step in UP) Step.LOOK else step, fired = 0, blind = false, unseen = 0, seen = 0, kept = false, ready = world.tick + reaction(world, foe))
+    return aimed.copy(step = if (step in UP) Step.LOOK else step, fired = 0, blind = false, unseen = 0, seen = 0, ready = world.tick + reaction(world, foe))
 }
 
 private fun reaction(world: World, foe: Foe) = seconds(tuned(foe.kind, world.options.difficulty).react)
@@ -198,7 +198,7 @@ private fun pause(world: World, fighting: Fighting, foe: Foe, threat: Vec2) {
         fighter.blind = false
         fighter.plan = fighter.plan?.copy(spot = null)
     }
-    fighter.plan = fighter.plan?.let { if (it.step in UP) it.copy(step = Step.DOWN, ticks = seconds(LEAST_DOWN), fired = 0, blind = false, seen = 0, kept = false) else it }
+    fighter.plan = fighter.plan?.let { if (it.step in UP) it.copy(step = Step.DOWN, ticks = seconds(LEAST_DOWN), fired = 0, blind = false, seen = 0) else it }
     trigger(fighting.gunOf(world, foe), held = false)
     foe.stance = Stance.STAND
     foe.posture = Posture.OPEN
@@ -239,7 +239,7 @@ private fun run(world: World, foe: Foe, fighter: Fighter, plan: Plan, threat: Ve
 private fun duck(world: World, foe: Foe, fighter: Fighter, plan: Plan): Plan {
     foe.aiming = false
     val rest = seconds(if (fighter.holds) LEAST_DOWN else world.rng.between(LEAST_DOWN, MOST_DOWN))
-    return plan.copy(step = Step.DOWN, ticks = rest, fired = 0, blind = false, seen = 0, kept = false)
+    return plan.copy(step = Step.DOWN, ticks = rest, fired = 0, blind = false, seen = 0)
 }
 
 /** Hidden, or on his knee in the open, he waits and changes an empty magazine. He never rises with an empty gun. */
