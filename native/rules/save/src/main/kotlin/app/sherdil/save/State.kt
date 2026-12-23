@@ -60,6 +60,7 @@ internal fun SaveWriter.world(world: World, codecs: Map<String, PartCodec<*>>) {
         double(it.radius)
         long(it.until)
     }
+    list(world.tied) { point(it) }
     list(world.visible) { long(it) }
     list(world.parts.entries) { (name, part) -> part(codecs.getValue(name), part) }
 }
@@ -78,6 +79,7 @@ internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, 
     world.resumeAt(moment)
     world.controls = moment.lastControls
     world.lights += list { Light(at = point(), radius = double(), until = long()) }
+    world.tied += list { point() }
     world.visible += list { long() }
     world.parts += list { part(codecs) }
     finish("The payload")

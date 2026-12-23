@@ -76,7 +76,7 @@ private fun protectedInLine(world: World, from: Vec2, to: Vec2): Holding? {
     fun near(at: Vec2) = distanceToLine(at, from, end) <= PROTECTED_ROOM + HAIR
     return when {
         world.civilians.any { near(it.pos) } -> Holding.CIVILIAN
-        world.foes.any { it.surrendered && it.hp > 0.0 && near(it.pos) } -> Holding.PRISONER
+        world.foes.any { it.surrendered && it.hp > 0.0 && near(it.pos) } || world.tied.any(::near) -> Holding.PRISONER
         else -> null
     }
 }

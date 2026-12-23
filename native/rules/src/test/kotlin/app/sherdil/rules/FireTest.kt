@@ -486,7 +486,8 @@ class FireTest {
                     world.soldier[Slot.LONG0] = world.newGun(Weapon.AK)
                     if (input == blind) world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(18.0, 299.0, 4.0, 0.4))
                     if (protected) {
-                        world.civilians += Civilian(90, Vec2(20.0 - aside, 300.0 - metres - behind))
+                        val left = Vec2(20.0 - aside, 300.0 - metres - behind)
+                        if (seed % 2 == 0L) world.civilians += Civilian(90, left) else world.tied += left
                         world.foes += Foe(91, FoeKind.BANDOOKCHI, Vec2(20.0 + aside, 300.0 - metres - behind), 100.0, Routine.Stand).apply { surrendered = true }
                     }
                 }
@@ -498,7 +499,7 @@ class FireTest {
                     val (end, free) = listOf(world, open).map { each -> each.events.filterIsInstance<Event.Miss>().map { it.at } }
                     for ((at, usual) in end.zip(free)) {
                         wide++
-                        for (man in world.civilians.map { it.pos } + world.foes[1].pos) assertTrue(distanceToLine(man, world.soldier.pos, at) >= 0.5, "Seed $seed, man at $man, round to $at")
+                        for (man in world.civilians.map { it.pos } + world.foes[1].pos + world.tied) assertTrue(distanceToLine(man, world.soldier.pos, at) >= 0.5, "Seed $seed, man at $man, round to $at")
                         val target = world.foes[0].pos
                         assertEquals(headingOf(usual - target), headingOf(at - target), 1e-9, "The same direction as without them")
                     }
@@ -525,6 +526,11 @@ class FireTest {
             assertEquals(1, held.shots(1) { input }.size, "Nobody waits for a dead man")
             assertEquals(null, held.soldier.holding)
             assertTrue(world().also { it.prisoner(2.0) }.shots(40) { input }.isNotEmpty(), "Two metres aside is far enough")
+
+            val tied = world()
+            tied.tied += Vec2(20.5, 295.0)
+            assertEquals(emptyList(), tied.shots(40) { input }, "A tied man is no foe any more and still counts")
+            assertEquals(Holding.PRISONER, tied.soldier.holding)
         }
 
         // A man beside the line gives up between two rounds of a burst.

@@ -49,6 +49,9 @@ class World(
     /** Lights that burn out, beside the lamps of the map. */
     val lights = mutableListOf<Light>()
 
+    /** Where tied men lie. They are no foes any more, and still nobody may fire through them. */
+    val tied = mutableListOf<Vec2>()
+
     /** The foes the soldier sees this tick, by id, lowest first. */
     val visible = mutableListOf<Long>()
 
@@ -121,6 +124,7 @@ class World(
         it.controls = controls
         it.lastControls = lastControls
         it.lights += lights
+        it.tied += tied
         it.visible += visible
         it.events += events
         for ((name, part) in parts) it.parts[name] = part.copy()
@@ -141,6 +145,7 @@ class World(
         body("Soldier", soldier)?.let { return it }
         for (foe in foes) body("Foe ${foe.id}", foe)?.let { return it }
         for (civilian in civilians) if (civilian.pos !in size) return "Civilian ${civilian.id} is outside the map"
+        if (tied.any { it !in size }) return "A tied man is outside the map"
         for (item in items) {
             if (item.pos !in size) return "Item ${item.id} is outside the map"
             if (item.count < 0) return "Item ${item.id} has a negative count"
