@@ -17,4 +17,7 @@ object SquadTable {
     const val KNEEL_TICKS = 3 * TICKS_PER_SECOND
     const val ARRIVAL_LEAST_TICKS = 40 * TICKS_PER_SECOND
     const val ARRIVAL_MOST_TICKS = 60 * TICKS_PER_SECOND
+
+    /** A man on a long way repeats his orders to himself this often, just before a search would end. */
+    const val REMIND_TICKS = 29 * TICKS_PER_SECOND
 }
