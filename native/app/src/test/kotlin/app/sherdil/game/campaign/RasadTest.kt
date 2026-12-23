@@ -89,13 +89,36 @@ class RasadTest {
         game.walkTo(10.0, 77.0)
         repeat(25) { game.tick(Orders(act = true, low = true)) }
         game.walkTo(9.0, 85.0)
+        val before = game.hp
+        var warning = false
+        repeat(75) {
+            game.tick(Orders(act = true))
+            if (game.risk > 0f) warning = true
+        }
+        assertTrue(warning)
+        assertTrue(game.hp < before)
+        assertEquals(3, game.step)
         game.waitFor(4) { Orders(act = true, low = true) }
+        assertTrue(game.cue.contains("surrender"))
         game.walkTo(0.0, 114.0)
         assertEquals(Result.LIVE, game.result)
         repeat(35 * 30) { game.tick(Orders()) }
         assertEquals(Result.WON, game.result)
+        assertTrue(game.column().all { it >= 114.0 })
         assertEquals(3, game.stars)
         assertTrue(game.cue.contains("route card", ignoreCase = true))
+    }
+
+    @Test fun theFordHoldsForExactlySixtySecondsFromMounting() {
+        val game = Rasad()
+        game.escortAndClearSlide()
+        repeat(150) { if (!game.mounted) game.tick(Orders(east = .2, north = 1.0)) }
+        assertTrue(game.mounted)
+        repeat(1798) { game.tick(Orders(act = game.cue.startsWith("Rush"))) }
+        assertEquals(2, game.step)
+        game.tick(Orders())
+        assertEquals(3, game.step)
+        assertEquals(12, game.column().size)
     }
 
     @Test fun holdingTheTriggerThroughQuietWaterSpendsTheBeltBeforeTheLastRush() {

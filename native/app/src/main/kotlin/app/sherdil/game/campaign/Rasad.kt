@@ -29,6 +29,7 @@ internal class Rasad : Chapter {
     private var blast = 0
     private var fordTicks = 0
     private var suppression = 0
+    private var surrendered = false
     override var roundsFired = 0
         private set
     private var nextRoundAt = 0
@@ -68,6 +69,8 @@ internal class Rasad : Chapter {
             result == Result.WON -> "Route card recovered. An army clerk wrote it."
             result == Result.LOST && living < MIN_MULES -> "Fewer than six mules. Use the mounted gun."
             result == Result.LOST -> "You fell. Leave the blast ring and use the banks."
+            surrendered && phaseTicks < 105 -> "Commander surrendered. Route card recovered."
+            step == 3 && work in 14..45 -> "Counterfire on the ledge. Hold Low."
             fuse > 0 -> "Fuse lit. Leave the blast ring."
             step == 2 && belt == 0 -> "Belt empty. Stay behind the bank."
             step == 2 && rushing -> "Rush across the water. Fire now."
@@ -91,6 +94,7 @@ internal class Rasad : Chapter {
     override val risk: Float
         get() = when {
             result != Result.LIVE -> 0f
+            step == 3 && work in 14..45 -> (work - 13) / 32f
             fuse > 0 -> 1f - fuse.toFloat() / FUSE_TIME
             step == 2 && rushing -> (fordTicks % WAVE_PERIOD - WAVE_WARN).toFloat() / (WAVE_HIT - WAVE_WARN)
             (step == 1 || step == 3) && volleyWarning -> (phaseTicks % 150 - 105) / 45f
@@ -149,7 +153,14 @@ internal class Rasad : Chapter {
             2 -> defendFord(act)
             3 -> {
                 work = if (act && near(9.0, 85.0, 3.0)) work + 1 else 0
-                if (work >= 75) next()
+                if (work == 45 && !input.low) {
+                    hp -= 18
+                    work = 0
+                }
+                if (work >= 75) {
+                    surrendered = true
+                    next()
+                }
             }
             4 -> {
                 advanceColumn(127.0, spacing = 14.0)
@@ -272,7 +283,7 @@ internal class Rasad : Chapter {
             out.put(Feature.GUARD, 2.0, 70.0 - 7.0 * approach)
             out.put(Feature.DANGER, 0.0, 62.0, 4.0)
         }
-        if (step < 4) {
+        if (!surrendered) {
             out.put(Feature.NEST, 8.0, 88.0)
             out.put(Feature.GUARD, 8.0, 87.0)
         }
