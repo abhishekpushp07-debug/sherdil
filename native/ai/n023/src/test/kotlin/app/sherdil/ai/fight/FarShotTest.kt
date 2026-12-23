@@ -65,6 +65,35 @@ class FarShotTest {
     }
 
     @Test
+    fun `Combat · a man who runs to his next cover does not turn back at the next shot`() {
+        // Five rows of high walls. The place he hears moves by some metres from shot to shot.
+        val world = Scenario(
+            "to and fro", Size(140.0, 160.0), Vec2(60.0, 140.0),
+            cover = List(40) { ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(30.0 + 8 * (it % 8) + 3 * (it / 8 % 2), 84.0 + 10 * (it / 8), 2.5, 1.0)) },
+            foes = List(8) { ScenarioFoe(100L + it, FoeKind.entries[it % 5], Vec2(34.0 + 7 * it, 80.0)) },
+        ).world(1)
+        val goals = world.foes.associate { it.id to mutableListOf<Vec2>() }
+        repeat(25 * 30) {
+            world.soldier.hp = 1e6
+            // He never has to reload, so he fires all the time.
+            world.soldier.gun?.let { it.rounds = it.weapon.magazine }
+            rules.step(world, Input())
+            for (foe in world.foes) {
+                foe.hp = 1e6
+                val plan = fighterOf(world, foe).plan
+                val to = plan?.spot?.at
+                if (mindOf(world, foe).state !is State.Alert || plan?.step != Step.RUN || to == null) continue
+                val before = goals.getValue(foe.id)
+                // The same place, or one less than a metre beside it, is no new goal.
+                if (before.isNotEmpty() && distance(before.last(), to) < 1) continue
+                assertTrue(before.none { distance(it, to) < 1 }, "tick ${world.tick}: ${foe.id} turns back to $to")
+                before += to
+            }
+        }
+        assertTrue(goals.values.sumOf { it.size } > 16, "$goals")
+    }
+
+    @Test
     fun `Combat · men look for whoever fires within their own sight and do not hide from him`() {
         for (seed in 1L..6L) {
             // At 40 m they would see him standing, but he lies in the grass. At 50 m they would not.

@@ -129,6 +129,8 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     if (covered && !mind.slowed) moveUp(world, fighting, foe, threat)
     val again = when {
         old == null -> true
+        // Every far shot is heard at a slightly different place. He finishes his run, or he would go to and fro.
+        alert && old.step == Step.RUN && old.spot != null && old.spot == fighter.spot && world.cover.any { it.id == old.spot.cover } -> false
         // A burst in the air is finished and a warning is not.
         old.spot != null && !protects(world, threat, old.spot) -> old.step != Step.FIRE
         // Without a new place he is told to choose again, and he keeps his own until it is his turn.

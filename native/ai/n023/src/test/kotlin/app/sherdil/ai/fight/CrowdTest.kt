@@ -11,7 +11,11 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
 import app.sherdil.rules.Stage
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
@@ -180,5 +184,37 @@ class CrowdTest {
             assertTrue(together <= TICKS_PER_SECOND, "At tick ${world.tick} both stand at ${men[0].pos} and ${men[1].pos}")
         }
         assertTrue(fought)
+    }
+
+    @Test
+    fun `Combat · nobody takes cover inside a prisoner or a civilian`() {
+        val rules = Rules.BASE.withFighting()
+        fun scene(seed: Long) = Scenario(
+            "kept", Size(60.0, 60.0), Vec2(30.0, 50.0), listOf(ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(27.0 + seed % 5, 24.0, 1.2, 1.0))),
+            foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, Vec2(30.0, 18.0))),
+        ).world(seed)
+        fun World.tick() {
+            soldier.hp = 1e6
+            foe(100)!!.hp = 1e6
+            rules.step(this, Input())
+        }
+        var played = 0
+        for (seed in 1L..8L) {
+            val free = scene(seed)
+            repeat(8 * 30) { free.tick() }
+            val spot = fighterOf(free, free.foe(100)!!).spot ?: continue
+            played++
+            for (prisoner in listOf(true, false)) {
+                val world = scene(seed)
+                if (prisoner) world.bandookchi(spot.at.x, spot.at.y).surrendered = true else world.civilians += Civilian(500, spot.at)
+                var together = 0
+                repeat(30 * 30) {
+                    world.tick()
+                    if (distance(world.foe(100)!!.pos, spot.at) < BODY_RADIUS) together++
+                }
+                assertTrue(together < 60, "$seed, prisoner $prisoner: $together ticks inside each other")
+            }
+        }
+        assertTrue(played >= 5, "Only $played")
     }
 }

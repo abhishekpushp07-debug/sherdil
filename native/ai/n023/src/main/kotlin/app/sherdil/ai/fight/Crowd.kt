@@ -32,20 +32,24 @@ private val STILL = Vec2(0.0, 0.0)
 /** Ways round somebody, as parts of the straight way and of the way to its right. Everybody keeps right, so two who meet pass each other. */
 private val ROUND = listOf(Vec2(0.7, 0.7), Vec2(0.0, 1.0), Vec2(-0.5, 0.8))
 
-/** Whoever keeps his place lets nobody else stand there. Prisoners and civilians may stand in a door for good, so they keep none. */
+/**
+ * Whoever keeps his place lets nobody else stand there. Prisoners and civilians may stand in a door for good,
+ * so they keep none, except from a man in a fight, who finds another place.
+ */
 private class Near(val at: Vec2, val alive: Boolean, val keeps: Boolean, val pace: Vec2)
 
 private fun near(world: World, foe: Foe, reach: Double): List<Near> = buildList {
     val from = foe.pos
     val fighting = Fighting.of(world)
+    val fights = fighting.fighters[foe.id]?.plan != null
     fun reaches(at: Vec2) = abs(at.x - from.x) < reach && abs(at.y - from.y) < reach
     for (other in world.foes) if (other !== foe && reaches(other.pos) && abs(other.raised - foe.raised) < FLOOR_METRES) {
         val alive = other.hp > 0
         // Whoever has arrived stands, whatever his last step was.
         val walks = alive && other.velocity != STILL && fighting[other].route.goal.let { it != null && distance(other.pos, it) > THERE_METRES }
-        add(Near(other.pos, alive, keeps = alive && !other.surrendered && !walks, if (walks) other.velocity else STILL))
+        add(Near(other.pos, alive, keeps = alive && (fights || !other.surrendered) && !walks, if (walks) other.velocity else STILL))
     }
-    for (civilian in world.civilians) if (reaches(civilian.pos)) add(Near(civilian.pos, alive = true, keeps = false, STILL))
+    for (civilian in world.civilians) if (reaches(civilian.pos)) add(Near(civilian.pos, alive = true, keeps = fights, STILL))
     if (reaches(world.soldier.pos)) add(Near(world.soldier.pos, alive = true, keeps = true, STILL))
 }
 
