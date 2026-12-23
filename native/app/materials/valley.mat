@@ -40,6 +40,8 @@ fragment {
         bool night = materialParams.evening > 0.5;
         float layer = getColor().a;
         float opacity = 1.0;
+        float alpenglow = 0.0;
+        float glazeLight = 0.0;
         float sun = max(0.0, dot(dir, normalize(vec3(-0.88, 0.43, -0.20))));
         float sunset = pow(sun, 6.0);
         // Display-referred colours for the view with post-processing disabled.
@@ -50,6 +52,14 @@ fragment {
             vec3 horizon = mix(vec3(0.90, 0.911, 0.943), vec3(1.0, 0.775, 0.49), sunset);
             col = mix(horizon, vec3(0.065, 0.297, 0.546), sqrt(height));
             vec3 cirrus = mix(vec3(1.0, 0.899, 0.80), vec3(0.63, 0.746, 0.846), height);
+            if (night) {
+                // High streaks share the angular sky coordinates, never the camera position.
+                highp vec2 plume = vec2(uv.x + .31*uv.y, uv.y - .19*uv.x);
+                float vapour = variation(plume * vec2(.117,.76) + .083 * cloud);
+                float veil = smoothstep(.014,.222,vapour + .46*cloud);
+                col = mix(col, vec3(.88,.79,.81), .32 * veil + .13 * (1.0 - height));
+                cirrus += vec3(.088,.017,.003) * (1.0 - height);
+            }
             col = mix(col, cirrus, smoothstep(0.034, 0.226, cloud) * 0.74);
             col += vec3(0.33, 0.197, 0.054) * sunset * sunset + vec3(1.0,0.79,0.49) * pow(sun, 1230.0);
         } else if (layer < 0.45) {
@@ -73,18 +83,37 @@ fragment {
             // Baked face lighting survives in the colours. Break up snow on exposed ribs
             // and catch a low, warm light only on the higher sun-facing snowfields.
             float ledge = col.r + 0.84 * relief + 0.47 * fold + 0.56 * gully;
+            // Only the mission range carries light and slope in the unused UV pair.
+            // Restore cut rock on steep faces. Keep thin snow shelves between the cuts.
+            if (night) {
+                float slope = getUV0().y;
+                ledge += .12 * (slope - .46) + .13 * shale + .22 * strata;
+                relief += .12 * shale + .18 * strata;
+            }
             float snow = smoothstep(0.635,0.755,ledge);
             float lit = smoothstep(0.68,0.918,col.r + 0.19 * ridge + 0.22 * fold);
             float glow = lit * smoothstep(55.0,125.0,pos.y + 17.0 * fold);
             vec3 slate = col * vec3(0.61,0.65,0.706) + relief * 0.78 + 0.16 * fold;
             vec3 ice = col * mix(vec3(0.78,0.87,0.99),vec3(1.073,1.036,1.0),lit)
                 + 0.39 * relief + 0.095 * fold + glow * vec3(0.22,0.086,0.006);
+            if (night) {
+                // Western light strikes ridges long after the valley drops into shade.
+                float height = smoothstep(46.0,111.0,pos.y + 13.0 * fold - 7.0 * gully);
+                float direct = smoothstep(.08,.71,getUV0().x + .34*ridge + .29*strata);
+                alpenglow = height * direct * (.29 + .71 * snow) * (1.0 - grove);
+                ice *= vec3(.99,.965,.92);
+                slate = (slate - .33) * 1.17 + .33;
+            }
             vec3 mountain = mix(slate, ice, snow);
             vec3 fir = col * vec3(0.617,0.78,0.747) + vec3(0.1,0.19,0.11) * gully + 0.09 * ridge;
             col = mix(mountain, fir, grove);
             // Keep the foot of the far divide lighter than the near escarpment.
             float air = 1.0 - smoothstep(9.0, 86.0, pos.y + fold * 26.0);
             float veil = air * (0.35 - 0.23 * grove) + smoothstep(233.0,304.0,length(side)) * 0.095;
+            if (night) {
+                float pool = 1.0 - smoothstep(16.0,70.0,pos.y + fold * 31.0);
+                veil += pool * .18 * smoothstep(132.0,280.0,length(side));
+            }
             col = mix(col, vec3(0.64,0.735,0.802), veil);
             float warmth = (0.62 + 0.54 * snow + 0.52 * ridge) * sunset;
             col += vec3(0.24,0.112,0.022) * warmth;
@@ -136,12 +165,14 @@ fragment {
                 vec3 field = mix(grass * vec3(0.787,1.067,0.813), outcrop * vec3(0.94,0.95,1.02), rock) + rasp;
                 float frost = col.b - 0.64 * moss - 0.36 * grit - 0.43 * rock;
                 float snow = smoothstep(0.66, 0.87, frost) * (1.0 - smoothstep(39.0, 61.0, pos.z));
+                vec3 earth = vec3(0.0);
+                vec3 debris = vec3(0.0);
                 if (night) {
                     float drift = (col.b - col.r) + moss * 0.51 + grit * 0.19 + wind * 0.64;
                     snow = smoothstep(-0.043,0.226,drift + 0.20 * smoothstep(111.0,138.0,pos.z));
                     float rubble = smoothstep(-.15,.16,wind + moss * .58 + .83*(outcrop.r-.32));
-                    vec3 earth = trail * vec3(.84,.73,.62) + .12 * grit;
-                    vec3 debris = outcrop * vec3(1.04,1.01,.97) + (outcrop.g - .33) * .39;
+                    earth = trail * vec3(.84,.73,.62) + .12 * grit;
+                    debris = outcrop * vec3(1.04,1.01,.97) + (outcrop.g - .33) * .39;
                     field = mix(earth,debris,rubble) + .18 * moss;
                     path = 1.0 - smoothstep(width - .24, width + .34,
                         offset + (outcrop.g - .35) * .85 + .36 * grit + .31 * wind);
@@ -168,9 +199,13 @@ fragment {
                     vec3 crushed = mix(trail * vec3(0.87,0.92,1.0),prints * vec3(0.93,0.98,1.05),slush);
                     // Packed ruts cut through loose powder. A narrow rim catches light
                     // along the western lip and the damp hollow keeps its cooler colour.
-                    float rut = abs(offset - .51 + .24*grit + .15*wind);
+                    // Blown snow crosses both wheels, thaw and displaced grit break
+                    // each channel independently where the trail meets a stone fan.
+                    float scour = .47 * (outcrop.g - .33) + .39 * (prints.r - .74) + .64 * moss;
+                    float thaw = smoothstep(-.105,.13,scour + .48 * wind + .44 * grit);
+                    float rut = abs(offset - .51 + .24*grit + .15*wind + .17*scour);
                     float wheel = smoothstep(101.0,130.0,pos.z + 8.0*moss) *
-                        clamp(.74 + 1.23*wind + .98*grit,.17,1.0);
+                        clamp(.46 + .66 * thaw + 1.33*wind + 1.23*grit,.08,1.0);
                     float groove = (1.0 - smoothstep(.04,.24,rut)) * wheel;
                     float lip = smoothstep(.10,.18,rut) * (1.0 - smoothstep(.18,.26,rut)) * wheel;
                     float lit = clamp(.55 + 2.5 * (pos.x - route) * (offset-.51), .0,1.0);
@@ -179,8 +214,18 @@ fragment {
                     trail += (lip * (.05 + .16*lit) - .05 * groove) * (.32 + .68 * snow);
                     trail *= vec3(1.12,1.03,.97) * (.91 + .18*disturbed);
                     trail += (pebbles - .39) * .33;
-                    trail = mix(trail, field, (1.0-wheel)*(.06 + .28 * disturbed));
+                    float melt = clamp(.72*groove + .28*worn,0.0,1.0) * thaw;
+                    vec3 damp = earth * vec3(.83,.91,.98) + (pebbles - .41) * .57;
+                    trail = mix(trail, damp, melt * .65);
+                    float spill = (1.0 - smoothstep(-.175,.01,scour + .28*grit)) * snow;
+                    trail = mix(trail, field, clamp((1.0-wheel)*(.06 + .23 * disturbed) + .79*spill, .0,.94));
+                    // An ice ribbon reflects the low sky only at a grazing angle.
+                    highp vec3 reflected = reflect(vec3(.88,-.43,.20), normalize(vec3(.0,1.0,.16667)));
+                    float glint = max(0.0, dot(reflected, -dir));
+                    glazeLight = path * snow * melt * pow(glint, 22.0) * smoothstep(.26,.52,pebbles);
                     field *= vec3(1.02,.98,1.03);
+                    float breakUp = smoothstep(.0,.21, .93*moss + .48*wind + .58*grit + (outcrop.g-.35)*.76);
+                    field = mix(field, (earth + debris)*.55, breakUp * (.24 + .58*bank) * snow);
                     light = min(1.15, light * (1.04 + .46*wind + .14*moss));
                 }
                 col = mix(field, trail, path) * light;
@@ -205,8 +250,10 @@ fragment {
                 col *= mix(vec3(0.71,0.78,0.92),vec3(1.0),contact) * (0.47 + 0.53 * contact);
                 col *= mix(vec3(0.79,0.87,1.1),vec3(1.085,1.025,0.919),shade) * (0.27 + 0.73 * shade);
             } else if (layer < 0.73) {
-                float blade = texture(materialParams_sedge, getUV0(), -0.75).r;
-                opacity = smoothstep(0.295, 0.527, blade);
+                float blade = texture(materialParams_sedge, getUV0(), night ? -.45 : -.75).r;
+                // At oblique mips the stems lose coverage before their tips.
+                float fade = .092 * smoothstep(14.0,28.0,dist);
+                opacity = night ? smoothstep(.092 + fade,.223 + fade,blade) : smoothstep(.295,.527,blade);
                 float sunlight = 0.10 + 0.52 * (1.0 - getUV0().y);
                 col += vec3(0.131,0.118,0.072) + vec3(0.19,0.185,0.075) * sunlight;
                 col *= (0.71 + 0.39 * blade) * texture(materialParams_canopy, pos.xz / vec2(160.0, 220.0)).r;
@@ -261,6 +308,10 @@ fragment {
             float haze = smoothstep(2.0, 153.0, dist) * 0.57;
             col = mix(col, vec3(1.0,0.795,0.503), smoothstep(4.0,105.0,dist) * sunset * 0.12);
             if (layer > 0.87 && layer < 0.95) haze = 0.105 + haze * 0.15;
+            if (night) {
+                float low = 1.0 - smoothstep(8.0,36.0,pos.y);
+                haze += low * smoothstep(73.0,167.0,dist) * .115;
+            }
             col = mix(col, vec3(0.57, 0.66, 0.71), haze);
         }
         // The same warm shaft reaches the pass, trees and nearer crags.
@@ -268,6 +319,11 @@ fragment {
         if (night) {
             vec3 blueHour = col * vec3(0.61,0.74,0.87) + vec3(0.018,0.028,0.049);
             col = mix(blueHour, col * vec3(1.0,0.87,0.76), 0.83 * sunset);
+            if (layer > .1 && layer < .45) {
+                // Preserve cool ambient bounce in unlit chutes beside the warm ridges.
+                col = mix(col, col * vec3(.96,.80,.65) + vec3(.51,.28,.126), .91 * alpenglow);
+            }
+            col += vec3(.38,.28,.15) * glazeLight;
             if (layer > 0.45) {
                 highp vec2 d1 = pos.xz - vec2(60.0,93.0);
                 highp vec2 d2 = pos.xz - vec2(84.0,91.5);
@@ -277,11 +333,36 @@ fragment {
                     // The hood of each lintel light limits its throw to the jamb and snow below.
                     highp vec2 delta = pos.xz - (pos.x < 68.0 ? vec2(54.3,91.8) : vec2(81.95,92.8));
                     float pool = 1.0 - smoothstep(.03, 3.7, dot(delta,delta));
-                    col += vec3(.37,.185,.037) * pool * (1.0 - smoothstep(6.48,6.83,pos.y));
-                    if (layer > .76 && layer < .83) {
-                        vec3 paint = getColor().rgb;
+                    vec3 paint = getColor().rgb;
+                    bool building = layer > .76 && layer < .83;
+                    float bounce = building ? .18 + .72 * paint.r : .86;
+                    col += vec3(.37,.185,.037) * bounce * pool * (1.0 - smoothstep(6.48,6.83,pos.y));
+                    if (building && pos.y > 5.20) {
                         float glass = smoothstep(.31,.52,paint.r - paint.b) * smoothstep(.73,.98,paint.r);
-                        col = mix(col, paint * vec3(1.18,1.04,.89), glass);
+                        col = mix(col, paint * vec3(1.12,1.04,.89), glass);
+                    }
+                    if (building && dist < 25.0 && paint.r > paint.b + .085) {
+                        // Long fibres follow the sill and decking, upright fibres follow
+                        // the planked door and jambs. A cut board changes the grain phase.
+                        bool floorboard = pos.y < 4.047;
+                        bool leaf = abs(delta.y - .20) < .44 && abs(delta.x) < 1.0 && pos.y < 6.49;
+                        if (floorboard || leaf) {
+                            highp vec2 wood = floorboard ? pos.xz : pos.yx;
+                            highp float board = floorboard ?
+                                (pos.z - (pos.x < 68.0 ? 92.29 : 93.29)) * (pos.x < 68.0 ? 3.90836 : 3.87454)
+                                : (pos.x - 53.5) * 6.25;
+                            float age = variation(wood * vec2(.17,.67));
+                            wood.x += .41 * floor(board);
+                            wood.y += .035 * age;
+                            float grain = variation(wood * vec2(.39,4.52));
+                            float tint = 1.0 + .77*grain + .54*age;
+                            if (floorboard && delta.y > .49) {
+                                float rim = abs(fract(board) - .5);
+                                float seam = 1.0 - smoothstep(2.1,4.7,dist);
+                                tint *= 1.0 - .33 * smoothstep(.425,.50,rim) * seam;
+                            }
+                            col *= mix(tint, 1.0, smoothstep(7.0,22.0,dist));
+                        }
                     }
                 }
             }
