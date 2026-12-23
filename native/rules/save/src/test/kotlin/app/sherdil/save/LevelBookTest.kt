@@ -12,8 +12,8 @@ class LevelBookTest {
     @Test
     fun `Levels · a win replaces the best one only when it is better`() {
         fun after(win: Best) = book.record("camp", win)
-        for (worse in listOf(Best(3_001, 9, Difficulty.SHERDIL), Best(3_000, 5, Difficulty.SHERDIL), book.best.getValue("camp"))) assertEquals(book, after(worse))
-        for (better in listOf(Best(2_999, 0), Best(3_000, 7, Difficulty.RANGROOT), Best(3_000, 6, Difficulty.JAWAN))) {
+        for (worse in listOf(Best(3_001, 9, Difficulty.RANGROOT), Best(3_000, 5, Difficulty.RANGROOT), book.best.getValue("camp"))) assertEquals(book, after(worse))
+        for (better in listOf(Best(9_000, 0, Difficulty.JAWAN), Best(2_999, 0, Difficulty.RANGROOT), Best(3_000, 7, Difficulty.RANGROOT))) {
             assertEquals(book.copy(best = book.best + ("camp" to better)), after(better))
         }
         assertEquals(3, book.record("ridge", Best(1, 0)).best.size)
@@ -23,6 +23,11 @@ class LevelBookTest {
     fun `Levels · the chosen level and every best win come back from the file`() {
         val profile = Profile(Language.HINDI, levels = book)
         assertEquals(profile, Profile.read(profile.write()))
+    }
+
+    @Test
+    fun `Levels · a new profile, and one with only a language chosen, open as Jawan with no wins`() {
+        for (profile in listOf(Profile(), Profile(Language.HINDI))) assertEquals(LevelBook(Difficulty.JAWAN, emptyMap()), Profile.read(profile.write())?.levels)
     }
 
     @Test
