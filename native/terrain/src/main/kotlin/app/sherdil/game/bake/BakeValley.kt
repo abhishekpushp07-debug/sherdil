@@ -7,11 +7,6 @@ import java.io.DataOutputStream
 import java.io.File
 import kotlin.math.*
 
-private fun srgb(value: Float): Int {
-    val c = if (value < 0.0031308) 12.92 * value else 1.055 * value.toDouble().pow(1.0 / 2.4) - 0.055
-    return (255 * c).roundToInt().coerceIn(0, 255)
-}
-
 private fun rgb(r: Double, g: Double, b: Double) =
     (r.roundToInt().coerceIn(0, 255) shl 16) or (g.roundToInt().coerceIn(0, 255) shl 8) or
         b.roundToInt().coerceIn(0, 255)
@@ -85,17 +80,7 @@ fun main(args: Array<String>) {
     println("Chowki 7 in metres: ${ground.report}")
     val meshes = mutableListOf(slope(ground))
     val ranges = KashmirRidges.build()
-    for (ridge in ranges) {
-        meshes += Geometry(85).apply {
-            val c = ridge.colors
-            val p = ridge.positions
-            for (i in p.indices step 3) {
-                val color = (srgb(c[i]) shl 16) or (srgb(c[i + 1]) shl 8) or srgb(c[i + 2])
-                vertex(p[i], p[i + 1], p[i + 2], color)
-            }
-            faces(ridge.indices)
-        }
-    }
+    for (ridge in ranges) meshes += ridgeSectors(ridge)
     val forest = deodars(ground)
     meshes += forest
     val bank = scree(ground)
@@ -106,14 +91,17 @@ fun main(args: Array<String>) {
     val target = File(args.single())
     target.parentFile.mkdirs()
     DataOutputStream(target.outputStream().buffered()).use { out ->
-        out.writeInt(0x53445632)
+        out.writeInt(0x53445633)
         for (z in 0..220 step 2) for (x in 0..160 step 2) {
             out.writeFloat(ground.floor(x.toDouble(), z.toDouble())!!.up.toFloat())
         }
         out.write(canopyLight(ground, forest))
         out.write(trailLight(ground, bank))
         out.writeInt(meshes.size)
-        meshes.forEach { out.write(it.encode()) }
+        meshes.forEach {
+            it.bounds().forEach(out::writeFloat)
+            out.write(it.encode())
+        }
     }
     println("Chowki 7: ${meshes.size} batches, ${meshes.sumOf { it.size }} vertices, ${target.length()} bytes")
 }

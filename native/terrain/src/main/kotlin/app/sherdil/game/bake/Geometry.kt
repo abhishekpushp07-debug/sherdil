@@ -31,6 +31,24 @@ internal class Geometry(private val layer: Int) {
         }
     }
 
+    /** Filament Box order is centre XYZ followed by half extents. A centimetre covers rounding. */
+    fun bounds(): FloatArray {
+        require(size > 0)
+        val box = FloatArray(6)
+        for (axis in 0..2) {
+            var low = Float.POSITIVE_INFINITY
+            var high = Float.NEGATIVE_INFINITY
+            for (i in 0 until size) {
+                val p = vertices.getFloat(i * 20 + axis * 4)
+                low = minOf(low, p)
+                high = maxOf(high, p)
+            }
+            box[axis] = (low + high) * .5f
+            box[axis + 3] = (high - low) * .5f + .01f
+        }
+        return box
+    }
+
     fun encode(): ByteArray {
         require(indices.position() > 0)
         return ByteBuffer.allocate(8 + vertices.position() + indices.position()).order(ByteOrder.LITTLE_ENDIAN)

@@ -99,8 +99,10 @@ internal class ValleyRenderer(data: ValleyData) {
         vertices.setBufferAt(engine, 0, data.vertices)
         indices.setBuffer(engine, data.indices)
         val id = entity()
+        val b = data.bounds
         RenderableManager.Builder(1)
-            .boundingBox(Box(80f, 0f, 110f, 621f, 621f, 621f))
+            .boundingBox(Box(b[0], b[1], b[2], b[3], b[4], b[5]))
+            .culling(true)
             .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, vertices, indices)
             .material(0, instance).castShadows(false).receiveShadows(false)
             .build(engine, id)
