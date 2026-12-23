@@ -22,6 +22,8 @@ import app.sherdil.rules.applyHit
 // Drop withMinds() here on the day withPressure() brings it, or every man thinks twice.
 val real = Rules.BASE.withMinds().withSquads()
 
+fun Scenario.with(plan: SquadPlan) = copy(setups = listOf(plan))
+
 /** A high wall hides the soldier from everyone east of x = 60. The men face north. */
 fun walled(id: String, vararg men: ScenarioFoe) = Scenario(
     id, Size(200.0, 200.0), soldier = Vec2(50.0, 40.0),

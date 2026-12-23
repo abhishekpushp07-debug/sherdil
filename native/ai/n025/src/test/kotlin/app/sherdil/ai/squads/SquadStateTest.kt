@@ -28,7 +28,7 @@ class SquadStateTest {
     }
 
     private fun world() = Scenario("one", Size(20.0, 20.0), Vec2(1.0, 1.0), foes = listOf(ScenarioFoe(1, FoeKind.DHAAVA, Vec2(9.0, 9.0))))
-        .world(1, SquadPlan())
+        .with(SquadPlan()).world(1)
 
     @Test
     fun `Squad · every mutable field is copied and fingerprinted`() {

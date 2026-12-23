@@ -18,6 +18,18 @@ data class ScenarioCivilian(val id: Long, val pos: Vec2)
 /** What the soldier wears at the start. Each piece is new. */
 data class Kit(val vest: ArmourLevel? = null, val helmet: ArmourLevel? = null)
 
+/** State that a later phase gives to every new world of a scenario. It is plain data, like the scenario. */
+interface Setup {
+    /** The name of the part it makes. */
+    val name: String
+
+    /** The world is complete, apart from the setups that come later in the list. */
+    fun make(world: World): Part
+
+    /** Everything that is wrong with it for this scenario, in words an author can act on. */
+    fun problems(scenario: Scenario): List<String> = emptyList()
+}
+
 /** One authored starting position. It is plain data, and a world built from it shares nothing mutable with it. */
 data class Scenario(
     val id: String,
@@ -31,6 +43,7 @@ data class Scenario(
     val lamps: List<Vec2> = emptyList(),
     val kit: Kit = Kit(),
     val civilians: List<ScenarioCivilian> = emptyList(),
+    val setups: List<Setup> = emptyList(),
 ) {
     private val placedIds get() = cover.mapNotNull { it.id } + items.map { it.id } + foes.map { it.id } + civilians.map { it.id }
 
@@ -72,6 +85,8 @@ data class Scenario(
             zones.forEachIndexed { index, zone ->
                 if (!zone.shape.isSolid() || !zone.shape.fitsIn(map)) add("Zone #${index + 1} does not fit the map")
             }
+            setups.groupingBy { it.name }.eachCount().filterValues { it > 1 }.keys.forEach { add("Duplicate setup $it") }
+            for (setup in setups) addAll(setup.problems(this@Scenario))
         }
     }
 
@@ -91,7 +106,7 @@ data class Scenario(
         man.ammo.add(Calibre.MM9, 26)
         man.vest = kit.vest?.newVest()
         man.helmet = kit.helmet?.newHelmet()
-        return World(
+        val world = World(
             seed = seed,
             size = size,
             soldier = man,
@@ -106,6 +121,8 @@ data class Scenario(
             weather = weather,
             lamps = lamps,
         )
+        for (setup in setups) world.parts[setup.name] = setup.make(world)
+        return world
     }
 
     private companion object {
