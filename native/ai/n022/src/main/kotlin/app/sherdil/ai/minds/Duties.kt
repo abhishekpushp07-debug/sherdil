@@ -8,7 +8,14 @@ import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.contains
+import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
+import app.sherdil.rules.forward
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
+import kotlin.math.PI
 
 /** A named spot on the map where men have something to do. */
 data class Place(val id: String, val pos: Vec2)
@@ -97,6 +104,43 @@ private const val CLEARANCE = BODY_RADIUS - 1e-9
 internal fun fits(at: Vec2, size: Size, shapes: Sequence<Shape>) =
     at.x in CLEARANCE..size.w - CLEARANCE && at.y in CLEARANCE..size.h - CLEARANCE && shapes.all { metres(at, it) >= CLEARANCE }
 
+/** A man warms himself this far from the fire, or a little farther where the ground is not free. */
+private const val FIRE_METRES = 1.2
+private const val FARTHEST_METRES = 1.5
+private const val FARTHER_METRES = 0.1
+
+/** Two men who sit beside each other keep this much room. */
+private const val ELBOW_METRES = 0.8
+
+/** So many places are tried round a circle. */
+private const val DIRECTIONS = 36
+
+/** The spot beside a place that asks for the shortest way round, with nothing between the two. Null when all are taken. */
+private fun beside(place: Vec2, from: Vec2, metres: Double, size: Size, cover: List<Shape>, taken: List<Vec2>): Vec2? {
+    val nearest = headingOf(from - place)
+    // The fire itself may be a piece of cover, and that does not stand between him and the fire.
+    val between = cover.filter { place !in it }
+    var radius = metres
+    while (radius <= FARTHEST_METRES + 1e-9) {
+        for (step in 0 until DIRECTIONS) {
+            // First straight ahead, and then one step to each side, two steps, and so on.
+            val side = if (step % 2 == 0) step / 2 else -(step + 1) / 2
+            val spot = place + forward(nearest + side * 2 * PI / DIRECTIONS) * radius
+            val free = fits(spot, size, cover.asSequence()) && taken.all { distance(it, spot) >= ELBOW_METRES }
+            if (free && between.all { crossing(spot, place, it) == null }) return spot
+        }
+        radius += FARTHER_METRES
+    }
+    return null
+}
+
+/** Where this duty takes a man who starts here, or null when there is no free ground beside his place. */
+private fun Duty.route(from: Vec2, places: List<Vec2>, size: Size, cover: List<Shape>, taken: List<Vec2>): List<Vec2>? = when (this) {
+    is Duty.Fire -> beside(places.single(), from, FIRE_METRES, size, cover, taken)?.let { listOf(it) }
+    // A man who names no place keeps the one where he stands.
+    else -> places.ifEmpty { listOf(from) }
+}
+
 /** Who does what in one scenario, by foe id. */
 data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) {
     /** Everything that keeps these men from their work, in words an author can act on. */
@@ -104,15 +148,23 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) {
         places.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys.forEach { add("Place \"$it\" is named twice") }
         for (place in places) if (place.pos !in scenario.size) add("Place \"${place.id}\" is outside the map")
         val men = scenario.foes.map { it.id }.toSet()
+        val cover = scenario.cover.map { it.shape }
+        val taken = mutableListOf<Vec2>()
         for ((id, duty) in duties) {
             if (id !in men) add("Foe $id has a duty but is not in the scenario")
             for (stop in duty.stops) {
                 val place = places.find { it.id == stop }
                 if (place == null) add("Foe $id is sent to \"$stop\", which is not a place")
-                else if (duty.footing(place.pos).any { !fits(it, scenario.size, scenario.cover.asSequence().map { it.shape }) }) {
+                else if (duty.footing(place.pos).any { !fits(it, scenario.size, cover.asSequence()) }) {
                     val aside = if (duty is Duty.Chat) ", and each man stands $CHAT_STEP m to one side of the place" else ""
                     add("Foe $id has no room at \"$stop\": keep $BODY_RADIUS m from cover and the map edge$aside")
                 }
+            }
+            val from = scenario.foes.find { it.id == id }?.pos
+            val stops = duty.stops.mapNotNull { stop -> places.find { it.id == stop }?.pos }
+            if (from != null && stops.size == duty.stops.size) {
+                val route = duty.route(from, stops, scenario.size, cover, taken)
+                if (route == null) add("Foe $id finds no free ground within $FARTHEST_METRES m of \"${duty.stops.single()}\"") else taken += route
             }
             when (duty) {
                 is Duty.Patrol -> {
@@ -135,14 +187,20 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) {
 
 /** Gives the men of a new world their duties. Roster.problems says beforehand whether they can do them. */
 fun World.assign(roster: Roster) {
+    val cover = cover.map { it.shape }
+    val minds = Minds.own(this)
     for ((id, duty) in roster.duties) {
         val foe = requireNotNull(foe(id)) { "Foe $id has a duty but is not in the world" }
         val mind = mindOf(this, foe)
         val stops = duty.stops.map { stop -> requireNotNull(roster.places.find { it.id == stop }) { "There is no place $stop" }.pos }
         mind.duty = duty
-        // A man who names no place keeps the one where he stands.
-        mind.route = stops.ifEmpty { listOf(foe.pos) }
-        mind.facing = foe.heading
+        val taken = foes.filter { it !== foe }.flatMap { minds[it].route }
+        mind.route = requireNotNull(duty.route(foe.pos, stops, size, cover, taken)) { "Foe $id finds no free ground for his duty" }
+        mind.facing = when (duty) {
+            is Duty.Post -> duty.facing
+            is Duty.Fire -> headingOf(stops.single() - mind.route.single())
+            else -> foe.heading
+        }
         mind.leg = 0
         // He leaves the pause or the walk of the old duty. A man on alert goes on with that first.
         if (mind.state == State.Routine) mind.enter(State.Routine)

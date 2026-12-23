@@ -5,6 +5,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Routine
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
 import kotlin.math.PI
 import kotlin.math.roundToInt
@@ -20,6 +21,9 @@ private const val DHAAVA_PAUSE = 2.0
 /** How far he looks to each side. */
 private const val LOOK_ANGLE = PI / 4
 
+/** A man at a post looks to both sides once in 6 s. */
+private const val SWEEP_TICKS = 6 * TICKS_PER_SECOND
+
 /** Remembers where he began. It happens before anything can move him, and only once. */
 internal fun settle(foe: Foe, mind: Mind) {
     if (mind.route.isNotEmpty()) return
@@ -32,9 +36,11 @@ internal fun settle(foe: Foe, mind: Mind) {
 internal fun work(world: World, foe: Foe, mind: Mind, walker: Walker) {
     val usual = if (foe.kind == FoeKind.DHAAVA) DHAAVA_PAUSE else PAUSE
     when (val duty = mind.duty) {
-        null -> if (foe.routine is Routine.Patrol) patrol(world, foe, mind, walker, usual) else stand(world, foe, mind, walker)
+        null -> if (foe.routine is Routine.Patrol) patrol(world, foe, mind, walker, usual) else stay(world, foe, mind, walker, Pose.STAND)
         is Duty.Patrol -> patrol(world, foe, mind, walker, duty.pause ?: usual)
-        else -> stand(world, foe, mind, walker)
+        is Duty.Post -> watch(world, foe, mind, walker)
+        is Duty.Fire -> stay(world, foe, mind, walker, Pose.WARM)
+        else -> stay(world, foe, mind, walker, Pose.STAND)
     }
 }
 
@@ -46,13 +52,30 @@ private fun stroll(world: World, foe: Foe, mind: Mind, walker: Walker): Walk {
     return walk
 }
 
-private fun stand(world: World, foe: Foe, mind: Mind, walker: Walker) {
-    if (!mind.there) {
+/** Whether he has taken his place. While he has not, this walks him there for one tick. */
+private fun settled(world: World, foe: Foe, mind: Mind, walker: Walker): Boolean {
+    // A man who sits at his fire already does not have to get up first.
+    if (!mind.there && distance(foe.pos, mind.route[mind.leg]) > ON_IT_METRES) {
         mind.there = stroll(world, foe, mind, walker) != Walk.WALKING
-        return
+        return false
     }
-    hold(foe, mind, Pose.STAND)
+    mind.there = true
+    return true
+}
+
+/** He stays at his place and looks one way. The pose is for a man who could get there. */
+private fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose) {
+    if (!settled(world, foe, mind, walker)) return
+    hold(foe, mind, if (distance(foe.pos, mind.route[mind.leg]) <= ARRIVAL_METRES) pose else Pose.STAND)
     face(foe, mind.facing)
+}
+
+private fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
+    if (!settled(world, foe, mind, walker)) return
+    hold(foe, mind, Pose.STAND)
+    val more = mind.waits { SWEEP_TICKS }
+    face(foe, mind.facing + sweep(SWEEP_TICKS - mind.ticksLeft!!, SWEEP_TICKS))
+    if (!more) mind.ticksLeft = null
 }
 
 private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Double) {

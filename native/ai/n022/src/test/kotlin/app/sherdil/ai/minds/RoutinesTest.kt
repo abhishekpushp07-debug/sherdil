@@ -8,10 +8,13 @@ import app.sherdil.rules.Routine
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Soldier
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.minus
 import app.sherdil.rules.turn
 import com.google.gson.JsonParser
 import java.io.File
@@ -27,8 +30,9 @@ class RoutinesTest {
     private val c = Place("c", Vec2(12.0, 14.0))
 
     /** One man for each duty, who starts where the test says. */
-    private fun camp(vararg men: Pair<Vec2, Duty>, kind: FoeKind = FoeKind.PEHREDAR): World {
+    private fun camp(vararg men: Pair<Vec2, Duty>, kind: FoeKind = FoeKind.PEHREDAR, cover: List<Shape> = emptyList()): World {
         val world = World(7, Size(60.0, 60.0), Soldier(0, Vec2(59.0, 59.0), Player.HP), nextId = 1)
+        for (shape in cover) world.addCover(CoverKind.BRICK_WALL, shape)
         val ids = men.map { (at, _) -> world.addFoe(kind, at) }
         world.assign(Roster(listOf(a, b, c), ids.zip(men.map { it.second }).toMap()))
         return world
@@ -190,6 +194,86 @@ class RoutinesTest {
         world.sense().aware = 0.0
         val stops = world.stops(900)
         assertEquals(listOf(b, c).map { it.pos }, stops.filter { it.first == b.pos || it.first == c.pos }.take(2).map { it.first })
+    }
+
+    /** Degrees from one heading to another, to the right or to the left. */
+    private fun degrees(from: Double, to: Double) = turn(from, to) * 180 / PI
+
+    @Test
+    fun `States · post looks around and fire sits facing`() {
+        // The last one looks across the line where headings jump from half a circle to minus half a circle.
+        for (facing in listOf(PI / 2, 0.0, PI, -3 * PI / 4)) {
+            val world = camp(Vec2(6.0, 10.0) to Duty.Post("a", facing))
+            val foe = world.foes[0]
+            val looks = mutableListOf<Double>()
+            world.watch(600) { if (it >= 200) looks += degrees(facing, foe.heading) }
+            assertEquals(a.pos to Pose.STAND, foe.pos to world.mind().pose)
+            assertTrue(looks.max() in 44.0..45.5 && looks.min() in -45.5..-44.0, "He looked from ${looks.min()} to ${looks.max()}")
+            for (tick in 0 until looks.size - 180) assertEquals(looks[tick], looks[tick + 180], 1e-6, "A sweep takes 6 s")
+        }
+
+        val world = camp(Vec2(14.0, 10.0) to Duty.Fire("a"))
+        val foe = world.foes[0]
+        world.watch(300) { if (foe.velocity != AT_REST) assertEquals(Pose.WALK to Stance.STAND, world.mind().pose to foe.stance) }
+        assertEquals(Pose.WARM to Stance.CROUCH, world.mind().pose to foe.stance)
+        assertTrue(distance(foe.pos, a.pos) in 1.0..1.5)
+        assertTrue(abs(turn(foe.heading, headingOf(a.pos - foe.pos))) < PI / 18)
+        assertTrue(foe.pos.x > a.pos.x, "He walked round to the far side")
+    }
+
+    @Test
+    fun `Routines · each pose brings his body to the height that is drawn`() {
+        val low = mapOf(Pose.LIE to Stance.PRONE, Pose.SIT to Stance.CROUCH, Pose.WARM to Stance.CROUCH, Pose.KNEEL to Stance.CROUCH)
+        val world = field(a.pos)
+        for (pose in Pose.entries) {
+            hold(world.foes[0], world.mind(), pose)
+            assertEquals(low[pose] ?: Stance.STAND, world.foes[0].stance, "$pose")
+        }
+    }
+
+    @Test
+    fun `Routines · men round one fire leave each other room and nobody sits in it`() {
+        // The fire burns in a ring of stones, and a wall stands close by on the side they come from.
+        val stones = Shape.Circle(10.0, 10.0, 0.5)
+        val wall = Shape.Box(10.6, 7.0, 0.1, 6.0)
+        val men = Array(5) { Vec2(14.0, 8.0 + it) to Duty.Fire("a") }
+        val world = camp(*men, cover = listOf(stones, wall))
+        val spots = world.foes.map { world.mind(it).route.single() }
+        for (spot in spots) {
+            assertTrue(distance(spot, a.pos) <= 1.5 + 1e-9)
+            assertTrue(spot.x < 10.6, "He would warm himself through the wall")
+            assertTrue(fits(spot, world.size, world.cover.asSequence().map { it.shape }))
+            for (other in spots) assertTrue(other === spot || distance(spot, other) >= 0.8)
+        }
+    }
+
+    @Test
+    fun `Routines · a man who cannot get to the fire does not warm himself at the wall`() {
+        val room = listOf(Shape.Box(5.0, 5.0, 10.0, 0.4), Shape.Box(5.0, 15.0, 10.4, 0.4), Shape.Box(5.0, 5.0, 0.4, 10.0), Shape.Box(15.0, 5.0, 0.4, 10.0))
+        val world = camp(Vec2(20.0, 10.0) to Duty.Fire("a"), cover = room)
+        world.watch(600)
+        assertEquals(Pose.STAND to Stance.STAND, world.mind().pose to world.foes[0].stance)
+        assertTrue(world.mind().there)
+    }
+
+    @Test
+    fun `Routines · back from far away he sits at his fire at once and looks on where he left off`() {
+        val fire = camp(Vec2(14.0, 10.0) to Duty.Fire("a"))
+        fire.watch(300)
+        fire.sense().far = true
+        fire.play(60)
+        fire.sense().far = false
+        fire.watch(10) { assertEquals(Pose.WARM, fire.mind().pose) }
+
+        val post = camp(a.pos to Duty.Post("a", 0.0))
+        post.watch(46)
+        val look = post.foes[0].heading
+        assertTrue(abs(look) > 0.7)
+        post.sense().far = true
+        post.play(600)
+        post.sense().far = false
+        post.watch(3)
+        assertEquals(look, post.foes[0].heading, 0.03)
     }
 
     @Test

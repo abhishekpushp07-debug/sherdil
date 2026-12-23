@@ -42,7 +42,7 @@ internal data class Progress(
     }
 }
 
-private const val ARRIVAL_METRES = 0.3
+internal const val ARRIVAL_METRES = 0.3
 private const val STUCK_METRES = 0.2
 private const val STUCK_TICKS = 3 * TICKS_PER_SECOND
 
@@ -50,7 +50,7 @@ private const val STUCK_TICKS = 3 * TICKS_PER_SECOND
 private const val NEW_GOAL_METRES = 0.5
 
 /** This close to a place he stands on it. */
-private const val ON_IT_METRES = 0.001
+internal const val ON_IT_METRES = 0.001
 
 /** A step that is cut to less than this share of its length is blocked. */
 private const val BLOCKED_SHARE = 0.1

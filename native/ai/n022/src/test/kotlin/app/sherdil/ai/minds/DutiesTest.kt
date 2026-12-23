@@ -57,6 +57,23 @@ class DutiesTest {
     }
 
     @Test
+    fun `Duties · a fire with no free ground beside it is reported`() {
+        val spot = Place("spot", Vec2(1.0, 1.0))
+        val yard = yard.copy(cover = listOf(ScenarioCover(CoverKind.WRECK, Shape.Box(0.5, 0.5, 3.0, 3.0))))
+        assertEquals(
+            listOf("Foe 3 finds no free ground within 1.5 m of \"spot\""),
+            Roster(listOf(spot), mapOf(3L to Duty.Fire("spot"))).problems(yard),
+        )
+        // Between this crate and the edge of the map there is room for one man only.
+        val corner = Place("corner", Vec2(0.5, 0.5))
+        val tight = yard.copy(cover = listOf(ScenarioCover(CoverKind.CRATE, Shape.Box(1.3, 0.0, 3.0, 3.0))))
+        assertEquals(
+            listOf("Foe 4 finds no free ground within 1.5 m of \"corner\""),
+            Roster(listOf(corner), mapOf(3L to Duty.Fire("corner"), 4L to Duty.Fire("corner"))).problems(tight),
+        )
+    }
+
+    @Test
     fun `Duties · nobody is sent where no body can stand`() {
         fun stand(x: Double, y: Double, duty: (String) -> Duty = { Duty.Post(it, 0.0) }) =
             problems(3L to duty("spot"), places = listOf(Place("spot", Vec2(x, y))))
