@@ -21,7 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The live soldier has one collision radius at every pack level. This measures
- * that body with a real load, without assuming an additional pack mesh. */
+ * gameplay clearance with a real load. The host test also checks the worn mesh. */
 class TankReturnTest {
     @Test fun collectThePackAndSuppliesThenReturnFromTheCacheUpTheEastStair() {
         val patrol = PatrolStart()

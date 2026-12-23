@@ -9,7 +9,7 @@ from PIL import Image
 
 from chowki_orbit import camera, landscape
 from night_assets import read
-from night_replay import cloth, door_transform, render_leaf, rig_mesh
+from night_replay import cloth, door_transform, draw_kit, render_leaf, rig_mesh
 
 THRESHOLD = (205, 217, 219, 220, 221, 222, 225, 231, 242)
 AISLE = (229, 230, 233, 234)
@@ -100,8 +100,7 @@ def inspect(apk, trace, out, fold=False):
                 vao.render()
         for body, gun, pose in poses:
             joints.write(pose.tobytes())
-            models[body].render()
-            models[gun].render()
+            draw_kit(models, gun, body == "sentry")
         # First let all five items write depth against the scene. Repaint each
         # in isolation against that depth to count only frontmost samples.
         background = rgb().copy()

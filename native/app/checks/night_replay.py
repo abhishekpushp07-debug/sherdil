@@ -11,7 +11,18 @@ import numpy as np
 from PIL import Image
 
 from chowki_orbit import camera, material, upload
-from night_assets import read
+from night_assets import equipment_name, read
+
+
+def draw_kit(models, record, sentry=False):
+    gun, level = equipment_name(record)
+    if sentry and level:
+        raise ValueError("Unexpected field pack on a sentry")
+    models["sentry" if sentry else "soldier"].render()
+    for step in range(1, level + 1):
+        models[f"ruck{step}"].render()
+    models[gun].render()
+    return level
 
 
 def cloth(ctx):
@@ -166,6 +177,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             raise ValueError("Expected the loaded return from TankReturnTest")
         limit = 345
         obscured = []
+        visible_pack = []
     elif ascent:
         if trace.name != "ascent.bin":
             raise ValueError("Expected the stair take from BunkerEntryTest")
@@ -308,8 +320,9 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 if bank:
                     poses.append(pose)
                 joints.write(pose)
-                equipment["sentry" if i else "soldier"].render()
-                equipment[weapon].render()
+                level = draw_kit(equipment, weapon, i != 0)
+                if tank_return and not i and level != 1:
+                    raise ValueError(f"Missing picked-up field pack at frame {frame}")
             if trench:
                 subject = ("armoury", "signal")[frame - 1] if limit == 2 else None
                 inspect_trench(target, deferred, width, height, subject)
@@ -341,7 +354,10 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 target.clear(depth=1)
                 joints.write(player)
                 equipment["soldier"].render()
+                unladen = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
+                equipment["ruck1"].render()
                 body = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
+                visible_pack.append(int(((body < unladen) & (body <= scene + .00015)).sum()))
                 if (body < 1).sum() < 350:
                     raise ValueError(f"Lost the returning soldier at {frame}")
                 obscured.append(float(np.mean((body - scene)[body < 1] > .00015)))
@@ -382,6 +398,10 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         if encoder.wait():
             raise RuntimeError("Movie encoding failed")
         if tank_return:
+            count = sum(v >= 100 for v in visible_pack)
+            print(f"Pack visible over 100 pixels on {count}/{len(visible_pack)} frames")
+            if count < 75:
+                raise ValueError("Pack disappeared during the return")
             print(f"Peak body overlap {max(obscured):.2%} at {1 + np.argmax(obscured)}")
             if max(obscured) > .05:
                 raise ValueError("The tank return lost the shoulder view")

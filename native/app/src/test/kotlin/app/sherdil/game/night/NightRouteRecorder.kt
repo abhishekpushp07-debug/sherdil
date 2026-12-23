@@ -53,7 +53,9 @@ internal class NightRouteRecorder(private val patrol: PatrolStart) {
             val bones = patrol.pose(id).matrices(world)
             while (bones.hasRemaining()) out.writeFloat(bones.get())
         }
-        actor(man.id, requireNotNull(man.gun).weapon.id)
+        // Keep bare weapon records compatible with earlier route captures.
+        val kit = if (man.pack == 0) "" else "+${man.pack}"
+        actor(man.id, requireNotNull(man.gun).weapon.id + kit)
         for (foe in visible) actor(foe.id, foe.kind.weapon.id)
         assertEquals(before, world.fingerprint())
     }

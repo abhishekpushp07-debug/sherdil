@@ -8,7 +8,7 @@ import numpy as np
 
 from chowki_orbit import camera, landscape
 from night_assets import read
-from night_replay import cloth, rig_mesh
+from night_replay import cloth, draw_kit, rig_mesh
 
 
 def climb(tape, frames=135):
@@ -92,8 +92,7 @@ def check(apk, tape, turn=False):
                 vao.render()
         for i, (weapon, palette) in enumerate(patrol):
             joints.write(palette.tobytes())
-            meshes["sentry" if i else "soldier"].render()
-            meshes[weapon].render()
+            draw_kit(meshes, weapon, i != 0)
 
     treads, signal, shadows, eaves = {}, [], [], []
     bands = {level: [] for level in range(5, 10)}

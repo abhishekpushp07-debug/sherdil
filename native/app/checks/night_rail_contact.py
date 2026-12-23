@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from night_assets import read
+from night_assets import equipment_name, read
 
 
 def rig(apk, name):
@@ -88,7 +88,7 @@ def intersections(points, indices, bounds, fixed):
     return int(np.sum(~separate.any(axis=1)))
 
 
-def route(recording):
+def route(recording, legacy=False):
     # Preserve the original crossing and both neighbours. Moving the route to
     # hide the barrel strike would leave the underlying animation untested.
     poses = {25: (109.292, 119.179, .0), 250: (88.880, 98.085, .0),
@@ -110,10 +110,10 @@ def route(recording):
                 if len(pose) != 69 * 64:
                     raise ValueError(f"Short palette at frame {frame}")
                 if actor == 0:
-                    weapon = name
+                    weapon, pack = equipment_name(name)
                     player = pose
-            if weapon != "insas":
-                raise ValueError(f"Changed rifle at frame {frame}")
+            if weapon != "insas" or not (pack == 1 or legacy and pack == 0):
+                raise ValueError(f"Changed rifle or pack at frame {frame}")
             yield frame, (x, z, rise), player
         if tape.read(1):
             raise ValueError("Expected exactly 345 frames")
@@ -133,10 +133,10 @@ def check(package, recording, reference):
     failures = []
     sweep = []
     turns = []
-    original = list(route(reference)) if reference else None
+    original = list(route(reference, legacy=True)) if reference else None
     with ZipFile(package) as apk:
         parts = obstacles(apk)
-        gear = {name: rig(apk, name) for name in ("soldier", "insas")}
+        gear = {name: rig(apk, name) for name in ("soldier", "insas", "ruck1")}
         for frame, position, player in route(recording):
             matrices = joints(player)
             # Two seconds of real aim up to and including the shot. A forward
@@ -168,7 +168,8 @@ def check(package, recording, reference):
                 # otherwise pass a no-contact check with an empty silhouette.
                 base = min(4., (142.5 - z) / 6.) + rise
                 low, high = points.min(axis=0), points.max(axis=0)
-                if (not np.isfinite(points).all() or (high - low).max() < .4 or
+                min_span = .22 if name == "ruck1" else .4
+                if (not np.isfinite(points).all() or (high - low).max() < min_span or
                         np.abs(points - [x, base, z]).max() > 2.5):
                     raise ValueError(f"Invalid {name} pose at frame {frame}")
                 for part, surface in parts.items():
