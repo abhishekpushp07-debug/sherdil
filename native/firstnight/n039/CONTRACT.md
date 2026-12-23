@@ -8,10 +8,11 @@ Pure Kotlin, package `app.sherdil.firstnight`. `n039` holds the mission, the map
 val night = Attempt(chowki7(), Rules.BASE.withDirector(), seed, options)  // start kit and mission state included
 night.step(input)        // one tick
 night.world              // draw it, and read its events
-night.view()             // step, metres, seconds left, hut health, spots, the Uthao button
+night.view()             // step, target, metres, seconds left, hut health, spots, the Uthao button, goals
 night.retry()            // Rangroot, Jawan and Commando: the last step. Sherdil: the whole operation. Only after a loss.
 night.run                // 0, then 1 more for each retry
-night.result()           // when the run has ended
+night.result()           // when the run has ended: grade, counts, deeds and goals
+izzat = night.settleDeeds(izzat)
 ```
 
 `Mission.start(seed, options)` gives a bare `World`, and `Rules.withMission()` adds the mission's rules to any others. Add it last, because it judges the tick when everyone's health is final. `Night.of(world)` is the mission's `Part` and knows its `Mission`.
@@ -26,8 +27,8 @@ night.result()           // when the run has ended
 | When does each step end? | Reach: within 3 m of the armoury marker. Plant: both spots filled, 60 still ticks each, or 60 seconds gone. Defend: 210 s with the hut standing and both spots filled. Collect: the named radio only. Mark: on the roof, within 2 m of the fire, 90 ticks held still and unhurt. |
 | What if the 60 seconds run out? | The encounter starts once. The empty spots stay usable, and at 210 s the clock waits at zero, with the hut still in danger, until they are filled. |
 | Who loses? | The soldier at 0 health, or the hut at 0. A loss always beats a success on the same tick. Each hostile within 4 m of the hut's walls costs it 4 health a second. |
-| Which floor is he on? | The mission keeps `onRoof`. The stairs change it. Below the fire he is on the ground floor, whatever the map distance says. |
-| Who are the fifteen? | Ids 101 to 115 for the whole run. Two guards walk at the armoury. South: 1 pehredar, 3 bandookchi at 0 s. South-east: 1 and 4 at 70 s. West: 1 bandookchi and 3 dhaava enter at 0 s, wait in the saddle, and advance at 140 s. A man who falls early never comes back. |
+| Which floor is he on? | The mission keeps `Night.floor`. The stairs change it. Below the fire he is on the ground floor, whatever the map distance says. |
+| Who are the fifteen? | Ids 101 to 115 for the whole run. Two guards walk at the armoury. South: 1 pehredar, 3 bandookchi at 0 s. South-east: 1 and 4 at 70 s. West: 1 bandookchi and 3 dhaava enter at 0 s, stand in the saddle while the flare burns, hide behind the ridge in the dark, and advance at 140 s. A man who falls early never comes back. |
 | How do they enter? | At their own entry, only when it is 25 m or more from the soldier and out of his clear sight within 150 m. Otherwise they wait, and after 10 s they try another group's entry. N027 can take this over through `arrive`. |
 | How do foes know where to go? | `Night.of(world).orders[foe]` names a goal. It says nothing about the soldier. |
 
@@ -41,11 +42,30 @@ night.result()           // when the run has ended
 - **The radio** is taken by pressing the button within 2 m and letting go there. A press from before the step does not count. During the defence the same button only records `ClueSeen`, once. It lies where the scout fell, or where he stands when the post is safe.
 - **Entries.** A blocked man tries the other groups' entries after 10 s. The west group never does before 140 s. Nobody comes once the post is safe. Orders then stay on the hut.
 - **The hut** can lose health only from the start of the attack until the post is safe. A burnt hut ends the run with `HutBurnt` and without `Event.Lost`, because the soldier still stands. If both fall on one tick, the cause is the soldier's.
-- **The flare** burns for 600 ticks from the start of the attack. `Night.flareBurning` turns off on the tick the fence falls, and the fence sends `Event.CoverBroken` like any other piece. `litByFlare(world, at)` says what is in the light and `shownByFlare(world)` whom the map shows. Foes do not see better by it until the rules have a light that lasts for a time.
-- **The roof** can be left only by the stair.
+- **The flare** is a light of the world, `world.lit(at)`, for the 600 ticks after the attack begins. The soldier and the men see by it with the common rule. The fence falls at the end of its last tick and sends `Event.CoverBroken` like any other piece. `shownByFlare(world)` names the armed men of the west group in it, for the map. It never names anyone else.
+- **The roof** can be left only by the stair. On it `soldier.raised` is 3 m and he can be seen and hit. In the room and outside it is 0. The rules know no floors, so a man in the room would see and hit him through the roof. No order leads there and nobody has followed him in, but a path through the door exists.
 - **Ids.** Everything authored has its id reserved from the first tick, so nothing made later can take one.
 
+## Home
+
+`MISSIONS` is what the campaign offers. `Attempt(..., slot = SaveSlot.PRACTICE)` plays the same night for nothing: it leaves izzat alone, and its saves belong in `SaveSlot.folder`, apart from the campaign's.
+
+## The view
+
+- `button` is what `Uthao` sends as `Input.take` for as long as the finger stays down. Null hides it. The nearer thing wins, equal distances go to the lower id, and a running hold keeps its id. A spot is offered only while he carries a device.
+- `target` is the marker, the nearest open spot, the radio, the foot of the stair and then the fire. It is null in the defence once both spots are filled.
+- `goals` has the lowest health of the night, whether he has pressed the button on the thing in the hidden crate, even with a full bag, and his kills with a bullet while the rules hold him in cover. A retry takes all three back with the world.
+
+## A loss
+
+On the tick the night is lost, call `world.lossReport(cameraHeading)` once and keep it. The loss screen shows N044's text, which says what to do next. Only where that has no advice, `word` says that he was out-shot or that the hut burned down. An attempt and a replay both add the loss record of N044 after the mission's rules. `withMission()` alone does not. `Attempt(..., hut = name)` puts the hut's name in the player's language on that screen, and the name is not part of the fingerprint.
+
 ## Counting
+
+- A device never hurts a surrendered man, so it never costs izzat.
+- `night.result()` is null until the night is won or lost. Its counts cover the whole sitting, with the parts he played again. Its goals are those of the last try.
+- Call `izzat = night.settleDeeds(izzat)` after the end and store the answer. Each man counts once for harm and once for tying, however often he retries or the host calls it. What was settled is not saved yet, so call it once more only on the same `Attempt`.
+- A kill is silent when it was made with a blade or no living enemy stood within the noise.
 
 A device kills through `applyHit`, so the rules send `Event.Kill` with the soldier's id and no weapon. `DeviceFired` only says that it went off. Never count both.
 
@@ -60,6 +80,6 @@ A device kills through `applyHit`, so the rules send `Event.Kill` with the soldi
 
 | Need | Why | Failing example |
 |---|---|---|
-| Terrain that answers `height` and `surface` for the ids and places in `Chowki7.kt`, within 1 cm | feet, eyes and bullets share one ground | a mesh stair that ends beside `ROOF_LANDING` leaves the soldier on the ground floor, so the fire never offers itself |
+| Terrain that answers `height` and `surface` for the ids and places in `Chowki7.kt`, within 1 cm | feet, eyes and bullets share one ground | a mesh stair that ends beside `STAIR_FOOT` leaves the soldier on the ground floor, so the fire never offers itself |
 | The west fence section drawn from cover `WEST_FENCE` | it must vanish on the tick that opens the path | drawing it from a timer keeps a fence on screen that men walk through |
 | Playing `Uthao` as a held button | one held finger places a device | sending `take` for a single tick never finishes a 60 tick hold |

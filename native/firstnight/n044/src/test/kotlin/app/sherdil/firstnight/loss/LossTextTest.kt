@@ -97,6 +97,16 @@ class LossTextTest {
     }
 
     @Test
+    fun `Loss text · the man who leads the others is never called Sardar`() {
+        for (language in Language.entries) for (kind in FoeKind.entries) for (cause in Cause.entries) for (reason in Reason.entries + null) {
+            val said = fallen(kind, cause, 20.0, reason).with(lostPost("Signal hut", 250.0)).text(language).toString()
+            assertFalse("sardar" in said.lowercase() || "सरदार" in said, said)
+        }
+        val leader = fallen(FoeKind.SARDAR, Cause.BULLET, 20.0, reason = null)
+        assertEquals(listOf("Mukhiya · goli · 20 m", "मुखिया · गोली · 20 मी", "Leader · bullet · 20 m"), Language.entries.map { leader.text(it).facts.single() })
+    }
+
+    @Test
     fun `Loss text · everything it can say fits a small phone at the largest text`() {
         // Names of about 35 letters, longer than any post has today.
         val names = mapOf(

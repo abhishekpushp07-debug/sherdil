@@ -84,9 +84,11 @@ data class Loss(val tick: Long, val causes: List<LossCause>) {
 /** Null while the run goes on, and when it was won or lost for a reason that is not listed here. */
 val World.loss: Loss? get() = (parts[PART] as LossWatch?)?.loss
 
-/** Add it last, after every rule of SENSES and every rule that can end the run. It explains a loss and never decides one. */
-fun Rules.withLossRecord(post: (World) -> Post?): Rules = Stage.entries
-    .fold(this) { rules, stage -> rules.with(stage) { it.watch.checkAlive(it) } }
+/**
+ * Add it last, after every rule of SENSES and every rule that can end the run. It explains a loss and never decides
+ * one. A mission adds it itself, and a second one is refused, because it would count the time in the open twice.
+ */
+fun Rules.withLossRecord(post: (World) -> Post?): Rules = this
     .with(Stage.SENSES) { it.watch.look(it) }
     .with(Stage.END) { world ->
         val causes = if (world.status == Status.LOST) causesOf(world, post(world)) else emptyList()
@@ -108,20 +110,17 @@ private class LossWatch : Part {
     /** Ticks in a row that he was in the open. */
     var openTicks = 0
 
-    /** A deadly hit that did not end him, because he was alive after it. The world keeps it, so it must not be blamed later. */
-    var healedFrom: Event.Kill? = null
-
     // These three are taken again on every tick before anyone fires, because cover can break and men can fall or leave
     // later in it. Copies and fingerprints leave out everything that lasts one tick.
     var cover = emptyList<Cover>()
     var foes = emptyList<Foe>()
     var visible = emptyList<Long>()
 
-    fun checkAlive(world: World) {
-        if (world.soldier.hp > 0.0) healedFrom = world.death
-    }
+    private var lookedAt = -1L
 
     fun look(world: World) {
+        check(lookedAt != world.tick) { "The loss record was added twice" }
+        lookedAt = world.tick
         cover = world.cover.toList()
         foes = world.foes.toList()
         visible = world.visible.toList()
@@ -147,8 +146,7 @@ private fun causesOf(world: World, post: Post?) = listOfNotNull(
 
 private fun soldierFell(world: World): LossCause.SoldierFell {
     val watch = world.watch
-    val kill = world.death?.takeIf { it !== watch.healedFrom }
-        ?: return LossCause.SoldierFell(world.soldier.pos, hit = null, reason = null)
+    val kill = world.death ?: return LossCause.SoldierFell(world.soldier.pos, hit = null, reason = null)
     val hit = FatalHit(
         kill.who, watch.foes.find { it.id == kill.who }?.kind, kill.weapon, kill.cause,
         kill.from, kill.distance, seen = kill.who in watch.visible,
@@ -172,8 +170,11 @@ private fun Shape.metresFrom(at: Vec2) = when (this) {
     is Shape.Box -> distance(at, Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h)))
 }
 
-/** With any cover this near, on whatever side and however low, nothing is said about open ground. */
-private const val OPEN_METRES = 3.0
+/**
+ * With any cover this near, on whatever side and however low, nothing is said about open ground. The marker in the
+ * armoury is 3.7 m from its nearest wall, and nobody there is in the open.
+ */
+private const val OPEN_METRES = 4.0
 
 private fun isOpen(at: Vec2, cover: List<Cover>) = cover.none { it.shape.metresFrom(at) <= OPEN_METRES + ROUNDING }
 
@@ -184,15 +185,17 @@ private fun bulletReason(world: World, kill: Event.Kill): Reason? {
     val fired = world.events.takeWhile { it !== kill }.indexOfLast { it is Event.Shot && it.who == kill.who && it.target == man.id }
     val broken = world.events.take(maxOf(fired, 0)).filterIsInstance<Event.CoverBroken>()
     val cover = world.watch.cover.filter { piece -> broken.none { it.id == piece.id } }
-    fun Cover.metresAlongShot() = crossing(kill.at, kill.from, shape)?.times(kill.distance)
-    val besideHim = cover.any { piece -> piece.metresAlongShot()?.let { it <= SHELTER_METRES } ?: false }
-    // A wide hut has room for more than those metres, so a high wall that the round came through counts at any distance.
-    val inTheOpen = isOpen(kill.at, cover) && cover.none { it.kind.height != CoverHeight.LOW && it.metresAlongShot() != null }
+    // Low cover must be beside him to matter. A high wall counts wherever the round came through it, also his own long one.
+    val cameThrough = cover.any { piece ->
+        val metres = crossing(kill.at, kill.from, piece.shape)?.times(kill.distance)
+        metres != null && (metres <= SHELTER_METRES || piece.kind.height != CoverHeight.LOW)
+    }
+    val inTheOpen = isOpen(kill.at, cover) && !cameThrough
     // The rules keep him ducked when he walks away with the button held, so his cover must still be in reach.
     val behindCover = man.guard == Guard.DUCKED &&
         cover.any { it.id == man.shelter?.cover && it.shape.metresFrom(kill.at) <= COVER_REACH + ROUNDING }
     return when {
-        behindCover && !besideHim && !insideArc(world, man, kill.from) -> Reason.EXPOSED_SIDE
+        behindCover && !cameThrough && !insideArc(world, man, kill.from) -> Reason.EXPOSED_SIDE
         inTheOpen && man.action is Action.Reload -> Reason.RELOADING_IN_THE_OPEN
         inTheOpen && world.watch.openTicks > OPEN_TICKS -> Reason.OPEN_GROUND
         else -> null

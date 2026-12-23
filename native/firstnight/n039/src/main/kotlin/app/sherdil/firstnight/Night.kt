@@ -1,5 +1,8 @@
 package app.sherdil.firstnight
 
+import app.sherdil.firstnight.loss.Post
+import app.sherdil.firstnight.loss.withLossRecord
+import app.sherdil.rules.Cause
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.Part
@@ -60,6 +63,9 @@ class Night(val mission: Mission) : Part {
     val collect = mission.steps[3] as Step.Collect
     val mark = mission.steps[4] as Step.Mark
 
+    /** The hidden thing, when the map has one. */
+    internal val cache = mission.scenario.items.find { it.id == mission.cache }
+
     /** The tick he reached the armoury, and the tick the attack began. */
     var arrived: Long? = null
         internal set
@@ -70,9 +76,6 @@ class Night(val mission: Mission) : Part {
     val spots: List<SpotState> get() = spotStates
     internal val spotStates = MutableList(plant.spots.size) { SpotState.EMPTY }
     val ready get() = SpotState.EMPTY !in spots
-
-    var flareBurning = false
-        internal set
 
     /** Men beside the hut, summed over the ticks of the attack. */
     internal var hutLoss = 0
@@ -102,6 +105,14 @@ class Night(val mission: Mission) : Part {
     /** His health at the end of the last tick, to notice a loss that no hit explains. */
     internal var health = Player.HP
 
+    /** The optional goals. A retry takes them back to what they were at the start of the step. */
+    var lowestHealth = Player.HP
+        internal set
+    var cacheFound = false
+        internal set
+    var coverKills = 0
+        internal set
+
     /** What he must do now, or null when the night is over. */
     val step: Step? get() = when {
         arrived == null -> reach
@@ -116,7 +127,6 @@ class Night(val mission: Mission) : Part {
         it.arrived = arrived
         it.pressure = pressure
         spots.forEachIndexed { index, spot -> it.spotStates[index] = spot }
-        it.flareBurning = flareBurning
         it.hutLoss = hutLoss
         it.givenOrders.putAll(orders)
         it.postHeld = postHeld
@@ -128,13 +138,15 @@ class Night(val mission: Mission) : Part {
         it.holding = holding
         it.heldTicks = heldTicks
         it.health = health
+        it.lowestHealth = lowestHealth
+        it.cacheFound = cacheFound
+        it.coverKills = coverKills
     }
 
     override fun digest(into: Digest) = with(into) {
         addOptional(arrived) { add(it) }
         addOptional(pressure) { add(it) }
         addAll(spots) { add(it) }
-        add(flareBurning)
         add(hutLoss)
         addAll(orders.entries) { (foe, goal) ->
             add(foe)
@@ -149,6 +161,9 @@ class Night(val mission: Mission) : Part {
         addOptional(holding) { add(it) }
         add(heldTicks)
         add(health)
+        add(lowestHealth)
+        add(cacheFound)
+        add(coverKills)
     }
 
     companion object {
@@ -159,14 +174,20 @@ class Night(val mission: Mission) : Part {
 
 /** The mission is judged last, when the health of the soldier and of everyone else is final for the tick. */
 fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor)
-    .with(Stage.SENSES, ::lookByFlare)
     .with(Stage.DAMAGE, ::fireDevices)
     .with(Stage.END, ::playMission)
 
+/** The rules of a whole night. The cause of a loss is written down after everything that can end the run. */
+internal fun Rules.withNight(hut: String = Word.HUT.hinglish) = withMission().withLossRecord { hutAsPost(it, hut) }
+
+/** The name is for the loss screen, in the language of the player. The signal fire stands on the hut and gives it its id. */
+private fun hutAsPost(world: World, name: String) = with(Night.of(world)) { Post(mark.fire, name, hutHealth, HUT_HEALTH.toDouble()) }
+
 private fun playMission(world: World) {
+    val night = Night.of(world)
+    night.noteGoals(world)
     // The rules have already ended a run in which he fell, so a loss always comes before a success.
     if (world.status != Status.PLAYING) return
-    val night = Night.of(world)
     val before = night.step
     night.takeRadio(world)
     if (before !== night.collect) night.finishHold(world)
@@ -180,8 +201,20 @@ private fun playMission(world: World) {
     if (night.step == null) world.status = Status.WON
 }
 
+private fun Night.noteGoals(world: World) {
+    val soldier = world.soldier
+    lowestHealth = minOf(lowestHealth, soldier.hp)
+    val pressed = world.controls.take.takeIf { world.lastControls.take == null }
+    // A full bag leaves it where it is, but he has found it.
+    if (cache != null && pressed == cache.id && distance(cache.pos, soldier.pos) <= REACH) cacheFound = true
+    if (soldier.shelter != null) coverKills += world.events.count { it is Event.Kill && it.who == soldier.id && it.cause == Cause.BULLET }
+}
+
+/** On the roof only the fire is in reach. Everything else near him on the map lies below his feet. */
+internal fun Night.inReach(id: Long) = floor != Floor.ROOF || id == mark.fire
+
 /** The ticks the button must be held for this place, or null when nothing can be done there now. */
-private fun Night.holdNeeded(world: World, id: Long): Int? = when {
+internal fun Night.holdNeeded(world: World, id: Long): Int? = when {
     id == mark.fire && step === mark && floor == Floor.ROOF && distance(world.soldier.pos, mark.at) <= REACH -> LIGHT_TICKS
     (step === plant || step === defend) && isOpenSpot(world, id) && world.soldier.devices > 0 -> PLACE_TICKS
     else -> null
@@ -236,10 +269,14 @@ private fun Night.takeRadio(world: World) {
         world.events += NightEvent.ClueSeen
     }
     if (step !== collect) return
-    if (near && !pressed && holding == collect.radio) radioHeld = true
+    // The button must really have been down on the tick before. After a load it was not.
+    if (near && !pressed && holding == collect.radio && world.lastControls.take == collect.radio) radioHeld = true
     // Only a fresh press counts. A finger that was already down for something else must let go first, also after a retry.
     if (!pressed) holding = null else if (world.lastControls.take == null) holding = collect.radio
 }
+
+/** The roof of the signal hut above the ground. */
+private const val ROOF_METRES = 3.0
 
 /**
  * Room and roof share one place on the map. From outside the stair leads to the roof and the door to the room.
@@ -256,11 +293,11 @@ private fun keepToFloor(world: World) {
         at in hut.stair -> Floor.ROOF
         else -> Floor.ROOM
     }
+    if (way == Floor.OUTSIDE || night.floor == Floor.OUTSIDE) night.floor = way
+    soldier.raised = if (night.floor == Floor.ROOF) ROOF_METRES else 0.0
+    // Nothing reads the button before this, so whatever he cannot reach was never asked for.
+    if (world.controls.take?.let(night::inReach) == false) world.controls = world.controls.copy(take = null)
     if (way == night.floor) return
-    if (way == Floor.OUTSIDE || night.floor == Floor.OUTSIDE) {
-        night.floor = way
-        return
-    }
     val floor = hut.floor
     soldier.pos = Vec2(at.x.coerceIn(floor.x, floor.x + floor.w), at.y.coerceIn(floor.y, floor.y + floor.h))
     soldier.velocity += (soldier.pos - at) * TICKS_PER_SECOND.toDouble()

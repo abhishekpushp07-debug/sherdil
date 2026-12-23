@@ -50,14 +50,9 @@ fun flankGoal(world: World, from: Vec2, known: Vec2, facing: Double): Vec2? {
     return best
 }
 
-/** A place beside or behind the soldier, and the front that the way there keeps out of. */
-data class FlankPlan(val goal: Vec2, val avoid: Avoid)
-
-/** How this foe would go round the soldier, from what he remembers alone. Null when he fights nobody or finds no place. */
-fun planFlank(world: World, foe: Foe): FlankPlan? {
-    val known = quarry(world, foe) ?: return null
-    val facing = Senses.of(world)[foe].lastSeenHeading ?: return null
-    return flankGoal(world, foe.pos, known, facing)?.let { FlankPlan(it, Avoid(known, facing)) }
+/** The soldier's front as this foe remembers it. Null when he is not in the fight. */
+internal fun remembered(world: World, foe: Foe): Avoid? = quarry(world, foe)?.let { known ->
+    Avoid(known, checkNotNull(Senses.of(world)[foe].lastSeenHeading))
 }
 
 /** Whether cover beside a place hides a man who ducks there from someone who stands over there. */

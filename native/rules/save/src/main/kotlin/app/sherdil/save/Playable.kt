@@ -8,6 +8,7 @@ import app.sherdil.rules.ItemKind
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
+import app.sherdil.rules.Stack
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
@@ -75,9 +76,8 @@ private fun Soldier.requirePlayable(now: Long) {
     for (calibre in Calibre.entries) require(ammo[calibre] in 0..calibre.carry) { "He carries ${ammo[calibre]} rounds of $calibre" }
     for (slot in Slot.entries) this[slot]?.let { require(slot.fits(it.weapon)) { "A ${it.weapon.id} does not fit $slot" } }
     for (stack in bag) {
-        val row = itemRow(stack.itemId)
-        require(row != null && row.kind != ItemKind.WEAPON && row.calibre == null) { "A bag cannot hold ${stack.itemId}" }
-        require(stack.count in 1..row.stack) { "The bag holds ${stack.count} of ${stack.itemId}" }
+        require(fitsInBag(stack)) { "A bag cannot hold ${stack.itemId}" }
+        require(stack.count in 1..itemRow(stack.itemId)!!.stack) { "The bag holds ${stack.count} of ${stack.itemId}" }
     }
     shelter?.let {
         require(it.heading.isFinite() && it.side in -1..1 && it.lean.length <= LONGEST_STRIDE) { "He cannot use cover like this: $it" }
@@ -87,6 +87,9 @@ private fun Soldier.requirePlayable(now: Long) {
     require(action !is Action.Roll || action.heading.isFinite()) { "The roll has no heading" }
     for (ticks in listOfNotNull(lockTicks, change?.ticksLeft, action?.ticksLeft, aim.settle, aim.tappedHiddenTicks)) requireTicks(ticks)
 }
+
+/** Guns and rounds have their own places. */
+internal fun fitsInBag(stack: Stack): Boolean = itemRow(stack.itemId).let { it != null && it.kind != ItemKind.WEAPON && it.calibre == null }
 
 private fun Gun.requirePlayable() {
     require(rounds in 0..MOST_ROUNDS) { "A ${weapon.id} holds $rounds rounds" }
