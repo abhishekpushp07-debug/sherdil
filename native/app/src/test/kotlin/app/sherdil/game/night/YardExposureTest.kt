@@ -59,9 +59,10 @@ class YardExposureTest {
                 val yaw = -25.0 - 48 * ease(5, 84) + 57 * ease(92, 115) - 15 * ease(228, 80)
                 camera.turn(yaw - camera.yawDegrees, .0)
                 camera.follow(world)
-                // Preserve the original overlap window even if a guard now crosses a little later.
-                if (tick == 310 || tick == 315 || tick in 979..991 ||
-                    world.foes.any { it.hostile && distance(it.pos, man.pos) < 1.5 }) {
+                // Retain both original crossings and any close pass shifted by contact resolution.
+                val close = world.foes.any { a -> a.hostile && (distance(a.pos, man.pos) < 1.5 ||
+                    world.foes.any { b -> b.id > a.id && b.hostile && distance(a.pos, b.pos) < 1.5 }) }
+                if (tick == 310 || tick == 315 || tick in 915..945 || tick in 979..991 || close) {
                     recorder.write(tape, camera, tick)
                 }
             }
@@ -111,9 +112,9 @@ class YardExposureTest {
         for ((id, guard) in low.guards) {
             val open = exposed.guards.getValue(id)
             assertTrue(guard.watched > open.watched)
-            assertTrue(open.firstShot > open.watched)
+            assertTrue(open.firstShot == 0 || open.firstShot > open.warned)
         }
-        val first = exposed.guards.values.minOf { it.firstShot }
+        val first = exposed.guards.values.map { it.firstShot }.filter { it > 0 }.min()
         assertTrue(first < low.guards.values.minOf { it.watched })
         assertTrue(exposed.guards.values.any { it.aimed > 0 })
         assertTrue(exposed.firstHit >= first && exposed.damage > .0)

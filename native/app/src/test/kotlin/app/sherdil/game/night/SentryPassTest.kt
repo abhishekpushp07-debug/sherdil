@@ -10,6 +10,8 @@ class SentryPassTest {
         val world = game.world
         val man = world.soldier
         val guard = requireNotNull(world.foe(101L))
+        val partner = requireNotNull(world.foe(102L))
+        var nearestPair = Double.POSITIVE_INFINITY
         var closest = Double.POSITIVE_INFINITY
         var near = 0
         var cleared = false
@@ -29,6 +31,7 @@ class SentryPassTest {
             }
             assertEquals(1, game.frame(time))
             val gap = distance(guard.pos, man.pos)
+            if (guard.hostile && partner.hostile) nearestPair = minOf(nearestPair, distance(guard.pos, partner.pos))
             if (frame > 900) {
                 assertTrue(guard.hostile)
                 assertEquals(Guard.DUCKED, man.guard)
@@ -44,7 +47,8 @@ class SentryPassTest {
             }
             previous = guard.pos
         }
-        println("Sentry within 1.6 m for $near ticks, closest $closest m, last position ${guard.pos}")
+        println("Sentry within 1.6 m for $near ticks, closest $closest m, pair $nearestPair m, end ${guard.pos}")
+        assertTrue("The two sentries crossed at $nearestPair m", nearestPair >= 2 * BODY_RADIUS - 1e-6)
         assertEquals(1, game.playerShots)
         assertTrue("No close pass", approach && near >= 5)
         assertTrue("Walked through soldier at $closest m", closest >= 2 * BODY_RADIUS - 1e-6)

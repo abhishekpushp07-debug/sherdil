@@ -35,7 +35,7 @@ def contacts(points, triangles, other):
 
 
 def records(trace):
-    expected = {310, 315, *range(979, 992)}
+    expected = {310, 315, *range(915, 946), *range(979, 992)}
     previous = 0
     with trace.open("rb") as tape:
         while tape.tell() < trace.stat().st_size:
@@ -56,7 +56,7 @@ def records(trace):
                     raise ValueError(f"Invalid actor at tick {tick}")
                 actors.append(pose.reshape(69, 4, 4).transpose(0, 2, 1))
             head = actors[0][5] @ [0., 1.555, .005, 1.]
-            if tick == 310 and (n != 3 or head[1] < 5.2) or tick >= 315 and not 4.65 <= head[1] <= 5.2:
+            if (tick == 310 and (n != 3 or head[1] < 5.2)) or (tick >= 315 and not 4.65 <= head[1] <= 5.2):
                 raise ValueError(f"Missing first shot or duck at tick {tick}")
             yield tick, actors
     if expected:
@@ -68,24 +68,28 @@ def check(apk, trace):
         player, faces = rig(package, "soldier")
         sentry, target = rig(package, "sentry")
     hits = {}
-    near = samples = 0
+    nearby, samples = [0, 0], [0, 0]
     for tick, poses in records(trace):
-        hero = player(poses[0])
-        for pose in poses[1:]:
-            guard = sentry(pose)
-            samples += 1
-            if np.linalg.norm(hero.mean(axis=0) - guard.mean(axis=0)) < 2.:
-                near += 1
-            if (hero.min(axis=0) > guard.max(axis=0)).any() or (guard.min(axis=0) > hero.max(axis=0)).any():
-                continue
-            pairs = contacts(hero, faces, guard[target])
-            if pairs:
-                hits[tick] = hits.get(tick, 0) + pairs
-    print(f"{samples} guard samples, {near} within 2 m, {len(hits)} ticks with body contact")
+        bodies = [player(poses[0]), *(sentry(pose) for pose in poses[1:])]
+        for i, a in enumerate(bodies):
+            for b in bodies[i + 1:]:
+                # The player is first. The two sentries share the same index buffer.
+                samples[i] += 1
+                if np.linalg.norm(a.mean(axis=0) - b.mean(axis=0)) < 2.:
+                    nearby[i] += 1
+                if (a.min(axis=0) > b.max(axis=0)).any() or (b.min(axis=0) > a.max(axis=0)).any():
+                    continue
+                pairs = contacts(a, faces if i == 0 else target, b[target])
+                if pairs:
+                    label = "sentry pair" if i else "player and sentry"
+                    hits.setdefault(label, {}).setdefault(tick, 0)
+                    hits[label][tick] += pairs
+    for i, label in enumerate(("player and sentry", "sentry pair")):
+        print(f"{label}, {samples[i]} samples, {nearby[i]} within 2 m, {len(hits.get(label, {}))} contact ticks")
     if hits:
-        raise ValueError(f"Intersecting player and guard triangles by tick {hits}")
-    if not near:
-        raise ValueError("No close encounter recorded")
+        raise ValueError(f"Intersecting body triangles by tick {hits}")
+    if not all(nearby):
+        raise ValueError("Missing a close encounter")
 
 
 if __name__ == "__main__":
