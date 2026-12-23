@@ -49,6 +49,9 @@ sealed interface NightEvent : Event {
     data object FlareUp : NightEvent
     data class Entered(val foe: Long) : NightEvent
 
+    /** These men turn back, because the post is safe. The first of them calls "Peeche hato!", "पीछे हटो!" or "Fall back!". */
+    data class BrokeOff(val men: List<Long>) : NightEvent
+
     /** The post is lost although the soldier still stands. */
     data object HutBurnt : NightEvent
 
@@ -225,6 +228,7 @@ private fun playMission(world: World) {
     if (before === night.reach && distance(world.soldier.pos, night.reach.at) <= ARRIVAL_METRES) night.arrived = world.tick
     if (night.step === night.plant && (night.ready || world.tick - night.arrived!! >= ticks(night.plant.seconds))) night.pressure = world.tick
     if (night.step === night.defend) night.attack(world)
+    if (night.postHeld) night.callOff(world)
     if (night.sentTo(world) != null) night.choosesPlace = night.isSettled(world)
     if (world.status != Status.PLAYING) return
     night.health = world.soldier.hp

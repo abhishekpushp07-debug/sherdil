@@ -62,6 +62,7 @@ private val KNOBS = listOf(
  * Pilots play the whole night with nothing but controls, against the rules of the real night.
  * The table goes to build/pilots.txt. PILOT_KNOBS=1 adds every knob, one at a time, and takes about two minutes.
  * PILOT_SEEDS=31-60 plays these seeds and PILOT_LEVEL=RANGROOT plays on that level, by itself with seeds 1 to 30. Both only print.
+ * PILOT_PLANS="shelf,tank" plays only these.
  */
 class PilotTest {
     /** Only the facts, because a night with its checkpoint is large. */
@@ -139,8 +140,8 @@ class PilotTest {
             "in the open" to inTheOpen, "ignores the hut" to ignoresTheHut, "no devices" to noDevices, "charges" to charges,
             "sits in the signal room" to signalRoom, "stands in its doorway" to doorway,
             "knows the map" to knowsTheMap,
-            "beginner by the marks" to beginnerByTheMarks, "beginner by the hut" to beginnerByTheHut,
-        )
+            "beginner by the marks" to beginnerByTheMarks, "beginner who forgets" to beginnerWhoForgets,
+        ).filterKeys { name -> System.getenv("PILOT_PLANS")?.split(",")?.contains(name) ?: true }
         val knobs = if (System.getenv("PILOT_KNOBS") == null) listOf(AS_BUILT) else KNOBS
         val wanted = System.getenv("PILOT_SEEDS") ?: if (level == null) "1-10" else "1-30"
         val seeds = wanted.split("-").let { (first, last) -> first.toLong()..last.toLong() }

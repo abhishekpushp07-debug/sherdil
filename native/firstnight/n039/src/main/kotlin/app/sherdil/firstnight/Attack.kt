@@ -3,6 +3,7 @@ package app.sherdil.firstnight
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.n026.breakOff
 import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Senses
@@ -67,6 +68,21 @@ internal fun Night.attack(world: World) {
     }
 }
 
+/**
+ * The post is safe, so the groups turn back the way they came. Whoever is in a fight with the soldier, or has just lost
+ * sight of him, first ends that.
+ */
+internal fun Night.callOff(world: World) {
+    val minds = Minds.of(world)
+    val leaving = defend.probes.flatMap { it.men }.filter { man ->
+        val foe = world.foe(man.id)
+        foe != null && foe.hp > 0.0 && foe.hostile && !minds[foe].out && minds[foe].state.let { it !is State.Combat && it !is State.Lost }
+    }
+    if (leaving.isEmpty()) return
+    for (man in leaving) breakOff(world, checkNotNull(world.foe(man.id)), man.pos)
+    world.events += NightEvent.BrokeOff(leaving.map { it.id })
+}
+
 /** The light goes and the fence falls on the same tick. Someone may have broken the fence before. */
 private fun Night.burnOut(world: World) {
     if (world.cover.none { it.id == defend.fence }) return
@@ -77,11 +93,11 @@ private fun Night.burnOut(world: World) {
 /** What is left of the light, which everyone sees by. */
 internal fun Night.flareTicks(world: World) = if (pressure == null) 0 else world.ticksLeft(pressure, FLARE_TICKS)
 
-/** The armed men of the west group in the flare. The map shows them even where he cannot see them himself. */
+/** The armed men of the west group in the flare who do not run away. The map shows them even where he cannot see them himself. */
 fun shownByFlare(world: World): List<Long> = with(Night.of(world)) {
     if (flareTicks(world) == 0) return emptyList()
     val west = defend.probes.first { probe -> probe.men.any { it.id == collect.scout } }.men.map { it.id }
-    world.foes.filter { it.id in west && it.hostile && it.pos in defend.flare }.map { it.id }
+    world.foes.filter { it.id in west && it.hostile && !it.leaving && it.pos in defend.flare }.map { it.id }
 }
 
 /**
