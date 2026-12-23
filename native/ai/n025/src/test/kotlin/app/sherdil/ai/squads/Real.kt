@@ -1,7 +1,6 @@
 package app.sherdil.ai.squads
 
 import app.sherdil.ai.minds.mindOf
-import app.sherdil.ai.minds.withMinds
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
@@ -19,8 +18,7 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
 
-// Drop withMinds() here on the day withPressure() brings it, or every man thinks twice.
-val real = Rules.BASE.withMinds().withSquads()
+val real = Rules.BASE.withSquads()
 
 /** A high wall hides the soldier from everyone east of x = 60. The men face north. */
 fun walled(id: String, vararg men: ScenarioFoe) = Scenario(
