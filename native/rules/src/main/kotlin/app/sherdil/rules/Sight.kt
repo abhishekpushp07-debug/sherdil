@@ -13,7 +13,7 @@ private const val HIGH_GROUND = 3.0
 private const val HIGH_GROUND_FACTOR = 1.15
 
 /** How far a man leans out over the ledge under him. */
-private const val LEAN_METRES = 1.0
+internal const val LEAN_METRES = 1.0
 private const val LAMP_METRES = 10.0
 private const val SOLDIER_SIGHT = 340.0
 private const val HALVED = 0.5
