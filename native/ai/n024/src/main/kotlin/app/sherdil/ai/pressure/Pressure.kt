@@ -1,11 +1,11 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.Spot
 import app.sherdil.ai.fight.withFighting
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
-import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 
 /** What this phase remembers about a run. */
@@ -33,7 +33,7 @@ class Pressure : Part {
     internal val flanks = sortedMapOf<Long, Flank>()
 
     /** Where each man who closes in is going, by id. */
-    internal val pushes = sortedMapOf<Long, Vec2>()
+    internal val pushes = sortedMapOf<Long, Spot>()
 
     override fun copy() = Pressure().also {
         it.hold = hold
@@ -69,9 +69,11 @@ class Pressure : Part {
             add(who)
             flank.digest(this)
         }
-        addAll(pushes.entries) { (who, goal) ->
+        addAll(pushes.entries) { (who, spot) ->
             add(who)
-            add(goal)
+            add(spot.cover)
+            add(spot.at)
+            add(spot.peek)
         }
     }
 

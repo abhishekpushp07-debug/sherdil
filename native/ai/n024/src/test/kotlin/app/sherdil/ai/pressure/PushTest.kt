@@ -7,11 +7,14 @@ import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
+import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
+import app.sherdil.rules.row
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
@@ -82,7 +85,6 @@ class PushTest {
         assertTrue(!pushes(crew(47.0, 53.0)) { Pressure.of(this).hold = true }, "Told to hold")
         assertTrue(!pushes(crew(47.0, 53.0)) { fighterOf(this, foes[0]).holds = true }, "One of them covers the other")
         assertTrue(!pushes(crew(47.0, 53.0, kind = FoeKind.PEHREDAR)), "Only the men of the line")
-        assertTrue(!pushes(crew(47.0, 53.0, rocks = emptyList())), "Nowhere to go")
 
         // Low walls keep the third man where he is, in range of the soldier.
         fun armed() = crew(47.0, 53.0).also { it.man(50.0, 30.0, FoeKind.GOLABAAZ).heading = PI; it.pen(Vec2(50.0, 30.0)) }
@@ -109,6 +111,32 @@ class PushTest {
             near += alone.near()
         }
         assertEquals(setOf(other), near)
+    }
+
+    @Test
+    fun `Flank · without cover near him they push into the open`() {
+        val world = crew(47.0, 53.0, rocks = emptyList())
+        val arrived = mutableMapOf<Long, Vec2>()
+        world.duck(500) { for (who in pushers()) if (distance(foe(who)!!.pos, place) <= 8.5) arrived[who] = foe(who)!!.pos }
+        assertEquals(2, arrived.size)
+        val (one, other) = arrived.values.toList()
+        assertTrue(abs(turn(headingOf(one - place), headingOf(other - place))) >= 30 * PI / 180, "From two sides: $one and $other")
+        for (at in listOf(one, other)) assertTrue(lineOfSight(world, at, Stance.STAND.row.eyes, place, Stance.CROUCH.row.eyes), "The wall no longer hides the soldier from $at")
+    }
+
+    @Test
+    fun `Flank · a push that finds no way leaves nobody standing idle`() {
+        val world = crew(47.0, 53.0, rocks = emptyList())
+        // Walls that nobody climbs, all round the soldier.
+        for (side in listOf(-12.0, 11.4)) {
+            world.piece(CoverKind.SANDBAG_WALL, 38.0, 50.0 + side, 62.0, 50.6 + side)
+            world.piece(CoverKind.SANDBAG_WALL, 50.0 + side, 38.0, 50.6 + side, 62.0)
+        }
+        world.duck(300)
+        assertEquals(emptyList(), world.pushers())
+        val before = world.foes.map { it.pos }
+        repeat(200) { rules.step(world, Input(aad = true, holdFire = true)) }
+        assertTrue(world.foes.zip(before).all { (foe, at) -> foe.pos != at }, "They search again")
     }
 
     @Test
@@ -143,7 +171,7 @@ class PushTest {
     fun `Flank · nobody pushes right under his nose`() {
         val world = crew(47.0, 53.0, rocks = listOf(43.0 to 46.0, 49.0 to 45.2, 55.5 to 46.0))
         world.duck(190)
-        val goals = Pressure.of(world).pushes.values
+        val goals = Pressure.of(world).pushes.values.map { it.at }
         assertTrue(goals.size == 2 && goals.all { distance(it, place) >= 6.0 }, "$goals")
     }
 }

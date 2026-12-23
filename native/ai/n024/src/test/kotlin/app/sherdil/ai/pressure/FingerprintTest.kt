@@ -1,6 +1,7 @@
 package app.sherdil.ai.pressure
 
 import app.sherdil.ai.fight.Avoid
+import app.sherdil.ai.fight.Spot
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
@@ -32,7 +33,7 @@ class FingerprintTest {
             windUp = WindUp(by = 2, here)
             used[2] = 1
             flanks[4] = Flank(Avoid(here, 0.0), here)
-            pushes[6] = here
+            pushes[6] = Spot(1, here, here)
         }
     }
 
@@ -51,7 +52,9 @@ class FingerprintTest {
         "ducked since" to { spell = spell?.copy(since = 6) },
         "last ducked" to { spell = spell?.copy(lastDown = 8) },
         "pushed" to { spell = spell?.copy(pushed = true) },
-        "where he closes in" to { pushes[6] = there },
+        "behind what he closes in" to { pushes[6] = Spot(2, here, here) },
+        "where he closes in" to { pushes[6] = Spot(1, there, here) },
+        "where he will peek" to { pushes[6] = Spot(1, here, there) },
         "who closes in" to { pushes[7] = checkNotNull(pushes.remove(6)) },
         "last throw" to { lastThrow = 6 },
         "who winds up" to { windUp = windUp?.copy(by = 3) },
@@ -125,7 +128,7 @@ class FingerprintTest {
         it.live += Grenade(by = 2, here, there, thrownTick = 3)
         it.live += Grenade(by = 3, there, here, thrownTick = 4)
         it.spell = Spell(here, since = 5, lastDown = 9, pushed = true)
-        it.pushes += mapOf(6L to here, 7L to there)
+        it.pushes += mapOf(6L to Spot(1, here, there), 7L to Spot(2, there, here))
         it.lastThrow = 5
         it.windUp = WindUp(by = 2, here)
         it.used += mapOf(2L to 1, 3L to 2)
