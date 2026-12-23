@@ -6,6 +6,7 @@ import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.pressure.Exploded
+import app.sherdil.ai.senses.Noticed
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.Radio
@@ -752,8 +753,10 @@ class MoraleTest {
         assertEquals(listOf(man), surrendered())
 
         val (place, heading) = world.foe(man)!!.let { it.pos to it.heading }
+        val seen = Senses.of(world)[man].lastSeenTick
         repeat(60 * 30) {
             fight()
+            assertEquals(false, world.events.any { it is Noticed && it.foe == man })
             assertEquals(listOf(other), shooters())
             assertEquals(listOf<Event>(), news())
             assertEquals(false, world.events.any { it is Shout && it.who == man || it is Radio && it.sender == man || it is Tell && it.who == man })
@@ -761,6 +764,7 @@ class MoraleTest {
         assertEquals(true, man in world.visible, "The soldier watches him all the time")
         assertEquals(Triple(place, heading, true), world.foe(man)!!.let { Triple(it.pos, it.heading, it.surrendered) })
         assertEquals(false, world.foe(man)!!.aiming)
+        assertEquals(true, seen != null && seen == Senses.of(world)[man].lastSeenTick, "He no longer looks")
     }
 
     @Test
@@ -1186,6 +1190,39 @@ class MoraleTest {
         world.civilians -= other
         tick()
         assertEquals(emptyMap(), Morale.of(world).freed)
+    }
+
+    @Test
+    fun `Morale · a freed person looks for a way once and again when it is shut`() {
+        val freed = Civilian(80, Vec2(20.0, 20.0))
+        world.civilians += freed
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(15.0, 25.0, 10.0, 1.0))
+        val shelter = Vec2(20.0, 40.0)
+        free(world, civilian = 80, shelter)
+        tick()
+        fun errand() = Morale.of(world).freed[80]
+        val first = errand()!!
+        assertEquals(shelter, first.corners.last())
+        assertEquals(true, first.corners.size > 1, "Round the end of the wall")
+        assertEquals(world.fingerprint(), world.copy().fingerprint())
+        repeat(45) {
+            tick()
+            assertEquals(first.nextTry, errand()!!.nextTry, "Nobody searched again")
+            assertEquals(true, first.corners.containsAll(errand()!!.corners))
+        }
+
+        // The way he took is shut before he comes out behind it.
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(0.0, 32.0, 60.0, 1.0))
+        val second = ticksUntil(300) { errand()!!.nextTry != first.nextTry }
+        assertEquals(true, second > 1, "Only when he stands before it")
+        ticksUntil(900) { Sheltered(80) in world.events }
+
+        // A new shelter makes him look at once.
+        free(world, civilian = 80, Vec2(20.0, 60.0))
+        tick()
+        free(world, civilian = 80, Vec2(40.0, 40.0))
+        tick()
+        assertEquals(Vec2(40.0, 40.0), errand()!!.corners.last())
     }
 
     @Test

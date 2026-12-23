@@ -157,8 +157,8 @@ class Morale : Part {
     /** Where every tied man was left. He is no foe any more, so nothing can aim at him. */
     val tied = sortedMapOf<Long, TiedMan>()
 
-    /** Freed people on their way, and the shelter each of them walks to. They are nobody's foes and stand on no roster. */
-    internal val freed = sortedMapOf<Long, Vec2>()
+    /** Freed people on their way, and where each of them is going. They are nobody's foes and stand on no roster. */
+    internal val freed = sortedMapOf<Long, Errand>()
 
     private val done = linkedSetOf<Deed>()
 
@@ -249,7 +249,7 @@ class Morale : Part {
         it.prisoners += prisoners
         it.tying = tying
         it.tied += tied
-        it.freed += freed
+        for ((person, errand) in freed) it.freed[person] = errand.copy()
         it.done += done
         it.intel += intel
     }
@@ -283,9 +283,11 @@ class Morale : Part {
             add(left.pos)
             add(left.heading)
         }
-        addAll(freed.entries) { (person, shelter) ->
+        addAll(freed.entries) { (person, errand) ->
             add(person)
-            add(shelter)
+            add(errand.shelter)
+            addAll(errand.corners) { add(it) }
+            add(errand.nextTry)
         }
         addAll(done) {
             add(it.who)

@@ -33,5 +33,5 @@ private fun errand(world: World): Input? {
 }
 
 /** The next point to walk straight to, or null when no path leads there. */
-internal fun nextCorner(world: World, from: Vec2, to: Vec2) =
+private fun nextCorner(world: World, from: Vec2, to: Vec2) =
     findPath(gridOf(world), from, to)?.points?.find { distance(it, from) > AT_CORNER }
