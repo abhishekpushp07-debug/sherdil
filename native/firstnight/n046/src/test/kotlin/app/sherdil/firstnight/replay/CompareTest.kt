@@ -85,4 +85,14 @@ class CompareTest {
         val other = won.log.again(seed = won.log.identity.seed + 1) { it.take(5) }
         assertEquals(0, night.divergence(logs, other, won.log.first(5))?.tick)
     }
+
+    @Test
+    fun `Compare · a man who is in one run only is the first that differs, and nobody stands on the other side`() {
+        // The other run stops one tick before the first group comes, while everyone who is there stands still.
+        val attack = won.ends[1].tick
+        val moved = assertNotNull(night.divergence(logs, won.log.first(attack - 1), won.log)?.moved)
+        val newcomer = play(won.log.first(attack)).world.foes.first { it.id == moved.who }
+        assertTrue(play(won.log.first(attack - 1)).world.foes.none { it.id == moved.who })
+        assertEquals(Moved(attack, newcomer.id, null, newcomer.pos), moved)
+    }
 }
