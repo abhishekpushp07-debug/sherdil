@@ -124,6 +124,8 @@ private fun needed(row: ItemRow) = when {
 /**
  * Lists what to put down so that this many of a wanted item fit, an empty list when they fit already, or null when nothing helps.
  * One kind of thing is enough when it can be, with the least weight given up. No mission item is ever in the list.
+ * Send the last drop and the take in one Input. Rounds he stands on fill any room he leaves free for even one tick.
+ * With more than one drop in the list, send the first, let go, and ask again, because such rounds may have changed the answer.
  * A belt past its middle can still refuse to give up its last rounds. He can put them down once that reload ends.
  */
 fun roomFor(soldier: Soldier, itemId: String, count: Int = 1): List<DropPack>? {

@@ -393,4 +393,71 @@ class PackTest {
         roomFor(small, "dhaal")
         assertEquals(print, small.bag.map { it.itemId to it.count }, "Asking changes nothing")
     }
+
+    /**
+     * Trades as a screen must: the last drop goes out with the take, and after any other drop he asks again.
+     * Answers with the presses it took.
+     */
+    private fun tradeUnderfoot(world: World, wanted: Long): Int {
+        val item = world.items.single { it.id == wanted }
+        for (press in 1..20) {
+            val drops = assertNotNull(roomFor(world.soldier, item.itemId, item.count), "Nothing helps at press $press")
+            Rules.BASE.step(world, Input(dropPack = drops.firstOrNull(), take = wanted.takeIf { drops.size <= 1 }))
+            if (drops.size <= 1) {
+                assertTrue(Event.Picked(item.itemId, item.count) in world.events || world.items.none { it.id == wanted }, "$drops made too little room")
+                return press
+            }
+            Rules.BASE.step(world, Input())
+        }
+        error("He never gets it")
+    }
+
+    @Test
+    fun `Pack · rounds underfoot take the freed room unless the take comes with the drop`() {
+        fun world() = World(seed = 7, size = Size(60.0, 120.0), soldier = soldier(Calibre.MM556 to 50), nextId = 100).also {
+            it.soldier.bag += listOf(Stack("medkit", 2), Stack("medkit", 2), Stack("bandage", 1))
+            it.addItem("ammo_5.56_ball", it.soldier.pos, 80)
+            it.addItem("claymore", it.soldier.pos, 2)
+        }
+        val apart = world()
+        val claymores = apart.items.last().id
+        val drop = assertNotNull(roomFor(apart.soldier, "claymore", 2)).single()
+        assertEquals(DropPack("ammo_5.56_ball", 40), drop, "20 points, and two medkits weigh 24")
+        for (input in listOf(Input(dropPack = drop), Input(), Input(take = claymores))) Rules.BASE.step(apart, input)
+        assertEquals(2, apart.items.single { it.id == claymores }.count, "The rounds were quicker")
+
+        val together = world()
+        Rules.BASE.step(together, Input(dropPack = drop, take = claymores))
+        assertNull(together.items.find { it.id == claymores })
+        assertEquals(2, together.soldier.bag.single { it.itemId == "claymore" }.count)
+    }
+
+    @Test
+    fun `Pack · asking again after each drop always ends with the mission item, whatever lies underfoot`() {
+        val fillers = ITEM_ROWS.filter { it.kind != ItemKind.WEAPON && it.wear == null && it.kind != ItemKind.INTEL && it.id != "claymore" && it.tenths > 0 }
+        val rng = Rng(11)
+        val presses = mutableListOf<Int>()
+        for (pack in 0..3) repeat(500) { run ->
+            val soldier = soldier()
+            soldier.pack = pack
+            val scattered = run % 2 == 1
+            var tries = 0
+            while (tries++ < 60) {
+                val row = rng.pick(fillers)
+                // Every second man has a little of many things, so no single kind is enough.
+                if (scattered && (row.calibre != null || row.tenths > 80 || soldier.bag.any { it.itemId == row.id })) continue
+                addToBag(soldier, row.id, minOf(soldier.room(row), if (scattered) 1 else 1 + rng.below(row.stack)))
+            }
+            val world = World(seed = 7, size = Size(60.0, 120.0), soldier = soldier, nextId = 100)
+            for (calibre in listOf("5.56", "9mm")) repeat(3) { world.addItem("ammo_${calibre}_ball", soldier.pos, 1 + rng.below(if (scattered) 8 else 80)) }
+            // He has stood there for a moment, so the rounds have filled every gap.
+            Rules.BASE.step(world, Input())
+            val (id, count) = rng.pick(listOf("claymore" to 2, "radio" to 1, "intel" to 1, "key" to 1))
+            val wanted = world.addItem(id, soldier.pos, count)
+            presses += tradeUnderfoot(world, wanted)
+            assertEquals(count, soldier.bag.filter { it.itemId == id }.sumOf { it.count }, "Pack $pack, run $run, $id")
+            assertTrue(soldier.carriedWeight <= packCapacity(pack))
+        }
+        assertTrue(presses.count { it > 1 } > 30, "Too few runs needed more than one drop")
+    }
 }
