@@ -118,8 +118,9 @@ internal fun Morale.flee(world: World, foe: Foe, calledOff: Vec2? = null) {
  * or runs already. A mission may call it between two ticks and in any stage. Called in the AI stage or later, he starts in the next tick.
  */
 fun breakOff(world: World, foe: Foe, way: Vec2) {
-    // Whoever has left the map still says so, and whoever was tied has given up.
-    if (foe.hostile && !foe.leaving) Morale.of(world).flee(world, foe, way)
+    // The caller may have kept him from before a copy or a load.
+    val man = world.foe(foe.id) ?: return
+    if (man.hostile && !man.leaving) Morale.of(world).flee(world, man, way)
 }
 
 /** The weaker half of those who still fight loses heart. */

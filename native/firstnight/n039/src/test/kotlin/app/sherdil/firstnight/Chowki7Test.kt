@@ -193,10 +193,31 @@ class Chowki7Test {
     }
 
     @Test
+    fun `Chowki7 · both devices can be placed and the trench reached well within the minute`() {
+        val stops = listOf(ARMOURY) + plant.spots.map { it.at } + trench
+        val metres = stops.zipWithNext { from, to -> walk(from, to).metres() }.sum()
+        val seconds = metres / Player.RUN + 2 * plant.spots.size
+        assertTrue(seconds <= 45.0, "It takes $seconds s")
+    }
+
+    @Test
+    fun `Chowki7 · whoever stands behind any of its sandbags is in the trench, and nobody in the yard is`() {
+        val whole = assertNotNull(defend.trench)
+        for (id in 200L..202L) (shape(id) as Shape.Box).let { bags ->
+            for (x in listOf(bags.x, bags.x + bags.w / 2, bags.x + bags.w)) assertTrue(Vec2(x, bags.y - BODY_RADIUS) in whole, "At $x")
+        }
+        for (place in listOf(Vec2(84.0, 108.0), Vec2(74.0, 105.0), Vec2(84.0, 118.0)) + plant.spots.map { it.at }) assertFalse(place in whole, "$place")
+    }
+
+    @Test
     fun `Chowki7 · each device points at the way its group comes`() {
-        for ((spot, probe) in plant.spots zip defend.probes) {
-            val covered = walk(probe.men[0].pos, probe.goal).filter {
-                distance(spot.at, it) <= 12.0 && abs(turn(spot.heading, headingOf(it - spot.at))) <= PI / 6 && lineOfSight(world, spot.at, 0.3, it, 1.6)
+        // With the path finder of the men themselves, because another one takes another way round the rocks.
+        val dark = world.copy().also { it.removeCover(ChowkiId.WEST_FENCE) }
+        fun way(from: Vec2, to: Vec2) = assertNotNull(findPath(gridOf(dark), from, to)).points
+            .zipWithNext { a, b -> (0..99).map { between(a, b, it / 100.0) } }.flatten()
+        for ((spot, probe) in plant.spots zip listOf(defend.probes[2], defend.probes[1])) {
+            val covered = (way(probe.men[0].pos, probe.wait) + way(probe.wait, probe.goal)).filter {
+                distance(spot.at, it) <= 12.0 && abs(turn(spot.heading, headingOf(it - spot.at))) <= PI / 6 && lineOfSight(dark, spot.at, 0.3, it, 1.6)
             }
             assertTrue(covered.metres() >= 3.0, "Spot ${spot.id} covers only ${covered.metres()} m of the way")
         }

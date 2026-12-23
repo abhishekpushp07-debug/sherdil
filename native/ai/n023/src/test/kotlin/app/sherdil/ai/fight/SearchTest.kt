@@ -182,6 +182,34 @@ class SearchTest {
     }
 
     @Test
+    fun `Nav · a man who needs cover gets his way before the others in the fight`() {
+        fun ticks(step: Step): Int {
+            val world = largeMap(foes = 40)
+            val fighting = searching(world)
+            for (foe in world.foes) fighting[foe].plan = Plan(Step.LOOK, ready = 0)
+            for (foe in world.foes) fighting.ask(foe, corner)
+            val last = world.foes.last(fighting::waits)
+            fighting[last].plan = Plan(step, Spot(1, corner, corner), ready = 0)
+            return generateSequence { fighting.search(world) }.takeWhile { fighting.waits(last) }.count() + 1
+        }
+        val (runner, other) = ticks(Step.RUN) to ticks(Step.LOOK)
+        assertTrue(runner * 5 < other, "$runner ticks against $other")
+    }
+
+    @Test
+    fun `Nav · only a man who chose his cover himself takes the plain way to it`() {
+        for (own in listOf(true, false)) {
+            val world = largeMap(foes = 1)
+            val fighting = searching(world)
+            val foe = world.foes[0]
+            fighting[foe].plan = Plan(Step.RUN, Spot(1, corner, corner), own = own, ready = 0)
+            val threat = Vec2(80.5, 110.5)
+            fighting.ask(foe, corner, threat)
+            assertEquals(threat.takeUnless { own }, fighting.requests.single().wish.threat)
+        }
+    }
+
+    @Test
     fun `Nav · a covered search keeps to the budget and gives the same answer after a copy`() {
         val world = largeMap(foes = 12)
         val fighting = searching(world)

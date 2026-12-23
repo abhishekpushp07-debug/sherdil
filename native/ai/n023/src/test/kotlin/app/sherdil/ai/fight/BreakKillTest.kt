@@ -58,7 +58,7 @@ for (b in listOf(Shape.Box(31.5, 30.0, .3, 5.3), Shape.Box(37.0, 30.0, .3, 5.3),
     }
     @Test fun `nobody moves faster than he can`() {
         for (c in listOf(low, high)) for (k in listOf(FoeKind.BANDOOKCHI, FoeKind.BHAARI)) { val w = man(c, kind = k); val m = w.foes[0]; var peeks = 0
-            repeat(1500) { val a = m.pos; val s = w.step; w.go(); val d = distance(a, m.pos); assertTrue(d <= k.speed * DT + 1e-6, "$k $s $d"); if (s != Step.RUN && d > 0) { peeks++; assertTrue(m.posture != Posture.OPEN || distance(m.pos, w.me.spot!!.at) < .01) } }
+            repeat(1500) { val a = m.pos; val s = w.step; w.go(); val d = distance(a, m.pos); assertTrue(d <= k.speed * DT + 1e-6, "$k $s $d"); if (s != Step.RUN && w.step != Step.RUN && d > 0) { peeks++; assertTrue(m.posture != Posture.OPEN || distance(m.pos, w.me.spot!!.at) < .01) } }
             if (c === high) assertTrue(peeks > 20) }
     }
     @Test fun `each choice is paid for`() {

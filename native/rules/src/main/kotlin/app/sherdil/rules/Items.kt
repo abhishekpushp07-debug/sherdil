@@ -142,6 +142,8 @@ internal val World.newTake get() = controls.take.takeIf { lastControls.take == n
 /** Guns are taken by their own rule, because they go to a slot. */
 internal fun takeItem(world: World) {
     val wanted = world.newTake ?: return
+    // Taking would end the healing that this tick began, and what he uses for it would be lost.
+    if (world.events.any { it is Event.HealStarted }) return
     val item = world.items.find { it.id == wanted } ?: return
     val row = itemRow(item.itemId) ?: return
     if (world.soldier.hp <= 0.0 || !world.soldier.near(item, REACH)) return
