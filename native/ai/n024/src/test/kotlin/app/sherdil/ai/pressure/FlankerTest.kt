@@ -1,6 +1,7 @@
 package app.sherdil.ai.pressure
 
 import app.sherdil.ai.fight.Avoid
+import app.sherdil.ai.fight.Spot
 import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
@@ -16,6 +17,7 @@ import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
+import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Status
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
@@ -392,5 +394,54 @@ class FlankerTest {
             each()
         }
     }
-}
 
+    @Test
+    fun `Flank · who gets which place does not depend on the order of the list`() {
+        fun goals(reversed: Boolean): Map<Long, Vec2?> {
+            val world = field().also { it.soldier.hand = Slot.KHUKRI; it.soldier.hp = 1e9 }
+            for (x in listOf(53.0, 56.0)) world.man(x, 28.0, FoeKind.DHAAVA).heading = PI
+            if (reversed) world.foes.reverse()
+            world.run(40)
+            return Pressure.of(world).flanks.mapValues { it.value.goal }
+        }
+        assertEquals(2, goals(false).size)
+        assertEquals(goals(false), goals(true))
+    }
+
+    @Test
+    fun `Flank · who takes over the line stops at once and fights from where he is`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        for ((x, y) in listOf(41.0 to 31.0, 58.0 to 31.0)) world.piece(CoverKind.ROCK, x, y, x + 2, y + 1)
+        val man = world.foes[0]
+        world.runUntil { Pressure.of(this).flanks[man.id]?.runs == true }
+        world.run(20)
+        val there = man.pos
+        // The cover he had before is behind him now.
+        fighterOf(world, man).spot = Spot(world.cover[0].id, Vec2(42.0, 30.0), Vec2(43.5, 30.0))
+        fighterOf(world, man).role = SquadRole.LINE
+        world.run(1)
+        assertEquals(there, man.pos, "He stops in this tick")
+        assertEquals(null, fighterOf(world, man).avoid)
+        assertEquals(null, fighterOf(world, man).spot)
+        var shots = 0
+        world.run(300) {
+            assertEquals(emptyMap(), Pressure.of(this).flanks, "Tick $tick")
+            shots += events.count { it is Event.Shot && it.who == man.id }
+        }
+        assertTrue(shots > 0, "He fights")
+        assertTrue(distance(there, man.pos) < 12, "He looks for cover near him, and is at ${man.pos}")
+
+        // His squad needs him on the flank again.
+        fighterOf(world, man).role = null
+        world.runUntil { Pressure.of(this).flanks[man.id]?.runs == true }
+    }
+
+    @Test
+    fun `Flank · a rifleman who takes over the flank runs round`() {
+        val world = hunt(Vec2(50.0, 25.0), kind = FoeKind.BANDOOKCHI)
+        world.run(120)
+        assertEquals(emptyMap(), Pressure.of(world).flanks)
+        fighterOf(world, world.foes[0]).role = SquadRole.FLANK
+        world.runUntil { isBeside(foes[0]) }
+    }
+}
