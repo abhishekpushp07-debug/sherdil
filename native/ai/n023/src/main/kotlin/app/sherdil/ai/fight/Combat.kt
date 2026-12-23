@@ -19,8 +19,11 @@ import app.sherdil.rules.Posture
 import app.sherdil.rules.Stance
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.bulletPath
 import app.sherdil.rules.distance
+import app.sherdil.rules.eyes
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hitChance
 import app.sherdil.rules.minus
@@ -340,9 +343,22 @@ private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
 /** Whether he looks at a place closely enough to fire at it. */
 private fun faces(foe: Foe, at: Vec2) = at == foe.pos || abs(turn(foe.heading, headingOf(at - foe.pos))) <= AIMED_ANGLE
 
-/** The common accuracy rule times his skill. Zero when he does not see a living man there. */
+/** The barrel of a standing man is lower than his eyes. */
+private const val MUZZLE_METRES = 1.4
+
+/**
+ * Whether a round from his barrel gets over what stands between them, so that nobody fires into the wall that he looks over.
+ * On a raised floor his barrel leans over the edge with him.
+ */
+internal fun muzzleIsFree(world: World, foe: Foe, weapon: Weapon): Boolean {
+    val soldier = world.soldier
+    if (foe.stance != Stance.STAND || foe.raised != 0.0 || soldier.raised != 0.0) return true
+    return !bulletPath(world, foe.pos, MUZZLE_METRES, soldier.pos, soldier.eyes, weapon.penetration).blocked
+}
+
+/** The common accuracy rule times his skill. Zero when he does not see a living man there or his barrel is blocked. */
 internal fun shotChance(world: World, foe: Foe, gun: Gun): Double {
-    if (!Senses.of(world)[foe].seesNow || world.soldier.hp <= 0.0) return 0.0
+    if (!Senses.of(world)[foe].seesNow || world.soldier.hp <= 0.0 || !muzzleIsFree(world, foe, gun.weapon)) return 0.0
     val chance = hitChance(world, foe, world.soldier, gun.weapon, gun.bloom) * tuned(foe.kind, world.options.difficulty).skill
     return if (chance > 0.0) chance.coerceIn(LEAST_CHANCE, MOST_CHANCE) * steadiness(world, foe) else 0.0
 }

@@ -18,6 +18,7 @@ import app.sherdil.actors.rig.slerp
 import app.sherdil.actors.rig.turnX
 import app.sherdil.actors.rig.turnY
 import app.sherdil.actors.rig.turnZ
+import app.sherdil.actors.rig.upperArm
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Weapon
 
@@ -38,9 +39,12 @@ private val Weapon.shouldered get() = carried && this != Weapon.PISTOL
 /** From the shoulder to the palm of an arm that is nearly straight, in metres. */
 internal const val ARM = 0.595
 
-/** This gun, moved straight toward his left shoulder until that arm reaches its place with [most] metres. */
-internal fun Frame.nearer(pose: Pose, support: Frame, most: Double): Frame {
-    val short = pose.frame(Bone.UPPER_ARM_L).at - this * support.at
+/** The right hand comes no farther from its shoulder than this. Low and across his body the wrist cannot bend enough for more. In metres. */
+private const val ACROSS = 0.505
+
+/** This gun, moved straight toward one shoulder until that arm reaches its [place] with [most] metres. */
+internal fun Frame.nearer(pose: Pose, place: Frame, most: Double, side: Side = Side.LEFT): Frame {
+    val short = pose.frame(upperArm(side)).at - this * place.at
     return Frame(at + short * (1 - most / short.length).coerceAtLeast(0.0), turn)
 }
 
@@ -126,7 +130,7 @@ internal class Carry(id: Long, seed: Long) {
         pose.clamp(Bone.NECK)
         if (now.alert > 0.0) {
             // He keeps his eyes on the place he knows of.
-            val away = slerp(Quat.IDENTITY, facing * pose.frame(Bone.HEAD).turn.inverse(), now.alert)
+            val away = slerp(Quat.IDENTITY, now.look * pose.frame(Bone.HEAD).turn.inverse(), now.alert)
             pose.turnHead(away)
         }
         val pistol = weapon == Weapon.PISTOL
@@ -137,7 +141,7 @@ internal class Carry(id: Long, seed: Long) {
         val sockets = SOCKETS.getValue(weapon)
         val support = sockets.support!!
         // A long gun comes so near that his left arm stays a little bent.
-        var gun = Frame(at, turn).nearer(pose, support, ARM)
+        var gun = Frame(at, turn).nearer(pose, support, ARM).nearer(pose, sockets.grip, ACROSS, Side.RIGHT)
         if (held != null) {
             // A round from ahead takes his cheek off the stock.
             for (bone in TRUNK) pose[bone] = slerp(pose[bone], held.pose[bone], if (bone == Bone.NECK || bone == Bone.HEAD) lead * (1 - now.off) else lead)
@@ -181,7 +185,7 @@ internal class Carry(id: Long, seed: Long) {
 }
 
 /** What changes from moment to moment. [up] brings the gun from 0 to 1, and [lead] his trunk, head and elbow a little sooner, so that a warning shows at once. */
-internal class Carrying(val up: Double, val lead: Double, val breath: Double, val alert: Double, val dip: Double, val twist: Double, val free: Double, val off: Double, val tuck: Double)
+internal class Carrying(val look: Quat, val up: Double, val lead: Double, val breath: Double, val alert: Double, val dip: Double, val twist: Double, val free: Double, val off: Double, val tuck: Double)
 
 /** Turns the shoulders about his own spine, over still hips, by so many degrees to his left, and gives the motion that whatever goes with his chest makes. */
 internal fun Pose.twist(degrees: Double): Frame {

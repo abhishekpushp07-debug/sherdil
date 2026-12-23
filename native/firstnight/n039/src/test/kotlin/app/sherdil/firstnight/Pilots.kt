@@ -13,7 +13,6 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.contains
 import app.sherdil.rules.coverInReach
-import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
 import app.sherdil.rules.gap
 import app.sherdil.rules.hostile
@@ -93,25 +92,18 @@ class Player(private val attempt: Attempt) {
     }
 
     /**
-     * The corners on the way there. The path finder does not know the stair yet, so he goes round its corners himself.
-     * When something shuts the way, it is the armoury door, and he opens it by walking into it.
+     * The corners on the way there. On the stair and its landing he walks straight, because the path finder knows only the
+     * ground. When something shuts the way, it is the armoury door, and he opens it by walking into it.
      */
     fun way(to: Vec2): List<Vec2> {
-        if (findPath(grid, at, to) == null) return findPath(grid, at, DOORSTEP)?.points.orEmpty().drop(1) + INSIDE + to
-        fun path(places: List<Vec2>) = places.zipWithNext { from, next -> findPath(grid, from, next)?.points.orEmpty().drop(1) + next }.flatten()
-        fun legs(way: List<Vec2>) = (listOf(at) + way).zipWithNext()
-        fun free(way: List<Vec2>) = legs(way).none { (from, next) -> crossing(from, next, MASONRY) != null }
-        val straight = path(listOf(at, to))
-        if (at in MASONRY || to in MASONRY || free(straight)) return straight
-        return listOf(listOf(SOUTH_EAST), listOf(NORTH_EAST), listOf(SOUTH_EAST, NORTH_EAST), listOf(NORTH_EAST, SOUTH_EAST))
-            .map { path(listOf(at) + it + to) }.filter(::free).minByOrNull { way -> legs(way).sumOf { (from, next) -> distance(from, next) } } ?: straight
+        if (at in MASONRY || to in MASONRY) return listOf(to)
+        findPath(grid, at, to)?.let { return it.points.drop(1) + to }
+        return findPath(grid, at, DOORSTEP)?.points.orEmpty().drop(1) + INSIDE + to
     }
 }
 
-/** The stair with its landing and half a man around it, and the places from which he walks past its two free corners. */
+/** The stair with its landing, and half a man around it. */
 private val MASONRY = Shape.Box(86.7, 92.0, 1.94, 7.0)
-private val NORTH_EAST = Vec2(89.0, 91.6)
-private val SOUTH_EAST = Vec2(89.0, 99.4)
 
 private fun Shape.nearestTo(at: Vec2) = when (this) {
     is Shape.Box -> Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h))
@@ -414,7 +406,8 @@ private val SIDES = with(HUT) { listOf(Vec2(x + w + 1.5, y + h / 2), Vec2(x + w 
 /**
  * Someone on the first night. He knows only the text, the marker, the bars and what he sees. He looks at them after every tick of his.
  * A hit makes him take the nearest cover he can see, after the time he needs to react.
- * He goes to the trench when the screen sends him there. The two of them differ in what they do when the text changes again.
+ * He goes to the trench when the screen sends him there. The text keeps him there, and only the falling bar of the
+ * hut calls him away. The two of them differ in where they look then.
  */
 class Beginner(private val me: Player) {
     private var health = me.health
@@ -485,7 +478,7 @@ class Beginner(private val me: Player) {
     }
 
     /** Defends the place he was sent to, or else the nearest of these, and goes on to the next one when the hut suffers and he sees nobody. */
-    suspend fun SequenceScope<Input>.play(places: List<Vec2>, staysInTrench: Boolean) {
+    suspend fun SequenceScope<Input>.play(places: List<Vec2>) {
         reach(checkNotNull(me.screen.target)) { me.screen.step !is Step.Reach }
         // The text names a jacket, bandages, rounds and two claymores, and all of them lie here.
         for ((id, at) in listOf(thing(301), thing(306), thing(303), thing(304))) take(id, at)
@@ -498,7 +491,7 @@ class Beginner(private val me: Player) {
         val nearest = places.indices.minBy { distance(places[it], me.at) }
         val sent = me.screen.target.takeIf { me.screen.word == Word.TRENCH }
         sent?.let { reach(it) }
-        val posts = (listOfNotNull(sent.takeIf { staysInTrench }) + places.drop(nearest) + places.take(nearest)).map(me::near)
+        val posts = (listOfNotNull(sent) + places.drop(nearest) + places.take(nearest)).map(me::near)
         cover = null
         var post = 0
         var hut = 100.0
@@ -524,8 +517,8 @@ class Beginner(private val me: Player) {
     }
 }
 
-/** He stays in the trench, and goes back to the two marks when it does not do. */
-val beginnerByTheMarks: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.at }, staysInTrench = true) } }
+/** When the hut suffers he goes back to the two marks. */
+val beginnerByTheMarks: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.at }) } }
 
-/** The text says to hold the hut again, so he leaves the trench at once and stands beside the hut. */
-val beginnerByTheHut: Plan = { me -> with(Beginner(me)) { play(SIDES, staysInTrench = false) } }
+/** When the hut suffers he goes to stand beside it. */
+val beginnerByTheHut: Plan = { me -> with(Beginner(me)) { play(SIDES) } }

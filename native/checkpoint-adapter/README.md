@@ -28,16 +28,18 @@ game around it, so these rules are the host's.
 - A phone backup must hold both profile files or neither of them. One old file beside a new one looks like a save that
   stopped half way, and that pays again. Payments that you store
   somewhere else belong in the same backup.
-- For a practice night call neither `begin` nor `win`. Only a won real night changes the izzat, the rewards and the best wins. The store
-  cannot tell the two apart, and `win` keeps a best win even for an attempt that never began.
+- For a practice night call neither `ProfileStore.begin` nor `win`. Only a won real night changes the izzat, the rewards and
+  the best wins. The store cannot tell the two apart, and `win` keeps a best win even for an attempt that never began.
 - Every start of a mission is an attempt of its own, because the profile keeps which attempts are won.
 - After a won night make this one call: `win(attempt, scenario, best) { izzat -> ... }`. One write keeps the reward for completing the
   mission, its izzat, the better win, and that this attempt is over. Only the first won night of a mission is paid and changes the izzat.
-  The store decides that, so do not ask the profile yourself. `Won.counted` says whether this night is the one, also when you ask again
-  or after a new start. Lost nights and nights that he leaves need no call.
+  The store decides that, so do not ask the profile yourself. `Won.counted` says whether this night is the one, and `Won.later`
+  whether another night was. When both are false, the profile was lost and does not know this night. The answers stay the same when you
+  ask again or after a new start. Lost nights and nights that he leaves need no call.
 - Call it when the result screen appears, and not on the tick in which he wins. It also marks the night as over. A game that is closed
   during the ending then still offers the night from its last checkpoint, and he sees the ending after all.
 - If `win` throws, call it again until it answers. If he leaves before that, the night is still on offer, so he can win it again.
+  On Sherdil there is no save, so there that night is lost.
 - Use `claim` only for a result that he gets while the mission goes on. Do not call `win` after a death or when he leaves, because
   the same attempt goes on from its checkpoint.
 
@@ -45,12 +47,12 @@ game around it, so these rules are the host's.
 
 - Every new attempt gets a random 64-bit number. Never count on from the profile, because the profile can be lost and would
   then give an old number again.
-- Call `begin(attempt)` once, before the first tick. If it throws, try again before the run starts. Without it the attempt
+- Call `ProfileStore.begin(attempt)` once, before the first tick. If it throws, try again before the run starts. Without it the attempt
   is never paid.
-- When `begin` keeps failing, do not stop him from playing. Tell him that this night cannot be saved, and give no capture of it to the
-  worker. Never call `begin` for it once a tick was played: nobody can tell then what it was paid.
-- Do not call `begin` when a run is resumed. After a lost profile that would pay its results again. Call `resume(attempt)`, which makes
-  that run the one that began last. If it throws, let him go on. He is then only asked once more the next time.
+- When `ProfileStore.begin` keeps failing, do not stop him from playing. Show `NIGHT_NOT_SAVED`, and give no capture of it to the
+  worker. Never call `ProfileStore.begin` for it once a tick was played: nobody can tell then what it was paid.
+- Do not call `ProfileStore.begin` when a run is resumed. After a lost profile that would pay its results again. Call
+  `resume(attempt)`, which makes that run the one that began last. If it throws, let him go on. He is then only asked once more the next time.
 
 ## Saving and going on
 
@@ -74,7 +76,9 @@ game around it, so these rules are the host's.
   Where he goes on is for the mission to decide, with `Attempt.retry()`. Only without a copy in memory does the night begin again,
   and never from the save on the disk, which may be of another run.
 - A retry turns the tick back, so it begins a new run log: `goOn(records.write(capture), world)` with the capture and the world he goes
-  on from, then `forgetFingers` of the recorder. When the mission begins again, call `begin`.
+  on from, then `forgetFingers` of the recorder.
+- A mission that begins again after a loss without a checkpoint is a new attempt: a new number, `ProfileStore.begin`, a new
+  `StepSaves` and `RunLogs.begin`.
   What he did after the last save is still lost when the game ends before he tries again.
 - While a run is logged, call the `forgetFingers` of its `Recorder` and never the world's, or the log plays differently.
   A log whose input changes at every tick reaches the 4 MB of `Records.MAX_BYTES` after 75,000 to 107,000 ticks. So begin a new log
@@ -122,7 +126,9 @@ game around it, so these rules are the host's.
   save from before is still whole. The reason beside the notice is for developers and is never shown.
 - When the game starts, ask `ProfileStore.notice()` before anything is written, and show what it answers. A newer game's profile is
   kept aside by the first write.
-- When `ProfileStore.open()` throws, nothing was being saved. Try again and show `COULD_NOT_READ`. When it lasts, or when `begin` keeps
+- When a call of `ProfileStore` throws, show the notice that `noticeOf(problem)` answers. It knows by itself whether a file did not
+  answer or saving failed.
+- When `ProfileStore.open()` throws, try again first. When it lasts, or when `ProfileStore.begin` keeps
   failing although there is room, ask him whether to go on without the file that does not answer, and only then call
-  `ProfileStore.clearTheWay()`. When both files are silent he loses his rewards and settings, so say that. When another call throws, show
-  `noticeOf(problem)` as for a failed save.
+  `ProfileStore.clearTheWay()`. While `open()` throws, that loses his rewards and settings, so say it. When `open()` answers, it loses
+  nothing.

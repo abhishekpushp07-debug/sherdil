@@ -82,6 +82,14 @@ class ResultTest {
     }
 
     @Test
+    fun `Result · a lost night is graded too, and its deeds cost nothing`() {
+        tick { it.events += Harmed(50) }
+        lose()
+        assertEquals(Grade.A, attempt.result()?.grade)
+        assertEquals(emptyList(), attempt.deeds)
+    }
+
+    @Test
     fun `Result · a tied man is remembered after a retry, and only a won night is paid`() {
         tick { it.events += Tied(50) }
         lose()
