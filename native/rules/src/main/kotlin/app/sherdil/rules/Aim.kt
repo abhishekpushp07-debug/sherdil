@@ -50,9 +50,9 @@ fun targetFactor(world: World, shooter: Body, target: Body) = targetFactor(world
 
 /** Without a number for peeking, a man who peeks counts for whatever else he does. */
 private fun targetFactor(world: World, shooter: Body, target: Body, peeking: Double?): Double {
-    if (!lineOfSight(world, shooter.pos, shooter.eyes, target.pos, target.eyes)) return 0.0
+    if (!lineOfSight(world, shooter, target)) return 0.0
     // Whatever hides the shooter from his target also stops his own shot. On a slope that can happen to a standing man too.
-    if (!lineOfSight(world, target.pos, target.eyes, shooter.pos, shooter.eyes)) return 0.0
+    if (!lineOfSight(world, target, shooter)) return 0.0
     if (shooter is Soldier && shelterFactor(world, shooter, target.pos) == 0.0) return 0.0
     if (target is Soldier) {
         if (target.action is Action.Roll) return 1 - Player.ROLL_DODGE
@@ -92,7 +92,7 @@ private fun chance(
     world: World, shooter: Body, target: Body, weapon: Weapon, bloom: Double, gait: Gait, peeking: Double?,
 ): Double {
     if (shooter is Soldier && !shooter.actionAllowsAim) return 0.0
-    val high = heightFactor(world, shooter.pos, target.pos)
+    val high = heightFactor(world, shooter, target)
     val steady = reach(shooter, target, weapon, gait, high)
     if (steady <= 0.0) return 0.0
     val seen = targetFactor(world, shooter, target, peeking)
@@ -130,7 +130,7 @@ fun bestTarget(world: World): Long? {
         val band = floor(metres / BAND)
         // Sight costs far more than the rest, so he looks only at a man who would come first or level.
         val order = if (best == null) 1 else urgency(foe, band, best, bestBand, soldier.aim.target)
-        if (order < 0 || reach(soldier, foe, gun.weapon, soldier.gait, heightFactor(world, soldier.pos, foe.pos)) <= 0.0) continue
+        if (order < 0 || reach(soldier, foe, gun.weapon, soldier.gait, heightFactor(world, soldier, foe)) <= 0.0) continue
         val open = targetFactor(world, soldier, foe)
         if (open <= 0.0) continue
         if (order == 0 && best != null && (open < bestOpen || open == bestOpen && foe.id > best.id)) continue
