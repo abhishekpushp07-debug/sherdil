@@ -4,14 +4,24 @@ import app.sherdil.ai.minds.Walk
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.DT
+import app.sherdil.rules.Deck
+import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
+import app.sherdil.rules.Player
 import app.sherdil.rules.Rng
+import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stage
 import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Up
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
@@ -205,5 +215,28 @@ class WalkTest {
         }
         assertTrue(distance(foe.pos, spot) < 0.002)
         assertTrue(deepest > 13, "He went no further than $deepest")
+    }
+
+    @Test
+    fun `Combat · on a stair he walks to his cover, out of it and back`() {
+        // The whole map is one very flat stair, so everything he does in a fight he does on it.
+        val stair = Deck.Stair(Shape.Box(0.0, 0.0, 60.0, 60.0), Up.NORTH, foot = 0.0, head = 0.1, treads = 17)
+        val start = Vec2(33.0, 34.0)
+        val foe = Foe(100, FoeKind.BANDOOKCHI, start, FoeKind.BANDOOKCHI.hp, Routine.Stand).also { it.raised = stair.height(start) }
+        val soldier = Soldier(0, Vec2(30.0, 12.0), 1e6).also { it.raised = stair.height(it.pos) }
+        val wall = Cover(1, CoverKind.STONE_WALL_HIGH, Shape.Box(29.0, 30.0, 2.0, 0.6), 1e6)
+        val world = World(seed = 6, Size(60.0, 60.0), soldier, nextId = 200, foes = listOf(foe), cover = listOf(wall), decks = listOf(stair))
+        var walked = 0.0
+        var shots = 0
+        repeat(1200) {
+            val from = foe.pos
+            Rules.BASE.withFighting().step(world, Input(holdFire = true))
+            val metres = distance(from, foe.pos)
+            assertTrue(metres <= Player.WALK * DT + 1e-9, "He covers $metres m in tick $it")
+            assertEquals(stair.height(foe.pos), foe.raised)
+            walked += metres
+            shots += world.events.count { event -> event is Event.Shot }
+        }
+        assertTrue(walked > 6.0 && shots > 3, "He walked $walked m and fired $shots times")
     }
 }
