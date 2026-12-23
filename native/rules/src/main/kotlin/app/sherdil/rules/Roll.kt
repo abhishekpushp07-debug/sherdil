@@ -68,5 +68,7 @@ internal fun advanceRoll(world: World) {
     else {
         soldier.action = Action.Recover(RECOVER_TICKS)
         if (action.then != soldier.stance) soldier.change = StanceChange(action.then, CROUCH_TICKS)
+        // He rolled there to hide, so nobody has to press anything.
+        duckBehind(world, waits = true)
     }
 }

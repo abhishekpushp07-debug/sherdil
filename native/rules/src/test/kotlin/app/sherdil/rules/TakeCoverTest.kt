@@ -47,6 +47,7 @@ class TakeCoverTest {
         val changed = listOf(
             shelter, shelter.copy(cover = 2), shelter.copy(heading = 1.0), shelter.copy(guard = Guard.PEEKING), shelter.copy(ticks = 1),
             shelter.copy(mark = 9), shelter.copy(before = Stance.CROUCH), shelter.copy(side = 1), shelter.copy(lean = Vec2(0.1, 0.0)),
+            shelter.copy(waits = true),
         )
         val fields = Shelter::class.java.declaredFields.count { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
         assertEquals(1 + fields, changed.size, "A new field needs an example here")

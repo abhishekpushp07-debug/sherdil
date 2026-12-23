@@ -104,7 +104,7 @@ class RollTest {
 
     @Test
     fun `Roll · no fire or reload while rolling`() {
-        val roll = Input(roll = true, reload = true)
+        val roll = Input(my = 1.0, roll = true, reload = true)
         fun armed(weapon: Weapon, rounds: Int) =
             world(CoverKind.SANDBAG_WALL to Shape.Box(28.0, 29.0, 4.0, 0.4), foe = Vec2(30.0, 10.0)).also {
                 it.soldier[Slot.LONG0] = it.newGun(weapon, rounds)
@@ -140,6 +140,36 @@ class RollTest {
         tired.soldier.stamina = 10.0
         assertEquals(listOf<Event>(Event.Tired), tired.play(Input(roll = true, aad = true)).events)
         assertTrue(tired.soldier.action is Action.Reload && tired.soldier.guard == Guard.DUCKED, "Too tired to roll, he loses nothing")
+    }
+
+    @Test
+    fun `Roll · ending at cover ducks`() {
+        val roll = Input(mx = 1.0, roll = true, holdFire = true)
+        val rest = Input(holdFire = true)
+        fun rolled(gap: Double, press: Input = roll) = world(CoverKind.CRATE to Shape.Box(33.5 + gap, 29.5, 1.0, 1.0)).play(press, ticks = 14)
+            .also { assertEquals(Guard.OPEN, it.soldier.guard) }.play(press)
+
+        val world = rolled(0.5)
+        assertEquals(Guard.DUCKED to 1L, world.soldier.guard to world.soldier.shelter?.cover)
+        assertEquals(1, world.events.count { it == Event.Ducked })
+        assertTrue(world.soldier.action is Action.Recover)
+        val seen = (1..60).flatMap { world.play(rest).events.toList() }
+        assertEquals(emptyList(), seen, "He never touched the button, so letting go of it does not raise him")
+        assertEquals(Guard.DUCKED to PI / 2, world.soldier.guard to world.soldier.heading)
+
+        val pressed = world.copy().play(rest.copy(aad = true)).play(rest, ticks = 5)
+        assertEquals(Guard.DUCKED, pressed.soldier.guard)
+        assertEquals(Guard.PEEKING, pressed.play(rest).soldier.guard)
+        val held = rolled(0.5, roll.copy(aad = true)).play(rest.copy(aad = true), ticks = 9).play(rest, ticks = 6)
+        assertEquals(Guard.PEEKING, held.soldier.guard, "Held through the roll, the button works as always")
+
+        world.play(rest.copy(my = 0.5), ticks = 5)
+        assertEquals(Guard.DUCKED, world.soldier.guard, "He creeps along it")
+        while (world.soldier.guard != Guard.OPEN) world.play(rest.copy(mx = -0.5)).also { assertTrue(it.soldier.pos.x > 32.0) }
+        assertEquals(Stance.STAND, world.play(rest, ticks = 20).soldier.stance)
+
+        assertEquals(Guard.DUCKED, rolled(0.8).soldier.guard)
+        assertEquals(Guard.OPEN, rolled(0.81).soldier.guard, "Out of reach")
     }
 
     private fun clear(world: World) = world.cover.all { piece -> (0 until 64).all { world.soldier.pos + forward(it * PI / 32) * 0.349 !in piece.shape } }
@@ -209,7 +239,7 @@ class RollTest {
 
     @Test
     fun `Roll · he gets up as he stood before`() {
-        fun after(world: World) = world.play(Input(roll = true)).play(Input(), ticks = 40).soldier.stance
+        fun after(world: World) = world.play(Input(my = 1.0, roll = true)).play(Input(), ticks = 40).soldier.stance
         for ((stance, then) in listOf(Stance.STAND to Stance.STAND, Stance.CROUCH to Stance.CROUCH, Stance.PRONE to Stance.STAND)) {
             assertEquals(then, after(world().also { it.soldier.stance = stance }), "$stance")
             assertEquals(then, after(world().play(Input(stance = stance), ticks = 2)), "On his way to $stance")
