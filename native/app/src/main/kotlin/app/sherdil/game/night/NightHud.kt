@@ -54,6 +54,8 @@ internal class NightHud(
     private val dark = 0xff101d23.toInt()
     private val panel = 0xc9142228.toInt()
     private val rim = 0x7dd6e7dd
+    // Opaque text keeps 6.35:1 contrast even with white snow behind the panel.
+    private val ammoDetail = 0xffd6e7dd.toInt()
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
@@ -436,7 +438,7 @@ internal class NightHud(
             })
             val type = "${supply.calibre}   ${supply.kind}"
             lettering.textSize = 18f
-            label(type, cx, fire.top + 72f, (18f * 138f / lettering.measureText(type)).coerceAtMost(18f), rim)
+            label(type, cx, fire.top + 72f, (18f * 138f / lettering.measureText(type)).coerceAtMost(18f), ammoDetail)
         }
         drawLine(fire.right - 103f, fire.top + 14f, fire.right - 103f, fire.bottom - 14f, ink(rim, 1.5f))
         val enabled = session.autoFire
