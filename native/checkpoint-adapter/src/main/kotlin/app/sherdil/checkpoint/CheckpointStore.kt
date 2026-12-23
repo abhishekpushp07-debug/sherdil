@@ -2,6 +2,7 @@ package app.sherdil.checkpoint
 
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.World
+import app.sherdil.save.Best
 import app.sherdil.save.Capture
 import app.sherdil.save.Claim
 import app.sherdil.save.Header
@@ -233,9 +234,9 @@ class ProfileStore(private val files: Files) {
         return if (found.all { it == null }) problem?.let { throw it } ?: Profile() else together(found)
     }
 
-    /** Saves the player's preferences. The functions below keep the rest. Answers with the results to pay now. */
+    /** Saves only the player's choices, the language and the chosen level. The functions below keep the rest. Answers with the results to pay now. */
     @Synchronized
-    fun save(profile: Profile): Set<Claim> = update { it.copy(language = profile.language) }
+    fun save(profile: Profile): Set<Claim> = update { it.copy(language = profile.language, levels = it.levels.copy(chosen = profile.levels.chosen)) }
 
     /** Call it once, before the first tick of a new attempt, and never on a resume. Answers with the results to pay now. */
     @Synchronized
@@ -252,6 +253,10 @@ class ProfileStore(private val files: Files) {
         if (NAMES.any { read(it) == null }) update { it }
         return update { if (claim.attempt in it.attempts) it.copy(claimed = it.claimed + claim) else it }
     }
+
+    /** Keeps this win if it is better than the best one so far. The same win twice changes nothing. Answers with the results to pay now. */
+    @Synchronized
+    fun recordWin(scenario: String, win: Best): Set<Claim> = update { it.copy(levels = it.levels.record(scenario, win)) }
 
     /**
      * Counts a completed mission once for each attempt. change turns the izzat from before into the new one and is not called
@@ -284,7 +289,11 @@ class ProfileStore(private val files: Files) {
 
     /** The first file is written first, so it is the newer one whenever they differ. */
     private fun together(found: List<Profile?>): Profile = found.filterNotNull().let { sound ->
-        (sound.firstOrNull() ?: Profile()).copy(claimed = sound.flatMapTo(LinkedHashSet()) { it.claimed }, attempts = sound.flatMapTo(LinkedHashSet()) { it.attempts })
+        val newest = sound.firstOrNull() ?: Profile()
+        newest.copy(
+            claimed = sound.flatMapTo(LinkedHashSet()) { it.claimed }, attempts = sound.flatMapTo(LinkedHashSet()) { it.attempts },
+            levels = sound.flatMap { it.levels.best.entries }.fold(newest.levels) { levels, (scenario, win) -> levels.record(scenario, win) },
+        )
     }
 
     /** A profile that this game cannot read is kept aside, because a newer game may still want it. */
