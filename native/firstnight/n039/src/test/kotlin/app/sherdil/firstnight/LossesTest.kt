@@ -138,4 +138,17 @@ class LossesTest {
         play(1)
         assertNull(world.lossReport(0.0))
     }
+
+    @Test
+    fun `Loss · a guard who burns the hut on the real map leaves a record`() {
+        val night = Attempt(chowki7(), Rules.BASE, seed = 7)
+        night.world.soldier.pos = Vec2(20.0, 20.0)
+        with(Night.of(night.world)) {
+            arrived = 0
+            pressure = 0
+        }
+        night.world.foes[0].pos = Vec2(84.0, 91.0)
+        repeat(ticks(30)) { night.step(quiet) }
+        assertEquals(Word.HUT_BURNT, night.world.lossReport(0.0)?.word)
+    }
 }

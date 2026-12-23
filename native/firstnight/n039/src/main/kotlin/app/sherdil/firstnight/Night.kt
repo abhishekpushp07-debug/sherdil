@@ -177,15 +177,17 @@ class Night(val mission: Mission) : Part {
     }
 }
 
-/**
- * The mission is judged last, when the health of the soldier and of everyone else is final for the tick. Then the cause
- * of a loss is written down. The name of the hut is for the loss screen, in the language of the player.
- */
-fun Rules.withMission(hut: String = Word.HUT.hinglish): Rules = with(Stage.MOVE, ::keepToFloor)
+/** The mission is judged last, when the health of the soldier and of everyone else is final for the tick. */
+fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor)
     .with(Stage.SENSES, ::lookByFlare)
     .with(Stage.DAMAGE, ::fireDevices)
     .with(Stage.END, ::playMission)
-    .withLossRecord { world -> with(Night.of(world)) { Post(mark.fire, hut, hutHealth, HUT_HEALTH.toDouble()) } }
+
+/** The rules of a whole night. The cause of a loss is written down after everything that can end the run. */
+internal fun Rules.withNight(hut: String = Word.HUT.hinglish) = withMission().withLossRecord { hutAsPost(it, hut) }
+
+/** The name is for the loss screen, in the language of the player. The signal fire stands on the hut and gives it its id. */
+private fun hutAsPost(world: World, name: String) = with(Night.of(world)) { Post(mark.fire, name, hutHealth, HUT_HEALTH.toDouble()) }
 
 private fun playMission(world: World) {
     val night = Night.of(world)

@@ -12,7 +12,7 @@ class Attempt(
     mission: Mission, rules: Rules, seed: Long, options: Options = Options(), hut: String = Word.HUT.hinglish,
     val slot: SaveSlot = SaveSlot.CAMPAIGN,
 ) {
-    private val rules = rules.withMission(hut)
+    private val rules = rules.withNight(hut)
     var world = mission.start(seed, options)
         private set
 

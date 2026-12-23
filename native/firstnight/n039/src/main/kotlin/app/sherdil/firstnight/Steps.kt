@@ -165,7 +165,7 @@ data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Lon
     fun replay(log: InputLog, rules: Rules): World {
         require(log.scenario == scenario.id) { "This log is for ${log.scenario}, not ${scenario.id}" }
         val world = start(log.seed, log.options)
-        val night = rules.withMission()
+        val night = rules.withNight()
         val pilot = script(*log.entries.toTypedArray())
         while (world.tick < log.end && world.status == Status.PLAYING) night.step(world, pilot(world))
         return world
