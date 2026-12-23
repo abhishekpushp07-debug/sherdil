@@ -248,6 +248,12 @@ class ReplayTest {
             val problem = assertFailsWith<IllegalArgumentException>(change) { saved.play(other, rules) }
             assertTrue("another start" in problem.message.orEmpty(), "$change: ${problem.message}")
         }
+
+        // A mission prepares its world itself, and gets the same refusals.
+        assertEquals(log.play(range, rules).fingerprint(), saved.play(range.world(seed = 7), rules).fingerprint())
+        for (wrong in listOf(range.world(seed = 8), range.world(seed = 7, Options(Difficulty.SHERDIL)), range.world(seed = 7).also { rules.step(it, Input()) }, range.world(seed = 7).also { it.soldier.hp = 50.0 })) {
+            assertFailsWith<IllegalArgumentException> { saved.play(wrong, rules) }
+        }
     }
 
     @Test
