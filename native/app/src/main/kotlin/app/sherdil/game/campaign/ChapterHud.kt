@@ -21,12 +21,16 @@ internal class ChapterLayout(val width: Float, val height: Float) {
     val actionX = width - 43f * unit
     val lowX = width - 109f * unit
     val buttonsY = height - 48f * unit
+    val escortX = lowX
+    val escortY = height - 111f * unit
 
     fun stick(x: Float, y: Float) = hypot(x - stickX, y - stickY) <= 46f * unit
     fun action(x: Float, y: Float) = hypot(x - actionX, y - buttonsY) <= 31f * unit
     fun low(x: Float, y: Float) = hypot(x - lowX, y - buttonsY) <= 29f * unit
-    fun ground(x: Float, y: Float) = x in 0f..width && y in 109f * unit..height &&
-        !stick(x, y) && !action(x, y) && !low(x, y)
+    fun escort(x: Float, y: Float) = hypot(x - escortX, y - escortY) <= 27f * unit
+    fun ground(x: Float, y: Float, escortAvailable: Boolean = false) =
+        x in 0f..width && y in 109f * unit..height && !stick(x, y) && !action(x, y) && !low(x, y) &&
+            !(escortAvailable && escort(x, y))
 }
 
 internal data class ChapterTap(val x: Float, val y: Float)
@@ -43,6 +47,8 @@ internal class ChapterControls(var layout: ChapterLayout) {
     private var stickId: Int? = null
     private var actionId: Int? = null
     private var lowId: Int? = null
+    private var escortId: Int? = null
+    private var escortAllowed = false
     private var aimId: Int? = null
     private var aimStart: ChapterTap? = null
     private var aimDragged = false
@@ -57,6 +63,7 @@ internal class ChapterControls(var layout: ChapterLayout) {
         private set
     val acting get() = actionId != null || queuedAction
     val low get() = lowId != null
+    val escortHeld get() = escortId != null
 
     fun down(id: Int, x: Float, y: Float, hasAction: Boolean) {
         when {
@@ -73,7 +80,8 @@ internal class ChapterControls(var layout: ChapterLayout) {
                 stickId = id
                 move(id, x, y)
             }
-            layout.ground(x, y) -> if (aimAllowed && aimId == null) {
+            escortAllowed && layout.escort(x, y) -> if (escortId == null) escortId = id
+            layout.ground(x, y, escortAllowed) -> if (aimAllowed && aimId == null) {
                 aimId = id
                 aimStart = ChapterTap(x, y)
                 aimDragged = false
@@ -108,11 +116,12 @@ internal class ChapterControls(var layout: ChapterLayout) {
             }
             actionId -> actionId = null
             lowId -> lowId = null
+            escortId -> escortId = null
             aimId -> {
                 move(id, x, y)
                 aimId = null
                 aimStart = null
-                if (!aimDragged && layout.ground(x, y)) return ChapterTap(x, y)
+                if (!aimDragged && layout.ground(x, y, escortAllowed)) return ChapterTap(x, y)
             }
         }
         return null
@@ -127,6 +136,11 @@ internal class ChapterControls(var layout: ChapterLayout) {
         if (!allowed) clearAim()
     }
 
+    fun allowEscort(enabled: Boolean) {
+        escortAllowed = enabled
+        if (!enabled) escortId = null
+    }
+
     private fun clearAim() {
         aimId = null
         aimStart = null
@@ -136,7 +150,7 @@ internal class ChapterControls(var layout: ChapterLayout) {
 
     fun input(): Orders {
         val mark = aimMark
-        val sample = Orders(east, north, acting, low || queuedLow, mark?.east, mark?.north)
+        val sample = Orders(east, north, acting, low || queuedLow, mark?.east, mark?.north, escort = escortHeld)
         queuedAction = false
         queuedLow = false
         return sample
@@ -146,6 +160,7 @@ internal class ChapterControls(var layout: ChapterLayout) {
         stickId = null
         actionId = null
         lowId = null
+        escortId = null
         clearAim()
         queuedAction = false
         queuedLow = false
@@ -192,13 +207,18 @@ internal class ChapterHud(
         cancelTouch()
     }
 
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (!hasWindowFocus) cancelTouch()
+    }
+
     fun cancelTouch() {
         controls.cancel()
         invalidate()
     }
 
     fun input(): Orders {
-        controls.allowAim(run.chapter.acceptsGroundAim())
+        updateAvailability()
         if (run.chapter.result == Result.LIVE) return controls.input()
         controls.cancel()
         return Orders()
@@ -206,7 +226,7 @@ internal class ChapterHud(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (run.chapter.result != Result.LIVE) return false
-        controls.allowAim(run.chapter.acceptsGroundAim())
+        updateAvailability()
         val index = event.actionIndex
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> controls.down(
@@ -238,7 +258,7 @@ internal class ChapterHud(
         super.onDraw(canvas)
         val chapter = run.chapter
         if (chapter.result != Result.LIVE) return
-        controls.allowAim(chapter.acceptsGroundAim())
+        updateAvailability()
         chapter.scene { kind, x, y, scale -> marker(canvas, kind, x, y, scale) }
         goal(canvas, chapter)
         controls.aimMark?.let { aimMarker(canvas, it) }
@@ -246,11 +266,16 @@ internal class ChapterHud(
         thumbs(canvas, chapter.action)
     }
 
+    private fun updateAvailability() {
+        controls.allowAim(run.chapter.acceptsGroundAim())
+        controls.allowEscort(run.chapter.result == Result.LIVE && run.canCheckEscort)
+    }
+
     private fun aimMarker(canvas: Canvas, aim: GroundAim) {
         val lens = run.lens
         val x = lens.screenX(aim.east, aim.north)
         val y = lens.screenY(aim.north)
-        if (!lens.visible(aim.north) || !layout.ground(x, y)) return
+        if (!lens.visible(aim.north) || !layout.ground(x, y, run.canCheckEscort)) return
         val u = unit
         circle(canvas, x, y, 6f * u, PANEL, stroke = 3f * u)
         circle(canvas, x, y, 6f * u, GOLD, stroke = 1.3f * u)
@@ -311,12 +336,18 @@ internal class ChapterHud(
             cy - controls.north.toFloat() * 21f * u, 13f * u, PALE)
         button(canvas, layout.lowX, layout.buttonsY, 24f, "Low", controls.low)
         if (action.isNotEmpty()) button(canvas, layout.actionX, layout.buttonsY, 27f, action, controls.acting)
+        if (run.canCheckEscort) {
+            val label = if (run.chapter is Rasad) "Convoy" else "Group"
+            button(canvas, layout.escortX, layout.escortY, 24f, label, controls.escortHeld, hint = "Hold")
+        }
     }
 
-    private fun button(canvas: Canvas, x: Float, y: Float, size: Float, label: String, pressed: Boolean) {
+    private fun button(canvas: Canvas, x: Float, y: Float, size: Float, label: String, pressed: Boolean,
+                       hint: String? = null) {
         circle(canvas, x, y, size * unit, if (pressed) ACTIVE else PANEL)
         circle(canvas, x, y, size * unit, if (pressed) GOLD else EDGE, stroke = unit)
-        text(canvas, label, x, y + 4f * unit, 12f, CREAM, Paint.Align.CENTER)
+        text(canvas, label, x, y + (if (hint == null) 4f else -1f) * unit, 12f, CREAM, Paint.Align.CENTER)
+        if (hint != null) text(canvas, hint, x, y + 11f * unit, 9f, MUTED, Paint.Align.CENTER)
     }
 
     private fun goal(canvas: Canvas, chapter: Chapter) {
@@ -325,8 +356,10 @@ internal class ChapterHud(
         val x = lens.screenX(chapter.goalX, chapter.goalY)
         val y = lens.screenY(chapter.goalY)
         val distance = hypot(chapter.goalX - chapter.x, chapter.goalY - chapter.y).roundToInt()
-        val onScreen = lens.visible(chapter.goalY) && x in 18f * u..layout.width - 18f * u &&
-            y in 122f * u..layout.height - 20f * u && layout.ground(x, y)
+        // The soldier stands directly under the old distance badge when the
+        // camera backs over the column. Dock it beside the formation instead.
+        val onScreen = !lens.overview && lens.visible(chapter.goalY) && x in 18f * u..layout.width - 18f * u &&
+            y in 122f * u..layout.height - 20f * u && layout.ground(x, y, run.canCheckEscort)
         if (onScreen) {
             circle(canvas, x, y, 9f * u, PANEL)
             circle(canvas, x, y, 8f * u, GOLD, stroke = 1.5f * u)
@@ -335,9 +368,13 @@ internal class ChapterHud(
         } else {
             val ahead = chapter.goalY >= chapter.y
             val center = layout.width / 2f
-            val edgeY = if (ahead) 125f * u else layout.height - 52f * u
+            val edgeY = if (ahead || lens.overview) 125f * u else layout.height - 52f * u
             val direction = if (ahead) -1f else 1f
-            val px = if (x.isFinite() && ahead) x.coerceIn(46f * u, layout.width - 46f * u) else center
+            val px = when {
+                lens.overview -> 44f * u
+                x.isFinite() && ahead -> x.coerceIn(46f * u, layout.width - 46f * u)
+                else -> center
+            }
             panel(canvas, px - 31f * u, edgeY - 10f * u, px + 31f * u, edgeY + 10f * u)
             path.reset()
             path.moveTo(px - 19f * u, edgeY - direction * 3f * u)

@@ -28,6 +28,7 @@ internal data class Orders(
     val east: Double = 0.0, val north: Double = 0.0, // normalized stick, <=1
     val act: Boolean = false, val low: Boolean = false, // held actions
     val aimX: Double? = null, val aimY: Double? = null, // most recent tap on ground, metres
+    val escort: Boolean = false, // hold for a view of the travelling group
 )
 
 internal enum class Feature {

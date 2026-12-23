@@ -33,8 +33,31 @@ class ChapterTouchTest {
 
         fun tick() {
             if (chapter.result != Result.LIVE) return
+            controls.allowEscort(run.canCheckEscort)
             run.frame(now, controls::input, observe)
             now += 33_333_334L
+        }
+
+        fun checkEvacuationView() {
+            assertTrue(run.canCheckEscort)
+            controls.allowEscort(true)
+            controls.down(5, layout.escortX, layout.escortY, chapter.action.isNotEmpty())
+            fingers(crouch = true) { repeat(15) { tick() } }
+            val lens = run.lens
+            assertTrue(lens.overview)
+            var count = 0
+            chapter.companions { _, x, y, _ ->
+                count++
+                val px = lens.screenX(x, y)
+                val py = lens.screenY(y)
+                assertTrue("Family at $px, $py", px in 0f..layout.width && py in 0f..layout.height)
+                assertEquals(x, lens.groundX(px, py), .0001)
+                assertEquals(y, lens.groundY(py), .0001)
+            }
+            assertEquals(6, count)
+            assertNull(controls.up(5, layout.escortX, layout.escortY))
+            fingers(crouch = true) { repeat(15) { tick() } }
+            assertFalse(lens.overview)
         }
 
         fun checkSavedBeforeDrawing() {
@@ -119,6 +142,7 @@ class ChapterTouchTest {
             val rescued = mutableSetOf<Feature>()
             chapter.scene { kind, _, _, _ -> if (kind in Feature.FAMILY..Feature.FAMILY_F) rescued += kind }
             assertEquals(6, rescued.size)
+            checkEvacuationView()
             // Follow only what the player sees, without supplying a path through a solid house.
             repeat(4) {
                 if (chapter.goalY < 52.0) walkToGoal(crouch = true)

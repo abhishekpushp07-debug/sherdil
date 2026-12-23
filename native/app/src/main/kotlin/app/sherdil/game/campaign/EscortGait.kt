@@ -18,6 +18,20 @@ internal class EscortGait : SceneSink {
     private var visible = 0
     private var lead = 0
 
+    val present get() = visible != 0
+    fun active(i: Int) = visible and (1 shl i) != 0
+    fun eastAt(i: Int) = east[i]
+    fun northAt(i: Int) = north[i]
+
+    var left = .0
+        private set
+    var right = .0
+        private set
+    var front = .0
+        private set
+    var rear = .0
+        private set
+
     private fun slot(kind: Feature, index: Int): Int = when {
         kind == Feature.MULE && index in 0..11 -> index
         kind.ordinal in Feature.FAMILY.ordinal..Feature.FAMILY_F.ordinal && index == 0 ->
@@ -32,6 +46,10 @@ internal class EscortGait : SceneSink {
         previous = visible
         visible = 0
         lead = 0
+        left = chapter.x
+        right = chapter.x
+        front = chapter.y
+        rear = chapter.y
         chapter.companions(this)
         var gone = previous and visible.inv()
         while (gone != 0) {
@@ -47,6 +65,10 @@ internal class EscortGait : SceneSink {
         val i = slot(kind, if (mule) lead++ else 0)
         val bit = 1 shl i
         visible = visible or bit
+        left = minOf(x, left)
+        right = maxOf(x, right)
+        front = maxOf(y, front)
+        rear = minOf(y, rear)
         val dx = x - east[i]
         val dy = y - north[i]
         east[i] = x

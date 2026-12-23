@@ -6,9 +6,11 @@ import app.sherdil.game.campaign.EscortGait
 import app.sherdil.game.campaign.Feature
 import app.sherdil.game.campaign.FORD_BEARING
 import app.sherdil.game.campaign.Rasad
+import app.sherdil.game.campaign.RouteLens
 import app.sherdil.game.campaign.SceneSink
 import app.sherdil.game.campaign.routeProp
 import app.sherdil.game.campaign.airborneRock
+import app.sherdil.game.campaign.blocksEscort
 import app.sherdil.game.campaign.rockTransform
 import app.sherdil.game.campaign.routeDressing
 import com.google.android.filament.*
@@ -91,6 +93,7 @@ internal class RouteLayer(
     }
 
     private lateinit var gait: EscortGait
+    private lateinit var lens: RouteLens
     private var columnIndex = 0
     private val matrix = FloatArray(16).apply { this[15] = 1f }
     private val airborne = FloatArray(16)
@@ -98,12 +101,13 @@ internal class RouteLayer(
 
     override fun elevated(kind: Feature, x: Double, y: Double, scale: Double, lift: Double, roll: Double) {
         if (kind != Feature.ROCK || lift == .0 && roll == .0) return put(kind, x, y, scale)
-        if (y - north !in -10.0..75.0) return
+        if (y < rearCull || y - north > 75.0) return
         val pool = movingRocks ?: Pool(airborneRock()).also { movingRocks = it }
         rockTransform(airborne, x, y, scale, lift, roll)
         engine.transformManager.setTransform(pool.next(), airborne)
     }
 
+    private var rearCull = -10.0
     private var mountTurn = .0
     private var east = .0
     private var north = .0
@@ -112,11 +116,12 @@ internal class RouteLayer(
         // Animal identity comes from its formation slot, never the number still in view.
         val index = if (kind == Feature.MULE) columnIndex++ else 0
         val ahead = y - north
-        if (ahead < -10.0 || ahead > 75.0 || abs(x - east) > 34.0 + maxOf(0.0, ahead)) return
+        if (y < rearCull || ahead > 75.0 || abs(x - east) > 34.0 + maxOf(0.0, ahead)) return
         if (kind == Feature.ROCK && abs(x - east) < 1.7 * scale && ahead in -3.0..(.35 * scale)) return
         // Cut away an occluding roof or canopy when the soldier goes behind it.
         if (ahead in -7.0..0.0 && abs(x - east) < 2.7 * scale &&
             (kind == Feature.HOUSE || kind == Feature.TREE || kind == Feature.SCHOOL)) return
+        if (lens.overview && blocksEscort(kind, x, y, scale, lens, gait)) return
         val pool = pools[kind.ordinal] ?: Pool(routeProp(kind) ?: return).also { pools[kind.ordinal] = it }
         val moving = kind == Feature.MULE || kind.ordinal in Feature.FAMILY.ordinal..Feature.FAMILY_F.ordinal
         val frame = if (moving) gait.frame(kind, index) else 0
@@ -138,12 +143,14 @@ internal class RouteLayer(
     fun update(run: ChapterRun) {
         val chapter = run.chapter
         gait = run.gait
+        lens = run.lens
         columnIndex = 0
         mountTurn = if (chapter is Rasad) chapter.mountYaw - FORD_BEARING else .0
         east = chapter.x
         north = chapter.y
+        rearCull = run.lens.rearCull
         chapter.scene(this)
-        routeDressing(run.operation, north, this)
+        routeDressing(run.operation, run.lens.dressingNorth, this)
         for (pool in pools) pool?.end()
         movingRocks?.end()
     }

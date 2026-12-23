@@ -20,6 +20,12 @@ internal class ChapterRun(val operation: Int, private val onWin: (ChapterRun) ->
         else -> error("No such operation")
     }
     val gait = EscortGait().apply { observe(chapter) }
+    val canCheckEscort get() = chapter.result == Result.LIVE && gait.present &&
+        gait.front - gait.rear <= 37.0 && when (chapter) {
+            is Gaon -> chapter.step == 1 || chapter.step == 2 || chapter.step == 4
+            is Rasad -> chapter.step == 0 || chapter.step == 4
+            else -> false
+        }
     val lens = RouteLens().apply { follow(chapter.x, chapter.y) }
     var ticks = 0L
         private set
@@ -51,7 +57,7 @@ internal class ChapterRun(val operation: Int, private val onWin: (ChapterRun) ->
             count++
             // A skipped GPU submission or immediate Back must never discard a resolved victory.
             if (chapter.result == Result.WON) onWin(this)
-            lens.follow(chapter.x, chapter.y)
+            lens.frame(chapter.x, chapter.y, gait, input.escort && canCheckEscort)
             observe(input)
             debt -= 1_000_000_000L
         }
@@ -68,11 +74,19 @@ internal class RouteLens : ShotLens {
     private var focal = 1.0
     private var east = 0.0
     private var north = 0.0
-    val eyeHeight = 2.72
-    private val behind = 4.3
-    private val pitch = Math.toRadians(14.5)
-    private val c = cos(pitch)
-    private val s = sin(pitch)
+    var eyeHeight = 2.72
+        private set
+    private var behind = 4.3
+    private var pitch = Math.toRadians(14.5)
+    private var c = cos(pitch)
+    private var s = sin(pitch)
+    private var retreat = 0
+    private var groupEast = .0
+    private var groupCameraNorth = .0
+    private var groupHeight = .0
+    val overview get() = retreat > 0
+    val rearCull get() = if (overview) 430.0 - eyeZ else north - 10.0
+    val dressingNorth get() = if (overview) minOf(north, groundY((2 * cy).toFloat())) else north
     val fov = 60.0
     override val forwardX get() = .0
     override val forwardY get() = -s
@@ -85,6 +99,37 @@ internal class RouteLens : ShotLens {
     fun follow(x: Double, y: Double) {
         east = x
         north = y
+    }
+
+    /** Pull back over the actual formation. The view stays aligned with the stick
+     * and uses the same camera rays for touch, effects, drawing and projection. */
+    fun frame(x: Double, y: Double, group: EscortGait, held: Boolean) {
+        if (!held && !overview) return follow(x, y)
+        val opening = !overview
+        retreat = (retreat + if (held) 1 else -1).coerceIn(0, 15)
+        val t = retreat / 15.0
+        val blend = t * t * (3.0 - 2.0 * t)
+        val aspect = if (cy > 0) cx / cy else 1.0
+        val length = group.front - group.rear
+        val width = group.right - group.left
+        // Include the hero even when the leading animal is ahead on the depot road.
+        val reach = maxOf(5.8, 2.5 + .56 * length, (2.0 + .83 * width) / aspect)
+        // Normal movement stays one-to-one. When a pair boards the truck the
+        // remaining group can move the bounds by metres in a single tick.
+        val center = (group.right + group.left) * .5
+        val cameraNorth = group.rear - reach
+        val height = 1.16 * reach
+        groupEast = if (opening) center else center.coerceIn(groupEast - .25, groupEast + .25)
+        groupCameraNorth = if (opening) cameraNorth else
+            cameraNorth.coerceIn(groupCameraNorth - .38, groupCameraNorth + .38)
+        groupHeight = if (opening) height else height.coerceIn(groupHeight - .26, groupHeight + .26)
+        east = x + (groupEast - x) * blend
+        north = y + (groupCameraNorth + reach - y) * blend
+        behind = 4.3 + (reach - 4.3) * blend
+        eyeHeight = 2.72 + (groupHeight - 2.72) * blend
+        pitch = Math.toRadians(14.5 + 16.5 * blend)
+        c = cos(pitch)
+        s = sin(pitch)
     }
 
     fun resize(width: Int, height: Int) {
