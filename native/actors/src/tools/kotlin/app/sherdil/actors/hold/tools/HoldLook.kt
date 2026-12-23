@@ -331,6 +331,7 @@ fun hidden(eye: (Double) -> Vec3) = listOf(45.0, 90.0, 135.0, 180.0).joinToStrin
             println("M %-8s %3.0f° %s".format(weapon, pitch, Misses(weapon, shoulder(weapon, stand(), 0.0, pitch, AHEAD))))
         }
     },
+    "behind" to { sheet("hold-behind", 7, behind(Weapon.INSAS, listOf(1, 3, 5, 8, 20, 29, 31, 33, 36, 40, 45, 60, 71, 73, 75, 78, 86, 95, 110, 125, 140))) },
     "sweep" to { sweep("hold-sweep", Weapon.INSAS, from = 40.0) },
     // The support arm is seen from his left, on the gun that asks most of it.
     "elbow" to { sweep("hold-elbow", Weapon.SHOTGUN, from = 300.0) },

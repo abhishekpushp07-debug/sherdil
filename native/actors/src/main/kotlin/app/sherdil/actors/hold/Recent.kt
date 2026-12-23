@@ -42,6 +42,7 @@ class Recent(private val who: Long) {
     private val work = HandWork()
     private val aim = DrawnAim()
     private val recoil = Recoil()
+    private val raise = Raise()
 
     /**
      * Both hands on the soldier's gun, or null without one. A fraction of 1 means the last completed tick and 0 the one
@@ -51,6 +52,9 @@ class Recent(private val who: Long) {
 
     /** How far the gun has come down from his eye to be loaded, from 0 to 1. */
     fun dip(fraction: Double = 1.0) = work.dip(fraction)
+
+    /** How far he has raised the gun, from 0 to 1. It is up before his first shot, and no change of target lets it jump. */
+    fun raised(fraction: Double = 1.0) = raise.at(fraction)
 
     /** Where the soldier's drawn gun points. The rules turn him at once, and this follows in time for his shot. */
     fun aim(fraction: Double = 1.0): Aimed? = aim.at(fraction)
@@ -82,6 +86,7 @@ class Recent(private val who: Long) {
         recoil.advance(shots.map { it.weapon })
         if (world.soldier.id == who) {
             feel(world.soldier)
+            raise.advance(world.soldier, upperPose(world.soldier, sinceShot, sinceHurt))
             aim.advance(world, shots.lastOrNull())
         }
     }
