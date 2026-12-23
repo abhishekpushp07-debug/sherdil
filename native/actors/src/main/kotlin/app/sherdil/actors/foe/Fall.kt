@@ -66,6 +66,11 @@ private val LIMBS = listOf(Triple(Bone.PELVIS, Bone.CHEST, 0.17), Triple(Bone.CH
         Triple(shin(it), foot(it), 0.07), Triple(foot(it), toe(it), 0.10),
     )
 }
+
+/** Fingers and the tips of the boots. Only for a man who falls from his feet: one who lies already has hardly any room beside him. */
+private val TIP_LIMBS = Side.entries.flatMap { side ->
+    listOf(Triple(foot(side), toe(side), 0.15)) + listOf(Bone.MIDDLE_3_R, Bone.LITTLE_3_R).map { Triple(hand(side), if (side == Side.RIGHT) it else it.twin, 0.065) }
+}
 /** Their magazine, sight or belt stands out to the left, so they lie on the right side. */
 private val LOPSIDED = setOf(Weapon.SMG, Weapon.LMG, Weapon.ROCKET)
 private val TURNS = doubleArrayOf(0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0)
@@ -626,7 +631,7 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
             spin = (loose.turn * before.turn.inverse()).toRotationVector() * ((if (lay) 0.4 else 1.0) / STEP)
             touch()
             early = 1 - smooth(0.2, 0.7, abs((falling(touches).turn * Vec3.FORWARD).y))
-            val body = LIMBS.map { (a, b, thick) -> Triple(end.frame(a).at, end.frame(b).at, thick + this.thick) }
+            val body = (if (lay) LIMBS else LIMBS + TIP_LIMBS).map { (a, b, thick) -> Triple(end.frame(a).at, end.frame(b).at, thick + this.thick) }
             val ahead = (loose.turn * Vec3.FORWARD).let { Vec3(it.x, 0.0, it.z) }
             // It tips over to where he leaves room for it, and drifts there a little if he leaves none.
             val ways = listOf(ahead - way.spine * 0.7, ahead, -way.spine).map { it.unit() }

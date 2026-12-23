@@ -92,10 +92,10 @@ class FoeBody(val id: Long, private val seed: Long = 0) {
         val blow = kill?.let { Blow(it.from - it.at, it.head, it.cause) }
         val last = drawn(1.0)
         yields.dies(world, last)
-        val gun = yields.rests() ?: return Fall(last, velocity, stance, blow, yard, seed xor id)
-        // The gun is out of his hands, so of a few ways to fall he takes the first that keeps clear of it.
-        val start = FoeMoment(last.pose, last.placement, null)
-        val ways = (0L until WAYS).asSequence().map { Fall(start, velocity, stance, blow, yard, (seed xor id) + it * 1009) }.map { it to roomBeside(gun, it.at(it.seconds)) }
+        // Of a few ways to fall he takes the first that keeps clear of his gun, whether it lies there already or falls with him.
+        val rests = yields.rests()
+        val start = if (rests == null) last else FoeMoment(last.pose, last.placement, null)
+        val ways = (0L until if (stance == Stance.PRONE) 1L else WAYS).asSequence().map { Fall(start, velocity, stance, blow, yard, (seed xor id) + it * 1009) }.map { it to it.at(it.seconds).let { end -> (rests ?: end.gun)?.let { gun -> roomBeside(gun, end) } ?: 1.0 } }
         return ways.firstOrNull { it.second > 0 }?.first ?: ways.maxBy { it.second }.first
     }
 
