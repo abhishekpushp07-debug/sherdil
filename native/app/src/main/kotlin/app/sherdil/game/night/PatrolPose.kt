@@ -47,6 +47,10 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
     private var sentry: GuardSample? = null
     private var reaction: GuardImpact? = null
     private var gait: World? = null
+    private var liftTick = -1L
+    private var liftGun: Long? = null
+    private var previousRaise = .0
+    private var reloadLift = .0
 
     // Walker plants heels and toes separately, before it solves the knees and hips.
     // Give only that read-only observer the visible incline. Reuse its small view of
@@ -74,7 +78,34 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         walker.observe(onSnow(world))
         recent?.observe(world)
         lowStance?.observe(world)
+        if (player && world.tick != liftTick) {
+            liftTick = world.tick
+            val body = world.soldier
+            val serial = body.gun?.serial
+            if (serial != liftGun) {
+                previousRaise = .0
+                reloadLift = .0
+                liftGun = serial
+            }
+            val history = checkNotNull(recent)
+            // Advance on rules ticks even when rendering skips a frame. The
+            // shoulder solver eases this share and applies its own loading dip.
+            val pose = upperPose(body, history.sinceShot, history.sinceHurt)
+            reloadLift = when (pose) {
+                UpperPose.LOADING -> minOf(1.0, previousRaise + .10)
+                UpperPose.IDLE -> maxOf(.0, reloadLift - .10)
+                else -> .0
+            }
+            previousRaise = when (pose) {
+                UpperPose.SHOOTING, UpperPose.HURT -> 1.0
+                UpperPose.IDLE -> maxOf(reloadLift, release(history.sinceShot))
+                else -> reloadLift
+            }
+        }
     }
+
+    private fun release(sinceShot: Long?) = if (sinceShot == null) .0 else
+        (1 - (sinceShot + 1 - FLASH_TICKS) / 7.0).coerceIn(.0, 1.0)
 
     /** The flash and the renderer share one solve, even when a frame covers several ticks. */
     fun muzzle(world: World): Vec3? {
@@ -109,8 +140,7 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         if (weapon == null) return pack(pose, place, null)
         // A kill can clear the target on the shot tick. Follow through on the
         // last bearing while the flash is visible, then lower over seven ticks.
-        val release = if (upper == UpperPose.IDLE && body.action == null && sinceShot != null)
-            (1 - (sinceShot + 1 - FLASH_TICKS) / 7.0).coerceIn(0.0, 1.0) else 0.0
+        val release = if (upper == UpperPose.IDLE && body.action == null) release(sinceShot) else .0
         val posted = body.shelter?.let { it.guard == Guard.PEEKING && it.ticks == 0 } == true &&
             (weapon == Weapon.INSAS || weapon == Weapon.AK) && body.action == null &&
             body.hp > .0 && body.stance == Stance.STAND && sinceShot != null
@@ -125,7 +155,8 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         }
         val brace = if (posted) (1.0 - ((sinceShot ?: 0L) - 4L) / 9.0).coerceIn(.0, 1.0) else .0
         val raised = maxOf(brace, when (upper) {
-            UpperPose.IDLE -> release
+            UpperPose.IDLE -> maxOf(release, reloadLift)
+            UpperPose.LOADING -> reloadLift
             UpperPose.ROLLING, UpperPose.CLIMBING, UpperPose.DOWN -> 0.0
             UpperPose.SETTLING -> (1 - body.aim.settle / ceil(weapon.settle / DT).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
             else -> 1.0

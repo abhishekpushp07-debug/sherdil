@@ -61,6 +61,8 @@ class ReloadPosePauseTest {
             return FloatArray(matrix.remaining()).also { matrix.get(it) }
         }
 
+        fun tip() = checkNotNull(patrol.pose(man.id).muzzle(game.world))
+
         fun magazine(): FloatArray? = patrol.pose(man.id).magazineDelta?.copyOf()
         fun mechanism(): FloatArray? = patrol.pose(man.id).mechanism?.copyOf()
 
@@ -82,6 +84,26 @@ class ReloadPosePauseTest {
                 if (moving != null) assertArrayEquals(moving, mechanism(), .0f)
             }
             assertEquals(fingerprint, game.world.fingerprint())
+        }
+    }
+
+    @Test fun reloadRaisesAndLowersALongGunWithoutSnappingAtEitherBoundary() {
+        for (weapon in listOf(Weapon.INSAS, Weapon.AK, Weapon.SHOTGUN, Weapon.SNIPER, Weapon.LMG)) {
+            val run = Run(weapon)
+            val first = run.tip()
+            var last = first
+            var high = first.y
+            for (tick in 1..reloadTicks(weapon) + 18) {
+                run.step()
+                val tip = run.tip()
+                val d = (tip - last).length
+                assertTrue("$weapon jumped $d metres at tick $tick", d < .16)
+                assertEquals(tip, run.tip())
+                high = maxOf(high, tip.y)
+                last = tip
+            }
+            assertTrue("never lifted $weapon", high - first.y > .18)
+            assertTrue("never lowered $weapon", (last - first).length < .05)
         }
     }
 
