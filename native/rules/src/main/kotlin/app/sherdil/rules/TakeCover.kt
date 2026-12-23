@@ -119,8 +119,16 @@ internal fun takeCover(world: World) {
     else if (held && soldier.action !is Action.Roll) duckBehind(world, waits = false)
 }
 
+/** He rolled there to hide, so nobody has to press anything. But no cover holds a man who is running away from it. */
+internal fun duckAfterRoll(world: World) {
+    val stick = Vec2(world.controls.mx, world.controls.my)
+    val front = coverInReach(world, world.soldier.pos)?.front ?: return
+    val leaves = stick.length >= Stick.WALK && abs(turn(headingOf(front * -1.0), headingOf(stick))) <= HALF_ARC + ROUNDING
+    if (!leaves || world.controls.aad) duckBehind(world, waits = true)
+}
+
 /** Ducks behind the nearest piece in reach, if there is one. */
-internal fun duckBehind(world: World, waits: Boolean) {
+private fun duckBehind(world: World, waits: Boolean) {
     val soldier = world.soldier
     val reach = coverInReach(world, soldier.pos) ?: return
     val before = soldier.change?.to ?: soldier.stance
@@ -167,6 +175,22 @@ internal fun leaveCover(world: World, shelter: Shelter) {
     // Cover raised him from the ground, and leaving it does not lay him down again.
     val stance = if (shelter.before == Stance.PRONE) Stance.CROUCH else shelter.before
     if (stance != soldier.stance) soldier.change = StanceChange(stance, CROUCH_TICKS)
+}
+
+/**
+ * The last word on cover in a tick, whoever broke or took away his piece. Another piece straight ahead of his place takes
+ * over, and otherwise he is in the open as low or as high as he was. Rising now would only make him easier to hit.
+ */
+internal fun loseCover(world: World) {
+    val soldier = world.soldier
+    val shelter = soldier.shelter ?: return
+    // A man who fell stays as he was, so the end of the run can tell what happened to him.
+    if (soldier.hp <= 0.0 || world.cover.any { it.id == shelter.cover }) return
+    val home = soldier.pos - shelter.lean
+    val ahead = home + forward(shelter.heading) * COVER_REACH
+    val next = nearestInReach(world, home) { crossing(home, ahead, it.shape) != null }
+    soldier.shelter = next?.let { shelter.copy(cover = it.id) }
+    if (next == null) world.events += Event.LeftCover
 }
 
 private fun touching(a: Shape, b: Shape): Boolean = when {

@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.test.Test
@@ -765,6 +766,96 @@ class TakeCoverTest {
         val rests = ducked.soldier.pos
         assertTrue(rests != Vec2(29.0, 29.0))
         assertEquals(rests, ducked.play(duck, ticks = 20).soldier.pos)
+    }
+
+    @Test
+    fun `Cover · broken cover exposes him`() {
+        val duck = Input(aad = true, holdFire = true)
+        fun hidden(vararg more: Pair<CoverKind, Shape>, at: Vec2 = Vec2(30.0, 29.0)) =
+            world(at, CoverKind.CRATE to Shape.Box(29.5, 28.0, 1.0, 0.4), *more, foe = Vec2(30.0, 18.0)).play(duck, ticks = 5)
+        val hp = CoverKind.CRATE.hp
+        // Whoever breaks it, and however late in the tick, he is in the open when the tick ends.
+        for (stage in listOf(Stage.AI, Stage.FIRE, Stage.DAMAGE, Stage.OBJECTIVES)) {
+            fun World.struck(damage: Double) = apply { Rules.BASE.with(stage) { damageCover(it, 1, damage) }.step(this, duck) }
+            val world = hidden().struck(hp - 1)
+            assertEquals(Guard.DUCKED to 0.0, world.soldier.guard to world.chanceOnSoldier())
+            world.struck(1.0)
+            assertEquals(Guard.OPEN, world.soldier.guard, "$stage")
+            assertEquals(1, world.events.count { it == Event.LeftCover })
+            assertTrue(world.chanceOnSoldier() > 0.2)
+            val later = world.eventsOf(duck, ticks = 30)
+            assertEquals(Stance.CROUCH, world.soldier.stance, "He stays low")
+            assertTrue(later.none { it == Event.LeftCover || it == Event.Ducked })
+        }
+
+        val shot = hidden()
+        shot.cover[0].hp = 1.0
+        repeat(5) { if (shot.cover.isNotEmpty()) shootAt(shot, shot.foes[0], Weapon.INSAS, shot.soldier, 1.0) }
+        assertEquals(Guard.OPEN, shot.play(duck).soldier.guard, "A round broke it")
+
+        val up = hidden().play(Input(holdFire = true), ticks = 8).also { it.removeCover(1) }.play(Input(holdFire = true))
+        assertEquals(Guard.OPEN to Stance.STAND, up.soldier.guard to up.soldier.stance)
+
+        val fell = hidden()
+        Rules.BASE.with(Stage.DAMAGE) { it.soldier.hp = 0.0; it.removeCover(1) }.step(fell, duck)
+        assertEquals(Guard.DUCKED, fell.soldier.guard, "The end of the run shows how he fell")
+
+        // Another piece takes over only when it stands in the same direction.
+        fun taken(other: Shape, at: Vec2 = Vec2(30.0, 29.0)) = hidden(CoverKind.STONE_WALL_LOW to other, at = at).also { it.removeCover(1) }
+            .play(Input(holdFire = true)).soldier.shelter?.let { it.cover to it.heading }
+        assertEquals(2L to 0.0, taken(Shape.Box(25.0, 27.9, 10.0, 0.4)), "The wall behind the crate")
+        assertNull(taken(Shape.Box(30.5, 28.0, 4.0, 0.4), at = Vec2(30.4, 29.0)), "The next piece of the row, beside the gap")
+    }
+
+    @Test
+    fun `Cover · the scripted fight runs end to end`() {
+        val fight = SCENARIOS.getValue("takecover")()
+        fun run(scenario: Scenario, seed: Long): Pair<World, List<Event>> {
+            val world = scenario.world(seed)
+            val states = mutableListOf<Any>()
+            val seen = mutableListOf<Event>()
+            repeat(180) {
+                Rules.BASE.step(world, coverDrill(world))
+                val now: Any = if (world.soldier.action is Action.Roll) "rolling" else world.soldier.guard
+                if (states.lastOrNull() != now) states += now
+                if (now != Guard.PEEKING) assertTrue(world.events.none { it is Event.Shot }, "He fires only when he is up")
+                assertNull(world.problem())
+                seen += world.events
+            }
+            assertEquals(listOf<Any>(Guard.DUCKED, Guard.PEEKING, Guard.DUCKED, "rolling", Guard.DUCKED), states)
+            assertEquals(2L, world.soldier.shelter?.cover, "He ends behind the crate")
+            return world to seen
+        }
+        for (seed in 1L..5L) {
+            val (_, seen) = run(fight, seed)
+            assertTrue(seen.any { it is Event.Shot } && seen.any { it is Event.Hit })
+
+            // Someone who only lives there stands before the two in the north, so all his rounds go east.
+            val (world, careful) = run(fight.copy(civilians = listOf(ScenarioCivilian(8, Vec2(20.0, 17.0)))), seed)
+            assertEquals(setOf(5L), careful.filterIsInstance<Event.Shot>().map { it.target }.toSet())
+            assertEquals(listOf(100.0, 100.0), world.foes.filter { it.id < 5 }.map { it.hp / it.kind.hp * 100 })
+        }
+    }
+
+    @Test
+    fun `Cover · new buttons have words`() {
+        assertEquals(
+            listOf(
+                listOf("ctl.aad", "Aad", "आड़", "Cover"),
+                listOf("ctl.peek", "Jhaanko", "झाँको", "Peek"),
+                listOf("ctl.blind", "Bina dekhe", "बिना देखे", "Blind"),
+                listOf("ctl.roll", "Lot", "लोट", "Roll"),
+                listOf("ctl.climb", "Chadho", "चढ़ो", "Climb"),
+                listOf("cover.blind", "Andhadhundh goli", "अंधाधुंध गोली", "Blind fire"),
+                listOf("cover.broken", "Aad toot gayi", "आड़ टूट गई", "Your cover broke"),
+            ),
+            CoverWord.entries.map { listOf(it.key, it.hinglish, it.hindi, it.english) },
+        )
+        for (word in CoverWord.entries) {
+            val texts = listOf(word.hinglish, word.hindi, word.english)
+            if (word.key.startsWith("ctl.")) assertTrue(texts.all { it.length <= 10 }, "$word does not fit on its button")
+            assertTrue(word.hindi.all { it in '\u0900'..'\u097F' || it == ' ' }, "$word")
+        }
     }
 
     @Test

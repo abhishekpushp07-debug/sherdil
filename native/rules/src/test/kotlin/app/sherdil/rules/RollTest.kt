@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.test.Test
@@ -170,6 +171,67 @@ class RollTest {
 
         assertEquals(Guard.DUCKED, rolled(0.8).soldier.guard)
         assertEquals(Guard.OPEN, rolled(0.81).soldier.guard, "Out of reach")
+    }
+
+    @Test
+    fun `Roll · nobody is caught by cover he runs from`() {
+        val crate = CoverKind.CRATE to Shape.Box(31.9, 30.4, 1.0, 1.0)
+        fun rolled(cover: List<Pair<CoverKind, Shape>>, then: Input, ticks: Int) =
+            world(*cover.toTypedArray()).play(Input(mx = 1.0, roll = true)).play(then, ticks = ticks - 1)
+        fun away(degrees: Double, push: Double = 1.0) = forward(degrees * PI / 180).let { Input(mx = it.x * push, my = it.y * push) }
+
+        // The crate lies behind him to his right when he stops at x = 33.5.
+        val open = rolled(emptyList(), away(90.0), ticks = 45)
+        val passed = rolled(listOf(crate), away(90.0), ticks = 45)
+        assertEquals(Guard.OPEN, passed.soldier.guard)
+        assertNear(open.soldier.pos, passed.soldier.pos, "Nothing holds him back.")
+
+        val front = headingOf(Vec2(32.9 - 33.5, 0.4)) * 180 / PI
+        fun guard(input: Input) = rolled(listOf(crate), input, ticks = 15).soldier.guard
+        for ((off, guard) in listOf(0.0 to Guard.OPEN, 59.9 to Guard.OPEN, 60.1 to Guard.DUCKED, 180.0 to Guard.DUCKED)) {
+            for (side in listOf(1, -1)) assertEquals(guard, guard(away(front + 180 + side * off)), "$off degrees off")
+        }
+        assertEquals(Guard.DUCKED, guard(away(front + 180, push = 0.1)), "The stick rests")
+        assertEquals(Guard.DUCKED, guard(away(front + 180).copy(aad = true)), "He asks for cover")
+
+        val wall = CoverKind.STONE_WALL_HIGH to Shape.Box(20.0, 30.5, 30.0, 0.4)
+        assertEquals(Guard.DUCKED, rolled(listOf(wall), away(80.0), ticks = 15).soldier.guard, "Along his own wall")
+    }
+
+    @Test
+    fun `Roll · cover fights replay the same`() {
+        val fight = SCENARIOS.getValue("takecover")()
+        val log = InputLog(fight.id, seed = 7)
+        val live = fight.world(seed = 7)
+        val prints = mutableListOf<String>()
+        repeat(180) {
+            val input = coverDrill(live)
+            log.record(live, input)
+            Rules.BASE.step(live, input)
+            prints += live.fingerprint()
+        }
+        assertEquals(live.fingerprint(), log.play(fight, Rules.BASE).fingerprint())
+        assertEquals(5, log.entries.size, "Every change of his buttons is in the log: ${log.entries}")
+
+        // From the middle of any part a copy plays on alike.
+        for (start in listOf(3, 33, 60, 92, 125, 137)) {
+            val copy = fight.world(seed = 7).also { world -> repeat(start) { Rules.BASE.step(world, coverDrill(world)) } }.copy()
+            for (tick in start until 180) {
+                Rules.BASE.step(copy, coverDrill(copy))
+                assertEquals(prints[tick], copy.fingerprint(), "A copy from $start at tick $tick")
+            }
+        }
+
+        fun changed(ticks: Int, change: (Soldier) -> Unit): Boolean {
+            val world = fight.world(seed = 7).also { world -> repeat(ticks) { Rules.BASE.step(world, coverDrill(world)) } }
+            return world.fingerprint() != world.copy().also { change(it.soldier) }.fingerprint()
+        }
+        assertFalse(changed(60) {})
+        assertTrue(changed(60) { it.shelter = it.shelter?.copy(guard = Guard.DUCKED) })
+        assertTrue(changed(125) { it.action = Action.Roll((it.action as Action.Roll).heading, it.action!!.ticksLeft - 1) })
+        assertTrue(changed(125) { it.action = Action.Roll((it.action as Action.Roll).heading + 0.1, it.action!!.ticksLeft) })
+        assertTrue(changed(137) { it.action = Action.Climb((it.action as Action.Recover).ticksLeft) }, "Getting up is not climbing")
+        assertTrue(changed(137) { it.action = Action.Recover((it.action as Action.Recover).ticksLeft - 1) })
     }
 
     private fun clear(world: World) = world.cover.all { piece -> (0 until 64).all { world.soldier.pos + forward(it * PI / 32) * 0.349 !in piece.shape } }
