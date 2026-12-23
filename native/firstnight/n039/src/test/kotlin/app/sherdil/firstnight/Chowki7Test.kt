@@ -32,9 +32,15 @@ import app.sherdil.rules.length
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
 import app.sherdil.rules.row
+<<<<<<< HEAD
 import app.sherdil.rules.tuned
 import app.sherdil.rules.slide
 import app.sherdil.rules.times
+=======
+import app.sherdil.rules.slide
+import app.sherdil.rules.times
+import app.sherdil.rules.tuned
+>>>>>>> origin/claude/sherdil-n044
 import app.sherdil.rules.turn
 import com.google.gson.JsonParser
 import java.io.File
