@@ -17,6 +17,7 @@ import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.sign
 
 /** Below this many metres per second he shuffles, because a full stride would leave a foot in the air for seconds. */
 private const val SHUFFLE = 0.4
@@ -101,10 +102,10 @@ internal class Course(body: Body, place: Vec2 = body.pos, facing: Double = body.
     /** How far the hips still have to turn. */
     val toTurn get() = reach?.let { face - aim - it.turned(hips.at, aim) } ?: turn(hips.at, face).let { if (it * about < 0 && abs(it) > ABOUT) it + about * 2 * PI else it }
 
-    /** Takes in one tick. Answers whether he has just set off. */
-    fun follow(body: Body, gun: Reach?): Boolean {
-        moved = body.pos - root
-        root = body.pos
+    /** Takes in one tick, after which he is [at] this place. Answers whether he has just set off. */
+    fun follow(body: Body, at: Vec2, gun: Reach?): Boolean {
+        moved = at - root
+        root = at
         val metres = moved.length
         val was = gait
         // A little slack, so that a speed on the border does not flicker.
@@ -162,9 +163,9 @@ internal class Course(body: Body, place: Vec2 = body.pos, facing: Double = body.
     /** Turns the hips toward the way he goes, as far as the boots let them. */
     fun turnHips(left: Foot, right: Foot) {
         val way = toTurn
-        // To face about he turns away from his front foot, because the other way round his legs would cross.
+        // To face about he turns the way his gun does, and keeps to that side.
         if (reach != null || abs(way) < ABOUT) about = 0.0
-        else if (about == 0.0) about = if (((left.at - right.at) dot forward(hips.at)) > 0) 1.0 else -1.0
+        else if (about == 0.0) about = sign(way)
         val before = hips.at
         hips.follow(before + way)
         // The gun hurries them on, but never sends them back round the other way.

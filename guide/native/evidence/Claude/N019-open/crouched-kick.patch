@@ -1,0 +1,19 @@
+Crouched kick: the heel comes up 15 cm instead of 30, and TUCKING keeps its own old numbers. It is not in the build.
+Missing: a foot slides 19 mm of 5 walking crouched up a slope of 0.5, and after a new target 4 of 64 walks have a boot over 600 m/s², at worst 694 (pistol to 90, next one at -90).
+
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Crouch.kt b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Crouch.kt
+index 4bbbfa169..0479acc3e 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Crouch.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Crouch.kt
+@@ -128,9 +128,9 @@ internal class Lowering {
+ }
+ 
+ private val CROUCHED = stride(1.12, 0.0, 0.15, 0.56, 0.000, 0.56, 0.000, 0.05, 0.00, -0.30, 0.0, 0.20, 0.90)
+-private val CROUCHING = stride(1.20, 0.27, 0.12, 0.595, 0.008, 0.60, 0.030, 0.07, 0.15, -0.90, 0.05, 0.35, 0.90)
++private val CROUCHING = stride(1.04, 0.30, 0.12, 0.595, 0.014, 0.60, 0.030, 0.04, 0.15, -0.15, 0.05, 0.35, 0.90)
+ private val TUCKED = CROUCHED.copy(hips = 0.365, width = 0.16)
+-private val TUCKING = CROUCHING.copy(hips = 0.47, width = 0.14)
++private val TUCKING = stride(1.20, 0.27, 0.14, 0.47, 0.008, 0.60, 0.030, 0.07, 0.15, -0.90, 0.05, 0.35, 0.90)
+ 
+ /** The stride of a gait for a man who holds himself this low. */
+ internal fun strideAt(at: Double, gait: Gait): Stride {
