@@ -12,8 +12,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.sign
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Destruction removes a whole numbered piece, including its trim. Roofs hide independently. */
@@ -83,10 +82,10 @@ private class PostBuilder(id: Long) {
         prism(a - (side + up) * .5, side, up, b - a, tint)
     }
 
-    /** A shared ring profile for dressed sacks, barrels and posts. */
+    /** A shared ring profile for barrels and posts. */
     private fun rounded(
         centre: Vec3, w: Double, d: Double, h: Double, tint: Int,
-        sides: Int = 10, squared: Boolean = false, trunk: Boolean = false,
+        sides: Int = 10, trunk: Boolean = false,
     ) {
         val start = mesh.size
         for (row in 0..2) {
@@ -97,12 +96,11 @@ private class PostBuilder(id: Long) {
                 else -> .88
             }
             val level = when (row) { 0 -> 0.0; 1 -> if (trunk) .21 else .52; else -> 1.0 }
-            fun shape(x: Double) = if (squared) sign(x) * abs(x).pow(.48) else x
             for (i in 0 until sides) {
                 val angle = 2 * PI * i / sides
                 val scale = .5 * radius
-                val x = shape(cos(angle))
-                val z = shape(sin(angle))
+                val x = cos(angle)
+                val z = sin(angle)
                 val light = .59 + .42 * level - x * .19 - z * .08 + .08 * noise()
                 vertex(centre + Vec3(x * w * scale, h * level, z * d * scale), tone(tint, light))
             }
@@ -133,7 +131,7 @@ private class PostBuilder(id: Long) {
         when (piece.kind) {
             CoverKind.HUT_WALL -> if (piece.id == ARMOURY_DOOR) door(s, y, h) else wall(s, h, true)
             CoverKind.STONE_WALL_HIGH -> wall(s, h, false)
-            CoverKind.SANDBAG_WALL -> sandbags(s, y, h)
+            CoverKind.SANDBAG_WALL -> sandbags(s, h)
             CoverKind.WRECK -> tank(x, y, z, s.w, h)
             CoverKind.ROCK, CoverKind.BOULDER -> rock(s, h)
             CoverKind.BERM -> snowbank(s, y, h)
@@ -328,18 +326,78 @@ private class PostBuilder(id: Long) {
         box(x + .18, y + .96, z, .40, .065, s.h + .09, 0xBC9B5D)
     }
 
-    private fun sandbags(s: Shape.Box, y: Double, h: Double) {
-        for (course in 0..2) {
-            var u = 0.0
-            while (u < s.w - .01) {
-                val w = when {
-                    course == 1 && u == 0.0 -> .42
-                    s.w - u < 1.23 -> s.w - u
-                    else -> .78 + .06 * noise()
+    private fun sandbags(s: Shape.Box, h: Double) {
+        val courses = 5
+        val count = (s.w / (.84 + .07 * noise())).roundToInt()
+        val pitch = s.w / count
+        val phase = PI * noise()
+        // Shared bedding lines press the upper load into the sacks below.
+        fun bed(course: Int, u: Double) = course * h / courses + .014 * sin(phase + course * 2.3 + u * 4.3)
+        for (course in 0 until courses) {
+            val stagger = (course % 2) * .5
+            val sacks = count + course % 2
+            var left = .0
+            for (i in 1..sacks) {
+                val right = if (i == sacks) s.w else pitch * (i - stagger + .12 * noise())
+                val lo = maxOf(.0, left - .022)
+                val hi = minOf(s.w, right + .022)
+                val start = mesh.size
+                val jute = tone(if (noise() > .0) 0xBB935F else 0xAB8456, .98 + .10 * noise())
+                val skew = .017 * noise()
+                val seam = .46 + .09 * noise()
+                val breadth = s.h / 2 - .024 - .004 * course + .004 * noise()
+                val ribs = if (hi - lo < .60) 4 else 5
+
+                // Each transverse section pinches at a folded seam, then flares at the lip.
+                // Narrow the gathered ends and let the cloth sag between them.
+                for (rib in 0 until ribs) {
+                    val end = rib == 0 || rib == ribs - 1
+                    val t = when (rib) {
+                        0 -> .0
+                        ribs - 1 -> 1.0
+                        1 -> .14 + .05 * noise()
+                        ribs - 2 -> .86 + .05 * noise()
+                        else -> .5 + .11 * noise()
+                    }
+                    val u = lo + (hi - lo) * t
+                    val base = if (course == 0) -.046 else bed(course, u) - .028
+                    val top = if (course == courses - 1) h + .014 * noise() - (if (end) .034 else .0)
+                        else bed(course + 1, u) + .023
+                    val fold = seam + .027 * noise() - .28 * t * (1 - t)
+                    val depth = breadth * (if (end) .87 else 1 + .014 * noise())
+                    val z = s.y + s.h / 2 + skew * (2 * t - 1)
+                    val wear = (if (end) .61 else 1.0) * (.96 + .077 * noise())
+                    fun cloth(across: Double, rise: Double, light: Double) {
+                        val point = Vec3(s.x + u, base + rise * (top - base), z + across * depth)
+                        vertex(point, tone(jute, light * wear * (1 + .068 * noise())))
+                    }
+                    val crown = if (course == courses - 1) 1.20 else .64
+                    cloth(.84, .0, .30)
+                    cloth(.988, .24, .77)
+                    cloth(.939, fold, .49)
+                    cloth(1.0, fold + .075, 1.04)
+                    cloth(.84, 1.0, crown)
+                    cloth(-.84, 1.0, crown)
+                    cloth(-1.0, fold + .12, 1.10)
+                    cloth(-.941, fold + .04, .48)
+                    cloth(-.98, .23, .78)
+                    cloth(-.84, .0, .30)
                 }
-                val p = Vec3(s.x + u + w / 2, y + course * h / 3 - .04, s.y + s.h / 2 + .02 * noise())
-                rounded(p, w, s.h, h / 3 + .04, tone(0xA7976B, 1 + .13 * noise()), 8, squared = true)
-                u += w
+                for (rib in 1 until ribs) for (j in 0 until 10) {
+                    val a = start + (rib - 1) * 10 + j
+                    val b = start + (rib - 1) * 10 + (j + 1) % 10
+                    mesh.face(a, a + 10, b)
+                    mesh.face(b, a + 10, b + 10)
+                }
+                // Close both tucked ends across the thickness of the sack.
+                val last = start + (ribs - 1) * 10
+                for (j in 0..3) {
+                    mesh.face(start + j, start + j + 1, start + 9 - j)
+                    mesh.face(start + 9 - j, start + j + 1, start + 8 - j)
+                    mesh.face(last + j, last + 9 - j, last + j + 1)
+                    mesh.face(last + 9 - j, last + 8 - j, last + j + 1)
+                }
+                left = right
             }
         }
     }

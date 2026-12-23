@@ -13,6 +13,58 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NightPostsTest {
+    @Test fun eachSandbagCoursePressesIntoItsSupportAcrossBothFacesOfTheTrench() {
+        val world = chowki7().withArmouryDoor().start(1L)
+        val posts = nightPosts(world)
+        for (piece in world.cover.filter { it.kind == CoverKind.SANDBAG_WALL }) {
+            val s = piece.shape as Shape.Box
+            val data = ByteBuffer.wrap(posts.getValue(piece.id).encode()).order(ByteOrder.LITTLE_ENDIAN)
+            val count = data.int
+            val indices = data.int
+            val x = DoubleArray(count)
+            val y = DoubleArray(count)
+            val z = DoubleArray(count)
+            repeat(count) { i ->
+                x[i] = data.float.toDouble() - s.x
+                y[i] = data.float.toDouble()
+                z[i] = data.float.toDouble() - s.y
+                data.long
+                assertTrue("Keep the approach gaps clear", x[i] in 0.0..s.w && z[i] in 0.0..s.h + .00001)
+            }
+            val corners = IntArray(indices) { data.short.toInt() and 65535 }
+            // Vertical probes through the loaded part of each bag, including its end seams.
+            // Shrink each interval by 4 mm at both ends to reject bags merely touching.
+            for (side in listOf(.23, .77)) for (sample in 0..92) {
+                val px = s.w * (sample + .361) / 93
+                val pz = s.h * side
+                fun area(i: Int, j: Int) = (x[i] - px) * (z[j] - pz) - (x[j] - px) * (z[i] - pz)
+                val crossings = mutableListOf<Pair<Double, Int>>()
+                for (i in corners.indices step 3) {
+                    val a = corners[i]
+                    val b = corners[i + 1]
+                    val c = corners[i + 2]
+                    val total = area(a, b) + area(b, c) + area(c, a)
+                    if (kotlin.math.abs(total) < 1e-9) continue
+                    val u = area(b, c) / total
+                    val v = area(c, a) / total
+                    val w = area(a, b) / total
+                    if (minOf(u, v, w) < 0.0) continue
+                    val entering = if (total > 0) 1 else -1
+                    val height = y[a] * u + y[b] * v + y[c] * w - nightLevel(pz + s.y)
+                    crossings.add((height + entering * .004) to entering)
+                }
+                crossings.sortBy { it.first }
+                assertTrue("Buried lowest seam", crossings.first().first < -.015)
+                var depth = 0
+                for ((height, change) in crossings) {
+                    depth += change
+                    if (height < .92) assertTrue("Gap at x=$px, y=$height on wall ${piece.id}", depth > 0)
+                }
+                assertEquals(0, depth)
+            }
+        }
+    }
+
     @Test fun everyBlockerHasItsOwnGroundedMeshAndDoorsRemainPassable() {
         val world = chowki7().withArmouryDoor().start(1L)
         val ruleHeight = world.terrain.height(Vec2(78.0, 131.0))

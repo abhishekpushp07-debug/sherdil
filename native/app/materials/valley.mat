@@ -186,6 +186,14 @@ fragment {
                 if (night) stem = max(stem, 0.62);
                 col = mix(col + crack * 0.72 + granite * 0.31 + 0.21 * (texture(materialParams_relief, fault * 0.71).r - 0.50), col, stem);
                 col *= 0.96 + 0.18 * variation(fault * 0.34);
+                if (night && pos.z >= 115.0 && pos.z <= 115.8 && pos.x >= 70.0 && pos.x <= 98.0) {
+                    // Keep the horizontal folds while varying the coarse weave over the seams.
+                    highp vec2 cloth = vec2(pos.x + 0.71 * pos.z, pos.y - 0.32 * pos.z);
+                    float threads = variation(cloth * vec2(1.75,2.67));
+                    float soil = variation(cloth * vec2(.53,.85));
+                    col *= 0.94 + 0.32 * soil + 0.40 * threads;
+                    col += vec3(.036,.028,.014) * smoothstep(4.0,4.89,pos.y);
+                }
             }
             float haze = smoothstep(2.0, 153.0, dist) * 0.57;
             col = mix(col, vec3(1.0,0.795,0.503), smoothstep(4.0,105.0,dist) * sunset * 0.12);
