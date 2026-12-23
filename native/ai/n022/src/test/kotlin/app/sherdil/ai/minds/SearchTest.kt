@@ -292,6 +292,45 @@ class SearchTest {
     }
 
     @Test
+    fun `Search · a noise on open ground ends the list of places he was at`() {
+        val world = ground(crate(33.0, 30.0), crate(30.0, 34.0))
+        world.foes[0].pos = Vec2(30.0, 24.0)
+        world.alarm()
+        repeat(600) { if (world.mind().point < 1) world.watch(1) }
+        assertEquals(1, world.mind().point)
+        val far = Vec2(10.0, 50.0)
+        world.sense().hear(world, far)
+        world.watch(700)
+        assertTrue(distance(far, world.foes[0].pos) < 0.01)
+    }
+
+    @Test
+    fun `Search · one sound from the last place calls him back in the middle of a look elsewhere`() {
+        val world = ground(*crates)
+        world.foes[0].pos = Vec2(30.0, 25.0)
+        world.alarm()
+        repeat(600) { if (world.mind().point < 1 || !world.mind().there) world.watch(1) }
+        world.watch(10)
+        world.sense().hear(world, last)
+        assertTrue(distance(world.checks(300).first().first, last) < 0.01)
+    }
+
+    @Test
+    fun `Search · he goes back to a place where he hears someone again, and stays while the sound goes on`() {
+        val world = ground(*crates)
+        world.foes[0].pos = Vec2(30.0, 25.0)
+        world.alarm()
+        repeat(600) { if (world.mind().point < 1 || !world.mind().there) world.watch(1) }
+        repeat(30) {
+            world.sense().hear(world, last)
+            world.watch(10)
+            if (it > 12) assertTrue(distance(world.foes[0].pos, last) < 0.01, "He walks off while it goes on")
+        }
+        repeat(200) { if (world.mind().point < 1) world.watch(1) }
+        assertEquals(1, world.mind().point, "It is quiet, and he looks behind the cover")
+    }
+
+    @Test
     fun `Search · sounds from behind a wall do not keep him pushing against it`() {
         val world = ground(Shape.Box(10.0, 26.0, 40.0, 0.4))
         world.foes[0].pos = Vec2(30.0, 25.0)
@@ -335,5 +374,75 @@ class SearchTest {
         val before = distance(world.foes[0].pos, place)
         world.watch(300, rules = rules)
         assertTrue(before - distance(world.foes[0].pos, place) >= 5.0, "He is still at ${world.foes[0].pos}")
+    }
+
+    @Test
+    fun `Search · a new noise at any tick leads to the new place`() {
+        val new = Vec2(24.0, 24.0)
+        for (tick in 1..880 step 13) {
+            val world = ground(*crates).alarm()
+            world.play(tick)
+            world.sense().hear(world, new)
+            world.checks(500).first().let { assertTrue(distance(new, it.first) < 0.01, "At $tick: $it, ${world.mind().state}") }
+        }
+    }
+
+    @Test
+    fun `Search · told of a place in a wall or off the map he looks and gives up on time`() {
+        for (at in listOf(Vec2(33.0, 30.0), Vec2(33.4, 30.4), Vec2(-5.0, -5.0), Vec2(30.0, 70.0), Vec2(0.0, 0.0), searcher)) {
+            val world = ground(*crates).alarm(at)
+            world.foes[0].pos = Vec2(30.0, 22.0)
+            var looks = 0
+            world.watch(899) {
+                if (world.mind().there) looks++
+                assertEquals(null, world.problem())
+            }
+            assertTrue(world.mind().state is State.Alert)
+            assertTrue(looks > 60, "$at: he looked for only $looks ticks")
+            world.play(452)
+            assertEquals(State.Routine, world.mind().state)
+        }
+    }
+
+    @Test
+    fun `Search · where he is stopped he looks towards the place he cannot reach`() {
+        val far = Vec2(36.0, 30.0)
+        val world = ground(Shape.Box(5.0, 24.75, 50.0, 0.5), Shape.Box(19.5, 20.5, 1.0, 1.0)).alarm(far)
+        world.foes[0].pos = Vec2(24.0, 24.35)
+        repeat(600) { if (!world.mind().there) world.watch(1) }
+        assertEquals(0.0, turn(world.mind().look, headingOf(far - world.foes[0].pos)), 0.01)
+    }
+
+    @Test
+    fun `Search · at the last known place he looks to both sides before he goes on`() {
+        val world = ground(*crates).alarm(Vec2(29.0, 27.0))
+        val sides = mutableListOf<Double>()
+        repeat(600) {
+            if (world.mind().point == 0) world.watch(1)
+            if (world.mind().there) sides += turn(world.mind().look, world.foes[0].heading)
+        }
+        assertTrue(sides.max() > 0.6 && sides.min() < -0.6, "${sides.min()} to ${sides.max()}")
+    }
+
+    @Test
+    fun `Search · interrupted in the middle of a look he goes on with the same look`() {
+        val world = ground(*crates).alarm(Vec2(29.0, 27.0))
+        repeat(600) { if (world.mind().looked < 11) world.watch(1) }
+        val look = world.mind().look
+        world.mind().taken = true
+        world.watch(5)
+        assertEquals(look, world.mind().look)
+        assertTrue(world.mind().there && world.mind().looked > 11)
+
+        // A new sound while someone else moves him is another matter: there he begins a whole look.
+        world.mind().taken = true
+        world.sense().hear(world, Vec2(24.0, 24.0))
+        world.watch(1)
+        assertEquals(0, world.mind().looked)
+    }
+
+    @Test
+    fun `Search · two crates two metres apart are two places`() {
+        assertEquals(3, searchPoints(ground(crate(29.0, 34.0), crate(31.4, 34.0)), last, searcher).size)
     }
 }

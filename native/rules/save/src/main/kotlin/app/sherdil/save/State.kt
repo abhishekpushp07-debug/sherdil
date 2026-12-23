@@ -112,7 +112,8 @@ private fun SaveReader.part(codecs: Map<String, PartCodec<*>>): Pair<String, Par
     }
 }
 
-private fun SaveWriter.input(input: Input) {
+/** All controls of one tick, also for other kinds of files. A new field of Input is a new format for each of them. */
+fun SaveWriter.input(input: Input) {
     double(input.mx)
     double(input.my)
     flag(input.sprint)
@@ -135,7 +136,7 @@ private fun SaveWriter.input(input: Input) {
     }
 }
 
-private fun SaveReader.input() = Input(
+fun SaveReader.input() = Input(
     mx = double(),
     my = double(),
     sprint = flag(),

@@ -1,6 +1,7 @@
 package app.sherdil.ai.fight
 
 import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
@@ -95,7 +96,7 @@ internal class Route {
 }
 
 /** What a foe asks for: a way to a place, hidden from the threat, or out of the front of a man he avoids. */
-private data class Wish(val to: Vec2, val threat: Vec2?, val avoid: Avoid?) {
+internal data class Wish(val to: Vec2, val threat: Vec2?, val avoid: Avoid?) {
     fun digest(into: Digest) = with(into) {
         add(to)
         addOptional(threat) { add(it) }
@@ -104,7 +105,7 @@ private data class Wish(val to: Vec2, val threat: Vec2?, val avoid: Avoid?) {
 }
 
 /** A foe waiting for his path. The search begins from where he stands when his turn comes. */
-private class Request(val foe: Long, var wish: Wish) {
+internal class Request(val foe: Long, var wish: Wish) {
     var from: Vec2? = null
 
     /** What he wants by now. A search that has begun is finished first, or a man after a moving goal would never get a path. */
@@ -112,6 +113,13 @@ private class Request(val foe: Long, var wish: Wish) {
 
     /** Spent on it so far. */
     var spent = 0
+
+    /** Forgets a search that has begun. */
+    fun restart() {
+        wish = newest
+        from = null
+        spent = 0
+    }
 
     fun copy() = Request(foe, wish).also {
         it.from = from
@@ -140,32 +148,35 @@ private const val CELLS_PER_NODE = 35
 /** A reload carries this many metres. */
 private const val RELOAD_NOISE = 5.0
 
-private const val PART = "n023"
+internal const val PART = "n023"
 
 /** The fighting state of every foe. */
-class Fighting private constructor() : Part {
+class Fighting internal constructor() : Part {
     private var grid: Grid? = null
-    private val fighters = sortedMapOf<Long, Fighter>()
+
+    /** The pieces of the grid in a save that nobody has played on yet. They may be older than the cover of the world. */
+    private var loaded: List<Piece>? = null
+    internal val pieces get() = grid?.pieces ?: loaded
+    internal val fighters = sortedMapOf<Long, Fighter>()
 
     /** Everyone who has fought has a gun of his own, and it stays as he left it. */
-    private val guns = sortedMapOf<Long, Gun>()
+    internal val guns = sortedMapOf<Long, Gun>()
     /** Ticks left of a reload that someone has begun. Whatever interrupts him, he still has to do the rest. */
-    private val reloads = sortedMapOf<Long, Int>()
+    internal val reloads = sortedMapOf<Long, Int>()
 
     /** Those whose gun was taken. They do not fight until they get one again. */
-    private val unarmed = sortedSetOf<Long>()
-    private val requests = ArrayDeque<Request>()
+    internal val unarmed = sortedSetOf<Long>()
+    internal val requests = ArrayDeque<Request>()
     private val seeker = PathSearch()
 
     /** Whether the seeker holds the first request. A copy starts without that memory and searches the same nodes again. */
     private var seeking = false
 
     /** Work on the grid and on choices of cover that the searches of this tick must pay for. */
-    private var owed = 0
+    internal var owed = 0
 
-    /** Nodes spent on choices and searches in the last tick, for tests and timing. */
+    /** Nodes spent on choices and searches in the last tick. A far man may still use the rest. */
     internal var spentLastTick = 0
-        private set
 
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
 
@@ -183,10 +194,12 @@ class Fighting private constructor() : Part {
         return gun
     }
 
-    internal fun arm(foe: Foe, gun: Gun) {
-        check(!isArmed(foe)) { "Foe ${foe.id} still has a gun" }
+    internal fun arm(foe: Foe, gun: Gun): Boolean {
+        // A launcher has no trigger that a foe can hold.
+        if (isArmed(foe) || foe.hp <= 0.0 || gun.weapon.rpm == 0.0 || guns.values.any { it.serial == gun.serial }) return false
         guns[foe.id] = gun
         unarmed -= foe.id
+        return true
     }
 
     /** One tick of changing his magazine. True once the gun is full. */
@@ -224,19 +237,19 @@ class Fighting private constructor() : Part {
 
     /** Follows the cover. Men whose path new cover may block, and men who had no path at all, ask again. */
     internal fun refresh(world: World) {
-        val old = grid
-        if (old?.matches(world) == true) return
-        grid = old?.changed(world.cover)?.also { if (it.renamed) owed += it.cells / CELLS_PER_NODE } ?: Grid(world.size, world.cover)
-        val blocked = old?.lacks(world) == true
+        val old = grid ?: loaded?.let { Grid(it, world.size) } ?: Grid(world.size, world.cover)
+        grid = old
+        loaded = null
+        if (old.matches(world)) return
+        val now = old.changed(world.cover)
+        grid = now
+        if (now.renamed) owed += now.cells / CELLS_PER_NODE
+        val blocked = old.lacks(world)
         for (fighter in fighters.values) if (blocked || fighter.route.stuck) {
             fighter.route.goal = null
             fighter.route.stuck = false
         }
-        requests.firstOrNull()?.let {
-            it.wish = it.newest
-            it.from = null
-            it.spent = 0
-        }
+        requests.firstOrNull()?.restart()
         seeking = false
     }
 
@@ -322,28 +335,44 @@ class Fighting private constructor() : Part {
 
     /**
      * Everyone else gives back whatever he holds: the dead, those who gave up or are out of the fight, and those who are far away.
-     * Those who [leave] keep only their way, and whom they avoid on it.
+     * Those who only [walk] keep their way, and whom they avoid on it.
      */
-    internal fun keepOnly(world: World, active: Set<Long>, leave: Set<Long> = emptySet()) {
+    internal fun keepOnly(world: World, active: Set<Long>, walk: Set<Long> = emptySet()) {
         for (id in fighters.keys.filter { it !in active }) {
             world.foe(id)?.let(::standDown)
-            if (id in leave) {
+            if (id in walk) {
                 val old = checkNotNull(fighters[id])
                 fighters[id] = Fighter().also {
                     it.route = old.route
-                    it.avoid = old.avoid
+                    // A man back on his routine has no front to keep away from.
+                    if (world.foe(id)?.let(Minds.of(world)::get)?.out == true) it.avoid = old.avoid
                 }
                 continue
             }
             fighters -= id
             withdraw(id)
         }
+        // Whoever fights gets his way before those who stroll or run.
+        val first = requests.firstOrNull() ?: return
+        requests.sortBy { it.foe !in active }
+        if (requests.first() !== first) {
+            seeking = false
+            first.restart()
+        }
+    }
+
+    /** Goes on searching with what the last searches left of their tick. */
+    internal fun searchOn(world: World) {
+        owed += spentLastTick
+        search(world)
     }
 
     /** The grid follows from the cover, so copies share it and the digest leaves it out. */
     override fun copy() = Fighting().also {
         it.grid = grid
+        it.loaded = loaded
         it.owed = owed
+        it.spentLastTick = spentLastTick
         for ((id, fighter) in fighters) it.fighters[id] = fighter.copy()
         for ((id, gun) in guns) it.guns[id] = gun.copy()
         it.reloads.putAll(reloads)
@@ -357,13 +386,19 @@ class Fighting private constructor() : Part {
             add(id)
             fighter.digest(this)
         }
-        addAll(guns.values) { gun ->
+        addAll(guns.entries) { (id, gun) ->
+            add(id)
             add(gun.serial)
+            add(gun.weapon)
             add(gun.rounds)
+            add(gun.mode)
             add(gun.bloom)
             add(gun.bloomIdleTicks)
             add(gun.cooldown)
             add(gun.burstShots)
+            add(gun.warned)
+            addOptional(gun.ammoType) { add(it) }
+            addAll(gun.attachments) { add(it) }
         }
         addAll(reloads.entries) { (id, left) ->
             add(id)
@@ -372,6 +407,7 @@ class Fighting private constructor() : Part {
         addAll(unarmed) { add(it) }
         addAll(requests) { it.digest(this) }
         add(owed)
+        add(spentLastTick)
     }
 
     companion object {
@@ -380,6 +416,8 @@ class Fighting private constructor() : Part {
 
         /** For looking. Before the first tick there is nothing to see, and looking must not change the world. */
         fun of(world: World) = world.parts[PART] as Fighting? ?: Fighting()
+
+        internal fun loaded(pieces: List<Piece>?) = Fighting().also { it.loaded = pieces }
 
         /** For the rules, which keep what they write. */
         internal fun attach(world: World) = world.parts.getOrPut(PART) { Fighting() } as Fighting
@@ -391,12 +429,15 @@ fun fighterOf(world: World, foe: Foe): Fighter = Fighting.attach(world)[foe]
 
 /**
  * Takes this foe's gun as he left it, with the rounds that are in it, to lay it on the ground for example. Null if it was
- * taken before. Without a gun he does not fight, whatever else he does.
+ * taken before. Without a gun he does not fight, but he still walks. He keeps the stance he had.
  */
 fun takeGun(world: World, foe: Foe): Gun? = Fighting.attach(world).disarm(world, foe)
 
-/** Gives a gun to a foe whose own was taken. */
-fun giveGun(world: World, foe: Foe, gun: Gun) = Fighting.attach(world).arm(foe, gun)
+/**
+ * Gives a gun to a foe whose own was taken. False if he is dead or has one, if another foe holds this one, or if it is a
+ * launcher. From then on it is his, so whoever gives it must take it off the ground or out of the hands it was in.
+ */
+fun giveGun(world: World, foe: Foe, gun: Gun): Boolean = Fighting.attach(world).arm(foe, gun)
 
 /** Adds the fight, with the senses and the minds under it. */
 fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world ->
@@ -405,8 +446,8 @@ fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world
     val senses = Senses.of(world)
     val minds = Minds.of(world)
     val active = world.foes.filter { it.hostile && !senses[it].far && !minds[it].out && fighting.isArmed(it) }.sortedBy { it.id }
-    val leave = world.foes.filter { it.hostile && minds[it].out }
-    fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id }, leave.mapTo(hashSetOf()) { it.id })
+    val walk = world.foes.filter { it.hostile && (minds[it].out || !fighting.isArmed(it) || senses[it].far && minds[it].state == State.Routine) }
+    fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id }, walk.mapTo(hashSetOf()) { it.id })
     for (foe in active) fight(world, fighting, foe)
     fighting.search(world)
 }

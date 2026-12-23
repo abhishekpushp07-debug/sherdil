@@ -67,24 +67,27 @@ internal fun quarry(world: World, foe: Foe): Vec2? {
 private fun takesPart(world: World, foe: Foe) = foe.hostile && !Senses.of(world)[foe].far && !Minds.of(world)[foe].out
 
 /**
- * The place at which he can throw: where he remembers the soldier, when that is where he ducked. A man who saw him
- * there long before cannot know that he is there now. He throws over everything but a building.
+ * Where he remembers the soldier, when that is where he ducked. A man who saw him there long before cannot know that he
+ * is there now.
  */
-private fun throwTarget(world: World, foe: Foe, spell: Spell): Vec2? = quarry(world, foe)?.takeIf { target ->
-    val metres = distance(foe.pos, target)
-    val seen = checkNotNull(Senses.of(world)[foe].lastSeenTick)
-    seen >= spell.since - FRESH_TICKS && distance(target, spell.at) <= SAME_PLACE && metres > LEAST_METRES && metres <= THROW_METRES &&
-        !buildingBetween(world, foe.pos, target)
+internal fun ducksAt(world: World, foe: Foe, spell: Spell): Vec2? = quarry(world, foe)?.takeIf { place ->
+    checkNotNull(Senses.of(world)[foe].lastSeenTick) >= spell.since - FRESH_TICKS && distance(place, spell.at) <= SAME_PLACE
 }
 
-/** When the soldier stays ducked too long, the nearest man with a grenade who knows the place throws it there. */
+/** The place at which he can throw. He throws over everything but a building. */
+private fun throwTarget(world: World, foe: Foe, spell: Spell): Vec2? = ducksAt(world, foe, spell)?.takeIf { target ->
+    val metres = distance(foe.pos, target)
+    metres > LEAST_METRES && metres <= THROW_METRES && !buildingBetween(world, foe.pos, target)
+}
+
+/** When the soldier stays ducked too long, the nearest man with a grenade who knows the place throws it there. If there is none, two men go. */
 internal fun flushOut(world: World) {
     val pressure = Pressure.of(world)
     val spell = pressure.spell ?: return
     if (pressure.hold || world.tick - spell.since <= PATIENCE_TICKS) return
-    if (pressure.lastThrow?.let { world.tick - it < PAUSE_TICKS } == true) return
-
     val able = world.foes.filter { grenadesLeft(world, it) > 0 }.mapNotNull { foe -> throwTarget(world, foe, spell)?.let { foe to it } }
+    if (able.isEmpty()) return push(world, spell)
+    if (pressure.lastThrow?.let { world.tick - it < PAUSE_TICKS } == true) return
     for ((foe, target) in able.sortedWith(compareBy({ (foe, target) -> distance(foe.pos, target) }, { (foe, _) -> foe.id }))) {
         if (!startTell(world, foe, Act.THROW, WIND_UP_SECONDS)) continue
         pressure.lastThrow = world.tick
