@@ -1,5 +1,6 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Acted
 import app.sherdil.ai.minds.Minds
@@ -91,10 +92,16 @@ internal fun flushOut(world: World) {
     }
 }
 
-/** A man whose arm is back stands still. */
+/** Neither his search nor his fight may use this man in the next tick. */
+internal fun keep(world: World, foe: Foe) {
+    mindOf(world, foe).taken = true
+    fighterOf(world, foe).busy = true
+}
+
+/** A man whose arm is back stands still and does not fire. */
 internal fun standStill(world: World) {
     val foe = Pressure.of(world).windUp?.let { world.foe(it.by) } ?: return
-    mindOf(world, foe).taken = true
+    keep(world, foe)
 }
 
 /** The grenade leaves his hand when the warning is over. A man who gives up, or is left far behind, keeps it. */

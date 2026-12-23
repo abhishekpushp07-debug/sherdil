@@ -426,6 +426,25 @@ class FlankTest {
     }
 
     @Test
+    fun `Flank · with his arm back he neither walks nor fires`() {
+        // The soldier has his cover on the wrong side, so this man can shoot at him all the time.
+        val world = field().also { it.piece(CoverKind.SANDBAG_WALL, 10.0, 50.6, 90.0, 51.2) }
+        val man = world.man(70.0, 30.0, FoeKind.GOLABAAZ)
+        var before = man.pos
+        val shots = mutableListOf<Boolean>()
+        val events = siege(world, 900) {
+            // This runs before the tick, and he stands down in the tick after the one in which his arm goes back.
+            val winds = Pressure.of(this).windUp != null
+            if (winds) assertEquals(before, man.pos)
+            shots += events.filterIsInstance<Event.Shot>().filter { it.who == man.id && winds && events.none { event -> event is Tell } }.map { true }
+            shots += events.filterIsInstance<Event.Shot>().filter { it.who == man.id && !winds }.map { false }
+            before = man.pos
+        }
+        assertEquals(3, events.ticks<Danger>().size)
+        assertTrue(shots.isNotEmpty() && true !in shots, "He fires before and after, but not meanwhile")
+    }
+
+    @Test
     fun `Flank · three grenades are all he has`() {
         val world = grenadiers(Vec2(55.0, 30.0))
         val events = siege(world, 1500)
