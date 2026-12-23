@@ -92,6 +92,7 @@ private fun Soldier.requirePlayable(now: Long) {
     }
     val action = action
     require(action !is Action.Roll || action.heading.isFinite()) { "The roll has no heading" }
+    require(action !is Action.Heal || action.limit in 0.0..MOST_POINTS && action.left in 0.0..MOST_POINTS) { "He cannot heal like this: $action" }
     for (ticks in listOfNotNull(lockTicks, change?.ticksLeft, action?.ticksLeft, aim.settle, aim.tappedHiddenTicks)) requireTicks(ticks)
 }
 

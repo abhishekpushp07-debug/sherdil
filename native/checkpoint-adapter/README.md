@@ -44,8 +44,10 @@ game around it, so these rules are the host's.
 - Save only through `StepSaves`, in the clock's `onTick`. It knows which modes and levels have checkpoints.
 - Give each capture to one `SaveWorker`, which writes away from the play thread. Before you open a save or use the store in
   any other way, close the worker. Otherwise a save that still waits may land afterwards.
-- Make one capture while the mission loads and throw it away. The first one of a process is far slower than the others,
-  because Java still has to load the code.
+- While the mission loads, play one tick on a `world.copy()`, make one capture of that copy and throw both away. The first capture
+  of a process is far slower than the others, because Java still has to load the code. At tick 0 a capture is refused before
+  any of that work, so it needs the tick.
+- Open a save behind the loading screen and not on the play thread. The grid in which the enemies look for their ways is built then.
 - Give `afterTick` and `afterRetry` what the player did in this attempt that is not in the world, such as how often he tried again
   and what the result screen counts. Its owner writes a `PartCodec` for it, which `Records` gets as `sittings`. `Found.Game.sitting`
   gives it back.
@@ -57,6 +59,8 @@ game around it, so these rules are the host's.
   `afterRetry(checkpoint, step, sitting)`. Offer the capture. Then ending the game does not undo a loss. When the answer is null, this
   run has no checkpoint of its own, so begin the mission again. The save on the disk may be of another run. On levels and in modes
   without checkpoints it is always null.
+- A retry turns the tick back, so it begins a new run log: `goOn(records.write(capture), world)` with the capture and the world he goes
+  on from, then `forgetFingers` of the recorder. When the mission begins again, call `begin`.
   What he did after the last save is still lost when the game ends before he tries again.
 - After a failed save you may offer the same capture again to the same worker. There it never pushes out a newer one. Wait a few
   seconds first, because a full disk stays full. What `onSaved` throws comes out of
@@ -76,7 +80,8 @@ game around it, so these rules are the host's.
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
   stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
   knows leave the bag. A changed map does not open.
-- Give each `Place` a `content` number that changes whenever anything of the mission that is not in its `Scenario` changes. Older
+- Give each `Place` a `content` number that changes whenever anything of the mission that is not in its `Scenario` changes. A slope is
+  code too: the map's number knows the zones but not their terrain, so change `content` when you change one. Older
   saves of it then do not open. `Found.Unusable.changed` names the run, so offer to begin the same mission again.
   When an earlier run opens in its place, `Found.Game.changed` names it, so show `MISSION_CHANGED` as well.
 - When `Found` is `Unusable`, show its `notice`, and for `TooNew` show `SAVE_TOO_NEW`. Ask the player what to do. `CouldNotRead` may pass,
