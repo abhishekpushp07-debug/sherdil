@@ -25,6 +25,8 @@ import app.sherdil.rules.minus
 import app.sherdil.rules.plus
 import app.sherdil.rules.times
 import app.sherdil.rules.turn
+import app.sherdil.save.SaveReader
+import app.sherdil.save.SaveWriter
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
@@ -78,7 +80,7 @@ data class Harmed(val who: Long) : Event
 private const val MIDDLE = 2 * BODY_RADIUS
 
 /** Where the soldier stood when he hit someone. */
-private data class Stand(val tick: Long, val at: Vec2)
+internal data class Stand(val tick: Long, val at: Vec2)
 
 /** How a squad holds up. Its size is the number of men it started with. */
 class SquadNerve(val size: Int) {
@@ -124,6 +126,24 @@ class SquadNerve(val size: Int) {
         it.remembered = remembered
         it.stands += stands
         it.lastCrossfire = lastCrossfire
+    }
+
+    internal fun write(to: SaveWriter) = with(to) {
+        int(size)
+        double(morale)
+        double(remembered)
+        list(stands) {
+            long(it.tick)
+            point(it.at)
+        }
+        optional(lastCrossfire) { long(it) }
+    }
+
+    internal fun read(from: SaveReader) = with(from) {
+        morale = double()
+        remembered = double()
+        stands += list { Stand(long(), point()) }
+        lastCrossfire = optional { long() }
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -252,6 +272,65 @@ class Morale : Part {
         for ((person, errand) in freed) it.freed[person] = errand.copy()
         it.done += done
         it.intel += intel
+    }
+
+    internal fun write(to: SaveWriter) = with(to) {
+        list(squads.entries) { (id, squad) ->
+            long(id)
+            squad.write(this)
+        }
+        list(squadOf.entries) { (man, squad) ->
+            long(man)
+            long(squad)
+        }
+        list(sardars) { long(it) }
+        list(fleeing.entries) { (man, flight) ->
+            long(man)
+            flight.write(this)
+        }
+        list(prisoners.entries) { (man, prisoner) ->
+            long(man)
+            long(prisoner.since)
+            long(prisoner.dropped)
+            int(prisoner.alone)
+        }
+        optional(tying) {
+            long(it.who)
+            int(it.ticks)
+        }
+        list(tied.entries) { (man, left) ->
+            long(man)
+            point(left.pos)
+            double(left.heading)
+        }
+        list(freed.entries) { (person, errand) ->
+            long(person)
+            point(errand.shelter)
+            list(errand.corners) { point(it) }
+            long(errand.nextTry)
+        }
+        list(done) {
+            long(it.who)
+            choice(it.kind)
+        }
+        list(intel.entries) { (man, id) ->
+            long(man)
+            text(id)
+        }
+    }
+
+    /** Fills an empty part. */
+    internal fun read(from: SaveReader) = with(from) {
+        squads += list { long() to SquadNerve(int()).also { it.read(this) } }
+        squadOf += list { long() to long() }
+        sardars += list { long() }
+        fleeing += list { long() to Flight(this) }
+        prisoners += list { long() to Prisoner(since = long(), dropped = long(), alone = int()) }
+        tying = optional { Tying(long(), int()) }
+        tied += list { long() to TiedMan(point(), double()) }
+        freed += list { long() to Errand(point(), list { point() }, long()) }
+        done += list { Deed(long(), choice(DeedKind.entries)) }
+        intel += list { long() to text() }
     }
 
     override fun digest(into: Digest) = with(into) {

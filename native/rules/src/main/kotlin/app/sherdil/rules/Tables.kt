@@ -101,3 +101,7 @@ val Surface.loudness get() = when (this) {
     Surface.WOOD -> 1.5
     Surface.GRASS -> 0.8
 }
+
+/** Metres that a footstep carries. Walking and the ears of the foes both ask here. */
+fun stepRadius(stance: Stance, gait: Gait, surface: Surface) =
+    if (gait == Gait.STILL) 0.0 else Steps.noise(stance, gait) * surface.loudness
