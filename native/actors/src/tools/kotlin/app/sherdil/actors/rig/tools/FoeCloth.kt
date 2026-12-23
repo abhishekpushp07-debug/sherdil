@@ -15,8 +15,8 @@ private fun piece(
     name: String, triangles: Int, low: Vec3, high: Vec3, follows: Follows, hex: Int, cell: Double = 0.007, surface: Surface = Surface.CANVAS, uneven: Double = 0.14, dye: (Vec3, Vec3) -> Vec3 = plain(hex, uneven), field: Field,
 ) = Piece(name, surface, cell, triangles, low, high, follows, dye, field = field)
 
-/** Three earth colours in soft patches, so that no edge of him stands out against rock. */
-private val BROKEN: (Vec3, Vec3) -> Vec3 = listOf(0x23241d, 0x35352a, 0x46402f).map { colour(it) }.let { (dark, middle, pale) ->
+/** Sacking in three earth colours, so that no edge of him stands out against rock. */
+private val BROKEN: (Vec3, Vec3) -> Vec3 = listOf(0x28231b, 0x3a3226, 0x4b402e).map { colour(it) }.let { (dark, middle, pale) ->
     { p, _ -> (hills(p * 8.0) + 0.5 * hills(p * 19.0)).let { mix(mix(dark, middle, smooth(-0.30, -0.10, it)), pale, smooth(0.20, 0.40, it)) } }
 }
 
@@ -41,29 +41,13 @@ private fun closeCap(hex: Int) = piece("close cap", 420, CAP_LOW, CAP_HIGH, Foll
     overlap(join(skull(p, 0.010), ellipsoid(p, Vec3(0.0, 1.700, 0.020), Vec3(0.070, 0.050, 0.080)), 0.04) - 0.0010 * hills(p * 40.0), line - p.y, 0.010)
 }
 
-/** A cap with a long peak over the eyes. */
-private fun peakedCap(hex: Int) = piece("peaked cap", 550, CAP_LOW, CAP_HIGH, Follows.HEAD, hex, 0.0050) { p ->
-    val q = p.onRight()
-    val crown = overlap(join(skull(p, 0.010), box(q, Vec3(0.0, 1.712, 0.004), Vec3(0.074, 0.026, 0.084), 0.024), 0.02), 1.652 - 0.10 * (p.z + 0.09) - p.y, 0.006)
-    val drop = 1.657 + 0.30 * (p.z + 0.10) - 2.2 * q.x * q.x
-    val peak = overlap(abs(p.y - drop) - 0.0045, hypot(q.x / 0.072, (p.z + 0.090) / 0.082) * 0.075 - 0.075, 0.004)
-    join(crown, max(peak, p.z + 0.05), 0.008)
-}
-
-/** A soft hat with a wide brim. */
-private fun brimHat(hex: Int) = piece("brim hat", 700, CAP_LOW, CAP_HIGH, Follows.HEAD, hex, 0.0055) { p ->
-    val out = hypot(p.x, p.z - 0.005)
-    val crown = overlap(join(skull(p, 0.010), ellipsoid(p, Vec3(0.0, 1.710, 0.006), Vec3(0.080, 0.050, 0.088)), 0.02), 1.660 - p.y, 0.006)
-    val wave = 1.668 - 0.25 * (out - 0.09) + 0.010 * sin(around(p) * 2 + 0.7)
-    join(crown, overlap(abs(p.y - wave) - 0.0055, out - 0.152, 0.004), 0.012)
-}
-
-/** A soft beret: a slack bag of cloth that stands a little on his left and falls to his right ear. */
-private fun beret(hex: Int) = piece("beret", 500, Vec3(-0.17, 1.54, -0.17), Vec3(0.19, 1.83, 0.19), Follows.HEAD, hex, 0.0055) { p ->
-    val band = overlap(overlap(skull(p, 0.008), 1.655 - p.y, 0.004), p.y - 1.690, 0.004)
-    val bag = ellipsoid(turnZ(20.0) * (p - Vec3(0.012, 1.708, 0.006)), Vec3.ZERO, Vec3(0.106, 0.042, 0.110))
-    val fall = ellipsoid(p, Vec3(0.090, 1.680, 0.010), Vec3(0.030, 0.034, 0.066))
-    join(band, join(bag, fall, 0.05) - 0.004 * hills(p * 24.0), 0.030)
+/** A long knitted cap whose empty end has sunk down behind. */
+private fun slackCap(hex: Int) = piece("slack cap", 520, CAP_LOW, Vec3(0.17, 1.84, 0.24), Follows.HEAD, hex, 0.0055) { p ->
+    val line = 1.650 - 0.14 * (p.z + 0.09)
+    val sack = cone(p, Vec3(0.0, 1.700, 0.030), Vec3(-0.030, 1.655, 0.150), 0.070, 0.034)
+    val fold = 0.004 * sin((p.z + 0.4 * p.y) * 170) * smooth(0.02, 0.07, p.z)
+    val rib = 0.0016 * sin(around(p) * 30)
+    overlap(join(skull(p, 0.011), sack, 0.03) - fold - rib - 0.006 * smooth(0.032, 0.026, p.y - line), line - p.y, 0.008)
 }
 
 /** A plain modern helmet: no brim, close to the head, high over the brow and down over the ears. */
@@ -116,7 +100,7 @@ private fun coat(hex: Int, hem: Double = 0.46) = piece("coat", 3600, Vec3(-0.64,
     // Open below the last button, and wide enough for a stride.
     val slit = max(abs(p.x - 0.02) - 0.010 - 0.10 * smooth(0.80, 0.40, p.y), max(p.z, p.y - 0.80))
     val tail = overlap(carve(carve(skirt, hollow, 0.010), slit, 0.012), hem - p.y, 0.010)
-    var d = join(JACKET.at(p) - 0.007, tail, 0.035)
+    var d = join(WORK_JACKET.at(p) - 0.007, tail, 0.035)
     // A broad collar turned up against the wind, a belt and two rows of buttons.
     val collar = overlap(abs(hypot(p.x / 1.02, p.z - 0.012) - 0.130 - 0.22 * (1.50 - p.y)) - 0.008, max(1.42 - p.y, p.y - 1.535 - 0.25 * p.z), 0.008)
     d = join(d, carve(collar, max(abs(p.x) - 0.060, p.z), 0.01), 0.012)
@@ -230,11 +214,11 @@ private fun heavyHelmet(hex: Int) = piece("heavy helmet", 700, Vec3(-0.19, 1.50,
 
 /** Named pieces, sculpted once and shared by every kind that wears them. */
 enum class Garment(make: () -> Piece) {
-    WOOL_CAP({ woolCap(0x3a3530) }), CLOSE_CAP({ closeCap(0x33342c) }), PEAKED_CAP({ peakedCap(0x3b3a30) }), BRIM_HAT({ brimHat(0x51483a) }),
-    BERET({ beret(0x302f2c) }), PLAIN_HELMET({ plainHelmet(0x34383a) }), BALACLAVA({ balaclava(0x24262a) }), HOOD({ hood() }), HOOD_DOWN({ hoodDown(0x3a4046) }),
-    HEAVY_HELMET({ heavyHelmet(0x2e3032) }), FACE_SHIELD({ faceShield(0x3a3d40) }), WINDOW({ window() }), SCARF({ scarf(0x6b5a40) }), SHORT_SCARF({ scarf(0x4a4c44, end = false) }), WIDE_SCARF({ scarf(0x55463a) }),
-    COAT({ coat(0x4a443c) }), TUNIC({ coat(0x41453c, hem = 0.680) }), CLOAK({ cloak() }), CHEST_RIG({ chestRig(0x4b4330) }), WAISTCOAT({ waistcoat(0x54503f) }), SATCHEL({ satchel(0x5a4d36) }),
-    PLATES({ plates(0x34373a) }), GUARDS({ guards(0x34373a) });
+    WOOL_CAP({ woolCap(0x3a3530) }), CLOSE_CAP({ closeCap(0x382f26) }), SLACK_CAP({ slackCap(0x4f4535) }),
+    PLAIN_HELMET({ plainHelmet(0x38352f) }), BALACLAVA({ balaclava(0x28251f) }), HOOD({ hood() }), HOOD_DOWN({ hoodDown(0x3c352c) }),
+    HEAVY_HELMET({ heavyHelmet(0x33302b) }), FACE_SHIELD({ faceShield(0x3d3a34) }), WINDOW({ window() }), SCARF({ scarf(0x6b5a40) }), SHORT_SCARF({ scarf(0x4e4637, end = false) }), WIDE_SCARF({ scarf(0x4f4333) }),
+    COAT({ coat(0x4a443c) }), TUNIC({ coat(0x3a2f25, hem = 0.680) }), CLOAK({ cloak() }), CHEST_RIG({ chestRig(0x4b4330) }), WAISTCOAT({ waistcoat(0x574a38) }), SATCHEL({ satchel(0x5a4d36) }),
+    PLATES({ plates(0x393630) }), GUARDS({ guards(0x393630) });
 
     /** Without the side that lies unseen against the body. */
     val mesh by lazy { make().let { piece -> sculpted(listOf(piece)).without { JACKET.at(it) < -0.006 || TROUSERS.at(it) < -0.006 } } }

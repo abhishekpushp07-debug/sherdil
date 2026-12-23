@@ -53,8 +53,8 @@ private fun hips(p: Vec3, share: Double, skin: Weights, long: Boolean = false) {
     // A long skirt is slit in front, where each half lies on its own thigh. At the sides it hangs between thigh and hips.
     val behind = smooth(-0.3, 0.8, p.z / hypot(p.x / 1.3, p.z).coerceAtLeast(0.01))
     val band = if (long) mix(0.03, 0.12, behind) else mix(0.02, 0.06, smooth(0.86, 0.90, p.y))
-    // Behind, cloth hangs from the hips. A jacket ends there, and the seat of the trousers gives below its hem.
-    val follow = if (long) 1 - 0.88 * behind else 1 - 0.95 * smooth(0.0, 0.08, p.z) * smooth(0.77, 0.885, p.y)
+    // Behind, it hangs from the hips.
+    val follow = if (long) 1 - 0.88 * behind else 1.0
     val toRight = smooth(-band, band, p.x)
     for (side in Side.entries) {
         val half = share * (if (side == Side.RIGHT) toRight else 1 - toRight)
