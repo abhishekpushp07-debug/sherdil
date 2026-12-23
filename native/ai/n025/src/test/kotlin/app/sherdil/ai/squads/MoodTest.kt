@@ -88,4 +88,22 @@ class MoodTest {
         assertNull(squad.lastKnown)
         assertEquals(0, squad.combatTicks)
     }
+
+    @Test
+    fun `Squad · one squad's fight does not alarm another`() {
+        val trial = Trial(field(man(1, 50.0, 50.0), man(2, 250.0, 50.0)), listOf(1), listOf(2))
+        trial.think(1, Alarm.COMBAT)
+        trial.step()
+        assertEquals(listOf(Mood.ENGAGED, Mood.CALM), trial.squads.all.map { it.state })
+    }
+
+    @Test
+    fun `Squad · every man forgets the old place when the squad calms down`() {
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 110.0, 100.0)), listOf(1, 2))
+        trial.notices(1, 150.0, 90.0)
+        trial.step(2)
+        for (id in 1L..2L) trial.think(id, Alarm.ROUTINE)
+        trial.step()
+        for (id in 1L..2L) assertNull(trial.member(id).contact)
+    }
 }

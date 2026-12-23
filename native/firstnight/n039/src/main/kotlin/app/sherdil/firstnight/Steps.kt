@@ -1,14 +1,22 @@
 package app.sherdil.firstnight
 
+import app.sherdil.rules.Calibre
+import app.sherdil.rules.InputLog
 import app.sherdil.rules.Options
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.ScenarioItem
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Slot
+import app.sherdil.rules.Soldier
+import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.addToBag
 import app.sherdil.rules.contains
+import app.sherdil.rules.script
 
 enum class StepKind(val id: String) {
     REACH("reach"),
@@ -53,7 +61,10 @@ sealed interface Step {
         override val kind get() = StepKind.PLANT
     }
 
-    data class Defend(override val id: String, val hut: Hut, val probes: List<Probe>, val seconds: Int) : Step {
+    /** The flare lights a part of the map when the attack begins. The fence falls when it burns out. */
+    data class Defend(
+        override val id: String, val hut: Hut, val probes: List<Probe>, val seconds: Int, val flare: Shape.Circle, val fence: Long,
+    ) : Step {
         override val kind get() = StepKind.DEFEND
     }
 
@@ -78,6 +89,14 @@ internal fun ticks(seconds: Int) = seconds * TICKS_PER_SECOND
 
 private val LENGTHS = 3..6
 
+/** What the guard of a half abandoned post has left: one rifle and 60 rounds. The bare scenario gives more. */
+private fun dress(man: Soldier) {
+    man[Slot.SIDE] = null
+    for (calibre in Calibre.entries) man.ammo.take(calibre, man.ammo[calibre])
+    man.ammo.add(Calibre.MM556, 40)
+    addToBag(man, "bandage", 2)
+}
+
 /** A map and the chain of steps to play on it. Men of a probe are not in the scenario, because they come later. */
 data class Mission(val scenario: Scenario, val steps: List<Step>) {
     /** Everyone he can meet, from the first tick to the last. */
@@ -96,7 +115,10 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
         for (step in steps) when (step) {
             is Step.Reach -> if (step.at !in scenario.size) add("Step ${step.id} is outside the map")
             is Step.Plant -> if (step.spots.isEmpty()) add("Step ${step.id} has no spots")
-            is Step.Defend -> if (step.probes.any { it.men.isEmpty() }) add("Step ${step.id} has a group with no men")
+            is Step.Defend -> {
+                if (step.probes.any { it.men.isEmpty() }) add("Step ${step.id} has a group with no men")
+                if (scenario.cover.none { it.id == step.fence }) add("Step ${step.id} has no fence ${step.fence}")
+            }
             is Step.Collect -> if (roster.none { it.id == step.scout }) add("Nobody has the scout's id ${step.scout}")
             else -> {}
         }
@@ -131,7 +153,17 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
         world.foes.removeAll { man -> scenario.foes.none { it.id == man.id } }
         world.items.removeAll { thing -> scenario.items.none { it.id == thing.id } }
         world.parts[Night.NAME] = Night(this)
-        world.parts[Kit.NAME] = Kit().also { it.add("bandage", 2) }
+        dress(world.soldier)
+        return world
+    }
+
+    /** Plays a recorded run again from the right start. The rules come without the mission's own, as in an attempt. */
+    fun replay(log: InputLog, rules: Rules): World {
+        require(log.scenario == scenario.id) { "This log is for ${log.scenario}, not ${scenario.id}" }
+        val world = start(log.seed, log.options)
+        val night = rules.withMission()
+        val pilot = script(*log.entries.toTypedArray())
+        while (world.tick < log.end && world.status == Status.PLAYING) night.step(world, pilot(world))
         return world
     }
 }

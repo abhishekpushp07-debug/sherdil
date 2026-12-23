@@ -114,11 +114,13 @@ private fun rise(who: Long, from: State, sense: Sense, news: Boolean, missed: He
         from == State.Routine -> suspicion(sense, spot)
         else -> return null
     }
-    return Changed(who, from, to, if (spot === seen) Why.SAW else Why.HEARD)
+    return Changed(who, from, to, if (sense.byEar) Why.HEARD else Why.SAW)
 }
 
-private fun suspicion(sense: Sense, spot: Vec2) =
-    State.Suspicious(spot, sense.heard?.takeIf { it.at === spot }?.blur ?: 0.0)
+/** His clue is a sound, and not something he saw. */
+private val Sense.byEar get() = heard.let { it != null && !seesNow && it.tick > (lastSeenTick ?: -1) }
+
+private fun suspicion(sense: Sense, spot: Vec2) = State.Suspicious(spot, if (sense.byEar) sense.heard?.blur ?: 0.0 else 0.0)
 
 /** The look begins when he is there, and whatever is new begins it again. */
 private fun suspect(world: World, foe: Foe, mind: Mind, state: State.Suspicious, sense: Sense, news: Boolean): Changed? {
