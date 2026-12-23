@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 
 internal enum class CombatCue {
     PISTOL, SMG, PUMP, INSAS, AK, CARBINE, LMG, DMR, SNIPER, LAUNCHER,
-    STEP_SNOW, STEP_WOOD, STEP_GRASS, STEP_EARTH, STEP_ICE, WARN, DRY, STRIKE, DOWN,
+    STEP_SNOW, STEP_WOOD, STEP_GRASS, STEP_EARTH, STEP_ICE, WARN, DRY, STRIKE, DOWN, KIT,
 }
 
 /** A single bank of original, dry, 48 kHz mono clips. Warm it with the level.
@@ -41,6 +41,14 @@ internal class CombatCues {
                     }
                     CombatCue.STEP_SNOW, CombatCue.STEP_ICE, CombatCue.STEP_GRASS,
                     CombatCue.STEP_EARTH, CombatCue.STEP_WOOD -> footstep(id)
+                    CombatCue.KIT -> {
+                        // Canvas moves on contact, then the buckles settle against the bag.
+                        open(141)
+                        noise(0, 17, 180, 1450, .52)
+                        latch(21, .43, 1710)
+                        latch(36, .29, 2370)
+                        latch(63, .14, 1830)
+                    }
                     CombatCue.DRY -> {
                         open(103)
                         latch(0, .91, 2790)

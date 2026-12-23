@@ -58,6 +58,7 @@ internal class FieldMix(private val trace: ((SoundStart) -> Unit)? = null) {
     private var yaw = .0
     private var rightX = 1.0
     private var rightZ = .0
+    private var loadedStep = false
     val playing: Int @Synchronized get() = voices.count { it.priority != 0 }
 
     fun prepare() { bank = CombatCues() }
@@ -69,6 +70,7 @@ internal class FieldMix(private val trace: ((SoundStart) -> Unit)? = null) {
     }
 
     private fun reset() {
+        loadedStep = false
         for (voice in voices) voice.priority = 0
         cursor = 0
         origin = -1
@@ -113,6 +115,11 @@ internal class FieldMix(private val trace: ((SoundStart) -> Unit)? = null) {
                 if (!own && distance(man.pos, event.at) > event.radius) continue
                 val level = if (own) .25 else .48
                 place(footstep(event.surface), event.at, man.pos, level, 1)
+                if (own) {
+                    val heavy = man.load > .60
+                    if (heavy && loadedStep) place(CombatCue.KIT, event.at, man.pos, .105, 1)
+                    loadedStep = heavy && !loadedStep
+                }
             }
             is Tell -> if (event.who in warnings) place(CombatCue.WARN, event.at, man.pos, .77, 4)
             is Event.Dry -> place(CombatCue.DRY, man.pos, man.pos, .49, 2)

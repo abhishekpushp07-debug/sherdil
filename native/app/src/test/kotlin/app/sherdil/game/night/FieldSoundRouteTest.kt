@@ -90,6 +90,9 @@ class FieldSoundRouteTest {
             follow(lane)
         }
         val wide = camera.fov
+        // Exercise the full 6x assistance ceiling with a separate short focal
+        // length. The default 46 degree shoulder view needs less at 200 m.
+        val short = FieldOptic()
         val starts = mutableListOf<SoundStart>()
         fun report(active: Boolean): ShortArray {
             repeat(10) {
@@ -97,8 +100,10 @@ class FieldSoundRouteTest {
                 lane.visible += foe.id
                 man.aim.target = if (active) foe.id else null
                 camera.follow(lane)
+                short.observe(lane, 1.0, .0, 2.0, 5.5, 480.0, 1280.0, false)
             }
             if (active) assertTrue(camera.fov < wide / 3) else assertEquals(wide, camera.fov, .00001)
+            assertEquals(if (active) 6.0 else 1.0, short.gain, .00001)
             lane.events += Event.Shot(foe.id, Weapon.SNIPER, foe.pos, man.pos, man.id)
             val sound = FieldMix { if (!it.echo) starts.add(it) }.apply { prepare(); enable(true) }
             sound.observe(lane, camera.yawDegrees, emptySet())

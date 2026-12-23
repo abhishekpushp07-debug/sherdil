@@ -40,7 +40,7 @@ class CombatCuesTest {
             assertTrue("$id abrupt end", energy(cue, cue.size / 48 - 5) < .0005 * energy(cue, 0))
             bytes += cue.size * 4
         }
-        assertEquals(19, content.size)
+        assertEquals(20, content.size)
         assertTrue("bank occupies $bytes bytes", bytes <= 1600 * 1024)
     }
 
