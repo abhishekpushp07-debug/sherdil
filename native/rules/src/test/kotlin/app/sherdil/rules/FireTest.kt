@@ -8,8 +8,8 @@ import kotlin.test.assertTrue
 class FireTest {
     /** A soldier with one foe to the north of him who outlives any burst. */
     private fun lane(metres: Double = 10.0, seed: Long = 7): World {
-        val foe = ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 100.0 - metres))
-        val scenario = Scenario("lane", Size(60.0, 120.0), soldier = Vec2(20.0, 100.0), foes = listOf(foe))
+        val foe = ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 300.0 - metres))
+        val scenario = Scenario("lane", Size(60.0, 310.0), soldier = Vec2(20.0, 300.0), foes = listOf(foe))
         return scenario.world(seed).apply { foes[0].hp = 1e9 }
     }
 
@@ -102,7 +102,7 @@ class FireTest {
     @Test
     fun `Fire · he watches from behind a wall and fires when he rises`() {
         val world = lane()
-        world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(19.0, 99.0, 2.0, 0.4))
+        world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(19.0, 299.0, 2.0, 0.4))
         world.soldier.stance = Stance.CROUCH
         assertEquals(emptyList(), world.shots(40))
         assertEquals(listOf(5L), world.visible)
@@ -248,6 +248,27 @@ class FireTest {
         assertEquals(18, steady)
         val most = rhythms().maxOf { held -> rounds { tick -> Input(holdFire = held(tick)) } }
         assertTrue(most <= steady, "Tapping gives $most rounds against $steady")
+    }
+
+    @Test
+    fun `Fire · no gun fires more rounds at a far man than at a near one`() {
+        /** Rounds in ten seconds at a man who stands still, from a settled gun that never runs dry. */
+        fun rounds(weapon: Weapon, mode: FireMode, metres: Double): Int {
+            val world = lane(metres)
+            val soldier = world.soldier
+            soldier.hand = if (weapon == Weapon.PISTOL) Slot.SIDE else Slot.LONG0
+            soldier[soldier.hand] = world.newGun(weapon, rounds = 9999).also { it.mode = mode }
+            world.shots(50) { Input(holdFire = true) }
+            assertTrue(soldier.ready || soldier.aim.target == null, "${weapon.id} at $metres m")
+            return world.shots(300).size
+        }
+        for (weapon in Weapon.entries.filter { it.rpm > 0.0 }) for (mode in weapon.modes) {
+            val near = rounds(weapon, mode, 1.0)
+            assertTrue(near > 0, weapon.id)
+            val far = (2..222).associateWith { rounds(weapon, mode, it.toDouble()) }
+            assertEquals(0, far.getValue(222), "Past every sight")
+            assertTrue(far.values.max() <= near, "${weapon.id} on $mode: $near rounds at 1 m, but by metres $far")
+        }
     }
 
     @Test

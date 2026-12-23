@@ -530,6 +530,22 @@ class TakeCoverTest {
     }
 
     @Test
+    fun `Cover · blind fire holds for a civilian near the line`() {
+        fun beside(metres: Double): World {
+            val world = world(Vec2(30.0, 29.0), sandbags(4.0), foe = Vec2(30.0, 15.0)).play(Input(aad = true))
+            world.foes[0].hp = 1e6
+            world.civilians += Civilian(20, Vec2(30.0 + metres, 22.0))
+            return world
+        }
+        val near = beside(0.9)
+        assertEquals(0, near.blindShots())
+        assertEquals(Holding.CIVILIAN, near.soldier.holding)
+        val far = beside(1.1)
+        assertTrue(far.blindShots() > 0)
+        assertEquals(null, far.soldier.holding)
+    }
+
+    @Test
     fun `Cover · a man who is up shoots as always with the blind button held`() {
         fun up(blind: Boolean) = world(Vec2(30.0, 29.0), sandbags(4.0), foe = Vec2(30.0, 10.0)).also { it.foes[0].hp = 1e6 }
             .play(Input(aad = true, holdFire = true)).play(Input(holdFire = true), ticks = 6).eventsOf(Input(blind = blind), ticks = 90)

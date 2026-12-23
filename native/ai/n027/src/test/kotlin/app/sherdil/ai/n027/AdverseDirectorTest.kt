@@ -1,5 +1,10 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.ai.squads.Arrived
+import app.sherdil.ai.squads.DueSquad
+import app.sherdil.ai.squads.Squads
+import app.sherdil.ai.squads.fairEntry
+import app.sherdil.ai.squads.fairPoint
 import app.sherdil.rules.Civilian
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
@@ -84,7 +89,7 @@ class AdverseDirectorTest {
                     ScenarioCover(kinds[rng.below(kinds.size)], shape)
                 }.filter { soldier !in it.shape },
             ).world(seed)
-            Fake.of(world).due += List(4) { due(it.toLong(), at(), List(8) { at() }, men = 1 + rng.below(9)) }
+            repeat(4) { world.expect(at(), List(8) { at() }, men = 1 + rng.below(9)) }
             val before = world.copy()
             rules.step(world, Input())
             arrived += world.foes.size
@@ -115,7 +120,7 @@ class AdverseDirectorTest {
     fun `Director · nobody lands on a civilian`() {
         val entry = Vec2(200.0, 160.0)
         val world = field(wall, civilians = listOf(Civilian(500, entry)))
-        Fake.of(world).due += due(1, entry, listOf(entry), men = 1)
+        world.expect(entry)
         rules.step(world, Input())
         assertEquals(1, world.foes.size)
         assertTrue(distance(world.foes[0].pos, entry) >= 0.7, "He stands inside the civilian")
@@ -125,11 +130,11 @@ class AdverseDirectorTest {
     fun `Director · a squad that must wait does not hold up the next one`() {
         val world = field(wall)
         val entry = Vec2(200.0, 160.0)
-        val waiting = due(1, entry, listOf(Vec2(200.0, 260.0)), men = 2)
-        Fake.of(world).due += listOf(waiting, due(2, entry, listOf(entry), men = 2), due(3, entry, listOf(entry), men = 2))
+        val waiting = world.expect(entry, listOf(Vec2(200.0, 260.0)), men = 2)
+        val next = List(2) { world.expect(entry, men = 2).id }
         rules.step(world, Input())
-        assertEquals(listOf(2L, 3L), world.events.filterIsInstance<Arrived>().map { it.squad })
-        assertEquals(listOf(waiting), Fake.of(world).due.toList())
+        assertEquals(next, world.events.filterIsInstance<Arrived>().map { it.squad })
+        assertEquals(listOf(waiting), Squads.of(world).due)
         repeat(100) { rules.step(world, Input()) }
         assertEquals(4, world.foes.size)
     }
@@ -156,13 +161,13 @@ class AdverseDirectorTest {
         val entry = Vec2(200.0, 160.0)
         val over = field(wall)
         over.status = Status.LOST
-        Fake.of(over).due += due(1, entry, listOf(entry), men = 1)
+        over.expect(entry)
         rules.step(over, Input())
         assertTrue(over.foes.isEmpty())
 
         val world = field(wall)
         world.foes += Foe(600, FoeKind.PEHREDAR, entry, 0.0, Routine.Stand)
-        Fake.of(world).due += due(1, entry, listOf(entry), men = 1)
+        world.expect(entry)
         rules.step(world, Input())
         assertEquals(entry, world.foes.last().pos)
     }
@@ -172,7 +177,7 @@ class AdverseDirectorTest {
         // At 25 m exactly; one step north by the soldier makes it too close.
         val entry = Vec2(200.0, 175.0)
         val world = field(wall)
-        Fake.of(world).due += due(1, entry, listOf(entry), men = 1)
+        world.expect(entry)
         rules.step(world, Input(my = -1.0))
         assertTrue(world.soldier.pos.y < 200.0)
         assertTrue(world.foes.isEmpty() && world.events.none { it is Arrived })
@@ -182,7 +187,7 @@ class AdverseDirectorTest {
     fun `Director · an arrival is there for the rules that follow in the same tick`() {
         val entry = Vec2(200.0, 160.0)
         val world = field(wall)
-        Fake.of(world).due += due(1, entry, listOf(entry), men = 1)
+        world.expect(entry)
         var seen = emptyList<Event>()
         // N026 is composed before the director, so its rule is already in ITEMS.
         Rules.BASE.with(Stage.ITEMS) { seen = it.events.toList() }.withDirector(FakeBelow).step(world, Input())
@@ -248,12 +253,12 @@ class AdverseDirectorTest {
             assertTrue(fairPoint(world, Vec2(200.0, 140.0)), "Behind the wall")
             assertFalse(fairPoint(world, Vec2(200.0, 120.0)), "He looks over the wall, $stance")
         }
-        // Low cover just before a soldier in a dip: he looks out over it, though a man on the bank cannot see him.
+        // Low cover just before a soldier in a dip: he looks out over it, though a man at the edge of the bank cannot see him.
         val dip = Scenario(
             "dip", Size(400.0, 400.0), soldier,
             cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(150.0, 197.6, 100.0, 1.0))),
             zones = listOf(
-                Zone(Shape.Box(100.0, 144.0, 200.0, 50.0), Surface.GROUND, ground = 2.9),
+                Zone(Shape.Box(100.0, 144.0, 200.0, 31.0), Surface.GROUND, ground = 2.9),
                 Zone(Shape.Box(150.0, 197.0, 100.0, 2.0), Surface.GROUND, ground = 0.7),
             ),
         ).world(7)
@@ -270,7 +275,7 @@ class AdverseDirectorTest {
         val world = field(wall, Shape.Box(200.2, 159.0, 0.4, 2.0), Shape.Circle(200.0, 156.8, 1.0))
         // He stands 0.5 m from the place to the west.
         world.foes += Foe(600, FoeKind.PEHREDAR, Vec2(197.5, 160.0), 80.0, Routine.Stand)
-        Fake.of(world).due += due(1, entry, listOf(entry), men = 5)
+        world.expect(entry, men = 5)
         rules.step(world, Input())
         val men = world.foes.drop(1)
         assertEquals(5, men.size)
@@ -280,7 +285,7 @@ class AdverseDirectorTest {
             assertTrue(distance(man.pos, world.foes[0].pos) >= 0.7, "On another man: ${man.pos}")
         }
         val open = field(wall)
-        Fake.of(open).due += due(1, entry, listOf(entry), men = 5)
+        open.expect(entry, men = 5)
         rules.step(open, Input())
         assertEquals(listOf(Arrived(1, entry)), open.events.filterIsInstance<Arrived>())
     }

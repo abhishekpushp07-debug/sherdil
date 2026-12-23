@@ -124,6 +124,9 @@ class Aim {
     }
 }
 
+/** Why the soldier holds his fire although his target is good enough to shoot. */
+enum class Holding { CIVILIAN }
+
 /** The soldier the player controls. */
 class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
     var gait = Gait.STILL
@@ -151,6 +154,9 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         private set
     var aim = Aim()
         private set
+
+    /** What stopped him from shooting this tick, so the player can be told. */
+    var holding: Holding? = null
 
     /** The level of the pack on his back. Zero is no pack. */
     var pack = 0
@@ -187,6 +193,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         guns.forEachIndexed { slot, gun -> it.guns[slot] = gun?.copy() }
         it.ammo = ammo.copy()
         it.aim = aim.copy()
+        it.holding = holding
         it.pack = pack
         bag.mapTo(it.bag) { stack -> stack.copy() }
     }
@@ -219,6 +226,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         for (gun in guns) addOptional(gun) { it.digest(this) }
         ammo.digest(this)
         aim.digest(this)
+        add(holding)
         add(pack)
         addAll(bag) { it.digest(this) }
     }
@@ -280,7 +288,10 @@ class Civilian(val id: Long, var pos: Vec2) {
  * A vest or a helmet that was worn keeps the durability it has left. Null means it is new.
  */
 class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val gun: Gun? = null, val left: Double? = null) {
-    fun copy() = Item(id, itemId, pos, count, gun?.copy(), left)
+    /** He has just put it down, so walking over it does not take it back before he has been away. */
+    var held = false
+
+    fun copy() = Item(id, itemId, pos, count, gun?.copy(), left).also { it.held = held }
 
     internal fun digest(into: Digest) = with(into) {
         add(id)
@@ -289,6 +300,7 @@ class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val 
         add(count)
         addOptional(gun) { it.digest(this) }
         addOptional(left) { add(it) }
+        add(held)
     }
 }
 

@@ -1,5 +1,6 @@
 package app.sherdil.ai.fight
 
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rng
@@ -125,7 +126,8 @@ class FlankTest {
         assertEquals(world.fingerprint(), world.copy().fingerprint())
         fighting.ask(one, east)
         assertTrue(fighting.waits(one))
-        fight(far = one).step(world, Input())
+        Senses.of(world)[one].far = true
+        fight.step(world, Input())
         assertNull(fighting[one].avoid)
     }
 }
