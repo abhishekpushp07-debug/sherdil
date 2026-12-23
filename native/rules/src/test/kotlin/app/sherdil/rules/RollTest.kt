@@ -376,6 +376,43 @@ class RollTest {
     }
 
     @Test
+    fun `Roll · the last legal roll is paid once`() {
+        fun World.heavy() = also { it.soldier[Slot.LONG0] = it.newGun(Weapon.LMG, 0) }
+        for ((cost, start) in listOf<Pair<Double, () -> World>>(35.0 to { world() }, 43.75 to { world().heavy() })) {
+            val short = start().also { it.soldier.stamina = cost - 1e-6 }
+            val before = short.fingerprint()
+            assertFalse(startRoll(short, 0.0))
+            assertEquals(before, short.fingerprint(), "Too little by a hair, and nothing changes")
+
+            val world = start().also { it.soldier.stamina = cost }
+            assertTrue(startRoll(world, 0.0))
+            assertEquals(0.0, world.soldier.stamina)
+            var refused = 0
+            while (true) {
+                val state = world.fingerprint()
+                if (startRoll(world, PI / 2)) break
+                assertEquals(state, world.fingerprint(), "The refusal $refused ticks after the first roll changes nothing")
+                refused++
+                world.play(Input(holdFire = true))
+            }
+            assertTrue(refused >= EXHAUSTED_TICKS, "$refused")
+            assertTrue(world.soldier.stamina >= 0.0)
+
+            val breathless = start().also { it.soldier.lockTicks = 1 }
+            assertFalse(startRoll(breathless, 0.0), "He is still out of breath")
+
+            // The buttons say the same as the call.
+            val pressed = start().also { it.soldier.stamina = cost }
+            val rolls = (0 until 40).count { tick ->
+                val rolling = pressed.soldier.action is Action.Roll
+                pressed.play(Input(roll = tick % 2 == 0, holdFire = true))
+                !rolling && pressed.soldier.action is Action.Roll
+            }
+            assertEquals(1, rolls)
+        }
+    }
+
+    @Test
     fun `Roll · costs 35 stamina and recovers`() {
         val roll = Input(mx = 1.0, roll = true)
         val world = world(foe = Vec2(40.0, 25.0))
