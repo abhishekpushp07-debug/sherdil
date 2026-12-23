@@ -227,4 +227,36 @@ class SearchTest {
         assertTrue(calm < 60, "$calm")
         assertTrue(world.foes.count { fighting.pathOf(it)?.last() == corner } > 6)
     }
+
+    @Test
+    fun `Nav · a piece that goes every ten ticks stops no search`() {
+        val world = largeMap(foes = 12)
+        val goals = world.foes.associate { it.id to Vec2(160 - it.pos.x, 220 - it.pos.y) }
+        val fighting = searching(world)
+        val avoid = Avoid(Vec2(80.5, 110.5), 1.0)
+        for (foe in world.foes) {
+            fighting[foe].avoid = avoid
+            fighting.ask(foe, goals.getValue(foe.id))
+        }
+        val copies = mutableListOf(world)
+        var answers = 0
+        repeat(600) { tick ->
+            for (copy in copies) {
+                if (tick % 10 == 9) copy.removeCover(copy.cover[tick / 10 * 2].id)
+                val search = Fighting.attach(copy)
+                search.refresh(copy)
+                assertTrue(search.search(copy) <= 1500)
+            }
+            assertEquals(1, copies.map { it.fingerprint() }.toSet().size, "tick $tick")
+            // Copies made in the middle of a search that has already outlived some cover.
+            if (tick in 12..40 && tick % 7 == 0) copies += world.copy()
+            for (foe in world.foes) if (!fighting.waits(foe)) {
+                answers++
+                fighting.pathOf(foe)?.let { assertWalkable(world, Path(it)) }
+                for (copy in copies) copy.foe(foe.id)!!.let { Fighting.attach(copy).ask(it, if (tick % 2 == 0) goals.getValue(foe.id) else corner) }
+            }
+        }
+        // Without any loss it is 125.
+        assertTrue(answers > 90, "$answers answers in 600 ticks")
+    }
 }

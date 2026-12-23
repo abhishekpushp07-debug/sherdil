@@ -177,9 +177,9 @@ class Fighting private constructor() : Part {
     /** Those whose gun was taken. They do not fight until they get one again. */
     private val unarmed = sortedSetOf<Long>()
     private val requests = ArrayDeque<Request>()
-    private val seeker = PathSearch()
+    private var seeker = PathSearch()
 
-    /** Whether the seeker holds the first request. A copy starts without that memory and searches the same nodes again. */
+    /** Whether the seeker holds the first request. */
     private var seeking = false
 
     /** Work on the grid and on choices of cover that the searches of this tick must pay for. */
@@ -256,6 +256,8 @@ class Fighting private constructor() : Part {
             fighter.route.goal = null
             fighter.route.stuck = false
         }
+        // Where a piece has gone every way is still free, so a search goes on with the map it began on.
+        if (old != null && !blocked) return
         requests.firstOrNull()?.let {
             it.wish = it.newest
             it.from = null
@@ -377,6 +379,8 @@ class Fighting private constructor() : Part {
         it.reloads.putAll(reloads)
         it.unarmed += unarmed
         for (request in requests) it.requests += request.copy()
+        it.seeking = seeking
+        if (seeking) it.seeker = seeker.copy()
     }
 
     /** A man about whom there is nothing to say is left out, so looking at him changes nothing. */

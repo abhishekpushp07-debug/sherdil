@@ -128,6 +128,33 @@ internal class PathSearch {
     var path: Path? = null
         private set
 
+    /** The same search at the same point, for a copy of the world. */
+    fun copy() = PathSearch().also {
+        if (spent == 0) return@also
+        it.grid = grid
+        it.from = from
+        it.to = to
+        it.threat = threat
+        it.avoid = avoid
+        it.starts = starts
+        it.goals = goals
+        it.goalCell = goalCell
+        it.leeway = leeway
+        it.round = round
+        it.seen = seen.copyOf()
+        it.cost = cost.copyOf()
+        it.length = length.copyOf()
+        it.cameBy = cameBy.copyOf()
+        it.frontier.follow(frontier)
+        it.stage = stage
+        it.longest = longest
+        it.looked = looked
+        it.inView = inView
+        it.spent = spent
+        it.finished = finished
+        it.path = path
+    }
+
     fun begin(grid: Grid, from: Vec2, to: Vec2, threat: Vec2? = null, avoid: Avoid? = null) {
         this.grid = grid
         this.from = from
@@ -300,6 +327,13 @@ internal class Frontier {
 
     fun clear() {
         size = 0
+    }
+
+    /** Takes over what another one holds. */
+    fun follow(other: Frontier) {
+        keys = other.keys.copyOf()
+        cells = other.cells.copyOf()
+        size = other.size
     }
 
     fun add(cell: Int, cost: Int, rest: Int) {
