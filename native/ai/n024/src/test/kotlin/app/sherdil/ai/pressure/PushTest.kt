@@ -1,6 +1,8 @@
 package app.sherdil.ai.pressure
 
 import app.sherdil.ai.fight.fighterOf
+import app.sherdil.ai.minds.Act
+import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Foe
@@ -173,5 +175,41 @@ class PushTest {
         world.duck(190)
         val goals = Pressure.of(world).pushes.values.map { it.at }
         assertTrue(goals.size == 2 && goals.all { distance(it, place) >= 6.0 }, "$goals")
+    }
+
+    @Test
+    fun `Flank · nobody throws while two men push`() {
+        val world = crew(rocks = emptyList())
+        while (world.foes.count { grenadesLeft(world, it) == 1 } < 2) {
+            world.foes.removeAll { grenadesLeft(world, it) == 0 }
+            world.man(if (world.foes.isEmpty()) 47.0 else 53.0, 16.0).heading = PI
+        }
+        world.foes.removeAll { grenadesLeft(world, it) == 0 }
+        var most = 0
+        repeat(500) {
+            // At first a building stands between them and the soldier, so they cannot throw.
+            if (it == 62) world.piece(CoverKind.BRICK_WALL, 40.0, 30.0, 60.0, 30.4)
+            val pushed = world.pushers().size
+            rules.step(world, Input(aad = it >= 60, holdFire = true))
+            most = maxOf(most, pushed)
+            if (pushed > 0) assertTrue(world.events.none { event -> event is Tell && event.act == Act.THROW }, "Tick ${world.tick}: he runs with his arm back")
+        }
+        assertEquals(2, most)
+    }
+
+    @Test
+    fun `Flank · a pusher whose place is taken stops at once`() {
+        val world = crew(47.0, 53.0, rocks = emptyList())
+        world.duck(170)
+        world.runUntil { pushers().size == 2 }
+        val (who, spot) = Pressure.of(world).pushes.entries.first()
+        world.piece(CoverKind.BOULDER, spot.at.x - 1.0, spot.at.y - 1.0, spot.at.x + 1.0, spot.at.y + 1.0)
+        repeat(2) { rules.step(world, Input(aad = true, holdFire = true)) }
+        assertEquals(world.foes.map { it.id } - who, world.pushers())
+    }
+
+    private fun World.runUntil(done: World.() -> Boolean) {
+        repeat(300) { if (!done()) rules.step(this, Input(aad = true, holdFire = true)) }
+        assertTrue(done(), "It never happened")
     }
 }

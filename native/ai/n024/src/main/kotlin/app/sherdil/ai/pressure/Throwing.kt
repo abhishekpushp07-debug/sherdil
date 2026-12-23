@@ -84,7 +84,7 @@ private fun throwTarget(world: World, foe: Foe, spell: Spell): Vec2? = ducksAt(w
 internal fun flushOut(world: World) {
     val pressure = Pressure.of(world)
     val spell = pressure.spell ?: return
-    if (pressure.hold || world.tick - spell.since <= PATIENCE_TICKS) return
+    if (pressure.hold || pressure.pushes.isNotEmpty() || world.tick - spell.since <= PATIENCE_TICKS) return
     val able = world.foes.filter { grenadesLeft(world, it) > 0 }.mapNotNull { foe -> throwTarget(world, foe, spell)?.let { foe to it } }
     if (able.isEmpty()) return push(world, spell)
     if (pressure.lastThrow?.let { world.tick - it < PAUSE_TICKS } == true) return
