@@ -16,16 +16,18 @@ import app.sherdil.rules.applyHit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** A burst that somebody fires. Its later rounds wait in the mixer's queue. */
+/** A burst that somebody fires. Its first round is due at once and two wait in the mixer's queue. */
 private data object Burst : Event
 
 /** Keeps a queue as a real mixer does, and writes down everything it is told. */
 private class FakeMixer : Mixer {
+    var started = 0
     var queued = 0
     val told = mutableListOf<String>()
 
     override fun play(events: List<Event>) {
         val bursts = events.count { it is Burst }
+        started += bursts
         queued += 2 * bursts
         if (bursts > 0) told += "burst"
     }
@@ -64,6 +66,7 @@ class LossSoundTest {
         GameClock(rules(::fall), world).advance(170_000_000, Input(), sound::after)
         assertEquals(Status.LOST, world.status)
         assertEquals(listOf("burst", "burst", "drop", "fade", "loss"), mixer.told)
+        assertEquals(2, mixer.started, "The shot of the last tick is heard")
         assertEquals(0, mixer.queued)
     }
 

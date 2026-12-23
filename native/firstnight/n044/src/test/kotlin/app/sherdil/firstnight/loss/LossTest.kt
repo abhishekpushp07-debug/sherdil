@@ -350,6 +350,21 @@ class LossTest {
     }
 
     @Test
+    fun `Loss · a shot past his cover, from the side or from behind, is told in words that are true for both`() {
+        for (degrees in listOf(75, 90, 135, 180, 270)) {
+            // The sandbags are north of him, so the angle is also the one from the middle of his cover.
+            val from = Vec2(30.0, 30.0) + forward(degrees * PI / 180) * 10.0
+            val world = rules { it.soldier.hp = LAST_POINT; it.foe(WEST)!!.pos = from; it.shootSoldier(WEST) }.play(yard().duckBehind())
+            val report = world.lossReport(0.0)!!
+            assertEquals(Reason.EXPOSED_SIDE, report.loss.let { (it.primary as LossCause.SoldierFell).reason }, "$degrees")
+            assertEquals("Shot past your cover: move.", report.copy(loss = report.loss.seen()).text(Language.ENGLISH).advice, "$degrees")
+        }
+    }
+
+    /** He may not have noticed a man behind him, and then the screen says nothing. Here the words matter. */
+    private fun Loss.seen() = copy(causes = causes.map { (it as LossCause.SoldierFell).copy(hit = it.hit!!.copy(seen = true)) })
+
+    @Test
     fun `Loss · no side was exposed when he stood, had no cover, or a second piece faced the shot`() {
         val shot = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
         assertNull(shot.play(yard().duckBehind(), duck = false).fall.reason)
@@ -578,6 +593,8 @@ class LossTest {
         fun reason(breakFirst: Boolean): Reason? {
             val world = yard()
             val wall = world.addCover(CoverKind.HUT_WALL, Shape.Box(28.3, 25.0, 0.2, 10.0))
+            // A reload, because beside a wall the time in the open has not begun yet.
+            world.soldier.action = world.soldier.reload(200)
             return rules {}.with(Stage.AI) {
                 if (it.tick == 100L) {
                     if (breakFirst) damageCover(it, wall, 500.0)
@@ -587,7 +604,7 @@ class LossTest {
                 }
             }.play(world, ticks = 101).fall.reason
         }
-        assertEquals(Reason.OPEN_GROUND, reason(breakFirst = true))
+        assertEquals(Reason.RELOADING_IN_THE_OPEN, reason(breakFirst = true))
         assertNull(reason(breakFirst = false))
     }
 
@@ -696,5 +713,53 @@ class LossTest {
         while (world.status == Status.PLAYING) rules.step(world, Input(holdFire = true, aad = world.tick < 5))
         assertEquals(Guard.PEEKING, world.soldier.guard)
         assertNull(world.fall.reason)
+    }
+
+    /** A room of 6 m with a doorway in the west wall, and the soldier in its middle. */
+    private fun room() = yard().also { world ->
+        for (wall in listOf(
+            Shape.Box(27.0, 27.0, 0.3, 2.4), Shape.Box(27.0, 30.6, 0.3, 2.4), Shape.Box(33.0, 27.0, 0.3, 6.0),
+            Shape.Box(27.0, 27.0, 6.3, 0.3), Shape.Box(27.0, 33.0, 6.3, 0.3),
+        )) world.addCover(CoverKind.HUT_WALL, wall)
+    }
+
+    @Test
+    fun `Loss · a man shot through the doorway of a hut was not in the open, not even with a reload`() {
+        assertNull(shotOn(100, room()).fall.reason)
+        assertNull(shotOn(100, room().also { it.soldier.action = it.soldier.reload(200) }).fall.reason)
+    }
+
+    @Test
+    fun `Loss · in the middle of a wide hut a round through the wall still blames no open ground`() {
+        for (reloading in listOf(false, true)) {
+            val world = yard().also { it.addCover(CoverKind.HUT_WALL, Shape.Box(26.0, 25.0, 0.3, 10.0)) }
+            if (reloading) world.soldier.action = world.soldier.reload(200)
+            assertNull(shotOn(100, world).fall.reason)
+        }
+    }
+
+    @Test
+    fun `Loss · a man crouched a metre behind sandbags and shot from the side was not in the open`() {
+        val world = yard().also {
+            it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 28.4, 4.0, 0.6))
+            it.soldier.stance = Stance.CROUCH
+        }
+        assertNull(shotOn(100, world).fall.reason)
+    }
+
+    @Test
+    fun `Loss · cover three metres away is near him and a little farther is not, whichever way it lies`() {
+        for (side in listOf(Vec2(0.0, 1.0), Vec2(1.0, 0.0), Vec2(-1.0, 0.0))) for (kind in listOf(CoverKind.SANDBAG_WALL, CoverKind.BOULDER)) {
+            fun reason(gap: Double, reloading: Boolean): Reason? {
+                val middle = Vec2(30.0, 30.0) + side * (gap + 0.5)
+                val world = yard().also { it.addCover(kind, Shape.Circle(middle.x, middle.y, 0.5)) }
+                if (reloading) world.soldier.action = world.soldier.reload(200)
+                return shotOn(100, world).fall.reason
+            }
+            if (side.x < 0 && kind == CoverKind.BOULDER) continue // The boulder stops that round.
+            for (reloading in listOf(false, true)) assertNull(reason(3.0, reloading), "$kind to $side")
+            assertEquals(Reason.OPEN_GROUND, reason(3.1, reloading = false), "$kind to $side")
+            assertEquals(Reason.RELOADING_IN_THE_OPEN, reason(3.1, reloading = true), "$kind to $side")
+        }
     }
 }
