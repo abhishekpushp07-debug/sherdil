@@ -1,14 +1,15 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.rules.Action
 import app.sherdil.rules.Input
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Red until n039 is repaired. It needs RealNightTest.kt and Collecting.kt beside it. */
 class ScoutAndRollTest {
     private val enemy = RealEnemy()
     private fun night() = Played(rules = enemy.rules)
@@ -26,20 +27,22 @@ class ScoutAndRollTest {
         assertEquals(beside, night.night.radioAt)
     }
 
-    /** The contract does not say where the radio lies then. This asks for the last place he was, because that is where a tied man would leave it. */
     @Test
-    fun `Scout · a scout who has run off the map leaves the radio at the last place he was`() {
-        var last: Vec2? = null
+    fun `Scout · a scout who got away leaves the radio where he began to run`() {
+        var began: Vec2? = null
         val night = night().collecting(scout = { it.pos = beside }) { early ->
             val scout = early.world.foe(ChowkiId.SCOUT)!!
             scout.pos = beside
             early.step()
-            last = scout.pos
+            began = scout.pos
+            mindOf(early.world, scout).out = true
+            scout.pos = beside + Vec2(-20.0, 0.0)
+            early.step()
             // What happens to a man who reaches a way out.
             early.world.foes -= scout
         }
         night.step()
-        assertEquals(last, night.night.radioAt)
+        assertEquals(began, night.night.radioAt)
     }
 
     @Test
