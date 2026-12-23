@@ -1,6 +1,7 @@
 package app.sherdil.firstnight.loss
 
 import app.sherdil.firstnight.Attempt
+import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.chowki7
 import app.sherdil.rules.Digest
@@ -81,7 +82,7 @@ class LossHostTest {
 
     @Test
     fun `Loss host · after ten defeats against real foes no old night is kept alive`() {
-        val attempt = Attempt(chowki7(), enemies, seed = 7)
+        val attempt = FirstNight.attempt(seed = 7)
         val player = Player()
         while (Night.of(attempt.world).step?.id != "chowki7_plant") attempt.step(player.work(attempt.world))
         val sound = BattleSound(object : Mixer {

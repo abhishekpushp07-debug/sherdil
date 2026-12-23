@@ -4,6 +4,7 @@ import app.sherdil.firstnight.ARMOURY
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.ChowkiId
 import app.sherdil.firstnight.DEVICE
+import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Goals
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.NightEvent
@@ -492,8 +493,7 @@ class LossRetryTest {
 
     @Test
     fun `Loss retry · after a lost and retried night the same mission starts over like a night nobody has played`() {
-        val mission = chowki7()
-        val lost = Attempt(mission, enemies, seed = 7)
+        val lost = FirstNight.attempt(seed = 7)
         val player = Player()
         fun lose() {
             repeat(300) { lost.step(player.work(lost.world)) }
@@ -504,7 +504,7 @@ class LossRetryTest {
         lost.retry()
         lose()
 
-        val nights = listOf(Attempt(mission, enemies, seed = 7), Attempt(chowki7(), enemies, seed = 7))
+        val nights = listOf(FirstNight.attempt(seed = 7), Attempt(chowki7(), enemies, seed = 7))
         val players = nights.map { Player() }
         var shots = 0
         while (nights[1].world.status == Status.PLAYING && nights[1].world.tick < 120 * TICKS_PER_SECOND) {

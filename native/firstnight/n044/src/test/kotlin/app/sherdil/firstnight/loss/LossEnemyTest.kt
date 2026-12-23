@@ -5,8 +5,8 @@ import app.sherdil.ai.minds.Changed
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.Tell
 import app.sherdil.firstnight.Attempt
+import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Night
-import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.devices
 import app.sherdil.firstnight.hutHealth
 import app.sherdil.rules.Action
@@ -76,7 +76,7 @@ class LossEnemyTest {
     /** False when this seed has no night to check: the hut burned on the way, nobody was left for a step, or it took too long. */
     private fun retriesAgree(seed: Long): Boolean {
         // The attack ends with every man down, so one more stands far away for the last two steps.
-        val mission = chowki7().let { night ->
+        val mission = FirstNight.mission.let { night ->
             night.copy(scenario = night.scenario.copy(foes = night.scenario.foes + ScenarioFoe(FAR_GUARD, FoeKind.PEHREDAR, Vec2(150.0, 210.0))))
         }
         val attempt = Attempt(mission, enemies, seed)
@@ -141,7 +141,7 @@ class LossEnemyTest {
 
     /** Plays until he falls, only through his input. Null when he is still alive at the end. */
     private fun lose(mistake: Mistake, fromTheAttack: Boolean, level: Difficulty, seed: Long): Lost? {
-        val attempt = Attempt(chowki7(), enemies, seed, Options(level))
+        val attempt = FirstNight.attempt(seed, Options(level))
         val log = InputLog("chowki7", seed, options = attempt.world.options)
         val player = Player()
         val random = Random(seed)
@@ -223,7 +223,7 @@ class LossEnemyTest {
 
     /** The night itself is recorded too. Played again it ends in the same loss. */
     private fun assertPlaysAgain(lost: Lost) {
-        val again = chowki7().replay(lost.log, enemies)
+        val again = FirstNight.mission.replay(lost.log, enemies)
         assertEquals(lost.world.loss, again.loss, lost.name)
         assertEquals(lost.world.fingerprint(), again.fingerprint(), lost.name)
     }
