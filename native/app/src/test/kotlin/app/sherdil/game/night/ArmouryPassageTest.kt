@@ -4,6 +4,8 @@ import app.sherdil.firstnight.ARMOURY_DOOR
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.DoorOpened
 import app.sherdil.firstnight.NIGHT_RULES
+import app.sherdil.firstnight.Night
+import app.sherdil.firstnight.Step
 import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.withArmouryDoor
 import app.sherdil.rules.Stage
@@ -64,6 +66,22 @@ class ArmouryPassageTest {
                 val look = 310 + 76 * sweep(0, 80) + 148 * sweep(91, 198) + 60 * sweep(255, 337)
                 camera.turn(Math.IEEEremainder(look - camera.yawDegrees, 360.0), 0.0)
                 camera.follow(world)
+                if (frame == 191) {
+                    // Keep the fixed door view in night_flare.py and night_marker.py
+                    // tied to Reach, before the actual leaf starts to turn.
+                    assertTrue(game.view.step is Step.Reach)
+                    assertTrue(world.cover.any { it.id == ARMOURY_DOOR })
+                    val goal = fieldObjective(game.view, Night.of(world).floor, man.raised)
+                    val target = requireNotNull(goal.at)
+                    assertEquals(Vec2(54.0, 96.0), target)
+                    val point = camera.project(target.x, snowHeight(target.y) + goal.raised + 1.7, target.y)
+                    assertTrue(point.depth > 0)
+                    assertEquals(508.8f, point.x, .1f)
+                    assertEquals(200.1f, point.y, .1f)
+                    val scale = 540f / 720f
+                    val baseline = FieldLabel.distanceBaseline(point.x / scale, point.y / scale, 960f / scale)
+                    assertEquals(176.1f, baseline * scale, .1f)
+                }
                 if (frame >= 199) {
                     assertTrue("Camera above the entrance on $frame", camera.eyeY < 6.25)
                     assertTrue("Missing gable on $frame", camera.showPiece(-3L, world))
