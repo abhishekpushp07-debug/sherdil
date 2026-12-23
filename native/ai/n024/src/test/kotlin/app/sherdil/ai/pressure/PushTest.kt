@@ -1,17 +1,27 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.Spot
 import app.sherdil.ai.fight.fighterOf
+import app.sherdil.ai.minds.Act
+import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.forward
 import app.sherdil.rules.headingOf
+import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.row
+import app.sherdil.rules.times
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
@@ -34,8 +44,8 @@ class PushTest {
     }
 
     /** The soldier shows himself for two seconds or so, and then he ducks for so many ticks. */
-    private fun World.duck(ticks: Int, up: Int = 60, each: World.() -> Unit = {}) = repeat(up + ticks) {
-        rules.step(this, Input(aad = it >= up, holdFire = true))
+    private fun World.duck(ticks: Int, each: World.() -> Unit = {}) = repeat(60 + ticks) {
+        rules.step(this, Input(aad = it >= 60, holdFire = true))
         each()
     }
 
@@ -64,14 +74,20 @@ class PushTest {
         assertTrue(abs(turn(arrived.getValue(second), arrived.getValue(third))) >= 40 * PI / 180, "They come from two sides")
         assertEquals(4.0 / 30, fastest.getValue(second), 1e-9, "At his own speed")
         assertTrue(world.pushers().isEmpty(), "Both are there")
-        repeat(600) { rules.step(world, Input(aad = true, holdFire = true)); assertTrue(world.pushers().isEmpty(), "Once in each spell") }
+        // They sleep now, so they do not see him again.
+        for (foe in world.foes) Senses.of(world)[foe].asleep = true
+        assertTrue(world.foes.maxOf { Senses.of(world)[it].lastSeenTick!! } < checkNotNull(Pressure.of(world).lastPush))
+        repeat(600) {
+            rules.step(world, Input(aad = true, holdFire = true))
+            assertTrue(world.pushers().isEmpty(), "Once until they see him again")
+        }
     }
 
     @Test
     fun `Flank · nobody pushes alone, on hold, or instead of a grenade`() {
-        fun pushes(world: World, up: Int = 60, change: World.() -> Unit = {}): Boolean {
+        fun pushes(world: World, change: World.() -> Unit = {}): Boolean {
             var any = false
-            world.duck(260, up) {
+            world.duck(260) {
                 change()
                 any = any || pushers().isNotEmpty()
             }
@@ -82,13 +98,11 @@ class PushTest {
         assertTrue(!pushes(crew(47.0, 53.0)) { Pressure.of(this).hold = true }, "Told to hold")
         assertTrue(!pushes(crew(47.0, 53.0)) { fighterOf(this, foes[0]).holds = true }, "One of them covers the other")
         assertTrue(!pushes(crew(47.0, 53.0, kind = FoeKind.PEHREDAR)), "Only the men of the line")
-        assertTrue(!pushes(crew(47.0, 53.0, rocks = emptyList())), "Nowhere to go")
 
         // Low walls keep the third man where he is, in range of the soldier.
         fun armed() = crew(47.0, 53.0).also { it.man(50.0, 30.0, FoeKind.GOLABAAZ).heading = PI; it.pen(Vec2(50.0, 30.0)) }
         assertTrue(!pushes(armed()), "He throws, and nobody runs into that")
         assertTrue(pushes(armed()) { Pressure.of(this).used[foes[2].id] = 3 }, "He has none left")
-        assertTrue(!pushes(crew(47.0, 53.0), up = 100) { for (foe in foes) Senses.of(this)[foe].asleep = tick in 45..140 }, "They last saw him long before he ducked")
     }
 
     @Test
@@ -112,15 +126,41 @@ class PushTest {
     }
 
     @Test
+    fun `Flank · without cover near him they push into the open`() {
+        val world = crew(47.0, 53.0, rocks = emptyList())
+        val arrived = mutableMapOf<Long, Vec2>()
+        world.duck(500) { for (who in pushers()) if (distance(foe(who)!!.pos, place) <= 8.5) arrived[who] = foe(who)!!.pos }
+        assertEquals(2, arrived.size)
+        val (one, other) = arrived.values.toList()
+        assertTrue(abs(turn(headingOf(one - place), headingOf(other - place))) >= 30 * PI / 180, "From two sides: $one and $other")
+        for (at in listOf(one, other)) assertTrue(lineOfSight(world, at, Stance.STAND.row.eyes, place, Stance.CROUCH.row.eyes), "The wall no longer hides the soldier from $at")
+    }
+
+    @Test
+    fun `Flank · a push that finds no way leaves nobody standing idle`() {
+        val world = crew(47.0, 53.0, rocks = emptyList())
+        // Walls that nobody climbs, all round the soldier.
+        for (side in listOf(-12.0, 11.4)) {
+            world.piece(CoverKind.SANDBAG_WALL, 38.0, 50.0 + side, 62.0, 50.6 + side)
+            world.piece(CoverKind.SANDBAG_WALL, 50.0 + side, 38.0, 50.6 + side, 62.0)
+        }
+        world.duck(300)
+        assertEquals(emptyList(), world.pushers())
+        val before = world.foes.map { it.pos }
+        repeat(200) { rules.step(world, Input(aad = true, holdFire = true)) }
+        assertTrue(world.foes.zip(before).all { (foe, at) -> foe.pos != at }, "They search again")
+    }
+
+    @Test
     fun `Flank · a push waits for the last grenade to burst`() {
         val world = crew(47.0, 53.0).also { it.man(50.0, 30.0, FoeKind.GOLABAAZ).heading = PI; it.pen(Vec2(50.0, 30.0)) }
         Pressure.of(world).used[world.foes[2].id] = 2
         var burst = false
-        world.duck(400) {
+        world.duck(500) {
             burst = burst || events.any { it is Exploded }
             if (!burst) assertEquals(emptyList(), pushers())
         }
-        assertTrue(burst && checkNotNull(Pressure.of(world).spell).pushed)
+        assertTrue(burst && Pressure.of(world).lastPush != null)
     }
 
     @Test
@@ -129,9 +169,9 @@ class PushTest {
             for (x in listOf(46.0, 54.0)) it.man(x, 34.0).heading = PI
         }
         val gone = mutableSetOf<Long>()
-        repeat(460) {
-            // A quick look over the wall keeps them in the fight until they are there.
-            rules.step(world, Input(aad = it >= 60 && it !in 200..210, holdFire = true))
+        repeat(700) {
+            // Later he looks over the wall again, which keeps them in the fight.
+            rules.step(world, Input(aad = it >= 60 && it !in 250..262, holdFire = true))
             gone += world.near()
             // From where they were it is more than 13 m.
             for (who in gone) assertTrue(distance(world.foe(who)!!.pos, place) <= 10.0, "He went back to ${world.foe(who)!!.pos}")
@@ -143,7 +183,83 @@ class PushTest {
     fun `Flank · nobody pushes right under his nose`() {
         val world = crew(47.0, 53.0, rocks = listOf(43.0 to 46.0, 49.0 to 45.2, 55.5 to 46.0))
         world.duck(190)
-        val goals = Pressure.of(world).pushes.values
+        val goals = Pressure.of(world).pushes.values.map { it.at }
         assertTrue(goals.size == 2 && goals.all { distance(it, place) >= 6.0 }, "$goals")
     }
+
+    @Test
+    fun `Flank · nobody throws while two men push`() {
+        val world = crew(rocks = emptyList())
+        while (world.foes.count { grenadesLeft(world, it) == 1 } < 2) {
+            world.foes.removeAll { grenadesLeft(world, it) == 0 }
+            world.man(if (world.foes.isEmpty()) 47.0 else 53.0, 16.0).heading = PI
+        }
+        world.foes.removeAll { grenadesLeft(world, it) == 0 }
+        var most = 0
+        repeat(500) {
+            // At first a building stands between them and the soldier, so they cannot throw.
+            if (it == 62) world.piece(CoverKind.BRICK_WALL, 40.0, 30.0, 60.0, 30.4)
+            val pushed = world.pushers().size
+            rules.step(world, Input(aad = it >= 60, holdFire = true))
+            most = maxOf(most, pushed)
+            if (pushed > 0) assertTrue(world.events.none { event -> event is Tell && event.act == Act.THROW }, "Tick ${world.tick}: he runs with his arm back")
+        }
+        assertEquals(2, most)
+    }
+
+    @Test
+    fun `Flank · a pusher whose place is taken stops at once`() {
+        val world = crew(47.0, 53.0, rocks = emptyList())
+        world.duck(170)
+        world.runUntil { pushers().size == 2 }
+        val (who, spot) = Pressure.of(world).pushes.entries.first()
+        world.piece(CoverKind.BOULDER, spot.at.x - 1.0, spot.at.y - 1.0, spot.at.x + 1.0, spot.at.y + 1.0)
+        repeat(2) { rules.step(world, Input(aad = true, holdFire = true)) }
+        assertEquals(world.foes.map { it.id } - who, world.pushers())
+    }
+
+    private fun World.runUntil(done: World.() -> Boolean) {
+        repeat(300) { if (!done()) rules.step(this, Input(aad = true, holdFire = true)) }
+        assertTrue(done(), "It never happened")
+    }
+
+    @Test
+    fun `Flank · two men who found no place try again after a pause`() {
+        val world = crew(47.0, 53.0, rocks = emptyList())
+        world.duck(230) {
+            // Once they lost him, boulders lie on the whole ring in which they could stand.
+            if (tick == 70L) for (bearing in 0 until 360 step 10) (place + forward(bearing * PI / 180) * 7.0).let { addCover(CoverKind.BOULDER, Shape.Circle(it.x, it.y, 0.9)) }
+        }
+        val first = checkNotNull(Pressure.of(world).lastTry)
+        assertEquals(null, Pressure.of(world).lastPush)
+        world.duckOn(240)
+        assertEquals(first + 240, Pressure.of(world).lastTry)
+    }
+
+    @Test
+    fun `Flank · each pusher goes by what he saw himself`() {
+        val known = Vec2(50.0, 50.0)
+        val other = Vec2(52.0, 50.0)
+        fun spot(from: Vec2, bearing: Double) = (from + forward(bearing * PI / 180) * 7.9).let { Spot(cover = 1, it, it) }
+        assertEquals(spot(known, 0.0) to spot(other, 90.0), pushSpots(known, listOf(spot(known, 0.0)), other, listOf(spot(other, 90.0))))
+        assertEquals(null, pushSpots(known, listOf(spot(known, 0.0)), known, listOf(spot(other, 90.0))), "From the first man's place it is too far")
+
+        val world = crew(47.0, 53.0, rocks = emptyList())
+        for (foe in world.foes) Pressure.of(world).used[foe.id] = 1
+        repeat(300) {
+            // One man falls asleep, and the soldier walks on before he ducks.
+            Senses.of(world)[world.foes[0]].asleep = it in 50..200
+            rules.step(world, Input(mx = if (it in 50..70) 1.0 else 0.0, aad = it >= 80, holdFire = true))
+            val pushes = Pressure.of(world).pushes
+            if (pushes.isNotEmpty()) {
+                val seen = world.foes.map { foe -> Senses.of(world)[foe].lastSeen!! }
+                assertTrue(distance(seen[0], seen[1]) > 1.0)
+                for ((foe, place) in world.foes.zip(seen)) assertEquals(7.0, distance(pushes.getValue(foe.id).at, place), 1e-9)
+                return
+            }
+        }
+        error("Nobody pushed")
+    }
+
+    private fun World.duckOn(ticks: Int) = repeat(ticks) { rules.step(this, Input(aad = true, holdFire = true)) }
 }

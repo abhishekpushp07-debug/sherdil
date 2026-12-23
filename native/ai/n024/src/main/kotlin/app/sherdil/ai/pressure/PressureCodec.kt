@@ -1,6 +1,7 @@
 package app.sherdil.ai.pressure
 
 import app.sherdil.ai.fight.Avoid
+import app.sherdil.ai.fight.Spot
 import app.sherdil.save.PartCodec
 import app.sherdil.save.SaveReader
 import app.sherdil.save.SaveWriter
@@ -27,13 +28,13 @@ object PressureCodec : PartCodec<Pressure> {
             point(it.at)
             long(it.since)
             long(it.lastDown)
-            flag(it.pushed)
         }
-        optional(part.lastThrow) { long(it) }
+        optional(part.lastTry) { long(it) }
         optional(part.windUp) {
             long(it.by)
             point(it.target)
         }
+        optional(part.lastPush) { long(it) }
         list(part.used.entries) { (who, count) ->
             long(who)
             int(count)
@@ -47,9 +48,11 @@ object PressureCodec : PartCodec<Pressure> {
             int(flank.ticks)
             flag(flank.yelled)
         }
-        list(part.pushes.entries) { (who, goal) ->
+        list(part.pushes.entries) { (who, spot) ->
             long(who)
-            point(goal)
+            long(spot.cover)
+            point(spot.at)
+            point(spot.peek)
         }
     }
 
@@ -58,12 +61,13 @@ object PressureCodec : PartCodec<Pressure> {
             it.hold = flag()
             it.strains += list { long() to Strain(double(), long()) }
             it.live += list { Grenade(long(), point(), point(), long()) }
-            it.spell = optional { Spell(point(), long(), long(), flag()) }
-            it.lastThrow = optional { long() }
+            it.spell = optional { Spell(point(), long(), long()) }
+            it.lastTry = optional { long() }
             it.windUp = optional { WindUp(long(), point()) }
+            it.lastPush = optional { long() }
             it.used += list { long() to int() }
             it.flanks += list { long() to Flank(Avoid(point(), double()), optional { point() }, flag(), int(), flag()) }
-            it.pushes += list { long() to point() }
+            it.pushes += list { long() to Spot(long(), point(), point()) }
         }
     }
 }
