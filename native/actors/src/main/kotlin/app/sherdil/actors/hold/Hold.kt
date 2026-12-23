@@ -124,15 +124,22 @@ private const val PISTOL_BLADE = 8.0
 /** How far ahead of his eye the rear sight of a pistol is, in metres. Both elbows keep a small bend. */
 private const val PISTOL_REACH = 0.42
 
-/** Raises the pistol in both hands. The head stays upright and the gun comes to the eye. */
-fun pistol(legs: Pose, crouch: Double, pitch: Double, bearing: Double): Hold {
+/** To be loaded, a pistol comes this much nearer, this much lower and this far up at the muzzle. In metres and degrees. */
+private val PISTOL_IN = Vec3(0.02, -0.18, 0.19)
+private const val PISTOL_UP = 25.0
+
+/**
+ * Raises the pistol in both hands. The head stays upright and the gun comes to the eye. Dip goes from 0 to 1, where he
+ * holds it before his chest to load it.
+ */
+fun pistol(legs: Pose, crouch: Double, pitch: Double, bearing: Double, dip: Double = 0.0): Hold {
     val sockets = SOCKETS.getValue(Weapon.PISTOL)
     val facing = legs.facing(bearing)
     val aim = facing * turnX(pitch)
     val pose = legs.turned(crouch, pitch, bearing, PISTOL_BLADE, lean = 8.0)
     pose.face(aim)
     val eye = pose.frame(Bone.HEAD) * AIMING_EYE
-    val gun = Frame(eye + aim * (Vec3.FORWARD * PISTOL_REACH - sockets.sight!!.rear), aim)
+    val gun = Frame(eye + aim * (Vec3.FORWARD * PISTOL_REACH - sockets.sight!!.rear) + aim * PISTOL_IN * dip, aim * turnX(PISTOL_UP * dip))
     val right = pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * Vec3(0.6, -1.0, 0.0))
     val left = pose.reachHand(Side.LEFT, gun * sockets.support!!, facing * Vec3(-0.6, -1.0, 0.0))
     pose.closeRight()
@@ -159,11 +166,17 @@ fun blade(legs: Pose, crouch: Double, pitch: Double, bearing: Double): Hold {
     return Hold(pose, khukri, right, left)
 }
 
-/** Raises whatever the rules put in his hand. The pistol and the khukri come up at once. */
-fun hold(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double = 1.0) = when (weapon) {
-    Weapon.PISTOL -> pistol(legs, crouch, pitch, bearing)
+/** How far a gun with a stock sinks to be loaded, as a share of the way down. He looks over it at the enemy meanwhile. */
+private const val SINKS = 0.4
+
+/**
+ * Raises whatever the rules put in his hand. The pistol and the khukri come up at once. Dip is how far the gun has come
+ * down to be loaded, from 0 to 1.
+ */
+fun hold(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double = 1.0, dip: Double = 0.0) = when (weapon) {
+    Weapon.PISTOL -> pistol(legs, crouch, pitch, bearing, dip)
     Weapon.KHUKRI -> blade(legs, crouch, pitch, bearing)
-    else -> shoulder(weapon, legs, crouch, pitch, bearing, raised)
+    else -> shoulder(weapon, legs, crouch, pitch, bearing, raised * (1 - SINKS * dip))
 }
 
 /** How far these legs have the hips turned, in degrees clockwise from the way the model faces. */

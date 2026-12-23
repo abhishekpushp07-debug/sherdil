@@ -1,5 +1,6 @@
 package app.sherdil.actors.hold.tools
 
+import app.sherdil.actors.hold.Handling
 import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Quat
@@ -13,10 +14,12 @@ import app.sherdil.rules.Weapon
 
 private val STEEL = colour(0x3A3D40)
 private val WOOD = colour(0x6B4A2E)
+/** A box fresh from the pouch, so that the two can be told apart. */
+private val FRESH = Vec3(0.30, 0.27, 0.12)
 private val MARK = colour(0xE0B020)
 
 /** TEMPORARY. Blocks laid between the sockets, only to judge a hold until the real weapon meshes exist. */
-fun blockGun(weapon: Weapon, gun: Frame): List<Item> {
+fun blockGun(weapon: Weapon, gun: Frame, hands: Handling? = null): List<Item> {
     val sockets = SOCKETS.getValue(weapon)
     val bore = sockets.muzzle.y
     val pistol = weapon == Weapon.PISTOL
@@ -42,7 +45,13 @@ fun blockGun(weapon: Weapon, gun: Frame): List<Item> {
             add(bar(on(-0.05, bore - 0.01), on(0.18, bore - 0.01), 0.04, 0.06))
             add(bar(on(0.18, support.y), on(-support.z + 0.09, support.y), 0.042, 0.045, WOOD))
             add(bar(on(0.18, bore), sockets.muzzle, 0.018, 0.018))
-            sockets.feed?.takeIf { weapon != Weapon.SHOTGUN && weapon != Weapon.ROCKET }?.let { add(bar(it, it + Vec3(0.0, -0.16, -0.03), 0.026, 0.06)) }
+            if (hands == null) sockets.feed?.takeIf { weapon != Weapon.SHOTGUN && weapon != Weapon.ROCKET }?.let { add(bar(it, it + Vec3(0.0, -0.16, -0.03), 0.026, 0.06)) }
+        }
+        hands?.box?.let { box ->
+            // A rifle's box hangs from its lips. A pistol's stands up inside the grip, and only its foot is out.
+            val lips = if (pistol) Vec3(0.0, 0.095, -0.02) else Vec3.ZERO
+            val foot = if (weapon == Weapon.SMG) Vec3(-0.16, 0.0, 0.0) else if (pistol) Vec3(0.0, -0.015, 0.003) else Vec3(0.0, -0.16, -0.03)
+            add(bar(box.place * lips, box.place * foot, if (pistol) 0.02 else 0.026, if (pistol) 0.03 else 0.06, if (box.fresh) FRESH else STEEL))
         }
         sockets.butt?.takeIf { weapon != Weapon.ROCKET }?.let {
             add(bar(on(-0.05, bore - 0.015), it + Vec3(0.0, 0.0, -0.02), 0.035, 0.05, WOOD))

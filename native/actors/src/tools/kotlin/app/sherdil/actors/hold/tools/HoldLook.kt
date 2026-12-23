@@ -4,10 +4,13 @@ import app.sherdil.actors.hold.AIMING_EYE
 import app.sherdil.actors.hold.AIM_RANGES
 import app.sherdil.actors.hold.BUTT_REST
 import app.sherdil.actors.hold.Hold
+import app.sherdil.actors.hold.Recent
 import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.hold.hold
 import app.sherdil.actors.hold.pistol
+import app.sherdil.actors.hold.pouch
 import app.sherdil.actors.hold.shoulder
+import app.sherdil.actors.hold.with
 import app.sherdil.actors.rig.AT_EASE
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Frame
@@ -28,7 +31,13 @@ import app.sherdil.actors.rig.tools.watch
 import app.sherdil.actors.rig.turnX
 import app.sherdil.actors.rig.turnY
 import app.sherdil.actors.rig.turnZ
+import app.sherdil.rules.DT
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Slot
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.reloadTicks
+import app.sherdil.rules.scenarios.range
 import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.asin
@@ -114,6 +123,31 @@ private fun sweep(name: String, weapon: Weapon, from: Double) {
     }
 }
 
+/** The whole reload by the real rules, from the request to the hand back on the gun. */
+private fun load(name: String, weapon: Weapon, from: Double) {
+    val world = range().copy(foes = emptyList()).world(seed = 7)
+    world.soldier.hand = Slot.entries.first { it.fits(weapon) }
+    world.soldier[world.soldier.hand] = world.newGun(weapon, 5)
+    world.soldier.ammo.add(weapon.calibre!!, weapon.magazine)
+    val recent = Recent(world.soldier.id)
+    val ticks = reloadTicks(weapon) + 8
+    val shown = (0 until LOAD_FRAMES).map { 1 + it * (ticks - 1) / (LOAD_FRAMES - 1) }
+    val cells = mutableListOf<Cell>()
+    for (tick in 1..ticks) {
+        Rules.BASE.step(world, Input(reload = tick == 1))
+        recent.observe(world)
+        if (tick !in shown) continue
+        val held = hold(weapon, stand(), 0.0, 0.0, AHEAD, dip = recent.dip())
+        val hands = recent.hands(held.pouch)!!
+        val man = held.with(hands)
+        if (man.left.metres > 0.001) println("M $weapon tick $tick: the left hand is ${man.left} off")
+        val items = listOf(BODY.posed(man.pose)) + blockGun(weapon, man.gun, hands)
+        cells += Cell("%.2f s".format(tick * DT), draw(items, Camera.around(Vec3(0.0, 1.38, -0.25), from, 0.95), 300, 340))
+    }
+    sheet(name, LOAD_FRAMES / 2, cells)
+}
+private const val LOAD_FRAMES = 12
+
 private val LOOKS: Map<String, () -> Unit> = mapOf(
     "others" to {
         for (weapon in listOf(Weapon.ROCKET, Weapon.UBGL, Weapon.KHUKRI)) {
@@ -123,6 +157,10 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
             sheet("hold-$weapon", 4, listOf(0.0, 60.0, 180.0, 290.0).map { Cell("$weapon $it", draw(items, Camera.around(at, it, 1.1), 300, 320)) })
         }
     },
+    "rifle load" to { load("hold-load-rifle", Weapon.INSAS, from = 320.0) },
+    "ak load" to { load("hold-load-ak", Weapon.AK, from = 320.0) },
+    "smg load" to { load("hold-load-smg", Weapon.SMG, from = 320.0) },
+    "pistol load" to { load("hold-load-pistol", Weapon.PISTOL, from = 320.0) },
     // The bearings that keep both hands on, from the hips, whatever the pitch and however the hips stand.
     "range" to {
         for (weapon in Weapon.entries) {
@@ -218,5 +256,5 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
 
 /** Draws the named looks, or all of them. */
 fun main(args: Array<String>) {
-    for (name in args.ifEmpty { LOOKS.keys.toTypedArray() }) requireNotNull(LOOKS[name]) { "No look called $name. There are ${LOOKS.keys}" }()
+    for (name in args.ifEmpty { LOOKS.keys.toTypedArray() }) requireNotNull(LOOKS[name.replace('-', ' ')]) { "No look called $name. There are ${LOOKS.keys}" }()
 }
