@@ -6,7 +6,7 @@ import kotlin.math.roundToInt
 
 enum class Language { HINGLISH, HINDI, ENGLISH }
 
-/** The words of the loss screen. The advice is one line, or null when only the facts are known. */
+/** The words of the loss screen. The advice is one line that names the cause and what to do, or null when only the facts are known. */
 data class LossText(val title: String, val facts: List<String>, val advice: String?)
 
 /** One phrase in the order of the languages above. */
@@ -46,10 +46,10 @@ private val Cause.words get() = when (this) {
 }
 
 private val Reason.advice get() = when (this) {
-    Reason.BLAST -> Words("Dhamake se door raho.", "धमाके से दूर रहो।", "Keep clear of the blast.")
-    Reason.EXPOSED_SIDE -> Words("Aad ko beech mein rakho.", "आड़ को बीच में रखो।", "Keep cover in between.")
-    Reason.RELOADING_IN_THE_OPEN -> Words("Aad mein reload karo.", "आड़ में रीलोड करो।", "Reload behind cover.")
-    Reason.OPEN_GROUND -> Words("Aad se aad tak badho.", "आड़ से आड़ तक बढ़ो।", "Move from cover to cover.")
+    Reason.BLAST -> Words("Dhamaka paas tha: door raho.", "धमाका पास था: दूर रहो।", "Blast too close: keep away.")
+    Reason.EXPOSED_SIDE -> Words("Bagal khuli thi: aad badlo.", "बगल खुली थी: आड़ बदलो।", "Side exposed: shift cover.")
+    Reason.RELOADING_IN_THE_OPEN -> Words("Khule mein reload: aad lo.", "खुले में रीलोड: आड़ लो।", "Reload in the open: use cover.")
+    Reason.OPEN_GROUND -> Words("Khule mein the: aad pakdo.", "खुले में थे: आड़ पकड़ो।", "In the open: get to cover.")
 }
 
 private val FoeKind.words get() = when (this) {

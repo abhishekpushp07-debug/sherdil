@@ -59,7 +59,7 @@ class ReloadTest {
         val loaded = records().opened(records().save(live)).world
         val calibre = Weapon.INSAS.calibre!!
 
-        assertEquals(Action.Reload(ReloadStage.END, 1), loaded.soldier.action)
+        assertEquals(Action.Reload(loaded.soldier.gun!!.serial, ReloadStage.END, 1), loaded.soldier.action)
         assertEquals(5 to 150, loaded.soldier.gun!!.rounds to loaded.soldier.ammo[calibre])
         Rules.BASE.step(loaded, Input(holdFire = true))
         assertEquals(21 to 134, loaded.soldier.gun!!.rounds to loaded.soldier.ammo[calibre])

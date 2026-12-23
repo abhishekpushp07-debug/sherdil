@@ -88,6 +88,8 @@ class HandsAdverseTest {
                 if (gun.rounds >= gun.weapon.magazine) return "He reloads a full ${gun.weapon}"
                 if (soldier.ammo[calibre] == 0) return "He reloads ${gun.weapon} from nothing"
             }
+            is Action.Roll -> if (action.ticksLeft !in 1..ROLL_TICKS) return "A roll has ${action.ticksLeft} ticks left"
+            is Action.Recover -> if (action.ticksLeft !in 1..RECOVER_TICKS) return "He gets up for ${action.ticksLeft} more ticks"
             null -> Unit
             else -> return "Nothing here starts $action"
         }
