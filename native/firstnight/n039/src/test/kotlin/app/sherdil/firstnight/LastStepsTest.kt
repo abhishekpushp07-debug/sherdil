@@ -1,0 +1,57 @@
+package app.sherdil.firstnight
+
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.addToBag
+import app.sherdil.rules.length
+import app.sherdil.rules.minus
+import app.sherdil.rules.times
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The later steps on the real map. There are no enemies unless a case needs them. */
+class LastStepsTest {
+    private val attempt = Attempt(chowki7(), Rules.BASE, seed = 3).apply { world.foes.clear() }
+    private val world get() = attempt.world
+    private val night get() = Night.of(world)
+
+    private fun hold(id: Long?, ticks: Int) = repeat(ticks) { attempt.step(Input(take = id, holdFire = true)) }
+
+    private fun walk(to: Vec2) {
+        for (tick in 1..300) {
+            val way = to - world.soldier.pos
+            if (way.length < 0.1) return
+            attempt.step(Input(mx = way.x / way.length, my = way.y / way.length, holdFire = true))
+        }
+        error("He never reached $to")
+    }
+
+    @Test
+    fun `Late · after the minute the attack begins once and both spots can still be filled`() {
+        night.arrived = 0
+        var flares = 0
+        repeat(1900) {
+            attempt.step(Input(holdFire = true))
+            if (NightEvent.FlareUp in world.events) flares++
+        }
+        assertEquals("chowki7_defend", night.step?.id)
+        assertNull(attempt.view().button, "He carries nothing to place")
+        addToBag(world.soldier, DEVICE, 2)
+        for (spot in night.plant.spots) {
+            world.soldier.pos = spot.at
+            val button = attempt.view().button
+            assertEquals(spot.id, button)
+            repeat(60) {
+                attempt.step(Input(take = button, holdFire = true))
+                if (NightEvent.FlareUp in world.events) flares++
+            }
+        }
+        assertEquals(1, flares, "Placing late does not start a second attack")
+        assertEquals("chowki7_defend", night.step?.id, "A late placement does not end the defence")
+        assertTrue(night.ready)
+    }
+}
