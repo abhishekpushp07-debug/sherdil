@@ -3,6 +3,7 @@ package app.sherdil.actors.foe
 import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Socket
+import app.sherdil.actors.rig.Solved
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.solve
 import app.sherdil.rules.Cause
@@ -21,6 +22,7 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import kotlin.math.PI
 import kotlin.math.acos
+import kotlin.math.atan2
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -111,6 +113,42 @@ class JoltsTest {
             assertTrue(struck.all { it.palms() < 1.0 }, "$name: hands ${struck.maxOf { it.palms() }}")
             assertTrue(struck.indices.maxOf { still[it].barrel().y - struck[it].barrel().y } > 0.06, "$name: the gun dips")
         }
+    }
+
+    @Test
+    fun `Jolts · chest and head tip away from the round on every side, his knees give and a shoulder is knocked round`() {
+        val wrong = ArrayList<String>()
+        for ((side, from) in sides) for (stance in Stance.entries) for (deed in listOf(Deed.WATCH, Deed.AIM, Deed.SURRENDER)) {
+            val weapon = if (deed == Deed.SURRENDER) null else Weapon.AK
+            fun run(events: (Int) -> List<Event>): List<Solved> {
+                val world = yard().also { it.foe(1)!!.stance = stance }
+                val body = FoeBody(1)
+                return (1..50).map { tick ->
+                    Rules.EMPTY.with(Stage.FIRE) { it.events += events(tick) }.step(world, Input())
+                    body.observe(world, Doing(deed, 1, null, null, weapon))
+                    body.sample(1.0)!!.let { solve(it.pose, it.placement) }
+                }
+            }
+            val still = run { emptyList() }
+            val struck = run { if (it == 20) listOf(hit(from)) else emptyList() }
+            val away = Vec3(here.x - from.x, 0.0, here.y - from.y).unit()
+            /** How far a bone tips the way the round goes, in degrees. */
+            fun tips(bone: Bone) = (19..30).maxOf { i ->
+                fun lean(bones: Solved) = (bones[bone].turn * Vec3.UP).let { Math.toDegrees(atan2(it dot away, it.y)) }
+                lean(struck[i]) - lean(still[i])
+            }
+            fun twist() = (19..30).maxOf { i -> degrees((struck[i][Bone.CHEST].turn * Vec3(1.0, 0.0, 0.0)).let { it - Vec3.UP * it.y }, (still[i][Bone.CHEST].turn * Vec3(1.0, 0.0, 0.0)).let { it - Vec3.UP * it.y }) }
+            val sinks = (19..30).maxOf { still[it][Bone.PELVIS].at.y - struck[it][Bone.PELVIS].at.y }
+            val name = "$side, $stance, $deed"
+            val after = Bone.entries.maxOf { (struck[36][it].at - still[36][it].at).length }
+            // When he aims his knees are bent by 6 cm already.
+            val down = if (stance != Stance.STAND) 0.05 else if (deed == Deed.AIM) 0.08 else 0.1
+            val shows = tips(Bone.CHEST) > 8 && tips(Bone.HEAD) > 11 && twist() > 9 && sinks > down
+            if (!shows || after > 0.002) {
+                wrong += "$name: chest %.1f, head %.1f, twist %.1f, hips down %.3f, after 17 ticks %.4f".format(tips(Bone.CHEST), tips(Bone.HEAD), twist(), sinks, after)
+            }
+        }
+        assertTrue(wrong.isEmpty(), wrong.joinToString("\n", "\n"))
     }
 
     @Test
