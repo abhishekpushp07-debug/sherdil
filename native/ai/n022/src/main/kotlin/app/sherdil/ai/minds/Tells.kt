@@ -40,6 +40,11 @@ fun startTell(world: World, foe: Foe, act: Act, seconds: Double): Boolean {
     return true
 }
 
+/** Takes a running warning back, so that he does not do what he announced. */
+fun cancelTell(world: World, foe: Foe) {
+    Minds.of(world)[foe].pending = null
+}
+
 /** Lets one tick of his warning pass. */
 internal fun countDown(world: World, foe: Foe, mind: Mind) {
     val pending = mind.pending ?: return
