@@ -85,6 +85,7 @@ internal class NightHud(
     private val fire = RectF()
     private val use = RectF()
     private val retry = RectF()
+    private val health = HealthBar()
     private val helmet = ArmourPanel(ArmourPiece.HELMET)
     private val vest = ArmourPanel(ArmourPiece.VEST)
     private val headings = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
@@ -272,20 +273,23 @@ internal class NightHud(
             }
             drawLine(mid, 51f, mid, 61f, ink(gold, 4f))
         }
-        val hp = man.hp.coerceIn(0.0, 100.0).toFloat()
-        val x = w - 235f
-        val hpInk = if (hp < 30f) danger else green
+        health.read(man, w)
+        val x = health.left
+        val hpInk = if (health.points < 30) danger else green
         val cross = x + StatusHeader.crossCentre
         val arm = StatusHeader.crossRadius
         drawLine(cross - arm, 39f, cross + arm, 39f, ink(hpInk, 6f))
         drawLine(cross, 39f - arm, cross, 39f + arm, ink(hpInk, 6f))
-        label("${hp.roundToInt()}", x + StatusHeader.numberX, 50f, 30f, cream, Paint.Align.LEFT)
+        label(health.points.toString(), x + StatusHeader.numberX, 50f, 30f, cream, Paint.Align.LEFT)
         val icon = world.stanceIcon
         stance(icon, x)
         label(icon.title, x + StatusHeader.captionRight, 48f, StatusHeader.captionSize, cream, Paint.Align.RIGHT)
-        drawRoundRect(x, 62f, x + 210f, 76f, 5f, 5f, ink(panel))
-        drawRoundRect(x, 62f, x + 2.1f * hp, 76f, 5f, 5f, ink(hpInk))
-        drawLine(x + 157.5f, 62f, x + 157.5f, 76f, ink(panel, 3f))
+        with(health) {
+            drawRoundRect(left, top, right, bottom, 5f, 5f, ink(panel))
+            drawRoundRect(left, top, fill, bottom, 5f, 5f, ink(hpInk))
+            drawRect(mark - 3.5f, top, mark + 3.5f, bottom, ink(outline))
+            drawRect(mark - 1.5f, top, mark + 1.5f, bottom, ink(markInk))
+        }
         val stamina = (man.stamina / Player.STAMINA).toFloat().coerceIn(0f, 1f)
         drawRect(x, 83f, x + AwarenessEye.staminaWidth, 87f, ink(panel))
         drawRect(x, 83f, x + AwarenessEye.staminaWidth * stamina, 87f, ink(gold))
