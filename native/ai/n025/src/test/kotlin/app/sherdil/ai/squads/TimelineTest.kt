@@ -1,0 +1,122 @@
+package app.sherdil.ai.squads
+
+import app.sherdil.ai.minds.Changed
+import app.sherdil.ai.minds.State
+import app.sherdil.rules.Event
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+
+/** One cause and its effect in a fight. The message id joins the two, and the last tick is when it was delivered. */
+private data class Link(val from: String, val to: String, val message: Long, val at: Long, val delivered: Long, val men: List<Long>) {
+    val name get() = "$from to $to"
+    override fun toString() = "message $message: $name, tick $at to $delivered, men $men"
+}
+
+/** The names of all links a whole fight has. */
+private val WHOLE = listOf("shout to alert", "radio to alert", "call to arrival", "arrival to alert")
+
+class TimelineTest {
+    private val help = listOf(FoeKind.SARDAR, FoeKind.BANDOOKCHI)
+    private val away = Vec2(190.0, 20.0)
+
+    /** Man 1 sees the soldier. Man 2 is a mate in earshot, and the radio man 3 and his mate 4 are ninety metres away. */
+    private val scenario = walled(
+        "timeline", man(1, 50.0, 60.0, FoeKind.RADIOWALA), man(2, 70.0, 60.0), man(3, 140.0, 60.0, FoeKind.RADIOWALA), man(4, 150.0, 60.0),
+    ).with(SquadPlan(
+        listOf(PlannedSquad(1, listOf(1, 2)), PlannedSquad(2, listOf(3, 4))),
+        listOf(EntryPoint(1, Vec2(150.0, 100.0), EntryKind.DOOR)), Reinforcements(listOf(help)),
+    ))
+
+    private fun fight(): Pair<World, List<Pair<Long, Event>>> {
+        val world = scenario.world(1)
+        val rules = real.withArrivals()
+        val log = play(world, 400, rules).toMutableList()
+        // The call is out. Now he slips away, so that nobody who comes sees him himself.
+        world.soldier.pos = away
+        return world to log + play(world, 1_900, rules)
+    }
+
+    /** Joins every message to what it did. A message that did nothing, or an alarm that cannot be traced to one, is an error. */
+    private fun timeline(world: World, log: List<Pair<Long, Event>>): List<Link> {
+        val alarms = log.only<Changed>().filter { (_, change) -> change.to is State.Alert && change.from !is State.Lost && change.from !is State.Combat }
+        /** The men who turned alert in the tick after they were told. */
+        fun alarmed(men: List<Long>, tick: Long) = alarms.filter { it.first == tick + 1 && it.second.who in men }.map { it.second.who }
+        val told = log.only<Told>()
+        val links = buildList {
+            fun told(from: String, message: Long, sent: Long, delivered: Long) {
+                val words = told.filter { it.second.contact.message == message }
+                check(words.all { it.first == delivered && it.second.tick == delivered }) { "Message $message came at another tick than $delivered" }
+                val men = alarmed(words.map { it.second.receiver }, delivered)
+                if (men.isNotEmpty()) add(Link(from, "alert", message, sent, delivered, men))
+            }
+            for ((tick, shout) in log.only<Shout>()) told("shout", shout.contact.message, tick, tick)
+            val radio = log.only<Radio>().groupBy { it.second.contact.message }
+            for ((message, stages) in radio) {
+                val done = stages.find { it.second.stage == RadioStage.DONE } ?: continue
+                val start = checkNotNull(stages.find { it.second.stage == RadioStage.START }) { "Report $message never began" }
+                told("radio", message, start.first, done.first)
+            }
+            for ((tick, call) in log.only<HelpCall>().filter { it.second.eta != null }) {
+                val message = call.contact.message
+                val (came, arrival) = checkNotNull(log.only<Arrived>().find { it.second.call?.message == message }) { "Nobody came for call $message" }
+                val men = Squads.of(world).all.single { it.id == arrival.squad }.members.map { it.id }
+                add(Link("call", "arrival", message, tick, came, men))
+                val woken = alarmed(men, came)
+                check(woken.toSet() == men.toSet()) { "Call $message woke $woken, not $men" }
+                add(Link("arrival", "alert", message, came, came + 1, woken))
+            }
+        }
+        val traced = links.flatMap { it.men }.toSet()
+        // Man 1 is the only one who needs no message, because he saw for himself.
+        check(alarms.map { it.second.who }.toSet() - traced == setOf(1L)) { "Nobody told ${alarms.map { it.second.who }.toSet() - traced - 1L}" }
+        check(links.map { it.name }.toSet() == WHOLE.toSet()) { "Missing: ${WHOLE - links.map { it.name }.toSet()}" }
+        return links
+    }
+
+    @Test
+    fun `Timeline · every link names its message and tick`() {
+        val (world, log) = fight()
+        val links = timeline(world, log)
+        links.forEach(::println)
+        val by = links.groupBy { it.name }
+
+        // Man 1 shouts and man 2 hears. The report reaches man 3 two seconds later, and he calls out to man 4 in the same tick.
+        val (shout, relay) = by.getValue("shout to alert")
+        assertEquals(listOf(listOf(2L), listOf(4L)), listOf(shout.men, relay.men))
+        val radio = by.getValue("radio to alert").single()
+        assertEquals(listOf(3L), radio.men)
+        assertEquals(listOf(60L, radio.delivered), listOf(radio.delivered - radio.at, relay.at))
+        assertEquals(radio.message, log.only<Shout>().single { it.second.contact.message == relay.message }.second.relays)
+        // The call and the arrival carry one id, and help comes at the second the call promised.
+        val call = by.getValue("call to arrival").single()
+        val eta = assertNotNull(log.only<HelpCall>().single { it.second.stage == CallStage.SENT }.second.eta)
+        assertEquals(eta * 30L, call.delivered - call.at)
+        assertEquals(call.message to call.delivered, by.getValue("arrival to alert").single().let { it.message to it.at })
+        assertEquals(links.size - 1, links.map { it.message }.toSet().size, "Only the call and its arrival share an id")
+    }
+
+    @Test
+    fun `Timeline · a missing link or an empty list fails`() {
+        val (world, log) = fight()
+        timeline(world, log)
+        fun without(gone: (Event) -> Boolean) = log.filterNot { gone(it.second) }
+        val broken = mapOf(
+            "nothing" to emptyList(),
+            "no shout" to without { it is Shout && it.relays == null },
+            "no radio" to without { it is Radio },
+            "no start" to without { it is Radio && it.stage == RadioStage.START },
+            "no words" to without { it is Told },
+            "no call" to without { it is HelpCall },
+            "no arrival" to without { it is Arrived },
+            "no alarm" to without { it is Changed && it.to is State.Alert },
+            "another message" to log.map { (tick, event) -> tick to if (event is Arrived) event.copy(call = event.call!!.copy(message = 99)) else event },
+            "words a tick late" to log.map { (tick, event) -> tick + (if (event is Told) 1 else 0) to event },
+        )
+        for ((name, other) in broken) assertFailsWith<IllegalStateException>(name) { timeline(world, other) }
+    }
+}

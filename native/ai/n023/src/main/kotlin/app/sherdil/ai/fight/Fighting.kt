@@ -12,6 +12,7 @@ import app.sherdil.rules.Gun
 import app.sherdil.rules.Part
 import app.sherdil.rules.Posture
 import app.sherdil.rules.Rules
+import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
@@ -39,6 +40,9 @@ class Fighter {
     /** Whose front he keeps out of while he walks, as he last saw him. */
     var avoid: Avoid? = null
 
+    /** What his squad has him do. With null he does what his kind does. */
+    var role: SquadRole? = null
+
     /** His squad wants one blind burst from him. */
     internal var blind = false
     internal var route = Route()
@@ -52,6 +56,7 @@ class Fighter {
         it.holds = holds
         it.busy = busy
         it.avoid = avoid
+        it.role = role
         it.route = route.copy()
         it.plan = plan
         it.tried = tried
@@ -63,6 +68,7 @@ class Fighter {
         add(holds)
         add(busy)
         addOptional(avoid) { it.digest(this) }
+        add(role)
         route.digest(this)
         addOptional(plan) { it.digest(this) }
         add(blind)
