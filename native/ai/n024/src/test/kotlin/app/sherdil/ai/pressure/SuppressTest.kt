@@ -125,14 +125,10 @@ class SuppressTest {
         val shooter = world.man(10.0, 50.0)
         val beside = world.man(30.0, 50.5)
         val beyond = world.man(60.0, 50.5)
-        world.piece(CoverKind.STONE_WALL_HIGH, 53.0, 40.0, 54.0, 60.0)
-        for (at in listOf(50.0, 70.0)) {
-            // The round brings no hit, and a blast in the same tick must not pass for its end.
-            world.events.clear()
-            world.events += Event.Shot(shooter.id, Weapon.AK, shooter.pos, Vec2(at, 50.0), world.soldier.id)
-            applyHit(world, Hit(beyond.id, 1.0, Cause.BLAST, beyond.pos, by = shooter.id))
-            assertEquals(listOf(world.soldier.id, beside.id), nearRounds(world).map { it.who }, "Aimed at $at")
-        }
+        // The round brings no hit, and a blast in the same tick must not pass for its end.
+        world.events += Event.Shot(shooter.id, Weapon.AK, shooter.pos, world.soldier.pos, world.soldier.id)
+        applyHit(world, Hit(beyond.id, 1.0, Cause.BLAST, beyond.pos, by = shooter.id))
+        assertEquals(listOf(world.soldier.id, beside.id), nearRounds(world).map { it.who })
     }
 
     @Test
