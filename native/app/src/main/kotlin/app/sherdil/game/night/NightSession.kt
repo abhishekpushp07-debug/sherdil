@@ -166,8 +166,9 @@ internal class NightSession(private val attempt: Attempt) {
         sprinting = false
     }
 
-    fun target(id: Long) {
-        if (id in world.visible && world.foe(id)?.hostile == true) enemyTap = id
+    /** Null is a deliberate look-only selection. A later tap supersedes any unsent one. */
+    fun target(id: Long?) {
+        enemyTap = id?.takeIf { it in world.visible && world.foe(it)?.hostile == true }
     }
 
     private fun controls(): Input {

@@ -103,8 +103,8 @@ internal fun NightSession.faceWarning(id: Long, camera: ChaseCamera) {
     val foe = world.foe(id)?.takeIf { it.hostile } ?: return
     camera.face(foe.pos.x, foe.pos.y)
     val man = world.soldier
-    val gun = man.gun ?: return
-    if (id in world.visible && distance(man.pos, foe.pos) <= gun.weapon.sight.limit &&
-        targetFactor(world, man, foe) > 0.0
-    ) target(id)
+    val gun = man.gun
+    val inReach = gun != null && id in world.visible &&
+        distance(man.pos, foe.pos) <= gun.weapon.sight.limit && targetFactor(world, man, foe) > 0.0
+    target(if (inReach) id else null)
 }
