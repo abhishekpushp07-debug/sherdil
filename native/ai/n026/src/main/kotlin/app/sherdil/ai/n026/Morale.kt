@@ -144,6 +144,9 @@ class Morale : Part {
     /** Where every tied man was left. He is no foe any more, so nothing can aim at him. */
     val tied = sortedMapOf<Long, TiedMan>()
 
+    /** Freed people on their way, and the shelter each of them walks to. They are nobody's foes and stand on no roster. */
+    internal val freed = sortedMapOf<Long, Vec2>()
+
     private val done = linkedSetOf<Deed>()
 
     /** What the soldier did to helpless men in this run, in order. */
@@ -231,6 +234,7 @@ class Morale : Part {
         it.prisoners += prisoners
         it.tying = tying
         it.tied += tied
+        it.freed += freed
         it.done += done
         it.intel += intel
     }
@@ -263,6 +267,10 @@ class Morale : Part {
             add(left.pos)
             add(left.heading)
         }
+        addAll(freed.entries) { (person, shelter) ->
+            add(person)
+            add(shelter)
+        }
         addAll(done) {
             add(it.who)
             add(it.kind)
@@ -288,6 +296,7 @@ fun Rules.withMorale(below: Below): Rules = this
     .with(Stage.AI) { world -> Morale.of(world).enrol(world, below.squads(world)) }
     .with(Stage.AI) { world -> Morale.of(world).runAway(world, below) }
     .with(Stage.AI, ::holdFire)
+    .with(Stage.AI) { world -> Morale.of(world).walkFreed(world, below) }
     // Late enough to see the hits of this tick and the reinforcements that the director brings in after them.
     .with(Stage.ITEMS) { world -> Morale.of(world).noticeHarm(world) }
     .with(Stage.ITEMS) { world -> Morale.of(world).weigh(world, below) }

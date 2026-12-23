@@ -4,9 +4,9 @@ import app.sherdil.rules.World
 
 /** What this phase says to the player. The keys are those of the shared string table. */
 enum class Word(val key: String, val hinglish: String, val hindi: String, val english: String) {
-    TIE_PROMPT("tie.prompt", "Haath baandho", "हाथ बाँधो", "Tie his hands"),
-    IZZAT_LOST("izzat.lost", "Izzat ghati", "इज़्ज़त घटी", "Honour lost"),
-    IZZAT_GAIN("izzat.gain", "Izzat badhi", "इज़्ज़त बढ़ी", "Honour gained"),
+    TIE_PROMPT("tie.prompt", "Haath baandho", "इसके हाथ बाँधो", "Tie his hands"),
+    IZZAT_LOST("izzat.lost", "Izzat ghati", "इज़्ज़त घटी", "Honour fell"),
+    IZZAT_GAIN("izzat.gain", "Izzat badhi", "इज़्ज़त बढ़ी", "Honour rose"),
 }
 
 /** The button to show now, and how much of the tying is done, from 0 to 1. */

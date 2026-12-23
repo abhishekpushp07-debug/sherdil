@@ -1,14 +1,23 @@
 package app.sherdil.rules.tools
 
+import app.sherdil.rules.Calibre
 import app.sherdil.rules.DT
+import app.sherdil.rules.Event
 import app.sherdil.rules.Pilot
 import app.sherdil.rules.Player
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Zone
 import app.sherdil.rules.distance
+import app.sherdil.rules.eyes
 import app.sherdil.rules.forward
+import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.randomPilot
 import app.sherdil.rules.scenarios.SCENARIOS
 import app.sherdil.rules.slide
@@ -17,8 +26,12 @@ import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.system.exitProcess
 
-private const val WARM_UP = 3_000
-private const val SAMPLES = 6_000
+const val WARM_UP = 3_000
+const val SAMPLES = 6_000
+private const val SIGHT_LINES = 60
+
+/** His rifle never runs out, so he is still shooting when the timing begins. */
+val BENCH_RULES = Rules.BASE.with(Stage.END) { it.soldier.ammo.add(Calibre.MM556, Calibre.MM556.carry) }
 
 /** He heads for another piece of cover close by after this many ticks. */
 private const val LEG_TICKS = 120
@@ -26,7 +39,7 @@ private const val LEG_METRES = 25.0
 
 fun p99(times: LongArray): Long = times.sorted()[ceil(times.size * 0.99).toInt() - 1]
 
-/** Runs and sprints by turns at one box after another, with busy hands. */
+/** Runs and sprints by turns at one box after another, with busy hands. He keeps his rifle up and never drops anything. */
 fun coverPilot(seed: Long): Pilot {
     val hands = randomPilot(seed)
     val rng = Rng(seed)
@@ -39,28 +52,29 @@ fun coverPilot(seed: Long): Pilot {
                     .filter { distance(at, it) < LEG_METRES },
             )
         }
-        hands(world).copy(mx = goal.x - at.x, my = goal.y - at.y, sprint = world.tick / LEG_TICKS % 2 == 0L, stance = null)
+        hands(world).copy(
+            mx = goal.x - at.x, my = goal.y - at.y, sprint = world.tick / LEG_TICKS % 2 == 0L, stance = null,
+            holdFire = false, swap = null, drop = false, dropPack = null,
+        )
     }
 }
 
-/**
- * Times the rules alone. Graphics have their own budget and their own check.
- * No enemy walks yet, so a second clock times all of them running once a tick and turning back at whatever they meet.
- */
-fun main(args: Array<String>) {
-    val limit = args.getOrElse(0) { "4" }.toDouble()
+/** Times the rules alone. No enemy walks yet, so a second clock times all of them running once a tick and turning back at whatever they meet. */
+private fun timeWalking(): Double {
     val world = SCENARIOS.getValue("crowd")().world(seed = 1)
     val pilot = coverPilot(1)
     val steps = LongArray(SAMPLES)
     val walks = LongArray(SAMPLES)
+    val both = LongArray(SAMPLES)
     var bumps = 0
+    var shots = 0
     val rng = Rng(2)
     val places = Array(world.foes.size) { world.foes[it].pos }
     val ways = Array(places.size) { forward(rng.between(0.0, 2 * PI)) * (Player.RUN * DT) }
     for (step in -WARM_UP until SAMPLES) {
         val input = pilot(world)
         val start = System.nanoTime()
-        Rules.BASE.step(world, input)
+        BENCH_RULES.step(world, input)
         val stepped = System.nanoTime()
         for (foe in places.indices) {
             val moved = slide(world, places[foe], ways[foe])
@@ -71,12 +85,55 @@ fun main(args: Array<String>) {
         if (step < 0) continue
         steps[step] = stepped - start
         walks[step] = walked - stepped
+        both[step] = walked - start
         if (world.soldier.bumped) bumps++
+        shots += world.events.count { it is Event.Shot }
     }
     check(world.tick == (WARM_UP + SAMPLES).toLong()) { "The run ended at tick ${world.tick}, so later samples are empty" }
-    val slowStep = p99(steps) / 1e6
-    val slowWalk = p99(walks) / 1e6
-    println("Crowd step p99: %.4f ms over %d warmed steps, limit %.4f ms, bumps %d".format(slowStep, SAMPLES, limit, bumps))
-    println("%d enemies walking p99: %.4f ms, limit %.4f ms".format(places.size, slowWalk, limit))
-    if (slowStep >= limit || slowWalk >= limit || bumps == 0) exitProcess(1)
+    val slow = p99(both) / 1e6
+    println("Crowd step p99: %.4f ms over %d warmed steps, bumps %d ticks in contact, shots %d".format(p99(steps) / 1e6, SAMPLES, bumps, shots))
+    println("%d enemies walking p99: %.4f ms".format(places.size, p99(walks) / 1e6))
+    println("Both together p99: %.4f ms".format(slow))
+    check(bumps > 0 && shots > 0) { "Bumps: $bumps, shots: $shots. The time says nothing about contact or fire" }
+    return slow
+}
+
+/** The crowd on twelve terraces, each at its own height, so sight has to follow the ground. */
+fun hills(crowd: Scenario) = crowd.copy(
+    zones = List(12) { Zone(Shape.Box(it % 4 * 52.0 + 4, it / 4 * 70.0 + 5, 40.0, 55.0), Surface.GRASS, 0.5 + it * 7 % 12 * 0.5) },
+)
+
+/** Times one tick of the base rules plus the sight lines that the enemies will ask for. It answers with the p99 in milliseconds. */
+private fun timeSight(name: String, scenario: Scenario): Double {
+    val world = scenario.world(seed = 1)
+    val lookouts = List(SIGHT_LINES) { world.foes[it * world.foes.size / SIGHT_LINES] }
+    lookouts.forEachIndexed { index, foe -> foe.stance = Stance.entries[index % Stance.entries.size] }
+    val pilot = randomPilot(1)
+    val times = LongArray(SAMPLES)
+    var clear = 0
+    for (step in -WARM_UP until SAMPLES) {
+        val input = pilot(world)
+        val start = System.nanoTime()
+        Rules.BASE.step(world, input)
+        val soldier = world.soldier
+        val seen = lookouts.count { lineOfSight(world, it.pos, it.eyes, soldier.pos, soldier.eyes) }
+        if (step < 0) continue
+        times[step] = System.nanoTime() - start
+        clear += seen
+    }
+    check(world.tick == (WARM_UP + SAMPLES).toLong()) { "The run ended at tick ${world.tick}, so later samples are empty" }
+    val blocked = SAMPLES * SIGHT_LINES - clear
+    check(clear > 0 && blocked > 0) { "Clear lines: $clear, blocked lines: $blocked. The time says nothing about the other kind" }
+    val slow = p99(times) / 1e6
+    println("%s: p99 %.4f ms, median %.4f ms. Sight lines a step: %d. Clear: %d, blocked: %d".format(name, slow, times.sorted()[SAMPLES / 2] / 1e6, SIGHT_LINES, clear, blocked))
+    return slow
+}
+
+/** Graphics have their own budget and their own check. */
+fun main(args: Array<String>) {
+    val limit = args.getOrElse(0) { "4" }.toDouble()
+    val crowd = SCENARIOS.getValue("crowd")()
+    val slowest = maxOf(timeWalking(), timeSight("Crowd", crowd), timeSight("Crowd on hills", hills(crowd)))
+    println("Slowest p99 over %d warmed steps: %.4f ms, limit %.4f ms".format(SAMPLES, slowest, limit))
+    if (slowest >= limit) exitProcess(1)
 }

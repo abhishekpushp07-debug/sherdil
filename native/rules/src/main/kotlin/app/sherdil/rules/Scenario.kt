@@ -10,7 +10,14 @@ data class ScenarioCover(val kindId: String, val shape: Shape, val id: Long? = n
 /** An itemId that names a weapon is a loaded gun. */
 data class ScenarioItem(val id: Long, val itemId: String, val pos: Vec2, val count: Int = 1)
 
-data class ScenarioFoe(val id: Long, val kind: FoeKind, val pos: Vec2, val routine: Routine = Routine.Stand)
+data class ScenarioFoe(
+    val id: Long,
+    val kind: FoeKind,
+    val pos: Vec2,
+    val routine: Routine = Routine.Stand,
+    /** He is there on every level and never copied, such as the man with the intel. */
+    val always: Boolean = false,
+)
 
 /** Someone who takes no part in the fight. Nothing can hurt him. */
 data class ScenarioCivilian(val id: Long, val pos: Vec2)
@@ -43,6 +50,8 @@ data class Scenario(
     val lamps: List<Vec2> = emptyList(),
     val kit: Kit = Kit(),
     val civilians: List<ScenarioCivilian> = emptyList(),
+    /** The level that the number of foes was scaled for. Null as the author wrote it. */
+    val level: Difficulty? = null,
     val setups: List<Setup> = emptyList(),
 ) {
     private val placedIds get() = cover.mapNotNull { it.id } + items.map { it.id } + foes.map { it.id } + civilians.map { it.id }
@@ -93,6 +102,7 @@ data class Scenario(
     fun world(seed: Long, options: Options = Options()): World {
         val problems = problems()
         require(problems.isEmpty()) { "Invalid scenario $id: ${problems.joinToString()}" }
+        require(level == null || level == options.difficulty) { "Scenario $id is scaled for $level, not ${options.difficulty}" }
         var nextId = maxOf(SOLDIER_ID, placedIds.maxOrNull() ?: SOLDIER_ID) + 1
         val cover = cover.map { checkNotNull(it.kind).let { kind -> Cover(it.id ?: nextId++, kind, it.shape, kind.hp) } }
         val items = items.map { item ->
