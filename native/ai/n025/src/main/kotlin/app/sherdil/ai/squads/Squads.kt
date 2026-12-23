@@ -128,6 +128,8 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
     internal fun settle(mood: Mood, over: Boolean) {
         if (mood == Mood.ENGAGED && state == Mood.ENGAGED) combatTicks++
         state = mood
+        // A call that nobody made while they fought or searched is not due any more. It takes another fight.
+        if (mood == Mood.CALM) combatTicks = minOf(combatTicks, SquadTable.CALL_TICKS - 1)
         if (over) {
             lastKnown = null
             combatTicks = 0
