@@ -18,7 +18,7 @@ fun main(args: Array<String>) = bakePatrolAssets(File(args.single()))
 
 internal fun bakePatrolAssets(folder: File) {
     packWeapons(folder)
-    folder.resolve("soldier.bin").writeBytes(packPatrol(SOLDIER, Weapon.INSAS, includeWeapon = false))
+    folder.resolve("soldier.bin").writeBytes(packPatrol(SOLDIER, Weapon.INSAS, includeWeapon = false, webbing = patrolWebbing()))
     folder.resolve("sentry.bin").writeBytes(packPatrol(SOLDIER, Weapon.AK, includeWeapon = false))
     packFieldKit(folder)
 }

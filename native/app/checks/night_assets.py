@@ -107,27 +107,42 @@ def audit(path):
         parts = [name for name in apk.namelist() if name.startswith("assets/patrol/") and name.endswith(".bin")]
         kit = {"ruck1", "ruck2", "ruck3"}
         assert len(parts) == 16 and kit <= {Path(name).stem for name in parts}
-        worn_vertices = 0
+        worn_vertices = worn_triangles = 0
         for part in parts:
+            name = Path(part).stem
             data = BytesIO(apk.read(part))
             assert data.read(4) == b"SDA1"
             joints, n, k = read(data, ">III")
             assert joints == 69 and 3 <= n <= 65535 and 3 <= k <= 393210 and k % 3 == 0
-            body = Path(part).stem in {"soldier", "sentry"}
-            pack = Path(part).stem in kit
-            if pack or Path(part).stem == "soldier":
+            pack = name in kit
+            if pack or name == "soldier":
                 worn_vertices += n
+                worn_triangles += k // 3
+            expected_roles = {240, 208} if name == "soldier" else {255 if name == "sentry" else 192 if pack else 128}
+            roles = []
             for x, y, z, alpha, *skin in Struct("<3f3xB4B4H").iter_unpack(data.read(n * 28)):
                 assert all(map(isfinite, (x, y, z))) and sum(skin[4:]) == 65535
-                if body:
-                    assert alpha == 255 and max(skin[:4]) < joints - 1
+                assert alpha in expected_roles, (name, alpha)
+                roles.append(alpha)
+                if alpha in (240, 208, 255):
+                    assert max(skin[:4]) < joints - 1, (name, alpha)
                 elif pack:
-                    assert alpha == 192
                     assert {j for j, w in zip(skin[:4], skin[4:]) if w} <= {2, 3}
                 else:
-                    assert alpha == 128 and skin[0] == joints - 1 and skin[4] == 65535
-            assert max(read(data, f"<{k}H")) < n and not data.read(1)
-        assert worn_vertices <= 65535
+                    assert skin[:4] == [joints - 1, 0, 0, 0] and skin[4:] == [65535, 0, 0, 0]
+            assert len(roles) == n and set(roles) == expected_roles, name
+            faces = read(data, f"<{k}H")
+            assert max(faces) < n and not data.read(1)
+            if name == "soldier":
+                # The role reaches the shader through interpolated COLOR.a.
+                # Never share a face across the webbing and jacket roles.
+                assert roles == sorted(roles, reverse=True)
+                counts = Counter()
+                for a, b, c in zip(faces[0::3], faces[1::3], faces[2::3]):
+                    assert roles[a] == roles[b] == roles[c], "Mixed soldier material roles"
+                    counts[roles[a]] += 1
+                assert counts[240] > 0 and 0 < counts[208] <= 95 and k // 3 <= 14000
+        assert worn_vertices <= 65535 and worn_triangles <= 18000
         return f"{count} landscape batches, {tris} triangles, {len(parts)} separate patrol meshes"
 
 

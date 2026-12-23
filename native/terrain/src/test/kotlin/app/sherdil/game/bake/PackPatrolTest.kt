@@ -74,6 +74,50 @@ class PackPatrolTest {
         }
     }
 
+    @Test fun thePlayerWebbingSharesTheBodyPaletteWithinTheClothingBudget() {
+        val webbing = patrolWebbing()
+        assertTrue(webbing.triangles > 0)
+        assertTrue(webbing.triangles <= 95)
+        val plain = packPatrol(listOf(cloth), Weapon.INSAS, includeWeapon = false)
+        val worn = packPatrol(listOf(cloth), Weapon.INSAS, includeWeapon = false, webbing = webbing)
+        val file = ByteBuffer.wrap(worn)
+        assertEquals(0x53444131, file.int)
+        assertEquals(JOINTS + 1, file.int)
+        val vertices = file.int
+        val indices = file.int
+        val webbingCorners = webbing.parts.values.flatMap { it.asList() }
+        val referenced = webbingCorners.distinct()
+        assertEquals(cloth.vertices + referenced.size, vertices)
+        assertEquals(3 + 3 * webbing.triangles, indices)
+        assertEquals(16 + 28 * vertices + 2 * indices, worn.size)
+        file.order(ByteOrder.LITTLE_ENDIAN)
+        repeat(vertices) { i ->
+            val at = file.position()
+            repeat(3) { assertTrue(file.float.isFinite()) }
+            repeat(3) { file.get() }
+            val alpha = file.get().toInt() and 255
+            val bones = IntArray(4) { file.get().toInt() and 255 }
+            val weights = IntArray(4) { file.short.toInt() and 65535 }
+            assertTrue(bones.all { it < JOINTS })
+            assertEquals(65535, weights.sum())
+            if (i < cloth.vertices) {
+                assertEquals(240, alpha)
+                assertArrayEquals(plain.copyOfRange(at, at + 15), worn.copyOfRange(at, at + 15))
+                assertArrayEquals(plain.copyOfRange(at + 16, at + 28), worn.copyOfRange(at + 16, at + 28))
+            } else {
+                assertEquals(208, alpha)
+                val source = referenced[i - cloth.vertices] * 4
+                assertArrayEquals(webbing.joints.copyOfRange(source, source + 4), bones)
+                for (k in weights.indices) assertEquals(webbing.weights[source + k], weights[k] / 65535f, .00002f)
+            }
+        }
+        repeat(indices) { i ->
+            val index = file.short.toInt() and 65535
+            assertEquals(if (i < 3) i else cloth.vertices + referenced.indexOf(webbingCorners[i - 3]), index)
+        }
+        assertEquals(0, file.remaining())
+    }
+
     @Test fun onlySentryClothIsDarkerThanItsMatchingHelmetPrint() {
         // Same print coordinates, light and fabric. Only the controlling bone differs.
         val swatch = MeshBuilder().apply {

@@ -36,15 +36,15 @@ fun main(args: Array<String>) {
 }
 
 /** An empty body selects just the weapon. All variants share one palette and vertex format. */
-internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean = true, kit: Boolean = false): ByteArray {
+internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean = true, kit: Boolean = false, webbing: Mesh? = null): ByteArray {
     require((body.isNotEmpty() || includeWeapon) && JOINTS < 256)
     val rifle = if (includeWeapon) blockGun(weapon, Frame(Vec3.ZERO)) else emptyList()
-    val triangles = body.sumOf { it.triangles } + rifle.sumOf { it.mesh.triangles }
+    val triangles = body.sumOf { it.triangles } + rifle.sumOf { it.mesh.triangles } + (webbing?.triangles ?: 0)
     val vertices = ByteBuffer.allocate(STRIDE * minOf(65535, triangles * 3)).order(ByteOrder.LITTLE_ENDIAN)
     val indices = ByteBuffer.allocate(triangles * 6).order(ByteOrder.LITTLE_ENDIAN)
 
     // Share vertices within each material. Seams can have different prints even where positions meet.
-    fun append(mesh: Mesh, rigid: FloatArray? = null) {
+    fun append(mesh: Mesh, rigid: FloatArray? = null, role: Int = if (kit) 192 else 255) {
         for ((surface, corners) in mesh.parts) {
             val ids = IntArray(mesh.vertices) { -1 }
             for (i in corners) {
@@ -58,7 +58,7 @@ internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean
                     vertices.shade(mesh, i, surface, n, rigid == null && weapon == Weapon.AK)
                     if (rigid == null) {
                         // The jacket shader must not print its braces on top of worn gear.
-                        vertices.put((if (kit) 192 else 255).toByte())
+                        vertices.put(role.toByte())
                         vertices.skin(mesh, i * 4)
                     } else {
                         // Each rifle part is already in grip space. At runtime joint JOINTS is
@@ -72,7 +72,8 @@ internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean
             }
         }
     }
-    for (mesh in body) append(mesh)
+    for (mesh in body) append(mesh, role = if (webbing != null) 240 else if (kit) 192 else 255)
+    if (webbing != null) append(webbing, role = 208)
     for (part in rifle) append(part.mesh, part.palette)
     val result = ByteArrayOutputStream(16 + vertices.position() + indices.position())
     DataOutputStream(result).use { out ->

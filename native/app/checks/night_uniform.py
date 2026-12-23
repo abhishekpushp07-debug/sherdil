@@ -89,10 +89,12 @@ def inspect(apk, trace):
         soldier = rig_mesh(ctx, program, body)
         sentry = rig_mesh(ctx, program, package.read("assets/patrol/sentry.bin"))
     track = leg_samples(body)
-    # Host-only control. Retag the exact same geometry as equipment (alpha 128)
-    # to remove the printed fabric while retaining the light, pose and folds.
+    # Host-only control. Retag the jacket and trousers as plain equipment.
+    # Leave the raised webbing alone so the control changes only uniform print.
     n, = unpack_from(">I", body, 8)
-    body[16 + 15:16 + n * 28:28] = bytes([128]) * n
+    roles = slice(16 + 15, 16 + n * 28, 28)
+    assert set(body[roles]) == {240, 208}
+    body[roles] = bytes(128 if alpha == 240 else alpha for alpha in body[roles])
     unprinted = rig_mesh(ctx, program, body)
     joints = ctx.texture((4, 69), 4, dtype="f4")
     joints.filter = (gl.NEAREST, gl.NEAREST)

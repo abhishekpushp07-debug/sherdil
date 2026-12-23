@@ -52,7 +52,7 @@ fragment {
 
     // Metres on the original jacket, trouser legs and helmet cover. Reduce
     // broken edges to the underlying print before their cells become subpixel.
-    vec3 fatigues(vec3 base, vec4 cut, float pitchM) {
+    vec3 fatigues(vec3 base, vec4 cut, float pitchM, bool raisedWebbing) {
         vec2 q = cut.xy + cut.z * vec2(0.71, -0.53);
         float broad = dye(q * vec2(13.0, 21.0));
         float grain = dye((q.yx + vec2(0.13, 0.29)) * vec2(64.0, 49.0)) - 0.5;
@@ -83,14 +83,14 @@ fragment {
             float strap = side - 0.121 + 0.044 * smoothstep(0.05, 0.41, cut.y);
             float braces = max(abs(strap) - 0.022, -cut.y);
             float belt = abs(cut.y) - 0.031;
-            float edge = min(belt, braces);
+            float edge = raisedWebbing ? belt : min(belt, braces);
             float binding = smoothstep(-0.012 - pitchM, -0.006 + pitchM, edge);
             vec3 canvas = vec3(1.27, 1.16, 0.94) * (1.0 - 0.54 * binding);
             // Short reinforcing tabs wrap the belt. The metal slider sits
             // above each tab, catching the light only on its top flange.
             float tab = max(abs(strap) - 0.014, abs(cut.y) - 0.037);
             float slider = max(abs(strap) - 0.022, abs(cut.y - 0.104) - 0.019);
-            float trim = min(tab, abs(slider) - 0.005);
+            float trim = raisedWebbing ? tab : min(tab, abs(slider) - 0.005);
             float catchLight = 1.0 - smoothstep(0.0, 0.006 + pitchM, abs(cut.y - 0.123));
             vec3 fittings = vec3(0.49, 0.49, 0.48) + vec3(1.24, 1.12, 1.15) * catchLight;
             canvas = mix(fittings, canvas, smoothstep(-pitchM, pitchM, trim));
@@ -199,11 +199,17 @@ fragment {
         vec3 footprint = fwidth(cut.xyz);
         float pitchM = max(max(footprint.x, footprint.y), max(footprint.z, 0.001));
         vec3 albedo = getColor().rgb;
-        // SDA1 body alpha is 255, pack 192, rifle 128. Leave the weapon,
-        // gloves, boots and face with their original material response.
-        if (getColor().a > 0.8 && pitchM < 0.05 && cut.y > -0.75 && abs(cut.x) < 0.5
+        // SDA1 roles are sentry 255, player 240, tape 208, pack 192 and rifle 128.
+        // Keep the fabric print off gloves, boots, face and raised tapes.
+        if (getColor().a > .89 && pitchM < 0.05 && cut.y > -0.75 && abs(cut.x) < 0.5
                 && (cut.y < 0.45 || cut.w > 0.0)) {
-            albedo = mix(fatigues(albedo, cut, pitchM), albedo, smoothstep(0.017, 0.05, pitchM));
+            albedo = mix(fatigues(albedo, cut, pitchM, getColor().a < .97), albedo, smoothstep(0.017, 0.05, pitchM));
+        } else if (getColor().a > .80 && getColor().a < .84 && pitchM < .035) {
+            // Cross-woven cotton tapes keep a small highlight on their nap.
+            vec2 weave = cut.xy + cut.z * vec2(.39,-.47);
+            float grain = dye(weave * vec2(107.,155.)) - .5;
+            float dyeWash = dye(weave.yx * vec2(24.,17.)) - .5;
+            albedo *= 1. + .27*dyeWash + .37*grain*(1. - smoothstep(.006,.018,pitchM));
         } else if (getColor().a > .70 && getColor().a < .78 && pitchM < .025) {
             albedo = mix(canvasKit(albedo, cut.xyz, pitchM), albedo, smoothstep(.008, .025, pitchM));
         }
