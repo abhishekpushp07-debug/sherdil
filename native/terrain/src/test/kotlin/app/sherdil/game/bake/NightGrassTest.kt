@@ -25,6 +25,64 @@ class NightGrassTest {
             .95 * (1 - blend(102, 115))
     }
 
+    @Test fun leePocketsFrameBothBuildingsWithoutCoveringLampsDoorsLootOrStairs() {
+        val scene = chowki7().withArmouryDoor().scenario
+        val access = scene.items.map { it.pos } + scene.lamps
+        val data = ByteBuffer.wrap(nightGrass().single().encode()).order(ByteOrder.LITTLE_ENDIAN)
+        val count = data.int / 4
+        assertTrue(count <= 2047)
+        val north = IntArray(2)
+        val south = IntArray(2)
+        val side = IntArray(2)
+        val silver = IntArray(2)
+        val stalks = IntArray(2)
+        val farther = IntArray(2)
+        repeat(count) { card ->
+            val from = 8 + card * 80
+            fun axis(offset: Int) = List(4) { data.getFloat(from + it * 20 + offset).toDouble() }
+            val xs = axis(0)
+            val zs = axis(8)
+            val west = xs.min()
+            val east = xs.max()
+            val top = zs.min()
+            val bottom = zs.max()
+            if (bottom < 88.0) {
+                farther[if (east < 77.7) 0 else 1]++
+                assertTrue("No tall silhouettes in the distance", axis(4).max() < 4.30)
+                return@repeat
+            }
+            val index = when {
+                west < 59.5 && east > 48.5 && bottom > 91.0 && top < 101.0 -> 0
+                west < 88.5 && east > 80.0 && bottom > 92.0 && top < 100.0 -> 1
+                else -> return@repeat
+            }
+            fun misses(x0: Double, z0: Double, x1: Double, z1: Double) =
+                east < x0 || west > x1 || bottom < z0 || top > z1
+            assertTrue("Outside the stone foundations", misses(49.42, 91.92, 58.58, 100.08) &&
+                misses(80.92, 92.92, 87.08, 99.08))
+            assertTrue("Both thresholds and stair landing", misses(52.7, 90.0, 55.9, 92.0) &&
+                misses(80.6, 91.0, 83.3, 93.0) && misses(86.5, 96.6, 89.2, 99.6))
+            for (p in access) assertTrue("Lamp or pickup at $p", hypot(p.x - p.x.coerceIn(west, east),
+                p.y - p.y.coerceIn(top, bottom)) >= .55)
+            assertTrue("Keep low against the stonework", axis(4).max() in 4.12..4.30)
+            assertTrue("Visible anchors", axis(4).min() in 3.95..3.99)
+            when {
+                bottom < 92 + index -> north[index]++
+                top > 100 - index -> south[index]++
+                else -> side[index]++
+            }
+            val blue = data.get(from + 14).toInt() and 255
+            val atlas = data.getShort(from + 16).toInt() and 65535
+            if (atlas == 0 && blue >= 95) silver[index]++
+            if (atlas == 32768 && blue < 90) stalks[index]++
+        }
+        for (i in 0..1) {
+            assertTrue("Broken front, back and side tufts", minOf(north[i], south[i], side[i]) >= 8)
+            assertTrue("Seed stalks within silver grass", silver[i] > 20 && stalks[i] >= 3)
+            assertTrue("Patchy distant field on either bank", farther[i] >= 24)
+        }
+    }
+
     @Test fun theFirstSnowbanksCarrySilverSedgeWithVisibleAnchorsInsteadOfLooseSeedHeads() {
         val data = ByteBuffer.wrap(nightGrass().single().encode()).order(ByteOrder.LITTLE_ENDIAN)
         val cards = data.int / 4

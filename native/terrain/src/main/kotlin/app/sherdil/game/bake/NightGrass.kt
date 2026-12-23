@@ -39,9 +39,10 @@ internal fun nightGrass(): List<Geometry> {
     cover.patch(18.34, 111.28, .80, 18)
     cover.patch(34.20, 103.64, .94, 20)
     cover.drift(44, 118.0, 151.0, 6.6)
-    cover.drift(26, 151.0, 211.0, 9.3)
+    // Keep the far patch locations and thin each one to pay for detail in the yard.
+    cover.drift(26, 151.0, 211.0, 9.3, limit = 5)
     cover.drift(18, 92.0, 114.0, 4.2)
-    cover.drift(32, 117.0, 163.0, 35.0)
+    cover.drift(32, 117.0, 163.0, 35.0, limit = 8)
     // Broken pockets of wind-bent straw catch against the south face of each trench.
     // The two approaches and the lip of the shelf remain visible through the gaps.
     cover.patch(70.53, 116.06, .34, 15, bent = true)
@@ -58,6 +59,40 @@ internal fun nightGrass(): List<Geometry> {
     cover.patch(82.48, 118.98, .48, 17, bent = true)
     cover.patch(81.86, 120.08, .43, 17, bent = true)
     cover.patch(82.21, 120.59, .23, 12, bent = true)
+    // Thin islands at the damp feet of the masonry. The wind strips the stretches
+    // between them bare, especially beside the lamps and the approach to each door.
+    cover.tuft(49.69, 91.68, .53, 13)
+    cover.tuft(50.39, 91.79, .23, 7)
+    cover.tuft(52.13, 91.71, .38, 9)
+    cover.tuft(49.18, 93.05, .66, 12, alongZ = true)
+    cover.tuft(49.23, 97.71, .84, 11, alongZ = true)
+    cover.tuft(49.38, 100.37, .58, 13)
+    cover.tuft(51.14, 100.23, .35, 9)
+    cover.tuft(55.89, 100.35, .69, 13)
+    cover.tuft(58.14, 100.28, .47, 12)
+    // Where the worn track touches the east corner, growth resumes on the opposite bank.
+    cover.tuft(56.87, 88.54, .54, 11)
+    cover.tuft(57.46, 88.90, .22, 6)
+    cover.tuft(84.77, 92.69, .45, 11)
+    cover.tuft(86.74, 92.62, .57, 14)
+    cover.tuft(87.29, 93.45, .62, 11, alongZ = true)
+    cover.tuft(87.37, 95.51, .54, 9, alongZ = true)
+    cover.tuft(86.00, 99.31, .28, 10)
+    cover.tuft(83.63, 99.39, .66, 12)
+    cover.tuft(81.24, 99.35, .48, 13)
+    cover.tuft(80.65, 98.84, .52, 9, alongZ = true)
+    cover.tuft(80.73, 96.42, .36, 9, alongZ = true)
+    cover.tuft(80.62, 94.14, .53, 11, alongZ = true)
+    cover.tuft(86.02, 90.02, .57, 13)
+    // Wind-scoured gaps cross the open yard behind the buildings.
+    cover.tuft(38.76, 81.32, 1.82, 14)
+    cover.tuft(40.21, 82.01, .73, 9)
+    cover.tuft(62.57, 84.51, 1.28, 15)
+    cover.tuft(71.39, 70.27, 1.96, 13)
+    cover.tuft(89.15, 85.27, 1.32, 14)
+    cover.tuft(91.03, 85.79, .77, 10)
+    cover.tuft(97.66, 72.55, 1.87, 15)
+    cover.tuft(104.24, 81.80, 1.03, 12)
     return listOf(cover.mesh)
 }
 
@@ -73,25 +108,27 @@ internal fun nightRoute(z: Double): Double {
 
 private class WinterBank {
     val mesh = Geometry(176)
-    private val obstacles = chowki7().withArmouryDoor().scenario.cover.map { it.shape }
+    private val scene = chowki7().withArmouryDoor().scenario
+    private val obstacles = scene.cover.map { it.shape }
+    private val access = scene.lamps + scene.items.map { it.pos }
 
-    fun drift(count: Int, low: Double, high: Double, width: Double) {
+    fun drift(count: Int, low: Double, high: Double, width: Double, limit: Int = 19) {
         val random = Random(41617L * low.toLong() + count)
         repeat(count) { i ->
             val z = low + (high - low) * random.nextDouble()
             val side = if (i % 2 == 0) -1.0 else 1.0
             val offset = 1.73 + width * random.nextDouble() * random.nextDouble()
-            patch(nightRoute(z) + side * offset, z, .47 + random.nextDouble() * .87, 7 + random.nextInt(13))
+            patch(nightRoute(z) + side * offset, z, .47 + random.nextDouble() * .87, minOf(limit, 7 + random.nextInt(13)))
         }
     }
 
-    private fun open(x: Double, z: Double): Boolean {
+    private fun open(x: Double, z: Double, yard: Boolean = false): Boolean {
         if (abs(x - nightRoute(z)) < 1.31 || hypot(x - x.coerceIn(54.0, 84.0), z - 90.55) < 1.34) return false
         if (hypot(x - x.coerceIn(59.9, 77.7), z - 101.45) < 1.34 ||
             hypot(x - 59.9, z - z.coerceIn(90.55, 101.45)) < 1.34) return false
         if (hypot(x - 80, z - 138) < 1.28 || hypot(x - 83.35, z - 143.4) < 1.16) return false
         if (z in 123.4..125.6 && abs(x - nightRoute(z)) < 3.6) return false
-        if (x in 48.5..59.5 && z in 91.0..101.0 || x in 80.0..88.5 && z in 92.0..100.0) return false
+        if (!yard && (x in 48.5..59.5 && z in 91.0..101.0 || x in 80.0..88.5 && z in 92.0..100.0)) return false
         return true
     }
 
@@ -101,6 +138,50 @@ private class WinterBank {
         when (it) {
             is Shape.Box -> east >= it.x && west <= it.x + it.w && south >= it.y && north <= it.y + it.h
             is Shape.Circle -> hypot(it.x - it.x.coerceIn(west, east), it.y - it.y.coerceIn(north, south)) <= it.r
+        }
+    }
+
+    // Only the short planted tufts enter the old one-metre setback. Keep the full
+    // swept rectangle off the projecting plinth, entries, stairs, pickups and lamps.
+    private fun yardClear(west: Double, north: Double, east: Double, south: Double): Boolean {
+        fun intersects(x0: Double, z0: Double, x1: Double, z1: Double) =
+            east >= x0 && west <= x1 && south >= z0 && north <= z1
+        if (intersects(49.41, 91.91, 58.59, 100.09) || intersects(80.91, 92.91, 87.09, 99.09) ||
+            intersects(52.7, 90.0, 55.9, 92.0) || intersects(80.6, 91.0, 83.3, 93.0) ||
+            intersects(86.5, 96.6, 89.2, 99.6)) return false
+        if (access.any { hypot(it.x - it.x.coerceIn(west, east), it.y - it.y.coerceIn(north, south)) < .56 })
+            return false
+        return clear(west, north, east, south) &&
+            open(west, north, true) && open(east, north, true) && open(west, south, true) && open(east, south, true)
+    }
+
+    fun tuft(east: Double, south: Double, spread: Double, count: Int, alongZ: Boolean = false) {
+        val random = Random((east * 100).toLong() * 73217L + (south * 100).toLong())
+        val heading = (if (alongZ) PI / 2 else 0.0) + .35 * (random.nextDouble() - .5)
+        val dry = random.nextDouble()
+        repeat(count) { i ->
+            val angle = i * 2.4 + random.nextDouble()
+            val radius = sqrt(random.nextDouble())
+            val along = spread * radius * cos(angle)
+            val across = spread * radius * sin(angle) * .32
+            val x = east + cos(heading) * along - sin(heading) * across
+            val z = south + sin(heading) * along + cos(heading) * across
+            val stalk = i % 7 == 1 || i % 7 == 2
+            val height = if (stalk) .216 + .078 * random.nextDouble()
+                else .124 + .113 * (1 - .76 * radius) * random.nextDouble()
+            val width = height * (if (stalk) .29 else .48 + .20 * random.nextDouble())
+            val turn = heading + i * 1.91 + random.nextDouble()
+            val dx = width * cos(turn)
+            val dz = width * sin(turn)
+            val sway = height * (.18 + .24 * dry)
+            if (!yardClear(x - abs(dx), z - abs(dz), x + abs(dx) + sway, z + abs(dz) + .27 * sway))
+                return@repeat
+            val light = .82 + .24 * random.nextDouble()
+            val tip = if (stalk) straw(158.0 + 20 * dry, 107.0, 57.0 + 13 * dry, light)
+                else straw(152.0 + 34 * dry, 150.0 + 20 * dry, 132.0 + 9 * dry, light)
+            val root = straw(49.0, 46.0, 36.0, light)
+            blade(x - dx, z - dz, x + dx, z + dz, height, .017 + .018 * random.nextDouble(),
+                sway, tip, root, if (stalk) .5f else 0f)
         }
     }
 
@@ -157,15 +238,21 @@ private class WinterBank {
             val base = if (frost) straw(72.0 + 8 * dry, 76.0, 70.0, light)
                 else straw(36.0 + 17 * dry, 38.0 + 5 * dry, 28.0, light)
             val u = if (reeds && !frost) .5f else 0f
-            val y0 = nightLevel(az)
-            val y1 = nightLevel(bz)
-            val a = mesh.vertex((ax + sway).toFloat(), (y0 + height).toFloat(), (az + drift).toFloat(), tip, u, 0f)
-            val b = mesh.vertex((bx + sway).toFloat(), (y1 + height).toFloat(), (bz + drift).toFloat(), tip, u + .5f, 0f)
-            val c = mesh.vertex(ax.toFloat(), (y0 - depth).toFloat(), az.toFloat(), base, u, 1f)
-            val d = mesh.vertex(bx.toFloat(), (y1 - depth).toFloat(), bz.toFloat(), base, u + .5f, 1f)
-            mesh.face(a, c, b)
-            mesh.face(b, c, d)
+            blade(ax, az, bx, bz, height, depth, sway, tip, base, u)
         }
+    }
+
+    private fun blade(ax: Double, az: Double, bx: Double, bz: Double, height: Double, depth: Double,
+                      sway: Double, tip: Int, base: Int, u: Float) {
+        val drift = .27 * sway
+        val y0 = nightLevel(az)
+        val y1 = nightLevel(bz)
+        val a = mesh.vertex((ax + sway).toFloat(), (y0 + height).toFloat(), (az + drift).toFloat(), tip, u, 0f)
+        val b = mesh.vertex((bx + sway).toFloat(), (y1 + height).toFloat(), (bz + drift).toFloat(), tip, u + .5f, 0f)
+        val c = mesh.vertex(ax.toFloat(), (y0 - depth).toFloat(), az.toFloat(), base, u, 1f)
+        val d = mesh.vertex(bx.toFloat(), (y1 - depth).toFloat(), bz.toFloat(), base, u + .5f, 1f)
+        mesh.face(a, c, b)
+        mesh.face(b, c, d)
     }
 
     private fun straw(r: Double, g: Double, b: Double, light: Double) =
