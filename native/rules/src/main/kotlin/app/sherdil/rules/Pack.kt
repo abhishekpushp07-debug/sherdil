@@ -126,22 +126,23 @@ private fun needed(row: ItemRow) = when {
  * One kind of thing is enough when it can be, with the least weight given up. No mission item is ever in the list.
  * Send the last drop and the take in one Input. Rounds he stands on fill any room he leaves free for even one tick.
  * With more than one drop in the list, send the first, let go, and ask again, because such rounds may have changed the answer.
- * A belt past its middle can still refuse to give up its last rounds. He can put them down once that reload ends.
+ * A belt past its middle keeps one round of its own calibre out of the list, because he cannot put the last ones down before that reload ends.
  */
 fun roomFor(soldier: Soldier, itemId: String, count: Int = 1): List<DropPack>? {
     val wanted = itemRow(itemId)?.takeIf { it.kind != ItemKind.WEAPON && it.wear == null } ?: return null
-    if (wanted.calibre != null && soldier.ammo[wanted.calibre] + count > wanted.calibre.carry) return null
+    require(count > 0) { "Room for $count of $itemId is no question" }
+    if (wanted.calibre != null && count > wanted.calibre.carry - soldier.ammo[wanted.calibre]) return null
     // Weightless things fit even when he carries too much.
-    var missing = if (wanted.tenths == 0) 0 else soldier.carriedTenths + count * wanted.tenths - packCapacity(soldier.pack) * 10
+    var missing = if (wanted.tenths == 0) 0L else soldier.carriedTenths + count.toLong() * wanted.tenths - packCapacity(soldier.pack) * 10
     val spare = soldier.bag.groupBy { it.row }.mapValuesTo(mutableMapOf()) { (row, stacks) -> stacks.sumOf { it.count } - needed(row) }
-    for (calibre in Calibre.entries) spare[plainRounds(calibre)] = soldier.ammo[calibre]
+    for (calibre in Calibre.entries) spare[plainRounds(calibre)] = soldier.ammo[calibre] - if (soldier.beltIsLate && soldier.isLoading(calibre)) 1 else 0
     spare.keys.removeAll { it.tenths == 0 || spare.getValue(it) <= 0 || it.id == itemId || it.calibre != null && it.calibre == wanted.calibre }
     val drops = mutableListOf<DropPack>()
     while (missing > 0) {
         fun units(row: ItemRow) = (missing + row.tenths - 1) / row.tenths
         val row = spare.keys.filter { spare.getValue(it) >= units(it) }.minByOrNull { units(it) * it.tenths }
             ?: spare.keys.maxByOrNull { spare.getValue(it) * it.tenths } ?: return null
-        val out = minOf(units(row), spare.getValue(row))
+        val out = minOf(units(row), spare.getValue(row).toLong()).toInt()
         drops += DropPack(row.id, out)
         missing -= out * row.tenths
         spare -= row

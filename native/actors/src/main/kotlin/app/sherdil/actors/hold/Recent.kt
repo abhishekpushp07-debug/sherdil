@@ -40,18 +40,24 @@ class Recent(private val who: Long) {
     private var roundsBefore = 0
     private var contact: ContactName? = null
     private val work = HandWork()
+    private val aim = DrawnAim()
 
     /**
      * Both hands on the soldier's gun, or null without one. A fraction of 1 means the last completed tick and 0 the one
-     * before it, as the clock counts them.
+     * before it, as the clock counts them. The pouch is where the chest carries it at that moment, seen from the gun.
      */
-    fun hands(fraction: Double = 1.0): Handling? = work.at(fraction)
+    fun hands(pouch: Vec3, fraction: Double = 1.0): Handling? = work.at(pouch, fraction)
+
+    /** How far the gun has come down from his eye to be loaded, from 0 to 1. */
+    fun dip(fraction: Double = 1.0) = work.dip(fraction)
+
+    /** Where the soldier's drawn gun points. The rules turn him at once, and this follows in time for his shot. */
+    fun aim(fraction: Double = 1.0): Aimed? = aim.at(fraction)
 
     /** The gun part the hands closed during the last completed tick. The caller says where that part is. */
     fun contact(at: (ContactName) -> Vec3): Contact? = contact?.let { Contact(it, tick - 1, at(it)) }
 
-    /** The pouch is where he takes the next magazine, round or belt from, measured from the gun in his hand. */
-    fun observe(world: World, pouch: Vec3) {
+    fun observe(world: World) {
         check(world.tick >= tick) { "Tick ${world.tick} comes before tick $tick. A new run needs a new Recent" }
         if (world.tick == tick) return
         tick = world.tick
@@ -68,14 +74,17 @@ class Recent(private val who: Long) {
             }
             if (event is Event.Hit && event.target == who) hurtTick = id.tick
         }
-        if (world.soldier.id == who) feel(world.soldier, pouch)
+        if (world.soldier.id == who) {
+            feel(world.soldier)
+            aim.advance(world, shot = sinceShot == 0L)
+        }
     }
 
     /** ReloadDone comes only with the last shell, so every rise in the rounds of the gun he is reloading counts. */
-    private fun feel(soldier: Soldier, pouch: Vec3) {
+    private fun feel(soldier: Soldier) {
         val gun = soldier.gun
         contact = if (gun != null && gun.serial == loadingGun && gun.rounds > roundsBefore) contactOf(gun.weapon) else null
-        work.advance(soldier, wasLoading = gun != null && gun.serial == loadingGun, seated = contact != null, pouch)
+        work.advance(soldier, wasLoading = gun != null && gun.serial == loadingGun, seated = contact != null)
         loadingGun = gun?.serial?.takeIf { soldier.action is Action.Reload }
         roundsBefore = gun?.rounds ?: 0
     }

@@ -1,0 +1,34 @@
+# What the host must do
+
+This module keeps two things in one private folder: the checkpoint of a run, and the player's profile. It cannot see the
+game around it, so these rules are the host's.
+
+## Paying results
+
+- Make one `ProfileStore` for the folder and keep it. Two stores do not wait for each other.
+- `save`, `begin` and `claim` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
+  same place, and store the payment at once. `save` may return a result too, when an earlier try had failed half way.
+- When a call throws, nothing is to be paid yet. A later call returns it.
+- A result is never paid twice. In two rare cases it is never paid:
+  - One file is lost while only the other one had the new result.
+  - The game ends after the answer and before the host has stored the payment.
+
+## Attempts
+
+- Every new attempt gets a number that was never used before. Never take the next number from the profile, because the
+  profile can be lost and would then give an old number again.
+- Call `begin(attempt)` once, before the first tick. If it throws, try again before the run starts. Without it the attempt
+  is never paid.
+- Do not call `begin` when a run is resumed. After a lost profile that would pay its results again.
+
+## Saving and going on
+
+- Save only through `StepSaves`, in the clock's `onTick`. It knows which modes and levels have checkpoints.
+- After opening a game for the player, call `world.forgetFingers()` before the first tick. Give every play session its own
+  number, and pass all touch input through `SessionInput.during`.
+- Opening never changes a file. `Found` says what there is, and only the player decides about saves that cannot be opened.
+
+## Messages
+
+- When a save fails, show `notice.text(language)` once, with the language of the profile, and let him play on. The saves
+  from before are still whole. The reason beside the notice is for developers and is never shown.

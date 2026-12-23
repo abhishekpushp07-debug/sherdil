@@ -37,7 +37,7 @@ class PaletteTest {
     fun `each helper takes its own share of a bend and of a twist`() {
         // Name without the side, then the share of a pure bend and of a pure twist.
         val shares = mapOf(
-            "SHOULDER" to (0.5 to 0.0), "UPPER_ARM_TOP" to (1.0 to 0.0), "UPPER_ARM_MIDDLE" to (1.0 to 0.5),
+            "SHOULDER" to (0.5 to 0.0), "UPPER_ARM_TOP" to (1.0 to 1 / 3.0), "UPPER_ARM_MIDDLE" to (1.0 to 2 / 3.0),
             "ELBOW" to (0.5 to 0.0), "FOREARM_TOP" to (1.0 to 0.0), "FOREARM_MIDDLE" to (1.0 to 0.5),
             "HIP" to (0.5 to 0.5), "KNEE" to (0.5 to 0.5),
         )

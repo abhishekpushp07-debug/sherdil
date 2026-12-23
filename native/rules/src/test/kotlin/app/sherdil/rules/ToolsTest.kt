@@ -6,6 +6,7 @@ import app.sherdil.rules.tools.SAMPLES
 import app.sherdil.rules.tools.WARM_UP
 import app.sherdil.rules.tools.coverPilot
 import app.sherdil.rules.tools.goldenProblems
+import app.sherdil.rules.tools.limitOf
 import app.sherdil.rules.tools.p99
 import app.sherdil.rules.tools.parseSeeds
 import app.sherdil.rules.tools.playRows
@@ -109,5 +110,12 @@ class ToolsTest {
             assertTrue(events.any { it is Event.Shot && it.weapon == Weapon.PISTOL }, "Seed $seed never fires the pistol")
             assertEquals(Slot.SIDE, world.soldier.hand)
         }
+    }
+
+    @Test
+    fun `Bench · a limit that nothing can break is refused`() {
+        assertEquals(4.0, limitOf(emptyArray()))
+        assertEquals(0.5, limitOf(arrayOf("0.5")))
+        for (wrong in listOf("NaN", "Infinity", "0", "-1", "four")) assertFailsWith<IllegalArgumentException>(wrong) { limitOf(arrayOf(wrong)) }
     }
 }

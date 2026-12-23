@@ -8,7 +8,7 @@ native/rules/gradlew -p native/actors test
 native/rules/gradlew -p native/actors look --args="turn bends"   # pictures in native/actors/build/pictures
 ```
 
-`look` draws `turn`, `body`, `bind`, `face`, `hand` and `bends`. With no names it draws them all.
+Each name draws one picture. With no names `look` draws them all, and a wrong name prints the list. `proportions` lays the measurements of a real soldier over him.
 
 ## Pose him
 
@@ -55,11 +55,15 @@ A shouldered long gun uses about 40 of the trunk's 45 degrees to one side. When 
 
 A palm frame lies in the thing held. Its origin is the middle of the handle, **+Y is the axis the fingers wrap around** with the first finger at the top, and −Z points where a pistol barrel would. A weapon drawn with its grip upright at the origin sits in the right hand with `rifle.at(man[Socket.PALM_R])`. Under a barrel the wrapped axis is the barrel itself, so use `foreEnd`, which also slants the hand as a wrist needs. Where a wrist cannot bend that far, `Miss.degrees` tells how far the hand is turned and `Miss.metres` how far the palm is off.
 
+For a pistol stretch the arm until the grip is 0.54 m or more from the shoulder, or pass `pole = Vec3(1.0, -0.4, 0.0)` for the right hand. With the arm bent to 0.42 m the hand is 26 degrees off.
+
 ### Sockets
 
-`PALM_R` `PALM_L` `SHOULDER_POCKET` `EYES` `HEAD` `PATCH` `HEEL_R` `TOE_R` `HEEL_L` `TOE_L` are firm. `BACK` `SLING_R` `SLING_L` `HOLSTER` are provisional until packs and guns are fitted in N018.21.
+`PALM_R` `PALM_L` `SHOULDER_POCKET` `EYES` `HEAD` `PATCH` `HEEL_R` `TOE_R` `HEEL_L` `TOE_L` are firm. `BACK` `SLING_R` `SLING_L` `HOLSTER` are provisional until packs and guns are fitted in N018.21. They say where a thing hangs, so never aim a hand at `SLING_*`: a slung gun gets its own grab point in .21. A hand goes over its own shoulder to the top of the pack near the spine, not straight behind the shoulder.
 
 ### On the phone
+
+Every piece is sculpted fine and then thinned to a fixed number of triangles, so the pictures show the mesh the phone will draw. Printed cloth takes its colour from `Surface.colour`, a tiling texture over UVs in metres. Vertex colours only tint and darken it.
 
 A palette already contains the world placement. Leave the entity's transform at identity and move its culling box to the man yourself. The bake (`soldier.glb` with a manifest) and the kit are still to come: helmet, gaiter, plate carrier, packs 1 to 3 and each weapon, as separate meshes on this skeleton.
 

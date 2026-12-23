@@ -299,6 +299,8 @@ class SensesTest {
         assertEquals(100.0, aware(lying(9.0), Input(mx = 1.0)))
         assertEquals(100.0, aware(lying(9.0, stance = Stance.CROUCH)))
         assertEquals(100.0, aware(lying(9.0, stance = Stance.STAND)))
+        // On a roof he lies above the grass, not in it.
+        assertEquals(100.0, aware(lying(9.0).also { it.soldier.raised = 3.0 }))
     }
 
     @Test
