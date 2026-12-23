@@ -1,5 +1,6 @@
 package app.sherdil.firstnight
 
+import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 
 /** One number of the result screen with its label. */
@@ -19,3 +20,8 @@ private fun minutes(seconds: Int) = "${seconds / 60}:${"${seconds % 60}".padStar
 
 /** Rounded down, so a scratch shows. But 0 is only for a man who fell. */
 private fun wholeHealth(health: Double) = if (health > 0.0) maxOf(1, health.toInt()) else 0
+
+private val LATER_WIN = Line("Izzat sirf pehli jeet par milti hai.", "इज़्ज़त सिर्फ़ पहली जीत पर मिलती है।", "Izzat counts for the first win only.")
+
+/** One short line under the counts after a later win, when his izzat stays as it was. counted is the profile's answer for this attempt. */
+fun Attempt.izzatLine(counted: Boolean): Line? = LATER_WIN.takeIf { !counted && world.status == Status.WON && slot != SaveSlot.PRACTICE }
