@@ -65,6 +65,8 @@ internal class ShotMesh {
                 BurstKind.TRACER -> if (e.age < 3) tracer(e, p)
                 BurstKind.HIT, BurstKind.MISS -> impact(e, p, seed)
                 BurstKind.STEP -> step(e, p, seed)
+                BurstKind.BLAST -> blast(e.age, p)
+                BurstKind.DUST -> dust(e.ordinal / 2 + e.age, e.ordinal and 1, p)
             }
         }
         // Brass spends only spare room after the signal and combat effects.
@@ -142,6 +144,36 @@ internal class ShotMesh {
             if (i % 2 == 0) ribbon(x, y, z, x + c, to, hub + d, .032, .026, 0xf4c487, alpha, alpha)
             a = c
             b = d
+        }
+    }
+
+    private fun blast(age: Int, p: Vec3) {
+        val heat = (1 - age / 5.0).coerceAtLeast(.0)
+        val width = .84 + .22 * age
+        val height = p.y + .25 + .115 * age
+        disc(p.x, height, p.z, 1.8 * width, 1.24 * width, 0xf87529, (161 * heat).toInt())
+        disc(p.x, height, p.z, 1.06 * width, .83 * width, 0xffa144, (242 * heat).toInt())
+        if (age <= 2) {
+            disc(p.x, height, p.z, .55 * width, .64 * width, 0xffefb2, (255 * heat).toInt())
+            disc(p.x - .18, height + .09, p.z, .31 * heat, .32 * heat, 0xffffec, 245)
+        }
+    }
+
+    /** Eight independently moving lobes, each anchored to the world-space
+     * detonation. Four quads per pool slot, even at peak density. */
+    private fun dust(age: Int, layer: Int, p: Vec3) {
+        val t = age / TICKS_PER_SECOND.toDouble()
+        val spread = 1.0 - 1.0 / (1.0 + 6.0 * t)
+        val fade = (1.0 - age / 24.0)
+        for (i in 0..3) {
+            val angle = i * 1.571 + layer * .77
+            val outer = layer == 0
+            val travel = spread * (if (outer) 1.85 else .82) * (1.0 + .16 * sin(i * 4.8))
+            val rise = if (outer) .34 + .47 * spread else .21 + (3.1 + .51 * cos(i * 2.0)) * t - 1.23 * t * t
+            val r = .30 + (if (outer) .89 else 1.08) * spread
+            val shade = if (outer) 0xc59766 else if (i % 2 == 0) 0x4e4339 else 0x766451
+            disc(p.x + cos(angle) * travel - t * .52, p.y + rise, p.z + sin(angle) * travel,
+                r, r * (if (outer) .63 else 1.12), shade, ((if (outer) 163 else 219) * fade).toInt())
         }
     }
 

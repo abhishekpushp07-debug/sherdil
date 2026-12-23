@@ -56,7 +56,7 @@ internal class ChapterCast(val patrol: PatrolStart) {
     private val sniper: Foe
     private var lastReport = 0
     private var lastFixture = -1
-    private var lastImpact = -1
+    private var lastBlastTick = -1
     private var started = false
 
     init {
@@ -156,9 +156,10 @@ internal class ChapterCast(val patrol: PatrolStart) {
             patrol.session.bursts.fixtureShot(world.tick - 1, muzzle, target, chapter.lampHit)
         }
         if (chapter is Rasad) {
-            if (chapter.grenadeImpact && lastImpact != chapter.slideTick) {
-                lastImpact = chapter.slideTick
-                patrol.session.bursts.explosion(world.tick - 1, 80 + chapter.grenadeX, 430 - chapter.grenadeY)
+            val dust = chapter.grenadeDust
+            if (dust >= 0 && dust % 6 == 0 && lastBlastTick != chapter.slideTick) {
+                lastBlastTick = chapter.slideTick
+                patrol.session.bursts.explosion(world.tick - 1, 80 + chapter.grenadeX, 430 - chapter.grenadeY, dust)
             }
             val age = chapter.slideTick - Rockslide.IMPACT
             if (age in 0..14 && age % 2 == 0) {

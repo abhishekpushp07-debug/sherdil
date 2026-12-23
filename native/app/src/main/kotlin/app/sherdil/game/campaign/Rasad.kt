@@ -38,6 +38,7 @@ internal class Rasad : Chapter {
     val grenadeIn get() = if (step == 1) grenade.remaining else 0
     val throwSafety get() = grenade.safety.name
     val throwView get() = if (step == 1) grenade.viewTick else -1
+    val grenadeDust get() = if (step == 1) grenade.dustAge else -1
     val grenadeImpact get() = step == 1 && grenade.impact
     private var living = COLUMN_SIZE
     private var lead = -2.0

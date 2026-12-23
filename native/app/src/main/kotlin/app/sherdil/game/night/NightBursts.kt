@@ -18,7 +18,7 @@ import app.sherdil.rules.eyes
 import app.sherdil.rules.forward
 import kotlin.math.hypot
 
-internal enum class BurstKind { FLASH, TRACER, HIT, MISS, STEP }
+internal enum class BurstKind { FLASH, TRACER, HIT, MISS, STEP, BLAST, DUST }
 
 /** World metres (east, up, south). The tick and ordinal identify the source event. */
 internal class NightBurst(
@@ -70,8 +70,14 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
             material = if (metal) CoverMaterial.STEEL else CoverMaterial.WOOD)
     }
 
-    fun explosion(tick: Long, east: Double, south: Double) {
-        active.emit(BurstKind.FLASH, tick, 210, Vec3(east, .28, south), Vec3(east, 1.1, south))
+    /** Renew the two cloud layers at the pool's six-tick boundary. The source
+     * ordinal carries the start tick within the plume, plus its layer index. */
+    fun explosion(tick: Long, east: Double, south: Double, start: Int) {
+        val origin = Vec3(east, .16, south)
+        active.emit(BurstKind.DUST, tick, start * 2, origin)
+        active.emit(BurstKind.DUST, tick, start * 2 + 1, origin)
+        if (start != 0) return
+        active.emit(BurstKind.BLAST, tick, 210, origin)
         for (i in 0..9) {
             val radius = .20 + .175 * (i % 5)
             groundDebris(tick, 211 + i, east + radius * kotlin.math.cos(2.4 * i),

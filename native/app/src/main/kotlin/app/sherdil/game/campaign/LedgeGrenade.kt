@@ -19,6 +19,7 @@ internal class LedgeGrenade {
         private set
     val remaining get() = if (age in 0 until WARNING_TICKS) WARNING_TICKS - age else 0
     val impact get() = age == WARNING_TICKS
+    val dustAge get() = if (age in WARNING_TICKS until WARNING_TICKS + 24) age - WARNING_TICKS else -1
     val risk get() = if (remaining > 0) .18f + .82f * age / WARNING_TICKS else 0f
 
     fun tick(canThrow: Boolean, east: Double, playerNorth: Double, low: Boolean): Int {
