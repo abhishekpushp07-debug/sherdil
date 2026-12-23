@@ -64,3 +64,27 @@ The trimmed debug build from `da7e7c0f5` installed on an API 26 x86_64 emulator 
 A fixed gravel crop at x 460–574 and y 386–460 had a mean absolute luminance step of 2.71 before near-field sharpening and 5.64 afterwards. For each crop, average the absolute differences between adjacent 8-bit luma values in each direction, then take the mean of the two directions. The skyline control at x 651–893 and y 95–179 stayed at 5.02. This comparison measures local contrast at the same initial camera. It does not score realism or stability during motion.
 
 Software emulation skipped frames during graphics startup. Keep launch latency, sustained frame rate, input delay and thermal behaviour open for the physical device pass.
+
+## Pehli Raat integration
+
+Select **Pehli Raat** at the title for the native mission. **Explore Chowki 7** preserves the original walk. The app loads only the selected scene. The first-night path goes through the gap between the three sandbag sections. Approach the armoury door from the north.
+
+In the mission the left thumb moves and the right turns the camera. Tap a marked threat to face it. Tap the ammunition panel to hold or resume automatic fire. Near a barrier, hold **Cover** to duck and release to peek. A second weapon enables **Switch**. The context action handles equipment and held tasks. Back returns to the title. A lost attempt can retry. The mission does not yet resume after process death.
+
+The gameplay modules here are the unchanged rules, actors, AI and firstnight sources from Claude's native revision `3c04efb4e`. Integration uses the n041 armoury door. The sampled mission grid retains the authored height steps. The visible snow passes through their midpoints, so the difference is at most 25 cm over the playable approach. Sight and impacts still use the mission rules. Neither the separate mountain survey nor the host replay is a completed mission review.
+
+Run the following from `native/` with the toolchain above. The unit test writes a seven-second camera and skeleton trace to the app build folder. Rerun that test when producing a new trace. Rebuild materials with the pinned compiler after a shader change.
+
+```sh
+./gradlew --offline :terrain:test --tests '*Night*Test' --tests '*PackPatrolTest' --tests '*PackWeaponsTest'
+./gradlew --offline :app:testDebugUnitTest --tests 'app.sherdil.game.night.*'
+./gradlew --offline -Psherdil.trimPreview=true :app:packageDebug --rerun :app:auditDebugOfflineApk
+apk=app/build/outputs/apk/debug/app-debug.apk
+python3 -B app/checks/night_assets.py "$apk"
+python3 -B app/checks/chowki_orbit.py "$apk" /tmp/pehli-orbit --mission --size 960x540
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/approach.bin /tmp/pehli-approach.mp4
+```
+
+The replay uses the Kotlin pose trace, the packaged geometry, local photos and the same shader expressions adapted to desktop GLSL. It draws the first approach only, with the initial equipment, before anything is collected or destroyed. It requires FFmpeg plus the host dependencies above. It excludes the HUD, phone timing and touch latency. For a device-rendered image use the emulator launch instructions above and add `--mission` to `chowki_emulator.py`. Inspect the PNG for both the playable soldier and the objective. Check the same process after the opening frames. A frame count alone cannot detect a missing character.
+
+The stock skinning shader failed to link on an ES 3.0 software driver limited to 256 vertex uniform vectors. The patrol now reads a four-texel-wide floating-point texture with one column-major matrix per joint. The final joint carries the selected firearm. Upload buffers return to the pool only when Filament releases them. The first render is prepared before the opening frame. At a higher display frequency an unchanged world and stationary camera reuse the prior frame.
