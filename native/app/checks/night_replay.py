@@ -173,12 +173,16 @@ def yard_visibility(target, poses, joints, equipment, tick):
 
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
            bank=False, rail=False, sights=False, tank_return=False, low_trail=False, yard_pass=False,
-           distant=False, engagement=False, roll=False, flare=False):
+           distant=False, engagement=False, roll=False, flare=False, western=False):
+    if western:
+        from night_western import WesternLine
+        line = WesternLine()
+        flare = True
     ascent = ascent or tank_return
     route = (bunker or ascent or armoury or bank or rail or sights or low_trail or yard_pass or
              distant or engagement or roll or flare)
     if flare:
-        if trace.name != "flare.bin":
+        if trace.name != ("western-line.bin" if western else "flare.bin"):
             raise ValueError("Expected FlareFlightTest's ignition from the western trench")
         limit = 210
     if roll:
@@ -326,14 +330,18 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                     raise ValueError(f"Unexpected flare pool at frame {frame}")
                 for program in (actors, ground):
                     program["flare"].value = pool
+            if western:
+                line.roster(tape, frame)
             if distant:
                 fov, = read(tape, ">f")
                 if not 19 <= fov <= previous_fov or (frame <= 65 and fov != 46):
                     raise ValueError(f"Unexpected projection at {frame}")
                 previous_fov = fov
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
-            if tick != frame + (757 if yard_pass else 0) or not 1 <= people <= 3:
+            if tick != frame + (757 if yard_pass else 0) or not 1 <= people <= (11 if western else 3):
                 raise ValueError(f"Invalid tick or actor count at frame {frame}")
+            if western and people != len(line.ids) + 1:
+                raise ValueError(f"Unmatched patrol poses at {frame}")
             rise = read(tape, ">f")[0] if ascent or rail or sights else 0.0
             if sights:
                 focus = 201 if frame == 1 else 208
@@ -366,7 +374,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             shadow = tape.read(128 * 112)
             if guards is not None:
                 feet, tiles = guards[frame - 1]
-                if int(feet[0] > 0) + int(feet[2] > 0) != people - 1:
+                if int(feet[0] > 0) + int(feet[2] > 0) != min(2, people - 1):
                     raise ValueError(f"Guard shadow count differs at frame {frame}")
                 ground["guardBoots"].value = feet
                 shadow += tiles
@@ -409,7 +417,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             if bank:
                 if 203 not in shown or abs(z - 104.8) > .09 or abs(x - (75. - frame * 22 / limit)) > .16:
                     raise ValueError(f"Left the bank at {frame}")
-            if bank or yard_pass or distant:
+            if bank or yard_pass or distant or western:
                 poses = []
             if tank_return or low_trail or roll:
                 # Save solid scene depth before adding the soldier, his rifle and any other actors.
@@ -433,10 +441,12 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                         raise ValueError(f"Lost crouch at {frame}")
                     if 188 <= frame <= 205 and not 1.3 <= height_agl <= 1.8:
                         raise ValueError(f"Failed to stand at {frame}")
-                if bank or yard_pass or distant:
+                if bank or yard_pass or distant or western:
                     poses.append(pose)
                 if distant and tick >= 74 and i == 1:
                     background = target.read(components=3, alignment=1)
+                if western:
+                    line.before_actor(target, i)
                 joints.write(pose)
                 level = draw_kit(equipment, weapon, i != 0)
                 if tank_return and not i and level != 1:
@@ -496,6 +506,8 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 probes.append(bank_depth(target, snow, poses, joints, equipment, frame))
             if yard_pass:
                 patrol_pixels.append(yard_visibility(target, poses, joints, equipment, tick))
+            if western:
+                line.inspect(target, equipment, joints, poses, pixels, frame)
             if distant and tick >= 74:
                 if len(poses) != 2:
                     raise ValueError(f"Missing marksman at {tick}")
@@ -534,6 +546,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             if (frame in {1, 90, 150, limit} or (route and frame % (30 if bunker or bank else 15) == 0)
                     or (roll and frame in (46, 49, 51, 52, 53, 55, 58, 64, 69))
                     or (engagement and frame in (19, 79, 81, 83, 122, 123, 124, 125, 126, 169, 203))
+                    or (western and frame in (110, 121, 156, 173, 176))
                     or (distant and frame in (65, 69, 74))):
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
                 still.save(output.with_name(f"{output.stem}-{frame}.png"))
@@ -551,9 +564,11 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             raise RuntimeError("Movie encoding failed")
         if engagement:
             fire.verify()
+        if western:
+            line.verify()
         if flare:
             lit = np.array(fire.counts[30:])
-            if any(fire.active[:30]) or min(lit) < 8 or max(fire.active) > 48:
+            if any(fire.active[:30]) or min(lit) < 8 or max(fire.active) > (256 if western else 48):
                 raise ValueError("Missing or premature flare in the western view")
             print(f"Flare visible on {len(lit)} frames, {min(lit)} to {max(lit)} pixels, "
                   f"peak {max(fire.active)} quads")
@@ -614,6 +629,8 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--roll-approach", action="store_true",
                       help="Run across the slope, roll and turn uphill in RollApproachTest")
+    mode.add_argument("--western-line", action="store_true",
+                      help="Follow the moving west group through the lit saddle")
     mode.add_argument("--flare", action="store_true",
                       help="Play the defence flare from FlareFlightTest with the west trench in view")
     mode.add_argument("--engagement", action="store_true",
@@ -643,4 +660,4 @@ if __name__ == "__main__":
     opts = parser.parse_args()
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
            opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights, opts.tank_return,
-           opts.low_trail, opts.yard_pass, opts.distant, opts.engagement, opts.roll_approach, opts.flare)
+           opts.low_trail, opts.yard_pass, opts.distant, opts.engagement, opts.roll_approach, opts.flare, opts.western_line)

@@ -16,21 +16,17 @@ class FlareFlightTest {
     private val bytes = ByteBuffer.allocate(ShotMesh.QUADS * 4 * ShotMesh.STRIDE).order(ByteOrder.LITTLE_ENDIAN)
     private val lens = ChaseCamera().apply { resize(960, 540); turn(259.0 - yawDegrees, .0) }
 
-    @Test fun launchAndExtinguishWithTheActualDefenceClock() {
-        // Isolate the defence timer from enemy tactics as in FlarePoolTest.
-        // Walk out of the armoury, around the bank and into the western trench.
-        val start = mission.copy(scenario = mission.scenario.copy(soldier = ARMOURY))
-        val game = NightSession(Attempt(start, Rules.BASE, 7L))
-        val patrol = PatrolStart(game)
-        if (game.autoFire) game.toggleAutoFire()
+    private val level = FloatArray(4)
+    private val pool = FlarePool { x, z, radius, power ->
+        level[0] = x
+        level[1] = z
+        level[2] = radius
+        level[3] = power
+    }
+
+    private fun reachTrench(game: NightSession, tick: () -> Unit) {
         val world = game.world
         val man = world.soldier
-        game.frame(0L)
-        fun tick() {
-            assertEquals(1, game.frame((world.tick + 1) * 33_333_334L))
-            lens.follow(world)
-            assertEquals(Status.PLAYING, world.status)
-        }
         tick()
         fun reach(x: Double, z: Double) {
             val dest = Vec2(x, z)
@@ -47,19 +43,83 @@ class FlareFlightTest {
         reach(48.0, 116.5)
         reach(74.0, 116.5)
         game.move(.0, .0, .0)
-        val file = File("build/reports/flare.bin")
-        file.parentFile!!.mkdirs()
-        val level = FloatArray(4)
-        val pool = FlarePool { x, z, radius, power ->
-            level[0] = x
-            level[1] = z
-            level[2] = radius
-            level[3] = power
-        }
-        val open = Vec2(3.0, 118.0)
-        val hidden = Vec2(3.0, 113.0)
         val launch = (game.view.step as Step.Plant).seconds * TICKS_PER_SECOND + 1
         while (world.tick < launch - 31L) tick()
+    }
+
+    @Test fun followTheWestGroupThroughStoneCover() {
+        // Same armoury departure, now with the director, door, stair, body clearance
+        // and automatic camera active. Never point the lens at a hidden actor.
+        val start = mission.copy(scenario = mission.scenario.copy(soldier = ARMOURY))
+        val game = NightSession(Attempt(start.withArmouryDoor(),
+            NIGHT_RULES.withArmouryDoor().withSignalStair().withPatrolClearance(), 7L))
+        val patrol = PatrolStart(game)
+        val world = game.world
+        lens.turn(248.0 - lens.yawDegrees, .0)
+        game.frame(0L)
+        fun tick() {
+            assertEquals(1, game.frame((world.tick + 1) * 33_333_334L))
+            lens.follow(world, game.view, game.lastHitTick)
+            assertEquals(Status.PLAYING, world.status)
+        }
+        reachTrench(game, ::tick)
+        val file = File("build/reports/western-line.bin")
+        file.parentFile!!.mkdirs()
+        val firstSeen = mutableMapOf<Long, Int>()
+        var together = 0
+        GuardRecorder(patrol).record(file) { tape, snapshot ->
+            for (age in -30 until 180) {
+                tick()
+                if (age == 0) assertEquals(248.0, lens.yawDegrees, .001)
+                if (age == 90) assertTrue(lens.yawDegrees in 268.0..270.0)
+                val ids = world.foes.filter { it.hp > 0 && it.id in world.visible }.map { it.id }
+                val west = ids.filter { it in 112L..115L }
+                for ((i, id) in west.withIndex()) {
+                    firstSeen.putIfAbsent(id, age + 31)
+                    val at = world.foe(id)!!.pos
+                    for (other in west.take(i)) {
+                        assertTrue("Overlapping men at $age", distance(at, world.foe(other)!!.pos) >= 2 * BODY_RADIUS)
+                    }
+                }
+                if (west.size >= 3) together++
+                pool.update(game.view)
+                level.forEach(tape::writeFloat)
+                tape.writeFloat(lens.fov.toFloat())
+                tape.writeInt(ids.size)
+                ids.forEach(tape::writeLong)
+                snapshot(lens, age + 31)
+                val quads = mesh.write(game.bursts.effects, lens, bytes, game.view)
+                tape.writeInt(quads)
+                tape.write(bytes.array(), 0, bytes.remaining())
+            }
+        }
+        println("First view of each western contact $firstSeen, three together for $together ticks")
+        assertTrue(firstSeen.size >= 3 && together >= 5)
+        tick()
+        assertEquals(248.0, lens.yawDegrees, .001)
+        assertEquals(420, game.view.flareTicks)
+    }
+
+    @Test fun launchAndExtinguishWithTheActualDefenceClock() {
+        // Isolate the defence timer from enemy tactics as in FlarePoolTest.
+        // Walk out of the armoury, around the bank and into the western trench.
+        val start = mission.copy(scenario = mission.scenario.copy(soldier = ARMOURY))
+        val game = NightSession(Attempt(start, Rules.BASE, 7L))
+        val patrol = PatrolStart(game)
+        if (game.autoFire) game.toggleAutoFire()
+        val world = game.world
+        val man = world.soldier
+        game.frame(0L)
+        fun tick() {
+            assertEquals(1, game.frame((world.tick + 1) * 33_333_334L))
+            lens.follow(world)
+            assertEquals(Status.PLAYING, world.status)
+        }
+        reachTrench(game, ::tick)
+        val file = File("build/reports/flare.bin")
+        file.parentFile!!.mkdirs()
+        val open = Vec2(3.0, 118.0)
+        val hidden = Vec2(3.0, 113.0)
         val released = List(3) { ChaseCamera().apply { resize(960, 540); turn(38.0 - yawDegrees, .0) } }
         var atTurn = .0
         val bearing = Math.toRadians(38.0)
