@@ -63,6 +63,9 @@ private const val PASS = 0.12
 /** A swinging boot stays this far above the ground until its last tick. */
 private const val CLEAR = 0.045
 
+/** On stairs a walker goes up or down by this many metres in one step at most, which is just under two treads of a common stair. So a slower man needs no other rule. */
+private const val HIGHEST_STEP = 0.30
+
 /** How hard a leg can drive a boot, in metres and in radians for each tick and tick. */
 private const val DRIVE = 0.52
 private const val TWIST_DRIVE = 0.50
@@ -129,7 +132,9 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
         val step = course.travel * STEP_AHEAD
         // Standing still he may face along an edge.
         ledge = terrain.ledge(course.root, course.travel) || course.gait == Gait.STILL && terrain.ledge(course.root, Vec2(-course.travel.y, course.travel.x))
-        rise = ((terrain.ramp(course.root + step, course.travel) - terrain.ramp(course.root - step, course.travel)) / (2 * STEP_AHEAD)).coerceIn(-0.5, 0.5)
+        val steep = (terrain.ramp(course.root + step, course.travel) - terrain.ramp(course.root - step, course.travel)) / (2 * STEP_AHEAD)
+        rise = steep.coerceIn(-0.5, 0.5)
+        if (ledge && course.goal.stand > 1 && steep != 0.0) course.shorten(HIGHEST_STEP / abs(steep))
         ahead = course.stride.ahead * (1 + rise * if (rise > 0) LONGER_UPHILL else SHORTER_DOWNHILL)
         if (course.gait == Gait.STILL) {
             for (leg in both) settle(terrain, leg)
@@ -332,7 +337,7 @@ internal class Legs(private val course: Course, private val feet: Feet, terrain:
         val longest = if (course.goal.stand > 1) LONGEST_SWING else (1 - leg.swing) * LONGEST_SWING
         fun seat() = if (ledge && course.gait == Gait.STILL && distance(at, goal.at) < 0.04) goal else terrain.tread(at, goal.yaw, course.travel, -1e9)
         // Down to a lower tread he does not reach far ahead. He rather comes down a little later, when his hips are nearer.
-        val latest = wanted + 2
+        val latest = wanted + 1
         fun far() = ledge && course.gait != Gait.STILL && course.goal.stand > 1 && ticks < latest && goal.heelY < other(leg).foot.heelY - 0.05 && ((at - course.root - course.moved * (ticks - flown)) dot course.travel) > ahead + 0.01
         while (ticks < longest && (!carries(at, goal.at, ticks - flown) || distance(at, seat().at) > 0.04 || far())) {
             ticks += 0.5
