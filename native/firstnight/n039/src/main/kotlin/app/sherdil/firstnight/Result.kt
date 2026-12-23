@@ -70,7 +70,7 @@ internal class Tally {
     fun settleDeeds(izzat: Int) = izzatAfter(izzat, deeds.filter(settled::add))
 }
 
-/** A blade makes no sound. Anything else is heard by everyone its noise reaches. */
-private fun isSilent(world: World, kill: Event.Kill) = kill.cause == Cause.BLADE || world.events.none { noise ->
+/** Everyone its noise reaches hears a kill. A blade makes no noise. */
+private fun isSilent(world: World, kill: Event.Kill) = world.events.none { noise ->
     noise is Event.Noise && noise.at == kill.from && world.foes.any { it.hostile && distance(it.pos, noise.at) <= noise.radius }
 }

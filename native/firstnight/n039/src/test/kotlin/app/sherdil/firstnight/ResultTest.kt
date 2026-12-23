@@ -100,10 +100,12 @@ class ResultTest {
     fun `Result · shots, hits, kills by weapon and damage come from the events of the whole night`() {
         foe(50, Vec2(20.0, 45.0))
         foe(51, Vec2(20.0, 44.0))
+        foe(54, Vec2(20.0, 43.0))
         tick { world ->
             shootAt(world, soldier, Weapon.INSAS, world.foes[0], chance = 1.0)
             shootAt(world, soldier, Weapon.INSAS, world.foes[1], chance = 0.0)
             shootAt(world, world.foes[1], Weapon.AK, soldier, chance = 1.0)
+            shootAt(world, world.foes[2], Weapon.AK, world.foes[1], chance = 1.0)
         }
         val hurt = 100.0 - soldier.hp
         assertTrue(hurt > 0.0)
