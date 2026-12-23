@@ -30,7 +30,7 @@ internal class ExpeditionView(
     private val session = patrol?.session
     private val chase = if (session != null) ChaseCamera() else null
     private val pictures = NightFrames()
-    private val hud = if (session != null) NightHud(context, session, chase!!, ::requestFrame) else null
+    private val hud = if (patrol != null) NightHud(context, patrol, chase!!, ::requestFrame) else null
     private var loading: TitleView? = null
     private val overlay = SurveyOverlay(context, walk)
     private val frames = Choreographer.getInstance()

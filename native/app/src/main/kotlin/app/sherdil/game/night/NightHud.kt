@@ -13,6 +13,7 @@ import android.util.SparseArray
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Action
 import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.ArmourPiece
@@ -76,7 +77,7 @@ internal class FieldTouch(val control: Control, val x: Float, val y: Float, val 
 /** One overlay and one hit map. Positions below use a 720-unit short side in either orientation. */
 internal class NightHud(
     context: Context,
-    val session: NightSession,
+    private val patrol: PatrolStart,
     val camera: ChaseCamera,
     private val wake: () -> Unit,
 ) : View(context) {
@@ -119,6 +120,7 @@ internal class NightHud(
         val range = measureText("888 m")
         FloatArray(kinds.size) { EdgeWarnings.halfWidth(measureText(kinds[it]), range) }
     }
+    private val session get() = patrol.session
     private val world get() = session.world
     private val man get() = world.soldier
     private val mission get() = session.view
@@ -177,6 +179,7 @@ internal class NightHud(
         touches.clear()
         edges.clear()
         session.pause()
+        patrol.confirmations.clear()
         thumbX = 0f
         thumbY = 0f
         invalidate()
@@ -220,6 +223,7 @@ internal class NightHud(
             canvas.drawRect(0f, 0f, w, 159f, wash)
             navigation(canvas)
             combat(canvas)
+            confirmations(canvas)
             controls(canvas)
         } else {
             ending(canvas)
@@ -512,6 +516,50 @@ internal class NightHud(
         }
     }
 
+    private fun confirmations(c: Canvas) {
+        val effects = patrol.confirmations
+        val tick = patrol.presentationTick
+        if (!effects.hasPending(world, tick)) return
+        val eye = Vec3(camera.eyeX, camera.eyeY, camera.eyeZ)
+        effects.forEachVisible(world, tick, eye) { mark, opacity ->
+            val point = mark.point
+            val projected = confirmationPoint(camera.project(point.x, point.y, point.z), scale, w, h)
+                ?: return@forEachVisible
+            path.rewind()
+            val color = when (mark.kind) {
+                ConfirmationKind.HIT -> {
+                    for (dx in -1..1 step 2) for (dy in -1..1 step 2) {
+                        path.moveTo(4f * dx, 4f * dy)
+                        path.lineTo(9f * dx, 9f * dy)
+                    }
+                    cream
+                }
+                ConfirmationKind.HEAD -> {
+                    path.moveTo(0f, -10f)
+                    path.lineTo(10f, 0f)
+                    path.lineTo(0f, 10f)
+                    path.lineTo(-10f, 0f)
+                    path.close()
+                    gold
+                }
+                ConfirmationKind.KILL -> {
+                    path.moveTo(-11f, -10f)
+                    path.lineTo(0f, -15f)
+                    path.lineTo(11f, -10f)
+                    path.moveTo(-11f, 10f)
+                    path.lineTo(0f, 15f)
+                    path.lineTo(11f, 10f)
+                    gold
+                }
+            }
+            c.save()
+            c.translate(projected.x, projected.y)
+            c.drawPath(path, ink(dark, 5f).apply { alpha = (opacity * 190f).roundToInt() })
+            c.drawPath(path, ink(color, 2.6f).apply { alpha = (opacity * 255f).roundToInt() })
+            c.restore()
+        }
+    }
+
     private fun controls(c: Canvas) = with(c) {
         val held = active(Control.MOVE)
         val x = held?.x ?: buttons.stickX
@@ -643,6 +691,7 @@ internal class NightHud(
     private fun ending(c: Canvas) = with(c) {
         val won = world.status == Status.WON
         drawColor(0xbe091319.toInt())
+        confirmations(c)
         label("CHOWKI 7    /    PEHLI RAAT", w / 2, h / 2 - 106f, 24f, gold)
         val line = if (won) "The post held" else if (man.hp <= 0.0) "Soldier down" else "Signal hut lost"
         label(line, w / 2, h / 2 - 36f, 51f)

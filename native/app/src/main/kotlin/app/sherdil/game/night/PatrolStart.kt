@@ -11,6 +11,7 @@ import app.sherdil.rules.World
  */
 internal class PatrolStart(val session: NightSession = NightSession()) {
     private val fallen = GuardFalls()
+    val confirmations = HitConfirmations()
     val falls: GuardFalls
         get() {
             syncWorld()
@@ -25,8 +26,9 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
     private var shown = 0
     val presentationTick: Long get() = session.world.tick + shown
     val settling: Boolean get() = session.world.status != Status.PLAYING &&
-        fallen.bodies.any { it.age < maxOf(28, it.impact.duration(it.style)) ||
-            (session.bursts.bloodEnabled && it.drying) }
+        (confirmations.hasPending(session.world, presentationTick) ||
+            fallen.bodies.any { it.age < maxOf(28, it.impact.duration(it.style)) ||
+                (session.bursts.bloodEnabled && it.drying) })
 
     fun pauseLanding() { endFrame = null }
 
@@ -86,6 +88,7 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
             if (foe.hp > 0) bodies.getOrPut(id) { PatrolPose(id, false) }.observe(world)
         }
         fallen.observe(world, bodies)
+        confirmations.observe(world, fallen::point)
         for (i in roster.indices) if (roster[i].hp <= 0.0) bodies.remove(roster[i].id)
         observed = world.tick
     }
