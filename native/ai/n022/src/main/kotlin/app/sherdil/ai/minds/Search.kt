@@ -106,7 +106,12 @@ internal fun goAndLook(world: World, foe: Foe, mind: Mind, state: State.Suspicio
 /** One tick of a search with the weapon up. The time in his state ends it, not the last place. */
 internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walker: Walker) {
     val leader = if (mind.covers) mind.partner?.let { world.foe(it) } else null
-    if (leader != null) return cover(world, foe, mind, leader, walker)
+    if (leader != null) {
+        // The leader's places are his too, so later phases see that he has arrived and searches.
+        val places = (Minds.of(world)[leader].state as? State.Alert)?.points.orEmpty()
+        if (state.points != places) mind.state = state.copy(points = places)
+        return cover(world, foe, mind, leader, walker)
+    }
     hold(foe, mind, Pose.AIM)
     val points = state.points
     val point = if (points.isEmpty()) state.lastKnown else points[mind.point]
