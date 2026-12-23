@@ -140,7 +140,8 @@ private fun Plan.look(world: World, foe: Foe, gun: Gun): Plan {
     val aimed = if (blind && shotChance(world, foe, gun) > 0.0) copy(blind = false, sprayed = 0) else this
     if (unseen < FORGOTTEN_TICKS) return aimed.copy(unseen = 0)
     // After so long it is as if he noticed him for the first time, and an old warning is worth nothing.
-    return aimed.copy(step = if (step in UP) Step.LOOK else step, blind = false, unseen = 0, ready = world.tick + reaction(world, foe))
+    if (step in UP) foe.aiming = false
+    return aimed.copy(step = if (step in UP) Step.LOOK else step, fired = 0, blind = false, unseen = 0, ready = world.tick + reaction(world, foe))
 }
 
 private fun reaction(world: World, foe: Foe) = seconds(tuned(foe.kind, world.options.difficulty).react)
