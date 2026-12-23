@@ -5,16 +5,25 @@ import android.app.ActivityManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.Toast
+import kotlin.math.ceil
 import app.sherdil.game.expedition.ExpeditionView
 import app.sherdil.game.expedition.ValleyData
 import app.sherdil.game.expedition.tryGraphics
 
 class MainActivity : Activity() {
     private val session: SessionSource = NoSession
+    private val enemyBlood by lazy {
+        EnemyBloodPreference(getSharedPreferences("visual_preferences", MODE_PRIVATE))
+    }
 
     private var expedition: ExpeditionView? = null
     private var launchId = 0
@@ -29,7 +38,23 @@ class MainActivity : Activity() {
     private fun showTitle(retry: Boolean = false) {
         val title = TitleView(this)
         if (retry) title.retry()
-        setContentView(title)
+        val bloodToggle = Switch(this).apply {
+            id = R.id.enemy_blood_toggle
+            setText(R.string.enemy_blood)
+            setTextColor(0xffffefda.toInt())
+            minimumHeight = ceil(48 * resources.displayMetrics.density).toInt()
+            isChecked = enemyBlood.enabled
+            setOnCheckedChangeListener { _, enabled -> enemyBlood.enabled = enabled }
+        }
+        val screen = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xff091419.toInt())
+            addView(title, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(bloodToggle, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            })
+        }
+        setContentView(screen)
         title.setOnClickListener {
             // Sideloaded builds bypass the manifest's GLES filter. A zero version means unknown.
             val version = getSystemService(ActivityManager::class.java)?.deviceConfigurationInfo?.reqGlEsVersion ?: 0
@@ -39,6 +64,7 @@ class MainActivity : Activity() {
             }
             val mission = title.mission
             title.loading()
+            bloodToggle.isEnabled = false
             val request = ++launchId
             val assets = applicationContext.assets
             Thread({
@@ -48,14 +74,18 @@ class MainActivity : Activity() {
                     val valley = data.getOrElse { error ->
                         Log.e("SherdilValley", "Cannot load local landscape", error)
                         title.retry()
+                        bloodToggle.isEnabled = true
                         return@runOnUiThread
                     }
+                    valley.mission?.start?.session?.bursts?.bloodEnabled = enemyBlood.enabled
                     val view = tryGraphics { ExpeditionView(this, valley, ::surfaceFailed) }.getOrElse { error ->
                         Log.e("SherdilValley", "Cannot initialize graphics", error)
                         title.retry()
+                        bloodToggle.isEnabled = true
                         return@runOnUiThread
                     }
                     expedition = view
+                    screen.removeView(title)
                     setContentView(view)
                     view.keepTitleUntilReady(title)
                     if (foreground) view.resume()
