@@ -347,4 +347,20 @@ class SlotsTest {
         assertFalse(takeGun(world, world.lay(Weapon.AK, 11)))
         assertEquals(1, world.items.size)
     }
+
+    @Test
+    fun `Slots · another man's dry gun draws no pistol`() {
+        // A foe with the same model fires his last round in every tick.
+        val rules = Rules.BASE.with(Stage.AI) {
+            it.events += Event.Shot(1, Weapon.INSAS, it.foes[0].pos, it.soldier.pos, it.soldier.id)
+            it.events += Event.Dry(Weapon.INSAS)
+        }
+        for (rounds in listOf(20, 0)) {
+            val world = duel(Options(autoReload = false, autoSidearm = true))
+            world.soldier.gun!!.rounds = rounds
+            repeat(20) { rules.step(world, Input()) }
+            assertNull(world.soldier.action, "With $rounds rounds in his own rifle")
+            assertEquals(Slot.LONG0, world.soldier.hand)
+        }
+    }
 }

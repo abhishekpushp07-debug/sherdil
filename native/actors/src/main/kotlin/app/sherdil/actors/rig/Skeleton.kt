@@ -6,7 +6,8 @@ enum class Digit { THUMB, INDEX, MIDDLE, RING, LITTLE }
 /**
  * The joints of a man 1.70 m tall in boots with a 30 mm sole, standing straight with his arms hanging and his palms to his thighs.
  * [rest] is the joint in model space. At rest every bone's own axes are parallel to the model's, so a pose reads like anatomy.
- * Lengths follow the segment ratios of Drillis and Contini.
+ * Lengths follow the segment ratios of Drillis and Contini, with the shoulder at the centre of its joint, 35 mm under the bony point,
+ * and the upper arm shortened by as much.
  */
 enum class Bone(val parent: Bone?, val rest: Vec3) {
     PELVIS(null, 0.0, 0.97, 0.0),
@@ -71,13 +72,13 @@ enum class Bone(val parent: Bone?, val rest: Vec3) {
     val offset = rest - (parent?.rest ?: Vec3.ZERO)
 
     /** Null for the bones on the middle line. */
-    val side get() = when {
+    val side = when {
         name.endsWith("_R") -> Side.RIGHT
         name.endsWith("_L") -> Side.LEFT
         else -> null
     }
 
-    val digit get() = Digit.entries.firstOrNull { name.startsWith(it.name) }
+    val digit = Digit.entries.firstOrNull { name.startsWith(it.name) }
 
     /** The same bone on the other side of the body. */
     val twin get() = TWINS[ordinal]

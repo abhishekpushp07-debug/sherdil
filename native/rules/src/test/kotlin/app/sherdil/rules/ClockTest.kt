@@ -57,6 +57,13 @@ class ClockTest {
         assertEquals(before, now())
         assertEquals(0, clock.advance(Long.MIN_VALUE, east).steps)
         assertNull(clock.advance(1, east).problem)
+
+        for (paused in listOf(false, true)) {
+            clock.paused = paused
+            var asked = 0
+            assertEquals("Time ran backwards by 1 ns", clock.advance(-1, { asked++; east }).problem)
+            assertEquals(0 to paused, asked to clock.paused)
+        }
     }
 
     @Test
@@ -82,6 +89,21 @@ class ClockTest {
         assertTrue(held in 0.0..<1.0, "$held")
         clock.paused = false
         assertEquals(1, clock.advance(second / 30, east).steps, "The rest of the slow frame is gone")
+    }
+
+    @Test
+    fun `Clock · a slow frame that stops partway asks once for each tick it plays`() {
+        fun asked(onTick: (GameClock) -> Unit): List<Long> {
+            val clock = clock()
+            val asked = mutableListOf<Long>()
+            clock.advance(second, { asked += it; east }) { onTick(clock) }
+            return asked
+        }
+        for (at in 1L..5L) {
+            assertEquals((0L until at).toList(), asked { if (it.world.tick == at) it.paused = true }, "Paused at tick $at")
+            assertEquals((0L until at).toList(), asked { if (it.world.tick == at) it.world.status = Status.LOST }, "Lost at tick $at")
+        }
+        assertEquals((0L..4L).toList(), asked { })
     }
 
     @Test

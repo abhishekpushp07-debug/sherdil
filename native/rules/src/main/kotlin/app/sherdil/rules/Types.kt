@@ -79,6 +79,9 @@ sealed interface Action {
     data class Reload(val gun: Long, val stage: ReloadStage, override val ticksLeft: Int) : Action
 
     data class Roll(val heading: Double, override val ticksLeft: Int) : Action
+
+    /** Getting up after a roll. He can walk, and nothing else. */
+    data class Recover(override val ticksLeft: Int) : Action
     data class Climb(override val ticksLeft: Int) : Action
 }
 
@@ -95,6 +98,9 @@ class Aim {
     var tapped: Long? = null
     var tappedHiddenTicks = 0
 
+    /** Where the soldier last saw him. */
+    var tappedAt: Vec2? = null
+
     /** The next target or gun must settle from the beginning. */
     fun unsettle() {
         settle = 0
@@ -109,6 +115,7 @@ class Aim {
         it.settledGun = settledGun
         it.tapped = tapped
         it.tappedHiddenTicks = tappedHiddenTicks
+        it.tappedAt = tappedAt
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -118,6 +125,7 @@ class Aim {
         addOptional(settledGun) { add(it) }
         addOptional(tapped) { add(it) }
         add(tappedHiddenTicks)
+        addOptional(tappedAt) { add(it) }
     }
 }
 
@@ -218,6 +226,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
                 is Action.Reload -> { add(1); add(it.gun); add(it.stage) }
                 is Action.Roll -> { add(2); add(it.heading) }
                 is Action.Climb -> add(3)
+                is Action.Recover -> add(4)
             }
             add(it.ticksLeft)
         }

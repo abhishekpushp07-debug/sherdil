@@ -69,7 +69,7 @@ private fun chooseMode(world: World, gun: Gun) {
     cutBurst(gun)
 }
 
-private fun civilianInLine(world: World, from: Vec2, to: Vec2): Boolean {
+internal fun civilianInLine(world: World, from: Vec2, to: Vec2): Boolean {
     if (world.civilians.isEmpty()) return false
     val metres = distance(from, to)
     val end = if (metres == 0.0) to else to + (to - from) * (LINE_BEYOND / metres)

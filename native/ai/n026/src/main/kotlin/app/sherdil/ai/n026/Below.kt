@@ -1,5 +1,6 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.rules.Civilian
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Vec2
@@ -20,6 +21,9 @@ interface Below {
 
     /** Moves him one tick along a path, at his running speed, even after he stopped fighting. False when there is no path. */
     fun run(world: World, foe: Foe, to: Vec2): Boolean
+
+    /** The same for someone who is no foe. */
+    fun walk(world: World, civilian: Civilian, to: Vec2): Boolean
 
     /** From now on he takes no orders and neither sees, calls, shouts, throws nor shoots. */
     fun stopFighting(world: World, foe: Foe)

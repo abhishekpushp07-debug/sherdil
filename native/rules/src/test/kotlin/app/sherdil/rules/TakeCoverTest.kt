@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -407,6 +408,10 @@ class TakeCoverTest {
             world.soldier.velocity = Vec2(2.0, 0.0)
             assertEquals(open / 2, world.chanceOnSoldier(), 1e-12, "Moving across does not count as well")
         }
+        // He leans out, so the corner is farther from him than from his place. A foe just past the wall's near edge is still in front.
+        val close = peeking(CoverKind.STONE_WALL_HIGH, wall, foe = Vec2(29.7, 10.0))
+        close.foes[0].pos = Vec2(30.6, 28.35)
+        assertEquals(close.openChance() / 2, close.chanceOnSoldier(), 1e-12)
         val flanked = peeking(CoverKind.SANDBAG_WALL, wall, foe = Vec2(49.0, 29.0))
         assertEquals(flanked.openChance(), flanked.chanceOnSoldier(), "From the flank he stands in the open")
         assertTrue(flanked.chanceOnSoldier() > 0.2)
@@ -487,6 +492,106 @@ class TakeCoverTest {
         assertEquals(0, shots(blind, width = 20.0), "He would see nobody from either side")
     }
 
+    private fun World.blindShots(ticks: Int = 30) = eventsOf(Input(aad = true, blind = true), ticks).count { it is Event.Shot }
+
+    @Test
+    fun `Cover · blind fire asks for the same good aim as any other shot`() {
+        // A foe who peeks is worth a shot, although half of the rounds miss him.
+        for (metres in listOf(20.0, 27.0, 34.0)) {
+            fun shots(posture: Posture) = world(Vec2(30.0, 50.0), CoverKind.SANDBAG_WALL to Shape.Box(28.0, 49.0, 4.0, 0.4), foe = Vec2(30.0, 50.0 - metres))
+                .also { it.foes[0].hp = 1e6; it.foes[0].posture = posture }.play(Input(aad = true)).blindShots()
+            assertTrue(shots(Posture.PEEK) > 0, "$metres m")
+            assertEquals(shots(Posture.OPEN), shots(Posture.PEEK), "$metres m")
+        }
+
+        fun far(metres: Double, weapon: Weapon, weather: Weather = Weather.CLEAR, mark: Long? = null): World {
+            val world = Scenario(
+                id = "far", size = Size(60.0, 200.0), soldier = Vec2(30.0, 190.0), weather = weather,
+                cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 189.0, 4.0, 0.4), id = 1)),
+                foes = listOf(ScenarioFoe(9, FoeKind.BANDOOKCHI, Vec2(30.0, 190.0 - metres))),
+            ).world(seed = 7)
+            world.soldier[Slot.LONG0] = world.newGun(weapon)
+            world.soldier.shelter = Shelter(cover = 1, heading = 0.0, Guard.DUCKED, mark = mark)
+            return world
+        }
+        fun World.standing() = hitChance(this, Soldier(0, soldier.pos, 100.0), foes[0], checkNotNull(soldier.gun).weapon)
+        for (mark in listOf(null, 9L)) {
+            val weak = far(79.0, Weapon.INSAS, mark = mark).also { it.soldier.gun?.bloom = 0.4 }
+            assertTrue(weak.standing() * 0.6 in 0.02..Weapon.INSAS.fireAt)
+            assertEquals(0, weak.blindShots(ticks = 1), "He might hit, but his aim is not good enough")
+
+            assertTrue(far(138.0, Weapon.DMR, mark = mark).blindShots() > 0)
+            val beyond = far(142.0, Weapon.DMR, mark = mark)
+            assertTrue(beyond.standing() >= Weapon.DMR.fireAt)
+            assertEquals(0, beyond.blindShots(), "The sight does not reach so far")
+            assertEquals(0, far(138.0, Weapon.DMR, Weather.BLIZZARD, mark).blindShots(), "The snow hides him")
+        }
+    }
+
+    @Test
+    fun `Cover · blind fire knows an empty gun, a dead man and a walk`() {
+        fun low() = world(Vec2(30.0, 29.0), CoverKind.SANDBAG_WALL to Shape.Box(20.0, 28.0, 30.0, 0.4), foe = Vec2(33.0, 14.0)).play(Input(aad = true))
+        val dry = low()
+        val gun = checkNotNull(dry.soldier.gun)
+        gun.rounds = 0
+        gun.weapon.calibre?.let { dry.soldier.ammo.take(it, 999) }
+        assertEquals(0 to 0, dry.blindShots() to gun.rounds, "Nothing left at all")
+        assertEquals(1, low().blindShots(ticks = 1))
+        assertEquals(0, low().also { it.soldier.hp = 0.0 }.blindShots(ticks = 1))
+
+        val walker = low()
+        var shots = 0
+        repeat(300) {
+            val weapon = checkNotNull(walker.soldier.gun).also { gun -> gun.rounds = 10; gun.cooldown = 0.0; gun.bloom = 0.0 }.weapon
+            walker.foes[0].hp = 1e6
+            val draw = walker.rng.copy().next()
+            walker.play(Input(aad = true, blind = true, mx = if (it % 100 < 50) 1.0 else -1.0))
+            val standing = hitChance(walker, Soldier(0, walker.soldier.pos, 100.0), walker.foes[0], weapon, gait = Gait.WALK)
+            if (walker.events.none { event -> event is Event.Shot }) return@repeat
+            shots++
+            assertEquals(draw < 0.3 * standing, walker.events.any { event -> event is Event.Hit }, "Shot $shots")
+        }
+        assertTrue(shots > 250, "$shots shots")
+    }
+
+    @Test
+    fun `Cover · blind fire holds for a civilian near the line`() {
+        fun beside(metres: Double): World {
+            val world = world(Vec2(30.0, 29.0), sandbags(4.0), foe = Vec2(30.0, 15.0)).play(Input(aad = true))
+            world.foes[0].hp = 1e6
+            world.civilians += Civilian(20, Vec2(30.0 + metres, 22.0))
+            return world
+        }
+        val near = beside(0.9)
+        assertEquals(0, near.blindShots())
+        assertEquals(Holding.CIVILIAN, near.soldier.holding)
+        val far = beside(1.1)
+        assertTrue(far.blindShots() > 0)
+        assertEquals(null, far.soldier.holding)
+    }
+
+    @Test
+    fun `Cover · a man who is up shoots as always with the blind button held`() {
+        fun up(blind: Boolean) = world(Vec2(30.0, 29.0), sandbags(4.0), foe = Vec2(30.0, 10.0)).also { it.foes[0].hp = 1e6 }
+            .play(Input(aad = true, holdFire = true)).play(Input(holdFire = true), ticks = 6).eventsOf(Input(blind = blind), ticks = 90)
+        assertTrue(up(blind = true).count { it is Event.Shot } > 5)
+        assertEquals(up(blind = false), up(blind = true))
+    }
+
+    @Test
+    fun `Cover · blind fire warns once about the magazine and names the gun`() {
+        val world = world(Vec2(30.0, 29.0), sandbags(4.0), foe = Vec2(30.0, 10.0)).play(Input(aad = true))
+        val gun = checkNotNull(world.soldier.gun)
+        world.foes[0].hp = 1e6
+        val events = world.eventsOf(Input(aad = true, blind = true), ticks = 600).takeWhile { it !is Event.ReloadStarted }
+        assertEquals(gun.weapon.magazine, events.count { it is Event.Shot })
+        assertEquals(1, events.count { it is Event.LowMagazine })
+        assertEquals(1, events.count { it == Event.Dry(gun.weapon) })
+        val hits = events.filterIsInstance<Event.Hit>()
+        assertTrue(hits.isNotEmpty())
+        assertEquals(setOf<Long?>(gun.serial), hits.map { it.gun }.toSet())
+    }
+
     @Test
     fun `Cover · blind fire goes to the last target, then to the nearest`() {
         val world = world(Vec2(30.0, 29.0), sandbags(4.0), foe = Vec2(30.0, 8.0))
@@ -544,6 +649,15 @@ class TakeCoverTest {
         assertEquals(walker.copy().also { it.soldier.shelter = null }.chanceOnSoldier(), walker.chanceOnSoldier())
         assertTrue(walker.chanceOnSoldier() > 0.2, "Nothing protects him any more")
 
+        // The held button does not carry the wall with him.
+        val held = behind().play(duck)
+        assertEquals(0.0, held.chanceOnSoldier())
+        val walk = held.eventsOf(duck.copy(my = 1.0), ticks = 180)
+        assertTrue(held.soldier.pos.y > 36.8, "He walked ${held.soldier.pos.y - 29} m")
+        assertEquals(Guard.OPEN, held.soldier.guard)
+        assertEquals(listOf<Event>(Event.LeftCover), walk.filter { it == Event.LeftCover || it == Event.Ducked || it == Event.Peeked })
+        assertTrue(held.chanceOnSoldier() > 0.2, "Nothing stops a round from the north")
+
         // From a crouch he gets up in the usual time, unless that is how he came.
         for ((came, leaves) in listOf(Stance.STAND to Stance.STAND, Stance.CROUCH to Stance.CROUCH, Stance.PRONE to Stance.CROUCH)) {
             val man = behind().also { it.soldier.stance = came }.play(duck)
@@ -563,6 +677,38 @@ class TakeCoverTest {
         }
         assertEquals(27.0 + 100 * Player.CROUCH / 30, along.soldier.pos.x, 1e-9)
         assertEquals(Guard.DUCKED, along.play(duck.copy(my = -1.0), ticks = 30).soldier.guard, "The wall stops him and he stays")
+    }
+
+    @Test
+    fun `Cover · leaning on the stick into a wall does not walk him round it`() {
+        val duck = Input(aad = true, holdFire = true)
+        val into = Input(holdFire = true, my = -1.0)
+        val high = CoverKind.STONE_WALL_HIGH to Shape.Box(28.0, 28.0, 2.0, 0.4)
+        val at = Vec2(29.7, 29.0)
+        fun ducked() = world(at, high, foe = Vec2(29.7, 10.0)).play(duck, ticks = 5)
+        val world = ducked().play(into, ticks = 30)
+        assertEquals(Guard.PEEKING to 29.7, world.soldier.guard to world.soldier.pos.x)
+        world.play(Input(holdFire = true), ticks = 10)
+        assertEquals(30.3, world.soldier.pos.x, 1e-9, "Once the stick rests he steps out")
+        world.play(into, ticks = 10)
+        assertEquals(Guard.PEEKING, world.soldier.guard)
+
+        val crate = CoverKind.CRATE to Shape.Box(30.0, 28.0, 1.0, 0.4)
+        val back = world(at.copy(y = 28.75), high, crate, foe = Vec2(29.7, 10.0)).play(duck, ticks = 5).play(Input(holdFire = true), ticks = 10)
+        assertEquals(30.3, back.soldier.pos.x, 1e-9)
+        back.play(duck.copy(my = -1.0), ticks = 10)
+        assertEquals(29.7, back.soldier.pos.x, 1e-9, "The way home is open while he holds the button")
+    }
+
+    @Test
+    fun `Cover · a quick leave and return does not leave him crouched`() {
+        val duck = Input(aad = true, holdFire = true)
+        val world = world(sandbags(4.0), Vec2(30.0, 29.0)).play(duck)
+        val back = world.eventsOf(duck.copy(my = 1.0), ticks = 6)
+        assertEquals(Event.LeftCover, back.last { it !is Event.Step })
+        assertEquals(Guard.DUCKED, world.play(duck.copy(my = -1.0), ticks = 3).soldier.guard)
+        while (world.soldier.guard != Guard.OPEN) world.play(duck.copy(my = 1.0))
+        assertEquals(Stance.STAND, world.play(Input(holdFire = true), ticks = 60).soldier.stance)
     }
 
     @Test
@@ -629,9 +775,76 @@ class TakeCoverTest {
         assertEquals(2, up(right).soldier.shelter?.cover)
         assertNull(up(apart).soldier.shelter, "A gap ends his cover while he is up")
 
+        val rock = CoverKind.ROCK to Shape.Circle(30.5, 28.2, 0.5)
+        val pebble = CoverKind.ROCK to Shape.Circle(31.5, 28.2, 0.5)
+        val rocky = world(Vec2(29.5, 29.0), left, rock, pebble, foe = foe).play(duck).play(Input(holdFire = true), ticks = 10)
+        assertTrue(rocky.eventsOf(Input(holdFire = true, mx = 0.5), ticks = 25).none { it == Event.LeftCover })
+        assertEquals(3, rocky.soldier.shelter?.cover)
+        assertTrue(rocky.eventsOf(Input(holdFire = true, mx = -0.5), ticks = 25).none { it == Event.LeftCover })
+        assertEquals(1, rocky.soldier.shelter?.cover)
+
         val held = world(Vec2(29.0, 29.0), left, apart, foe = foe).play(duck)
         assertTrue(held.eventsOf(duck.copy(mx = 1.0), ticks = 50).none { it == Event.LeftCover || it == Event.Ducked })
         assertEquals(2, held.soldier.shelter?.cover, "The held button takes the next piece")
+    }
+
+    @Test
+    fun `Cover · a peek starts and ends at his place`() {
+        val duck = Input(aad = true, holdFire = true)
+        val peek = Input(holdFire = true)
+        val at = Vec2(29.7, 29.0)
+        val ahead = Vec2(29.7, 10.0)
+        val post = CoverKind.BRICK_WALL to Shape.Box(28.0, 28.0, 2.0, 0.4)
+        fun World.out() = soldier.pos.x - at.x
+
+        val half = world(at, post, CoverKind.CRATE to Shape.Box(30.5, 28.5, 1.0, 1.0), foe = ahead).play(duck)
+        repeat(3) {
+            assertEquals(0.45, half.play(peek, ticks = 10).out(), 1e-9, "The crate stops him")
+            assertEquals(0.0, half.play(duck, ticks = 6).out(), 1e-9, "He still comes all the way back")
+        }
+        val tapped = world(at, post, foe = ahead).play(duck).play(peek, ticks = 10).play(duck)
+        assertEquals(0.6, tapped.play(peek, ticks = 2).out(), 1e-9, "He steps out from his place, not from where the tap caught him")
+
+        // A round rock beside him turns his step, so he may touch it on the way back too.
+        var turned = 0
+        for (x in 0..8) for (y in 0..8) {
+            val rock = Shape.Circle(29.9 + x * 0.1, 28.6 + y * 0.1, 0.1)
+            if (distance(at, Vec2(rock.x, rock.y)) < rock.r + BODY_RADIUS) continue
+            val rocky = world(at, post, CoverKind.ROCK to rock, foe = ahead).play(duck)
+            repeat(5) {
+                rocky.play(peek, ticks = 10)
+                if (abs(rocky.soldier.pos.y - at.y) > 0.01) turned++
+                rocky.play(duck, ticks = 10)
+            }
+            assertEquals(0.0, distance(at, rocky.soldier.pos), 1e-9, "He drifts past $rock")
+        }
+        assertTrue(turned > 20, "Only $turned steps were turned aside")
+    }
+
+    @Test
+    fun `Cover · tapping aad does not keep him safe out in the open`() {
+        val world = world(Vec2(29.7, 29.0), CoverKind.BRICK_WALL to Shape.Box(28.0, 28.0, 2.0, 0.4), foe = Vec2(29.7, 10.0))
+        world.play(Input(aad = true, holdFire = true))
+        fun safeAndWatching(input: Input) = if (world.play(input).visible.isNotEmpty() && world.chanceOnSoldier() == 0.0) 1 else 0
+        // One honest rise shows him the foe for its last two ticks. A tap may add the tick in which he goes back, and no more.
+        repeat(20) {
+            val watched = (1..5).sumOf { safeAndWatching(Input(holdFire = true)) } + safeAndWatching(Input(aad = true, holdFire = true))
+            assertTrue(watched <= 3, "Safe and watching for $watched of 6 ticks")
+        }
+    }
+
+    @Test
+    fun `Cover · a crate behind him does not take him from his wall`() {
+        val duck = Input(aad = true, holdFire = true)
+        val west = CoverKind.STONE_WALL_HIGH to Shape.Box(26.0, 28.0, 3.0, 0.4)
+        val east = CoverKind.STONE_WALL_HIGH to Shape.Box(29.0, 28.0, 4.0, 0.4)
+        val crate = CoverKind.CRATE to Shape.Box(29.0, 29.65, 2.0, 1.0)
+        val man = world(Vec2(28.0, 29.1), west, east, crate, foe = Vec2(33.0, 10.0)).play(duck)
+        repeat(60) {
+            man.play(duck.copy(mx = 1.0))
+            assertEquals(0.0 to 0.0, man.soldier.shelter?.heading to man.chanceOnSoldier(), "Tick $it at ${man.soldier.pos}")
+        }
+        assertEquals(2, man.soldier.shelter?.cover, "The next piece of the wall is his, although the crate is nearer")
     }
 
     private fun settleTicks(weapon: Weapon) = ceil(weapon.settle / DT).toInt()

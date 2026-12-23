@@ -65,7 +65,7 @@ toolTask("goldenRecord", "Records the canonical replays again, on purpose", "Gol
     args("golden.txt")
 }
 
-toolTask("bench", "Fails when a step of the crowd, or 200 walking enemies, take 4 ms or more at p99", "BenchKt")
+toolTask("bench", "Fails when a step of the crowd with 200 walking enemies takes 4 ms or more at p99", "BenchKt")
 
 toolTask("killTime", "Compares hit rates and kill times with the design: --args=\"insas --vest 2 --check\"", "KillTimeKt") {
     systemProperty("repo", rootDir.resolve("../..").canonicalPath)
