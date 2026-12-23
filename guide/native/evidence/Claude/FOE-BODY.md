@@ -38,7 +38,7 @@ What testing taught us:
 
 - **Falls:** one crumple onto the side and its mirror image, and one forward onto the belly for men killed while going down or getting up. A runner's fall, the direction of the round and the man at a wall are to come.
 - **Shield:** it vanishes when its bearer dies.
-- **Living:** the right hand still leaves the gun for a few frames when he turns while walking, and the waist can bend up to 26 degrees too far.
+- **Boots:** when he is hit while he walks, turns or changes his stance, a boot can go 4 to 5 cm into the ground.
 - **Lying down and getting up:** the muzzle jumps. M10 builds the final hold; `Lying.kt` goes when it is there.
 - **Arriving at cover:** the gun can be inside it for a few frames.
 - **Still to be built:** shout with a hand signal, radio call, reload, the camp. The throw is built by M06.
