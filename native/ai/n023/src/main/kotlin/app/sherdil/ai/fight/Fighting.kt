@@ -177,7 +177,6 @@ class Fighting internal constructor() : Part {
 
     /** Nodes spent on choices and searches in the last tick. A far man may still use the rest. */
     internal var spentLastTick = 0
-        private set
 
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
 
