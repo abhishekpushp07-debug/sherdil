@@ -36,7 +36,8 @@ import kotlin.math.sin
  */
 internal class NightSession(private val attempt: Attempt) {
     constructor(seed: Long = 7L) : this(
-        Attempt(chowki7().withArmouryDoor(), NIGHT_RULES.withArmouryDoor().withSignalStair(), seed),
+        Attempt(chowki7().withArmouryDoor(),
+            NIGHT_RULES.withArmouryDoor().withSignalStair().withPatrolClearance(), seed),
     )
 
     val world: World get() = attempt.world
