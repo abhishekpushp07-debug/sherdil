@@ -30,9 +30,9 @@ def audit(path):
         # triangle would draw strips of unrelated materials between its vertices.
         timber, boards, stone, lime, jute, metal, snow, iron = range(1, 9)
         expected = {
-            -3: {timber, metal, snow}, -2: {metal, iron}, -1: {iron},
+            -3: {timber, boards, metal, snow}, -2: {lime, metal, snow, iron}, -1: {stone, iron},
             **{key: {timber, jute, snow, iron} for key in range(200, 203)},
-            **{key: {timber, boards, stone} for key in range(230, 234)},
+            **{key: {timber, boards, stone, lime, iron} for key in range(230, 234)},
             **{key: {timber, boards, stone, lime} for key in range(234, 239)},
         }
         ids = set()
@@ -74,7 +74,7 @@ def audit(path):
                     assert finishes[a] == finishes[b] == finishes[c], f"Blended material codes on {key}"
         assert expected.keys() <= ids
         assert not stream.read(1)
-        assert {-3, -2, -1, 200, 201, 202, 215, 230, 237, 240, 10303, 10304} <= ids
+        assert {-3, -2, -1, 200, 201, 202, 215, 230, 237, 240, 10303, 10304, 10314, 10315} <= ids
         assert 10310 not in ids and sum(key >= 10000 for key in ids) == 25
         assert {0, 85, 153, 155, 176, 205, 216, 219, 232, 255} == layers.keys()
         assert layers[153] == 1

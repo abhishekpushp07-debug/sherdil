@@ -48,6 +48,51 @@ class NightFacadeTest {
         }
     }
 
+    @Test fun bunkerHasSlopedStoneAReinforcedSkinAndArmouredShuttersOnEveryFace() {
+        for (id in 230L..233L) {
+            fun out(p: Point) = when (id) {
+                230L -> 93.0 - p.z
+                231L -> 81.0 - p.x
+                232L -> p.z - 99.0
+                else -> p.x - 87.0
+            }
+            val exterior = faces(id).filter { tri -> tri.all { out(it) > 0 } }
+            fun Point.has(f: Double) = abs(finish - f) < .001
+            assertTrue("Battered stone face on $id", exterior.count { tri ->
+                tri.all { it.has(.30) && it.y < 1.1 } &&
+                    tri.maxOf { out(it) } - tri.minOf { out(it) } > .011
+            } >= 32)
+            assertTrue("Solid cast skin around each port $id", exterior.any { tri ->
+                tri.all { it.has(.40) } && tri.maxOf { it.y } - tri.minOf { it.y } > 1.0
+            })
+            for ((low, high) in listOf(1.20 to 1.47, 1.87 to 2.21)) {
+                val ports = if (id == 231L || id == 232L) 2 else 1
+                assertTrue("Closed steel above and below the glass on $id", exterior.count { tri ->
+                    tri.all { it.has(.80) && it.y in low..high && out(it) > .095 } &&
+                        tri.maxOf { it.y } - tri.minOf { it.y } > .19
+                } >= ports * 2)
+            }
+        }
+    }
+
+    @Test fun chippedFlagsLinkBothSillsToTheYardAndRemainBelowBootClearance() {
+        val paving = faces(-1L).filter { tri -> tri.all { abs(it.finish - .30) < .001 } }
+        assertTrue("No added draw and at most 1,000 triangles", paving.size in 360..1000)
+        val stones = paving.flatten()
+        assertTrue("Keep paving below 30 mm", stones.all { it.y in -.020.. .030 })
+        for ((x, z, side) in listOf(Triple(54.3, 92.0, 1), Triple(81.95, 93.0, -1))) {
+            val apron = stones.filter { abs(it.x - x) < .59 && it.z > 90.25 }
+            assertTrue("Do not overlap timber at $x", apron.isNotEmpty() && apron.all { it.z < z - .24 })
+            assertTrue("Reach the sill at $x", apron.any { it.z > z - .44 && it.y > .01 })
+            for (i in 0..3) {
+                val at = x + side * (i + .35)
+                val step = stones.filter { abs(it.x - at) < .49 && abs(it.z - 90.55) < .60 }
+                assertTrue("Embedded at $at", step.any { it.y < 0 })
+                assertTrue("Walkable stone top at $at", step.any { it.y > .01 })
+            }
+        }
+    }
+
     @Test fun attachedTrimLeavesBothEntrancesOpenAndStaysWithinTheExistingDraws() {
         val panels = (230L..238L).associateWith(::faces)
         assertTrue("Bound the facade to 1,000 extra triangles", panels.values.sumOf { it.size } <= 4744)

@@ -29,6 +29,17 @@ fragment {
         return texture(materialParams_grain, uv).r - 0.5;
     }
 
+    // Shared receiving plane for the flat yard. It is used on raised decking
+    // and inset flags, which otherwise hide the animated shadow on the terrain.
+    float yardShadow(highp vec2 at) {
+        highp vec2 foot = at - materialParams.boots;
+        highp vec2 projected = vec2(dot(foot, vec2(.419454,.095330)),
+            dot(foot, vec2(-.221621,.975133)));
+        highp vec2 st = (vec2(46.0,56.0) + 32.0 * projected) / vec2(128.0,112.0);
+        float shadow = textureLod(materialParams_patrolShade,st,0.0).r;
+        return (.65 + .35*smoothstep(.0,.22,dot(foot,foot))) * (1.0 - .48*shadow);
+    }
+
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
         // The engine recentres its world around the eye. Texture coordinates stay in map space.
@@ -307,12 +318,20 @@ fragment {
                 } else if (finish < .35) {
                     // Course the rough stone along the actual face rather than stretching
                     // the ground texture up the wall. Damp lower stones absorb more light.
-                    vec3 rock = texture(materialParams_masonry, wall * vec2(.43,.50), -.56).rgb;
-                    float dirt = variation(wall * .71);
-                    float height = pos.y - clamp((142.5 - pos.z)/6.0, 0.0,4.0);
-                    float dry = smoothstep(.0,.69,height + .36*dirt);
-                    col = (col * .39 + rock * vec3(.62,.66,.72) + (rock.g-.47)*.40)
-                        * (.44 + .46*dry + .13*key);
+                    if (pos.y < 4.04 && pos.z < 93.0 && abs(n.y) > .70) {
+                        // Chipped slate on the approaches. The worn grain stops at the
+                        // stone edges and the sloping chips catch the valley light.
+                        vec3 slate = texture(materialParams_scree, wall * .39, -.47).rgb;
+                        col = (col * .76 + (slate - .32) * .75 + vec3(.057,.08,.10))
+                            * (.84 + .41*key) * yardShadow(pos.xz);
+                    } else {
+                        vec3 rock = texture(materialParams_masonry, wall * vec2(.43,.50), -.56).rgb;
+                        float dirt = variation(wall * .71);
+                        float height = pos.y - clamp((142.5 - pos.z)/6.0, 0.0,4.0);
+                        float dry = smoothstep(.0,.69,height + .36*dirt);
+                        col = (col * .39 + rock * vec3(.62,.66,.72) + (rock.g-.47)*.40)
+                            * (.44 + .46*dry + .13*key);
+                    }
                 } else if (finish < .45) {
                     float lime = texture(materialParams_cliff,wall * .87,-.34).g - .35;
                     float stain = variation(wall * .32);
@@ -401,7 +420,7 @@ fragment {
                         col *= mix(vec3(1.0),vec3(.46,.43,.42) + .40*rubble,damp);
                         col *= .46 + .54 * smoothstep(.02,.17,pole);
                     }
-                    if (building && dist < 25.0 && paint.r > paint.b + .085) {
+                    if (building && getUV0().x < .05 && dist < 25.0 && paint.r > paint.b + .085) {
                         // Long fibres follow the sill and decking, upright fibres follow
                         // the planked door and jambs. A cut board changes the grain phase.
                         bool floorboard = pos.y < 4.047;
@@ -418,8 +437,22 @@ fragment {
                             float tint = 1.0 + .77*grain + .54*age;
                             if (floorboard && delta.y > .49) {
                                 float rim = abs(fract(board) - .5);
-                                float seam = 1.0 - smoothstep(2.1,4.7,dist);
-                                tint *= 1.0 - .33 * smoothstep(.425,.50,rim) * seam;
+                                float seam = 1.0 - smoothstep(4.5,9.0,dist);
+                                tint *= 1.0 - .46 * smoothstep(.421,.50,rim) * seam;
+                                // Keep the cast shadow on the raised boards as the boots cross
+                                // the sill. Only the plank surface receives it, never the walls.
+                                if (abs(pos.y - 4.015) < .003) {
+                                    highp vec2 inside = pos.x < 68.0 ?
+                                        vec2(4.21,3.71) - abs(pos.xz - vec2(54.0,96.0)) :
+                                        vec2(2.71) - abs(pos.xz - vec2(84.0,96.0));
+                                    float border = min(inside.x,inside.y);
+                                    float joint = smoothstep(.01,.58,border + .08*grain);
+                                    // The doorway interrupts the perimeter shadow.
+                                    tint *= mix(.48 + .52*joint, 1.0, pool);
+                                    tint *= yardShadow(pos.xz);
+                                    vec3 fibres = texture(materialParams_timber,wood.yx*vec2(1.0,.42),-.5).rgb;
+                                    tint *= .61 + .88*fibres.g;
+                                }
                             }
                             col *= mix(tint, 1.0, smoothstep(7.0,22.0,dist));
                         }

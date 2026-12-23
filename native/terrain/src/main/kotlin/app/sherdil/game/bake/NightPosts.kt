@@ -69,7 +69,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         mesh.face(i, i + 2, i + 3)
     }
 
-    private fun prism(o: Vec3, a: Vec3, b: Vec3, c: Vec3, tint: Int) {
+    private fun prism(o: Vec3, a: Vec3, b: Vec3, c: Vec3, tint: Int, embeddedEnds: Boolean = false) {
         val finish = when (tint) {
             CEDAR, HEARTWOOD -> if (maxOf(abs(a.y), abs(b.y), abs(c.y)) >
                 maxOf(abs(a.x), abs(b.x), abs(c.x), abs(a.z), abs(b.z), abs(c.z))) .1f else .2f
@@ -81,7 +81,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
             quad(o, o + v, o + v + u, o + u, tint, finish)
             quad(o + w, o + w + u, o + w + u + v, o + w + v, tint, finish)
         }
-        pair(a, b, c)
+        if (!embeddedEnds) pair(a, b, c)
         pair(b, c, a)
         pair(c, a, b)
     }
@@ -91,11 +91,11 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         prism(Vec3(x - w / 2, y, z - d / 2), Vec3.RIGHT * w, Vec3.UP * h, south * d, c)
     }
 
-    private fun beam(a: Vec3, b: Vec3, size: Double, tint: Int) {
+    private fun beam(a: Vec3, b: Vec3, size: Double, tint: Int, embeddedEnds: Boolean = false) {
         val axis = (b - a).unit()
         val side = (axis cross if (abs(axis.y) > .98) south else Vec3.UP).unit() * size
         val up = axis cross side
-        prism(a - (side + up) * .5, side, up, b - a, tint)
+        prism(a - (side + up) * .5, side, up, b - a, tint, embeddedEnds)
     }
 
     /** A shared ring profile for barrels and posts. */
@@ -310,12 +310,11 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         pane(-.34, 1.675, .46, 1.725, .084, 0x171313, 0x201918, 0x201716, 0x171211)
         if (!exterior) return
 
-        // Pinjrakari diamonds span the upper lights of the house. At the signal
-        // post the same transom sits behind three deep steel straps.
-        pane(-.34, 1.894, .46, 1.934, .082, 0x271B19, 0x513324, 0x744E31, 0x35231D)
-        for (i in 0..2) {
-            val x = -.324 + i * .25
-            if (armoury) {
+        // Pinjrakari diamonds span the upper lights of the house.
+        if (armoury) {
+            pane(-.34, 1.894, .46, 1.934, .082, 0x271B19, 0x513324, 0x744E31, 0x35231D)
+            for (i in 0..2) {
+                val x = -.324 + i * .25
                 for (rising in listOf(true, false)) {
                     val a = if (rising) 1.93 else 2.18
                     val b = if (rising) 2.18 else 1.93
@@ -323,10 +322,22 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                     wash(at(x, a, z), at(x + .036, a, z), at(x + .25, b, z), at(x + .214, b, z),
                         0x382417, 0x6B4329, 0x4D321F, 0x30221C)
                 }
-            } else {
-                pane(x + .09, 1.924, x + .147, 2.18, .089, 0x151B1D, 0x454745, 0x505350, 0x1B201F)
+            }
+        } else {
+            // Drop plates stop clear of the centre light. Chamfered edges catch a
+            // thin line of amber, while the steel absorbs the spill at each end.
+            for ((low, high) in listOf(1.202 to 1.399, 1.894 to 2.186)) {
+                val rim = if (low < 1.5) high else low
+                wash(at(-.474, low, .103), at(.474, low, .103), at(.474, high, .103), at(-.474, high, .103),
+                    0x222625, 0x363732, 0x535046, 0x404035, .8f)
+                wash(at(-.474, rim, .103), at(.474, rim, .103), at(.46, rim, .061), at(-.46, rim, .061),
+                    0xA4784B, 0xCA9353, 0x60351E, 0x412C20)
+                val hinge = if (low < 1.5) low + .034 else high - .076
+                for (u in listOf(-.425, .213))
+                    pane(u, hinge, u + .212, hinge + .043, .105, 0x191718, 0x3C3C35, 0x787567, 0x595852)
             }
         }
+
         // Water sheds outwards. A dark underside separates the edge from the wall.
         wash(at(-.67, 1.212, .09), at(.67, 1.212, .09), at(.67, 1.139, .118), at(-.67, 1.139, .118),
             0x704631, 0xB17542, 0xAE8C63, 0x99724A)
@@ -357,6 +368,64 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 wash(at(l, y, .012), at(l + .341, y, .012), at(l + .341, y, .075), at(l, y, .075),
                     shadow, shadow, timber, tone(timber, .72))
             }
+        }
+    }
+
+    /** Poured panels between the corner stiffeners. Leave the cedar lining on the
+     * inside. Every return belongs to this particular wall so the chase camera can
+     * open a view without leaving any armour suspended in front of the soldier.
+     */
+    private fun bunkerWall(length: Double, stone: Double, at: (Double, Double, Double) -> Vec3) {
+        fun flat(a: Double, b: Double, low: Double, high: Double, depth: Double,
+                 shade: Int, light: Int, finish: Float) {
+            wash(at(a, low, depth), at(b, low, depth), at(b, high, depth), at(a, high, depth),
+                shade, tone(shade, .94), light, tone(light, .92), finish)
+        }
+        // Broad cast faces. The top course falls into shade under the eaves.
+        val spans = ceil(length / 1.6).toInt()
+        for (i in 0 until spans) {
+            val left = length * i / spans
+            val right = length * (i + 1) / spans
+            val value = 1.0 + .09 * noise()
+            flat(left + .007, right - .007, stone, 2.43, .032,
+                tone(0x998E75, value), tone(0x797966, value), .4f)
+        }
+        flat(.0, length, 2.40, 2.95, .025, 0x52504A, 0x302D2A, .4f)
+        flat(.0, length, 2.325, 2.415, .063, 0x333739, 0x575852, .8f)
+        // Wide reinforced piers with chamfered returns at each corner.
+        for (side in listOf(-1, 1)) {
+            fun atEnd(u: Double, y: Double, d: Double) = at(if (side < 0) u else length - u, y, d)
+            fun strip(a: Double, b: Double, low: Double, high: Double, da: Double, db: Double,
+                      light: Int, dark: Int) {
+                wash(atEnd(a, low, da), atEnd(b, low, db), atEnd(b, high, db), atEnd(a, high, da),
+                    tone(light, .59), tone(dark, .64), dark, light, .4f)
+            }
+            strip(.0, .24, .0, 2.414, .116, .116, 0x999581, 0xBDB394)
+            strip(.24, .30, .0, 2.414, .116, .052, 0x807C6B, 0x494943)
+            strip(.0, .0, .0, 2.414, .116, .0, 0x827E71, 0x564E41)
+            strip(.30, .30, .0, 2.414, .052, .0, 0x4B4842, 0x242321)
+            for (y in listOf(.86, 2.07)) {
+                wash(atEnd(.0, y, .118), atEnd(.24, y, .118), atEnd(.24, y+.094, .118),
+                    atEnd(.0, y+.094, .118), 0x2C2D2B, 0x333330, 0x757565, 0x514B40, .8f)
+            }
+        }
+        // The two long faces have a blind central pier. A faded, split stencil
+        // identifies Chowki 7 without an additional texture or a floating label.
+        if (length >= 5.0) {
+            val x = length / 2
+            flat(x - .40, x + .40, 1.25, 2.10, .053, 0x524F43, 0x64664F, .4f)
+            fun stroke(a: Double, b: Double, y: Double, top: Double, shift: Double = .0) {
+                wash(at(x+a, y, .057), at(x+b, y, .057), at(x+b+shift, top, .057),
+                    at(x+a+shift, top, .057), 0xC6B788, 0xD7C79C, 0xECDFBA, 0xDED0A5, .4f)
+            }
+            for (a in listOf(-.29, -.11)) {
+                stroke(a, a+.065, 1.48, 1.86)
+                stroke(a, a+.065, 1.86, 1.92, if (a < -.2) .044 else -.044)
+                val step = if (a < -.2) .044 else -.044
+                stroke(a+step, a+.065+step, 1.42, 1.48, -step)
+            }
+            stroke(.026, .30, 1.86, 1.92)
+            stroke(.053, .135, 1.42, 1.834, .156)
         }
     }
 
@@ -417,8 +486,21 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                         val stagger = if (row % 2 == 0) -.21 else .21
                         val next = if (j == blocks) lengthHere else (j + stagger + .14 * noise()) * lengthHere / blocks
                         val stoneTint = if (armoury) 0x978D79 else 0x888781
-                        panel(u, row * course + .007, next - u - .009, course - .014, .017 + .006 * noise(),
-                            tone(stoneTint, .77 + .09 * row + .19 * noise()), .3f)
+                        val depth = .017 + .006 * noise()
+                        val tint = tone(stoneTint, .77 + .09 * row + .19 * noise())
+                        val low = row * course + .007
+                        if (exterior && !armoury) {
+                            // The battered plinth inclines back from the grade. Darken
+                            // the joints below each block, keeping the existing stone scan.
+                            val high = low + course - .014
+                            val front = depth + .092 - .074 * low
+                            val back = depth + .092 - .074 * high
+                            wash(at(u, low, front), at(next-.009, low, front),
+                                at(next-.009, high, back), at(u, high, back),
+                                tone(tint, .62), tone(tint, .69), tint, tone(tint, .95), .3f)
+                        } else {
+                            panel(u, low, next - u - .009, course - .014, depth, tint, .3f)
+                        }
                         u = next + .009
                     }
                 }
@@ -456,6 +538,8 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                         }
                     }
                     panel(0.0, 2.324, lengthHere, .107, .057, 0x714126, .2f)
+                } else if (exterior) {
+                    bunkerWall(lengthHere, stone, ::at)
                 } else {
                     // Heavy horizontal timbers are keyed into the raised stone plinth.
                     // Stagger the sawn ends and let the upper courses fall into eave shadow.
@@ -467,12 +551,6 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                         panel(.006, y, cut - .014, pitch - .012, .018, colour, .2f)
                         panel(cut + .008, y, lengthHere - cut - .014, pitch - .012, .018,
                             tone(colour, 1.15 + .18 * noise()), .2f)
-                    }
-                    if (exterior) {
-                        panel(0.0, 2.32, lengthHere, .22, .061, 0x594432, .2f)
-                        for (u in posts) {
-                            for (y in listOf(1.11, 2.57)) panel(u - .072, y, .144, .17, .067, IRON, 0f)
-                        }
                     }
                 }
                 for (k in 0 until count) {
@@ -698,6 +776,54 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         quad(cap[3], cap[2], cap[1], cap[0], IRON)
     }
 
+    /** Broken courses of local slate. The small stones bed into wet soil, leaving
+     * the authored zero-step path and both clear openings unchanged. */
+    private fun paving() {
+        fun flag(x: Double, z: Double, rx: Double, rz: Double) {
+            val h = .019 + .007 * noise()
+            val shade = tone(if (noise() > .0) 0x958D81 else 0x767978, 1.04 + .18 * noise())
+            val points = Array(8) { i ->
+                val t = PI * (.125 + i * .25) + .125 * noise()
+                val weight = .93 + .064 * noise()
+                Vec3(rx * cos(t) * weight, .0, rz * sin(t) * weight)
+            }
+            val base = Vec3(x, -.012, z)
+            val a = mesh.size
+            // The buried edge is shared by the two adjoining chamfers.
+            for (pt in points) vertex(base + pt, 0x221D19, .3f)
+            for (pt in points) vertex(Vec3(x, h, z) + pt * (.85 + .067 * noise()),
+                tone(shade, 1.0 - pt.x * .37 + .09 * noise()), .3f)
+            for (i in points.indices) {
+                val j = (i + 1) % points.size
+                mesh.face(a + i, a + i + 8, a + j + 8)
+                mesh.face(a + j + 8, a + j, a + i)
+                if (i in 1..6) mesh.face(a + 8, a + j + 8, a + i + 8)
+            }
+        }
+        fun walk(x: Double, north: Double, sign: Double, rows: Int) {
+            val depth = (north - .25 - 91.05) / rows
+            for (i in 0 until rows) {
+                val z = north - .25 - depth * (i + .5)
+                val split = .13 * noise()
+                flag(x - .28 + split / 2, z, .276 + split / 2, depth * .49)
+                flag(x + .28 + split / 2, z, .276 - split / 2, depth * .49)
+            }
+            for (i in 0..8) {
+                val centre = x + sign * (.50 * i + .016 * noise())
+                val z = 90.55 + .085 * sin(i * 1.03 + sign)
+                // Occasional whole slabs across the path, then dispersed remnants.
+                if (i % 4 == 1) flag(centre, z, .238, .494)
+                else {
+                    val split = .12 * noise()
+                    if (i != 6) flag(centre, z - .25 + split / 2, .233, .245 + split / 2)
+                    if (i != 8) flag(centre, z + .25 + split / 2, .238, .245 - split / 2)
+                }
+            }
+        }
+        walk(54.30, 92.0, 1.0, 2)
+        walk(81.95, 93.0, -1.0, 4)
+    }
+
     fun floorsAndStair(lamps: List<Vec2>) {
         fun floorboards(x: Double, z: Double, w: Double, d: Double, n: Int) {
             val y = .015
@@ -723,6 +849,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
             for (end in listOf(0, 1)) box(88.2 - end * 1.2, y + end * 3, z, .054, .80, .054, IRON)
         }
         for (lamp in lamps) yardLight(lamp)
+        paving()
     }
 
     private fun yardLight(lamp: Vec2) {
@@ -757,6 +884,120 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         box(lamp.x, 3.115, lamp.y, .071, .012, .071, IRON)
     }
 
+    /** Mitred edge of the signal slab. Free ends return into the wall at the door and stair. */
+    private fun bunkerEdge(
+        origin: Vec3, along: Vec3, out: Vec3, length: Double,
+        mitreLeft: Boolean, mitreRight: Boolean, vararg ties: Double,
+    ) {
+        fun at(u: Double, d: Double, y: Double) = origin + along * u + out * d + Vec3.UP * y
+        // Lower angle, cast core in shadow, projecting steel drip edge and a bevel
+        // flush with the walking surface. Keep the ledges below the sight line.
+        val depth = doubleArrayOf(.0, .14, .222, .222, .169, .169, .285, .285, .234, .0)
+        val height = doubleArrayOf(2.412, 2.412, 2.485, 2.56, 2.56, 2.843, 2.874, 2.963, 3.0, 3.0)
+        val colours = intArrayOf(0x272729, 0x393C3A, 0x515148, 0x9A7652, 0xBBB7A5,
+            0x747A75, 0x393937, 0x565D5B, 0xA1A19A, 0x535955)
+        fun profile(u: Double, mitre: Double) = Array(depth.size) { i ->
+            at(u + mitre * depth[i], depth[i], height[i])
+        }
+        val a = profile(.0, if (mitreLeft) -1.0 else .0)
+        val b = profile(length, if (mitreRight) 1.0 else .0)
+        for (i in 0 until a.lastIndex) {
+            val low = colours[i]
+            val high = colours[i + 1]
+            wash(a[i], b[i], b[i + 1], a[i + 1], low, tone(low, .88), high, tone(high, .91),
+                if (i == 4) .4f else .8f)
+        }
+        fun close(p: Array<Vec3>) {
+            quad(p[0], p[1], p[2], p[4], IRON, .8f)
+            val tip = vertex(p[2], IRON, .8f)
+            vertex(p[3], IRON, .8f)
+            vertex(p[4], IRON, .8f)
+            mesh.face(tip, tip + 1, tip + 2)
+            quad(p[0], p[4], p[5], p[9], 0x917E6D, .4f)
+            quad(p[5], p[6], p[7], p[8], IRON, .8f)
+            val top = vertex(p[5], IRON, .8f)
+            vertex(p[8], IRON, .8f)
+            vertex(p[9], IRON, .8f)
+            mesh.face(top, top + 1, top + 2)
+        }
+        if (!mitreLeft) close(a)
+        if (!mitreRight) close(b)
+        // Riveted web straps sit between the two flanges, bedded into the concrete.
+        for (u in ties) {
+            fun strap(offset: Double, d: Double, h: Double) = at(u + offset, d, h)
+            for (sign in listOf(-1, 1)) {
+                val rim = sign * .083
+                val toe = sign * .118
+                quad(strap(toe, .164, 2.555), strap(rim, .207, 2.555),
+                    strap(rim, .207, 2.86), strap(toe, .164, 2.86), 0x64635A, .8f)
+            }
+            quad(strap(-.083, .207, 2.555), strap(.083, .207, 2.555),
+                strap(.083, .207, 2.86), strap(-.083, .207, 2.86), IRON, .8f)
+            for (h in listOf(2.625, 2.784)) {
+                wash(strap(-.033, .207, h - .031), strap(.033, .207, h - .031),
+                    strap(.033, .223, h + .031), strap(-.033, .223, h + .031),
+                    0x493F38, 0x736356, 0xB1A384, 0x989895, .8f)
+            }
+        }
+    }
+
+    /** Wind rolls snow over the lip. Both ends and both long edges bury inside the slab. */
+    private fun bunkerCornice(origin: Vec3, along: Vec3, out: Vec3, width: Double, segments: Int) {
+        val first = mesh.size
+        for (i in 0..segments) {
+            val t = i.toDouble() / segments
+            val wind = sin(PI * t) * (.85 + .14 * sin(16 * t) - .15 * cos(29 * t))
+            val end = i == 0 || i == segments
+            fun point(d: Double, h: Double, c: Int) {
+                val offset = if (end) d * .39 else d
+                val y = if (end) h - .042 else h
+                vertex(origin + along * (width * t) + out * offset + Vec3.UP * y, c, .7f)
+            }
+            point(.026, 2.977, 0xA6BBD2)
+            point(.152, 3.005 + .011 * wind, 0xF4F2EB)
+            point(.272 + .03 * wind, 2.98 + .017 * wind, HOAR)
+            point(.279 + .065 * wind, 2.958 - .175 * wind, 0xBDC8D6)
+            point(.129, 2.931 - .187 * wind, 0x75818D)
+            if (i == 0) continue
+            for (j in 0..3) {
+                val a = first + (i - 1) * 5 + j
+                mesh.face(a, a + 1, a + 5)
+                mesh.face(a + 1, a + 6, a + 5)
+            }
+        }
+    }
+
+    private fun bunkerVisor(origin: Vec3, along: Vec3, out: Vec3, snowy: Boolean) {
+        fun at(u: Double, d: Double, h: Double) = origin + along * u + out * d + Vec3.UP * h
+        fun cheek(sign: Double) = arrayOf(
+            at(sign, .072, 2.518), at(sign * .93, .53, 2.376),
+            at(sign * .93, .53, 2.302), at(sign, .072, 2.367),
+        )
+        val left = cheek(-1.0)
+        val right = cheek(1.0)
+        for (edge in listOf(left, right)) quad(edge[0], edge[1], edge[2], edge[3], IRON, .8f)
+        quad(left[0], right[0], right[1], left[1], 0x757974, .6f)
+        quad(left[1], right[1], right[2], left[2], 0x424645, .8f)
+        quad(left[2], right[2], right[3], left[3], 0x2C2B29, .8f)
+        if (!snowy) return
+        val first = mesh.size
+        for (i in 0..8) {
+            val u = (i - 4) * .22
+            val taper = sin(i * PI / 8)
+            val lift = if (i == 0 || i == 8) -.015 else .019 * cos(3.6 * i) + .074 * taper
+            vertex(at(u, .193, 2.442), 0x6F7D87, .7f)
+            vertex(at(u, .292, 2.438 + lift), HOAR, .7f)
+            vertex(at(u, .457 + .028 * sin(i * 3.9), 2.355 + lift), 0xECEFEF, .7f)
+            vertex(at(u, .512, 2.341), 0x939DA4, .7f)
+            if (i == 0) continue
+            for (j in 0..2) {
+                val a = first + (i - 1) * 4 + j
+                mesh.face(a, a + 1, a + 4)
+                mesh.face(a + 1, a + 5, a + 4)
+            }
+        }
+    }
+
     fun signalRoof() {
         val y = 3.0
         // Folded seams sit 18 mm above the deck. No raised rim or parapet across the aim line.
@@ -770,22 +1011,38 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 quad(a, b, b + lip, a + lip, if (side == 1) IRON else 0x929993, .6f)
             }
         }
-        // Deep cast edge under a folded drip cap. Recess the lamp and leave the last
-        // stair tread and both handrails open along the entire east landing.
-        box(84.0, 2.57, 99.061, 6.26, .36, .137, 0x79796D)
-        box(84.9, 2.57, 92.939, 4.46, .36, .137, 0x79796D)
-        box(80.939, 2.57, 96.0, .137, .36, 6.0, 0x79796D)
-        box(87.061, 2.57, 95.18, .137, .36, 4.36, 0x79796D)
-        for (z in listOf(92.91, 99.09)) box(84.0, 2.93, z, 6.38, .07, .19, IRON)
-        box(80.91, 2.93, 96.0, .19, .07, 6.0, IRON)
-        box(87.09, 2.93, 95.18, .19, .07, 4.36, IRON)
+        val east = Vec3.RIGHT
+        fun base(x: Double, z: Double) = Vec3(x, 0.0, z)
+        bunkerEdge(base(81.0, 99.0), east, south, 6.0, true, true, .38, 2.71, 3.29, 5.62)
+        bunkerEdge(base(81.0, 93.0), south, -east, 6.0, true, true, .46, 2.85, 5.47)
+        bunkerEdge(base(87.0, 93.0), south, east, 4.35, true, false, .45, 3.92)
+        bunkerEdge(base(87.0, 98.74), south, east, .26, false, true)
+        bunkerEdge(base(81.0, 93.0), east, -south, .28, true, false)
+        bunkerEdge(base(82.62, 93.0), east, -south, 4.38, false, true, .49, 3.91)
+        // Haunched corner bearings. The low, narrow feet remain against the end posts.
         for (x in listOf(81.04, 86.96)) for (z in listOf(93.04, 98.96)) {
-            box(x, 2.18, z, .345, .68, .345, 0x575851)
-            box(x, 2.49, z, .412, .19, .412, 0x45443A)
+            fun seat(r: Double, h: Double) = arrayOf(Vec3(x-r, h, z-r), Vec3(x+r, h, z-r),
+                Vec3(x+r, h, z+r), Vec3(x-r, h, z+r))
+            val foot = seat(.159, 2.128)
+            val neck = seat(.159, 2.257)
+            val crown = seat(.24, 2.42)
+            val plate = seat(.24, 2.512)
+            quad(foot[0], foot[1], foot[2], foot[3], IRON, .8f)
+            for (i in 0..3) {
+                val j = (i + 1) % 4
+                quad(foot[i], foot[j], neck[j], neck[i], 0x564B3E, .8f)
+                quad(neck[i], neck[j], crown[j], crown[i], 0xA29A86, .4f)
+                quad(crown[i], crown[j], plate[j], plate[i], IRON, .8f)
+            }
         }
-        for (x in listOf(81.36, 83.67, 84.33, 86.64)) {
-            box(x, 2.54, 99.135, .118, .409, .046, 0x454B4C)
-        }
+        for (x in listOf(82.5, 85.5)) bunkerVisor(base(x, 99.0), east, south, true)
+        for (z in listOf(94.425, 97.275)) bunkerVisor(base(81.0, z), south, -east, false)
+        bunkerVisor(base(87.0, 95.2), south, east, false)
+        bunkerVisor(base(84.65, 93.0), east, -south, false)
+        bunkerCornice(base(81.09, 99.0), east, south, 3.61, 10)
+        bunkerCornice(base(85.07, 99.0), east, south, 1.74, 6)
+        bunkerCornice(base(81.0, 93.49), south, -east, 4.25, 7)
+        box(81.95, 2.931, 92.88, 1.34, .069, .24, IRON)
         box(81.95, y - .53, 93.15, 1.44, .39, .36, HEARTWOOD)
         lantern(81.95, 93.0)
 
@@ -842,7 +1099,10 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
             box(54.0, 2.70, far, 10.38, .217, .144, HEARTWOOD)
             box(54.0, 2.94, 96.0 + side * 3.85, 9.20, .44, .31, CEDAR)
             for (x in listOf(49.55, 51.0, 52.88, 55.63, 57.0, 58.45)) {
-                beam(Vec3(x, 2.42, 96.0 + side * 3.98), Vec3(x, 2.80, far), .153, 0x855230)
+                // Both end faces are wholly inside the wall and fascia. Reuse
+                // those triangles for the vents instead of drawing hidden caps.
+                beam(Vec3(x, 2.42, 96.0 + side * 3.93), Vec3(x, 2.80, far), .153, 0x855230,
+                    embeddedEnds = true)
             }
 
             // A lip of wind-packed snow tapers to below the folds at every boundary.
@@ -898,6 +1158,24 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 beam(end(.0, 5.91, .095), end(sign * pitch, 2.76, .095), .193, CEDAR)
                 beam(end(.0, 5.94, .647), end(sign * pitch, 2.792, .647), .144, HEARTWOOD)
                 beam(end(sign * 1.58, 3.22, .071), end(sign * 1.58, 4.79, .071), .115, CEDAR)
+            }
+            // Pinjrakari attic lights between the king-post braces and bargeboards.
+            // Four amber openings read through a dark timber lattice at yard distance.
+            for (sign in listOf(-1, 1)) {
+                fun at(u: Double, h: Double, d: Double) = end(sign * (2.31 + u), 3.62 + h, d)
+                fun panel(w: Double, h: Double, d: Double, base: Int, top: Int) {
+                    wash(at(-w, -h, d), at(w, -h, d), at(w, h, d), at(-w, h, d),
+                        base, base, top, top, .2f)
+                }
+                panel(.57, .33, .019, 0xAE7843, 0x6D472D)
+                panel(.51, .275, .032, 0x432819, 0x281D1A)
+                for (i in 0..3) {
+                    val u = (i - 1.5) * .245
+                    wash(at(u-.104, .0, .046), at(u, -.222, .046), at(u+.104, .0, .046),
+                        at(u, .222, .046), 0xA95A27, 0xF5AB52, 0xD6823A, 0x7B421E)
+                }
+                wash(at(-.57, -.29, .019), at(.57, -.29, .019), at(.57, -.34, .091),
+                    at(-.57, -.34, .091), 0x996838, 0x735334, 0xB17D47, 0xD09555, .2f)
             }
             fun carving(w: Double, h: Double, out: Double, colour: Int) {
                 wash(end(-w, 4.48, out), end(.0, 4.48 - h, out), end(w, 4.48, out),
