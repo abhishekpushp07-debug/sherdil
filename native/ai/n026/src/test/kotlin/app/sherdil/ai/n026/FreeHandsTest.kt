@@ -142,4 +142,15 @@ class FreeHandsTest {
             assertEquals(true, Event.HealStarted("bandage", 120) in world.hands(1, Input(heal = true)), name)
         }
     }
+
+    @Test
+    fun `Morale · a press of heal hides only what began in that tick, and not the end of an older reload`() {
+        val world = scene(Weapon.INSAS, rounds = 5).hurtWithBandages(1)
+        world.hands(20, Input(reload = true))
+        assertEquals(
+            listOf(Event.ReloadCancelled(Weapon.INSAS), Event.HealRefused(NoHealing.BUSY)),
+            world.hands(1, Input(tie = true, heal = true)),
+        )
+        assertEquals(1, world.bandages)
+    }
 }
