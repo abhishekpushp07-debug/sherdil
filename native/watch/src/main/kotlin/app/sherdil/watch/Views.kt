@@ -5,8 +5,11 @@ import app.sherdil.actors.rig.tools.Camera
 import app.sherdil.rules.Body
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
+import app.sherdil.rules.Stance
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.row
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Graphics2D
@@ -51,6 +54,9 @@ class Shoulder : View("close", 1) {
     }
 }
 
+/** Half the height of the player's view one metre ahead: 46 degrees from top to bottom. */
+private val PLAYER_SPREAD = tan(Math.toRadians(23.0))
+
 /** What the player sees: the offset of N029.01 and the angle of view of N029.02. */
 class Player : View("player", 1) {
     private val swing = Swing(0.15)
@@ -61,7 +67,7 @@ class Player : View("player", 1) {
         val level = Vec3(sin(turn), 0.0, -cos(turn))
         val eye = world.place(soldier.pos) - level * 10.1 + Vec3.UP * 4.65
         val ahead = level * cos(PI / 19) - Vec3.UP * sin(PI / 19)
-        return Camera(eye, eye + ahead * 10.0, height = 2 * 10.0 * tan(Math.toRadians(23.0)))
+        return Camera(eye, eye + ahead * 10.0, height = 2 * 10.0 * PLAYER_SPREAD)
     }
 }
 
@@ -85,13 +91,35 @@ class Follow(private val id: Long) : View("follow$id", 1) {
     }
 }
 
+/**
+ * One man as he looks from the soldier's eyes, but much larger than on the phone, so that a warning can be judged from the side
+ * that has to read it. The eyes stay up even while the soldier ducks.
+ */
+class Eyes(private val id: Long) : View("eyes$id", 1) {
+    override val nearest = 2.0
+
+    override fun follow(world: World, men: Map<Long, Man>): Camera? {
+        val foe = world.foe(id) ?: return null
+        return Camera(world.place(world.soldier.pos) + Vec3.UP * Stance.STAND.row.eyes, world.place(foe.pos) + Vec3.UP * 0.95, height = 2.8)
+    }
+
+    override fun mark(world: World, notes: List<Note>, camera: Camera, on: Graphics2D) {
+        val note = notes.find { it.foe.id == id } ?: return
+        val times = PLAYER_SPREAD * camera.distance / (camera.height / 2)
+        on.font = on.font.deriveFont(20f)
+        on.text("ZOOMED %.0f times from the player's view.  Man $id is %.0f m away.".format(times, camera.distance), 8, 50, Color(255, 235, 120))
+        on.font = on.font.deriveFont(13f)
+        on.text(note.toString().replace("  ", "   "), 8, HEIGHT - 12, Color.WHITE)
+    }
+}
+
 /** From high on one side, standing still, to show how the men move together. */
-class High(private val middle: Vec2, private val across: Double, private val from: Double) : View("high", 3) {
+class High(private val camera: Camera) : View("high", 3) {
     private val shots = mutableListOf<Event.Shot>()
 
     override fun follow(world: World, men: Map<Long, Man>): Camera {
         shots += world.events.filterIsInstance<Event.Shot>()
-        return Camera.around(world.place(middle), from, across * HEIGHT / WIDTH, above = 42.0, lens = 20.0)
+        return camera
     }
 
     override fun mark(world: World, notes: List<Note>, camera: Camera, on: Graphics2D) {
@@ -143,4 +171,29 @@ class High(private val middle: Vec2, private val across: Double, private val fro
         note.state == "Alert" -> Color(255, 170, 70)
         else -> Color(255, 120, 100)
     }
+}
+
+/**
+ * The closest high camera that keeps the soldier and every living foe on the picture between the two seconds. It plays the
+ * take once to see where they go. With [ids] only those foes count.
+ */
+fun high(take: Take, ids: Set<Long>, from: Double, until: Double): High {
+    val world = take.world
+    val places = mutableListOf<Vec3>()
+    while (world.tick < until * TICKS_PER_SECOND) {
+        take.step()
+        if (world.tick < from * TICKS_PER_SECOND) continue
+        places += world.place(world.soldier.pos)
+        for (foe in world.foes) if (foe.hp > 0 && (ids.isEmpty() || foe.id in ids)) places += world.place(foe.pos)
+    }
+    fun looking(at: Vec3, height: Double) = Camera.around(at, take.side, height, above = 38.0, lens = 20.0)
+    val level = looking(Vec3.ZERO, 10.0)
+    fun span(axis: Vec3) = places.minOf { it dot axis } to places.maxOf { it dot axis }
+    val (left, right) = span(level.right)
+    val (low, top) = span(level.up)
+    val (near, far) = span(level.ahead)
+    val middle = level.right * ((left + right) / 2) + level.up * ((low + top) / 2) + level.ahead * ((near + far) / 2)
+    // Room for the men themselves and their labels.
+    val height = maxOf((top - low) * 1.15 + 5, ((right - left) * 1.1 + 5) * HEIGHT / WIDTH)
+    return High(looking(middle, height))
 }
