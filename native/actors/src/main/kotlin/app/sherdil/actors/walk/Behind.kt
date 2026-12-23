@@ -67,8 +67,8 @@ private const val HIND_HEEL = -0.55
 private const val HANDS_IN = 0.45
 
 /** So much further his back bends once he is down, in radians. It takes the end of the drop and brings the helmet below the edge. */
-private const val GIVES = 0.20
-private const val GIVE_SPEED = 2.6
+private const val GIVES = 0.31
+private const val GIVE_SPEED = 4.2
 
 /** How far he leans out round the edge of high cover, in radians. */
 private const val ROUND_THE_EDGE = 0.26
@@ -311,7 +311,7 @@ internal class Behind : Floor() {
         val stride = strideAt(low.at, Gait.STILL)
         val ahead = forward(hips.at)
         // The drop ends in his back: it goes on giving way for a moment when his hips are down already.
-        val down = low.at >= if (wasDown) HIDDEN else 2.0
+        val down = low.at >= if (wasDown) HIDDEN else 1.6
         val stoop = give.follow(if (down && wasDown) GIVES else 0.0)
         // His hips have stopped, but his shoulders still have the speed of the fall.
         if (down && !wasDown) give.speed = GIVE_SPEED

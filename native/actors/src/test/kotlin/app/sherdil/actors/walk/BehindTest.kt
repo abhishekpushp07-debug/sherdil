@@ -57,8 +57,8 @@ class BehindTest {
                 val apart = place(Side.RIGHT) - place(Side.LEFT)
                 val across = Vec2(apart.x, apart.z) dot right(moment.placement.heading)
                 if (across < 0.03) faults += "$at: his feet cross, $across m apart"
-                val crown = skeleton[app.sherdil.actors.rig.Bone.HEAD].at.y + CROWN
-                if (low && ducked > 5 && crown > 1.005) faults += "$at: his helmet is at $crown m"
+                val crown = if (low && ducked > 5) helmetTop(skeleton) else 0.0
+                if (crown > 1.0) faults += "$at: his helmet is at $crown m"
             }
             val joints = figure(walker.sample(1.0)).joints
             old?.let { before -> for ((joint, place) in joints) (place - before.getValue(joint)).length.let { if (it > if (joint in TRUNK) 0.26 else 0.42) faults += "$name, tick $tick: his $joint moves $it m in one tick" } }
@@ -140,14 +140,14 @@ class BehindTest {
                 Rules.BASE.step(world, Input(aad = true, mx = if (tick >= 12) way else 0.0))
                 walker.observe(world)
                 val moment = walker.sample(1.0)
-                Triple(figure(moment), Side.entries.map { moment.loaded(it).isNotEmpty() }, app.sherdil.rules.turn(world.soldier.heading, moment.placement.heading))
+                Triple(figure(moment) to helmetTop(solve(moment.pose, moment.placement)), Side.entries.map { moment.loaded(it).isNotEmpty() }, app.sherdil.rules.turn(world.soldier.heading, moment.placement.heading))
             }.drop(30)
             val falls = seen.zipWithNext().sumOf { (a, b) -> (0..1).count { !a.second[it] && b.second[it] } }
             // Two seconds. A quick low walk has about five footfalls in one.
             assertTrue(falls in 8..12, "$name: $falls footfalls in two seconds")
-            val knees = seen.zipWithNext().maxOf { (a, b) -> listOf(Joint.LEFT_KNEE, Joint.RIGHT_KNEE).maxOf { (b.first[it] - a.first[it]).length } }
+            val knees = seen.zipWithNext().maxOf { (a, b) -> listOf(Joint.LEFT_KNEE, Joint.RIGHT_KNEE).maxOf { (b.first.first[it] - a.first.first[it]).length } }
             assertTrue(knees < 0.12, "$name: a knee moves $knees m in one tick")
-            val crowns = seen.map { it.first[Joint.HEAD].y + CROWN }
+            val crowns = seen.map { it.first.second }
             assertTrue(crowns.max() < 1.0 && crowns.max() - crowns.min() > 0.012, "$name: his helmet goes from ${crowns.min()} to ${crowns.max()} m")
             assertTrue(seen.all { Math.toDegrees(it.third) * way in 45.0..62.0 }, "$name: his hips do not face the way he goes")
             println("    heads $name: $falls falls, knees $knees, helmet ${crowns.min()} to ${crowns.max()}")
@@ -215,9 +215,6 @@ class BehindTest {
     private data class Edge(val name: String, val from: Double, val to: Double, val foe: Double)
 
     private companion object {
-        /** From the head joint to the top of the helmet. */
-        const val CROWN = 0.195
-
         /** The rules give him five ticks to duck, so his head has to come down this fast. */
         val TRUNK = listOf(Joint.PELVIS, Joint.CHEST, Joint.HEAD, Joint.CROWN, Joint.FACE)
     }
