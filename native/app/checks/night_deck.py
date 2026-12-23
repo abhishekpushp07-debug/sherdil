@@ -11,9 +11,9 @@ from night_assets import read
 from night_replay import cloth, rig_mesh
 
 
-def climb(tape):
+def climb(tape, frames=135):
     with tape.open("rb") as f:
-        for frame in range(1, 136):
+        for frame in range(1, frames+1):
             tick, ex, ey, ez, yaw, pitch, x, z, people, rise = read(f, ">I7fIf")
             if tick != frame or not 1 <= people <= 3:
                 raise ValueError(f"Invalid ascent pose at {frame}")
@@ -33,8 +33,31 @@ def climb(tape):
             raise ValueError("Unexpected extra frame")
 
 
-def check(apk, tape):
-    w, h = 480, 270
+def rail_band(x, y, z, rgb, level):
+    # Intersect the overhead light from the north side with the actual iron
+    # rail endpoints. Compare the shadow with adjacent wood on this board only.
+    top = 4. + .25 * level
+    board = (abs(x - (88.25 - .10 * level)) < .085) & (abs(y - top) < .0015)
+    xx = x[board]
+    start, end = np.array([88.21, 4.79]), np.array([87., 7.79])
+    delta = end - start
+    t = (xx - start[0] + .08 * (start[1] - top)) / (delta[0] - .08 * delta[1])
+    centre = 97.49 + .29 * (start[1] + t * delta[1] - top)
+    error = z[board] - centre
+    luma = rgb[board] @ np.array([.2126, .7152, .0722])
+    bins = [luma[abs(error - offset) < .018] for offset in (-.077, .0, .077)]
+    if min(map(len, bins)) < 8:
+        return None
+    left, mid, right = (np.median(values) for values in bins)
+    core = abs(error) < .06
+    weight = np.maximum(0, min(left, right) - luma[core])
+    if weight.sum() == 0:
+        return 0., 0.
+    return min(left, right) - mid, np.average(error[core], weights=weight)
+
+
+def check(apk, tape, turn=False):
+    w, h = (960, 540) if turn else (480, 270)
     ctx, target, ground, maps, _, batches = landscape(apk, w, h, mission=True)
     ground["evening"].value = 1.
     ground["boots"].value = (-500., -500.)
@@ -70,7 +93,8 @@ def check(apk, tape):
             meshes[weapon].render()
 
     treads, signal, shadows = {}, [], []
-    for frame, eye, yaw, pitch, boots, rise, visible, patrol, mask in climb(tape):
+    bands = {level: [] for level in range(5, 10)}
+    for frame, eye, yaw, pitch, boots, rise, visible, patrol, mask in climb(tape, 40 if turn else 135):
         matrix = camera(eye, yaw, pitch, w / h)
         for program in (ground, actors):
             program["eye"].value = eye
@@ -81,6 +105,15 @@ def check(apk, tape):
         # world coordinates at pixel centres after the actors and guns write depth.
         draw(visible, patrol)
         ids, (x, y, z) = positions(matrix)
+        if turn:
+            if abs(yaw - (252 + frame)) > .01 or abs(pitch + 25) > .01 or rise != 1.5:
+                raise ValueError(f"Not the stationary rail inspection at {frame}")
+            colours = rgb()[ids]
+            for level, samples in bands.items():
+                band = rail_band(x, y, z, colours, level)
+                if band is not None:
+                    samples.append(band)
+            continue
         if rise < 3.:
             level = min(12, int((rise + 1e-5) * 4) + 1)
             board = (abs(x - (88.25 - .10 * level)) < .093) & (abs(z - 98.05) < .495)
@@ -99,6 +132,19 @@ def check(apk, tape):
             if np.any(changed & (abs(y - 7.009) > .016)):
                 raise ValueError(f"Shadow escaped the deck at {frame}")
             shadows.append((frame, int(changed.sum())))
+    if turn:
+        stable = []
+        for level, samples in bands.items():
+            if not samples:
+                continue
+            contrast, offset = np.array(samples).T
+            print("Tread", level, "views", len(samples), "minimum luma drop", round(contrast.min(), 1),
+                  "maximum centre error (mm)", round(abs(offset).max()*1000, 1))
+            if len(samples) == 40 and contrast.min() >= 10 and abs(offset).max() <= .012:
+                stable.append(level)
+        if len(stable) != len(bands):
+            raise ValueError("Lost the rail shadow during the turn")
+        return
     print("Clearest visible pixels per approaching tread", treads)
     print("Roof samples", len(signal), "least basket pixels", min(signal), "last", signal[-1])
     print("Moving shadow pixels on the deck", shadows)
@@ -114,5 +160,6 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path)
     parser.add_argument("tape", type=Path)
+    parser.add_argument("--turn", action="store_true", help="Check the 40 paused views from RailTurnTest")
     args = parser.parse_args()
-    check(args.apk, args.tape)
+    check(args.apk, args.tape, args.turn)

@@ -384,10 +384,33 @@ fragment {
                 } else if (finish < .75) {
                     float powder = texture(materialParams_snowpack,pos.xz * .39).g - .77;
                     col = mix(col,vec3(.82,.88,.94),.48) * (.83 + .28*key + .65*powder);
-                } else {
+                } else if (finish < .85) {
                     // A thin reflected edge distinguishes metal from weathered timber.
                     float glint = pow(1.0 - min(1.0,abs(dot(n,dir))),4.0);
                     col = col * (.72 + .42*key + .60*variation(wall * 1.12)) + vec3(.32,.37,.39)*glint;
+                } else {
+                    // Cedar treads. Fold the grain over the nose of the board.
+                    highp float stepId = floor((pos.y - 4.0)*4.0 + .5);
+                    highp float nose = 88.34 - .10*stepId - pos.x;
+                    highp float drop = 4.0 + .25*stepId - pos.y;
+                    highp float side = abs(pos.z - 98.05);
+                    highp vec2 wood = vec2(1.64*(nose-drop) + .39*stepId, .57*pos.z - .28*stepId);
+                    float fibre = texture(materialParams_timber,wood,-.46).g - .43;
+                    float wear = 1.0 - smoothstep(.14,.47,side + .22*fibre);
+                    float lip = 1.0 - smoothstep(.002,.017,nose + drop);
+                    col *= (1.01 + 1.32*fibre + .10*wear) * (.72 + .28*smoothstep(.0,.145,.57-side));
+                    col += vec3(.19,.16,.13)*lip*(.48 + .52*wear);
+
+                    // Sky occlusion from the north rail. Intersect the fixed
+                    // overhead ray (+.08,1,-.29) with the sloping handrail,
+                    // clipping the projection at both real ends of the flight.
+                    highp float slope = 3.0/1.21;
+                    highp float rise = (4.79 + slope*(88.21-pos.x) - pos.y)/(1.0 + .08*slope);
+                    highp float railX = pos.x + .08*rise;
+                    highp float across = pos.z - 97.49 - .29*rise;
+                    float span = smoothstep(.0,.04,min(railX-87.0,88.21-railX));
+                    float occlusion = span*(1.0 - smoothstep(.017,.061,abs(across)));
+                    col *= 1.0 - .43*occlusion;
                 }
             } else {
                 highp vec2 fault = pos.xz + vec2(0.37,0.67) * pos.y;
@@ -430,7 +453,7 @@ fragment {
                     opacity = nearCover(pos.xz, pos.xz - ray.xz);
                 }
                 // Do not add the bulb's colour back onto the iron cage or the plinth.
-                float casting = building && getUV0().x > .75 ? .19 : 1.0;
+                float casting = building && getUV0().x > .75 && getUV0().x < .85 ? .19 : 1.0;
                 col += lamp * casting * vec3(0.50,0.26,0.06);
                 if (pos.z > 88.0 && pos.z < 101.0 && pos.x > 48.0 && pos.x < 89.0) {
                     // The roof slab and its folded seams receive the player's

@@ -28,10 +28,10 @@ def audit(path):
         assert 5 <= count <= 112
         # The packed UV selects the fragment branch. A varying code across one
         # triangle would draw strips of unrelated materials between its vertices.
-        timber, boards, stone, lime, jute, metal, snow, iron = range(1, 9)
+        timber, boards, stone, lime, jute, metal, snow, iron, tread = range(1, 10)
         signal_walls = {230, 231, 232, 233}
         expected = {
-            -3: {timber, boards, metal, snow}, -2: {lime, metal, snow, iron}, -1: {stone, iron},
+            -3: {timber, boards, metal, snow}, -2: {lime, metal, snow, iron}, -1: {stone, iron, tread},
             **{key: {timber, jute, snow, iron} for key in range(200, 203)},
             **{key: {timber, boards, stone, lime, iron} for key in signal_walls},
             **{key: {timber, boards, stone, lime} for key in range(234, 239)},
@@ -58,7 +58,9 @@ def audit(path):
                     assert v == (65535 if key in signal_walls else 0), f"Invalid signal tag on {key}"
                 if key in expected:
                     finish = round(u / 6553.5)
-                    assert layer == 205 and 0 <= finish <= 8 and abs(6553.5*finish - u) <= 1
+                    assert layer == 205 and 0 <= finish <= tread and abs(6553.5*finish - u) <= 1
+                    if finish == tread:
+                        assert key == -1 and 86.95 < x < 88.25 and 97.47 < z < 98.63 and 4.17 < y < 7.01
                     finishes.append(finish)
                 if layer == 155 and 0 <= x <= 160 and 0 <= z <= 220:
                     assert abs(y - max(0, min(4, (142.5 - z) / 6))) < 1e-5
@@ -73,6 +75,8 @@ def audit(path):
             assert max(indices) < n
             if key in expected:
                 assert expected[key].issubset({finishes[i] for i in indices}), f"Missing materials on {key}"
+                if key == -1:
+                    assert sum(finishes[i] == tread for i in indices) == 12 * 6 * 6
                 for i in range(0, k, 3):
                     a, b, c = indices[i:i+3]
                     assert finishes[a] == finishes[b] == finishes[c], f"Blended material codes on {key}"

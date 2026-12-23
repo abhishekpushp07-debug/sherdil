@@ -33,6 +33,7 @@ private const val HEARTWOOD = 0x513529
 private const val HOAR = 0xD0DEEA
 private const val IRON = 0x464947
 private const val SLATE = 0x70695E
+private const val STAIR_PLANK = 0x886644
 private val south = -Vec3.FORWARD
 
 private fun tone(rgb: Int, light: Double): Int {
@@ -77,6 +78,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 maxOf(abs(a.x), abs(b.x), abs(c.x), abs(a.z), abs(b.z), abs(c.z))) .1f else .2f
             HOAR -> .7f
             IRON -> .8f
+            STAIR_PLANK -> .9f
             else -> 0f
         }
         fun pair(u: Vec3, v: Vec3, w: Vec3) {
@@ -991,7 +993,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         // The east entrance changes floors at x=87. The roof edge meets the top tread here.
         for (i in 1..12) {
             val x = 88.2 - (i - .5) * .1
-            box(x, y + .25 * i - .07, 98.05, .18, .07, 1.14, 0x886644)
+            box(x, y + .25 * i - .07, 98.05, .18, .07, 1.14, STAIR_PLANK)
         }
         for (z in listOf(97.49, 98.61)) {
             beam(Vec3(88.21, y, z), Vec3(87.0, y + 3.0, z), .116, HEARTWOOD)

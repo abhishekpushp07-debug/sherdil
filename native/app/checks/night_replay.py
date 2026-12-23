@@ -134,8 +134,8 @@ def bank_depth(target, bank, poses, joints, meshes, frame):
 
 
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
-           bank=False):
-    route = bunker or ascent or armoury or bank
+           bank=False, rail=False):
+    route = bunker or ascent or armoury or bank or rail
     width, height = (vista or trench, 720) if (vista or trench) else (640, 360) if bank else (960, 540)
     if bank:
         if trace.name != "bank.bin":
@@ -148,6 +148,10 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             if source.read(4) != b"SDH1":
                 raise ValueError("Regenerate the armoury take with the moving door")
         limit = 360
+    if rail:
+        if trace.name != "rail.bin":
+            raise ValueError("Expected the paused climb from RailTurnTest")
+        limit = 40
     if ascent:
         if trace.name != "ascent.bin":
             raise ValueError("Expected the stair take from BunkerEntryTest")
@@ -217,7 +221,9 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         for frame in range(1, limit + 1):
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
             assert tick == frame and 1 <= people <= 3
-            rise = read(tape, ">f")[0] if ascent else 0.0
+            rise = read(tape, ">f")[0] if ascent or rail else 0.0
+            if rail and (rise != 1.5 or abs(yaw - 252 - frame) > .01 or abs(pitch + 25) > .01):
+                raise ValueError(f"Unexpected rail view at frame {frame}")
             door = door_transform(tape) if armoury else None
             if ascent:
                 if not last_rise <= rise <= min(3., last_rise + .09001):
@@ -340,10 +346,12 @@ if __name__ == "__main__":
     mode.add_argument("--bank", action="store_true", help="Test guard depth along the full sheltered edge")
     mode.add_argument("--ascent", action="store_true",
                       help="Replay the 135-tick continuous stair take recorded after leaving the signal room")
+    mode.add_argument("--rail", action="store_true",
+                      help="Inspect the paused turn around the sixth tread recorded by RailTurnTest")
     mode.add_argument("--trench", type=int, choices=[1280, 864],
                       help="Save a still from cover, or both ends of the west square-screen pan")
     mode.add_argument("--vista", type=int, choices=[1280, 864],
                         help="Draw the four 720-unit NightVistaTest stills into the output directory")
     opts = parser.parse_args()
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
-           opts.trench, opts.ascent, opts.armoury, opts.bank)
+           opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail)

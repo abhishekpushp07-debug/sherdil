@@ -293,6 +293,7 @@ class NightPostsTest {
             val z = FloatArray(n)
             val rgb = IntArray(n)
             val finishes = mutableSetOf<Int>()
+            val treadVertices = IntArray(12)
             val layer = when (world.cover.find { it.id == id }?.kind) {
                 CoverKind.ROCK, CoverKind.BOULDER -> 216
                 CoverKind.BERM -> 219
@@ -308,9 +309,20 @@ class NightPostsTest {
                 val v = data.short.toInt() and 65535
                 assertEquals("Signal wall tag on $id vertex $i", if (id in signalWalls) 65535 else 0, v)
                 val finish = (u + 3277) / 6554
-                assertTrue("Unknown finish $u", finish in 0..8 && kotlin.math.abs(u - finish * 6553.5) <= 1)
+                assertTrue("Unknown finish $u", finish in 0..9 && kotlin.math.abs(u - finish * 6553.5) <= 1)
+                if (finish == 9) {
+                    assertEquals(-1L, id)
+                    val step = ((y[i] - 4f) * 4 + .5f).toInt()
+                    assertTrue("Stair finish off the flight", step in 1..12 &&
+                        kotlin.math.abs(x[i] - (88.25f - .10f * step)) < .091f &&
+                        kotlin.math.abs(z[i] - 98.05f) < .571f)
+                    treadVertices[step - 1]++
+                }
                 if (layer != 205) assertEquals(0, u)
                 finishes.add(finish)
+            }
+            if (id == -1L) for (vertices in treadVertices) {
+                assertEquals("All six faces of each stair plank", 24, vertices)
             }
             if (id > 0) {
                 val cover = world.cover.single { it.id == id }
