@@ -68,6 +68,11 @@ def check(apk, trace, output):
     for sentry in (False, True):
         centre, dark, lit = sample(35., 108., 0., sentry)
         approach, _, _ = sample(5.7, 118., 0., sentry)
+        lee, _, _ = sample(4.1, 113., 0., sentry)
+        gate, _, _ = sample(4.1, 118.4, 0., sentry)
+        print(f"Behind stone +{lee:.2f}, open saddle +{gate:.2f}")
+        if lee > .1 or gate < 5:
+            raise ValueError("Flare leaking through the west wall or missing the open notch")
         far, _, _ = sample(95., 108., 0., sentry)
         sheltered, _, _ = sample(54., 96., 0., sentry)
         inside, _, _ = sample(84., 96., 0., sentry)

@@ -141,6 +141,17 @@ fragment {
         return smoothstep(-.035, .035, across - width);
     }
 
+    // Cast to the first face of west walls 204 and 205. Match their
+    // 2.2 m height on the descending shelf and leave the saddle open.
+    float ridgeLight(highp vec3 p, highp vec3 source) {
+        if (p.x > 5.04 || source.x <= 6.5) return 1.;
+        highp vec3 at = mix(p, source, max(0., 5.0 - p.x) / (source.x - p.x));
+        highp float top = 2.2 + clamp((142.5 - at.z) / 6., 0., 4.);
+        float end = max(84. - at.z, at.z - 136.);
+        float gap = 1.5 - abs(at.z - 118.);
+        return smoothstep(-.08, .08, max(at.y - top, max(end, gap)));
+    }
+
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
         // The engine recentres its world around the eye. Texture coordinates stay in map space.
@@ -665,7 +676,13 @@ fragment {
                         (edge < 3.71 || max(abs(pos.x - 84.0), abs(room.y)) < 2.71) :
                         (edge < 4.08 && (pos.y < 9.95 - .68 * abs(room.y) ||
                             ray.y + .68 * sign(room.y) * ray.z > .0));
-                    if (!underRoof) col += pool * vec3(.70,.68,.59) * col * max(vec3(.0), 1.0 - col);
+                    highp vec3 face = normalize(cross(dFdx(ray), dFdy(ray)));
+                    if (!underRoof) {
+                        highp vec3 source = vec3(materialParams.flare.x, 14., materialParams.flare.y);
+                        float key = max(.0, dot(face, normalize(source - pos)));
+                        float warmth = (.76 + .29 * key) * pool * ridgeLight(pos, source);
+                        col += warmth * vec3(1.06,.69,.31) * col * max(vec3(.0), 1.0 - col);
+                    }
                 }
                 col += lamp * casting * vec3(0.50,0.26,0.06);
                 if (pos.z > 88.0 && pos.z < 101.0 && pos.x > 48.0 && pos.x < 89.0) {

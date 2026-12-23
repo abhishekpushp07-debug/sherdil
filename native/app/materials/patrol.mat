@@ -141,6 +141,17 @@ fragment {
         return mix(base, canvas, smoothstep(.095, .165, base.g));
     }
 
+    // Cast to the first face of west walls 204 and 205. Match their
+    // 2.2 m height on the descending shelf and leave the saddle open.
+    float ridgeLight(highp vec3 p, highp vec3 source) {
+        if (p.x > 5.04 || source.x <= 6.5) return 1.;
+        highp vec3 at = mix(p, source, max(0., 5.0 - p.x) / (source.x - p.x));
+        highp float top = 2.2 + clamp((142.5 - at.z) / 6., 0., 4.);
+        float end = max(84. - at.z, at.z - 136.);
+        float gap = 1.5 - abs(at.z - 118.);
+        return smoothstep(-.08, .08, max(at.y - top, max(end, gap)));
+    }
+
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
         highp vec3 at = getWorldPosition();
@@ -172,9 +183,11 @@ fragment {
                     max(abs(p.x - 84.0), room.y) < 2.71);
             if (!sheltered) {
                 float falloff = (1.0 - smoothstep(.035, 1., dot(d, d))) * materialParams.flare.w;
-                // Lift upper faces more strongly, preserving the silhouette under the arms.
-                float sky = .63 + .37 * face.y;
-                cloth += falloff * sky * vec3(.70,.68,.59) * cloth * max(vec3(.0), 1.0 - cloth);
+                highp vec3 source = vec3(materialParams.flare.x, 14., materialParams.flare.y);
+                float key = max(.0, dot(face, normalize(source - p)));
+                float bounce = 1.09 - .36 * min(dot(d, d), .5);
+                float warmth = (.55 + .52 * key) * bounce * falloff * ridgeLight(p, source);
+                cloth += warmth * vec3(1.06,.69,.31) * cloth * max(vec3(.0), 1.0 - cloth);
             }
         }
         // Retain the dark folds against pale stone even at the far end of

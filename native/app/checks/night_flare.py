@@ -12,6 +12,8 @@ WIDTH, HEIGHT = 960, 540
 # Freeze these lenses and omit the moving soldier, shadow and HUD to compare the
 # gate, brass and shelter. FlarePoolTest checks the actual timing separately.
 VIEWS = {
+    # Look back from behind the two stone walls at the notch in the ridge.
+    "lee": ((-2., 8., 115.5), 90., -30.),
     "west": ((83.580605, 8.193075, 114.648514), 259., -7.924461),
     "east": ((104.580635, 8.193104, 114.648354), 259., -7.924560),
     "door": ((53.147812, 6.221587, 86.697327), 172.182617, -9.473684),
@@ -38,7 +40,17 @@ def inspect(name, matrix, depth, dusk, burn):
         return
     before, after = (image @ [.2126, .7152, .0722] for image in (dusk, burn))
     delta = after - before
-    if name in ("west", "east"):
+    if name == "lee":
+        # Cast from the west lip to the 4 m shelf. At the saddle the same
+        # elevation has an open path to the overhead light above the fence.
+        floor = (x > 2.8) & (x < 4.5) & (abs(y - 4.) < .012)
+        shade = floor & (abs(z - 113.) < 1.)
+        gap = floor & (abs(z - 118.4) < .65)
+        leak = changed[shade].sum()
+        print(f"Behind stone {leak}/{shade.sum()} changed, saddle +{delta[gap].mean():.1f}")
+        if min(shade.sum(), gap.sum()) < 400 or leak or delta[gap].mean() < 12:
+            raise ValueError("Flare bleeding through stone or missing the saddle")
+    elif name in ("west", "east"):
         gate = (abs(x - 5.7) < .19) & (abs(z - 118.) < 1.5) & (y > 4.02)
         centre = (radius2 < 100.) & (abs(y - 4.) < .01)
         if gate.sum() < 70 or centre.sum() < 1000:
@@ -46,6 +58,10 @@ def inspect(name, matrix, depth, dusk, burn):
         glow = delta[gate].mean()
         peak = delta[centre].mean()
         print(f"{name} gate +{glow:.1f} centre +{peak:.1f}")
+        rgb = (burn.astype(float) - dusk)[centre].mean(axis=0)
+        print(f"{name} flare centre RGB lift {rgb.round(1)}")
+        if not rgb[0] > rgb[1] + 8 > rgb[2] + 16:
+            raise ValueError("Missing warm pool against the cold shelf")
         if not 18. < glow < peak < 50.:
             raise ValueError(f"Missing or excessive light at {name}")
     elif name == "door":
