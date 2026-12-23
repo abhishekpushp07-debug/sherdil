@@ -6,6 +6,7 @@ import app.sherdil.ai.fight.takeGun
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.Walk
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.squads.Squads
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
@@ -74,12 +75,16 @@ internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, pr
     }
 }
 
-/** One he already stands in comes first, then the nearest away from the soldier. The rest follow, the widest of him first. */
+/**
+ * One he already stands in comes first, then the nearest away from where he believes the soldier is. The rest follow, the widest
+ * of that place first. If he knows of nobody, the nearest is best.
+ */
 private fun waysOut(world: World, foe: Foe): List<Vec2> {
     val (w, h) = world.size
     val (x, y) = inside(world, foe.pos)
     val exits = Squads.of(world).entries.map { it.pos }.ifEmpty { listOf(Vec2(x, EDGE), Vec2(w - EDGE, y), Vec2(x, h - EDGE), Vec2(EDGE, y)) }
-    val soldier = headingOf(world.soldier.pos - foe.pos)
+    val danger = Senses.of(world)[foe].clue ?: return exits.sortedBy { distance(foe.pos, it) }
+    val soldier = headingOf(danger - foe.pos)
     fun angle(exit: Vec2) = abs(turn(soldier, headingOf(exit - foe.pos)))
     val (away, towards) = exits.partition { distance(foe.pos, it) <= ARRIVED || angle(it) >= PI / 2 - ROUNDING }
     return away.sortedBy { distance(foe.pos, it) } + towards.sortedByDescending(::angle)
@@ -102,11 +107,11 @@ internal fun Morale.scatter(world: World, men: List<Foe>) {
     }
 }
 
-/** Near and in the open, he and the soldier look at each other. A Bhaari never gives up. */
+/** Near and in the open, he sees the soldier now and the soldier can see him. A Bhaari never gives up. */
 private fun cornered(world: World, foe: Foe): Boolean {
     val soldier = world.soldier
     return foe.kind != FoeKind.BHAARI && foe.posture == Posture.OPEN && distance(foe.pos, soldier.pos) <= CORNERED &&
-        lineOfSight(world, foe, soldier) && lineOfSight(world, soldier, foe)
+        Senses.of(world)[foe].seesNow && lineOfSight(world, soldier, foe)
 }
 
 /** From now on his mind leaves him alone, until he takes up arms again. */

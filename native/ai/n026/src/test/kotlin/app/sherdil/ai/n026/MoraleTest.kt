@@ -1358,6 +1358,7 @@ class MoraleTest {
                 .world(7)
             val rules = Rules.BASE.withMorale()
             standing(world)
+            world.foes.map { it.id }.sorted().forEach(world::alarm)
             // Nobody shoots, so only their nerve decides.
             fun tick(input: Input = Input()) = rules.step(world, input.copy(holdFire = true))
             tick()
@@ -1664,8 +1665,12 @@ class MoraleTest {
             repeat(180) { now ->
                 if (shuffle) world.foes.reverse()
                 if (now == 5) Morale.of(world)[1]!!.morale = 30.0
-                if (now == 90) Morale.of(world)[1]!!.morale = 15.0
-                if (now == 91) world.soldier.pos = Vec2(50.0, 15.0)
+                if (now == 90) {
+                    // He stands before those who are left, and they see him when they break.
+                    world.soldier.pos = Vec2(50.0, 15.0)
+                    world.foes.map { it.id }.sorted().forEach(world::alarm)
+                    Morale.of(world)[1]!!.morale = 15.0
+                }
                 tick()
                 events += news()
             }
