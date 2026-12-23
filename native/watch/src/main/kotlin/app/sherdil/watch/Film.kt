@@ -73,7 +73,7 @@ fun film(take: Take, view: View, from: Double, until: Double, show: (World, List
             font = Font(Font.SANS_SERIF, Font.BOLD, 13)
             view.mark(world, notes, camera, this)
             font = Font(Font.SANS_SERIF, Font.BOLD, 20)
-            text("${take.name}, seed ${take.seed}   %.2f s   tick ${world.tick}   health %.0f   foes dead ${notes.count { it.dead }} of ${notes.size}   $COMMIT".format(world.tick * DT, world.soldier.hp), 8, 22, Color.WHITE)
+            text("${take.name}, seed ${take.seed}   %.2f s   tick ${world.tick}   health %.0f   foes dead ${notes.count { it.dead }} of ${notes.size} (pale)   $COMMIT".format(world.tick * DT, world.soldier.hp), 8, 22, Color.WHITE)
             dispose()
         }
         show(world, notes, image)
@@ -117,10 +117,11 @@ private fun viewsOf(word: String, start: () -> Take, from: Double, until: Double
     }
     return when {
         word == "close" -> listOf(Shoulder())
-        word == "player" -> listOf(Player())
+        word.startsWith("player") -> listOf(Player(word.removePrefix("player").ifEmpty { "$PLAYER_BEHIND" }.toDoubleOrNull() ?: return null))
         word.startsWith("high") -> ids("high")?.let { listOf(high(start(), it.toSet(), from, until)) }
         word.startsWith("eyes") -> ids("eyes")?.map(::Eyes)
-        word.startsWith("follow") -> ids("follow")?.map(::Follow)
+        word.startsWith("follow") -> ids("follow")?.map { Follow(it) }
+        word.startsWith("side") -> ids("side")?.map { Follow(it, "side", round = 90.0, lens = 7.4) }
         else -> null
     }
 }
@@ -137,7 +138,7 @@ fun main(args: Array<String>) {
 
 private fun usage(): Nothing {
     System.err.println("Use: film <${TAKES.keys.joinToString("|")}> <cameras> <from> <until> <folder>, in seconds")
-    System.err.println("Cameras: close, player, high, high104,105 (fitted to these men), follow104,105 (a film for each), eyes104,105 (zoomed). Join several with +")
+    System.err.println("Cameras: close, player, player7.5 (nearer), high, high104,105 (fitted to these men), follow104,105 (a film for each, beside him), side104 (from 20 m), eyes104 (zoomed). Join several with +")
     exitProcess(2)
 }
 

@@ -18,6 +18,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.hostile
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
 import kotlin.math.PI
@@ -173,6 +174,34 @@ class FallBackTest {
         well.foes[0].hp = 40.0
         well.run(600)
         assertEquals(40.0, well.foes[0].hp, "Who did not fall back does not heal")
+    }
+
+    @Test
+    fun `Flank · a man falls back to heal only once`() {
+        val world = down()
+        val man = world.foes[0]
+        world.run(430)
+        assertEquals(60.0, man.hp)
+        man.hp = 30.0
+        world.run(600) { assertEquals(emptyMap(), Pressure.of(this).hurt, "Tick $tick") }
+        assertEquals(30.0, man.hp, "He fights on")
+    }
+
+    @Test
+    fun `Flank · a fight against a soldier who ducks after every hit ends`() {
+        for (seed in 1L..20L) {
+            val world = field(seed = seed)
+            world.soldier.hp = 1e9
+            world.piece(CoverKind.SANDBAG_WALL, 45.0, 48.8, 55.0, 49.4)
+            for (x in listOf(40.0, 48.0, 56.0)) for (y in listOf(1.0, 9.0)) world.piece(CoverKind.ROCK, x, y, x + 2, y + 1)
+            val man = world.man(50.0, 11.0).also { it.heading = PI }
+            var ducks = 0
+            while (man.hp > 0 && world.tick < 120 * 30) {
+                rules.step(world, Input(aad = ducks-- > 0))
+                if (world.events.any { it is Event.Hit && it.target == man.id }) ducks = 300
+            }
+            assertTrue(!man.hostile, "Seed $seed: he still fights with ${man.hp}")
+        }
     }
 
     @Test

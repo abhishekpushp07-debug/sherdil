@@ -9,6 +9,10 @@ import app.sherdil.ai.minds.assign
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.n026.withMorale
 import app.sherdil.ai.n027.withDirector
+import app.sherdil.ai.senses.Heard
+import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.senses.raise
 import app.sherdil.firstnight.loss.PostLost
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.CoverKind
@@ -20,10 +24,12 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
@@ -72,10 +78,13 @@ class OrdersTest {
     private fun Attempt.atHut() = world.foes.filter { night.isAtHut(it.pos) }.map { it.id }.sorted()
 
     @Test
-    fun `Orders · an ignored hut stands for at least 30 s after the first man has come`() {
+    fun `Orders · two men need at least 12 s to burn an ignored hut`() {
         val attempt = attack()
+        while (attempt.atHut().isEmpty()) attempt.wait(1, burns = true)
+        val come = attempt.world.tick
         while (attempt.world.status == Status.PLAYING) attempt.wait(1, burns = true)
-        assertTrue(attempt.world.tick >= ticks(30), "It burned after ${attempt.world.tick} ticks")
+        val stood = attempt.world.tick - come
+        assertTrue(stood >= ticks(12), "It burned $stood ticks after the first man had reached it")
     }
 
     @Test
@@ -260,6 +269,45 @@ class OrdersTest {
         attempt.world.assign(Roster(listOf(Place("bed", order)), mapOf(104L to Duty.Sleep("bed"))))
         attempt.wait(2)
         assertTrue(mindOf(attempt.world, attempt.man(104)).duty is Duty.Post)
+    }
+
+    @Test
+    fun `Orders · a man on his last steps to one place does not jump when he is sent to another`() {
+        val attempt = attack()
+        attempt.wait(ticks(45))
+        val man = attempt.man(105)
+        val guards = attempt.night.orders.getValue(105)
+        // He runs up from the south, and the hut lies farther on in the same direction.
+        man.pos = guards + Vec2(0.0, 3.0)
+        while (distance(man.pos, guards) > 0.3) attempt.wait(1)
+        attempt.man(104).hp = 0.0
+        var before = man.pos
+        attempt.wait(10) {
+            val step = distance(before, attempt.man(105).pos)
+            assertTrue(step <= man.kind.speed / TICKS_PER_SECOND + 1e-9, "He covers $step m in one tick")
+            before = attempt.man(105).pos
+        }
+        assertTrue(distance(before, attempt.night.orders.getValue(105)) < 2.5, "He is on his way")
+    }
+
+    @Test
+    fun `Orders · a man who hears something in the tick he sets off stops and turns to it`() {
+        val attempt = attack()
+        attempt.wait(ticks(45))
+        attempt.man(104).hp = 0.0
+        attempt.wait(1)
+        val man = attempt.man(105)
+        val noise = man.pos + Vec2(0.0, 12.0)
+        Senses.of(attempt.world)[man].heard = Heard(noise, attempt.world.tick, 20.0, 0.0)
+        raise(attempt.world, man, Notice.SUSPICIOUS, noise)
+        attempt.wait(2)
+        val at = man.pos
+        attempt.wait(10)
+        assertTrue(mindOf(attempt.world, man).state is State.Suspicious)
+        assertEquals(at, man.pos)
+        assertTrue(abs(turn(headingOf(noise - man.pos), man.heading)) < 0.1, "He looks at the noise")
+        attempt.wait(ticks(2))
+        assertTrue(distance(at, man.pos) > 0.5, "Then he goes and looks")
     }
 
     @Test

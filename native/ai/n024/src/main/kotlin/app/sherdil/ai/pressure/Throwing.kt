@@ -108,8 +108,8 @@ internal fun waitToThrow(world: World) {
     val pressure = Pressure.of(world)
     for (foe in world.foes) {
         val waits = !pressure.hold && grenadesLeft(world, foe) > 0 && throwTarget(world, foe) != null
-        // Nor does he go there before his own grenade has burst.
-        if (waits || pressure.live.any { it.by == foe.id }) mindOf(world, foe).taken = true
+        // Nor does he go there before his own grenade has burst. From one he dropped he may walk away.
+        if (waits || pressure.live.any { it.by == foe.id && distance(it.landing, foe.pos) >= Frag.RADIUS }) mindOf(world, foe).taken = true
     }
 }
 
