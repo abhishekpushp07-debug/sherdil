@@ -131,6 +131,9 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 45. **Men behind cover stay down about 15 s after the last shot**, then they come out, not all in the same second. (N023)
 46. **The bodies of the foes** are a gap in the plan: no pocket says how a man falls, aims, reloads or gives up. M02 builds `app.sherdil.actors.foe`, falls first.
 47. **The phone may have Android 8.** `native/rules/gradlew -p native/android-api check` looks through everything that goes into the game for calls it does not know. Run it before you publish code that uses a new Java function.
+48. **A burst that has begun is finished.** If he ducks after the first round, the others go to the place where he was seen last. This adds to 35 and replaces S013.17 in this one point. (N023)
+49. **Men who are outranged leave the light.** Shot at from beyond their sight they take cover, prefer the darker of two equal places and never pause under a lamp while they are Alert. Only a gunner may spray towards a sound. (N023)
+50. **Nobody walks through anybody.** `followPath` goes round another living person within about 0.7 m or waits for him. (N023 for everybody, N025 keeps squad mates 4 to 8 m apart)
 
 ## From stand-ins to one real enemy
 
