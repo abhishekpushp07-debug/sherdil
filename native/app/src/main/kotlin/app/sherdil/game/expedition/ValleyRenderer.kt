@@ -486,7 +486,6 @@ internal class ValleyRenderer(data: ValleyData) {
 
     fun draw(run: ChapterRun, world: World, frameTime: Long): Boolean {
         val chain = output ?: return false
-        if (!renderer.beginFrame(chain, frameTime)) return false
         val lens = run.lens
         if (projection != lens.fov) {
             projection = lens.fov
@@ -498,8 +497,12 @@ internal class ValleyRenderer(data: ValleyData) {
         landscape.setParameter("flare", run.ticks / 30f, 0f, 0f, 0f)
         checkNotNull(route).update(run)
         checkNotNull(patrol).update(world)
-        renderer.render(view)
-        renderer.endFrame()
+        if (!renderer.beginFrame(chain, frameTime)) return false
+        try {
+            renderer.render(view)
+        } finally {
+            renderer.endFrame()
+        }
         return true
     }
 

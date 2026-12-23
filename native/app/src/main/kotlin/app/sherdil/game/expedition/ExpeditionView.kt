@@ -30,11 +30,12 @@ internal class ExpeditionView(
     data: ValleyData,
     private val surfaceFailed: (ExpeditionView, Throwable) -> Unit,
     private val chapterEnded: (ExpeditionView, ChapterRun) -> Unit = { _, _ -> },
+    onWin: (ChapterRun) -> Unit = {},
 ) :
     FrameLayout(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
     private val surface = SurfaceView(context)
     private val walk = Walk()
-    private val route = if (data.operation > 0) ChapterRun(data.operation) else null
+    private val route = if (data.operation > 0) ChapterRun(data.operation, onWin) else null
     private val soundtrack = data.soundtrack
     private val cast = route?.let { run ->
         ChapterCast(checkNotNull(data.mission).start).apply { sync(run.chapter, Orders()) }
@@ -180,7 +181,13 @@ internal class ExpeditionView(
                 if (!reported) requestFrame()
                 return
             }
-            renderer.draw(route, bodies.world, frameTimeNanos).also { drawn ->
+            tryGraphics { renderer.draw(route, bodies.world, frameTimeNanos) }.getOrElse { error ->
+                failed = true
+                ready = false
+                halt()
+                post { surfaceFailed(this, error) }
+                return
+            }.also { drawn ->
                 if (drawn) {
                     last = route.ticks
                     controls.invalidate()

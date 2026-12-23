@@ -8,7 +8,12 @@ class ChapterTouchTest {
     private val sizes = listOf(960 to 540, 800 to 800)
 
     private class TouchRun(operation: Int, width: Int, height: Int) {
-        private val run = ChapterRun(operation)
+        private val saved = ChapterRecord("")
+        var writes = 0
+        private val run = ChapterRun(operation) {
+            saved.record(it)
+            writes++
+        }
         val chapter = run.chapter
         private val layout = ChapterLayout(width.toFloat(), height.toFloat())
         private val controls = ChapterControls(layout)
@@ -23,6 +28,16 @@ class ChapterTouchTest {
             if (chapter.result != Result.LIVE) return
             run.frame(now, controls::input) {}
             now += 33_333_334L
+        }
+
+        fun checkSavedBeforeDrawing() {
+            assertEquals(Result.WON, chapter.result)
+            assertEquals(1, writes)
+            val restore = ChapterRecord(saved.encode())
+            assertEquals(chapter.stars, restore.bestStars(run.operation))
+            assertNotNull(restore.clue(run.operation))
+            assertEquals(0, run.frame(now + 1_000_000_000L, controls::input) {})
+            assertEquals(1, writes)
         }
 
         fun walk(east: Double, north: Double, crouch: Boolean = false) = fingers(crouch = crouch) {
@@ -109,6 +124,7 @@ class ChapterTouchTest {
             assertEquals(4, chapter.step)
             walkToGoal(crouch = true)
             fingers(crouch = true, act = true) { waitFor(360, "Families did not board") { chapter.result == Result.WON } }
+            checkSavedBeforeDrawing()
             assertEquals(3, chapter.stars)
         }
     }
@@ -130,6 +146,7 @@ class ChapterTouchTest {
             fingers(crouch = true, act = true) { waitFor(95, "Commander remained at the ledge") { chapter.step == 4 } }
             walkToGoal()
             waitFor(1000, "Column did not arrive at the depot") { chapter.result == Result.WON }
+            checkSavedBeforeDrawing()
             assertEquals(2, chapter.stars)
         }
     }
@@ -138,6 +155,7 @@ class ChapterTouchTest {
         approachFord()
         fingers(crouch = true, act = true) { repeat(60 * 30) { tick() } }
         assertEquals(204, chapter.roundsFired)
+        assertEquals(0, writes)
         assertEquals(2, chapter.step)
         assertEquals(Result.LOST, chapter.result)
     }
@@ -203,6 +221,7 @@ class ChapterTouchTest {
             fingers(act = true) { tick() }
             walkToGoal()
             assertEquals(Result.WON, chapter.result)
+            checkSavedBeforeDrawing()
         }
     }
 }

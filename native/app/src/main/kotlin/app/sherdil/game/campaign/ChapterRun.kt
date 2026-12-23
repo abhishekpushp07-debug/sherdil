@@ -11,7 +11,7 @@ internal fun operationName(id: Int) = when (id) {
     else -> error("No such operation")
 }
 
-internal class ChapterRun(val operation: Int) {
+internal class ChapterRun(val operation: Int, private val onWin: (ChapterRun) -> Unit = {}) {
     val chapter: Chapter = when (operation) {
         2 -> Gaon()
         3 -> Rasad()
@@ -44,6 +44,8 @@ internal class ChapterRun(val operation: Int) {
             chapter.tick(input)
             ticks++
             count++
+            // A skipped GPU submission or immediate Back must never discard a resolved victory.
+            if (chapter.result == Result.WON) onWin(this)
             lens.follow(chapter.x, chapter.y)
             observe(input)
             debt -= 1_000_000_000L
