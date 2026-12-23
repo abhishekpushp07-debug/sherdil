@@ -413,11 +413,15 @@ private fun SaveWriter.item(item: Item) {
     optional(item.gun) { gun(it) }
     optional(item.left) { double(it) }
     flag(item.held)
+    double(item.raised)
 }
 
 private fun SaveReader.item() =
     Item(id = long(), itemId = text(), pos = point(), count = int(), gun = optional { gun() }, left = optional { double() })
-        .also { it.held = flag() }
+        .also {
+            it.held = flag()
+            it.raised = double()
+        }
 
 /** Kind and shape are saved too, because a piece can be added during play. */
 private fun SaveWriter.cover(piece: Cover) {

@@ -128,7 +128,7 @@ private fun standDown(world: World, foe: Foe, pose: Pose) {
 }
 
 /** He lays down his own gun as he left it. Null when he had none. */
-private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it) }
+private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it, raised = foe.raised) }
 
 /** One tick towards a way out. False when he cannot get there. */
 private fun run(world: World, foe: Foe, to: Vec2) = followPath(world, foe, footing(world, to), foe.kind.speed) != Walk.STUCK
