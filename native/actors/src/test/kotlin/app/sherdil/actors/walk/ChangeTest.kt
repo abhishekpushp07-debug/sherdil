@@ -6,6 +6,8 @@ import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -100,4 +102,34 @@ class ChangeTest {
     }
 
     private fun Figure.looks() = (this[FACE] - this[HEAD]).bearing()
+
+    // N019.11
+
+    @Test fun `he backs away on his toes with his heels apart`() {
+        for (gait in listOf(Gait.WALK, Gait.RUN)) {
+            val take = aiming(gait, 180).ticks(40, 90)
+            for (man in take.figures) {
+                val hips = Math.toRadians(man.faces(LEFT_HIP, RIGHT_HIP))
+                val gap = (man[RIGHT_HEEL] - man[LEFT_HEEL]).let { it.x * cos(hips) + it.z * sin(hips) }
+                assertTrue(gap > 0.05, "$gait: his heels are $gap m apart")
+            }
+            assertTrue(take.measure.kneeOffToes().value < 30, "$gait: ${take.measure.kneeOffToes()}")
+            for (f in 1..take.figures.lastIndex) for (side in listOf("LEFT", "RIGHT")) if (take.figures[f].down(side) && !take.figures[f - 1].down(side))
+                assertTrue(Joint.valueOf("${side}_HEEL") !in take.figures[f].loaded, "$gait: he backs onto his $side heel")
+        }
+    }
+
+    @Test fun `loaded boots hold while he aims and moves any way`() {
+        for (gait in listOf(Gait.WALK, Gait.RUN)) for (bearing in 0 until 360 step 45)
+            aiming(gait, bearing).measure.slide().let { assertTrue(it.value < 2.0, "$gait to $bearing: $it") }
+    }
+
+    @Test fun `boots hold when a target comes, goes or passes close by in mid-stride`() {
+        for (at in 40..50) for (bearing in listOf(0, 90, 135, 180)) {
+            val world = field(Vec2(50.0, 50.0), listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(50.0, 48.0) + way(bearing) * 6.0)))
+            val take = film(world, at + 40) { stick(Gait.WALK, way(bearing)).copy(holdFire = true, tap = if (it == at) 5 else null) }
+            take.measure.slide().let { assertTrue(it.value < 2.0, "to $bearing, a target at $at: $it") }
+            take.measure.boneError().let { assertTrue(it.value < 0.5, "to $bearing, a target at $at: $it") }
+        }
+    }
 }
