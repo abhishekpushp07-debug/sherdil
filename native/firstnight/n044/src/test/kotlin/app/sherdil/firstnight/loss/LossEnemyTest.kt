@@ -116,8 +116,17 @@ class LossEnemyTest {
     /** What a careless player does once he is shot at. */
     private enum class Mistake { FREEZES, RELOADS, DUCKS, RUNS, WANDERS }
 
+    /** Where everyone was at the end of a tick, and who shot at him in it. */
+    private class Tick(world: World) {
+        val at = world.soldier.pos
+        val open = world.soldier.guard == Guard.OPEN
+        val armed = world.foes.filter { it.hp > 0 && !it.surrendered }.map { it.id to it.pos }
+        val shooters = world.events.filter { it is Event.Shot && it.target == 0L }.map { (it as Event.Shot).who }
+        val seen = shooters.any { it in world.visible }
+    }
+
     /** One lost night, with what the test itself saw of it. */
-    private class Lost(val name: String, val world: World, val log: InputLog, val cover: List<Cover>, val openTicks: Int) {
+    private class Lost(val name: String, val world: World, val log: InputLog, val cover: List<Cover>, val openTicks: Int, val ticks: List<Tick>) {
         val fall get() = world.loss?.primary as LossCause.SoldierFell
     }
 
@@ -133,6 +142,7 @@ class LossEnemyTest {
         val detour = Vec2(random.nextDouble(20.0, 140.0), random.nextDouble(60.0, 200.0))
         var there = false
         var openTicks = 0
+        val ticks = mutableListOf<Tick>()
         while (attempt.world.tick < 4500) {
             val world = attempt.world
             val attacked = Night.of(world).step?.id.let { it != "chowki7_reach" && it != "chowki7_plant" }
@@ -152,8 +162,9 @@ class LossEnemyTest {
             val cover = world.cover.toList()
             log.record(world, input)
             attempt.step(input)
+            ticks += Tick(world)
             openTicks = if (cover.all { gap(it.shape, world.soldier.pos) > 4.0 }) openTicks + 1 else 0
-            if (world.status == Status.LOST) return Lost("$mistake $fromTheAttack $level $seed", world, log, cover, openTicks)
+            if (world.status == Status.LOST) return Lost("$mistake $fromTheAttack $level $seed", world, log, cover, openTicks, ticks)
         }
         return null
     }
@@ -194,8 +205,26 @@ class LossEnemyTest {
             ducked && !insideArc(world, soldier, kill.from) -> Reason.EXPOSED_SIDE
             open && soldier.action is Action.Reload -> Reason.RELOADING_IN_THE_OPEN
             open && openTicks > 3 * TICKS_PER_SECOND -> Reason.OPEN_GROUND
+            tooClose(kill) -> Reason.WENT_TOO_CLOSE
+            stood(kill) -> Reason.STOOD_UNDER_FIRE
             else -> null
         }
+    }
+
+    private fun Lost.tooClose(kill: Event.Kill): Boolean {
+        val before = ticks.getOrNull(ticks.size - 91) ?: return false
+        val man = before.armed.find { it.first == kill.who }?.second ?: return false
+        val his = distance(before.at, man) - distance(kill.at, man)
+        val theirs = distance(before.at, man) - distance(before.at, kill.from)
+        return kill.who in world.visible && distance(kill.from, kill.at) <= 5 && before.armed.all { distance(it.second, before.at) > 10 } && his > theirs
+    }
+
+    private fun Lost.stood(kill: Event.Kill): Boolean {
+        val last = ticks.takeLast(91)
+        // Backwards from the end, for as long as no three seconds go by without a round.
+        val rounds = ticks.indices.filter { ticks[it].shooters.isNotEmpty() }.reversed()
+        val first = rounds.zipWithNext().takeWhile { (late, early) -> late - early <= 90 }.lastOrNull()?.second ?: return false
+        return ticks.lastIndex - first >= 90 && last.any { it.seen } && last.all { it.open && distance(it.at, kill.at) <= 1 }
     }
 
     /** What a player who gets no advice had around him. */
