@@ -1,7 +1,9 @@
 package app.sherdil.ai.fight
 
+import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
@@ -11,6 +13,7 @@ import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
+import app.sherdil.rules.Posture
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
@@ -19,9 +22,11 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.hitChance
+import app.sherdil.rules.shootAt
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -162,7 +167,106 @@ class GunTest {
         assertEquals(ready, fighterOf(world, foe).plan?.ready)
     }
 
+    @Test
+    fun `Combat · a foe's round is a real shot`() {
+        for ((difficulty, factor) in DAMAGE) {
+            val world = duel(options = Options(difficulty))
+            val foe = world.foes[0]
+            val weapon = foe.kind.weapon
+            var hits = 0
+            var misses = 0
+            world.play(1500) { events ->
+                val shots = events.filterIsInstance<Event.Shot>()
+                for (shot in shots) assertEquals(Event.Shot(foe.id, weapon, foe.pos, soldier, world.soldier.id), shot)
+                assertEquals(shots.map { Event.Noise(foe.id, foe.pos, weapon.noise) }, events.filterIsInstance<Event.Noise>().filter { it.radius == weapon.noise })
+                val landed = events.filterIsInstance<Event.Hit>()
+                val missed = events.filterIsInstance<Event.Miss>()
+                assertEquals(shots.size, landed.size + missed.size)
+                assertEquals(missed.size, events.count { it is Event.Impact })
+                for (hit in landed) {
+                    assertEquals(foe.id, hit.who)
+                    // The damage of the gun at 25 m or so, which is its best range, times the difficulty once.
+                    val body = weapon.damage * factor
+                    assertEquals(if (hit.head) body * HEAD else body, hit.damage, 1e-6, "$difficulty")
+                }
+                hits += landed.size
+                misses += missed.size
+            }
+            assertTrue(hits > 10 && misses > 10, "$hits hits and $misses misses")
+            assertTrue(world.soldier.hp < 1e6)
+        }
+    }
+
+    @Test
+    fun `Combat · up for one burst then down`() {
+        for (kind in listOf(FoeKind.BANDOOKCHI, FoeKind.DHAAVA)) for (cover in listOf(CoverKind.SANDBAG_WALL, CoverKind.STONE_WALL_HIGH)) for (seed in 1L..4L) {
+            val name = "$kind $cover $seed"
+            val world = duel(cover, kind, seed)
+            val foe = world.foes[0]
+            val gun = world.gun(foe)
+            world.playUntil { foe.stance == Stance.CROUCH }
+            var down = 0
+            var burst = 0
+            var dry = false
+            val waits = mutableListOf<Int>()
+            world.play(1500) { events ->
+                val spot = fighterOf(world, foe).spot!!
+                val shots = events.count { it is Event.Shot }
+                burst += shots
+                val behind = distance(foe.pos, spot.at) < 0.002
+                assertEquals(if (foe.stance == Stance.CROUCH) Posture.OPEN else Posture.PEEK, foe.posture, name)
+                if (foe.stance == Stance.CROUCH) {
+                    assertTrue(behind, "$name: he ducks beside his cover")
+                    if (burst > 0) {
+                        // The end of the magazine can cut a burst short.
+                        assertTrue(burst == kind.weapon.burstRounds || gun.rounds == 0, "$name: $burst rounds")
+                        burst = 0
+                    }
+                    dry = dry || gun.rounds == 0
+                    down++
+                } else if (down > 0) {
+                    if (!dry) waits += down
+                    down = 0
+                    dry = false
+                }
+            }
+            assertTrue(waits.size > 8 && waits.drop(1).all { it in 24..48 }, "$name: $waits")
+            assertTrue(waits.toSet().size > 4, "$name: $waits")
+        }
+    }
+
+    @Test
+    fun `Combat · the head shows half a second early`() {
+        for (cover in listOf(CoverKind.SANDBAG_WALL, CoverKind.STONE_WALL_HIGH, null)) {
+            val world = duel(cover)
+            val foe = world.foes[0]
+            foe.hp = 1e6
+            world.soldier.stance = Stance.CROUCH
+            var tell = -100L
+            var rises = 0
+            var hurt = 0
+            world.play(1500) { events ->
+                events.filterIsInstance<Tell>().filter { it.act == Act.SHOT }.forEach {
+                    tell = world.tick
+                    assertEquals(0.5, it.seconds)
+                    rises++
+                }
+                val waiting = world.tick - tell in 0 until 15
+                if (waiting) {
+                    assertTrue(foe.aiming && foe.stance == Stance.STAND, "$cover")
+                    assertTrue(events.none { it is Event.Shot }, "$cover: he fires ${world.tick - tell} ticks after his warning")
+                    assertTrue(hitChance(world, world.soldier, foe, Weapon.INSAS) > 0.0, "$cover: he cannot be hit")
+                    shootAt(world, world.soldier, Weapon.INSAS, foe, hitChance(world, world.soldier, foe, Weapon.INSAS))
+                    hurt += world.events.count { it is Event.Hit && it.target == foe.id }
+                } else if (events.any { it is Event.Shot }) assertTrue(world.tick - tell in 15..30, "$cover: no warning")
+            }
+            assertTrue(rises > 10 && hurt > 5, "$cover: $rises warnings and $hurt hits")
+        }
+    }
+
     private companion object {
+        val DAMAGE = mapOf(Difficulty.RANGROOT to 0.35, Difficulty.JAWAN to 0.5, Difficulty.COMMANDO to 0.7, Difficulty.SHERDIL to 0.9)
+        const val HEAD = 2.2
         val SKILL = mapOf(Difficulty.RANGROOT to 0.8, Difficulty.JAWAN to 1.0, Difficulty.COMMANDO to 1.15, Difficulty.SHERDIL to 1.25)
         val REACTION = mapOf(Difficulty.RANGROOT to 1.4, Difficulty.JAWAN to 1.0, Difficulty.COMMANDO to 0.8, Difficulty.SHERDIL to 0.65)
     }
