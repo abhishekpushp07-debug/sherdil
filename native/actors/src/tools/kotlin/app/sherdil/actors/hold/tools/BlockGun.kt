@@ -2,8 +2,9 @@ package app.sherdil.actors.hold.tools
 
 import app.sherdil.actors.hold.BOLT_TRAVEL
 import app.sherdil.actors.hold.Handling
+import app.sherdil.actors.hold.LID_END
 import app.sherdil.actors.hold.SOCKETS
-import app.sherdil.actors.hold.lidEnds
+import app.sherdil.actors.hold.lidHinge
 import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Quat
 import app.sherdil.actors.rig.Surface
@@ -46,9 +47,10 @@ fun blockGun(weapon: Weapon, gun: Frame, hands: Handling? = null): List<Item> {
             add(block(support, Vec3(0.028, 0.10, 0.04), WOOD, Surface.WOOD).at(gun))
         } else if (pistol) add(bar(on(-0.05, bore), sockets.muzzle, 0.028, 0.032))
         else {
-            add(bar(on(-0.05, bore - 0.01), on(0.18, bore - 0.01), 0.04, 0.06))
-            add(bar(on(0.18, support.y), on(-support.z + 0.09, support.y), 0.042, 0.045, WOOD))
-            add(bar(on(0.18, bore), sockets.muzzle, 0.018, 0.018))
+            val front = if (weapon == Weapon.LMG) 0.22 else 0.18
+            add(bar(on(-0.05, bore - 0.01), on(front, bore - 0.01), 0.04, 0.06))
+            add(bar(on(front, support.y), on(-support.z + 0.09, support.y), 0.042, 0.045, WOOD))
+            add(bar(on(front, bore), sockets.muzzle, 0.018, 0.018))
             if (hands == null) sockets.feed?.takeIf { weapon != Weapon.SHOTGUN && weapon != Weapon.SNIPER && weapon != Weapon.LMG && weapon != Weapon.ROCKET }?.let { add(bar(it, it + Vec3(0.0, -0.16, -0.03), 0.026, 0.06)) }
         }
         if (hands != null) parts(weapon, gun, hands)
@@ -56,10 +58,10 @@ fun blockGun(weapon: Weapon, gun: Frame, hands: Handling? = null): List<Item> {
             add(bar(on(-0.05, bore - 0.015), it + Vec3(0.0, 0.0, -0.02), 0.035, 0.05, WOOD))
             add(block(it + Vec3(0.0, 0.0, -0.01), Vec3(0.042, 0.125, 0.02), STEEL).at(gun))
         }
-        val (rear, front) = sockets.sight!!
+        val (rear, tip) = sockets.sight!!
         fun post(end: Vec3) = add(block(Vec3(end.x, (bore + end.y - 0.006) / 2, end.z), Vec3(0.004, end.y - 0.006 - bore, 0.004), STEEL).at(gun))
-        post(front)
-        add(block(front, Vec3(0.006, 0.012, 0.006), MARK).at(gun))
+        post(tip)
+        add(block(tip, Vec3(0.006, 0.012, 0.006), MARK).at(gun))
         post(rear)
         // A square ring, so that the front sight shows through the rear one.
         for (side in listOf(-1, 1)) {
@@ -69,12 +71,22 @@ fun blockGun(weapon: Weapon, gun: Frame, hands: Handling? = null): List<Item> {
     }
 }
 
+/** The feed cover: a plate over the belt, the short wall by which it hangs on its hinge, and the one it rests on at the back. */
+fun lidBlocks(gun: Frame, open: Double): List<Item> {
+    val hinge = gun * lidHinge(SOCKETS.getValue(Weapon.LMG).feed!!, open)
+    return listOf(
+        block(Vec3(0.0, LID_END.y + 0.006, LID_END.z / 2), Vec3(0.05, 0.012, LID_END.z), STEEL, Surface.METAL),
+        block(Vec3(0.0, LID_END.y / 2 + 0.006, -0.004), Vec3(0.05, LID_END.y + 0.012, 0.008), STEEL, Surface.METAL),
+        block(Vec3(0.0, LID_END.y / 2, LID_END.z - 0.004), Vec3(0.05, LID_END.y, 0.008), STEEL, Surface.METAL),
+    ).map { it.at(hinge) }
+}
+
 /** The parts that his hands move. */
 private fun MutableList<Item>.parts(weapon: Weapon, gun: Frame, hands: Handling) {
     val feed = SOCKETS.getValue(weapon).feed!!
     fun bar(from: Vec3, to: Vec3, w: Double, h: Double, colour: Vec3) =
         add(block(Vec3.ZERO, Vec3(w, h, (to - from).length), colour, Surface.METAL).at(gun * Frame((from + to) * 0.5, Quat.aligning(Vec3.FORWARD, Vec3.UP, to - from, Vec3.UP))))
-    if (weapon == Weapon.LMG) lidEnds(feed, hands.lid).let { (pivot, end) -> bar(pivot, end, 0.05, 0.012, STEEL) }
+    if (weapon == Weapon.LMG) addAll(lidBlocks(gun, hands.lid))
     if (weapon == Weapon.SNIPER) {
         val knob = SOCKETS.getValue(weapon).bolt!! + Vec3(0.0, 0.0, BOLT_TRAVEL * hands.bolt)
         bar(Vec3(0.0, knob.y + 0.015, knob.z), knob, 0.01, 0.01, SHINY)
@@ -100,4 +112,10 @@ private fun MutableList<Item>.parts(weapon: Weapon, gun: Frame, hands: Handling)
             bar(at * lips, at * foot, if (pistol) 0.02 else 0.026, if (pistol) 0.03 else 0.06, colour)
         }
     }
+}
+
+/** The corners of a block where it is drawn. */
+fun Item.corners() = (0 until mesh.vertices).map { i ->
+    fun row(r: Int) = (0..2).sumOf { palette[it * 4 + r].toDouble() * mesh.places[i * 3 + it] } + palette[12 + r]
+    Vec3(row(0), row(1), row(2))
 }

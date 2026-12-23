@@ -1,5 +1,8 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.hold.tools.corners
+import app.sherdil.actors.hold.tools.lidBlocks
+import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Action
 import app.sherdil.rules.Event
@@ -14,6 +17,7 @@ import app.sherdil.rules.Weapon.SHOTGUN
 import app.sherdil.rules.Weapon.SNIPER
 import app.sherdil.rules.Weapon.UBGL
 import app.sherdil.rules.reloadTicks
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -85,6 +89,23 @@ class RoundsTest {
             assertEquals(left > 0, film[1..90].all { it.box != null }, "What is left of the old belt stays in until the middle")
             assertEquals(support(LMG), film[200].left.at)
         }
+    }
+
+    @Test
+    fun `Belt · the cover hangs on the receiver at every angle and lies shut on the belt`() {
+        val gun = Frame(Vec3.ZERO)
+        // The drawn receiver ends 22 cm ahead of the grip, and its top is 2 cm above the bore.
+        val top = SOCKETS.getValue(LMG).muzzle.y + 0.02
+        val front = -0.22
+        for (open in (0..20).map { it / 20.0 }) {
+            val corners = lidBlocks(gun, open).flatMap { it.corners() }
+            val edge = corners.minOf { hypot(it.y - top, it.z - front) }
+            assertTrue(edge < 0.001, "Open by $open, the hinge is $edge m away from the receiver")
+            assertTrue(corners.none { it.y < top - 0.001 && it.z > front + 0.001 }, "Open by $open, it goes into the receiver")
+        }
+        // A belt is 15 mm thick.
+        val under = lidBlocks(gun, 0.0).first().corners().minOf { it.y }
+        assertEquals(feed(LMG).y + 0.0075, under, 0.001, "The shut cover does not lie on the belt")
     }
 
     private operator fun Film.get(range: IntRange) = range.map { this[it] }

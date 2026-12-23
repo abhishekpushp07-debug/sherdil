@@ -1,5 +1,6 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.mix
 import app.sherdil.actors.rig.turnX
@@ -70,10 +71,15 @@ internal fun feedBolt(gun: Gun, loading: Loading, from: Work): Work {
 
 /** The feed cover turns on its front end, this many degrees when it stands open. */
 private const val LID_OPENS = 70.0
-private const val LID_LENGTH = 0.16
 
-/** Both ends of the feed cover in the gun's own metres: where it turns, and the end he lifts. */
-fun lidEnds(feed: Vec3, open: Double) = (feed + Vec3(0.0, 0.03, -0.08)).let { it to it + turnX(-LID_OPENS * open) * Vec3(0.0, 0.0, LID_LENGTH) }
+/** Where the feed cover hangs: the upper front edge of the receiver, seen from the middle of the belt in the tray. */
+private val LID_HINGE = Vec3(0.0, -0.01, -0.05)
+
+/** The end he lifts, seen from the hinge. Shut, the cover lies on top of the belt. */
+val LID_END = Vec3(0.0, 0.0175, 0.15)
+
+/** The feed cover about its hinge, in the gun's own metres. */
+fun lidHinge(feed: Vec3, open: Double) = Frame(feed + LID_HINGE, turnX(-LID_OPENS * open))
 
 /** When each piece of the work on a belt ends, as a share of its stage. */
 private const val AT_LID = 0.45
@@ -94,7 +100,7 @@ internal fun layBelt(gun: Gun, loading: Loading, from: Work): Work {
     val back = Reach(tray.at + Vec3(0.0, 0.01, 0.07))
     val over = Reach(tray.at + Vec3(-0.03, 0.06, 0.0))
     val share = loading.share
-    fun onLid(open: Double) = Reach(lidEnds(feed, open).second + Vec3(-0.03, 0.01, 0.0))
+    fun onLid(open: Double) = Reach(lidHinge(feed, open) * LID_END + Vec3(-0.03, 0.01, 0.0))
     fun part(from: Double, to: Double) = (share - from) / (to - from)
     val open = rest.copy(grasp = 1.0, lid = 1.0)
     val old = if (rest.part == Part.UNSEEN) open else open.copy(part = Part.IN_HAND)
