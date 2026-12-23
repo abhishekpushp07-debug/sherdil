@@ -19,6 +19,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.contains
 import app.sherdil.rules.distance
+import app.sherdil.rules.hostile
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
@@ -277,7 +278,7 @@ private fun Night.disturbed(world: World): Boolean {
  */
 private fun Night.takeRadio(world: World) {
     val scout = world.foe(collect.scout)
-    if (scout != null && (scout.hp <= 0.0 || !mindOf(world, scout).out)) scoutAt = scout.pos
+    if (scout != null && !(scout.hostile && mindOf(world, scout).out)) scoutAt = scout.pos
     // A man who was tied or has got away is not among the foes any more.
     val gone = scout == null || scout.hp <= 0.0
     if (radioAt == null && gone) radioAt = scoutAt
