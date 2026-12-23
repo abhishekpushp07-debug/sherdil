@@ -114,6 +114,41 @@ class PilotTest {
     }
 
     @Test
+    fun `Bot · clears the range`() {
+        // The man who aims comes first, however far. Then the nearest to where that took him.
+        val orders = mapOf(null to listOf(5L, 6L, 7L), 6L to listOf(6L, 5L, 7L), 7L to listOf(7L, 6L, 5L))
+        for (seed in 1L..5L) for ((aiming, order) in orders) {
+            val world = range.world(seed)
+            aiming?.let { world.foe(it)?.aiming = true }
+            val taps = mutableListOf<Long>()
+            val kills = mutableListOf<Event.Kill>()
+            while (kills.size < 3 && world.tick < 60 * TICKS_PER_SECOND) {
+                val input = fighter(world)
+                input.tap?.let { if (it != taps.lastOrNull()) taps += it }
+                Rules.BASE.step(world, input)
+                kills += world.events.filterIsInstance<Event.Kill>()
+            }
+            assertEquals(order, taps, "Taps with seed $seed")
+            assertEquals(order.map { 0L to it }, kills.map { it.who to it.target }, "Kills with seed $seed")
+            assertTrue(world.soldier.pos.y < 100.0, "The last man stands 90 m away, so he walks")
+            assertEquals(null, world.problem())
+        }
+    }
+
+    @Test
+    fun `Bot · taps a man only once he can see him`() {
+        val world = range.copy(foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(30.0, 95.0)))).world(seed = 7)
+        val wall = world.addCover(CoverKind.STONE_WALL_HIGH, Shape.Box(25.0, 100.0, 10.0, 0.5))
+        repeat(5) {
+            Rules.BASE.step(world, fighter(world))
+            assertEquals(null, fighter(world).tap)
+        }
+        world.removeCover(wall)
+        repeat(2) { Rules.BASE.step(world, fighter(world)) }
+        assertEquals(5, world.soldier.aim.tapped, "The press came when it counts")
+    }
+
+    @Test
     fun `Bot · keeps firing past one magazine`() {
         val (world, events) = fight(rounds = 3, reserve = 90)
         assertTrue(Event.ReloadDone(Weapon.INSAS) in events)
