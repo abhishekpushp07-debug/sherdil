@@ -311,6 +311,36 @@ class ReloadTest {
         }
     }
 
+    @Test
+    fun `Reload · auto reload fills every kind of gun, but only once it is empty`() {
+        val feeds = mapOf(Weapon.SHOTGUN to Feed.PER_ROUND, Weapon.SNIPER to Feed.PER_ROUND, Weapon.LMG to Feed.BELT, Weapon.DMR to Feed.CLOSED_BOLT)
+        // The ticks until it is full: five rounds of 0.55 or 0.9 seconds, a belt of 6 and a magazine of 2.8.
+        val times = mapOf(Weapon.SHOTGUN to 5 * 17, Weapon.SNIPER to 5 * 27, Weapon.LMG to 180, Weapon.DMR to 84)
+        for ((weapon, feed) in feeds) for (auto in listOf(true, false)) {
+            val why = "${weapon.id}, auto reload $auto"
+            assertEquals(feed, weapon.feed)
+            val reserve = weapon.calibre!!.carry
+            val world = armed(weapon, rounds = 2, reserve, Options(autoReload = auto))
+            val gun = world.soldier.gun!!
+            while (gun.rounds == 2) world.play().also { assertTrue(world.tick < 200, "$why never fired") }
+            assertEquals(1, gun.rounds, why)
+            repeat(200) { assertTrue(world.play(Input(holdFire = true)).none { it is Event.ReloadStarted }, "$why with one round left") }
+            assertEquals(1 to reserve, gun.rounds to world.soldier.ammo[weapon.calibre], why)
+            assertNull(world.soldier.action, why)
+
+            while (world.play().none { it is Event.Dry }) assertTrue(world.tick < 400, "$why never ran dry")
+            val events = (1..times.getValue(weapon)).map { world.play(Input(holdFire = true)) }
+            if (auto) {
+                assertEquals(listOf<Event>(Event.ReloadStarted(weapon)), events.first(), "$why, the tick after the last round")
+                assertTrue(events.dropLast(1).none { Event.ReloadDone(weapon) in it } && Event.ReloadDone(weapon) in events.last(), why)
+                assertEquals(weapon.magazine to reserve - weapon.magazine, gun.rounds to world.soldier.ammo[weapon.calibre], why)
+            } else {
+                assertTrue(events.all { it.isEmpty() }, why)
+                assertEquals(0 to reserve, gun.rounds to world.soldier.ammo[weapon.calibre], why)
+            }
+        }
+    }
+
     private fun List<Event>.warnings() = filterIsInstance<Event.LowMagazine>()
 
     @Test

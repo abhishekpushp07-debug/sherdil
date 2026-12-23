@@ -481,6 +481,59 @@ class SlotsTest {
     }
 
     @Test
+    fun `Slots · a man who rolls, climbs or gets up neither takes nor drops a gun`() {
+        val roll = calm.copy(roll = true)
+        val climb = calm.copy(climb = true)
+        // With both places for long guns full he would have to trade, and with one empty he would not.
+        for ((start, kinds) in listOf(roll to setOf("Roll", "Recover"), climb to setOf("Climb"))) for (full in listOf(true, false)) {
+            val world = Scenario(
+                "wall", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0),
+                cover = listOf(ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(45.0, 49.0, 10.0, 0.4), id = 1)),
+            ).world(seed = 7)
+            val soldier = world.soldier
+            if (full) putGun(soldier, world.newGun(Weapon.CARBINE, rounds = 9))
+            soldier.gun!!.rounds = 4
+            val item = world.lay(Weapon.AK, rounds = 11, away = 0.0)
+            val seen = mutableSetOf<String>()
+            for (tick in 0..60) {
+                // The gun moves with him, so that only his hands can be the reason.
+                item.pos = soldier.pos
+                item.raised = soldier.raised
+                val busy = soldier.action
+                if (tick > 0 && busy == null) break
+                val why = "${busy ?: start}, both places full: $full"
+                if (busy != null) {
+                    seen += busy::class.simpleName!!
+                    val before = world.fingerprint()
+                    assertTrue(soldier.near(item, REACH), why)
+                    assertFalse(takeGun(world, item), why)
+                    assertFalse(dropGun(world), why)
+                    assertEquals(before, world.fingerprint(), why)
+                }
+                // Three men play the same tick. One presses nothing, one drops and one takes.
+                val input = if (tick == 0) start else calm
+                val idle = world.copy().also { it.play(input) }
+                for (press in listOf(input.copy(drop = true), input.copy(take = item.id))) {
+                    val pressed = world.copy()
+                    assertEquals(idle.events, pressed.apply { play(press) }.events, why)
+                    // One more tick without the button, and nothing at all is left of the press.
+                    pressed.play(calm)
+                    assertEquals(idle.copy().apply { play(calm) }.fingerprint(), pressed.fingerprint(), why)
+                }
+                world.play(input)
+            }
+            assertEquals(kinds, seen)
+            assertNull(soldier.action)
+            // Now his hands are free, and the same two presses work.
+            val dropped = world.copy()
+            dropped.play(calm.copy(drop = true))
+            assertEquals(4, dropped.items.single { it.itemId == "insas" }.gun?.rounds)
+            world.play(calm.copy(take = item.id))
+            assertSame(item.gun, soldier[if (full) Slot.LONG0 else Slot.LONG1])
+        }
+    }
+
+    @Test
     fun `Slots · a dead man takes nothing`() {
         val world = duel().also { it.soldier.hp = 0.0 }
         assertFalse(takeGun(world, world.lay(Weapon.AK, 11)))
@@ -500,6 +553,40 @@ class SlotsTest {
             repeat(20) { rules.step(world, Input()) }
             assertNull(world.soldier.action, "With $rounds rounds in his own rifle")
             assertEquals(Slot.LONG0, world.soldier.hand)
+        }
+    }
+
+    @Test
+    fun `Slots · his last round from a peek draws the pistol`() {
+        /** He rises over a low wall, or steps out past a high one, and fires his last round at the foe ahead. */
+        fun peeked(high: Boolean, metres: Double, options: Options = Options(autoSidearm = true), pistol: Int = 13): World {
+            val wall = if (high) CoverKind.STONE_WALL_HIGH to Shape.Box(45.0, 49.0, 5.2, 0.4) else CoverKind.STONE_WALL_LOW to Shape.Box(45.0, 49.0, 10.0, 0.4)
+            val world = Scenario(
+                "wall", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), cover = listOf(ScenarioCover(wall.first, wall.second, id = 1)),
+                foes = listOf(ScenarioFoe(2, FoeKind.BANDOOKCHI, Vec2(50.0, 50.0 - metres))),
+            ).world(seed = 7, options).also { it.foes[0].hp = 1e6 }
+            world.soldier.gun!!.rounds = 1
+            world.soldier[Slot.SIDE]!!.rounds = pistol
+            repeat(5) { world.play(Input(aad = true)) }
+            assertEquals(Guard.DUCKED, world.soldier.guard)
+            do world.play() while (world.events.none { it is Event.Dry } && world.tick < 200)
+            assertTrue(world.events.any { it is Event.Dry }, "He never fired his last round")
+            assertEquals(Guard.PEEKING, world.soldier.guard)
+            return world
+        }
+        for (high in listOf(false, true)) {
+            val why = "High wall: $high"
+            val world = peeked(high, metres = 20.0)
+            world.assertDraws(why)
+            val shots = (1..60).flatMap { world.play() }.filterIsInstance<Event.Shot>()
+            assertTrue(shots.isNotEmpty() && shots.all { it.weapon == Weapon.PISTOL && it.target == 2L }, "$why, and he fires: $shots")
+            assertEquals(Guard.PEEKING, world.soldier.guard, "$why, still from his peek")
+
+            val far = peeked(high, metres = 33.0)
+            assertNull(far.soldier.action, "$why, too far for a pistol")
+            assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), far.play(), "$why, so he loads the rifle")
+            peeked(high, 20.0, Options(autoReload = false, autoSidearm = false)).assertStays("$why, the setting is off")
+            peeked(high, 20.0, Options(autoReload = false, autoSidearm = true), pistol = 0).assertStays("$why, the pistol is empty")
         }
     }
 }
