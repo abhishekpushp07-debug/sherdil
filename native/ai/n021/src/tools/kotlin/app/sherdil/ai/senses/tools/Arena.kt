@@ -32,6 +32,7 @@ private class Arena(val least: Int, val run: Report.() -> Unit)
 private val ARENAS = mapOf(
     "senses" to Arena(least = 12, Report::senses),
     "noise" to Arena(least = 6, Report::noise),
+    "mix" to Arena(least = 20, Report::mix),
     "picture" to Arena(least = 3, Report::picture),
     "sneak" to Arena(least = 2, Report::sneak),
     "load" to Arena(least = 20, Report::load),

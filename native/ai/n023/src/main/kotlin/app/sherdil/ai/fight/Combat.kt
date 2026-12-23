@@ -25,6 +25,7 @@ import app.sherdil.rules.minus
 import app.sherdil.rules.shootAt
 import app.sherdil.rules.times
 import app.sherdil.rules.trigger
+import app.sherdil.rules.tuned
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
@@ -141,7 +142,7 @@ private fun begin(world: World, fighting: Fighting, foe: Foe, threat: Vec2): Pla
     val spot = ordered ?: if (waits) null else fighting.choose(world, foe, threat)
     fighter.spot = spot
     foe.aiming = false
-    val ready = fighter.plan?.ready ?: (world.tick + seconds(tuned(foe.kind, world.options.difficulty).reaction))
+    val ready = fighter.plan?.ready ?: (world.tick + seconds(tuned(foe.kind, world.options.difficulty).react))
     return Plan(if (spot != null) Step.RUN else Step.DOWN, spot, waits = waits, ready = ready)
 }
 
