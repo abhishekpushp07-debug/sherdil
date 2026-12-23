@@ -10,6 +10,9 @@ interface Terrain {
     fun height(at: Vec2): Double
     fun surface(at: Vec2): Surface
 
+    /** Metres of room above the ground there, or null under the open sky. */
+    fun ceiling(at: Vec2): Double? = null
+
     /** True when the whole map is level, so sight can skip looking up heights. */
     val level: Boolean get() = false
 
@@ -39,6 +42,7 @@ class ZoneTerrain(zones: List<Zone>) : Terrain {
     private val highest = this.zones.maxOfOrNull { it.ground }?.coerceAtLeast(0.0) ?: 0.0
     override fun height(at: Vec2) = zoneAt(at)?.ground ?: 0.0
     override fun surface(at: Vec2) = zoneAt(at)?.surface ?: Surface.GROUND
+    override fun ceiling(at: Vec2) = zoneAt(at)?.ceiling
 
     private fun zoneAt(at: Vec2): Zone? {
         for (index in zones.indices) if (at in zones[index].shape) return zones[index]

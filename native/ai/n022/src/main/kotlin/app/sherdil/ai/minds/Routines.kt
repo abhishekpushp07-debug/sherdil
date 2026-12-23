@@ -1,5 +1,7 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.ai.senses.Sense
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Routine
@@ -23,6 +25,9 @@ private const val DHAAVA_PAUSE = 2.0
 /** How far he looks to each side. */
 private const val LOOK_ANGLE = PI / 4
 
+/** A sleeper needs 1.5 s to wake before he stands. */
+private const val RISE_TICKS = 3 * TICKS_PER_SECOND / 2
+
 /** A man at a post looks to both sides once in 6 s. */
 private const val SWEEP_TICKS = 6 * TICKS_PER_SECOND
 
@@ -35,14 +40,17 @@ internal fun settle(foe: Foe, mind: Mind) {
 }
 
 /** One tick of his job. */
-internal fun work(world: World, foe: Foe, mind: Mind, walker: Walker) {
+internal fun work(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
     val usual = if (foe.kind == FoeKind.DHAAVA) DHAAVA_PAUSE else PAUSE
     when (val duty = mind.duty) {
         null -> if (foe.routine is Routine.Patrol) patrol(world, foe, mind, walker, usual) else stay(world, foe, mind, walker, Pose.STAND)
         is Duty.Patrol -> patrol(world, foe, mind, walker, duty.pause ?: usual)
         is Duty.Post -> watch(world, foe, mind, walker)
+        is Duty.Sleep -> sleep(world, foe, mind, sense, walker)
         is Duty.Fire -> stay(world, foe, mind, walker, Pose.WARM)
-        else -> stay(world, foe, mind, walker, Pose.STAND)
+        is Duty.Work -> stay(world, foe, mind, walker, Pose.WORK)
+        is Duty.Chat -> chat(world, foe, mind, sense, duty, walker)
+        Duty.Stand -> stay(world, foe, mind, walker, Pose.STAND)
     }
 }
 
@@ -66,7 +74,7 @@ private fun settled(world: World, foe: Foe, mind: Mind, walker: Walker): Boolean
 }
 
 /** He stays at his place and looks one way. The pose is for a man who could get there. */
-private fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose) {
+internal fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose) {
     if (!settled(world, foe, mind, walker)) return
     face(world, foe, mind.facing)
     // He turns on his feet and only then sits down.
@@ -74,7 +82,35 @@ private fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose)
     hold(foe, mind, if (ready) pose else Pose.STAND)
 }
 
-private fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
+/** He is blind only while he lies on his bed. On the way there he sees like anyone else. */
+private fun sleep(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
+    // Someone may have moved him while he was far away.
+    if (distance(foe.pos, mind.route.single()) > ARRIVAL_METRES) getUp(mind, sense)
+    stay(world, foe, mind, walker, Pose.LIE)
+    if (mind.pose != Pose.LIE) return
+    sense.asleep = true
+    mind.rise = RISE_TICKS + 1
+}
+
+/** Ends the sleep of a man whom his own duty laid down, and of nobody else. */
+internal fun getUp(mind: Mind, sense: Sense) {
+    if (mind.rise == 0) return
+    mind.rise = 0
+    sense.asleep = false
+}
+
+/**
+ * A sleeper who has a reason to get up lies there for a moment, still blind, and then stands. This answers true while
+ * that goes on, so that he does nothing else.
+ */
+internal fun wakes(foe: Foe, mind: Mind, sense: Sense): Boolean {
+    if (mind.rise == 0 || mind.state == State.Routine && mind.duty is Duty.Sleep) return false
+    if (mind.rise > 1) mind.rise-- else getUp(mind, sense)
+    hold(foe, mind, if (mind.rise > 0) Pose.LIE else Pose.STAND)
+    return true
+}
+
+internal fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
     if (!settled(world, foe, mind, walker)) return
     hold(foe, mind, Pose.STAND)
     val more = mind.waits { SWEEP_TICKS }
@@ -126,9 +162,10 @@ fun walkRoutine(world: World, foe: Foe, ticks: Int, walker: Walker = ::walkTo) {
     val mind = Minds.of(world)[foe]
     if (!foe.hostile || mind.out || mind.state != State.Routine) return
     val own = mindOf(world, foe)
+    val sense = Senses.of(world)[foe]
     settle(foe, own)
     repeat(ticks) {
         foe.velocity = AT_REST
-        work(world, foe, own, walker)
+        if (!wakes(foe, own, sense)) work(world, foe, own, sense, walker)
     }
 }
