@@ -391,6 +391,19 @@ fun hidden(eye: (Double) -> Vec3) = listOf(45.0, 90.0, 135.0, 180.0).joinToStrin
                 all.maxOf { it.eyeMm }, all.maxOf { it.faceDown }, all.maxOf { it.faceAside }, all.maxOf { it.rightElbow }, all.maxOf { it.leftElbow }))
         }
     },
+    "tracer" to {
+        val cells = listOf(Weapon.PISTOL, Weapon.AK, Weapon.SHOTGUN).flatMap { weapon ->
+            val shown = mutableListOf<Cell>()
+            // Every paused moment with a tracer in view, until there are three: the shot, the kick after it, and the next one.
+            exchange(weapon, crouch = 0.0) { moment ->
+                if (moment.tracers.isNotEmpty() && shown.size < 6) for ((view, camera) in listOf("side", "rear").zip(moment.crops(moment.tip))) {
+                    shown += Cell("$weapon $view, tick ${moment.tick}" + if (moment.shot != null) ", shot" else "", draw(moment.items(), camera, 440, 330))
+                }
+            }
+            shown
+        }
+        sheet("hold-tracer", 6, cells)
+    },
     "recoil" to {
         val guns = listOf(Weapon.PISTOL, Weapon.INSAS, Weapon.AK, Weapon.LMG, Weapon.SHOTGUN, Weapon.SNIPER)
         sheet("hold-recoil", 6, guns.flatMap { recoil(it, listOf(0, 1, 2, 3, 6, 12), from = 270.0, distance = 1.25) })

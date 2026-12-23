@@ -71,6 +71,15 @@ fun blockGun(weapon: Weapon, gun: Frame, hands: Handling? = null): List<Item> {
     }
 }
 
+/** The middle of the front face of the drawn barrel. */
+fun tipOf(gun: Frame, blocks: List<Item>): Vec3 {
+    val ahead = gun.turn * Vec3.FORWARD
+    val corners = blocks.flatMap { it.corners() }
+    val most = corners.maxOf { it dot ahead }
+    val face = corners.filter { (it dot ahead) > most - 1e-4 }
+    return face.reduce { a, b -> a + b } * (1.0 / face.size)
+}
+
 /** The feed cover: a plate over the belt, the short wall by which it hangs on its hinge, and the one it rests on at the back. */
 fun lidBlocks(gun: Frame, open: Double): List<Item> {
     val hinge = gun * lidHinge(SOCKETS.getValue(Weapon.LMG).feed!!, open)
