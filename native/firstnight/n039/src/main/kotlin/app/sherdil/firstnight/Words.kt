@@ -14,9 +14,12 @@ enum class Word(val key: String, val hinglish: String, val hindi: String, val en
     USE("night.use", "Uthao", "उठाओ", "Use"),
     PLACE("night.place", "Lagao", "लगाओ", "Place"),
     HUT("night.hut", "Signal jhopdi", "सिग्नल झोपड़ी", "Signal hut"),
+    TRENCH("night.trench", "Khandak mein jao, jhuk ke lado.", "खंदक में जाओ, झुककर लड़ो।", "Go to the trench and fight from low cover."),
     OPEN_SPOT("night.open_spot", "Khaali nishaan par claymore lagao.", "खाली निशान पर क्लेमोर लगाओ।", "Place a claymore on an empty mark."),
     NO_DEVICE("night.no_device", "Claymore uthao, phir nishaan par lagao.", "क्लेमोर उठाओ, फिर निशान पर लगाओ।", "Pick up a claymore, then place it on an empty mark."),
     CLOCK_WAITS("night.clock_waits", "Nishaan bharo, tabhi chowki bachegi.", "निशान भरो, तभी चौकी बचेगी।", "Fill the marks to save the post."),
+    /** Beside the heal button, the first time a bandage would help him. */
+    HEAL("night.heal", "Patti baandho.", "पट्टी बाँधो।", "Bandage up."),
 
     OUT_SHOT("death.out_shot", "Is baar unka nishana behtar tha.", "इस बार उनका निशाना बेहतर था।", "This time they shot better."),
     HUT_BURNT("death.hut_burnt", "Signal jhopdi jal gayi.", "सिग्नल झोपड़ी जल गई।", "The signal hut burned down."),
