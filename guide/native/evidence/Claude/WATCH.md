@@ -21,6 +21,9 @@
 | B9 | Chowki 7, Jawan, seed 8, 182.5 s, man 115 | He stands in the open 4.5 m from free cover | A man who finds no cover once never looks again | M13 | Built, not yet pushed |
 | B10 | Chowki 7 with the 40 m sight of decision 52, 4,028 dead attackers | 8 of 100 dead fired. 82 of 100 were never near enough to see him | He fires to 40 m, a rifleman sees 22.5 m. The flash of his shots gives nobody away, by decision 41 | M19, M03 | Squads first, then cover and light near the trench |
 | B11 | breaking at `518f138e`, all 24 seeds | Seven men lie down in the open for 13.7 s (median) and wait to be shot | `Combat.kt` 140: under fire without cover he lies flat, and nothing gets him up again | M13 | Reported |
+| B12 | Chowki 7 at `f61b5e348` with `c7ab3580`, Jawan, 20 nights each | Nothing reaches a man who stays in the trench: 0 flanks, 0 grenades, 0 rushes that arrive | N024 `quarry()` wants a place the man SAW; in the dark they only hear him | Lead to decide, M14 | Open |
+| B13 | same nights | The player in the open wins 18 of 20; 192 of 227 dead attackers never saw him | Gun 40 m, eyes 22.5 m | M13 (decision 59) | Open |
+| B14 | same nights | The planted devices never go off for the shelf, the tank and the one who knows the map | Nobody comes within 12 m and their 60 degree cone | M19 | Open |
 
 The nights can be played again: probe, patch and starts are in [WATCH-nights](WATCH-nights).
 

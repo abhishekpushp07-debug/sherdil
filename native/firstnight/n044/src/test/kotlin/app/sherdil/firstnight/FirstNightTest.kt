@@ -32,6 +32,12 @@ class FirstNightTest {
     }
 
     @Test
+    fun `First night · it is the first mission the home screen lists, and starts under the id it has there`() {
+        assertEquals(FirstNight.attempt(seed = 1).world.scenarioId, MISSIONS.first().scenario.id)
+        assertEquals(MISSIONS, MISSIONS.distinctBy { it.scenario.id })
+    }
+
+    @Test
     fun `First night · the only thing on its map that the night of N039 has not is the armoury door`() {
         val map = FirstNight.mission.scenario
         val door = map.cover.single { it.id == ARMOURY_DOOR }

@@ -3,6 +3,7 @@ package app.sherdil.firstnight.loss
 import app.sherdil.rules.Cause
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Vec2
+import app.sherdil.save.Language
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals

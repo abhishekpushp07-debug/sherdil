@@ -48,7 +48,7 @@ class PaceRun {
         prove("one squad of six, waves of four by radio", "intensity") { byRadio(scenario, it) }
     }
 
-    /** It held on one seed of 20, and on none since N023 lets men choose only cover they reach quickly (19ab8711). */
+    /** It held on one seed of 20 at d14ba8ed, and on none with the enemy's newer rules. Why is not known yet. */
     @Ignore("No seed does it with today's rules. Try again when N023 and N024 have settled")
     @Test
     fun `Run · three minutes with two small waves called by radio rise and fall`() {
