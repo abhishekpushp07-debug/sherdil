@@ -20,6 +20,7 @@ import app.sherdil.firstnight.SpotState
 import app.sherdil.firstnight.Step
 import app.sherdil.rules.Action
 import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Guard
 import app.sherdil.rules.Item
 import app.sherdil.rules.Stance
@@ -28,13 +29,10 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
 import app.sherdil.rules.guard
 import app.sherdil.rules.hostile
-import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 internal data class FieldObjective(val title: String, val at: Vec2?, val raised: Double)
 
@@ -73,7 +71,7 @@ internal class NightHud(
     private val wake: () -> Unit,
 ) : View(context) {
     private enum class Control { MOVE, LOOK, SPRINT, STANCE, RELOAD, FIRE, USE, COVER, SWAP, RETRY }
-    private class Touch(val control: Control, val x: Float, val y: Float) {
+    private class Touch(val control: Control, val x: Float, val y: Float, val warning: Long?) {
         var lastX = x
         var lastY = y
         var dragged = false
@@ -108,9 +106,8 @@ internal class NightHud(
     private val use = RectF()
     private val retry = RectF()
     private val headings = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
-    private val edgeTargets = ArrayList<Foe>(6)
-    private val edgeX = FloatArray(6)
-    private val edgeY = FloatArray(6)
+    private val edges = EdgeWarnings()
+    private val kinds = FoeKind.entries.map { it.id.replaceFirstChar(Char::uppercaseChar) }
     private val world get() = session.world
     private val man get() = world.soldier
     private val mission get() = session.view
@@ -154,6 +151,7 @@ internal class NightHud(
 
     fun cancelTouch() {
         touches.clear()
+        edges.clear()
         session.pause()
         thumbX = 0f
         thumbY = 0f
@@ -321,7 +319,7 @@ internal class NightHud(
         (Math.toDegrees(atan2(pos.x - man.pos.x, man.pos.y - pos.y)) - camera.yawDegrees).toFloat()
 
     private fun combat(c: Canvas) {
-        edgeTargets.clear()
+        edges.clear()
         for (foe in world.foes) {
             if (!foe.hostile) continue
             val seen = foe.id in world.visible
@@ -337,49 +335,28 @@ internal class NightHud(
                 c.drawLine(x + 10f, y - 31f, x, y - 24f, ink(color, 4f))
                 if (warns || selected) c.drawCircle(x, y, 19f, ink(color, 2.5f))
             } else if (warns) {
-                val d = distance(man.pos, foe.pos)
-                var slot = 0
-                while (slot < edgeTargets.size) {
-                    val other = edgeTargets[slot]
-                    val metres = distance(man.pos, other.pos)
-                    if (d < metres || d == metres && foe.id < other.id) break
-                    slot++
-                }
-                if (slot < edgeX.size) {
-                    if (edgeTargets.size == edgeX.size) edgeTargets.removeAt(edgeTargets.lastIndex)
-                    edgeTargets.add(slot, foe)
-                }
+                edges.offer(foe, man.pos)
             }
         }
-        // Give the nearer warning first choice of lane. Keep six distinct hit
-        // targets even if an entire probe approaches along one screen edge.
-        var leftLanes = 0
-        var rightLanes = 0
-        val spacing = min(68f, (h - 406f) / 5)
-        for (i in edgeTargets.indices) {
-            val foe = edgeTargets[i]
-            val angle = bearing(foe.pos)
-            val rad = Math.toRadians(angle.toDouble())
-            val dir = if (sin(rad) < 0.0) -1 else 1
-            val x = if (dir < 0) 42f else w - 42f
-            val taken = if (dir < 0) leftLanes else rightLanes
-            val preferred = 2.5f - 2.5f * cos(rad).toFloat()
-            var lane = -1
-            for (slot in 0 until edgeX.size) {
-                if (taken and (1 shl slot) != 0) continue
-                if (lane == -1 || abs(preferred - slot) < abs(preferred - lane)) lane = slot
-            }
-            if (dir < 0) leftLanes = leftLanes or (1 shl lane) else rightLanes = rightLanes or (1 shl lane)
-            edgeX[i] = x
-            edgeY[i] = 142f + lane * spacing
+        edges.place(man.pos, camera.yawDegrees, w, h)
+        for (i in 0 until edges.size) {
+            val mark = edges[i]
+            val left = mark.x < w / 2
+            val arrow = if (left) -87f else 87f
             c.save()
-            c.translate(x, edgeY[i])
-            c.drawCircle(0f, 0f, 29f, ink(panel))
-            c.rotate(angle)
-            c.drawLine(-9f, -14f, 0f, -24f, ink(danger, 4f))
-            c.drawLine(9f, -14f, 0f, -24f, ink(danger, 4f))
-            c.rotate(-angle)
-            c.label(distance(man.pos, foe.pos).roundToInt().toString(), 0f, 9f, 21f)
+            c.translate(mark.x, mark.y)
+            c.drawRoundRect(-mark.halfWidth, -mark.halfHeight, mark.halfWidth, mark.halfHeight, 10f, 10f, ink(panel))
+            c.save()
+            c.translate(arrow, 0f)
+            c.rotate(mark.angle)
+            c.drawLine(-8f, 5f, 0f, -7f, ink(danger, 4f))
+            c.drawLine(8f, 5f, 0f, -7f, ink(danger, 4f))
+            c.restore()
+            val name = kinds[mark.foe.kind.ordinal]
+            lettering.textSize = 20f
+            val fit = (20f * 105f / lettering.measureText(name)).coerceAtMost(20f)
+            c.label(name, if (left) -67f else -98f, 7f, fit, cream, Paint.Align.LEFT)
+            c.label("${mark.metres.roundToInt()} m", if (left) 98f else 67f, 7f, 20f, danger, Paint.Align.RIGHT)
             c.restore()
         }
     }
@@ -527,7 +504,9 @@ internal class NightHud(
                 val y = event.getY(index) / scale
                 val control = controlAt(x, y) ?: return true
                 if (active(control) != null) return true
-                touches.put(event.getPointerId(index), Touch(control, x, y))
+                // A warning can move to a different lane, or into the world, before release.
+                val warning = if (control == Control.MOVE || control == Control.LOOK) edges.idAt(x, y) else null
+                touches.put(event.getPointerId(index), Touch(control, x, y, warning))
                 if (control == Control.USE) session.use(true)
                 if (control == Control.COVER) session.cover(true)
             }
@@ -578,7 +557,10 @@ internal class NightHud(
                         session.retry()
                         wake()
                     }
-                    Control.MOVE, Control.LOOK -> if (!touch.dragged) select(x, y)
+                    Control.MOVE, Control.LOOK -> if (!touch.dragged && hypot(x - touch.x, y - touch.y) <= 12f) {
+                        if (touch.warning != null) session.faceWarning(touch.warning, camera)
+                        else select(x, y)
+                    }
                     Control.USE, Control.COVER -> Unit
                 }
             }
@@ -591,14 +573,6 @@ internal class NightHud(
     private fun select(x: Float, y: Float) {
         var selected: Foe? = null
         var closest = 49f
-        for (i in edgeTargets.indices) {
-            val foe = edgeTargets[i]
-            val d = hypot(x - edgeX[i], y - edgeY[i])
-            if (d < closest && foe.id in session.warnings && foe.hostile) {
-                selected = foe
-                closest = d
-            }
-        }
         for (id in world.visible) {
             val foe = world.foe(id) ?: continue
             if (!foe.hostile) continue
