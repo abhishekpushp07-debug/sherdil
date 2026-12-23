@@ -14,5 +14,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "firstnight"
 includeBuild("../rules")
+includeBuild("../rules/save")
 includeBuild("../ai")
 include("n039", "n041", "n043", "n044", "n045", "n046")

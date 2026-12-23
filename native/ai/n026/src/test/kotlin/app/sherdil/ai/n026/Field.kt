@@ -10,7 +10,6 @@ import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.ai.squads.Squads
 import app.sherdil.ai.squads.arrive
 import app.sherdil.ai.squads.expectSquad
-import app.sherdil.ai.squads.world
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.Size
@@ -26,7 +25,7 @@ import app.sherdil.rules.minus
  */
 fun field(vararg exits: Vec2): World {
     val entries = exits.mapIndexed { index, pos -> EntryPoint(index + 1L, pos, EntryKind.DOOR) }
-    return Scenario("field", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0)).world(7, SquadPlan(entries = entries)).also {
+    return Scenario("field", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), setups = listOf(SquadPlan(entries = entries))).world(7).also {
         it.soldier.hp = 1e6
         it.soldier[Slot.LONG0] = null
         it.soldier[Slot.SIDE] = null
