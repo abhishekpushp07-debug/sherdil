@@ -35,3 +35,31 @@ export GRADLE_USER_HOME="$HOME/.gradle-sherdil-check"
 ```
 
 The second command creates an isolated network with only loopback for local Gradle communication. It cleans the app outputs and disables remote dependency resolution, build caches and reuse of a running build daemon. It fails if isolation is unavailable. A successful build proves the current dependency cache suffices. Repeat after dependency or SDK changes.
+
+## Rebuild both Android packages from a clean checkout
+
+Use JDK 17, SDK platform 35, Build Tools 34.0.0 and 35.0.0, and a primed Gradle cache. Set `ANDROID_HOME`, `JAVA_HOME` and `GRADLE_USER_HOME` before starting. From the repository root, export a fresh native checkout. The revision below pins the initial renderer-host check. For a later candidate replace it with that candidate's full commit ID.
+
+```sh
+set -eu
+rev=18d2b94177bd9f2d8867cf723195858be6e58bcc
+work=$(mktemp -d)
+git clone --local --no-checkout . "$work/repo"
+git -C "$work/repo" sparse-checkout set native
+git -C "$work/repo" checkout --detach "$rev"
+cd "$work/repo/native"
+test -z "$(git status --porcelain)"
+./gradlew --offline --no-build-cache --max-workers=2 -PtrialBuildId="$rev" \
+    :app:assembleDebug :trial:assembleDebug :trial:assembleLocalRelease
+tools="$ANDROID_HOME/build-tools/35.0.0"
+for apk in app/build/outputs/apk/debug/app-debug.apk \
+           trial/build/outputs/apk/debug/trial-debug.apk \
+           trial/build/outputs/apk/localRelease/trial-localRelease.apk
+do
+    "$tools/apksigner" verify "$apk"
+    "$tools/aapt2" dump badging "$apk" | grep "^package: "
+    sha256sum "$apk"
+done
+```
+
+On the pinned revision Gradle executed 120 tasks. The three signature checks succeeded. The packages were `app.sherdil.game`, `app.sherdil.trial` and `app.sherdil.trial.local` respectively. These are locally test-signed variants. This checks how to reproduce the build, without promising byte identity across signing environments. Keep the digest of the exact installed candidate for device checks.

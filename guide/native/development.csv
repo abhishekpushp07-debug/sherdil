@@ -1,1 +1,3 @@
 id,state,build,check,remaining
+N001.28,waiting,17fd2548,USB collection guards verified,Physical offline cold launch and direct observation at final review
+N001.29,checked,18d2b941,native/SUPPORT.md fresh wrapper build ran 120 tasks and three APK signatures verified,Review after N001.28 and repeat on integrated candidate
