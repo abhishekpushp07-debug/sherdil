@@ -39,7 +39,7 @@ private val OUTSIDE = doubleArrayOf(0.4, 0.7)
 private val UP = Stance.STAND.row.eyes
 private val DOWN = Stance.CROUCH.row.eyes
 
-private object Score {
+internal object Score {
     const val PROTECTED = 3.0
     const val BREAKABLE = 0.5
     const val CAN_FIRE = 2.0
