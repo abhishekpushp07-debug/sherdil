@@ -6,9 +6,10 @@ import app.sherdil.save.Claim
 import app.sherdil.save.Profile
 
 /**
- * What belongs to the player after this night. A win is claimed once for each attempt, however often the last tick or an
- * older checkpoint brings it back, and a defeat claims nothing. The attempt keeps its number through every retry. It is
- * the number its saves carry, and a restart from the menu gets a new one.
+ * What belongs to the player after this night. The first win of a mission is claimed, with the number of its attempt.
+ * A later win of the same mission adds nothing, whatever its number, and a defeat never does.
  */
-fun Profile.afterNight(attempt: Long, world: World): Profile =
-    if (world.status != Status.WON) this else copy(claimed = claimed + Claim(attempt, "${checkNotNull(world.scenarioId)}_won"))
+fun Profile.afterNight(attempt: Long, world: World): Profile {
+    val won = "${checkNotNull(world.scenarioId)}_won"
+    return if (world.status != Status.WON || claimed.any { it.result == won }) this else copy(claimed = claimed + Claim(attempt, won))
+}

@@ -21,6 +21,8 @@ import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.Size
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
@@ -28,6 +30,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
 import app.sherdil.rules.fingerprint
+import app.sherdil.save.Claim
 import app.sherdil.save.Language as SavedLanguage
 import app.sherdil.save.Profile
 import kotlin.test.Test
@@ -420,8 +423,25 @@ class LossRetryTest {
             // An older checkpoint of this attempt is won again.
             val again = night(difficulty).apply { win() }
             assertEquals(opened, opened.afterNight(attempt = 5, again.world))
-            // A new night from the start is an attempt of its own.
-            assertEquals(2, opened.afterNight(attempt = 6, again.world).claimed.size)
         }
+    }
+
+    @Test
+    fun `Loss retry · a mission pays once whatever number the attempt has, and another mission pays too`() {
+        val lost = night().apply { fall() }.world
+        val won = night().apply { win() }.world
+        val nobody = Profile()
+
+        // The number changes on the retry, and later he plays the same night from the start.
+        val paid = nobody.afterNight(attempt = 1, lost).afterNight(attempt = 2, won)
+        assertEquals(setOf(Claim(2, "chowki7_won")), paid.claimed)
+        assertEquals(paid, paid.afterNight(attempt = 3, won))
+
+        // A number that a lost night or another result has used already still pays.
+        val used = nobody.copy(claimed = setOf(Claim(1, "chowki7_crate")))
+        assertEquals(used.claimed + Claim(1, "chowki7_won"), used.afterNight(attempt = 1, lost).afterNight(attempt = 1, won).claimed)
+
+        val other = Scenario("other", Size(9.0, 9.0), Vec2(4.0, 4.0)).world(seed = 1).also { it.status = Status.WON }
+        assertEquals(paid.claimed + Claim(2, "other_won"), paid.afterNight(attempt = 2, other).claimed)
     }
 }
