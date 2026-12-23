@@ -82,6 +82,7 @@ class RaisedTest {
             val (shooter, target) = if (outward) world.soldier to world.foes[0] else world.foes[0] to world.soldier
             repeat(20) {
                 world.events.clear()
+                world.cover.forEach { it.hp = it.kind.hp }
                 shootAt(world, shooter, Weapon.INSAS, target, chance = 0.0)
                 val impact = world.events.filterIsInstance<Event.Impact>().single()
                 assertEquals(if (meetsWall) CoverMaterial.THINWALL else null, impact.material, "from $roof m, outward $outward, $impact")
