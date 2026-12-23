@@ -194,13 +194,13 @@ private fun rememberPlace(world: World, faced: Long?) {
  */
 internal fun faceTarget(world: World) {
     val soldier = world.soldier
-    if (soldier.gait == Gait.SPRINT || soldier.guard == Guard.DUCKED || soldier.action is Action.Roll || soldier.action is Action.Climb) return
+    if (soldier.gait == Gait.SPRINT || soldier.goesDown || soldier.action is Action.Roll || soldier.action is Action.Climb) return
     val target = (soldier.aim.target ?: soldier.aim.watched)?.let(world::foe) ?: return faceStick(world)
     val at = soldier.aim.seenAt ?: target.pos
     if (at != soldier.pos) soldier.heading = headingOf(at - soldier.pos)
 }
 
-private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim && guard != Guard.DUCKED
+private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim && !goesDown
 
 /** Counts down before the first shot at a new target or from a new gun. Busy hands start it again. */
 internal fun settle(world: World) {

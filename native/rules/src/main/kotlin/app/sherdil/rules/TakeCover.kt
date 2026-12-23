@@ -63,6 +63,12 @@ data class Shelter(
 
 val Soldier.guard get() = shelter?.guard ?: Guard.OPEN
 
+/**
+ * He is down, or on his way down since the button was pressed, so he aims at nobody. He can be hit as before until he is down,
+ * and only then does he fire blind.
+ */
+internal val Soldier.goesDown get() = shelter?.let { it.guard == Guard.DUCKED || it.ticks > 0 } == true
+
 /** A piece of cover close enough to use, and the direction to its nearest point, one metre long. */
 class Reach(val piece: Cover, val front: Vec2)
 

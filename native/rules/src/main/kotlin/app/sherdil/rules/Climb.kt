@@ -135,6 +135,9 @@ private fun follow(world: World, planned: Way, begun: Action.Climb) {
  * On top of a piece his feet are as high as it is, so everyone sees him and can hit him. This comes after he and the mission
  * have moved him, because a mission may say every tick which floor he is on. That floor stays as it is. On the last tick he
  * gets down, wherever he is.
+ *
+ * Nothing may put cover where it shuts him in on top of a wall: panels before and behind him on joined pieces leave no way out.
+ * Whoever builds the first drop of cover must keep a way out for him and test it.
  */
 internal fun standOnTop(world: World) {
     val soldier = world.soldier

@@ -125,7 +125,7 @@ fun fireWhen(world: World, fireAt: Double, limit: Double) {
 private fun lostInTheDark(world: World, gun: Gun, fireAt: Double, limit: Double): Holding? {
     val soldier = world.soldier
     if (world.weather == Weather.CLEAR || world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
-    val shooter = if (soldier.guard == Guard.DUCKED) blindShooter(world) ?: return null else soldier
+    val shooter = if (soldier.goesDown) blindShooter(world) ?: return null else soldier
     val target = soldier.aim.target?.let(world::foe)
     var why: Holding? = null
     for (foe in if (target != null) listOf(target) else world.foes) {
