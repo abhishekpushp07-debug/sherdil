@@ -84,6 +84,9 @@ class DirectorStateTest {
                 snapshots += world.copy()
             }
             val rest = snapshots.map { it.copy() }.map { play(it, until = 1_000) }
+            // The world that was never copied into goes on too. A field that every copy loses shows only here.
+            val original = play(world, until = 1_000)
+            assertEquals(original, rest[0].takeLast(original.size), "$level, the original from tick 440")
             for ((snapshot, decisions) in snapshots.zip(rest)) {
                 assertEquals(level, snapshot.options.difficulty)
                 assertEquals(rest[0].takeLast(decisions.size), decisions, "$level, from tick ${snapshot.tick}")
