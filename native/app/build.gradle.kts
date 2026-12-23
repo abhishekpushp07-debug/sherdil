@@ -48,6 +48,15 @@ dependencies {
     implementation("app.sherdil.firstnight:n041:0.1.0")
 }
 
+// Replay the same N039 pilot used by N041 without shipping test drivers
+// in the game or adding the rest of the firstnight test suite here.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    if (name.endsWith("UnitTestKotlin")) {
+        source(file("../firstnight/n039/src/test/kotlin/app/sherdil/firstnight/Pilots.kt"))
+        source(file("../firstnight/n041/src/test/kotlin/app/sherdil/firstnight/Ticks.kt"))
+    }
+}
+
 kotlin {
     jvmToolchain(17)
     compilerOptions {
