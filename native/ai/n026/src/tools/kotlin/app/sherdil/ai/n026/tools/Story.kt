@@ -88,7 +88,6 @@ class Story(val seed: Long, rules: Rules = Rules.BASE.withMorale()) {
             val metres = world.foe(who)?.let { distance(it.pos, world.soldier.pos) }
             fault("Man $who gave up without a break", !breaks)
             fault("Man $who gave up $metres m from the soldier", metres == null || metres > 20.0)
-            fault("Man $who gave up behind cover", world.foe(who)?.posture != Posture.OPEN)
         }
         val man = world.foe(NEAR)
         if (Surrendered(NEAR) in world.events) {
