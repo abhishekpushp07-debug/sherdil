@@ -8,14 +8,17 @@ import app.sherdil.firstnight.NightResult
 import app.sherdil.firstnight.NightView
 import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.withArmouryDoor
+import app.sherdil.rules.Action
 import app.sherdil.rules.Event
 import app.sherdil.rules.GameClock
 import app.sherdil.rules.Input
+import app.sherdil.rules.Slot
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Stick
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.World
+import app.sherdil.rules.coverInReach
 import app.sherdil.rules.hostile
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -61,6 +64,8 @@ internal class NightSession(private val attempt: Attempt) {
     private var south = 0.0
     private var stance: Stance? = null
     private var reloadPressed = false
+    private var coverHeld = false
+    private var swapRequested: Slot? = null
     private var enemyTap: Long? = null
     private var useDown = false
     private var taking: Long? = null
@@ -95,6 +100,42 @@ internal class NightSession(private val attempt: Attempt) {
     fun toggleSprint() { sprinting = !sprinting }
     fun reload() { reloadPressed = true }
 
+    val canCover: Boolean
+        get() {
+            val man = world.soldier
+            if (world.status != Status.PLAYING || man.action is Action.Climb || man.action is Action.Roll) return false
+            return man.shelter != null || coverInReach(world, man.pos, man.raised) != null
+        }
+
+    /** The rules decide when the soldier finishes ducking or peeking. Keep the stick live. */
+    fun cover(held: Boolean) {
+        coverHeld = held && canCover
+        if (coverHeld) sprinting = false
+    }
+
+    /** Cycle loaded firearms first, then one we can reload, then the dry primary if all are empty. */
+    val nextWeapon: Slot?
+        get() {
+            val man = world.soldier
+            if (world.status != Status.PLAYING || (man.action != null && man.action !is Action.Reload)) return null
+            var reloadable: Slot? = null
+            var fallback: Slot? = null
+            val slots = Slot.entries
+            for (step in 1 until slots.size) {
+                val slot = slots[(man.hand.ordinal + step) % slots.size]
+                val gun = man[slot] ?: continue
+                if (gun.rounds > 0) return slot
+                val calibre = gun.weapon.calibre
+                if (reloadable == null && calibre != null && man.ammo[calibre] > 0) reloadable = slot
+                if (fallback == null || slot == Slot.LONG0) fallback = slot
+            }
+            return reloadable ?: fallback
+        }
+
+    fun switchWeapon() {
+        swapRequested = nextWeapon
+    }
+
     fun toggleCrouch() {
         val current = stance ?: world.soldier.change?.to ?: world.soldier.stance
         stance = if (current == Stance.CROUCH) Stance.STAND else Stance.CROUCH
@@ -109,10 +150,11 @@ internal class NightSession(private val attempt: Attempt) {
         if (useEdges.isNotEmpty()) taking = useEdges.removeFirst()
         val input = Input(
             mx = east, my = south, sprint = sprinting, stance = stance, reload = reloadPressed,
-            holdFire = !autoFire, tap = enemyTap, take = taking,
+            holdFire = !autoFire, tap = enemyTap, take = taking, aad = coverHeld, swap = swapRequested,
         )
         stance = null
         reloadPressed = false
+        swapRequested = null
         enemyTap = null
         return input
     }
@@ -176,6 +218,8 @@ internal class NightSession(private val attempt: Attempt) {
         sprinting = false
         stance = null
         reloadPressed = false
+        coverHeld = false
+        swapRequested = null
         enemyTap = null
         useDown = false
         taking = null

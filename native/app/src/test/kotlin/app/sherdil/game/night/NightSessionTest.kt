@@ -9,20 +9,116 @@ import app.sherdil.firstnight.Step
 import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.withArmouryDoor
 import app.sherdil.rules.Event
+import app.sherdil.rules.Action
+import app.sherdil.rules.DUCK_TICKS
 import app.sherdil.rules.GameClock
+import app.sherdil.rules.Guard
+import app.sherdil.rules.Gun
 import app.sherdil.rules.Input
+import app.sherdil.rules.PEEK_TICKS
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Slot
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.guard
+import app.sherdil.rules.swapTicks
 import org.junit.Assert.*
 import org.junit.Test
 
 class NightSessionTest {
     private val tick = 33_333_334L
+
+    private fun startAt(position: Vec2): NightSession {
+        val night = chowki7().withArmouryDoor()
+        val placed = night.copy(scenario = night.scenario.copy(soldier = position))
+        return NightSession(Attempt(placed, NIGHT_RULES.withArmouryDoor(), 7L)).apply {
+            toggleAutoFire()
+            frame(0L)
+        }
+    }
+
+    @Test fun coverUsesTheNearbySandbagAndReleasesIntoTheTimedPeek() {
+        val game = startAt(Vec2(84.0, 116.3))
+        val man = game.world.soldier
+        assertTrue(game.canCover)
+        game.cover(true)
+        game.move(1.0, 0.0, 0.0)
+        game.frame(tick)
+        assertTrue(game.world.controls.aad)
+        assertEquals(201L, man.shelter?.cover)
+        assertEquals(Guard.DUCKED, man.guard)
+        assertTrue(man.pos.x > 84.0)
+        game.move(0.0, 0.0, 0.0)
+        game.cover(false)
+        repeat(PEEK_TICKS - 1) { game.frame((it + 2) * tick) }
+        assertEquals(Guard.DUCKED, man.guard)
+        game.frame((PEEK_TICKS + 1) * tick)
+        assertEquals(Guard.PEEKING, man.guard)
+        assertTrue(Event.Peeked in game.world.events)
+        game.cover(true)
+        repeat(DUCK_TICKS) { game.frame((PEEK_TICKS + 2 + it) * tick) }
+        assertEquals(Guard.DUCKED, man.guard)
+        game.pause()
+        game.frame(100 * tick)
+        game.frame(101 * tick)
+        assertFalse(game.world.controls.aad)
+        assertFalse(NightSession().canCover)
+    }
+
+    @Test fun onlyThePickedUpRifleCanBeSwappedAndOnePressGivesOneRequest() {
+        val game = startAt(Vec2(102.0, 103.8))
+        val man = game.world.soldier
+        assertNull(game.nextWeapon)
+        game.switchWeapon()
+        game.frame(tick)
+        assertNull(game.world.controls.swap)
+        assertEquals(316L, game.view.button)
+        game.use(true)
+        game.use(false)
+        game.frame(3 * tick)
+        assertEquals(Weapon.AK, man[Slot.LONG1]?.weapon)
+        assertEquals(Slot.LONG1, game.nextWeapon)
+        val requests = mutableListOf<Slot>()
+        game.afterTick = { world -> world.controls.swap?.let { requests.add(it) } }
+        game.switchWeapon()
+        game.frame(4 * tick)
+        assertTrue(man.action is Action.Swap)
+        assertNull(game.nextWeapon)
+        game.switchWeapon()
+        repeat(swapTicks(Weapon.AK)) { game.frame((it + 5) * tick) }
+        assertEquals(listOf(Slot.LONG1), requests)
+        assertEquals(Slot.LONG1, man.hand)
+        assertEquals(Slot.LONG0, game.nextWeapon)
+        game.switchWeapon()
+        game.pause()
+        game.frame(100 * tick)
+        game.frame(101 * tick)
+        assertNull(game.world.controls.swap)
+    }
+
+    @Test fun emptyMagazinePrefersLoadedThenReloadableThenMainAndNeverSelectsAnEmptySlot() {
+        val attempt = Attempt(chowki7(), Rules.BASE, 6L)
+        val man = attempt.world.soldier
+        // A dry secondary rifle, a loaded sidearm, and a primary with reserve ammunition.
+        man[Slot.LONG1] = Gun(500, Weapon.AK, rounds = 0)
+        man[Slot.SIDE] = Gun(501, Weapon.PISTOL)
+        man[Slot.LONG0]!!.rounds = 0
+        man.hand = Slot.LONG1
+        val game = NightSession(attempt)
+        assertEquals(Slot.SIDE, game.nextWeapon)
+        man[Slot.SIDE]!!.rounds = 0
+        assertEquals(Slot.LONG0, game.nextWeapon)
+        man.hand = Slot.SIDE
+        assertEquals(Slot.LONG0, game.nextWeapon)
+        man[Slot.LONG0] = null
+        assertEquals(Slot.LONG1, game.nextWeapon)
+        man[Slot.LONG1] = null
+        assertNull(game.nextWeapon)
+    }
 
     @Test fun displayedNightMatchesThirtyDirectAttemptStepsAcrossDisplayRates() {
         val reference = Attempt(chowki7().withArmouryDoor(), NIGHT_RULES.withArmouryDoor(), 8L)
