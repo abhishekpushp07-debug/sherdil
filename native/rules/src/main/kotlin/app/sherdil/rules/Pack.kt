@@ -124,6 +124,7 @@ private fun needed(row: ItemRow) = when {
 /**
  * Lists what to put down so that this many of a wanted item fit, an empty list when they fit already, or null when nothing helps.
  * One kind of thing is enough when it can be, with the least weight given up. No mission item is ever in the list.
+ * A belt past its middle can still refuse to give up its last rounds. He can put them down once that reload ends.
  */
 fun roomFor(soldier: Soldier, itemId: String, count: Int = 1): List<DropPack>? {
     val wanted = itemRow(itemId)?.takeIf { it.kind != ItemKind.WEAPON && it.wear == null } ?: return null

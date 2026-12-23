@@ -844,4 +844,98 @@ class LootTest {
         repeat(5) { rules.step(world, Input(take = 3)) }
         assertEquals(1, world.items.size)
     }
+
+    /** Fills him with painkillers of 1 point each until only this many more fit. */
+    private fun World.leaveRoomFor(units: Int) {
+        soldier.bag.clear()
+        soldier.bag += Stack("painkiller", soldier.room(itemRow("painkiller")!!) - units)
+    }
+
+    @Test
+    fun `Loot · a box he emptied in part offers exactly the rest on the next visit`() {
+        val world = world(lying(3, "heatpack", 0.5, 20))
+        val at = world.items[0].pos
+        fun visit(room: Int): List<Event> {
+            world.leaveRoomFor(room)
+            // He goes away between two visits, which also lets the button go.
+            for (metres in listOf(5.0, 0.0)) {
+                world.soldier.pos = Vec2(30.0 + metres, 110.0)
+                rules.step(world, Input())
+            }
+            assertEquals(3, offeredItem(world)?.id)
+            rules.step(world, Input(take = 3))
+            return world.events.filter { it is Event.Picked || it is Event.PackRefused }
+        }
+        fun lies(count: Int) = assertEquals(listOf(listOf<Any>(3L, "heatpack", at, count, false)), world.items.map { listOf<Any>(it.id, it.itemId, it.pos, it.count, it.held) })
+
+        assertEquals(listOf<Event>(Event.Picked("heatpack", 10)), visit(room = 10))
+        lies(10)
+        val copy = world.copy()
+        assertEquals(listOf<Event>(Event.PackRefused("heatpack", Refusal.HEAVY)), visit(room = 0))
+        lies(10)
+        assertEquals(listOf<Event>(Event.Picked("heatpack", 3)), visit(room = 3))
+        lies(7)
+        assertEquals(10, copy.items.single().count, "The copy has its own box")
+        assertEquals(listOf<Event>(Event.Picked("heatpack", 7)), visit(room = 7))
+        assertEquals(0, world.items.size, "An empty box is gone")
+    }
+
+    @Test
+    fun `Loot · rounds he walked over in part leave exactly the rest, by weight and by the limit`() {
+        val world = world(lying(3, "ammo_5.56_ball", 5.0, 200))
+        val soldier = world.soldier
+        fun pass(): Int {
+            for (metres in listOf(5.0, 0.0)) {
+                soldier.pos = Vec2(30.0 + metres, 110.0)
+                rules.step(world, Input())
+            }
+            return world.items.single { it.id == 3L }.count
+        }
+        world.leaveRoomFor(10)
+        assertEquals(180, pass(), "10 points are 20 rounds")
+        assertEquals(180, pass())
+        soldier.pack = 3
+        assertEquals(140, pass(), "110 rounds become the limit of 150")
+        soldier.ammo.take(Calibre.MM556, 30)
+        assertEquals(110, pass())
+        soldier.ammo.take(Calibre.MM556, 150)
+        soldier.pos = Vec2(35.0, 110.0)
+        rules.step(world, Input())
+        assertEquals(0, world.items.size)
+        assertEquals(110, soldier.ammo[Calibre.MM556])
+    }
+
+    @Test
+    fun `Loot · what an exchange leaves lying is offered back exactly`() {
+        val world = world(lying(3, "radio", 0.5))
+        world.leaveRoomFor(0)
+        val drop = checkNotNull(roomFor(world.soldier, "radio")).single()
+        assertEquals(DropPack("ammo_9mm_ball", 6), drop, "1.8 points are missing, and these weigh no more")
+        rules.step(world, Input(dropPack = drop))
+        rules.step(world, Input(take = 3))
+        val pile = world.items.single()
+        assertEquals("ammo_9mm_ball" to 6, pile.itemId to pile.count)
+
+        world.soldier.bag.first { it.itemId == "painkiller" }.count -= 1
+        rules.step(world, Input())
+        assertEquals(pile.id, offeredItem(world)?.id)
+        rules.step(world, Input(take = pile.id))
+        assertEquals(listOf<Event>(Event.Picked("ammo_9mm_ball", 3)), world.trades(), "One point holds three of them")
+        assertEquals(listOf(pile.id to 3), world.items.map { it.id to it.count })
+        world.soldier.bag.first { it.itemId == "painkiller" }.count -= 1
+        rules.step(world, Input())
+        rules.step(world, Input(take = pile.id))
+        assertEquals(0, world.items.size)
+
+        // Ten rounds down, and room for four of them again.
+        world.soldier.bag.clear()
+        rules.step(world, Input())
+        rules.step(world, Input(dropPack = DropPack("ammo_5.56_ball", 10)))
+        val rounds = world.items.single()
+        world.soldier.ammo.add(Calibre.MM556, 6)
+        world.soldier.bag += Stack("painkiller", world.soldier.room(itemRow("painkiller")!!) - 2)
+        rules.step(world, Input(take = rounds.id))
+        assertEquals(listOf(rounds.id to 6), world.items.map { it.id to it.count })
+        assertTrue(rounds.held, "He put it down, so walking still leaves it")
+    }
 }
