@@ -8,7 +8,8 @@ game around it, so these rules are the host's.
 - Make one `ProfileStore` for the folder and keep it. Two stores do not wait for each other.
 - `save`, `begin` and `claim` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
   same place, and store the payment at once. `save` may return a result too, when an earlier try had failed half way.
-- When a call throws, nothing is to be paid yet. A later call returns it.
+- When a call throws, nothing is to be paid yet. Keep the result, and ask `claim` again for the same one until it answers.
+  It may have reached no file at all, and then no other call can return it.
 - A result is never paid twice. In two rare cases it is never paid:
   - One file is lost while only the other one had the new result.
   - The game ends after the answer and before the host has stored the payment.

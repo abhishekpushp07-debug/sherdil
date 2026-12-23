@@ -1,5 +1,7 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
 import app.sherdil.rules.scenarios.range
 import app.sherdil.save.Capture
 import app.sherdil.save.Language
@@ -29,12 +31,21 @@ class InterruptedSaveTest {
     private val nextRun = capture(rounds = 13, attempt = 2)
     private val newer = Records(rules = 2, { Place(range()) }).let { it.write(assertIs<Capture>(it.capture(world(rounds = 9), attempt = 1, step = 1))) }
 
-    private fun states(good: ByteArray) = listOf(good, "damaged ${good.size}".toByteArray() + good, newer, null)
+    /** Whole, but this game has no such map any more. */
+    private val closed = range().copy(id = "gone").let { map ->
+        val records = Records(rules = 1, { Place(map) })
+        records.write(assertIs<Capture>(records.capture(map.world(seed = 7).also { Rules.BASE.step(it, Input()) }, attempt = 1, step = 1)))
+    }
+
+    private fun states(good: ByteArray) = listOf(good, "damaged ${good.size}".toByteArray() + good, closed, newer, null)
+
+    /** Files that were kept aside before. Nothing may ever be written over them. */
+    private val kept = listOf(LATEST, PREVIOUS, EARLIER).associate { "$it.kept1" to "kept $it".toByteArray() }
 
     private fun starts(left: List<ByteArray?>, before: List<ByteArray?>) = states(latest).flatMap { a ->
         states(previous).flatMap { b ->
             left.flatMap { c -> before.map { d -> c to d } }.map { (c, d) ->
-                listOf(LATEST to a, PREVIOUS to b, WAITING to c, EARLIER to d).mapNotNull { (name, bytes) -> bytes?.let { name to it } }.toMap()
+                listOf(LATEST to a, PREVIOUS to b, WAITING to c, EARLIER to d).mapNotNull { (name, bytes) -> bytes?.let { name to it } }.toMap() + kept
             }
         }
     }
@@ -45,14 +56,14 @@ class InterruptedSaveTest {
     @Test
     fun `Interrupted · whenever it stops, the next start finds the old save or the whole new one, and no file is lost`() {
         val starts = starts(left = listOf(null, "half a sa".toByteArray(), RECORDS.write(capture(rounds = 5))), before = listOf(null))
-        assertEquals(48, starts.size)
+        assertEquals(75, starts.size)
         interrupt(starts, next, everyByte = true)
     }
 
     @Test
     fun `Interrupted · the same with a save of an earlier attempt, and when a new attempt saves for the first time`() {
         val starts = starts(left = listOf(null), before = states(earlier))
-        assertEquals(64, starts.size)
+        assertEquals(125, starts.size)
         for (capture in listOf(next, nextRun)) interrupt(starts, capture, everyByte = false)
     }
 
@@ -121,6 +132,35 @@ class InterruptedSaveTest {
             assertFailsWith<IOException> { ProfileStore(FaultyFiles(disk, at, fault)).save(Profile(Language.ENGLISH)) }
             assertContains(listOf(Language.HINDI, Language.ENGLISH), ProfileStore(disk).open().language, "$fault at $at of $steps")
             assertEquals(start.keys, disk.content.keys - setOf("profile.save.tmp", "profile.copy.tmp"))
+        }
+    }
+
+    @Test
+    fun `Interrupted · when the host cannot find a map just now, nothing is moved and nothing is called damaged`() {
+        val disk = MemoryFiles(sortedMapOf(LATEST to latest, PREVIOUS to previous))
+        var ready = false
+        for (problem in listOf<Throwable>(IOException("The map pack is still loading"), IllegalStateException(), StackOverflowError())) {
+            val records = Records(rules = 1, { if (ready) Place(range()) else throw problem })
+            val store = CheckpointStore(disk, records)
+            ready = false
+            assertIs<Found.CouldNotRead>(store.open())
+            assertIs<Saved.Failed>(store.save(next))
+            assertIs<Saved.Failed>(store.startFresh())
+            assertEquals(setOf(LATEST, PREVIOUS), disk.content.keys)
+            ready = true
+            assertEquals(12, store.open().rounds)
+        }
+    }
+
+    @Test
+    fun `Interrupted · whatever is thrown while saving, the game goes on and the old save stays`() {
+        for (problem in listOf(IllegalStateException(), SecurityException(), StackOverflowError(), OutOfMemoryError())) {
+            val disk = MemoryFiles(sortedMapOf(LATEST to latest))
+            val files = object : Files by disk {
+                override fun create(name: String) = throw problem
+            }
+            assertIs<Saved.Failed>(CheckpointStore(files, RECORDS).save(next), "$problem")
+            assertEquals(12, disk.found())
         }
     }
 

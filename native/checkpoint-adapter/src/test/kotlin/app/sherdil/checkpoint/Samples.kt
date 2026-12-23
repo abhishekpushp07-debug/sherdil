@@ -14,7 +14,7 @@ import app.sherdil.save.Reading
 import app.sherdil.save.Records
 import kotlin.test.assertIs
 
-val RECORDS = Records(rules = 1, { Place(range()) })
+val RECORDS = Records(rules = 1, { id -> Place(range()).takeIf { id == "range" } })
 
 /** A run on the range. The rounds in his hand tell one save from another. */
 fun world(rounds: Int, difficulty: Difficulty = Difficulty.JAWAN): World = range().world(seed = 7, Options(difficulty)).also {

@@ -6,7 +6,7 @@ import app.sherdil.save.Profile
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.LinkedBlockingQueue
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -209,9 +209,8 @@ class ProfileStoreTest {
         assertTrue(profiles.pays(claim))
     }
 
-    @Test
-    fun `Profile · a result won while the language is being saved is paid once, and both are kept`() {
-        begun()
+    /** Something else reaches the store while the language is being saved. Answers with what both have paid. */
+    private fun whileSavingTheLanguage(other: (ProfileStore) -> Set<Claim>): List<Claim> {
         val reached = CountDownLatch(1)
         val gate = CountDownLatch(1)
         val files = object : Files by DiskFiles(folder) {
@@ -225,17 +224,42 @@ class ProfileStoreTest {
             }
         }
         val store = ProfileStore(files)
-        val paid = AtomicInteger()
-        val language = thread(name = "language") { paid.addAndGet(store.save(Profile(Language.ENGLISH)).size) }
+        val paid = LinkedBlockingQueue<Claim>()
+        val language = thread(name = "language") { paid += store.save(Profile(Language.ENGLISH)) }
         reached.await()
-        val result = thread { paid.addAndGet(store.claim(claim).size) }
-        // The claim either waits for the save or, when nothing holds it back, is through.
-        while (result.state != Thread.State.BLOCKED && result.isAlive) Thread.onSpinWait()
+        val second = thread { paid += other(store) }
+        // The other one either waits for the save or, when nothing holds it back, is through.
+        while (second.state != Thread.State.BLOCKED && second.isAlive) Thread.onSpinWait()
         gate.countDown()
-        for (each in listOf(language, result)) each.join()
+        for (each in listOf(language, second)) each.join()
+        return paid.toList()
+    }
 
-        assertEquals(1, paid.get() + store.claim(claim).size)
-        assertEquals(Profile(Language.ENGLISH, setOf(claim), setOf(5L)), store.open())
+    @Test
+    fun `Profile · a result won while the language is being saved is paid once, and both are kept`() {
+        begun()
+        val paid = whileSavingTheLanguage { it.claim(claim) } + profiles.claim(claim)
+        assertEquals(listOf(claim), paid)
+        assertEquals(Profile(Language.ENGLISH, setOf(claim), setOf(5L)), profiles.open())
+    }
+
+    @Test
+    fun `Profile · an attempt that begins while the language is being saved is known afterwards`() {
+        begun()
+        whileSavingTheLanguage { it.begin(attempt = 6) }
+        assertEquals(Profile(Language.ENGLISH, attempts = setOf(5, 6)), profiles.open())
+        assertTrue(profiles.pays(Claim(attempt = 6, "plant")))
+    }
+
+    @Test
+    fun `Profile · a result that reached neither file is paid only when it is claimed again`() {
+        begun()
+        val files = object : Files by DiskFiles(folder) {
+            override fun create(name: String) = throw IOException("The disk is full")
+        }
+        assertFailsWith<IOException> { ProfileStore(files).claim(claim) }
+        assertEquals(emptySet(), profiles.save(Profile(Language.ENGLISH)))
+        assertEquals(setOf(claim), profiles.claim(claim))
     }
 
     @Test

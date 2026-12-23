@@ -173,7 +173,8 @@ class ProfileStore(private val files: Files) {
 
     /**
      * Records a result and answers with the results to pay now. An attempt that this profile does not know gets nothing,
-     * because nobody can tell what it was paid. The README names the two rare cases in which a result is never paid.
+     * because nobody can tell what it was paid. When this throws, keep the result and claim it again until it answers, because it
+     * may have reached no file. The README names the two rare cases in which a result is never paid.
      */
     @Synchronized
     fun claim(claim: Claim): Set<Claim> {
