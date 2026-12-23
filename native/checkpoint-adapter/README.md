@@ -57,6 +57,8 @@ game around it, so these rules are the host's.
   `afterRetry(checkpoint, step, sitting)`. Offer the capture. Then ending the game does not undo a loss. When the answer is null, this
   run has no checkpoint of its own, so begin the mission again. The save on the disk may be of another run. On levels and in modes
   without checkpoints it is always null.
+- A retry turns the tick back, so it begins a new run log: `goOn(records.write(capture), world)` with the capture and the world he goes
+  on from, then `forgetFingers` of the recorder. When the mission begins again, call `begin`.
   What he did after the last save is still lost when the game ends before he tries again.
 - After a failed save you may offer the same capture again to the same worker. There it never pushes out a newer one. Wait a few
   seconds first, because a full disk stays full. What `onSaved` throws comes out of
@@ -76,7 +78,8 @@ game around it, so these rules are the host's.
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
   stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
   knows leave the bag. A changed map does not open.
-- Give each `Place` a `content` number that changes whenever anything of the mission that is not in its `Scenario` changes. Older
+- Give each `Place` a `content` number that changes whenever anything of the mission that is not in its `Scenario` changes. A slope is
+  code too: the map's number knows the zones but not their terrain, so change `content` when you change one. Older
   saves of it then do not open. `Found.Unusable.changed` names the run, so offer to begin the same mission again.
   When an earlier run opens in its place, `Found.Game.changed` names it, so show `MISSION_CHANGED` as well.
 - When `Found` is `Unusable`, show its `notice`, and for `TooNew` show `SAVE_TOO_NEW`. Ask the player what to do. `CouldNotRead` may pass,
