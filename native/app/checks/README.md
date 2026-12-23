@@ -837,3 +837,35 @@ The barrier spanned 25 and 20 pixels at 960 × 540. The flare centre was
 visible from both locations. These checks establish lines of sight only.
 The courtyard comparison uses night_courtyard.py against the earlier
 material from `e3a16e19b`. All five depth maps stayed identical.
+
+### Post-shot recovery, gear and lighting
+
+The 36 APK (`2aba4cc99`) has SHA-256
+`f09d88deeed9c078c5d9a788cb897437184025d263941edf77506d97da96ec88`.
+With the preceding return as the optional reference, night_aftershot.py
+preserved shot 255 and recovery 264. Movement at 256 dropped from
+522 mm to 92 mm. Maximum angular change over recovery was 10.121°
+per tick. The entire route decoded at 345 frames. Compare the new
+loadout sheet with `night_pack.py --against` using the earlier image.
+The bare uniform stayed pixel-identical under the new canvas shader.
+
+The 37 APK (`bacd84f85`) has SHA-256
+`c6b56b298b5313354e04fae2635c769214f2c2c96ed76eb28078357cc78c701b`.
+It produced the same return trace as 36
+(`90becc3da327e644bdc0d6182ef2c1d0bd113509341ed9672b43e0e9461010cd`).
+For the paired lighting samples run the following against this revision
+
+```sh
+./gradlew :app:testDebugUnitTest --tests '*FlarePoolTest' --tests '*TankReturnTest' --tests '*ArmouryPassageTest.roundTheSnowbankToTheOpenArmoury'
+python3 -B app/checks/night_flare.py "$APK" light
+python3 -B app/checks/night_marker.py light
+python3 -B app/checks/night_flare_patrol.py "$APK" app/build/reports/tank-return.bin gear.png
+```
+
+The first light sample arrived at tick 1801. The scout list, player vision
+range and material agreed through the next 600 active samples including
+expiry. The two sheltered room views and 5111 signal-room samples stayed
+unchanged. The static doorway pair held the Reach marker fixed to assess
+contrast separately from target selection. It checks the actual frame
+191 projection and modelled colours. Android glyphs still need inspection.
+The patrol pair repositions one pose on purpose to compare illumination.
