@@ -47,6 +47,9 @@ class Fighter {
     /** His last search for cover, if he found none. */
     internal var tried: Tried? = null
 
+    /** When he last heard a shot. His ears remember only the newest sound, and a call from a mate would replace it. */
+    internal var shotAt: Long? = null
+
     internal fun copy() = Fighter().also {
         it.spot = spot
         it.holds = holds
@@ -55,6 +58,7 @@ class Fighter {
         it.route = route.copy()
         it.plan = plan
         it.tried = tried
+        it.shotAt = shotAt
         it.blind = blind
     }
 
@@ -67,6 +71,7 @@ class Fighter {
         addOptional(plan) { it.digest(this) }
         add(blind)
         addOptional(tried) { it.digest(this) }
+        addOptional(shotAt) { add(it) }
     }
 }
 
@@ -268,6 +273,12 @@ class Fighting internal constructor() : Part {
     internal fun spotOf(foe: Foe) = fighters[foe.id]?.spot
 
     internal fun gridFor(world: World) = grid?.takeIf { it.matches(world) } ?: Grid(world.size, world.cover)
+
+    /** Remembers when he last heard a shot, as long as it matters. */
+    internal fun listen(world: World, foe: Foe) {
+        val shot = shotHeard(world, foe)
+        if (shot != null || foe.id in fighters) this[foe].shotAt = shot
+    }
 
     /** Follows the cover. Men whose path new cover may block, and men who had no path at all, ask again. */
     internal fun refresh(world: World) {
@@ -506,6 +517,7 @@ fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world
     val active = world.foes.filter { it.hostile && !senses[it].far && !minds[it].out && fighting.isArmed(it) }.sortedBy { it.id }
     val (far, near) = world.foes.filter { it.hostile }.partition { senses[it].far && !minds[it].out && fighting.isArmed(it) }
     fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id }, walk = (far + near).mapTo(hashSetOf()) { it.id }, far.mapTo(hashSetOf()) { it.id })
+    for (foe in active) fighting.listen(world, foe)
     for (foe in active.sortedBy { fighting.turn(world, it) }) fight(world, fighting, foe)
     fighting.search(world)
 }

@@ -9,12 +9,14 @@ import app.sherdil.ai.senses.Hearing
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.DT
 import app.sherdil.rules.Foe
+import app.sherdil.rules.Stance
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
+import app.sherdil.rules.row
 import app.sherdil.rules.slide
 import app.sherdil.rules.times
 import app.sherdil.rules.turn
@@ -26,8 +28,16 @@ import kotlin.math.min
 /** This close he is there. Walking onto a place never leaves a larger rest. */
 internal const val THERE_METRES = 0.001
 
-/** After the last far shot he stays down for so long. Then he goes to look, as his mind wants. */
+/**
+ * After the last far shot he stays down for so long, and then he goes to look, as his mind wants. Behind cover he has time,
+ * and everyone waits a little longer or shorter by his id, so they do not all come out together.
+ */
 private const val STAY_LOW_TICKS = 6 * TICKS_PER_SECOND
+private const val STAY_HIDDEN_TICKS = 13 * TICKS_PER_SECOND
+private const val SPREAD_TICKS = 4 * TICKS_PER_SECOND
+
+/** Has no common factor with the spread, so neighbours in the list come out well apart. */
+private const val SPREAD_STEP = 37
 
 /** walkTo is content this close to a place, and that is not close enough for a corner. */
 private const val NEAR_METRES = 0.3
@@ -46,11 +56,22 @@ internal fun threatTo(world: World, foe: Foe) = when (val state = Minds.of(world
     else -> null
 }
 
-/** He heard a shot a moment ago, from farther away than he can see. He cannot fire back, so he takes cover from it. */
+/**
+ * He heard a shot a moment ago, from so far away that he may not see who fired. He cannot fire back, so he takes cover from
+ * it. Nobody can hear how the soldier lies, and a man who lies low is seen only from nearby.
+ */
 internal fun isShotAtFromAfar(world: World, foe: Foe): Boolean {
     val state = Minds.of(world)[foe].state as? State.Alert ?: return false
-    val shot = Senses.of(world)[foe].heard?.takeIf { it.radius >= Hearing.ALARM_METRES && world.tick - it.tick < STAY_LOW_TICKS } ?: return false
-    return distance(foe.pos, state.lastKnown) > visionRange(world, foe, shot.at)
+    if (shotHeard(world, foe) == null) return false
+    return distance(foe.pos, state.lastKnown) > visionRange(world, foe, state.lastKnown) * Stance.PRONE.row.sight
+}
+
+/** The tick of the last shot he heard, or null when it was too long ago to matter. */
+internal fun shotHeard(world: World, foe: Foe): Long? {
+    val fighter = Fighting.of(world).fighters[foe.id]
+    val stays = if (fighter?.plan?.spot == null) STAY_LOW_TICKS else STAY_HIDDEN_TICKS + (foe.id * SPREAD_STEP).mod(SPREAD_TICKS)
+    val heard = Senses.of(world)[foe].heard?.takeIf { it.radius >= Hearing.ALARM_METRES }?.tick
+    return listOfNotNull(heard, fighter?.shotAt).maxOrNull()?.takeIf { world.tick - it < stays }
 }
 
 /**
