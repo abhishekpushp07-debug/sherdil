@@ -92,6 +92,8 @@ class GaitTest {
             val pass = film(field(Vec2(20 + x * 0.37, 50.0)), 90) { stick(Gait.WALK) }.ticks(40, 90).measure
             val jerk = pass.acceleration(true, BOOTS)
             assertTrue(jerk.value < 700, "from $x: $jerk")
+            val snap = pass.acceleration(false, listOf(LEFT_KNEE, RIGHT_KNEE))
+            assertTrue(snap.value < 1500, "from $x: his knee snaps with $snap")
         }
     }
 
@@ -102,7 +104,7 @@ class GaitTest {
         for ((leg, bones) in listOf(left to listOf(LEFT_HIP, LEFT_KNEE, LEFT_ANKLE), right to listOf(RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE))) {
             for (plant in plants(level, leg)) {
                 val bend = plant.map { knee(level.figures[it], bones) }
-                assertTrue(bend.first() <= 12, "${bend.first()} degrees at the landing")
+                assertTrue(bend.first() in 9.0..12.0 && bend.take(9).min() > 8.5, "${bend.first()} degrees at the landing")
                 assertTrue(bend.take(bend.size / 3).max() in 14.0..25.0, "${bend.take(bend.size / 3).max()} degrees under the weight")
             }
             assertTrue(level.figures.maxOf { knee(it, bones) } in 55.0..75.0, "the swing")
