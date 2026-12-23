@@ -33,7 +33,9 @@ internal fun rememberShots(world: World) {
 internal fun newest(world: World, foe: Foe): Known? {
     val sense = Senses.of(world)[foe]
     val shot = Pressure.of(world).shots[foe.id]
-    val seen = sense.lastSeenTick ?: return shot
+    val at = sense.lastSeen ?: return shot
+    val seen = checkNotNull(sense.lastSeenTick)
     if (shot != null && shot.tick > seen) return shot
-    return Known(Avoid(checkNotNull(sense.lastSeen), checkNotNull(sense.lastSeenHeading)), seen)
+    // Whoever does not know which way he faced takes it that he faced him.
+    return Known(Avoid(at, sense.lastSeenHeading ?: headingOf(foe.pos - at)), seen)
 }
