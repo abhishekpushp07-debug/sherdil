@@ -28,6 +28,8 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
 import app.sherdil.rules.fingerprint
+import app.sherdil.save.Profile
+import app.sherdil.save.Language as SavedLanguage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -386,5 +388,34 @@ class LossRetryTest {
             assertEquals(boundary, attempt.world.fingerprint())
         }
         assertEquals(60.0 to 1, goals())
+    }
+
+    @Test
+    fun `Loss retry · three defeats and a win pay once, and the defeats pay nothing`() {
+        for (difficulty in listOf(Difficulty.JAWAN, Difficulty.SHERDIL)) {
+            val attempt = night(difficulty)
+            var profile = Profile(SavedLanguage.HINDI)
+            for (step in listOf("reach", "plant", "defend")) {
+                attempt.playTo(step)
+                attempt.fall()
+                repeat(2) { profile = profile.afterNight(attempt = 5, attempt.world) }
+                assertEquals(Profile(SavedLanguage.HINDI), profile)
+                attempt.retry()
+            }
+            assertEquals(profile, profile.afterNight(attempt = 5, attempt.world), "Nothing is paid while he still plays")
+            attempt.win()
+            assertEquals(3, attempt.run)
+            // The last tick comes again, also after the game was closed and opened.
+            profile = profile.afterNight(attempt = 5, attempt.world)
+            val opened = assertNotNull(Profile.read(profile.write()))
+            assertEquals(1, opened.claimed.size)
+            assertEquals(opened, opened.afterNight(attempt = 5, attempt.world))
+
+            // An older checkpoint of this attempt is won again.
+            val again = night(difficulty).apply { win() }
+            assertEquals(opened, opened.afterNight(attempt = 5, again.world))
+            // A new night from the start is an attempt of its own.
+            assertEquals(2, opened.afterNight(attempt = 6, again.world).claimed.size)
+        }
     }
 }
