@@ -15,6 +15,10 @@ internal fun World.fitToday() {
     // A smaller magazine may be full already, and the reload would then take rounds out of it.
     val reload = soldier.action as? Action.Reload
     if (guns.any { it.serial == reload?.gun && it.rounds >= it.weapon.magazine }) soldier.action = null
+    // He keeps the health that he has gained.
+    (soldier.action as? Action.Heal)?.let { heal ->
+        soldier.action = heal.remedy?.let { heal.copy(ticksLeft = minOf(heal.ticksLeft, it.ticks)) }
+    }
     for (body in foes + soldier) {
         body.vest = body.vest?.let { it.atMost(it.level.vestDurability) }
         body.helmet = body.helmet?.let { it.atMost(it.level.helmetDurability) }
