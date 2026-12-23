@@ -38,7 +38,7 @@ internal class GuardImpact(
     // the round for a glancing contact. A confirmed head hit always wins.
     private val sample = Math.floorMod(tick * 73L + hit.target * 41L + (hit.gun ?: 0L) * 31L, 101L)
     private val right = if (abs(direction.x) > .43) direction.x < .0 else sample % 2L == 0L
-    val zone = when {
+    private val aim = when {
         hit.head -> StrikeZone.HEAD
         hit.cause != Cause.BULLET -> StrikeZone.WAIST
         sample < 16 -> if (right) StrikeZone.RIGHT_LEG else StrikeZone.LEFT_LEG
@@ -46,26 +46,39 @@ internal class GuardImpact(
         sample < 58 -> StrikeZone.WAIST
         else -> StrikeZone.CHEST
     }
+    val zone: StrikeZone
+    val point: Vec3
+    init {
+        val base = snapshot.pose.frame(aim.bone)
+        val offset = when {
+            aim == StrikeZone.LEFT_LEG || aim == StrikeZone.RIGHT_LEG -> Vec3(.0,-.192,.0)
+            aim == StrikeZone.LEFT_ARM || aim == StrikeZone.RIGHT_ARM -> Vec3(.0,-.062,.0)
+            hit.head -> Vec3(.0,.082,-.019)
+            else -> Vec3(.0,.047,.0)
+        }
+        val anchor = base * offset
+        val column = snapshot.place.frame.inverse() *
+            Vec3(hit.at.x, snapshot.place.feet.y, hit.at.y)
+        val contact = if (hit.cause == Cause.BULLET)
+            animatedGuardContact(snapshot.pose, hit.head, column, anchor, direction) else null
+        zone = contact?.zone ?: aim
+        point = snapshot.place.frame * (contact?.point ?: (anchor - direction * zone.radius))
+    }
+
     private val leg = zone == StrikeZone.LEFT_LEG || zone == StrikeZone.RIGHT_LEG
     private val shoulder = zone == StrikeZone.LEFT_ARM || zone == StrikeZone.RIGHT_ARM
-    private val asymmetry = (if (right) 1.0 else -1.0) * when {
+    private val rightSide = when (zone) {
+        StrikeZone.LEFT_LEG, StrikeZone.LEFT_ARM -> false
+        StrikeZone.RIGHT_LEG, StrikeZone.RIGHT_ARM -> true
+        else -> right
+    }
+    private val asymmetry = (if (rightSide) 1.0 else -1.0) * when {
         leg -> .83
         shoulder -> .51
         else -> .14
     }
     val side = (direction.x * .83 + stride.x * .24 + asymmetry).coerceIn(-1.0, 1.0)
     val forward = direction.z + stride.z * .47 < .0
-    val point: Vec3
-    init {
-        val base = snapshot.pose.frame(zone.bone)
-        val offset = when {
-            leg -> Vec3(.0,-.192,.0)
-            shoulder -> Vec3(.0,-.062,.0)
-            hit.head -> Vec3(.0,.082,-.019)
-            else -> Vec3(.0,.047,.0)
-        }
-        point = snapshot.place.frame * (base * offset) - ray * zone.radius
-    }
 
     fun style(last: FallStyle?): FallStyle {
         val lateral = if (side < .0) FallStyle.LEFT else FallStyle.RIGHT
@@ -73,6 +86,7 @@ internal class GuardImpact(
         val pick = when {
             leg || zone == StrikeZone.WAIST -> FallStyle.BUCKLE
             stride.length > 1.45 -> FallStyle.STUMBLE
+            hit.weapon?.type == WeaponClass.SHOTGUN && abs(direction.z) > .72 -> axial
             shoulder || abs(direction.x) > .57 -> lateral
             else -> axial
         }
@@ -101,6 +115,10 @@ internal class GuardImpact(
         out[Bone.CHEST] = turnY(-18.0 * twist) * out[Bone.CHEST]
         tilt(Bone.NECK, if (hit.head) 14.0 else 3.0)
         if (leg || shoulder) out[zone.bone] = turnX(push * (if (leg) 9.0 else -13.0)) * out[zone.bone]
+        out.clamp(Bone.NECK)
+        out.clamp(Bone.WAIST)
+        out.clamp(Bone.CHEST)
+        if (leg || shoulder) out.clamp(zone.bone)
         return out
     }
 
