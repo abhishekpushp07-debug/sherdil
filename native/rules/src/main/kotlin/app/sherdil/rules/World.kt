@@ -126,6 +126,8 @@ class World(
         for (item in items) {
             if (item.pos !in size) return "Item ${item.id} is outside the map"
             if (item.count < 0) return "Item ${item.id} has a negative count"
+            // A gun under another name would be packed as that thing, and the gun lost.
+            if (item.gun != null && item.gun.weapon.id != item.itemId) return "Item ${item.id} is a ${item.itemId} and holds a gun of another kind"
             val new = itemRow(item.itemId)?.durability ?: 0.0
             if (item.left != null && !(item.left > 0.0 && item.left <= new)) return "Item ${item.id} has impossible durability"
         }
