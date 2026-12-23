@@ -20,19 +20,25 @@ class TargetTest {
         return soldier.aim.target
     }
 
+    /** His target once the gun has settled and the order counts again. */
+    private fun World.settled(): Long? {
+        repeat(12) { step() }
+        return soldier.aim.target
+    }
+
     @Test
     fun `Aim · threat rule picks the target`() {
         val world = world(15.0, 60.0, 30.0)
         val (near, far, middle) = world.foes
         assertEquals(near.id, world.step(), "The nearest when nobody aims")
         far.aiming = true
-        assertEquals(far.id, world.step(), "A man who aims comes first, however far")
+        assertEquals(far.id, world.settled(), "A man who aims comes first, however far")
         middle.aiming = true
-        assertEquals(far.id, world.step(), "He keeps the one he has while that one aims")
+        assertEquals(far.id, world.settled(), "He keeps the one he has while that one aims")
         far.aiming = false
-        assertEquals(middle.id, world.step(), "Another aims and his own does not")
+        assertEquals(middle.id, world.settled(), "Another aims and his own does not")
         middle.aiming = false
-        assertEquals(middle.id, world.step(), "Then he keeps this one, although another is nearer")
+        assertEquals(middle.id, world.settled(), "Then he keeps this one, although another is nearer")
 
         fun first(vararg metres: Double, change: (List<Foe>) -> Unit = {}) = world(*metres).also { change(it.foes) }.step()
         val peek: (List<Foe>) -> Unit = { it[0].posture = Posture.PEEK }
@@ -202,7 +208,7 @@ class TargetTest {
     }
 
     @Test
-    fun `Aim · his own walk never makes him leave a man`() {
+    fun `Aim · neither his own walk nor his own burst makes him leave a man`() {
         // At 78 m he shoots only while he stands. The man at 20 m he would shoot on the move as well.
         val world = world(78.0).also { assertEquals(1, it.step()) }
         world.foes += Foe(2, FoeKind.BANDOOKCHI, Vec2(40.0, 92.0), 1e9, Routine.Stand)
@@ -210,6 +216,11 @@ class TargetTest {
         assertEquals(listOf(false, true), listOf(walking(1), walking(2)))
         for (tick in 1..30) assertEquals(1, world.step(Input(mx = if (tick % 10 < 5) 0.5 else -0.5, holdFire = true)), "Tick $tick")
         assertEquals(Gait.WALK, world.soldier.gait)
+
+        val gun = world.soldier.gun!!.also { it.bloom = 0.3 }
+        fun kicked(id: Long) = aimChance(world, world.soldier, world.foe(id)!!, gun.weapon, gun.bloom, Gait.STILL) >= gun.weapon.fireAt
+        assertEquals(listOf(false, true), listOf(kicked(1), kicked(2)))
+        assertEquals(1, world.step())
     }
 
     @Test
@@ -221,6 +232,50 @@ class TargetTest {
             world.step()
         }
         assertEquals(listOf<Long?>(1, 2), targets.fold(emptyList<Long?>()) { seen, id -> if (seen.lastOrNull() == id) seen else seen + id })
+    }
+
+    @Test
+    fun `Aim · men who aim by turns do not keep a slow gun silent`() {
+        for (half in listOf(10, 15, 30, 45, 60, 90)) {
+            val turns = pair(Weapon.SNIPER)
+            val bobbing = pair(Weapon.SNIPER)
+            fun World.minute(change: World.(Boolean) -> Unit) = (0 until 1800).sumOf { tick ->
+                change(tick / half % 2 == 0)
+                step(Input())
+                events.count { it is Event.Shot }
+            }
+            val byTurns = turns.minute { first -> foes[0].aiming = first; foes[1].aiming = !first }
+            val upAndDown = bobbing.minute { up -> foes[0].aiming = up; foes[0].stance = if (up) Stance.STAND else Stance.PRONE }
+            assertTrue(byTurns >= 15 && upAndDown >= 15, "Every $half ticks: $byTurns and $upAndDown rounds in a minute")
+        }
+    }
+
+    @Test
+    fun `Aim · a new danger waits until his gun has settled, unless it is very near`() {
+        // The gun settles for 0.35 s, which is 11 ticks, and fires on the last of them.
+        fun targets(change: (World) -> Unit, input: Input = Input()): List<Long?> {
+            val world = world(20.0, 28.0).apply { foes[1].pos += Vec2(6.0, 0.0) }
+            assertEquals(1, world.step(Input()))
+            change(world)
+            return (2..13).map { world.step(input).also { _ -> if (world.events.any { it is Event.Shot }) assertTrue(it >= 11) } }
+        }
+        val waits = List<Long?>(10) { 1 } + listOf<Long?>(2, 2)
+        val atOnce = List<Long?>(12) { 2 }
+        fun World.second(metres: Double) { foes[1].pos = soldier.pos + Vec2(metres, 0.0) }
+        assertEquals(waits, targets({ it.foes[1].aiming = true }))
+        assertEquals(waits, targets({ it.second(5.0); it.foes[1].aiming = true }), "At five metres he waits")
+        assertEquals(atOnce, targets({ it.second(4.99); it.foes[1].aiming = true }), "but not a step nearer")
+        assertEquals(List<Long?>(12) { 1 }, targets({ it.second(4.99) }), "A near man who does not come first changes nothing")
+        val covered = targets({ it.second(4.99); it.foes[1].aiming = true; it.civilians += Civilian(90, it.soldier.pos + Vec2(2.0, 0.0)) })
+        assertEquals(List<Long?>(12) { 1 }, covered, "nor one he may not shoot")
+
+        val losses = mapOf<String, (World) -> Unit>(
+            "dead" to { it.foes[0].hp = 0.0 }, "surrendered" to { it.foes[0].surrendered = true },
+            "hidden" to { it.addCover(CoverKind.BRICK_WALL, Shape.Box(29.0, 95.0, 2.0, 1.0)) },
+            "behind a civilian" to { it.civilians += Civilian(90, Vec2(30.0, 100.0)) },
+        )
+        for ((name, lose) in losses) assertEquals(atOnce, targets(lose), name)
+        assertEquals(atOnce, targets({}, Input(tap = 2)), "A tap never waits")
     }
 
     /** The rule of docs/v2/ACCURACY.md written as one sort, with sight checked for everyone. */

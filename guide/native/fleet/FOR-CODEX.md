@@ -45,6 +45,7 @@ Without this the player only reads that there is no room, and never that a missi
 ## Bodies and pictures (N028, N030)
 
 - `Walker` (legs), `Recent` and `hold` (arms and gun) and `FoeBody` (foes) take the finished world once after each tick, and a fraction for each frame between two ticks.
+- For the soldier the order matters: first `recent.observe(world)`, then `walker.observe(world, recent)`. Without `recent` his hips do not follow his aim, and his hand leaves the gun more than twice as often.
 - Calm men hold poses such as WARM, LIE, TALK and WORK for minutes. `FoeBody` gives them small idle movements; a renderer that freezes far men must not freeze the near ones.
 - The clothes of the intruders are a dull grey-brown. A first version came out orange and could be read as a religious colour.
 

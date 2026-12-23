@@ -8,6 +8,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
@@ -19,7 +20,8 @@ import kotlin.test.assertEquals
 
 /** The yard with a trench far from everybody. */
 private val TRENCH = Vec2(80.0, 20.0)
-private val MISSION = Yard.mission.copy(steps = Yard.STEPS.map { if (it is Step.Defend) it.copy(trench = TRENCH) else it })
+private val ALL_OF_IT = Shape.Box(75.0, 19.0, 10.0, 2.0)
+private val MISSION = Yard.mission.copy(steps = Yard.STEPS.map { if (it is Step.Defend) it.copy(trench = ALL_OF_IT) else it })
 
 class TrenchTest {
     /** Both devices are placed and the attack begins with this tick. */
@@ -38,9 +40,9 @@ class TrenchTest {
         assertEquals(Word.TRENCH, world.nightView().word)
     }
 
-    private fun assertFree(world: World, target: Vec2? = null) {
+    private fun assertFree(world: World, target: Vec2? = null, word: Word? = world.nightView().step?.word) {
         assertEquals(target, world.nightView().target)
-        assertEquals(world.nightView().step?.word, world.nightView().word)
+        assertEquals(word, world.nightView().word)
     }
 
     @Test
@@ -49,7 +51,11 @@ class TrenchTest {
         assertSent(world)
         world.play(30)
         assertSent(world)
-        world.soldier.pos = TRENCH + Vec2(0.9, 0.0)
+        world.soldier.pos = TRENCH + Vec2(0.0, 1.5)
+        world.play()
+        assertSent(world)
+        // Anywhere in it will do.
+        world.soldier.pos = TRENCH + Vec2(-4.5, 0.5)
         world.play()
         assertFree(world)
         world.soldier.pos = Vec2(60.0, 20.0)
@@ -92,7 +98,7 @@ class TrenchTest {
             it.arrived = -ticks(60).toLong()
             addToBag(soldier, DEVICE, 1)
         }
-        assertFree(carrying, Yard.SPOTS[1].at)
+        assertFree(carrying, Yard.SPOTS[1].at, Word.OPEN_SPOT)
         val empty = ready {
             it.spotStates[1] = SpotState.EMPTY
             it.arrived = -ticks(60).toLong()
@@ -100,7 +106,35 @@ class TrenchTest {
         assertSent(empty)
         empty.soldier.pos = TRENCH
         empty.play()
-        assertFree(empty, Yard.SPOTS[1].at)
+        assertFree(empty, Yard.SPOTS[1].at, Word.NO_DEVICE)
+    }
+
+    @Test
+    fun `Trench · with one device placed and one in his hands, marker and text both name the open mark until it is filled`() {
+        val world = MISSION.start(seed = 7)
+        val night = Night.of(world)
+        night.arrived = 0
+        night.spotStates[0] = SpotState.ARMED
+        world.soldier.pos = Vec2(60.0, 20.0)
+        addToBag(world.soldier, DEVICE, 1)
+        val mark = Yard.SPOTS[1].at
+        assertFree(world, mark)
+        assertEquals("plant", world.nightView().step?.id)
+
+        night.pressure = -30
+        world.play()
+        assertFree(world, mark, Word.OPEN_SPOT)
+        night.pressure = -ticks(210) + 1L
+        assertEquals(1, world.nightView().secondsLeft)
+        assertFree(world, mark, Word.OPEN_SPOT)
+        world.play()
+        assertEquals(0, world.nightView().secondsLeft)
+        assertFree(world, mark, Word.CLOCK_WAITS)
+        assertEquals("defend", world.nightView().step?.id, "The clock waits for him")
+
+        world.soldier.pos = mark
+        world.play(60, Input(take = Yard.SPOTS[1].id, holdFire = true))
+        assertEquals("collect", world.nightView().step?.id)
     }
 
     @Test
