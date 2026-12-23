@@ -11,13 +11,14 @@ private const val EVERY_TICKS = TICKS_PER_SECOND / 5
 /**
  * Walks the far and calm along their routines, a few of them in each tick. One who is on the screen walks in every
  * tick, so he never stutters. The director remembers the last tick each of them has lived, so none is lost or doubled.
+ * A rule that wants him near only now and then has to say so in NOISE.
  */
 internal fun walkFar(world: World, stroll: Stroll) {
     val lived = Director.of(world).lived
     val senses = Senses.of(world)
     for (foe in world.foes) {
         if (!senses[foe].far) {
-            // Another rule may have made him near after the sorting. He has lived this tick himself, and a debt would only grow.
+            // A rule made him near too late to pay. He has already thought, so the debt goes, or it would grow until he jumps.
             lived -= foe.id
             continue
         }

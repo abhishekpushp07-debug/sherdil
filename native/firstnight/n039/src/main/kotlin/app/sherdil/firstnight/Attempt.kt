@@ -9,10 +9,10 @@ import app.sherdil.rules.World
 
 /** One sitting with a mission: the world he plays, and the place a loss sends him back to. */
 class Attempt(
-    mission: Mission, rules: Rules, seed: Long, options: Options = Options(), hut: String = Word.HUT.hinglish,
-    val slot: SaveSlot = SaveSlot.CAMPAIGN,
+    private val mission: Mission, private val given: Rules, private val seed: Long, private val options: Options = Options(),
+    private val hut: String = Word.HUT.hinglish, val slot: SaveSlot = SaveSlot.CAMPAIGN,
 ) {
-    private val rules = rules.withNight(hut)
+    private val rules = given.withNight(hut)
     var world = mission.start(seed, options)
         private set
 
@@ -39,8 +39,8 @@ class Attempt(
     /** What the night came to, won or lost. Null while he plays. */
     fun result() = if (world.status == Status.PLAYING) null else tally.result(world, retries = run)
 
-    /** His izzat with the deeds of this night that were not settled before. Store what it returns. Practice changes nothing. */
-    fun settleDeeds(izzat: Int) = if (slot == SaveSlot.PRACTICE) izzat else tally.settleDeeds(izzat)
+    /** What izzatAfter needs once he has won. A lost night and practice change nothing, so there it is empty. */
+    val deeds get() = if (world.status == Status.WON && slot != SaveSlot.PRACTICE) tally.deeds.toList() else emptyList()
 
     /** After a loss he plays the last step again. A second press does nothing. */
     fun retry() {
@@ -49,4 +49,7 @@ class Attempt(
         world = checkpoint.copy().also { it.events.clear() }
         run++
     }
+
+    /** The night from its beginning: same mission, rules, seed, options and slot. */
+    fun startOver() = Attempt(mission, given, seed, options, hut, slot)
 }
