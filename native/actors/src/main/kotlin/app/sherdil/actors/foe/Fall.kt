@@ -38,7 +38,7 @@ private const val GIVES_WAY = 0.28
 private class Egg(val bone: Bone, val at: Vec3, val half: Vec3)
 
 private val TRUNK = listOf(
-    Egg(Bone.PELVIS, Vec3(0.0, -0.02, 0.01), Vec3(0.210, 0.13, 0.142)),
+    Egg(Bone.PELVIS, Vec3(0.0, -0.045, 0.01), Vec3(0.216, 0.13, 0.142)),
     Egg(Bone.SPINE, Vec3(0.0, 0.06, -0.02), Vec3(0.175, 0.14, 0.135)),
     Egg(Bone.CHEST, Vec3(0.0, 0.07, -0.025), Vec3(0.175, 0.13, 0.142)),
     Egg(Bone.UPPER_ARM_R, Vec3(-0.01, -0.02, 0.0), Vec3(0.08, 0.08, 0.08)),
@@ -46,7 +46,7 @@ private val TRUNK = listOf(
 )
 private val HEAD = Egg(Bone.HEAD, Vec3(0.0, 0.057, -0.008), Vec3(0.083, 0.124, 0.112))
 /** The hips roll like a wheel of this radius. */
-private const val ROLLS = 0.05
+private const val ROLLS = 0.04
 /** So far a boot is off the ground while it turns over. */
 /** The upper arm sets off so long before the hips are down, or the trunk would swing it up as it goes over. */
 private const val ARM_EARLY = 0.2
@@ -55,7 +55,7 @@ private const val CLEAR = 0.03
 private const val REACHED = 0.002
 private val STEPS = doubleArrayOf(0.04, 0.08, 0.12, 0.16, 0.20)
 private val SIGNS = doubleArrayOf(1.0, -1.0)
-private const val HEEL_UP = 40.0
+private const val HEEL_UP = 34.0
 private const val KNEE = 0.078
 private const val ELBOW = 0.062
 private const val WRIST = 0.050
