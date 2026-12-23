@@ -72,10 +72,9 @@ private val COVER = WALLS + listOf(
     ScenarioCover(CoverKind.CRATE, Shape.Box(112.0, 117.8, 1.0, 1.0), ChowkiId.CACHE),
     // The way up from the south. The first piece hides the men who gather behind it.
     ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(75.0, 214.0, 11.0, 1.2), 210),
-    ScenarioCover(CoverKind.ROCK, Shape.Box(74.5, 197.0, 3.0, 1.4), 211),
-    ScenarioCover(CoverKind.LOG_PILE, Shape.Box(76.0, 180.0, 4.0, 1.2), 212),
-    ScenarioCover(CoverKind.BOULDER, Shape.Circle(77.5, 164.0, 1.3), 213),
-    ScenarioCover(CoverKind.ROCK, Shape.Box(76.0, 147.0, 3.0, 1.4), 214),
+    ScenarioCover(CoverKind.ROCK, Shape.Box(74.5, 195.0, 3.0, 1.4), 211),
+    ScenarioCover(CoverKind.LOG_PILE, Shape.Box(76.0, 173.5, 4.0, 1.2), 212),
+    ScenarioCover(CoverKind.ROCK, Shape.Box(76.0, 152.0, 3.0, 1.4), 214),
     ScenarioCover(CoverKind.ROCK, Shape.Circle(78.0, 131.0, 1.1), 215),
     // The way up from the south-east.
     ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(153.0, 170.0, 1.2, 15.0), 216),
@@ -89,6 +88,9 @@ private val COVER = WALLS + listOf(
 )
 
 private fun loot(id: Long, itemId: String, x: Double, y: Double, count: Int = 1) = ScenarioItem(id, itemId, Vec2(x, y), count)
+
+/** It lies in the hidden crate under the water tank. */
+private const val SUPPRESSOR = 310L
 
 /** A quick run to the armoury finds what the night needs. The rest costs time, and more of it farther out. */
 private val LOOT = listOf(
@@ -104,7 +106,7 @@ private val LOOT = listOf(
     loot(308, "ammo_5.56_ball", 52.2, 98.8, 24),
     loot(309, "ammo_9mm_ball", 56.8, 97.0, 30),
     // Hidden under the water tank.
-    loot(310, "att_suppressor", 112.5, 119.4),
+    loot(SUPPRESSOR, "att_suppressor", 112.5, 119.4),
     loot(311, "ammo_9mm_subsonic", 108.0, 119.4, 25),
     // The trench and the signal room.
     loot(312, "chai", 84.0, 113.8),
@@ -196,5 +198,5 @@ fun chowki7() = Mission(
         Step.Collect("chowki7_collect", ChowkiId.RADIO, ChowkiId.SCOUT),
         Step.Mark("chowki7_mark", ChowkiId.FIRE, Vec2(84.0, 95.0)),
     ),
-    cache = ChowkiId.CACHE,
+    cache = SUPPRESSOR,
 )

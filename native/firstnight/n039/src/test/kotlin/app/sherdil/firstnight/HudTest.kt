@@ -2,6 +2,7 @@ package app.sherdil.firstnight
 
 import app.sherdil.firstnight.Yard.play
 import app.sherdil.rules.Cause
+import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Guard
@@ -16,11 +17,14 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.addToBag
 import app.sherdil.rules.applyHit
+import app.sherdil.rules.carriedWeight
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.guard
+import app.sherdil.rules.packCapacity
 import app.sherdil.rules.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -182,8 +186,12 @@ class HudTest {
         world.soldier.hp = 90.0
         world.soldier.pos = Vec2(112.5, 119.4)
         rules.step(world, Input(holdFire = true))
+        assertEquals(Goals(lowest, cacheFound = false, coverKills = 0), world.nightView().goals, "Walking past is no discovery")
+
+        while (world.soldier.carriedWeight < packCapacity(world.soldier.pack)) addToBag(world.soldier, "bandage", 1)
+        rules.step(world, Input(take = world.nightView().button, holdFire = true))
+        assertTrue(world.events.any { it is Event.PackRefused }, "The bag is full")
         assertEquals(Goals(lowest, cacheFound = true, coverKills = 0), world.nightView().goals)
-        assertTrue(world.items.any { it.itemId == "att_suppressor" }, "He found the crate without taking anything")
     }
 
     @Test
@@ -206,5 +214,13 @@ class HudTest {
         assertEquals(1, kills(sheltered = true, Cause.BULLET))
         assertEquals(0, kills(sheltered = false, Cause.BULLET))
         assertEquals(0, kills(sheltered = true, Cause.BLAST))
+    }
+
+    @Test
+    fun `Goals · a man killed from full health did not stay above 40`() {
+        val attempt = Attempt(Yard.mission, Rules.BASE.with(Stage.DAMAGE) { applyHit(it, Hit(it.soldier.id, 500.0, Cause.FALL, it.soldier.pos, by = null)) }, seed = 7)
+        attempt.step(Input())
+        assertEquals(Status.LOST, attempt.world.status)
+        assertFalse(attempt.result()!!.goals.healthKept)
     }
 }

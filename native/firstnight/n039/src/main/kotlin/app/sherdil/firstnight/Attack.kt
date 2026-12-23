@@ -93,7 +93,7 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
 private fun mayEnter(world: World, at: Vec2) =
     fairPoint(world, at) && world.foes.none { it.hp > 0.0 && distance(it.pos, at) < ROOM_TO_STAND }
 
-internal fun metresFrom(box: Shape.Box, at: Vec2) =
+private fun metresFrom(box: Shape.Box, at: Vec2) =
     distance(at, Vec2(at.x.coerceIn(box.x, box.x + box.w), at.y.coerceIn(box.y, box.y + box.h)))
 
 /** The hut loses health for each tick that each man stands beside it. Whole numbers keep the last tick exact. */

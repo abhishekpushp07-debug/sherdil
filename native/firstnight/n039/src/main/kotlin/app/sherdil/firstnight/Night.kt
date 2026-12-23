@@ -9,7 +9,6 @@ import app.sherdil.rules.Part
 import app.sherdil.rules.Player
 import app.sherdil.rules.REACH
 import app.sherdil.rules.Rules
-import app.sherdil.rules.Shape
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.Stick
@@ -64,8 +63,8 @@ class Night(val mission: Mission) : Part {
     val collect = mission.steps[3] as Step.Collect
     val mark = mission.steps[4] as Step.Mark
 
-    /** Where the hidden crate stands, when the map has one. */
-    internal val cache = mission.scenario.cover.find { it.id == mission.cache }?.shape as Shape.Box?
+    /** The hidden thing, when the map has one. */
+    internal val cache = mission.scenario.items.find { it.id == mission.cache }
 
     /** The tick he reached the armoury, and the tick the attack began. */
     var arrived: Long? = null
@@ -178,20 +177,23 @@ class Night(val mission: Mission) : Part {
     }
 }
 
-/**
- * The mission is judged last, when the health of the soldier and of everyone else is final for the tick. Then the cause
- * of a loss is written down. The name of the hut is for the loss screen, in the language of the player.
- */
-fun Rules.withMission(hut: String = Word.HUT.hinglish): Rules = with(Stage.MOVE, ::keepToFloor)
+/** The mission is judged last, when the health of the soldier and of everyone else is final for the tick. */
+fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor)
     .with(Stage.SENSES, ::lookByFlare)
     .with(Stage.DAMAGE, ::fireDevices)
     .with(Stage.END, ::playMission)
-    .withLossRecord { world -> with(Night.of(world)) { Post(mark.fire, hut, hutHealth, HUT_HEALTH.toDouble()) } }
+
+/** The rules of a whole night. The cause of a loss is written down after everything that can end the run. */
+internal fun Rules.withNight(hut: String = Word.HUT.hinglish) = withMission().withLossRecord { hutAsPost(it, hut) }
+
+/** The name is for the loss screen, in the language of the player. The signal fire stands on the hut and gives it its id. */
+private fun hutAsPost(world: World, name: String) = with(Night.of(world)) { Post(mark.fire, name, hutHealth, HUT_HEALTH.toDouble()) }
 
 private fun playMission(world: World) {
+    val night = Night.of(world)
+    night.noteGoals(world)
     // The rules have already ended a run in which he fell, so a loss always comes before a success.
     if (world.status != Status.PLAYING) return
-    val night = Night.of(world)
     val before = night.step
     night.takeRadio(world)
     if (before !== night.collect) night.finishHold(world)
@@ -200,7 +202,6 @@ private fun playMission(world: World) {
     if (night.step === night.defend) night.attack(world)
     if (world.status != Status.PLAYING) return
     night.health = world.soldier.hp
-    night.noteGoals(world)
     if (night.step === before) return
     world.events += NightEvent.StepDone(checkNotNull(before).id)
     if (night.step == null) world.status = Status.WON
@@ -209,7 +210,9 @@ private fun playMission(world: World) {
 private fun Night.noteGoals(world: World) {
     val soldier = world.soldier
     lowestHealth = minOf(lowestHealth, soldier.hp)
-    if (cache != null && metresFrom(cache, soldier.pos) <= REACH) cacheFound = true
+    val pressed = world.controls.take.takeIf { world.lastControls.take == null }
+    // A full bag leaves it where it is, but he has found it.
+    if (cache != null && pressed == cache.id && distance(cache.pos, soldier.pos) <= REACH) cacheFound = true
     if (soldier.shelter != null) coverKills += world.events.count { it is Event.Kill && it.who == soldier.id && it.cause == Cause.BULLET }
 }
 
@@ -269,7 +272,8 @@ private fun Night.takeRadio(world: World) {
         world.events += NightEvent.ClueSeen
     }
     if (step !== collect) return
-    if (near && !pressed && holding == collect.radio) radioHeld = true
+    // The button must really have been down on the tick before. After a load it was not.
+    if (near && !pressed && holding == collect.radio && world.lastControls.take == collect.radio) radioHeld = true
     // Only a fresh press counts. A finger that was already down for something else must let go first, also after a retry.
     if (!pressed) holding = null else if (world.lastControls.take == null) holding = collect.radio
 }

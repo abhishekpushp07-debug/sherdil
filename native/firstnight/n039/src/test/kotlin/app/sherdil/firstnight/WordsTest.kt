@@ -27,9 +27,10 @@ class WordsTest {
         assertNull(Step.Planned("later", StepKind.RESCUE).word)
 
         val hut = LossReport(Loss(1, listOf(LossCause.PostFell(Post(1, "hut", 0.0, 100.0)))), 0.0)
-        val causes = Reason.entries.map { fell(Cause.BULLET, it).word } + fell(Cause.BULLET, reason = null).word + hut.word
-        assertEquals(6, causes.filterNotNull().toSet().size, "Every cause has its own line")
-        for (cause in causes.filterNotNull()) for (text in listOf(cause.hinglish, cause.hindi, cause.english)) {
+        for (reason in Reason.entries) assertNull(fell(Cause.BULLET, reason).word, "N044 has the advice for $reason")
+        val causes = listOf(fell(Cause.BULLET, reason = null).word, hut.word).map { assertNotNull(it) }
+        assertEquals(listOf(Word.OUT_SHOT, Word.HUT_BURNT), causes)
+        for (cause in causes) for (text in listOf(cause.hinglish, cause.hindi, cause.english)) {
             assertEquals(1, text.count { it == '.' || it == '।' }, "One plain sentence: $text")
         }
     }

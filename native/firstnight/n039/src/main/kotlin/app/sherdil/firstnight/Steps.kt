@@ -99,7 +99,7 @@ private fun dress(man: Soldier) {
 
 /**
  * A map and the chain of steps to play on it. Men of a probe are not in the scenario, because they come later.
- * The cache is the piece of cover that hides something worth finding.
+ * The cache is the hidden thing worth finding.
  */
 data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Long? = null) {
     /** Everyone he can meet, from the first tick to the last. */
@@ -114,7 +114,7 @@ data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Lon
     /** Everything that stops this mission from being played, in words an author can act on. */
     fun problems(): List<String> = whole.problems() + markerProblems() + buildList {
         if (steps.size !in LENGTHS) add("A mission has ${LENGTHS.first} to ${LENGTHS.last} steps, not ${steps.size}")
-        if (cache != null && scenario.cover.none { it.id == cache && it.shape is Shape.Box }) add("There is no crate $cache")
+        if (cache != null && scenario.items.none { it.id == cache }) add("There is no hidden thing $cache")
         steps.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys.forEach { add("Step $it is there twice") }
         for (step in steps) when (step) {
             is Step.Reach -> if (step.at !in scenario.size) add("Step ${step.id} is outside the map")
@@ -165,7 +165,7 @@ data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Lon
     fun replay(log: InputLog, rules: Rules): World {
         require(log.scenario == scenario.id) { "This log is for ${log.scenario}, not ${scenario.id}" }
         val world = start(log.seed, log.options)
-        val night = rules.withMission()
+        val night = rules.withNight()
         val pilot = script(*log.entries.toTypedArray())
         while (world.tick < log.end && world.status == Status.PLAYING) night.step(world, pilot(world))
         return world
