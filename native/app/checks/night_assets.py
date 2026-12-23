@@ -100,7 +100,8 @@ def audit(path):
         assert {0, 85, 153, 155, 176, 205, 216, 219, 232, 255} == layers.keys()
         assert layers[153] == 1
         assert layers[85] == 24 and layers[232] >= 9
-        assert len(apk.read("assets/materials/patrol.filamat")) > 1024
+        for material in ("patrol", "shot"):
+            assert len(apk.read(f"assets/materials/{material}.filamat")) > 1024
         for name in ("snow_01", "snow_03"):
             assert apk.read("assets/materials/" + name + ".jpg").startswith(b"\xff\xd8")
         parts = [name for name in apk.namelist() if name.startswith("assets/patrol/") and name.endswith(".bin")]

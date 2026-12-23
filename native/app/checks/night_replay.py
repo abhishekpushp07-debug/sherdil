@@ -173,9 +173,13 @@ def yard_visibility(target, poses, joints, equipment, tick):
 
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
            bank=False, rail=False, sights=False, tank_return=False, low_trail=False, yard_pass=False,
-           distant=False):
+           distant=False, engagement=False):
     ascent = ascent or tank_return
-    route = bunker or ascent or armoury or bank or rail or sights or low_trail or yard_pass or distant
+    route = bunker or ascent or armoury or bank or rail or sights or low_trail or yard_pass or distant or engagement
+    if engagement:
+        if trace.name != "engagement.bin":
+            raise ValueError("Expected EngagementTest's two-way exchange")
+        limit = 210
     if yard_pass:
         if trace.name != "yard-pass.bin":
             raise ValueError("Expected YardPassTest's live patrol trace")
@@ -249,9 +253,13 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
     ctx.enable(gl.DEPTH_TEST)
     ground = material(ctx)
     actors = cloth(ctx)
+    if engagement:
+        from night_shots import ShotLayer
+        fire = ShotLayer(ctx)
     batches, equipment = [], {}
     with ZipFile(apk) as package:
-        for name in ("valley", "patrol"):
+        materials = ("valley", "patrol", "shot") if engagement else ("valley", "patrol")
+        for name in materials:
             path = "assets/materials/" + name + ".filamat"
             if package.read(path) != (Path(__file__).resolve().parents[1] / "src/main" / path).read_bytes():
                 raise RuntimeError("Check out the revision used to build the APK")
@@ -400,6 +408,8 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 level = draw_kit(equipment, weapon, i != 0)
                 if tank_return and not i and level != 1:
                     raise ValueError(f"Missing picked-up field pack at frame {frame}")
+            if engagement:
+                fire.draw(tape, matrix, target, tick)
             if trench:
                 subject = ("armoury", "signal")[frame - 1] if limit == 2 else None
                 inspect_trench(target, deferred, width, height, subject)
@@ -486,6 +496,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                     still.save(output.with_name(f"{output.stem}-{subject}.png"))
                 continue
             if (frame in {1, 90, 150, limit} or (route and frame % (30 if bunker or bank else 15) == 0)
+                    or (engagement and frame in (19, 79, 81, 83, 122, 123, 124, 125, 126, 169, 203))
                     or (distant and frame in (65, 69, 74))):
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
                 still.save(output.with_name(f"{output.stem}-{frame}.png"))
@@ -501,6 +512,8 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         encoder.stdin.close()
         if encoder.wait():
             raise RuntimeError("Movie encoding failed")
+        if engagement:
+            fire.verify()
         if low_trail:
             print(f"Crawling soldier visible over {min(crawl_pixels)} pixels or more, "
                   f"peak terrain overlap {max(obscured):.2%} at {1+np.argmax(obscured)}")
@@ -548,6 +561,8 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--frames", type=int, default=210)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--engagement", action="store_true",
+                      help="Replay 210 live frames including the depth-tested shot stream from EngagementTest")
     mode.add_argument("--distant", action="store_true",
                       help="Show the assisted half turn and sight transition in DistantLookTest")
     mode.add_argument("--yard-pass", action="store_true",
@@ -573,4 +588,4 @@ if __name__ == "__main__":
     opts = parser.parse_args()
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
            opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights, opts.tank_return,
-           opts.low_trail, opts.yard_pass, opts.distant)
+           opts.low_trail, opts.yard_pass, opts.distant, opts.engagement)
