@@ -291,7 +291,7 @@ class Morale : Part {
         list(prisoners.entries) { (man, prisoner) ->
             long(man)
             long(prisoner.since)
-            long(prisoner.dropped)
+            optional(prisoner.dropped) { long(it) }
             int(prisoner.alone)
         }
         optional(tying) {
@@ -325,7 +325,7 @@ class Morale : Part {
         squadOf += list { long() to long() }
         sardars += list { long() }
         fleeing += list { long() to Flight(this) }
-        prisoners += list { long() to Prisoner(since = long(), dropped = long(), alone = int()) }
+        prisoners += list { long() to Prisoner(since = long(), dropped = optional { long() }, alone = int()) }
         tying = optional { Tying(long(), int()) }
         tied += list { long() to TiedMan(point(), double()) }
         freed += list { long() to Errand(point(), list { point() }, long()) }
@@ -350,7 +350,7 @@ class Morale : Part {
         addAll(prisoners.entries) { (man, prisoner) ->
             add(man)
             add(prisoner.since)
-            add(prisoner.dropped)
+            addOptional(prisoner.dropped) { add(it) }
             add(prisoner.alone)
         }
         addOptional(tying) {
