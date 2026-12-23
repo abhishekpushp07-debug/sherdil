@@ -127,6 +127,8 @@ fun walkRoutine(world: World, foe: Foe, ticks: Int, walker: Walker = ::walkTo) {
     if (!foe.hostile || mind.out || mind.state != State.Routine) return
     val own = mindOf(world, foe)
     settle(foe, own)
+    // He has lived these ticks, so he misses none when he is near again.
+    own.thoughtTick += ticks
     repeat(ticks) {
         foe.velocity = AT_REST
         work(world, foe, own, walker)
