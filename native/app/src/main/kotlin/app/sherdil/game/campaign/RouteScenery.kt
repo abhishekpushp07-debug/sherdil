@@ -76,6 +76,7 @@ private fun sceneryShoulder(operation: Int, east: Double, north: Double): Boolea
     }
     if (abs(east - trail) < if (operation == 4) 2.85 else 4.15) return false
     if (operation == 3 && abs(north - streamAt(east)) < 3.35) return false
+    if (operation == 4 && abs(east) < 5.65 && north in 57.9..63.1) return false
     if (operation != 2) return true
     // Keep ground detail outside the occupied footprints and short exits from the houses.
     val house = (north in 16.0..25.0 && abs(east + 9.0) < 4.4) ||

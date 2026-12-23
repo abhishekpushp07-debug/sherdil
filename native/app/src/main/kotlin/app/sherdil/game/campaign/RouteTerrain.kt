@@ -13,8 +13,10 @@ internal fun routeTerrain(operation: Int): Batch {
     require(operation in 2..4)
     val columns = 139
     val rows = 181
-    val vertices = columns * rows + 4
-    val faces = (columns - 1) * (rows - 1) * 6 + 6
+    val crossing = operation == 4
+    val vertices = columns * rows + 4 + if (crossing) CUT_X.size * CUT_Y.size else 0
+    val cutFaces = (CUT_X.size - 1) * (CUT_Y.size - 1) - 6 * 3
+    val faces = (columns - 1) * (rows - 1) * 6 + 6 + if (crossing) cutFaces * 6 else 0
     val points = ByteBuffer.allocateDirect(20 * vertices).order(ByteOrder.nativeOrder())
     val indices = ByteBuffer.allocateDirect(2 * faces).order(ByteOrder.nativeOrder())
     val seed = operation * 7.13
@@ -42,6 +44,9 @@ internal fun routeTerrain(operation: Int): Batch {
         points.putFloat((80 + x).toFloat()).putFloat(elevation.toFloat()).putFloat((430 - north).toFloat())
         val light = (181 + chip * 52 + 17 * ribs).toInt().toByte()
         points.put(light).put(light).put(light).put(180.toByte()).putInt(0)
+        // Keep the original grid layout for scenery sampling. Only replace the
+        // eighteen quads between [-6,6] and [58,64], leaving no lid over the cut.
+        if (crossing && x0 in -4.0..6.0 && north in 60.0..64.0) continue
         if (row > 0 && column > 0) {
             val p = row * columns + column
             val a = (p - columns - 1).toShort()
@@ -58,6 +63,8 @@ internal fun routeTerrain(operation: Int): Batch {
         points.putInt(-1).putInt(0)
     }
     for (index in intArrayOf(0, 1, 2, 2, 1, 3)) indices.putShort((base + index).toShort())
+    if (crossing) bridgeCut(base + 4, points, indices)
+    check(points.position() == vertices * 20 && indices.position() == faces * 2)
     points.flip()
     indices.flip()
     return Batch(floatArrayOf(80f, 190f, 130f, 1110f, 230f, 350f), vertices, faces, points, indices)
@@ -78,5 +85,31 @@ internal fun routeDressing(operation: Int, north: Double, out: SceneSink, player
         out.put(Feature.TREE, x, y, h)
         if (sin(seed * 3.4) > .23) out.put(Feature.TREE, 17.7 * side, y + 2.68, h * .72)
         if (operation == 2 && i % 4 == side && y > 3.0) out.put(Feature.HOUSE, 11.9 * side, y + 3.9, .85)
+    }
+}
+
+// Additional samples let the narrow gorge descend below both suspended leaves
+// while the rest of the ridge retains its two-metre terrain spacing.
+private val CUT_X = doubleArrayOf(-6.0, -5.0, -4.74, -4.4, -4.0, -3.0, -2.0, -1.0,
+    .0, 1.0, 2.0, 3.0, 4.0, 4.4, 4.74, 5.0, 6.0)
+private val CUT_Y = doubleArrayOf(58.0, BRIDGE_SOUTH_BANK, 58.68, 59.0, 59.7,
+    60.0, 60.5, 61.0, 61.6, 62.0, 62.32, BRIDGE_NORTH_BANK, 64.0)
+
+private fun bridgeCut(base: Int, points: ByteBuffer, indices: ByteBuffer) {
+    for ((row, north) in CUT_Y.withIndex()) for ((col, east) in CUT_X.withIndex()) {
+        val depth = minOf((5.0 - abs(east)) / .6, (2.0 - abs(north - ROPE_NORTH)) / .5)
+            .coerceIn(.0, 1.0)
+        val chip = cos(col * 19.7 + row * 7.1) * sin(row * .8 - col * 2.81)
+        val bed = -depth * (3.02 + .14 * chip)
+        points.putFloat((80 + east).toFloat()).putFloat(bed.toFloat()).putFloat((430 - north).toFloat())
+        val light = (194 + chip * 26 - depth * 129).toInt()
+        points.put(light.toByte()).put((light + 2).toByte()).put((light + 4).toByte())
+        points.put(180.toByte()).putInt(0)
+        if (row == 0 || col == 0) continue
+        val d = base + row * CUT_X.size + col
+        val b = (d - CUT_X.size).toShort()
+        val c = (d - 1).toShort()
+        indices.putShort((d - CUT_X.size - 1).toShort()).putShort(b).putShort(c)
+        indices.putShort(c).putShort(b).putShort(d.toShort())
     }
 }

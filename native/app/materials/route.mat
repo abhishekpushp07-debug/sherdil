@@ -84,12 +84,15 @@ fragment {
                 water += vec3(.33) * froth * smoothstep(1.,2.5,bank);
                 color = mix(water, color, smoothstep(2.0,2.65,bank));
             }
-            float flank = smoothstep(.08,3.4,pos.y);
+            // Below the ridge path, the cut banks use the same cliff sample
+            // with a shorter transition and less reflected sky at the bottom.
+            float flank = pos.y < .0 ? smoothstep(.01,.47,-pos.y) : smoothstep(.08,3.4,pos.y);
             if (flank > .0) {
                 highp vec2 rockUV = vec2(p.x-.73*p.y,pos.y+p.x*.13+.34*p.y);
                 vec3 crag = texture(materialParams_cliff,rockUV*.091+warp*.063).rgb;
                 vec3 snow = texture(materialParams_snowpack,surface*.055).rgb;
                 float cap = smoothstep(29.,56.,pos.y+warp.y*9.+12.*n.y);
+                crag *= .33 + .67 * smoothstep(-3.0,.0,pos.y);
                 color = mix(color,mix(crag*(.62+.65*light),snow*(.74+.34*light),cap),flank);
             }
             // Feet and body throw separate contact and long shadows onto the road.
