@@ -476,6 +476,38 @@ class FireTest {
     }
 
     @Test
+    fun `Fire · no round of his passes close to a civilian`() {
+        val aimed = Input()
+        val blind = Input(aad = true, blind = true)
+        for ((input, metres) in listOf(aimed to 40.0, blind to 15.0)) {
+            var wide = 0
+            for (seed in 1L..200L) for (aside in listOf(1.01, 1.2, 1.5, 1.9)) for (behind in listOf(0.0, 1.5)) {
+                fun play(civilians: Boolean): World = lane(metres, seed).also { world ->
+                    world.soldier[Slot.LONG0] = world.newGun(Weapon.AK)
+                    if (input == blind) world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(18.0, 299.0, 4.0, 0.4))
+                    if (civilians) for (side in listOf(-1, 1)) world.civilians += Civilian(90L + side, Vec2(20.0 + side * aside, 300.0 - metres - behind))
+                }
+                val world = play(civilians = true)
+                val open = play(civilians = false)
+                repeat(25) {
+                    Rules.BASE.step(world, input)
+                    Rules.BASE.step(open, input)
+                    val (end, free) = listOf(world, open).map { each -> each.events.filterIsInstance<Event.Miss>().map { it.at } }
+                    for ((at, usual) in end.zip(free)) {
+                        wide++
+                        for (man in world.civilians) assertTrue(distanceToLine(man.pos, world.soldier.pos, at) >= 0.5, "Seed $seed, civilian at ${man.pos}, round to $at")
+                        val target = world.foes[0].pos
+                        assertEquals(headingOf(usual - target), headingOf(at - target), 1e-9, "The same direction as without them")
+                    }
+                    assertEquals(open.rng.state, world.rng.state, "Civilians take no draw")
+                    assertEquals(open.events.count { it is Event.Shot }, world.events.count { it is Event.Shot }, "and stop no shot from here")
+                }
+            }
+            assertTrue(wide > 1000, "Only $wide rounds went wide")
+        }
+    }
+
+    @Test
     fun `Fire · a launcher round is a blast and every other round a bullet`() {
         for (weapon in Weapon.entries.filter { it != Weapon.KHUKRI }) {
             val world = lane()

@@ -144,7 +144,13 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
     val damage = damageAt(weapon, distance(from, to), heightFactor(world, from, to))
     // A round that has lost all its force falls short, however well it was aimed.
     val wide = world.rng.next() >= chance || damage <= 0.0
-    val end = if (wide) to + forward(world.rng.next() * 2 * PI) * world.rng.between(MISS_NEAR, MISS_FAR) else to
+    var end = to
+    if (wide) {
+        val aside = forward(world.rng.next() * 2 * PI)
+        end = to + aside * world.rng.between(MISS_NEAR, MISS_FAR)
+        // Every civilian is farther from the line to his man than this, so a round that lands so near him misses them all.
+        if (shooter is Soldier && civilianInLine(world, from, end)) end = to + aside * MISS_NEAR
+    }
     val path = bulletPath(world, from, shooter.eyes, end, target.eyes, weapon.penetration)
     // Cover takes the whole round, however far it flew. The path is already known, so even the round that breaks it is slowed.
     if (!wide) for (piece in path.crossed) damageCover(world, piece.id, weapon.damage)
