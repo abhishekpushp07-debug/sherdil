@@ -79,7 +79,7 @@ takecover idle 3 7ff5b4ab705bc376
 takecover idle 4 add9498e34432c27
 takecover idle 5 a1cef3d08b0d2a18
 takecover random 1 74798f91ccecca68
-takecover random 2 2e9df0cb08b0a400
+takecover random 2 e5d7ac92948b3a72
 takecover random 3 6e4deac2a8d5c60c
 takecover random 4 902422813fa8e19f
 takecover random 5 c85e68a01d23f5a3
@@ -102,4 +102,4 @@ range fighter 1 6e486b7650b33809
 range fighter 2 6faa3f530ff44ba8
 range fighter 3 be41ef94b25ef611
 range fighter 4 8e2cd1b357ac5daf
-range fighter 5 7f62b3faf159093c
+range fighter 5 52ab36609d2dea6d
