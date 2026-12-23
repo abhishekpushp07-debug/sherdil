@@ -2,6 +2,7 @@ package app.sherdil.actors.walk
 
 import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Placement
+import app.sherdil.actors.rig.Quat
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.mix
@@ -28,6 +29,9 @@ private const val FASTEST_TURN = 0.12
 
 /** And no more than this in all on the way down or up, in radians. The rest he turns when he lies. */
 private const val MOST_TURN = 0.2
+
+/** So far his body may point away from the boot he kneels down over. */
+private const val MOST_TWIST = 0.35
 
 /** An arm or a leg. */
 private data class ArmOrLeg(val side: Side, val arm: Boolean)
@@ -189,8 +193,11 @@ private class Way(val top: Low, private val first: Side) {
         val here = if (held(boot.toeHeld)) start else landed ?: start
         val way = here.inverse() * wish.at
         val ahead = if (held(boot.toeHeld)) boot.print.z - 0.05..boot.print.z else if (landed != null) -0.12..0.0 else -0.35..0.0
-        val angle = (here.turn.inverse() * wish.turn).toRotationVector().length
-        return Frame(here * Vec3(0.0, way.y, way.z.coerceIn(ahead)), slerp(here.turn, wish.turn, MOST_TURN / max(MOST_TURN, angle)))
+        fun Quat.heading() = (this * Vec3.FORWARD).let { headingOf(Vec2(it.x, it.z)) }
+        val most = turn(0.0, (here.turn.inverse() * wish.turn).heading()).coerceIn(-MOST_TURN, MOST_TURN)
+        // Over a boot that points elsewhere his knee would not bend.
+        val twist = if (held(boot.toeHeld)) turn(0.0, boot.turn.heading()) else 0.0
+        return Frame(here * Vec3(0.0, way.y, way.z.coerceIn(ahead)), here.turn * Quat.about(Vec3.UP, -most.coerceIn(twist - MOST_TWIST, twist + MOST_TWIST)))
     }
 
     /** Which part of its way to the other place the trunk goes between two moments. It begins with a push and comes to rest. */

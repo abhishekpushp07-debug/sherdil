@@ -1,7 +1,9 @@
 package app.sherdil.checkpoint
 
 import app.sherdil.rules.Difficulty
+import app.sherdil.rules.Part
 import app.sherdil.rules.World
+import app.sherdil.save.Best
 import app.sherdil.save.Capture
 import app.sherdil.save.Claim
 import app.sherdil.save.Header
@@ -20,16 +22,21 @@ sealed interface Found {
     data object Nothing : Found
 
     /** The world still has the fingers that were on the screen. The README of this module says what to do before the first tick. */
-    data class Game(val header: Header, val world: World, val from: Generation) : Found
+    data class Game(val header: Header, val world: World, val from: Generation, val sitting: Part? = null) : Found
 
     /** A save belongs to a newer game. */
     data object TooNew : Found
 
-    /** There are saves and none can be played. The player chooses what to do. */
-    data object Unusable : Found
+    /**
+     * There are saves and none can be played. The player chooses what to do. When the newest one is whole and only its mission
+     * has been changed since, changed says which run it was, so the host can offer to begin that mission again.
+     */
+    data class Unusable(val changed: Header? = null) : Found {
+        val notice get() = if (changed == null) Notice.SAVES_UNUSABLE else Notice.MISSION_CHANGED
+    }
 
-    /** The disk did not answer, which says nothing about the save. Trying again may help. If it does not, the player chooses as with Unusable. */
-    data class CouldNotRead(val reason: String) : Found
+    /** The disk or the host did not answer, which says nothing about the save. Trying again may help. silent names the files that the disk did not give. */
+    data class CouldNotRead(val reason: String, val silent: Set<String> = emptySet()) : Found
 }
 
 /** PREVIOUS stands in for a latest save that is damaged or missing. ANOTHER_RUN does too, but it comes from an earlier attempt or another map, so ask the player. */
@@ -41,15 +48,55 @@ sealed interface Saved {
 
     /** A save from a newer game is in the way, and only the player may move it aside. */
     data object BlockedByNewer : Saved
-    data class Failed(val notice: Notice, val reason: String) : Saved
+
+    /** While the files in silent do not answer, no save succeeds. When that lasts, the player may choose to have them moved aside. */
+    data class Failed(val notice: Notice, val reason: String, val silent: Set<String> = emptySet()) : Saved
 }
 
 /** Short messages for the player. */
-enum class Notice {
-    STORAGE_FULL, SAVE_FAILED, SAVE_TOO_NEW, SAVES_UNUSABLE;
+enum class Notice(private val hinglish: String, private val hindi: String, private val english: String) {
+    STORAGE_FULL(
+        "Phone ki storage bhar gayi hai. Yeh step save nahi hua. Thodi jagah khaali karein.",
+        "फ़ोन की स्टोरेज भर गई है। यह कदम सेव नहीं हुआ। थोड़ी जगह खाली करें।",
+        "Your phone's storage is full. This step was not saved. Please free some space.",
+    ),
+    SAVE_FAILED(
+        "Yeh step save nahi ho paya. Aap khelte rahein, agle step par phir koshish hogi.",
+        "यह कदम सेव नहीं हो पाया। आप खेलते रहें, अगले कदम पर फिर कोशिश होगी।",
+        "This step could not be saved. Play on, and the next step will try again.",
+    ),
+    SAVE_TOO_NEW(
+        "Yeh save game ke naye version ka hai. Aage khelne ke liye game update karein.",
+        "यह सेव गेम के नए वर्ज़न का है। आगे खेलने के लिए गेम अपडेट करें।",
+        "This save is from a newer version. Please update the game to go on.",
+    ),
+    SAVES_UNUSABLE(
+        "Purana save khul nahi paya. Aap nayi shuruaat kar sakte hain. Purani files rakhi rahengi.",
+        "पुराना सेव खुल नहीं पाया। आप नई शुरुआत कर सकते हैं। पुरानी फ़ाइलें रखी रहेंगी।",
+        "Your save could not be opened. You can begin again. The old files will be kept.",
+    ),
+    MISSION_CHANGED(
+        "Game update mein yeh mission badal gaya hai. Ise shuru se khelein. Purana save rakha rahega.",
+        "गेम अपडेट में यह मिशन बदल गया है। इसे शुरू से खेलें। पुराना सेव रखा रहेगा।",
+        "An update has changed this mission. Please play it from the start. The old save will be kept.",
+    );
 
-    fun text(language: Language): String = TODO("N034.26")
+    fun text(language: Language): String = when (language) {
+        Language.HINGLISH -> hinglish
+        Language.HINDI -> hindi
+        Language.ENGLISH -> english
+    }
 }
+
+/** What to tell the player when saving failed. Java has no type of its own for a full disk, so only the system's words tell. */
+fun noticeOf(problem: Throwable): Notice {
+    val full = generateSequence(problem) { it.cause }.take(DEEPEST_CAUSE).any { cause -> FULL.any { it in cause.message.orEmpty() } }
+    return if (full) Notice.STORAGE_FULL else Notice.SAVE_FAILED
+}
+
+/** Exceptions may name each other as their causes for ever. */
+private const val DEEPEST_CAUSE = 10
+private val FULL = listOf("ENOSPC", "No space left on device", "EDQUOT", "Disk quota exceeded")
 
 /**
  * The latest checkpoint, the one before it in the same run, and the last one of an earlier run, in one folder.
@@ -61,28 +108,33 @@ class CheckpointStore(private val files: Files, private val records: Records) {
 
     /** The newest save that is whole. */
     fun open(): Found {
-        var unusable = false
+        val silent = LinkedHashMap<String, IOException>()
+        var first: Reading? = null
         for ((name, generation) in GENERATIONS) {
             val reading = try {
                 look(name)
             } catch (problem: IOException) {
-                return Found.CouldNotRead(problem.toString())
+                silent[name] = problem
+                continue
             }
-            when (reading) {
-                is Reading.Opened -> return Found.Game(reading.header, reading.world, generation)
-                is Reading.TooNew -> return Found.TooNew
-                null -> {}
-                else -> unusable = true
+            when {
+                // The silent one may be newer, so nothing older is offered in its place.
+                silent.isNotEmpty() -> {}
+                reading is Reading.Opened -> return Found.Game(reading.header, reading.world, generation, reading.sitting)
+                reading is Reading.TooNew -> return Found.TooNew
+                reading is Reading.CouldNotLook -> return Found.CouldNotRead(reading.reason)
+                first == null -> first = reading
             }
         }
-        return if (unusable) Found.Unusable else Found.Nothing
+        silent.values.firstOrNull()?.let { return Found.CouldNotRead(it.toString(), silent.keys) }
+        return if (first == null) Found.Nothing else Found.Unusable((first as? Reading.MapChanged)?.header)
     }
 
     /** At every moment the old save or the new one is whole on the disk, under a name that open() looks at. */
     fun save(capture: Capture): Saved = try {
-        val there = HashMap<String, Reading>()
-        for (name in GENERATIONS.keys) look(name)?.let { there[name] = it }
+        val (there, silent) = lookAtAll()
         if (there.values.any { it is Reading.TooNew }) Saved.BlockedByNewer
+        else if (silent.isNotEmpty()) unanswered(silent)
         else {
             files.writeWaiting(LATEST, records.write(capture))
             val written = look(waiting(LATEST))
@@ -93,7 +145,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
         }
     } catch (problem: Throwable) {
         // Also what a codec throws. A save that fails must not end the game.
-        Saved.Failed(Notice.SAVE_FAILED, problem.toString())
+        Saved.Failed(noticeOf(problem), problem.toString())
     }
 
     /** Moves the older saves one place back. After each move a whole save, or a file that says one was there, is still in some place. */
@@ -114,42 +166,49 @@ class CheckpointStore(private val files: Files, private val records: Records) {
         }
     }
 
-    /** Null when there is no such file. It throws when the disk or the host does not answer, because that says nothing about the save. */
-    private fun look(name: String): Reading? = read(name)?.also(::requireAnswer)
+    /** What is there, and what the disk said about the files that it did not give. It throws when the host does not answer. */
+    private fun lookAtAll(): Pair<MutableMap<String, Reading>, Map<String, IOException>> {
+        val there = LinkedHashMap<String, Reading>()
+        val silent = LinkedHashMap<String, IOException>()
+        for (name in GENERATIONS.keys) {
+            val reading = try {
+                look(name)
+            } catch (problem: IOException) {
+                silent[name] = problem
+                continue
+            }
+            if (reading is Reading.CouldNotLook) throw IOException(reading.reason)
+            if (reading != null) there[name] = reading
+        }
+        return there to silent
+    }
 
-    private fun read(name: String): Reading? {
+    /** Null when there is no such file. */
+    private fun look(name: String): Reading? {
         val size = files.size(name) ?: return null
         return if (size > Records.MAX_BYTES) Reading.Damaged("$name is too large to be ours") else records.read(files.read(name))
     }
 
-    private fun requireAnswer(reading: Reading) {
-        if (reading is Reading.CouldNotLook) throw IOException(reading.reason)
-    }
+    private fun unanswered(silent: Map<String, IOException>) = Saved.Failed(Notice.SAVE_FAILED, silent.values.first().toString(), silent.keys)
 
     /**
-     * The player has chosen what to do about saves that cannot be opened: go on from an older one, or begin again. Both need the
-     * way clear. Every save that this game cannot open, or that the disk does not give, is kept under another name. Whole saves
-     * stay where they are, so open() finds the older one, and the game can save again.
+     * The player has chosen what to do about saves that are in the way: go on from an older one, or begin again. Every save that
+     * this game cannot open is kept under another name. Whole saves stay where they are, so open() finds the older one, and the
+     * game can save again.
+     *
+     * Give it the silent files that the player was asked about, from CouldNotRead or Failed. They are kept aside too when they
+     * do not answer in two looks. When any other file does not answer, it may be the good one, so nothing at all is moved.
      */
-    fun clearTheWay(): Saved = try {
-        for (name in GENERATIONS.keys.filter(::isInTheWay)) files.setAside(name)
-        Saved.Done
-    } catch (problem: IOException) {
-        Saved.Failed(Notice.SAVE_FAILED, problem.toString())
-    }
-
-    private fun isInTheWay(name: String): Boolean {
-        val reading = try {
-            read(name)
-        } catch (once: IOException) {
-            try {
-                read(name)
-            } catch (twice: IOException) {
-                return true
-            }
+    fun clearTheWay(silent: Set<String> = emptySet()): Saved = try {
+        val once = lookAtAll()
+        val (there, still) = if (once.second.isEmpty()) once else lookAtAll()
+        if (still.keys.any { it !in silent || it !in once.second }) unanswered(still)
+        else {
+            for (name in GENERATIONS.keys) if (name in still || there[name].let { it != null && it !is Reading.Opened }) files.setAside(name)
+            Saved.Done
         }
-        reading?.let(::requireAnswer)
-        return reading != null && reading !is Reading.Opened
+    } catch (problem: IOException) {
+        Saved.Failed(noticeOf(problem), problem.toString())
     }
 
     private companion object {
@@ -186,9 +245,9 @@ class ProfileStore(private val files: Files) {
         return if (found.all { it == null }) problem?.let { throw it } ?: Profile() else together(found)
     }
 
-    /** Saves the player's preferences. The functions below keep the rest. Answers with the results to pay now. */
+    /** Saves only the player's choices, the language and the chosen level. The functions below keep the rest. Answers with the results to pay now. */
     @Synchronized
-    fun save(profile: Profile): Set<Claim> = update { it.copy(language = profile.language) }
+    fun save(profile: Profile): Set<Claim> = update { it.copy(language = profile.language, levels = it.levels.copy(chosen = profile.levels.chosen)) }
 
     /** Call it once, before the first tick of a new attempt, and never on a resume. Answers with the results to pay now. */
     @Synchronized
@@ -205,6 +264,10 @@ class ProfileStore(private val files: Files) {
         if (NAMES.any { read(it) == null }) update { it }
         return update { if (claim.attempt in it.attempts) it.copy(claimed = it.claimed + claim) else it }
     }
+
+    /** Keeps this win if it is better than the best one so far. The same win twice changes nothing. Answers with the results to pay now. */
+    @Synchronized
+    fun recordWin(scenario: String, win: Best): Set<Claim> = update { it.copy(levels = it.levels.record(scenario, win)) }
 
     /**
      * Counts a completed mission once for each attempt. change turns the izzat from before into the new one and is not called
@@ -237,7 +300,11 @@ class ProfileStore(private val files: Files) {
 
     /** The first file is written first, so it is the newer one whenever they differ. */
     private fun together(found: List<Profile?>): Profile = found.filterNotNull().let { sound ->
-        (sound.firstOrNull() ?: Profile()).copy(claimed = sound.flatMapTo(LinkedHashSet()) { it.claimed }, attempts = sound.flatMapTo(LinkedHashSet()) { it.attempts })
+        val newest = sound.firstOrNull() ?: Profile()
+        newest.copy(
+            claimed = sound.flatMapTo(LinkedHashSet()) { it.claimed }, attempts = sound.flatMapTo(LinkedHashSet()) { it.attempts },
+            levels = sound.flatMap { it.levels.best.entries }.fold(newest.levels) { levels, (scenario, win) -> levels.record(scenario, win) },
+        )
     }
 
     /** A profile that this game cannot read is kept aside, because a newer game may still want it. */

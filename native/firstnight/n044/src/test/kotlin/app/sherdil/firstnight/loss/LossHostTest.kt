@@ -1,6 +1,7 @@
 package app.sherdil.firstnight.loss
 
 import app.sherdil.firstnight.Attempt
+import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.chowki7
 import app.sherdil.rules.Digest
@@ -14,8 +15,6 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
-import app.sherdil.save.SessionInput
-import app.sherdil.save.inputFrom
 import app.sherdil.save.forgetFingers
 import java.lang.ref.WeakReference
 import kotlin.test.Test
@@ -83,7 +82,7 @@ class LossHostTest {
 
     @Test
     fun `Loss host · after ten defeats against real foes no old night is kept alive`() {
-        val attempt = Attempt(chowki7(), enemies, seed = 7)
+        val attempt = FirstNight.attempt(seed = 7)
         val player = Player()
         while (Night.of(attempt.world).step?.id != "chowki7_plant") attempt.step(player.work(attempt.world))
         val sound = BattleSound(object : Mixer {
@@ -122,46 +121,209 @@ class LossHostTest {
         sound.after(attempt.world)
     }
 
-    /** A button, and what shows that it did its work. */
-    private class Button(val name: String, val down: Input, val worked: (World) -> Boolean)
+    /** A button, and what shows that it did its work. It is sent for the one tick of the press. */
+    private class Button(val name: String, val touch: Input, val worked: (World) -> Boolean)
 
+    private val drop = Button("drop", Input(drop = true)) { it.soldier[Slot.LONG0] == null }
+    private val take = Button("take", Input(take = FIRST_DEVICE)) { it.lacks(FIRST_DEVICE) }
     private val buttons = listOf(
-        Button("drop", quiet.copy(drop = true)) { it.soldier[Slot.LONG0] == null },
-        Button("swap", quiet.copy(swap = Slot.KHUKRI)) { it.soldier.hand == Slot.KHUKRI },
-        Button("roll", quiet.copy(my = -1.0, roll = true)) { it.soldier.pos != BETWEEN_THE_DEVICES },
-        Button("take", quiet.copy(take = FIRST_DEVICE)) { it.lacks(FIRST_DEVICE) },
+        drop,
+        Button("swap", Input(swap = Slot.KHUKRI)) { it.soldier.hand == Slot.KHUKRI },
+        Button("roll", Input(my = -1.0, roll = true)) { it.soldier.pos != BETWEEN_THE_DEVICES },
+        take,
     )
 
     private fun World.lacks(item: Long) = items.none { it.id == item }
 
-    /** He falls with this button down, and the finger stays where it is through the retry. */
-    private fun fallHolding(button: Button) = inTheArmoury().apply {
-        fall()
-        step(button.down)
-        retry()
+    /** One finger on one button. It is over once the finger is lifted. */
+    private class Press(val finger: Int, val touch: Input, var over: Boolean = false)
+
+    /** The touch part of a host. Each press on a control is sent once and in order, and those from before a retry never. */
+    private class Glass(var attempt: Attempt) {
+        private val waiting = mutableListOf<Press>()
+        private var last = Input()
+        private var fingers = attempt.world.forgetFingers()
+
+        fun down(finger: Int, button: Button) { waiting += Press(finger, button.touch) }
+
+        /** A tap can begin and end between two ticks, so lifting the finger takes nothing back. */
+        fun up(finger: Int) { waiting.find { it.finger == finger && !it.over }?.over = true }
+
+        /** The system took the finger away, so what it was doing never was a press. Its finished taps stay. */
+        fun cancel(finger: Int) { waiting.removeAll { it.finger == finger && !it.over } }
+
+        fun retry() {
+            attempt.retry()
+            begin()
+        }
+
+        fun startOver() {
+            attempt = Attempt(chowki7(), Rules.BASE, seed = 7)
+            begin()
+        }
+
+        private fun begin() {
+            fingers = attempt.world.forgetFingers()
+            waiting.clear()
+            last = Input()
+        }
+
+        /** Whether both press the same control. One Input has room for one of them. */
+        private fun Input.clashes(other: Input) =
+            drop && other.drop || roll && other.roll || swap != null && other.swap != null || take != null && other.take != null
+
+        fun play(ticks: Int) = repeat(ticks) {
+            var touch = Input()
+            // The rules see a second press on the same control only after a tick without it.
+            while (waiting.isNotEmpty() && !waiting.first().touch.let { it.clashes(touch) || it.clashes(last) }) {
+                val one = waiting.removeFirst().touch
+                touch = Input(
+                    mx = touch.mx + one.mx, my = touch.my + one.my, drop = touch.drop || one.drop, roll = touch.roll || one.roll,
+                    swap = touch.swap ?: one.swap, take = touch.take ?: one.take,
+                )
+            }
+            last = touch
+            attempt.step(fingers.input(touch))
+        }
     }
 
-    private fun Attempt.hold(finger: SessionInput) = repeat(20) { step(world.inputFrom(finger, run.toLong())) }
+    /** He falls, finger 1 goes down on this button, and it stays where it is through the retry. */
+    private fun fallHolding(button: Button) = inTheArmoury().let { attempt ->
+        val glass = Glass(attempt)
+        attempt.fall()
+        glass.down(1, button)
+        glass.retry()
+        attempt to glass
+    }
 
     @Test
-    fun `Loss host · a finger that stayed down through the retry does nothing, and a new press works at once`() {
+    fun `Loss host · a finger that stayed down through the retry does nothing until it is lifted and pressed again`() {
         for (button in buttons) {
-            val careless = fallHolding(button)
-            repeat(20) { careless.step(button.down) }
+            val careless = inTheArmoury().apply { fall(); step(button.touch); retry() }
+            repeat(20) { careless.step(button.touch.copy(holdFire = true)) }
             assertTrue(button.worked(careless.world), "Handed on as it is, the old ${button.name} acts by itself")
 
-            val attempt = fallHolding(button)
-            attempt.world.forgetFingers()
-            attempt.hold(SessionInput(session = attempt.run - 1L, button.down))
+            val (attempt, glass) = fallHolding(button)
+            glass.play(20)
             assertFalse(button.worked(attempt.world), "The old ${button.name} still works")
-            attempt.hold(SessionInput(session = attempt.run.toLong(), button.down))
+            glass.up(1)
+            glass.play(20)
+            assertFalse(button.worked(attempt.world), "The ${button.name} works when the old finger is lifted")
+            glass.down(1, button)
+            glass.play(20)
             assertTrue(button.worked(attempt.world), "The new ${button.name} does nothing after the old finger")
 
-            val prompt = fallHolding(button)
-            prompt.world.forgetFingers()
-            prompt.hold(SessionInput(session = prompt.run.toLong(), button.down))
+            val (prompt, other) = fallHolding(button)
+            other.up(1)
+            other.down(1, button)
+            other.play(20)
             assertTrue(button.worked(prompt.world), "The new ${button.name} does nothing on the first tick")
         }
+    }
+
+    @Test
+    fun `Loss host · one press on drop after the retry throws away one thing, however long it lasts`() {
+        val (attempt, glass) = fallHolding(drop)
+        val before = attempt.world.items.size
+        glass.play(20)
+        glass.up(1)
+        glass.down(1, drop)
+        glass.play(60)
+        assertEquals(before + 1, attempt.world.items.size)
+    }
+
+    @Test
+    fun `Loss host · a finger that stayed down while he starts over does nothing in the new night`() {
+        val glass = Glass(inTheArmoury())
+        glass.attempt.fall()
+        glass.down(1, drop)
+        glass.startOver()
+        glass.play(20)
+        assertFalse(drop.worked(glass.attempt.world))
+        glass.up(1)
+        glass.down(1, drop)
+        glass.play(20)
+        assertTrue(drop.worked(glass.attempt.world))
+    }
+
+    @Test
+    fun `Loss host · of an old and a new finger only the new one counts`() {
+        val (attempt, glass) = fallHolding(drop)
+        glass.down(2, take)
+        glass.play(20)
+        assertTrue(take.worked(attempt.world))
+        assertFalse(drop.worked(attempt.world), "The old finger threw his rifle away")
+        glass.up(1)
+        glass.play(20)
+        assertFalse(drop.worked(attempt.world))
+    }
+
+    @Test
+    fun `Loss host · a tap that begins and ends between two ticks still counts, and only once`() {
+        val (attempt, glass) = fallHolding(take)
+        val before = attempt.world.items.size
+        glass.up(1)
+        glass.down(1, drop)
+        glass.up(1)
+        glass.play(20)
+        assertTrue(drop.worked(attempt.world))
+        assertEquals(before + 1, attempt.world.items.size)
+    }
+
+    @Test
+    fun `Loss host · a finger the system takes away leaves no press behind`() {
+        val (attempt, glass) = fallHolding(take)
+        glass.cancel(1)
+        glass.play(5)
+        assertFalse(take.worked(attempt.world))
+        glass.down(1, take)
+        glass.cancel(1)
+        glass.play(5)
+        assertFalse(take.worked(attempt.world), "It was taken away before the tick")
+        glass.down(1, take)
+        glass.play(20)
+        assertTrue(take.worked(attempt.world))
+    }
+
+    @Test
+    fun `Loss host · quick taps of one finger all count, in their order`() {
+        // Drop and then take, both before the next tick.
+        val (attempt, glass) = fallHolding(take)
+        glass.up(1)
+        for (button in listOf(drop, take)) { glass.down(1, button); glass.up(1) }
+        glass.play(1)
+        assertTrue(drop.worked(attempt.world) && take.worked(attempt.world), "Different buttons go out together")
+
+        // A second tap on the same button waits until the first has been let go, or it would be one long press.
+        val (twice, other) = fallHolding(drop)
+        other.up(1)
+        for (id in listOf(FIRST_DEVICE, SECOND_DEVICE)) { other.down(1, Button("take $id", Input(take = id)) { it.lacks(id) }); other.up(1) }
+        other.down(1, drop)
+        other.play(1)
+        assertTrue(twice.world.lacks(FIRST_DEVICE) && !twice.world.lacks(SECOND_DEVICE) && !drop.worked(twice.world))
+        other.play(2)
+        assertTrue(twice.world.lacks(SECOND_DEVICE) && drop.worked(twice.world))
+    }
+
+    @Test
+    fun `Loss host · a press the system takes away leaves the finished tap before it, and other fingers, alone`() {
+        val (attempt, glass) = fallHolding(take)
+        glass.up(1)
+        glass.down(1, drop)
+        glass.up(1)
+        glass.down(2, buttons.single { it.name == "swap" })
+        glass.down(1, take)
+        glass.cancel(1)
+        glass.play(20)
+        assertTrue(drop.worked(attempt.world), "The finished tap is gone")
+        assertEquals(Slot.KHUKRI, attempt.world.soldier.hand, "The other finger is gone")
+        assertFalse(take.worked(attempt.world))
+        // A finished tap cannot be taken back.
+        glass.down(1, take)
+        glass.up(1)
+        glass.cancel(1)
+        glass.play(20)
+        assertTrue(take.worked(attempt.world))
     }
 
     @Test

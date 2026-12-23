@@ -126,8 +126,10 @@ private fun MeshBuilder.lay(piece: Piece, places: List<Vec3>, raw: IntArray, sha
         val at = places[i]
         val n = normal(at)
         val c = piece.colour(at, n)
-        val bent = carried(at, skinAt(at, piece.follows)) * 0.5
-        traits[i] = doubleArrayOf(at.x, at.y, at.z, n.x * FOLDS, n.y * FOLDS, n.z * FOLDS, bent.x, bent.y, bent.z, c.x * PAINT, c.y * PAINT, c.z * PAINT)
+        val skin = skinAt(at, piece.follows)
+        val bent = carried(at, skin)
+        val turned = (carried(at + n * 0.01, skin) - bent) * 0.01
+        traits[i] = doubleArrayOf(at.x, at.y, at.z, n.x * FOLDS, n.y * FOLDS, n.z * FOLDS, bent.x * 0.5, bent.y * 0.5, bent.z * 0.5, turned.x, turned.y, turned.z, c.x * PAINT, c.y * PAINT, c.z * PAINT)
     }
     val kept = simplified(raw, traits.requireNoNulls(), piece.triangles)
 
@@ -159,11 +161,11 @@ private const val PAINT = 0.03
 private val CROUCHED = palette(Pose().apply {
     for (side in Side.entries) {
         raiseArm(side, turnX(80.0) * turnZ(30.0 * side.sign))
-        bend(forearm(side), flex = 100.0, twist = 40.0)
+        bend(forearm(side), flex = 135.0, twist = 40.0)
         bend(hand(side), flex = 40.0)
         for (digit in Digit.entries) curl(side, digit, 50.0)
         bend(thigh(side), flex = 80.0, aside = 15.0)
-        bend(shin(side), flex = 90.0)
+        bend(shin(side), flex = 130.0)
         bend(foot(side), flex = 15.0)
         bend(toe(side), flex = 30.0)
     }

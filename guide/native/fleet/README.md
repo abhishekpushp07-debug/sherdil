@@ -127,6 +127,20 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 41. **A muzzle flash is only a picture.** It gives nobody away in the first night. The groups come out of cover about 35 m away instead, because a rifleman sees 22.5 m in the dark. (N039)
 42. **He shoots at a man he may shoot.** That means nobody protected is in the line and a steady aim reaches `fire_at`. Such a man comes before all others; a tapped man always stays the target. (N008)
 43. **New owners.** M11 takes N041, M04 takes N043, M05 builds `native/watch`, a film tool that shows a real fight, M06 reviews `native/ai` as a whole and M02 `native/rules`.
+44. **A dropped gun holds the rounds that were left in it**, at most one magazine, for the dead and for a man who gives up alike. `drops` on `FoeKind` says which gun a kind leaves behind. (M16 builds it in the rules, N073 reads it)
+45. **Men behind cover stay down about 15 s after the last shot**, then they come out, not all in the same second. (N023)
+46. **The bodies of the foes** are a gap in the plan: no pocket says how a man falls, aims, reloads or gives up. M02 builds `app.sherdil.actors.foe`, falls first.
+47. **The phone may have Android 8.** `native/rules/gradlew -p native/android-api check` looks through everything that goes into the game for calls it does not know. Run it before you publish code that uses a new Java function.
+48. **A burst that has begun is finished.** If he ducks after the first round, the others go to the place where he was seen last. This adds to 35 and replaces S013.17 in this one point. (N023)
+49. **Men who are outranged leave the light.** Shot at from beyond their sight they take cover, prefer the darker of two equal places and never pause under a lamp while they are Alert. Only a gunner may spray towards a sound. (N023)
+50. **Nobody walks through anybody.** `followPath` goes round another living person within about 0.7 m or waits for him. (N023 for everybody, N025 keeps squad mates 4 to 8 m apart)
+51. **One small table says where a phase stands.** Every machine keeps `evidence/Claude/status/N0xx.csv` with 30 rows, `pocket,state,commit,waits_for`, and changes it in the same commit as the evidence. The states are proved, built, waits and open; `fleet/status.py` says what they mean, checks the table and compiles all of them. A pocket is only proved when somebody who did not write it broke its check and accepted it.
+52. **The dark counts for his gun as well.** The light and weather factor of `design2/senses.json` applies to the sight on his gun: iron sight 80 m by day, 40 m at an unlit man at night, full range at a man beside a lamp or under a flare. He still sees them, only the gun waits and says why. Before, 160 nights passed without one enemy round, because a rifleman sees 22.5 m in the dark and he shot to 80 m. (N008)
+53. **The groups of the first night are squads** with a `SquadPlan`, so they cover each other and can give up. (N039)
+54. **One entry for the whole first night.** `app.sherdil.firstnight.FirstNight` in `n044` holds the mission, the rules of every phase, the codecs and the start of an attempt. Pilots, replays, benches, the film tool and the app play exactly that, so nobody can forget one half of a rule. The armoury door (N041.12) is on. (N044)
+55. **The camera counts for a fair entry.** A man may only enter where neither the soldier's eyes nor the camera behind and above him can see it. (N025, the patch is by N027)
+56. **Open: does his muzzle flash give away the place?** Decision 41 was made when his gun reached 80 m at night. M05 tries it at 40 m: a shot without a suppressor is a light on him for that moment, and whoever looks that way learns the place and nothing more. It comes only if the nights show that careless players then lose and careful ones win.
+57. **One revision number for all rules**, `FirstNight.REVISION`. It stays 1 until the first release. After that it goes up when a saved run would play on differently. Older saves still open, run logs of another number are refused. (N044, N034)
 
 ## From stand-ins to one real enemy
 

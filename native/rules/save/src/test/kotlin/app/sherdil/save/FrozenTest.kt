@@ -35,7 +35,9 @@ class FrozenTest {
     fun `Frozen · today's format has not moved a single byte`() {
         val frozen = frozen(format = 2)
 
-        assertContentEquals(frozen, records().save(fullWorld()))
-        assertSameWorld(fullWorld(), records().opened(frozen).world)
+        assertContentEquals(frozen, records().saveFull(fullWorld()))
+        val opened = records().opened(frozen)
+        assertSameWorld(fullWorld(), opened.world)
+        assertEquals(mapOf(1L to 2.0), (opened.sitting as Memory).lastSeen)
     }
 }

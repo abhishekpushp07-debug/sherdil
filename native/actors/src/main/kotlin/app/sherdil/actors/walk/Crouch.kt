@@ -41,6 +41,7 @@ internal class Lowering {
         val change = soldier?.change
         val shelter = soldier?.shelter
         val rest = restOf(body)
+        val was = at
         when {
             // He ducks, and is down on the tick that protects him.
             shelter != null && shelter.guard == Guard.PEEKING && shelter.ticks > 0 -> move(2.0, DUCK_TICKS - shelter.ticks + 1)
@@ -51,6 +52,9 @@ internal class Lowering {
             shelter != null -> move(rest, DUCK_TICKS)
             else -> move(rest, if (spent == 0) CROUCH_TICKS else min(spent + 3, CROUCH_TICKS))
         }
+        // He cannot fold up further than that, and while he is protected he does not come over the edge any more.
+        if (at > 2) stop(2.0)
+        if (shelter != null && shelter.guard == Guard.DUCKED && was >= BRINK && at < BRINK) stop(BRINK)
     }
 
     /** He is somewhere new, so nothing leads up to how he stands. */
@@ -66,6 +70,11 @@ internal class Lowering {
         speed = 0.0
         left = 0
         spent = 0
+    }
+
+    private fun stop(place: Double) {
+        at = place
+        speed = 0.0
     }
 
     private fun restOf(body: Body) = when ((body as? Soldier)?.guard) {

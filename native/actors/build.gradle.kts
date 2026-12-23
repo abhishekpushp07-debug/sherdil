@@ -49,5 +49,5 @@ fun toolTask(name: String, about: String, main: String) = tasks.register<JavaExe
 
 toolTask("look", "Draws the soldier: --args=\"body turn\"", "rig.tools.LookKt")
 toolTask("lookHold", "Draws the weapon holds", "hold.tools.HoldLookKt")
-
 toolTask("lookFloor", "Draws him going down, crawling, rising and rolling", "walk.tools.FloorLookKt")
+toolTask("lookFoe", "Draws the motions of a foe: --args=\"today ends\"", "foe.tools.FoeLookKt")

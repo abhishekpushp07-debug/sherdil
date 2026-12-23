@@ -115,9 +115,9 @@ class ProneTest {
         assertTrue(take.atTick(24)[HEAD].y < 0.5, "He lies first")
         assertTrue(take.atTick(59)[HEAD].y in 0.6..1.0, "Behind the sandbags his head is at ${take.atTick(59)[HEAD].y} m")
         assertTrue(take.atTick(100)[HEAD].y < 0.5, "He lies again")
-        // Behind the cover his boots may miss their places by a centimetre. How he walks out of it is not measured here.
+        // Behind the cover his boots may miss their places by a centimetre.
         check("to the cover", take.ticks(1, 59), slide = 0.01)
-        check("down again", take.ticks(68, 110), hop = 0.09)
+        check("down again", take.ticks(60, 110), hop = 0.09)
     }
 
     @Test fun `Prone · his helmet only sinks, his arms give, and he lies low with his head up`() {
