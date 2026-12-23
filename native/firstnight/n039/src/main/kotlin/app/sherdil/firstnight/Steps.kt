@@ -124,6 +124,7 @@ data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Lon
                 if (scenario.cover.none { it.id == step.fence }) add("Step ${step.id} has no fence ${step.fence}")
             }
             is Step.Collect -> if (roster.none { it.id == step.scout }) add("Nobody has the scout's id ${step.scout}")
+            else if (scenario.foes.any { it.id == step.scout }) add("No group brings the scout ${step.scout}")
             else -> {}
         }
     }
