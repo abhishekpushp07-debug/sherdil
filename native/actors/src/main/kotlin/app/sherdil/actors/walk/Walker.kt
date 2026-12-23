@@ -151,7 +151,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
 
         /** Grows from 0 to 1 while nothing happens. A calm man looks around. */
         private var calm = 0.0
-        private var now = from?.let(::takeOver) ?: pose()
+        private var now = from?.let(::takeOver) ?: legs.stand(::pose)
         private var last = now
         private var before = now
 
@@ -202,8 +202,10 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
             val fall = if (still) 0.0 else under(soon - step) - under(soon + step)
             val tilt = tilt(world.ground(body), soon, course.hips.at, if (still) forward(course.hips.at) else course.travel)
             val folded = min(1.0, course.low.at)
-            ground.follow(under(soon))
-            dip.follow((if (fall > 0) DIP * (1 - CROUCH_DOWNHILL * folded) else (DIP_UPHILL + CROUCH_UPHILL) * folded - DIP_UPHILL) * fall + 0.5 * (1 - folded) * tilt)
+            // At rest on steps his hips go by the boots he stands on.
+            val rest = if (still) legs.rests(world.ground(body)) else null
+            ground.follow(rest ?: under(soon))
+            dip.follow(if (rest != null) 0.0 else (if (fall > 0) DIP * (1 - CROUCH_DOWNHILL * folded) else (DIP_UPHILL + CROUCH_UPHILL) * folded - DIP_UPHILL) * fall + 0.5 * (1 - folded) * tilt)
             val beat = 2 * PI * (legs.left.cycle + 0.05)
             bob += (stride.bob * StrictMath.cos(beat) + stride.bobLate * StrictMath.sin(beat) - bob) * 0.7
             // Over the foot that has just landed, and there before the other one lifts.

@@ -23,6 +23,9 @@ private val ROOM_UP = listOf(0.03 to 0.12, 0.03 to 0.03, 0.005 to 0.035, 0.005 t
 
 /** Where the ground changes level by an edge, his hips go up or down over this distance to either side. */
 private const val RAMP = 0.40
+
+/** At rest no boot stands higher above him, or lower, than this. */
+private const val ONE_STEP = 0.25
 private const val LATE = 0.12
 
 /** The heights along a line, from so far before its start to so far past its end. */
@@ -55,20 +58,29 @@ internal fun Terrain.ramp(at: Vec2, travel: Vec2): Double {
  * The boot on the tread nearest to this place where the whole sole fits, for no boot stands across an edge. Where the ground goes up from the
  * standing boot, he does not step beside it again.
  */
-internal fun Terrain.tread(at: Vec2, yaw: Double, travel: Vec2, stands: Double): Foot {
+internal fun Terrain.tread(at: Vec2, yaw: Double, travel: Vec2, stands: Double) = seat(at, yaw, travel, stands) ?: print(this, at, yaw)
+
+/**
+ * Where a boot rests: the nearest such place along his way or to its side, because he may stand along an edge. It is no more than one step
+ * above or below his own height.
+ */
+internal fun Terrain.rest(at: Vec2, yaw: Double, travel: Vec2, own: Double) =
+    listOf(travel, Vec2(-travel.y, travel.x)).mapNotNull { seat(at, yaw, it, own - ONE_STEP, own + ONE_STEP) }.minByOrNull { distance(it.at, at) } ?: print(this, at, yaw)
+
+private fun Terrain.seat(at: Vec2, yaw: Double, travel: Vec2, stands: Double, highest: Double = 1e9): Foot? {
     if (level) return print(this, at, yaw)
     val ahead = forward(yaw)
     fun fits(place: Vec2, room: Pair<Double, Double>): Boolean {
         val sole = Profile(this, place, ahead, -HEEL_BACK - room.first, TIP_AHEAD + room.second)
         return !sole.edge || !Profile(this, place, ahead, -HEEL_BACK - room.first, TIP_AHEAD + room.first).edge && sole.highest(-1.0, 1.0) < height(place) + EDGE
     }
-    if (fits(at, ROOM[0])) return print(this, at, yaw)
+    if (highest == 1e9 && fits(at, ROOM[0])) return print(this, at, yaw)
     val up = height(at + ahead * TIP_AHEAD) > stands + EDGE
     for (room in if (up) ROOM_UP else ROOM) for (tries in 0..80) {
         val place = at + travel * ((tries + 1) / 2 * if (tries % 2 == 0) 0.01 else -0.01)
-        if (fits(place, room) && !(up && height(place) < stands + EDGE)) return print(this, place, yaw)
+        if (fits(place, room) && (if (highest == 1e9) !(up && height(place) < stands + EDGE) else height(place) in stands..highest)) return print(this, place, yaw)
     }
-    return print(this, at, yaw)
+    return null
 }
 
 /**
