@@ -10,6 +10,7 @@ import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.length
 import app.sherdil.rules.row
 import java.awt.BasicStroke
 import java.awt.Color
@@ -101,17 +102,22 @@ class Player(private val behind: Double = PLAYER_BEHIND) : View(if (behind == PL
 class Follow(private val id: Long, name: String = "follow", private val round: Double = 45.0, private val lens: Double = 30.0) : View("$name$id", 1) {
     override val nearest = 3.0
     private val swing = Swing(0.05)
+    private val footfalls = mutableListOf<Long>()
 
     override fun follow(world: World, men: Map<Long, Man>): Camera? {
         val body: Body = if (id == world.soldier.id) world.soldier else world.foe(id) ?: return null
+        repeat(men.getValue(id).landed.size) { footfalls += world.tick }
         // The soldier has his cover in front of him, so he is seen half from behind.
         val from = swing.toward(Math.toDegrees(body.heading) + if (body is Foe) round else 180 - round)
         return Camera.around(world.place(body.pos) + Vec3.UP * 0.95, from, height = 2.6, above = 10.0, lens = lens)
     }
 
     override fun mark(world: World, notes: List<Note>, camera: Camera, on: Graphics2D) {
-        val note = notes.find { it.foe.id == id } ?: return
-        on.text(note.toString().replace("  ", "   "), 8, HEIGHT - 12, Color.WHITE)
+        val note = notes.find { it.foe.id == id }
+        val steps = footfalls.count { it > world.tick - TICKS_PER_SECOND }
+        val text = note?.toString()?.replace("  ", "   ") ?: "%.2f m/s   $steps footfalls in the last second".format(world.soldier.velocity.length)
+        if (note == null) on.font = on.font.deriveFont(20f)
+        on.text(text, 8, HEIGHT - 12, Color.WHITE)
     }
 }
 
