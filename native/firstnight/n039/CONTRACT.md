@@ -5,7 +5,7 @@ Pure Kotlin, package `app.sherdil.firstnight`. `n039` holds the mission, the map
 ## What the host calls
 
 ```kotlin
-val night = Attempt(chowki7(), NIGHT_RULES, seed, options)  // start kit and mission state included
+val night = FirstNight.attempt(seed, options, slot)  // M20's, beside N044. Start kit and mission state included
 night.step(input)        // one tick
 night.world              // draw it, and read its events
 night.view()             // step, target, metres, seconds left, hut health, spots, the Uthao button, goals
@@ -22,7 +22,9 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 
 `mission.replay(log, rules)` plays a log from the right start. `InputLog.play` starts from the bare map with the wrong kit.
 
-**The armoury door** (N041) is not in `chowki7()`. A host that wants it writes `val (mission, rules) = nightWithDoor()` and uses both for the attempt and for its replay. On that map with other rules nobody could ever go in. `DoorOpened(door, kicked)` tells the sound and the picture that it opened.
+`FirstNight` is the night of the player in one place: its mission with the door of the armoury, its rules and its codecs. Hosts use it and nothing else. `Attempt(chowki7(), NIGHT_RULES, seed)` is the same night without the door, for the tests of this module.
+
+**The armoury door** (N041) is not in `chowki7()`. `nightWithDoor()` gives mission and rules together, for the attempt and for its replay, and `FirstNight` uses both. On that map with other rules nobody could ever go in. `DoorOpened(door, kicked)` tells the sound and the picture that it opened.
 
 ## Decisions
 
@@ -53,7 +55,7 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 
 ## Home
 
-`MISSIONS` is what the campaign offers. `Attempt(..., slot = SaveSlot.PRACTICE)` plays the same night for nothing: it has no deeds, so izzat stays as it is, and its saves belong in `SaveSlot.folder`, apart from the campaign's.
+M20's `FirstNight` beside N044 is what the campaign offers. `Attempt(..., slot = SaveSlot.PRACTICE)` plays the same night for nothing: it has no deeds, so izzat stays as it is, and its saves belong in `SaveSlot.folder`, apart from the campaign's.
 
 ## The view
 

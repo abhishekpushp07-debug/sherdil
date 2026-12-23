@@ -12,7 +12,10 @@ import kotlin.system.exitProcess
 const val GOLDEN_SEED = 1999L
 const val GOLDEN_TICKS = 1800L
 
-/** One minute of Chowki 7: he fetches both devices and places them, and the attack begins. */
+/**
+ * One minute of Chowki 7: he fetches both devices and places them, and the attack begins. It checks this module alone. The night of
+ * the player also has the door of the armoury and more, and is put together in FirstNight.
+ */
 fun walkedNight(legs: List<Leg>): World {
     val attempt = Attempt(chowki7(), NIGHT_RULES, GOLDEN_SEED)
     val walker = Walker(legs)
