@@ -57,6 +57,15 @@ fragment {
         return 1.0 - smoothstep(.00065,.0039 + .008*t,d);
     }
 
+    // Follow a ray towards the west from the corrugations or the real snow
+    // surface. Only the segment inside the brick stack and below its cap casts.
+    float flueShadow(highp vec3 pos) {
+        highp vec2 delta = pos.xz - vec2(57.15,97.55);
+        highp float enter = max(.0,max(delta.x - .224,(delta.y - .2505)*4.4));
+        highp float leave = min((10.261 - pos.y)*(.88/.43),min(delta.x + .224,(delta.y + .2505)*4.4));
+        return smoothstep(-.06,.14,leave - enter);
+    }
+
     vec3 deckSheet(vec3 colour, highp vec2 at) {
         highp vec2 p = at - vec2(81.0,93.0);
         // The folded seams run north every 40 cm. Put a narrow catchlight
@@ -425,12 +434,31 @@ fragment {
                     col = mix(col, vec3(.82,.88,.94) + ripple * .48, frost * .91);
                 } else if (finish < .65) {
                     float weather = variation(pos.xz * vec2(2.2,.24));
-                    float rust = smoothstep(.073,.23,weather + .55*variation(pos.xz * .31));
+                    float patina = variation(pos.xz * .31);
+                    float rust = smoothstep(.073,.23,weather + .55*patina);
                     col = mix(col * (1.03 + .37*weather),vec3(.40,.235,.15),rust*.61);
                     col += vec3(.18,.137,.101) * key;
+                    if (pos.x < 60.0 && pos.y > 6.78) {
+                        // Snow catches in the low folds under the ridge and breaks
+                        // into separate streaks at the verge. Follow the measured
+                        // depth of the bent metal rather than drawing vertical bands.
+                        highp float run = abs(pos.z-96.0);
+                        highp float lift = pos.y + .68*run - 10.0;
+                        float pocket = .028 - lift + .19*weather + .29*patina;
+                        float drift = smoothstep(.036,.127,pocket + .078*(1.0-smoothstep(.21,.92,run)));
+                        col *= .87 + .56*weather + .23*patina;
+                        col = mix(col,vec3(.74,.80,.85) + .34*weather, .73*drift);
+                        col *= 1.0 - .47*flueShadow(pos);
+                    }
                 } else if (finish < .75) {
                     float powder = texture(materialParams_snowpack,pos.xz * .39).g - .77;
                     col = mix(col,vec3(.82,.88,.94),.48) * (.83 + .28*key + .65*powder);
+                    if (pos.x < 60.0 && pos.y > 6.78) {
+                        highp float lift = pos.y + .68*abs(pos.z-96.0) - 10.0;
+                        float ice = smoothstep(.019,.123,lift + .32*powder);
+                        col *= mix(vec3(.65,.72,.80),vec3(1.03,1.01,.98),ice);
+                        col *= 1.0 - .47*flueShadow(pos);
+                    }
                 } else if (finish < .85) {
                     // A thin reflected edge distinguishes metal from weathered timber.
                     float glint = pow(1.0 - min(1.0,abs(dot(n,dir))),4.0);

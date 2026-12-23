@@ -56,6 +56,17 @@ def rail_band(x, y, z, rgb, level):
     return min(left, right) - mid, np.average(error[core], weights=weight)
 
 
+def positions(target, matrix):
+    """Recover surface coordinates at covered pixel centres from scene depth."""
+    w, h = target.size
+    depth = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
+    ids, = np.nonzero(depth < 1)
+    clip = np.array([(ids % w + .5) * (2/w) - 1, (ids // w + .5) * (2/h) - 1,
+                     depth[ids] * 2 - 1, np.ones(len(ids))])
+    xyz = np.linalg.inv(matrix) @ clip
+    return ids, xyz[:3] / xyz[3]
+
+
 def check(apk, tape, turn=False):
     w, h = (960, 540) if turn else (480, 270)
     ctx, target, ground, maps, _, batches = landscape(apk, w, h, mission=True)
@@ -73,14 +84,6 @@ def check(apk, tape, turn=False):
 
     def rgb():
         return np.frombuffer(target.read(components=3, alignment=1), np.uint8).reshape(-1, 3).astype(int)
-
-    def positions(matrix):
-        depth = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
-        ids, = np.nonzero(depth < 1)
-        clip = np.array([(ids % w + .5) * (2/w) - 1, (ids // w + .5) * (2/h) - 1,
-                         depth[ids] * 2 - 1, np.ones(len(ids))])
-        xyz = np.linalg.inv(matrix) @ clip
-        return ids, xyz[:3] / xyz[3]
 
     def draw(visible, patrol):
         target.clear(depth=1)
@@ -104,7 +107,7 @@ def check(apk, tape, turn=False):
         # Render both the deck and the stair with all nearby occluders. Recover
         # world coordinates at pixel centres after the actors and guns write depth.
         draw(visible, patrol)
-        ids, (x, y, z) = positions(matrix)
+        ids, (x, y, z) = positions(target, matrix)
         if turn:
             if abs(yaw - (252 + frame)) > .01 or abs(pitch + 25) > .01 or rise != 1.5:
                 raise ValueError(f"Not the stationary rail inspection at {frame}")
