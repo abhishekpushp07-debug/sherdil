@@ -41,6 +41,7 @@ private val SIGNAL_HUT = Hut(
     walls = Shape.Box(81.0, 93.0, 6.0, 6.0),
     floor = Shape.Box(81.3, 93.3, 5.4, 5.4),
     stair = Shape.Box(86.7, 97.4, WALL, 1.3),
+    foot = STAIR_FOOT,
 )
 
 private val WALLS = listOf(
@@ -48,11 +49,12 @@ private val WALLS = listOf(
     Shape.Box(81.0, 93.0, WALL, 5.7),
     Shape.Box(81.0, 98.7, 6.0, WALL),
     Shape.Box(86.7, 93.0, WALL, 4.4),
-    // The armoury. Its door is at the north end of the east wall.
-    Shape.Box(49.5, 92.0, 9.0, WALL),
+    // The armoury. Its door is in the middle of the north wall, away from the yard.
+    Shape.Box(49.5, 92.0, 4.0, WALL),
+    Shape.Box(55.1, 92.0, 3.4, WALL),
     Shape.Box(49.5, 92.3, WALL, 7.4),
     Shape.Box(49.5, 99.7, 9.0, WALL),
-    Shape.Box(58.2, 93.6, WALL, 6.1),
+    Shape.Box(58.2, 92.3, WALL, 7.4),
 ).mapIndexed { index, box -> ScenarioCover(CoverKind.HUT_WALL, box, 230L + index) }
 
 private val COVER = WALLS + listOf(
@@ -61,7 +63,7 @@ private val COVER = WALLS + listOf(
     ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(80.5, 115.0, 7.0, 0.8), 201),
     ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(91.0, 115.0, 7.0, 0.8), 202),
     // The snowbank hides a crouching man from the two guards on the long way to the armoury.
-    ScenarioCover(CoverKind.BERM, Shape.Box(60.0, 103.0, 16.0, 1.2), 203),
+    ScenarioCover(CoverKind.BERM, Shape.Box(52.0, 103.0, 24.0, 1.2), 203),
     // The west ridge, and the fence that closes the saddle until the flare burns out.
     ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(5.0, 84.0, 1.5, 32.5), 204),
     ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(5.0, 119.5, 1.5, 16.5), 205),
@@ -158,10 +160,10 @@ private val SOUTH_EAST = Probe(
     enters = ticks(70), wait = Vec2(90.5, 94.0), advances = ticks(70), goal = Vec2(90.5, 94.0),
 )
 
-/** They gather behind the ridge, wait in the saddle where the flare shows them, and come when the others are busy. */
+/** They gather behind the ridge and wait in the saddle, where the flare shows them. In the dark they hide again, and come when the others are busy. */
 private val WEST = Probe(
     men = men(ChowkiId.SCOUT, listOf(FoeKind.BANDOOKCHI) + List(3) { FoeKind.DHAAVA }) { Vec2(2.0, 97.0 + it * 2) },
-    enters = 0, wait = Vec2(3.0, 118.0), advances = ticks(140), goal = Vec2(78.5, 96.0),
+    enters = 0, wait = Vec2(3.0, 118.0), advances = ticks(140), goal = Vec2(78.5, 96.0), hide = Vec2(3.0, 113.0),
 )
 
 /** It hangs over the west side, so the saddle, the yard and the west trench are all in its light. */
@@ -194,4 +196,5 @@ fun chowki7() = Mission(
         Step.Collect("chowki7_collect", ChowkiId.RADIO, ChowkiId.SCOUT),
         Step.Mark("chowki7_mark", ChowkiId.FIRE, Vec2(84.0, 95.0)),
     ),
+    cache = ChowkiId.CACHE,
 )
