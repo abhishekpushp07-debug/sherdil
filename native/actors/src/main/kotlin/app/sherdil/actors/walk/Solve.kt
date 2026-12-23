@@ -164,7 +164,7 @@ internal fun solve(plan: Plan): Moment {
             var up = 0.0
             var tries = 0
             while (gap > 1e-3 && sunk() > 5e-4 && tries++ < 6 && up < 0.10) {
-                up += sunk()
+                up = min(0.11, up + sunk())
                 pose.plantFoot(side, model * sole.copy(at = sole.at + Vec3.UP * up), pole = model.turn * knee)
             }
         }
