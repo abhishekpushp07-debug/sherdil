@@ -81,4 +81,10 @@ class SeedTest {
         val hard = Options(Difficulty.SHERDIL)
         assertEquals(hard, chowki7().replay(InputLog("chowki7", 1, end = 3, options = hard), NIGHT_RULES).options)
     }
+
+    @Test
+    fun `Chowki7 · a log that began in another start is refused`() {
+        val (_, log) = record(1999)
+        assertFailsWith<IllegalArgumentException> { chowki7().replay(InputLog(log.scenario, log.seed, log.entries, log.end, start = "false"), NIGHT_RULES) }
+    }
 }
