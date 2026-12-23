@@ -71,7 +71,7 @@ internal fun isKeptFrom(world: World, foe: Foe, at: Vec2, route: Route): Boolean
  * Corrects the step that a man has just made from one place towards the next corner of his way, so that he goes round others
  * or waits for them. He may always step away from somebody. The dead he goes round only where there is room.
  */
-internal fun keepApart(world: World, foe: Foe, from: Vec2, corner: Vec2, route: Route) {
+internal fun keepApart(world: World, foe: Foe, from: Vec2, raised: Double, corner: Vec2, route: Route) {
     val to = foe.pos
     val step = distance(from, to)
     if (step == 0.0) return
@@ -90,18 +90,19 @@ internal fun keepApart(world: World, foe: Foe, from: Vec2, corner: Vec2, route: 
     val leaders = others.filter { it.pace.x * ahead.x + it.pace.y * ahead.y > 0.0 }
     if (route.crowded > patience && !isTaken(world, foe, goal) && !inWay(to, leaders)) return
     val right = Vec2(-ahead.y, ahead.x)
-    val grid = gridOf(world)
     for (side in listOf(1.0, -1.0)) for (way in ROUND) {
         val move = Vec2(ahead.x * way.x + right.x * way.y * side, ahead.y * way.x + right.y * way.y * side)
-        val end = slide(world, from, move * step).end
+        val moved = slide(world, from, move * step, raised)
+        val end = moved.end
         // He keeps his way: from there he must still see the corner.
-        if (distance(from, end) < step / 2 || inWay(end, others) || !grid.clear(end, corner)) continue
-        return moveTo(foe, from, end)
+        if (distance(from, end) < step / 2 || inWay(end, others) || !isFree(world, foe, end, corner)) continue
+        return moveTo(foe, from, end, moved.raised)
     }
-    if (inWay(to, living)) moveTo(foe, from, from)
+    if (inWay(to, living)) moveTo(foe, from, from, raised)
 }
 
-private fun moveTo(foe: Foe, from: Vec2, end: Vec2) {
+private fun moveTo(foe: Foe, from: Vec2, end: Vec2, raised: Double) {
     foe.pos = end
+    foe.raised = raised
     foe.velocity = (end - from) * TICKS_PER_SECOND.toDouble()
 }

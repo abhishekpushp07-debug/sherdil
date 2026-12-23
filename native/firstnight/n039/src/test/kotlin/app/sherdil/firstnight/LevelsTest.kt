@@ -36,6 +36,7 @@ class LevelsTest {
     fun `Levels · the scout with the radio always comes, and every night can be played`() {
         for (level in Difficulty.entries) for (seed in 1L..20L) {
             val night = mission.atLevel(seed, level)
+            assertEquals(night, Night.of(mission.start(seed, Options(level))).mission, "$level, seed $seed")
             assertTrue(ChowkiId.SCOUT in night.groups()[2], "$level, seed $seed")
             assertEquals(emptyList(), night.problems(), "$level, seed $seed")
         }

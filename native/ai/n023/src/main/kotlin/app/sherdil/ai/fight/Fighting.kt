@@ -290,7 +290,7 @@ class Fighting internal constructor() : Part {
     /** The place someone has claimed. Asking does not make a fighter of him. */
     internal fun spotOf(foe: Foe) = fighters[foe.id]?.spot
 
-    internal fun gridFor(world: World) = grid?.takeIf { it.matches(world) } ?: Grid(world.size, world.cover)
+    internal fun gridFor(world: World) = grid?.takeIf { it.matches(world) } ?: Grid(world)
 
     /** Remembers when he last heard a shot, as long as it matters. */
     internal fun listen(world: World, foe: Foe) {
@@ -300,7 +300,7 @@ class Fighting internal constructor() : Part {
 
     /** Follows the cover. Men whose path new cover may block, and men who had no path at all, ask again. */
     internal fun refresh(world: World) {
-        val old = grid ?: Grid(world.size, world.cover)
+        val old = grid ?: Grid(world)
         grid = old
         if (old.matches(world)) return
         grid = old.changed(world.cover, onRenamed = { owed += old.cells / CELLS_PER_NODE })
@@ -376,6 +376,15 @@ class Fighting internal constructor() : Part {
                 if (waiting.from == null) waiting.wish = wish
             }
         }
+    }
+
+    /** Gives him his way over floors and stairs at once. */
+    internal fun climb(world: World, foe: Foe, leg: Leg) {
+        withdraw(foe.id)
+        val route = this[foe].route
+        route.goal = leg.to
+        route.avoid = this[foe].avoid
+        answer(foe, climb(world, foe, leg) { owed += it })
     }
 
     internal fun waits(foe: Foe) = requests.any { it.foe == foe.id }

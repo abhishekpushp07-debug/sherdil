@@ -72,7 +72,7 @@ private val KITS: Map<FoeKind, Kit> = mapOf(
         }
     }),
     FoeKind.MACHINEGUN to Kit(0x47423a, 0x35322d, WOOL_CAP, WIDE_SCARF, bulk = BIG, gear = { bandolier(1.0) }),
-    FoeKind.NISHANCHI to Kit(0x3a3427, 0x2e2920, CLOAK, HOOD, SHORT_SCARF),
+    FoeKind.NISHANCHI to Kit(0x3a3427, 0x2e2920, CLOAK, RAGGED_HOOD, WOOL_CAP, SHORT_SCARF),
     FoeKind.DHAALWALA to Kit(0x403a32, 0x302c26, PLAIN_HELMET, WAISTCOAT, SHORT_SCARF),
     FoeKind.RADIOWALA to Kit(0x4a4030, 0x38322a, SHORT_SCARF, gear = {
         for (side in listOf(1.0, -1.0)) {
@@ -186,7 +186,7 @@ private fun Mesh.cloth(hex: Int, bulk: Double): Mesh {
 
 /** The machine-gunner is a big man in a padded jacket. */
 private const val BIG = 0.045
-private val HEADWEAR = setOf(WOOL_CAP, SLACK_CAP, PLAIN_HELMET, HOOD, HEAVY_HELMET)
+private val HEADWEAR = setOf(WOOL_CAP, SLACK_CAP, PLAIN_HELMET, HEAVY_HELMET)
 private val SCARVES = setOf(SCARF, SHORT_SCARF, WIDE_SCARF)
 private val WORK_JACKET_MESH by lazy { sculpted(listOf(WORK_JACKET_PIECE)) }
 private val WORK_TROUSERS_MESH by lazy { sculpted(listOf(WORK_TROUSERS_PIECE)) }
@@ -195,8 +195,10 @@ private val COMMON = PARTS.filterKeys { it.startsWith("boot") || it.startsWith("
 private fun dressed(kit: Kit): Mesh {
     val coated = COAT in kit.worn || TUNIC in kit.worn
     // Skin and hair under a cap, a mask or cloth are never seen.
-    val hidden = listOfNotNull(MASK.takeIf { BALACLAVA in kit.worn }, SCARF_FIELD.takeIf { kit.worn.any { it in SCARVES } }, JACKET)
-    val head = PARTS.getValue("head").without { p -> hidden.minOf { it.at(p) } < -0.002 || kit.worn.any { it in HEADWEAR } && p.y > 1.665 - 0.10 * (p.z + 0.09) && HAIR.at(p) < 0.002 }
+    val hidden = listOfNotNull(MASK.takeIf { BALACLAVA in kit.worn }, JACKET)
+    // The chin moves over a scarf, so the skin goes on well below its edge.
+    val scarf = kit.worn.any { it in SCARVES }
+    val head = PARTS.getValue("head").without { p -> hidden.minOf { it.at(p) } < -0.002 || scarf && SCARF_FIELD.at(p) < -0.002 && p.y < 1.455 || kit.worn.any { it in HEADWEAR } && p.y > 1.665 - 0.10 * (p.z + 0.09) && HAIR.at(p) < 0.010 }
     val parts = COMMON + head + WORK_TROUSERS_MESH.cloth(kit.trousers, kit.bulk * 0.6) +
         listOfNotNull(WORK_JACKET_MESH.takeIf { !coated }?.cloth(kit.jacket, kit.bulk)) + kit.worn.map { it.mesh } +
         MeshBuilder().apply(kit.gear).build() + kit.rigid.map { (bone, work) -> Smith(true, bone.joint).apply(work).build() }
