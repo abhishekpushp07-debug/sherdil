@@ -1,5 +1,6 @@
 package app.sherdil.firstnight
 
+import app.sherdil.firstnight.Yard.play
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
@@ -102,6 +103,28 @@ class RetryTest {
         attempt.step(hold)
         attempt.step(Input())
         assertEquals("mark", Night.of(attempt.world).step?.id)
+    }
+
+    @Test
+    fun `Retry · loading a night saved with the finger on the radio does not take it`() {
+        val world = Yard.world {
+            it.arrived = 0
+            it.pressure = 0
+            it.postHeld = true
+            it.radioAt = soldier.pos
+        }
+        world.play(1, Input(take = Yard.RADIO))
+        val loaded = world.copy()
+        // Nobody touches the screen when a save opens.
+        loaded.lastControls = loaded.lastControls.copy(take = null)
+        loaded.controls = loaded.lastControls
+        loaded.play(1)
+        assertEquals("collect", Night.of(loaded).step?.id)
+        loaded.play(1, Input(take = Yard.RADIO))
+        loaded.play(1)
+        assertEquals("mark", Night.of(loaded).step?.id)
+        world.play(1)
+        assertEquals("mark", Night.of(world).step?.id, "Without the load the release counts")
     }
 
     /** Example values for fields that can be null. */

@@ -270,7 +270,8 @@ private fun Night.takeRadio(world: World) {
         world.events += NightEvent.ClueSeen
     }
     if (step !== collect) return
-    if (near && !pressed && holding == collect.radio) radioHeld = true
+    // The button must really have been down on the tick before. After a load it was not.
+    if (near && !pressed && holding == collect.radio && world.lastControls.take == collect.radio) radioHeld = true
     // Only a fresh press counts. A finger that was already down for something else must let go first, also after a retry.
     if (!pressed) holding = null else if (world.lastControls.take == null) holding = collect.radio
 }
