@@ -11,9 +11,15 @@ private fun easeStep(t: Double): Double = t.coerceIn(0.0, 1.0).let { it * it * (
  * Phase comes entirely from position, so backing down or resuming a save retraces the steps. */
 internal fun signalClimbPose(base: Pose, place: Placement, body: Soldier): Pose {
     val rise = body.raised
-    if (rise <= 0.0 || rise >= 3.0 || body.hp <= 0.0 || body.stance != Stance.STAND ||
-        abs(body.pos.y - 98.05) > .201 || abs(body.pos.x - (88.2 - .4 * rise)) > .051
-    ) return base
+    if (rise < 0.0 || rise >= 3.0 || body.hp <= 0.0 || body.stance != Stance.STAND ||
+        abs(body.pos.y - 98.05) > .201) return base
+    // Lift the lead boot on the last approach stride. Waiting for the body to
+    // rise leaves the walking toe underneath the first two boards. A passing
+    // soldier or one resting on the level ground keeps the normal gait.
+    val approach = body.pos.x - 88.2
+    if (rise == 0.0) {
+        if (approach !in .0.. .42 || body.velocity.x >= -abs(body.velocity.y)) return base
+    } else if (abs(approach + .4 * rise) > .051) return base
 
     val step = rise / .25
     val low = step.toInt()
@@ -21,7 +27,8 @@ internal fun signalClimbPose(base: Pose, place: Placement, body: Soldier): Pose 
     // Clear the steel nosing vertically before bringing the swinging boot forward.
     val swing = easeStep((progress - .21) / .79)
     val carry = if (low % 2 == 0) Side.LEFT else Side.RIGHT
-    val weight = easeStep(minOf(step, 12.0 - step) / .72)
+    val weight = if (rise == 0.0) easeStep((.42 - approach) / .36)
+                 else easeStep((12.0 - step) / .72)
     val pose = base.copy()
     val model = place.frame.inverse()
     val yaw = (place.frame.turn * base[Bone.PELVIS]).twistAbout(Vec3.UP)

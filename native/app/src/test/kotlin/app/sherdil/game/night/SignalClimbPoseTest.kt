@@ -20,6 +20,25 @@ class SignalClimbPoseTest {
 
     private fun Soldier.place() = Placement(Vec3(pos.x, 4.0 + raised, pos.y), heading)
 
+    @Test fun theLeadBootClearsTheFirstBoardBeforeTheBodyStartsToRise() {
+        val base = AT_EASE.copy().apply { pelvis = Vec3(0.0, -.025, 0.0) }
+        val man = soldier(0)
+        man.velocity = Vec2(-4.2, .0)
+        for (dx in listOf(.021, .0, -.02, -.04)) {
+            man.pos = Vec2(88.2 + dx, 98.05)
+            man.raised = maxOf(.0, -dx * 2.5)
+            val place = man.place()
+            val pose = signalClimbPose(base, place, man)
+            val toe = solve(pose, place)[toeTip(Side.LEFT)].at
+            assertEquals("Front tread at x=${man.pos.x}", 4.25, toe.y, .009)
+            assertTrue("Boot belongs on the first tread", abs(toe.x - 88.15) < .085)
+        }
+        for (velocity in listOf(Vec2(.0, .0), Vec2(.0, 3.0), Vec2(4.2, .0))) {
+            val passing = soldier(0).apply { this.velocity = velocity }
+            assertSame(base, signalClimbPose(base, passing.place(), passing))
+        }
+    }
+
     @Test fun theStandingBootAlternatesAndHoldsEachTreadWhileItsPartnerClearsTheNextEdge() {
         val base = AT_EASE.copy().apply { pelvis = Vec3(0.0, -.025, 0.0) }
         // The first and last steps fade into the ground and roof gait.
