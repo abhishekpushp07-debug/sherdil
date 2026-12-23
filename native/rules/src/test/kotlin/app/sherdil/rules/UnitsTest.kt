@@ -57,4 +57,57 @@ class UnitsTest {
         }
         assertTrue(moved > 100, "only $moved")
     }
+
+    @Test
+    fun `Loot · full loot story in one run`() {
+        for (load in listOf(90, 110)) {
+            val world = world(
+                lying(3, "bandage", 0.5, 3), lying(4, "ammo_5.56_ball", 4.0, 40), lying(5, "ak", 6.0), lying(6, "smg", 6.5),
+            )
+            val soldier = world.soldier
+            soldier.ammo.take(Calibre.MM556, 150)
+            soldier.ammo.add(Calibre.MM556, load)
+            val start = world.units()
+            val serials = world.serials().sorted()
+            val story = mutableListOf<Event>()
+            var walkedOver = 0
+            fun step(input: Input) {
+                Rules.BASE.step(world, input)
+                val news = world.events.filter { it is Event.Picked || it is Event.Dropped || it is Event.PackRefused }
+                story += news
+                if (input.take == null) walkedOver += news.filterIsInstance<Event.Picked>().sumOf { it.count }
+                assertEquals(start, world.units(), "Tick ${world.tick}, $input")
+                assertEquals(serials, world.serials().sorted(), "Tick ${world.tick}")
+                assertNull(world.problem())
+            }
+
+            step(Input(take = 3))
+            repeat(43) { step(Input(mx = 1.0)) }
+            step(Input(take = 5))
+            step(Input())
+            val rifle = soldier.gun?.serial
+            step(Input(take = 6))
+            step(Input())
+            val carbine = checkNotNull(soldier.gun)
+            assertEquals(Weapon.SMG, carbine.weapon)
+            step(Input(drop = true))
+            step(Input())
+            val dropped = world.items.single { it.gun === carbine }
+            step(Input(take = dropped.id))
+
+            // Three bandages weigh 6 of his 75 points and 26 rounds of 9mm weigh 7.8, so 122 rounds of 5.56 fit.
+            val fits = minOf(40, 122 - load)
+            assertEquals(
+                listOf(
+                    Event.Picked("bandage", 3), Event.Picked("ammo_5.56_ball", fits), Event.Picked("ak", 1), Event.Dropped("insas", 1),
+                    Event.Picked("smg", 1), Event.Dropped("smg", 1), Event.Picked("smg", 1),
+                ),
+                story,
+            )
+            assertEquals(fits, walkedOver, "Only the rounds came without a press")
+            assertEquals(40 - fits, world.items.single { it.id == 4L }.count)
+            assertEquals(listOf(carbine.serial, Weapon.AK), listOf(soldier[Slot.LONG0]?.serial, soldier[Slot.LONG1]?.weapon))
+            assertEquals(rifle, world.items.single { it.itemId == "insas" }.gun?.serial)
+        }
+    }
 }
