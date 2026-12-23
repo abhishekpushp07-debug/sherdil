@@ -98,6 +98,11 @@ class RollTest {
             assertTrue(world.foes[0].aiming)
         }
         assertEquals(0, aimedAt(first = false, second = false).broken())
+        val gone = aimedAt(first = true, second = true).also { it.foes[0].hp = 0.0; it.foes[1].surrendered = true }
+        assertEquals(0, gone.broken(), "Neither the dead nor those who gave up aim at anyone")
+        val one = aimedAt(first = true, second = true).also { it.foes[0].hp = 0.0 }
+        assertEquals(1, one.broken())
+        assertFalse(one.foes[1].aiming)
         val tired = aimedAt(first = true, second = true).also { it.soldier.stamina = 10.0 }
         assertEquals(0, tired.broken())
         assertTrue(tired.foes.all { it.aiming }, "Without a roll they keep him in their sights")
@@ -175,27 +180,30 @@ class RollTest {
 
     @Test
     fun `Roll · nobody is caught by cover he runs from`() {
-        val crate = CoverKind.CRATE to Shape.Box(31.9, 30.4, 1.0, 1.0)
-        fun rolled(cover: List<Pair<CoverKind, Shape>>, then: Input, ticks: Int) =
-            world(*cover.toTypedArray()).play(Input(mx = 1.0, roll = true)).play(then, ticks = ticks - 1)
-        fun away(degrees: Double, push: Double = 1.0) = forward(degrees * PI / 180).let { Input(mx = it.x * push, my = it.y * push) }
+        fun crate(west: Double, north: Double = 30.5) = CoverKind.CRATE to Shape.Box(west, north, 1.0, 1.0)
+        val roll = Input(mx = 1.0, roll = true)
+        val run = Input(mx = 1.0)
+        fun rolled(vararg cover: Pair<CoverKind, Shape>, then: Input = run, ticks: Int = 15) = world(*cover).play(roll).play(then, ticks = ticks - 1)
 
-        // The crate lies behind him to his right when he stops at x = 33.5.
-        val open = rolled(emptyList(), away(90.0), ticks = 45)
-        val passed = rolled(listOf(crate), away(90.0), ticks = 45)
-        assertEquals(Guard.OPEN, passed.soldier.guard)
-        assertNear(open.soldier.pos, passed.soldier.pos, "Nothing holds him back.")
-
-        val front = headingOf(Vec2(32.9 - 33.5, 0.4)) * 180 / PI
-        fun guard(input: Input) = rolled(listOf(crate), input, ticks = 15).soldier.guard
-        for ((off, guard) in listOf(0.0 to Guard.OPEN, 59.9 to Guard.OPEN, 60.1 to Guard.DUCKED, 180.0 to Guard.DUCKED)) {
-            for (side in listOf(1, -1)) assertEquals(guard, guard(away(front + 180 + side * off)), "$off degrees off")
+        val open = rolled(ticks = 45).soldier.pos
+        for (passed in listOf(crate(31.9, north = 30.4), crate(32.4), crate(33.0), crate(33.4))) {
+            val world = rolled(passed, ticks = 45)
+            assertEquals(Guard.OPEN, world.soldier.guard)
+            assertNear(open, world.soldier.pos, "Nothing holds him back from passing $passed.")
+            assertEquals(Guard.DUCKED, rolled(passed, then = Input()).soldier.guard, "The stick rests beside $passed")
+            assertEquals(Guard.DUCKED, rolled(passed, then = Input(mx = 0.1)).soldier.guard, "The stick hardly moves beside $passed")
+            assertEquals(Guard.DUCKED, rolled(passed, then = run.copy(aad = true)).soldier.guard, "He asks for $passed")
         }
-        assertEquals(Guard.DUCKED, guard(away(front + 180, push = 0.1)), "The stick rests")
-        assertEquals(Guard.DUCKED, guard(away(front + 180).copy(aad = true)), "He asks for cover")
-
-        val wall = CoverKind.STONE_WALL_HIGH to Shape.Box(20.0, 30.5, 30.0, 0.4)
-        assertEquals(Guard.DUCKED, rolled(listOf(wall), away(80.0), ticks = 15).soldier.guard, "Along his own wall")
+        val ahead = CoverKind.HUT_WALL to Shape.Box(34.0, 20.0, 0.1, 20.0)
+        assertEquals(Guard.DUCKED, rolled(ahead).soldier.guard, "A thin wall stands ahead of him")
+        for (tenths in 0..9) {
+            val segments = List(20) { CoverKind.STONE_WALL_HIGH to Shape.Box(25.0 + it + tenths / 10.0, 30.5, 1.0, 0.4) }
+            assertEquals(Guard.DUCKED, rolled(*segments.toTypedArray()).soldier.guard, "He rolls along his own wall, with seams at $tenths tenths")
+        }
+        // A crate he leaves behind is nearer than the wall he rolled to.
+        val wall = CoverKind.STONE_WALL_LOW to Shape.Box(34.1, 27.0, 0.4, 6.0)
+        assertEquals(2L, rolled(crate(32.1, north = 30.4), wall).soldier.shelter?.cover)
+        assertEquals(1L, rolled(crate(32.1, north = 30.4), wall, then = Input()).soldier.shelter?.cover, "Without the stick the nearest is his")
     }
 
     @Test
@@ -232,6 +240,32 @@ class RollTest {
         assertTrue(changed(125) { it.action = Action.Roll((it.action as Action.Roll).heading + 0.1, it.action!!.ticksLeft) })
         assertTrue(changed(137) { it.action = Action.Climb((it.action as Action.Recover).ticksLeft) }, "Getting up is not climbing")
         assertTrue(changed(137) { it.action = Action.Recover((it.action as Action.Recover).ticksLeft - 1) })
+    }
+
+    @Test
+    fun `Roll · the way he comes clear keeps his room from everything else`() {
+        val rng = Rng(5)
+        var moved = 0
+        repeat(3000) {
+            val at = Vec2(rng.between(28.0, 32.0), rng.between(28.0, 32.0))
+            val posts = List(3) { CoverKind.ROCK to Shape.Circle(at.x + rng.between(-1.5, 1.5), at.y + rng.between(-1.5, 1.5), 0.2) }
+            if (posts.any { (_, post) -> post.gap(at) < 0.35 }) return@repeat
+            val world = world(*posts.toTypedArray(), at = at)
+            // Two pieces land on him at once.
+            repeat(2) {
+                val w = rng.between(0.1, 1.0)
+                val h = rng.between(0.1, 1.0)
+                world.addCover(CoverKind.CRATE, Shape.Box(at.x - w * rng.next(), at.y - h * rng.next(), w, h))
+            }
+            if (!comeClear(world)) return@repeat
+            moved++
+            val to = world.soldier.pos
+            for (piece in world.cover) assertTrue(piece.shape.gap(to) >= 0.35 - 1e-6, "$to is not clear of $piece")
+            for (piece in world.cover.take(3)) for (share in 1..20) {
+                assertTrue(piece.shape.gap(at + (to - at) * (share / 20.0)) >= 0.349, "He squeezed past $piece from $at to $to")
+            }
+        }
+        assertTrue(moved > 500, "$moved")
     }
 
     private fun clear(world: World) = world.cover.all { piece -> (0 until 64).all { world.soldier.pos + forward(it * PI / 32) * 0.349 !in piece.shape } }
@@ -276,6 +310,37 @@ class RollTest {
     }
 
     @Test
+    fun `Roll · a panel that closes on him never holds him inside`() {
+        val rng = Rng(27)
+        var pushed = 0
+        for (added in 0..14) for (degrees in 0 until 360 step 30) for (thick in listOf(0.05, 0.4, 1.0)) {
+            val roll = startedAt(degrees * PI / 180).play(Input(), ticks = added)
+            val open = roll.copy().play(Input())
+            val at = roll.soldier.pos
+            // Its near face comes down somewhere across him, from every side in turn.
+            for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
+                val face = rng.between(-0.3, 0.3)
+                val middle = Vec2(at.x + x * (face + thick / 2), at.y + y * (face + thick / 2))
+                val panel = if (x != 0.0) Shape.Box(middle.x - thick / 2, middle.y - 2.0, thick, 4.0) else Shape.Box(middle.x - 2.0, middle.y - thick / 2, 4.0, thick)
+                for (stays in listOf(1, 4, 30)) {
+                    val world = roll.copy()
+                    val id = world.addCover(CoverKind.HUT_WALL, panel)
+                    repeat(30) { tick ->
+                        if (tick == stays) world.removeCover(id)
+                        world.play(Input())
+                        assertTrue(clear(world), "A panel at $added, $degrees degrees: he is at ${world.soldier.pos} in $panel after $tick")
+                    }
+                    if (distance(world.soldier.pos, open.soldier.pos) > 0.05) pushed++
+                    assertNull(world.soldier.action, "The roll ends as always")
+                }
+            }
+        }
+        assertTrue(pushed > 1000, "$pushed")
+    }
+
+    private fun startedAt(heading: Double) = world().also { startRoll(it, heading) }
+
+    @Test
     fun `Roll · nothing else happens to his body meanwhile`() {
         for (heading in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
             val world = world()
@@ -307,6 +372,43 @@ class RollTest {
             assertEquals(then, after(world().play(Input(stance = stance), ticks = 2)), "On his way to $stance")
             val wall = CoverKind.SANDBAG_WALL to Shape.Box(28.0, 29.0, 4.0, 0.4)
             assertEquals(then, after(world(wall).also { it.soldier.stance = stance }.play(Input(aad = true))), "$stance, then in cover")
+        }
+    }
+
+    @Test
+    fun `Roll · the last legal roll is paid once`() {
+        fun World.heavy() = also { it.soldier[Slot.LONG0] = it.newGun(Weapon.LMG, 0) }
+        for ((cost, start) in listOf<Pair<Double, () -> World>>(35.0 to { world() }, 43.75 to { world().heavy() })) {
+            val short = start().also { it.soldier.stamina = cost - 1e-6 }
+            val before = short.fingerprint()
+            assertFalse(startRoll(short, 0.0))
+            assertEquals(before, short.fingerprint(), "Too little by a hair, and nothing changes")
+
+            val world = start().also { it.soldier.stamina = cost }
+            assertTrue(startRoll(world, 0.0))
+            assertEquals(0.0, world.soldier.stamina)
+            var refused = 0
+            while (true) {
+                val state = world.fingerprint()
+                if (startRoll(world, PI / 2)) break
+                assertEquals(state, world.fingerprint(), "The refusal $refused ticks after the first roll changes nothing")
+                refused++
+                world.play(Input(holdFire = true))
+            }
+            assertTrue(refused >= EXHAUSTED_TICKS, "$refused")
+            assertTrue(world.soldier.stamina >= 0.0)
+
+            val breathless = start().also { it.soldier.lockTicks = 1 }
+            assertFalse(startRoll(breathless, 0.0), "He is still out of breath")
+
+            // The buttons say the same as the call.
+            val pressed = start().also { it.soldier.stamina = cost }
+            val rolls = (0 until 40).count { tick ->
+                val rolling = pressed.soldier.action is Action.Roll
+                pressed.play(Input(roll = tick % 2 == 0, holdFire = true))
+                !rolling && pressed.soldier.action is Action.Roll
+            }
+            assertEquals(1, rolls)
         }
     }
 
