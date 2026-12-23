@@ -1,0 +1,63 @@
+diff --git a/native/watch/src/main/kotlin/app/sherdil/watch/Man.kt b/native/watch/src/main/kotlin/app/sherdil/watch/Man.kt
+index 222dc3a3b..5035ee9bf 100644
+--- a/native/watch/src/main/kotlin/app/sherdil/watch/Man.kt
++++ b/native/watch/src/main/kotlin/app/sherdil/watch/Man.kt
+@@ -45,6 +45,10 @@ class Man(val id: Long) {
+     /** The feet of the soldier that met the ground in the last tick. */
+     val landed get() = walker.contacts
+ 
++    var drawn: Triple<app.sherdil.actors.rig.Pose, app.sherdil.actors.rig.Placement, Frame>? = null
++    var parts: Pair<List<Item>, List<Item>>? = null
++    var state = ""
++    fun moment(share: Double = 1.0) = walker.sample(share)
+     fun observe(world: World, cues: Cues) {
+         recent.observe(world)
+         world.foe(id)?.let { kind = it.kind }
+@@ -78,6 +82,9 @@ class Man(val id: Long) {
+         )
+         val hands = recent.hands(held.pouch)
+         val man = if (hands == null) held else held.with(weapon, hands)
++        drawn = Triple(man.pose, placement, placement.frame * man.gun)
++        parts = SOLDIER.posed(man.pose, placement) to heldGun(weapon, placement.frame * man.gun, hands)
++        state = "%.2f/%s/%.2f".format(recent.raised(), app.sherdil.actors.hold.loading(body)?.stage ?: "-", recent.dip())
+         return SOLDIER.posed(man.pose, placement) + armed(weapon, placement.frame * man.gun, hands)
+     }
+ 
+diff --git a/native/watch/src/main/kotlin/app/sherdil/watch/Stage.kt b/native/watch/src/main/kotlin/app/sherdil/watch/Stage.kt
+index a7f13ac48..1e849278c 100644
+--- a/native/watch/src/main/kotlin/app/sherdil/watch/Stage.kt
++++ b/native/watch/src/main/kotlin/app/sherdil/watch/Stage.kt
+@@ -74,7 +74,7 @@ private fun colourOf(surface: Ground) = when (surface) {
+ 
+ /** Cover and lamps as plain blocks. */
+ fun blocks(world: World): List<Item> =
+-    world.cover.map { solid(world, it).at(Frame(Vec3.ZERO)) } + world.lamps.flatMap { lamp ->
++    world.cover.filter { System.getenv("NOWALL") == null }.map { solid(world, it).at(Frame(Vec3.ZERO)) } + world.lamps.flatMap { lamp ->
+         val foot = world.place(lamp) + Vec3(0.6, 0.0, 0.0)
+         listOf(
+             block(foot + Vec3.UP * 1.5, Vec3(0.06, 3.0, 0.06), colourOf(CoverMaterial.WOOD)),
+diff --git a/native/watch/src/main/kotlin/app/sherdil/watch/Take.kt b/native/watch/src/main/kotlin/app/sherdil/watch/Take.kt
+index 2e7411b9d..0efdfcb9c 100644
+--- a/native/watch/src/main/kotlin/app/sherdil/watch/Take.kt
++++ b/native/watch/src/main/kotlin/app/sherdil/watch/Take.kt
+@@ -46,6 +46,13 @@ val TAKES: Map<String, () -> Take> = mapOf(
+     "breaking" to { fight("breaking", 14, breakingScene().world(14), 80.0, steadyPlayer()) },
+     "slope" to { fight("slope", 1, hillside(), 170.0, ::upAndDown) },
+     "shuffle" to { fight("shuffle", 1, wall(), 170.0, ::alongTheWall) },
++    "shuffle-lmg" to { fight("shuffle-lmg", 1, wall().with(Weapon.LMG), 170.0, ::alongTheWall) },
++    "shuffle-sniper" to { fight("shuffle-sniper", 1, wall().with(Weapon.SNIPER), 170.0, ::alongTheWall) },
++    "shuffle-turn" to { fight("shuffle-turn", 1, wall(), 170.0, ::turnAtOnce) },
++    "shuffle-turn-lmg" to { fight("shuffle-turn-lmg", 1, wall().with(Weapon.LMG), 170.0, ::turnAtOnce) },
++    "shuffle-turn-sniper" to { fight("shuffle-turn-sniper", 1, wall().with(Weapon.SNIPER), 170.0, ::turnAtOnce) },
++    "breaking-lmg" to { fight("breaking-lmg", 14, breakingScene().world(14).with(Weapon.LMG), 80.0, steadyPlayer()) },
++    "breaking-sniper" to { fight("breaking-sniper", 14, breakingScene().world(14).with(Weapon.SNIPER), 80.0, steadyPlayer()) },
+     // His gun is empty, and he loads it without once coming up.
+     "reload" to {
+         val world = wall(Options(autoReload = false)).also { it.soldier.gun!!.rounds = 0 }
+@@ -134,3 +141,6 @@ private fun upAndDown(world: World): Input {
+     }
+     return Input(mx = east, my = south, holdFire = true)
+ }
++
++private fun World.with(weapon: Weapon) = also { it.soldier[Slot.LONG0] = Gun(99, weapon) }
++private fun turnAtOnce(it: World) = Input(mx = when (it.tick) { in 30..89 -> 1.0; in 90..149 -> -1.0; else -> 0.0 }, aad = it.tick < 180, holdFire = true)
