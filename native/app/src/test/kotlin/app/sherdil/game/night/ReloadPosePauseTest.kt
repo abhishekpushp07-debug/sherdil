@@ -135,7 +135,7 @@ class ReloadPosePauseTest {
                 val drawnPouch = frame.applyTo(Bone.CHEST.ordinal, pouch)
                 val handling = requireNotNull(interrupted.solver.hands(frame.inGunSpace(drawnPouch)))
                 val part = handling.box
-                if (weapon == Weapon.INSAS || weapon == Weapon.AK) {
+                if (weapon == Weapon.INSAS || weapon == Weapon.AK || weapon == Weapon.PISTOL) {
                     val well = requireNotNull(SOCKETS.getValue(weapon).feed)
                     val box = requireNotNull(part)
                     val delta = interrupted.magazine()
@@ -146,8 +146,11 @@ class ReloadPosePauseTest {
                         assertEquals(16, d.size)
                         // The exported magazine moves in gun space before the final rigid joint.
                         val top = well + d.applyTo(0, well)
-                        val base = well + if (weapon == Weapon.AK) Vec3(.0, -.1655, -.048)
-                            else Vec3(.0, -.157, -.029)
+                        val base = well + when (weapon) {
+                            Weapon.AK -> Vec3(.0, -.1655, -.048)
+                            Weapon.PISTOL -> Vec3(.0, -.015, .0)
+                            else -> Vec3(.0, -.157, -.029)
+                        }
                         val foot = base + d.applyTo(0, base)
                         assertEquals(.0, (top - box.at).length, .0001)
                         assertEquals(.0, (foot - box.place * (base - well)).length, .0001)

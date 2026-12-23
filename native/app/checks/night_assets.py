@@ -122,7 +122,7 @@ def audit(path):
                 expected_roles = {240, 208}
             elif name == "sentry":
                 expected_roles = {255, 176}
-            elif name in ("insas", "ak"):
+            elif name in ("insas", "ak", "pistol"):
                 expected_roles = {128, 120}
             else:
                 expected_roles = {192 if pack else 128}

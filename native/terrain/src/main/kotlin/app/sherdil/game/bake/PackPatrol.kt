@@ -44,6 +44,7 @@ internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean
         !includeWeapon -> emptyList()
         weapon == Weapon.INSAS -> patrolRifle(magazine)
         weapon == Weapon.AK -> patrolGuardRifle(magazine)
+        weapon == Weapon.PISTOL -> patrolPistol(magazine)
         else -> blockGun(weapon, Frame(Vec3.ZERO))
     }
     val triangles = body.sumOf { it.triangles } + (rifle + magazine).sumOf { it.mesh.triangles } +

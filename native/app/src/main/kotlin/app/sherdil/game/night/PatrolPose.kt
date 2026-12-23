@@ -156,7 +156,7 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
             else bracedHold(pose, weapon, low, direction, pitch, raised, dip, upright, posture.crawl, posture.slope)
         val hands = history.hands(hold.pouch)
         val box = hands?.box
-        if (box != null && (weapon == Weapon.INSAS || weapon == Weapon.AK)) {
+        if (box != null && (weapon == Weapon.INSAS || weapon == Weapon.AK || weapon == Weapon.PISTOL)) {
             val well = SOCKETS.getValue(weapon).feed!!
             if (box.at != well || box.place.turn != Quat.IDENTITY) {
                 magazineDelta = magazine(box.place, well)

@@ -79,7 +79,8 @@ class PackWeaponsTest {
                 assertTrue(x.isFinite() && y.isFinite() && z.isFinite())
                 roles[i] = data.int ushr 24
                 if (roles[i] == 120) {
-                    assertTrue(detachable && kotlin.math.abs(x) < .022 && z in -.21..-.08)
+                    if (weapon == Weapon.PISTOL) assertTrue(kotlin.math.abs(x) < .014 && y < .04)
+                    else assertTrue(detachable && kotlin.math.abs(x) < .022 && z in -.21..-.08)
                     top = maxOf(top, y)
                     foot = minOf(foot, y)
                 } else {
@@ -94,6 +95,7 @@ class PackWeaponsTest {
                 assertTrue(top in .044f.. .054f && foot < -.11f)
                 assertTrue(roles.count { it == 120 } in 64 until vertices)
             }
+            if (weapon == Weapon.PISTOL) assertTrue(top > .02f && foot < -.07f)
             repeat(indices / 3) {
                 fun role() = roles[data.short.toInt() and 65535]
                 val first = role()
