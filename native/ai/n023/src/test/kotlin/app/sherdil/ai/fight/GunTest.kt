@@ -25,8 +25,12 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.hitChance
+import app.sherdil.rules.minus
 import app.sherdil.rules.shootAt
+import app.sherdil.rules.turn
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -284,6 +288,30 @@ class GunTest {
             if (gun.rounds == 0 && foe.stance == Stance.CROUCH) down++
         }
         assertTrue(down in 76..80, "$down ticks down")
+    }
+
+    @Test
+    fun `Combat · nobody fires where he does not look`() {
+        for (kind in listOf(FoeKind.MACHINEGUN, FoeKind.BANDOOKCHI)) for (cover in listOf(null, CoverKind.SANDBAG_WALL)) {
+            val world = duel(cover, kind)
+            val foe = world.foes[0]
+            var shots = 0
+            var tells = 0
+            world.play(1500) { events ->
+                val off = abs(turn(foe.heading, headingOf(soldier - foe.pos)))
+                if (events.any { it is Event.Shot }) {
+                    shots++
+                    assertTrue(off < 0.1, "$kind $cover: he fires $off beside his heading")
+                }
+                if (events.any { it is Tell }) {
+                    tells++
+                    assertTrue(off < 0.1, "$kind $cover: he warns before he has turned")
+                }
+                // Something turns him away while he is up, now and then.
+                if (world.tick % 200 == 0L) foe.heading += 1.5
+            }
+            assertTrue(shots > 15 && tells > 5, "$kind $cover: $shots shots and $tells warnings")
+        }
     }
 
     private companion object {

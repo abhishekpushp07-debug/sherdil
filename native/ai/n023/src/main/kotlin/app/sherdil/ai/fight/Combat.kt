@@ -5,6 +5,7 @@ import app.sherdil.ai.minds.Acted
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Walk
+import app.sherdil.ai.minds.face
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Senses
@@ -24,13 +25,12 @@ import app.sherdil.rules.minus
 import app.sherdil.rules.shootAt
 import app.sherdil.rules.times
 import app.sherdil.rules.trigger
-import app.sherdil.rules.tuned
 import app.sherdil.rules.turn
+import app.sherdil.rules.tuned
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sign
 
 /** He shows himself this long before his first shot, so the player can answer. */
 private const val TELL_SECONDS = 0.5
@@ -43,12 +43,12 @@ private const val LOOK_TICKS = TICKS_PER_SECOND / 2
 /** So often he fires blind of his own accord after he has lost sight of the soldier. */
 private const val BLIND_BURSTS = 2
 
+/** Nobody fires farther than this beside the way he looks. Five degrees. */
+private const val AIMED_ANGLE = PI / 36
+
 /** Nobody is sure to hit or to miss, as in the rules. */
 private const val LEAST_CHANCE = 0.02
 private const val MOST_CHANCE = 0.95
-
-/** Half a turn takes a second, as in N022. */
-private const val TURN_PER_TICK = PI / TICKS_PER_SECOND
 
 /** What he is doing: on his way to cover, hidden, up and looking, up with his warning running, or firing. */
 internal enum class Step { RUN, DOWN, LOOK, TELL, FIRE }
@@ -111,7 +111,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
         // Once he sees the soldier, whatever he meant to fire blind is an ordinary burst.
         .let { if (it.blind && shotChance(world, foe, gun) > 0.0) it.copy(blind = false, sprayed = 0) else it }
     if (plan.step != Step.FIRE) trigger(gun, held = false)
-    if (plan.step != Step.RUN && threat != foe.pos) face(foe, headingOf(threat - foe.pos))
+    if (plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
     fighter.plan = when (plan.step) {
         Step.RUN -> run(world, foe, fighter, plan)
         Step.DOWN -> hide(world, fighting, foe, plan, gun, threat)
@@ -197,6 +197,7 @@ private fun look(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
     val spot = plan.spot
     if (spot != null && !step(world, foe, spot.peek)) return plan
     foe.stance = Stance.STAND
+    if (!faces(foe, threat)) return plan
     if (shotChance(world, foe, gun) > 0.0 && startTell(world, foe, Act.SHOT, TELL_SECONDS)) {
         foe.aiming = true
         fighter.blind = false
@@ -217,7 +218,7 @@ private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
     val chance = shotChance(world, foe, gun)
     var left = gun.weapon.burstRounds - plan.fired
     val blind = plan.blind && chance <= 0.0 && blindChance(world, foe, gun, threat) > 0.0
-    if (left == 0 || chance <= 0.0 && !blind || gun.rounds == 0) {
+    if (left == 0 || !faces(foe, threat) || chance <= 0.0 && !blind || gun.rounds == 0) {
         trigger(gun, held = false)
         return duck(world, foe, fighter, plan)
     }
@@ -229,6 +230,9 @@ private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
     }
     return plan.copy(fired = gun.weapon.burstRounds - left)
 }
+
+/** Whether he looks at a place closely enough to fire at it. */
+private fun faces(foe: Foe, at: Vec2) = at == foe.pos || abs(turn(foe.heading, headingOf(at - foe.pos))) <= AIMED_ANGLE
 
 /** The common accuracy rule times his skill. Zero when he does not see a living man there. */
 internal fun shotChance(world: World, foe: Foe, gun: Gun): Double {
@@ -242,9 +246,4 @@ private fun step(world: World, foe: Foe, to: Vec2): Boolean {
     val rest = distance(foe.pos, to)
     if (rest <= THERE_METRES) return true
     return !sidestep(world, foe, to, min(1.0, foe.kind.speed * DT / rest)) || distance(foe.pos, to) <= THERE_METRES
-}
-
-private fun face(foe: Foe, heading: Double) {
-    val rest = turn(foe.heading, heading)
-    foe.heading = if (abs(rest) <= TURN_PER_TICK) heading else foe.heading + sign(rest) * TURN_PER_TICK
 }
