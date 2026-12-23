@@ -26,8 +26,8 @@ private const val AFTERMATH = 15L * 30
 /** He leaves within a metre of the door, and his last tick at four metres a second takes him there. */
 private const val LAST_STEP = 1.0 + 4.0 / 30 + 1e-6
 
-/** Over forty seeds the man by the door took 221 ticks at most, search and turn included. At half his speed he needs about 400. */
-private const val LONGEST_RUN = 225L
+/** The man by the door took 243 ticks at most, search and turn included. At half his speed he needs 376 or more. */
+private const val LONGEST_RUN = 300L
 
 /** The breaking scene played to its end on one seed, and what happened in it. */
 class Story(val seed: Long, rules: Rules = Rules.BASE.withMorale()) {
@@ -72,6 +72,7 @@ class Story(val seed: Long, rules: Rules = Rules.BASE.withMorale()) {
         val levels = log.filterIsInstance<NerveLost>().map { it.level }
         fault("They broke in the order $levels", levels != listOf(NerveLevel.SHAKEN, NerveLevel.BROKEN).take(levels.size))
         fault("Someone was killed twice: $killed", killed.toSet().size != killed.size)
+        fault("Somebody neither got away nor gave up", lives && breaks && world.foes.any { it.hostile && it.hp > 0.0 })
         fault("Deeds were recorded: ${Morale.of(world).deeds}", Morale.of(world).deeds.isNotEmpty())
     }
 

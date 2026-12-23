@@ -227,4 +227,28 @@ class SuppressorTest {
         assertEquals(null, blind(22.5, fitted = true))
         assertTrue(blind(20.0, fitted = true)!! < blind(20.0, fitted = false)!!)
     }
+
+    @Test
+    fun `Suppressor · of a pile of two the gun takes one and the other stays`() {
+        val world = world(part.copy(count = 2), pistol).press(11).press(10)
+        assertEquals(1, world.side().attachments.size)
+        assertEquals(1, world.items.single().count)
+        world.press(10)
+        assertEquals(1, world.soldier.bag.single { it.itemId == SUPPRESSOR }.count)
+    }
+
+    @Test
+    fun `Suppressor · blind fire leaves a marked man out of its reach for one within it`() {
+        fun chosen(fitted: Boolean): Long? {
+            val world = quietOrNot(world(foe = 32.0), fitted)
+            world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(20.4, 16.0, 0.8, 8.0))
+            world.foes += Foe(2, FoeKind.BANDOOKCHI, Vec2(35.0, 20.0), hp = 100.0, routine = world.foes[0].routine)
+            repeat(30) { Rules.BASE.step(world, Input(aad = true, blind = true, holdFire = true)) }
+            world.controls = Input(aad = true, blind = true)
+            world.soldier.shelter = checkNotNull(world.soldier.shelter).copy(mark = 1)
+            return blindAim(world, world.side())?.second?.id
+        }
+        // The plain pistol could just reach the marked man, but the chance is too small to fire. The quiet one cannot, so it turns to the other.
+        assertEquals(listOf(null, 2L), listOf(chosen(fitted = false), chosen(fitted = true)))
+    }
 }

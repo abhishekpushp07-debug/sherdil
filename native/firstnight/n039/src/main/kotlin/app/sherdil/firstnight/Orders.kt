@@ -10,6 +10,7 @@ import app.sherdil.ai.minds.assign
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.n027.withDirector
 import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.Foe
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
@@ -38,7 +39,12 @@ fun Rules.withOrders(): Rules = this
     .with(Stage.NOISE) { world ->
         val orders = Night.of(world).orders
         val senses = Senses.of(world)
-        for (foe in world.foes) if (foe.id in orders) senses[foe].far = false
+        for (foe in world.foes) {
+            val order = orders[foe.id] ?: continue
+            senses[foe].far = false
+            // His routine must not walk him too in the tick in which he sets off for a new order.
+            if (isOnHisWay(world, foe, order)) mindOf(world, foe).taken = true
+        }
     }
     .with(Stage.AI, ::followOrders)
 
@@ -48,13 +54,15 @@ private fun followOrders(world: World) {
         val mind = mindOf(world, foe)
         if (!foe.hostile || mind.out) continue
         val order = night.orders[foe.id]
+        val isPosted = (mind.duty as? Duty.Post)?.place == ORDER
         if (order == null) {
             // The post is safe, so nothing calls him back to it any more.
-            if ((mind.duty as? Duty.Post)?.place == ORDER) world.assign(Roster(emptyList(), mapOf(foe.id to Duty.Stand)))
+            if (isPosted) world.assign(Roster(emptyList(), mapOf(foe.id to Duty.Stand)))
             continue
         }
-        if (mind.route.singleOrNull() != order) world.assign(Roster(listOf(Place(ORDER, order)), mapOf(foe.id to Duty.Post(ORDER, night.lookout(order)))))
-        if (mind.state != State.Routine || distance(foe.pos, order) <= NEAR_METRES) continue
+        // A bed or a talk may lie at that very place, so the place alone does not say that he keeps the post.
+        if (!isPosted || mind.route.singleOrNull() != order) world.assign(Roster(listOf(Place(ORDER, order)), mapOf(foe.id to Duty.Post(ORDER, night.lookout(order)))))
+        if (!isOnHisWay(world, foe, order)) continue
         // This keeps his own mind from moving him in the next tick, so he moves once in each.
         mind.taken = true
         mind.pose = Pose.WALK
@@ -63,8 +71,14 @@ private fun followOrders(world: World) {
     }
 }
 
-/** At the hut he keeps his back to it. Anywhere else he looks towards it. */
+/** He is calm and not yet at the place he is sent to. */
+private fun isOnHisWay(world: World, foe: Foe, order: Vec2): Boolean {
+    val mind = mindOf(world, foe)
+    return foe.hostile && !mind.out && mind.state == State.Routine && distance(foe.pos, order) > NEAR_METRES
+}
+
+/** At the hut and around it he keeps his back to it. Anywhere else he looks towards it. */
 private fun Night.lookout(order: Vec2): Double {
     val hut = defend.hut.walls.nearest(order)
-    return headingOf(if (isAtHut(order)) order - hut else hut - order)
+    return headingOf(if (isAround(order)) order - hut else hut - order)
 }

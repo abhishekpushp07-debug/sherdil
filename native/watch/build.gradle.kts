@@ -10,6 +10,7 @@ version = "0.1.0"
 dependencies {
     implementation("app.sherdil:rules:0.1.0")
     implementation("app.sherdil:actors:0.1.0")
+    implementation("app.sherdil.actors:cues:0.1.0")
     implementation("app.sherdil.ai:n027:0.1.0")
     implementation("app.sherdil.firstnight:n039:0.1.0")
     testImplementation(kotlin("test"))

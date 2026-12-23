@@ -6,18 +6,31 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 private val CENTRE = Vec3(0.0, 1.640, 0.012)
 private val RADII = Vec3(0.114, 0.138, 0.141)
+private const val FULL = 2.35
 
 /** The lower edge: high over the brow, down over the ear and lower still behind. */
 private fun rim(z: Double) = 1.652 - 0.036 * smooth(-0.075, -0.015, z) - 0.030 * smooth(0.03, 0.12, z)
 
+/** Rounder than an egg: the sides stand up before they close over the crown. */
+private fun dome(p: Vec3): Double {
+    val x = abs(p.x) / RADII.x
+    val y = abs(p.y - CENTRE.y) / RADII.y
+    val z = abs(p.z - CENTRE.z) / RADII.z
+    val k = (x.pow(FULL) + y.pow(FULL) + z.pow(FULL)).coerceAtLeast(1e-6).pow(1 / FULL)
+    val steep = Vec3((x / k).pow(FULL - 1) / RADII.x, (y / k).pow(FULL - 1) / RADII.y, (z / k).pow(FULL - 1) / RADII.z).length
+    return (k - 1) / steep.coerceAtLeast(1.0)
+}
+
 private val SHELL = Field { p ->
     val q = p.onRight()
-    join(ellipsoid(q, CENTRE, RADII), ellipsoid(q, Vec3(0.088, 1.640, 0.018), Vec3(0.032, 0.060, 0.066)), 0.035)
+    // Behind, the skirt draws in to the nape.
+    join(dome(q), ellipsoid(q, Vec3(0.088, 1.640, 0.018), Vec3(0.032, 0.060, 0.066)), 0.035) + 0.011 * smooth(0.03, 0.09, p.z) * smooth(1.68, 1.61, p.y)
 }
 
 private val TUCKS = Creases(41, 9, -1.72..-1.63, 0.0, 3.1, -0.03..0.03, 0.006..0.010, 0.0010..0.0024, 0.3..0.7)
@@ -91,7 +104,7 @@ fun MeshBuilder.helmetTrim() {
 /** From the shell in front of each ear down the cheeks and under the chin, with a second strap from behind each ear. */
 private fun MeshBuilder.chinStrap(web: Trim) {
     val half = listOf(Vec3(0.0, 1.5115, -0.100), Vec3(0.024, 1.520, -0.090), Vec3(0.050, 1.545, -0.060), Vec3(0.070, 1.580, -0.036))
-    val anchor = Vec3(0.104, 1.632, -0.026)
+    val anchor = Vec3(0.1125, 1.632, -0.026)
     val cheek = through(half, 4)
     val (laid, away) = GAITER_FIELD.drape(cheek, 0.0008)
     fun side(mirror: Boolean) = (laid + anchor).zip(away + Vec3.RIGHT).map { (a, b) -> if (mirror) a.mirrored() to b.mirrored() else a to b }
@@ -100,7 +113,7 @@ private fun MeshBuilder.chinStrap(web: Trim) {
 
     for (mirror in listOf(false, true)) {
         val (path, out) = GAITER_FIELD.drape(through(listOf(Vec3(0.060, 1.562, -0.048), Vec3(0.074, 1.566, -0.012), Vec3(0.076, 1.578, 0.022)), 3), 0.0016)
-        val line = (path + Vec3(0.100, 1.622, 0.050)).zip(out + Vec3.RIGHT).map { (a, b) -> if (mirror) a.mirrored() to b.mirrored() else a to b }
+        val line = (path + Vec3(0.1075, 1.622, 0.050)).zip(out + Vec3.RIGHT).map { (a, b) -> if (mirror) a.mirrored() to b.mirrored() else a to b }
         strap(web, line.map { it.first }, line.map { it.second }, 0.015, 0.0022)
     }
     val buckle = GAITER_FIELD.drape(listOf(Vec3(0.056, 1.553, -0.052)), 0.003)
