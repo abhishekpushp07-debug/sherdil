@@ -88,6 +88,7 @@ class DirectorStateTest {
         play(world, until = 60)
         Director.of(world).intensity = 100.0
         Director.of(world).lastFight = world.tick
+        Director.of(world).wounded += 1
         world.soldier.hp = 20.0
         world.expect(Vec2(200.0, 270.0), men = 3)
     }
@@ -137,7 +138,7 @@ class DirectorStateTest {
         // Sherdil has no checkpoints.
         for (level in Difficulty.entries - Difficulty.SHERDIL) {
             val world = easing(level)
-            for (tick in listOf(61L, 160L, 359L, 440L)) {
+            for (tick in listOf(60L, 61L, 160L, 359L, 440L)) {
                 play(world, until = tick)
                 val opened = records.saveAndOpen(world)
                 assertEquals(world.fingerprint(), opened.fingerprint(), "$level, tick $tick")
