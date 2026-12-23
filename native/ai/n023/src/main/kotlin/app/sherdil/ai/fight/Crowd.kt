@@ -29,21 +29,26 @@ private const val CROWD_METRES = 4.0
 /** Ways round somebody, as parts of the straight way and of the way to its right. Everybody keeps right, so two who meet pass each other. */
 private val ROUND = listOf(Vec2(0.7, 0.7), Vec2(0.0, 1.0), Vec2(-0.5, 0.8))
 
-private class Near(val at: Vec2, val alive: Boolean)
+/** Whoever keeps his place lets nobody else stand there. Prisoners and civilians may stand in a door for good, so they keep none. */
+private class Near(val at: Vec2, val alive: Boolean, val keeps: Boolean = false)
 
 private fun near(world: World, foe: Foe, reach: Double): List<Near> = buildList {
     val from = foe.pos
-    fun add(at: Vec2, alive: Boolean) {
-        if (abs(at.x - from.x) < reach && abs(at.y - from.y) < reach) add(Near(at, alive))
+    fun add(at: Vec2, alive: Boolean, keeps: Boolean) {
+        if (abs(at.x - from.x) < reach && abs(at.y - from.y) < reach) add(Near(at, alive, keeps))
     }
-    for (other in world.foes) if (other !== foe && abs(other.raised - foe.raised) < FLOOR_METRES) add(other.pos, other.hp > 0)
-    for (civilian in world.civilians) add(civilian.pos, alive = true)
-    add(world.soldier.pos, alive = true)
+    for (other in world.foes) if (other !== foe && abs(other.raised - foe.raised) < FLOOR_METRES) add(other.pos, other.hp > 0, keeps = other.hp > 0 && !other.surrendered)
+    for (civilian in world.civilians) add(civilian.pos, alive = true, keeps = false)
+    add(world.soldier.pos, alive = true, keeps = true)
 }
 
-/** Whether somebody alive stands so near to this place that nobody else can stand there. */
+/** Whether somebody stands so near to this place that nobody else can stand there. */
 private fun isTaken(world: World, foe: Foe, at: Vec2) =
-    near(world, foe, distance(foe.pos, at) + APART_METRES).any { it.alive && distance(it.at, at) < APART_METRES }
+    near(world, foe, distance(foe.pos, at) + APART_METRES).any { it.keeps && distance(it.at, at) < APART_METRES }
+
+/** Whether a prisoner or a civilian stands on his goal and he is already beside them. He does not wait for them to go. */
+private fun meetsHarmless(who: List<Near>, foe: Foe, goal: Vec2) =
+    distance(foe.pos, goal) < 2 * APART_METRES && who.any { it.alive && !it.keeps && distance(it.at, goal) < APART_METRES }
 
 /** Whether he is as near to a place as others let him come. Those who stand round it can keep him a little farther off. */
 internal fun isKeptFrom(world: World, foe: Foe, at: Vec2, route: Route): Boolean {
@@ -67,7 +72,9 @@ internal fun keepApart(world: World, foe: Foe, from: Vec2, corner: Vec2, route: 
     }
     val living = others.filter { it.alive }
     route.crowded++
-    if (route.crowded > SQUEEZE_TICKS && !isTaken(world, foe, checkNotNull(route.goal))) return
+    val goal = checkNotNull(route.goal)
+    val patience = if (meetsHarmless(others, foe, goal)) MAKE_WAY_TICKS else SQUEEZE_TICKS
+    if (route.crowded > patience && !isTaken(world, foe, goal)) return
     val ahead = (to - from) * (1 / step)
     val right = Vec2(-ahead.y, ahead.x)
     val grid = gridOf(world)

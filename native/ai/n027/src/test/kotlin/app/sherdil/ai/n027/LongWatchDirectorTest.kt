@@ -112,7 +112,7 @@ class LongWatchDirectorTest {
     }
 
     /** Red at 88682649: N024 walks a flanker or a pusher in the tick in which his own search or fight has already walked him. */
-    @Ignore("N024: a flanker or pusher walks twice in the tick he sets off")
+    @Ignore("N023: a man who takes cover from a shot beyond his sight walks and runs in the same tick")
     @Test
     fun `Director · nobody in view takes two steps in one tick`() {
         val jumps = all.flatMap { it.jumps }

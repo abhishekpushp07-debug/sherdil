@@ -1,6 +1,7 @@
 package app.sherdil.ai.fight
 
 import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.Cover
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Shape
@@ -57,19 +58,21 @@ internal fun hides(world: World, at: Vec2, threat: Vec2) = !lineOfSight(world, t
 
 private fun sees(world: World, from: Vec2, threat: Vec2) = lineOfSight(world, from, UP, threat, UP)
 
-/** The places other men have claimed, to hide and to shoot from, and where those stand still who have claimed none. */
-private fun claimed(world: World, foe: Foe) = Fighting.of(world).let { fighting ->
+/** The places other men have claimed, to hide, to shoot from or to run to, and where those stand still who have claimed none. */
+internal fun claimed(world: World, foe: Foe) = Fighting.of(world).let { fighting ->
     world.foes.filter { it.id != foe.id }.flatMap { other ->
         val spot = fighting.spotOf(other)
+        val goal = fighting.fighters[other.id]?.dash?.to
         when {
             spot != null -> listOf(spot.at, spot.peek)
+            goal != null -> listOf(goal)
             other.hp > 0 && other.velocity == Vec2(0.0, 0.0) -> listOf(other.pos)
             else -> emptyList()
         }
     }
 }
 
-private fun List<Vec2>.leave(at: Vec2) = none { distance(it, at) < 2 * BODY_RADIUS }
+internal fun List<Vec2>.leave(at: Vec2) = none { distance(it, at) < 2 * BODY_RADIUS }
 
 /** Whether a place that somebody else chose for him hides him, is free and can be reached. */
 internal fun isGood(world: World, foe: Foe, threat: Vec2, spot: Spot) = claimed(world, foe).run { leave(spot.at) && leave(spot.peek) } &&
@@ -84,16 +87,19 @@ internal fun piecesNear(world: World, foe: Foe) = world.cover.filter { it.shape.
 
 /** Free places near a foe where cover stands between him and the threat, at most two for each piece, in the order of the ids. */
 fun coverSpots(world: World, foe: Foe, threat: Vec2): List<Spot> {
-    val grid = gridOf(world)
     val claimed = claimed(world, foe)
-    return piecesNear(world, foe).sortedBy { it.id }.flatMap { piece ->
-        fun check(at: Vec2, peek: Vec2) = grid.clear(at, peek) && claimed.leave(at) && claimed.leave(peek) && grid.cellsAround(at).isNotEmpty() &&
-            hides(world, at, threat) && sees(world, peek, threat)
-        val places = if (piece.kind.height.metres < UP) piece.shape.placesBehind(foe.pos, threat).map { sequenceOf(it to it) }
-        else piece.shape.placesAtTheEnds(threat)
-        places.mapNotNull { tries -> tries.firstOrNull { (at, peek) -> check(at, peek) } }
-            .map { (at, peek) -> Spot(piece.id, at, peek) }.distinct().take(SPOTS_PER_PIECE).toList()
-    }
+    return piecesNear(world, foe).sortedBy { it.id }.flatMap { spotsBehind(world, foe, threat, it, claimed) }
+}
+
+/** The free places behind one piece, wherever it is. */
+internal fun spotsBehind(world: World, foe: Foe, threat: Vec2, piece: Cover, claimed: List<Vec2> = claimed(world, foe)): List<Spot> {
+    val grid = gridOf(world)
+    fun check(at: Vec2, peek: Vec2) = grid.clear(at, peek) && claimed.leave(at) && claimed.leave(peek) && grid.cellsAround(at).isNotEmpty() &&
+        hides(world, at, threat) && sees(world, peek, threat)
+    val places = if (piece.kind.height.metres < UP) piece.shape.placesBehind(foe.pos, threat).map { sequenceOf(it to it) }
+    else piece.shape.placesAtTheEnds(threat)
+    return places.mapNotNull { tries -> tries.firstOrNull { (at, peek) -> check(at, peek) } }
+        .map { (at, peek) -> Spot(piece.id, at, peek) }.distinct().take(SPOTS_PER_PIECE).toList()
 }
 
 /** Metres from a place outside to the edge. */
@@ -182,6 +188,14 @@ private fun offers(world: World, foe: Foe, threat: Vec2, spots: List<Spot>, spen
 /** How good a place is for this foe against this threat. Higher is better. It changes nothing in the world. */
 fun coverScore(world: World, foe: Foe, threat: Vec2, spot: Spot): Double =
     offers(world, foe, threat, listOf(spot)).firstOrNull()?.score ?: Double.NEGATIVE_INFINITY
+
+/** The nearest place within a run of so many seconds that brings him so many metres nearer to the threat. */
+internal fun nextSpot(world: World, foe: Foe, threat: Vec2, seconds: Double, nearer: Double, spend: (Int) -> Unit): Spot? {
+    spend(piecesNear(world, foe).size * NODES_PER_PIECE)
+    val metres = distance(foe.pos, threat) - nearer
+    val spots = coverSpots(world, foe, threat).filter { distance(it.at, threat) < metres }
+    return offers(world, foe, threat, spots, spend).filter { it.metres <= foe.kind.speed * seconds }.minByOrNull { it.metres }?.spot
+}
 
 /**
  * The best place for him, or null when there is none that he can reach. Of equals he takes the one of the oldest piece.

@@ -1,13 +1,19 @@
 package app.sherdil.actors.foe.tools
 
+import app.sherdil.actors.foe.Carried
+import app.sherdil.actors.foe.Fall
 import app.sherdil.actors.foe.Deed
 import app.sherdil.actors.foe.Doing
 import app.sherdil.actors.foe.FoeBody
 import app.sherdil.actors.foe.FoeMoment
+import app.sherdil.actors.foe.Yard
 import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.hold.hold
 import app.sherdil.actors.hold.tools.blockGun
+import app.sherdil.actors.rig.AT_EASE
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Frame
+import app.sherdil.actors.rig.Placement
 import app.sherdil.actors.rig.Quat
 import app.sherdil.actors.rig.Surface
 import app.sherdil.actors.rig.Vec3
@@ -37,6 +43,7 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
@@ -178,6 +185,17 @@ fun shot(kind: FoeKind = FoeKind.BANDOOKCHI, seconds: Double = 1.6): List<FoeMom
     }.flatten()
 }
 
+/** A man at the middle of the map who stands and aims to the north. */
+fun aiming(weapon: Weapon = Weapon.AK): FoeMoment {
+    val held = hold(weapon, AT_EASE, crouch = 0.0, pitch = 0.0, bearing = 0.0)
+    val placement = Placement(Vec3(30.0, 0.0, 30.0))
+    return FoeMoment(held.pose, placement, Carried(weapon, placement.frame * held.gun))
+}
+
+/** The fall of [aiming], shot by nobody in particular. */
+fun fall(seed: Long, ground: Ground = Ground()) =
+    Fall(aiming(), Vec2(0.0, 0.0), Stance.STAND, null, Yard(ground.height, ground.cover, Size(60.0, 60.0)), seed)
+
 /**
  * A foe who faces south and does one thing, with the shots and hits that [events] puts into each tick. The rules under it stand still.
  * It answers for the seconds from [from] on, 60 pictures a second.
@@ -215,6 +233,8 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
     "hit-front" to { film("foe-hit-front", 0.55, 12, motion = struck(Vec2(30.0, 50.0), Deed.WATCH, 1)) },
     "hit-left" to { film("foe-hit-left", 0.55, 12, motion = struck(Vec2(50.0, 30.0), Deed.AIM, 1)) },
     "hit-burst" to { film("foe-hit-burst", 0.8, 18, motion = struck(Vec2(30.0, 50.0), Deed.WATCH, 1, 4, 7, 10)) },
+    "side" to { fall(9).let { film("foe-side", it.seconds) { t -> it.at(t) } } },
+    "side ends" to { ends("foe-side-ends", (1L..12L).map { "seed $it" to fall(it).at(9.0) }) },
     "ends" to { ends("foe-ends", FoeKind.entries.map { it.name.lowercase() to shot(it).last() }) },
 )
 

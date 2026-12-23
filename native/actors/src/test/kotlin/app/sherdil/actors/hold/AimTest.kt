@@ -98,7 +98,7 @@ class AimTest {
                     val foe = world.foe(shot.target)!!
                     val up = world.terrain.height(shot.to) + foe.eyes - world.terrain.height(shot.from) - world.soldier.eyes
                     val line = Vec3(0.0, up, -distance(shot.from, shot.to)).unit()
-                    val barrel = hold(weapon, stand(), 0.0, aimed.pitch, AHEAD, dip = recent.dip()).gun.turn * Vec3.FORWARD
+                    val barrel = hold(weapon, stand(), 0.0, aimed.pitch, AHEAD, dip = recent.dip(), kick = recent.kick()).gun.turn * Vec3.FORWARD
                     val said = "$weapon, ground $ground, tick ${world.tick}"
                     assertTrue(Math.toDegrees((barrel - line).length) < 0.5, "$said: the barrel is ${Math.toDegrees((barrel - line).length)} degrees off")
                     assertTrue(off(aimed, headingOf(shot.to - shot.from)) < 0.5, said)

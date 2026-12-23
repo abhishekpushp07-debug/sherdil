@@ -55,6 +55,9 @@ class Fighter {
     /** When he last heard a shot. His ears remember only the newest sound, and a call from a mate would replace it. */
     internal var shotAt: Long? = null
 
+    /** What he does under far shots, between two places. */
+    internal var dash: Dash? = null
+
     internal fun copy() = Fighter().also {
         it.spot = spot
         it.holds = holds
@@ -65,6 +68,7 @@ class Fighter {
         it.plan = plan
         it.tried = tried
         it.shotAt = shotAt
+        it.dash = dash
         it.blind = blind
     }
 
@@ -79,6 +83,7 @@ class Fighter {
         add(blind)
         addOptional(tried) { it.digest(this) }
         addOptional(shotAt) { add(it) }
+        addOptional(dash) { it.digest(this) }
     }
 }
 
@@ -175,7 +180,7 @@ internal class Request(val foe: Long, var wish: Wish) {
 private const val NODES_PER_TICK = 1500
 
 /** A choice of cover also looks at every piece near him, and each takes about as long as this many nodes. */
-private const val NODES_PER_PIECE = 40
+internal const val NODES_PER_PIECE = 40
 
 /** A man who found no cover looks again after so many ticks, or when the threat is so many metres from where it was. */
 private const val LOOK_AGAIN_TICKS = 2 * TICKS_PER_SECOND
@@ -275,6 +280,7 @@ class Fighting internal constructor() : Part {
         fighter.plan = null
         fighter.spot = null
         fighter.tried = null
+        fighter.dash = null
         fighter.blind = false
         forget(foe)
         foe.posture = Posture.OPEN
@@ -314,9 +320,13 @@ class Fighting internal constructor() : Part {
 
     private fun lookingRound(world: World, foe: Foe) = piecesNear(world, foe).size * NODES_PER_PIECE
 
+    /** Whether there is time in this tick for one more choice of cover. */
+    internal fun mayLook(world: World, foe: Foe) =
+        owed == 0 || owed + FLOOD_NODES <= NODES_PER_TICK && owed + FLOOD_NODES + lookingRound(world, foe) <= NODES_PER_TICK
+
     /** Whether there is time for one more choice of cover, and he has a reason to look. If not, he waits. */
     internal fun mayChoose(world: World, foe: Foe, threat: Vec2) =
-        (owed == 0 || owed + FLOOD_NODES <= NODES_PER_TICK && owed + FLOOD_NODES + lookingRound(world, foe) <= NODES_PER_TICK) && this[foe].tried.let { it == null || world.tick - it.tick >= LOOK_AGAIN_TICKS || changed > it.tick || distance(threat, it.threat) >= LOOK_AGAIN_METRES }
+        mayLook(world, foe) && this[foe].tried.let { it == null || world.tick - it.tick >= LOOK_AGAIN_TICKS || changed > it.tick || distance(threat, it.threat) >= LOOK_AGAIN_METRES }
 
     /**
      * Men who wait for cover choose first, and among them whoever looked longest ago, so nobody waits for ever behind men
@@ -337,7 +347,9 @@ class Fighting internal constructor() : Part {
     }
 
     /** Puts a foe in the queue for a path, hidden from the threat if there is one. A goal in plain reach needs no search. */
-    internal fun ask(foe: Foe, to: Vec2, threat: Vec2? = null) {
+    internal fun ask(foe: Foe, to: Vec2, danger: Vec2? = null) {
+        // In the open under far shots only the shortest way is quick enough.
+        val threat = danger.takeUnless { this[foe].dash?.runs == true }
         val route = this[foe].route
         route.goal = to
         route.avoid = this[foe].avoid
@@ -504,6 +516,12 @@ class Fighting internal constructor() : Part {
         internal fun attach(world: World) = world.parts.getOrPut(PART) { Fighting() } as Fighting
     }
 }
+
+/**
+ * Builds the walking grid while a scene loads, so that its first tick is as short as the others. The world has this part from
+ * then on, so a replay must call it at the same place. After the first tick the world is the same with it or without it.
+ */
+fun prepareFight(world: World) = Fighting.attach(world).refresh(world)
 
 /** What this foe does in the fight, for a squad that tells him where to go. A picture or a log looks through [Fighting.of]. */
 fun fighterOf(world: World, foe: Foe): Fighter = Fighting.attach(world)[foe]
