@@ -48,8 +48,11 @@ class PaceRun {
         prove("one squad of six, waves of four by radio", "intensity") { byRadio(scenario, it) }
     }
 
-    /** It held on one seed of 20 at d14ba8ed, and on none with the enemy's newer rules. Why is not known yet. */
-    @Ignore("No seed does it with today's rules. Try again when N023 and N024 have settled")
+    /**
+     * Two rules of N023 made it rarer. Men back towards cover while they turn (19ab8711), so more of the first six live and he
+     * dies sooner. Men who hear a shot from beyond their sight take cover from it (7d7af4fe), so a wave comes in ones and twos.
+     */
+    @Ignore("On 200 seeds it held on 8 before N023's rules and on 3 with them. Measure again after the dash of M13 and the bandages of M18")
     @Test
     fun `Run · three minutes with two small waves called by radio rise and fall`() {
         val scenario = camp(men, Reinforcements(List(3) { listOf(rifle, radio) }, cap = 3), squads = listOf(listOf(1, 2, 4), listOf(3, 5, 6)))
