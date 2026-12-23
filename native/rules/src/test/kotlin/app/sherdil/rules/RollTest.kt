@@ -175,27 +175,24 @@ class RollTest {
 
     @Test
     fun `Roll · nobody is caught by cover he runs from`() {
-        val crate = CoverKind.CRATE to Shape.Box(31.9, 30.4, 1.0, 1.0)
-        fun rolled(cover: List<Pair<CoverKind, Shape>>, then: Input, ticks: Int) =
-            world(*cover.toTypedArray()).play(Input(mx = 1.0, roll = true)).play(then, ticks = ticks - 1)
-        fun away(degrees: Double, push: Double = 1.0) = forward(degrees * PI / 180).let { Input(mx = it.x * push, my = it.y * push) }
+        fun crate(west: Double, north: Double = 30.5) = CoverKind.CRATE to Shape.Box(west, north, 1.0, 1.0)
+        val roll = Input(mx = 1.0, roll = true)
+        val run = Input(mx = 1.0)
+        fun rolled(vararg cover: Pair<CoverKind, Shape>, then: Input = run, ticks: Int = 15) = world(*cover).play(roll).play(then, ticks = ticks - 1)
 
-        // The crate lies behind him to his right when he stops at x = 33.5.
-        val open = rolled(emptyList(), away(90.0), ticks = 45)
-        val passed = rolled(listOf(crate), away(90.0), ticks = 45)
-        assertEquals(Guard.OPEN, passed.soldier.guard)
-        assertNear(open.soldier.pos, passed.soldier.pos, "Nothing holds him back.")
-
-        val front = headingOf(Vec2(32.9 - 33.5, 0.4)) * 180 / PI
-        fun guard(input: Input) = rolled(listOf(crate), input, ticks = 15).soldier.guard
-        for ((off, guard) in listOf(0.0 to Guard.OPEN, 59.9 to Guard.OPEN, 60.1 to Guard.DUCKED, 180.0 to Guard.DUCKED)) {
-            for (side in listOf(1, -1)) assertEquals(guard, guard(away(front + 180 + side * off)), "$off degrees off")
+        val open = rolled(ticks = 45).soldier.pos
+        for (passed in listOf(crate(31.9, north = 30.4), crate(32.4), crate(33.0), crate(33.4))) {
+            val world = rolled(passed, ticks = 45)
+            assertEquals(Guard.OPEN, world.soldier.guard)
+            assertNear(open, world.soldier.pos, "Nothing holds him back from passing $passed.")
+            assertEquals(Guard.DUCKED, rolled(passed, then = Input()).soldier.guard, "The stick rests beside $passed")
+            assertEquals(Guard.DUCKED, rolled(passed, then = Input(mx = 0.1)).soldier.guard, "The stick hardly moves beside $passed")
+            assertEquals(Guard.DUCKED, rolled(passed, then = run.copy(aad = true)).soldier.guard, "He asks for $passed")
         }
-        assertEquals(Guard.DUCKED, guard(away(front + 180, push = 0.1)), "The stick rests")
-        assertEquals(Guard.DUCKED, guard(away(front + 180).copy(aad = true)), "He asks for cover")
-
-        val wall = CoverKind.STONE_WALL_HIGH to Shape.Box(20.0, 30.5, 30.0, 0.4)
-        assertEquals(Guard.DUCKED, rolled(listOf(wall), away(80.0), ticks = 15).soldier.guard, "Along his own wall")
+        val ahead = CoverKind.HUT_WALL to Shape.Box(34.0, 20.0, 0.1, 20.0)
+        assertEquals(Guard.DUCKED, rolled(ahead).soldier.guard, "A thin wall stands ahead of him")
+        val segments = List(20) { CoverKind.STONE_WALL_HIGH to Shape.Box(25.0 + it, 30.5, 1.0, 0.4) }
+        assertEquals(Guard.DUCKED, rolled(*segments.toTypedArray()).soldier.guard, "He rolls along his own wall")
     }
 
     @Test
