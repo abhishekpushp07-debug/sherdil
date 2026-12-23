@@ -38,7 +38,7 @@ private const val DIP = 0.45
 private const val BRAKING = 4.0
 
 /** Crouched at rest he sits this much further back, so that the heel of his rear foot stays down. */
-private const val SITS = 0.07
+internal const val SITS = 0.07
 
 /** Uphill his hips take up this share for the boot behind him, and across a slope they give half the fall between both boots, which are this far apart. */
 private const val DIP_UPHILL = 0.2
@@ -103,7 +103,8 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
     private inner class Man(world: World, body: Body, place: Vec2, from: Handover?) {
         private val facing = from?.heading ?: body.heading
         private val course = Course(body, place, facing)
-        private val legs = Legs(course, if (body is Soldier) Feet() else habits.feet, world.terrain, from)
+        private val feet = if (body is Soldier) Feet() else habits.feet
+        private val legs = Legs(course, feet, world.terrain, from)
         private val driftX = Spring(0.0, 12.0)
         private val driftY = Spring(0.0, 12.0)
         private val leanX = Spring(forward(facing).x * course.stride.lean, 9.0)
@@ -132,7 +133,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         /** The end of the last tick. */
         val handover: Handover get() = now.let { end ->
             val hips = end.root + end.drift + right(end.hips) * end.sway
-            Handover(end.left, end.right, hips.at(end.height), end.hips, end.lean, end.bow, end) { solve(end) }
+            Handover(end.left, end.right, hips.at(end.height), end.hips, end.lean, end.bow, end, feet) { solve(end) }
         }
 
         val landed: List<Pair<Side, Vec3>> get() = legs.landed

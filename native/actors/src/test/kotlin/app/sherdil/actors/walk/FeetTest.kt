@@ -69,7 +69,7 @@ class FeetTest {
     @Test fun `ten men side by side each set their feet their own way`() {
         val men = (2L..11L).map { foe(it).stance() }
         for ((ahead, wide, left, right) in men) {
-            assertTrue(ahead in 0.14..0.26 && wide in 0.16..0.32 && left in 4.0..21.0 && right in 4.0..21.0, "$ahead m ahead, $wide wide, $left and $right out")
+            assertTrue(ahead in 0.09..0.21 && wide in 0.16..0.32 && left in 4.0..21.0 && right in 4.0..21.0, "$ahead m ahead, $wide wide, $left and $right out")
         }
         // Two men differ when an ankle is 15 mm or a toe 3 degrees elsewhere.
         for (a in men) for (b in men) if (a !== b) assertTrue(abs(a[0] - b[0]) > 0.015 || abs(a[1] - b[1]) > 0.015 || abs(a[2] - b[2]) > 3 || abs(a[3] - b[3]) > 3, "$a and $b")
