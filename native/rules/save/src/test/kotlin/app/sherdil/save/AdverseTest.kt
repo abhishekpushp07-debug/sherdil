@@ -97,10 +97,10 @@ class AdverseTest {
         val before = payload {}
         val places = listOf(
             press { it.copy(sprint = false) }, press { it.copy(holdFire = true) }, press { it.copy(reload = false) }, press { it.copy(drop = true) },
-            press { it.copy(tie = false) }, press { it.copy(aad = true) }, press { it.copy(blind = false) }, press { it.copy(roll = true) }, press { it.copy(climb = false) },
+            press { it.copy(tie = false) }, press { it.copy(aad = true) }, press { it.copy(blind = false) }, press { it.copy(roll = true) }, press { it.copy(climb = false) }, press { it.copy(heal = false) },
             { it.soldier.sprintArmed = true }, { it.soldier.bumped = false }, { it.soldier.gun!!.warned = false }, { it.items[2].held = false },
         ).map { change -> payload(change).let { after -> before.indices.single { before[it] != after[it] } } }
-        assertEquals(listOf(22, 34, 62, 63, 73, 74, 75, 76, 77, 259, 268, 516, 1444), places)
+        assertEquals(listOf(22, 34, 62, 63, 73, 74, 75, 76, 77, 94, 260, 269, 517, 1445), places)
     }
 
     private val plain = records().save(fullWorld())

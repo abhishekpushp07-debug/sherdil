@@ -21,6 +21,9 @@
 | B9 | Chowki 7, Jawan, seed 8, 182.5 s, man 115 | He stands in the open 4.5 m from free cover | A man who finds no cover once never looks again | M13 | Built, not yet pushed |
 | B10 | Chowki 7 with the 40 m sight of decision 52, 4,028 dead attackers | 8 of 100 dead fired. 82 of 100 were never near enough to see him | He fires to 40 m, a rifleman sees 22.5 m. The flash of his shots gives nobody away, by decision 41 | M19, M03 | Squads first, then cover and light near the trench |
 | B11 | breaking at `518f138e`, all 24 seeds | Seven men lie down in the open for 13.7 s (median) and wait to be shot | `Combat.kt` 140: under fire without cover he lies flat, and nothing gets him up again | M13 | Reported |
+| B12 | Chowki 7 at `f61b5e348` with `c7ab3580`, Jawan, 20 nights each | Nothing reaches a man who stays in the trench: 0 flanks, 0 grenades, 0 rushes that arrive | N024 `quarry()` wants a place the man SAW; in the dark they only hear him | Lead to decide, M14 | Open |
+| B13 | same nights | The player in the open wins 18 of 20; 192 of 227 dead attackers never saw him | Gun 40 m, eyes 22.5 m | M13 (decision 59) | Open |
+| B14 | same nights | The planted devices never go off for the shelf, the tank and the one who knows the map | Nobody comes within 12 m and their 60 degree cone | M19 | Open |
 
 The nights can be played again: probe, patch and starts are in [WATCH-nights](WATCH-nights).
 
@@ -47,6 +50,8 @@ Judged twice: at `c24de689`, and at `0972334e` with M02's raise (`ab622492`) and
 | M15 | hits/follow5, 14.17 s (tick 425), men 5 and 6 | The first running step throws a leg 0.42 m sideways | `Legs.kt`: the boot still points 78 degrees across his way when it lifts, and tips over its toes | M09 | New |
 | M16 | hits, men 1 to 4 | Men who lie in the rules are drawn squatting, so they look like larger targets | `Stride.kt` has no lying yet, `CROUCH, PRONE -> CROUCH_STILL` | M09 (N019.19 to .21) | Known, open |
 | M17 | shuffle, all | Ducked along a wall his feet touch the ground 10 times a second at 1.3 m/s, 13 cm each, and the right knee jumps 15 cm in a tick. **It flutters** | `Behind.kt`: a boot never passes the other, so only tiny steps are possible | M01 | New, the lead decides |
+| M18 | crouch-slope-east, ticks 336 to 339 and 391 to 397 | On a 25 % slope, turning from across to uphill, the left leg flies out behind him for 3 ticks, knee 62 cm in one tick; turning about, no boot carries him for 6 ticks | `Legs.kt`, turning on a slope | M09 | Open at `75b043b9` (`WATCH-crouch-turn90.jpg`). The hopping of the crouch itself is **repaired**: samples without a loaded boot 303 to 9 on flat ground, 1005 to 0 facing uphill |
+| M19 | crouch, ticks 403 to 415 | Turning about, gun and head arrive long before the legs: the gun is partly behind his trunk, the support arm stretched sideways | Hold and walk do not wait for each other | M10, M09 | Open (`WATCH-crouch-turn180.jpg`) |
 
 Pictures of M1, M5, M9 and M6, from top to bottom: [WATCH-faults-soldier.jpg](WATCH-faults-soldier.jpg). Pictures of M13, M5, M10 with M12, and M9 at `0972334e`: [WATCH-faults-soldier2.jpg](WATCH-faults-soldier2.jpg).
 

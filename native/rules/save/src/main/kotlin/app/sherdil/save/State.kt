@@ -135,6 +135,7 @@ fun SaveWriter.input(input: Input) {
         text(it.itemId)
         int(it.count)
     }
+    flag(input.heal)
 }
 
 fun SaveReader.input() = Input(
@@ -155,6 +156,7 @@ fun SaveReader.input() = Input(
     roll = flag(),
     climb = flag(),
     dropPack = optional { DropPack(itemId = text(), count = int()) },
+    heal = flag(),
 )
 
 /** The facts a body is built with come first, and the ones that are set on it follow. */
@@ -260,6 +262,12 @@ private fun SaveWriter.action(action: Action) {
             text("climb")
             optional(action.way) { way(it) }
         }
+        is Action.Heal -> {
+            text("heal")
+            text(action.itemId)
+            double(action.limit)
+            double(action.left)
+        }
     }
     int(action.ticksLeft)
 }
@@ -270,6 +278,7 @@ private fun SaveReader.action(): Action = when (val kind = text()) {
     "roll" -> Action.Roll(heading = double(), then = choice(Stance.entries), ticksLeft = int())
     "recover" -> Action.Recover(ticksLeft = int())
     "climb" -> Action.Climb(way = optional { way() }, ticksLeft = int())
+    "heal" -> Action.Heal(itemId = text(), limit = double(), left = double(), ticksLeft = int())
     else -> throw IllegalArgumentException("No action is called $kind")
 }
 
@@ -354,7 +363,7 @@ private fun SaveWriter.aim(aim: Aim) {
     optional(aim.tapped) { long(it) }
     int(aim.tappedHiddenTicks)
     optional(aim.watched) { long(it) }
-    optional(aim.tappedAt) { point(it) }
+    optional(aim.seenAt) { point(it) }
 }
 
 private fun SaveReader.aim(aim: Aim) {
@@ -365,7 +374,7 @@ private fun SaveReader.aim(aim: Aim) {
     aim.tapped = optional { long() }
     aim.tappedHiddenTicks = int()
     aim.watched = optional { long() }
-    aim.tappedAt = optional { point() }
+    aim.seenAt = optional { point() }
 }
 
 private fun SaveWriter.foe(foe: Foe) {

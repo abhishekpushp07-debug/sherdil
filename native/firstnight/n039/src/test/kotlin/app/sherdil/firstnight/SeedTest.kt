@@ -5,6 +5,7 @@ import app.sherdil.firstnight.tools.Leg
 import app.sherdil.firstnight.tools.WALK
 import app.sherdil.firstnight.tools.Walker
 import app.sherdil.firstnight.tools.goldenNight
+import app.sherdil.firstnight.tools.walkedNight
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Input
 import app.sherdil.rules.InputLog
@@ -64,7 +65,7 @@ class SeedTest {
         val plain = mapOf<String, (Leg) -> Leg>(
             "sprint" to { it.copy(sprint = false) }, "stance" to { it.copy(stance = Stance.STAND) }, "held fire" to { it.copy(holdFire = false) },
         )
-        for ((name, change) in plain) assertNotEquals(goldenNight(), goldenNight(WALK.map(change)), name)
+        for ((name, change) in plain) assertNotEquals(goldenNight(), walkedNight(WALK.map(change)).fingerprint(), name)
     }
 
     @Test

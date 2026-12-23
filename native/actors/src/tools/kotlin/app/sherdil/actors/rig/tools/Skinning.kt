@@ -8,7 +8,7 @@ import kotlin.math.hypot
 val BOUND = solve(BIND)
 
 /** Which joints a piece may follow. A helmet rides on the head alone. The gaiter and the skin of the neck give way between head and chest. */
-enum class Follows { JACKET, LEGS, HANDS, NECK, HEAD }
+enum class Follows { JACKET, SKIRT, LEGS, HANDS, NECK, HEAD, PELVIS }
 
 /** One rule for every garment: the weights depend only on the place in the sculpted body, so touching cloths move alike. */
 fun skinAt(p: Vec3, follows: Follows): List<Pair<Int, Double>> {
@@ -21,20 +21,21 @@ fun skinAt(p: Vec3, follows: Follows): List<Pair<Int, Double>> {
             trunk(p, 1 - lies, skin, nods = true)
             if (lies > 0) for ((joint, share) in skinAt(p - JACKET.slope(p) * JACKET.at(p).coerceIn(-0.02, 0.02), Follows.JACKET)) skin.add(joint, share * lies)
         }
+        Follows.PELVIS -> skin.add(Bone.PELVIS.joint, 1.0)
         Follows.HANDS -> arm(p, sideOf(p), 1.0, skin)
         Follows.LEGS -> {
             // Trousers that reach under the jacket move with the cloth lying over them.
             val under = if (p.y < 0.84) 0.0 else smooth(0.850, 0.882, p.y)
             hips(if (under == 0.0) p else p - JACKET.slope(p) * (under * JACKET.at(p)), 1.0, skin)
         }
-        Follows.JACKET -> {
+        Follows.JACKET, Follows.SKIRT -> {
             val side = sideOf(p)
             val shoulder = local(p, upperArm(side))
             // The deltoid turns by halves and stays round. The armpit is drawn straight between ribs and sleeve and takes cloth from both.
             val top = smooth(-0.045, 0.030, shoulder.x * side.sign)
             val share = smooth(-0.060, mix(0.130, 0.095, top), -shoulder.y) * (1 - smooth(mix(0.055, 0.080, top), mix(0.162, 0.130, top), hypot(shoulder.x, shoulder.z)))
             val round = share * (1 - share) * top
-            hips(p, 1 - share - round, skin)
+            hips(p, 1 - share - round, skin, long = follows == Follows.SKIRT)
             skin.add(Helper.SHOULDER_R, side, 2 * round)
             arm(p, side, share - round, skin)
         }
@@ -47,16 +48,17 @@ private fun sideOf(p: Vec3) = if (p.x >= 0) Side.RIGHT else Side.LEFT
 private fun local(p: Vec3, bone: Bone) = BOUND[bone].inverse() * p
 
 /** The seat, the hem of a jacket and the legs below them. */
-private fun hips(p: Vec3, share: Double, skin: Weights) {
+private fun hips(p: Vec3, share: Double, skin: Weights, long: Boolean = false) {
     // The legs part sharply. Over the lap the hem spans both and gives between them.
-    val band = mix(0.02, 0.06, smooth(0.86, 0.90, p.y))
+    // A long skirt goes on spanning them all the way down.
+    val band = if (long) mix(0.12, 0.06, smooth(0.70, 0.90, p.y)) else mix(0.02, 0.06, smooth(0.86, 0.90, p.y))
     val toRight = smooth(-band, band, p.x)
     for (side in Side.entries) {
         val half = share * (if (side == Side.RIGHT) toRight else 1 - toRight)
         val below = smooth(-0.08, 0.075, (p - BOUND[thigh(side)].at) dot Vec3(0.3 * side.sign, -0.95, 0.0))
         trunk(p, half * (1 - below) * (1 - below), skin)
         skin.add(Helper.HIP_R, side, half * 2 * below * (1 - below))
-        leg(p, side, half * below * below, skin)
+        if (long) skin.add(thigh(side).joint, half * below * below) else leg(p, side, half * below * below, skin)
     }
 }
 

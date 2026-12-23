@@ -7,6 +7,7 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
@@ -22,12 +23,14 @@ import app.sherdil.rules.Weather
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.shootAt
 import app.sherdil.rules.stepRadius
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class NoiseTest {
@@ -76,10 +79,11 @@ class NoiseTest {
         val (quiet, kicked, least, most, glass, blast) =
             numbers("""door opened quietly (\d+), kicked (\d+); container (\d+) to (\d+); glass (\d+); blast (\d+)""")
         assertEquals(
-            // The last four come from the S011 cards, because the design page has no number for them.
+            // The design page has no number for the last five. Four come from the S011 cards, and healing is as quiet as a reload.
             mapOf(
                 Sound.BLAST to blast, Sound.QUIET_DOOR to quiet, Sound.KICKED_DOOR to kicked, Sound.GLASS to glass,
                 Sound.STONE to 12.0, Sound.RELOAD to 5.0, Sound.ROLL to 14.0, Sound.PICKUP to 8.0,
+                Sound.HEAL to 5.0,
             ),
             Sound.entries.associateWith { it.radius },
         )
@@ -161,6 +165,39 @@ class NoiseTest {
             return checkNotNull(world.sense.heard).blur == 0.0
         }
         assertEquals(listOf(false, true, true), listOf(exact(0.0, ear = 0.0), exact(4.0, ear = 0.0), exact(0.0, ear = 40.0)))
+    }
+
+    @Test
+    fun `Noise · a shot is heard from where the round starts, and steps from the ground`() {
+        val low = CoverKind.SANDBAG_WALL
+        val high = CoverKind.STONE_WALL_HIGH
+        /** Whether he knows the exact place after a round, or a step, from right behind this wall. */
+        fun exact(kind: CoverKind, stance: Stance = Stance.STAND, sound: World.() -> Unit = {
+            Rules.EMPTY.with(Stage.FIRE) { shootAt(it, it.soldier, Weapon.INSAS, it.foes[0], chance = 0.0) }.with(Stage.END, ::hear).step(this, Input())
+        }): Boolean {
+            val world = duel(30.0, cover = listOf(Cover(50, kind, Shape.Box(40.0, SOLDIER_AT.y - 1.2, 20.0, 0.8), kind.hp)))
+            world.soldier.stance = stance
+            world.sound()
+            return checkNotNull(world.sense.heard).blur == 0.0
+        }
+        fun World.steps() = hears(Event.Step(0, SOLDIER_AT, Surface.GROUND, 40.0))
+        assertEquals(listOf(true, false), listOf(exact(low), exact(high)), "A shot by a man on his feet")
+        assertFalse(exact(low, Stance.PRONE), "A shot by a man who lies behind it")
+        assertFalse(exact(low) { steps() }, "Steps behind sandbags")
+
+        // Down behind sandbags he holds the gun out over them. The gun is heard, and his head stays down.
+        val world = duel(20.0, cover = listOf(Cover(50, low, Shape.Box(40.0, SOLDIER_AT.y - 1.2, 20.0, 0.8), low.hp)))
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.INSAS)
+        world.soldier.hand = Slot.LONG0
+        world.foes[0].hp = 1e6
+        val rules = Rules.BASE.with(Stage.END, ::hear)
+        val shot = (1..90).firstOrNull {
+            rules.step(world, Input(aad = true, blind = true))
+            world.events.any { it is Event.Shot }
+        }
+        assertNotNull(shot, "He never fired")
+        assertEquals(Guard.DUCKED, world.soldier.shelter?.guard)
+        assertEquals(0.0, world.sense.heard?.blur)
     }
 
     @Test
@@ -338,6 +375,23 @@ class NoiseTest {
         world.soldier.ammo.add(Calibre.MM556, Calibre.MM556.carry)
         val more = world.addItem("ammo_5.56_ball", SOLDIER_AT, count = 10)
         assertEquals(emptyList(), noises(world, 10, quiet.copy(take = more)))
+    }
+
+    @Test
+    fun `Noise · healing is heard once, when it begins`() {
+        for ((metres, reaches) in listOf(4.9 to true, 5.1 to false)) {
+            val world = duel(metres).also { it.foes[0].heading = 0.0 }
+            val heals = Rules.BASE.withSenses().with(Stage.ITEMS) {
+                if (it.tick == 3L) it.events += Event.HealStarted("medkit", ticks = 240)
+                if (it.tick == 9L) it.events += Event.HealEnded("medkit", done = false)
+            }
+            val heard = (0L..20L).filter {
+                heals.step(world, Input(holdFire = true))
+                world.events.any { it is Event.Noise }
+            }
+            assertEquals(listOf(3L), heard)
+            assertEquals(if (reaches) Heard(SOLDIER_AT, 3, 5.0, 0.0) else null, world.sense.heard, "$metres m")
+        }
     }
 
     @Test
