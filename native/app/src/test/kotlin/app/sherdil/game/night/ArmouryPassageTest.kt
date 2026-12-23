@@ -22,7 +22,8 @@ import org.junit.Test
 class ArmouryPassageTest {
     private data class Visit(val metres: Double, val ticks: Int, val exposed: Int, val rounds: Int)
 
-    private fun travel(bank: Boolean, delay: Int = 0, tape: DataOutputStream? = null): Visit {
+    private fun travel(bank: Boolean, delay: Int = 0, tape: DataOutputStream? = null,
+                       supplies: DataOutputStream? = null): Visit {
         var exposed = 0
         val rules = NIGHT_RULES.withArmouryDoor().withSignalStair().with(Stage.SENSES) { world ->
             if (world.foes.any { it.hostile && it.id in 101L..102L && canSee(world, it, world.soldier) }) {
@@ -30,7 +31,7 @@ class ArmouryPassageTest {
             }
         }
         val game = NightSession(Attempt(chowki7().withArmouryDoor(), rules, 7L))
-        val recorder = tape?.let { NightRouteRecorder(PatrolStart(game)) }
+        val recorder = (tape ?: supplies)?.let { NightRouteRecorder(PatrolStart(game)) }
         val camera = ChaseCamera().apply { resize(960, 540) }
         var frame = 0
         val world = game.world
@@ -100,6 +101,53 @@ class ArmouryPassageTest {
         assertTrue(world.cover.none { it.id == ARMOURY_DOOR })
         assertTrue(distance(man.pos, Vec2(54.3, 93.1)) <= .08)
         val result = Visit(metres, world.tick.toInt() - delay, exposed, game.enemyShots)
+        if (supplies != null) {
+            // Five looks from the same threshold. No edits to the camera
+            // position, the patrol or the items in the world.
+            val required = setOf(301L, 302L, 303L, 304L, 307L)
+            assertTrue(world.items.map { it.id }.containsAll(required))
+            assertEquals(required.size, world.items.filter { it.id in required }.map { it.pos }.distinct().size)
+            for ((i, yaw) in listOf(205, 217, 225, 231, 242).withIndex()) {
+                camera.turn(yaw - camera.yawDegrees, 0.0)
+                camera.follow(world)
+                checkNotNull(recorder).write(supplies, camera, i + 1, armoury = true)
+            }
+            // A second turn with the entire camera boom inside. The threshold
+            // turn can legally remove the east jamb behind the player's back.
+            go(54.0, 96.2)
+            for ((i, yaw) in listOf(212, 221, 232, 246, 253).withIndex()) {
+                camera.turn(yaw - camera.yawDegrees, 0.0)
+                camera.follow(world)
+                assertTrue(camera.eyeX in 49.9..58.1 && camera.eyeZ in 92.4..99.6)
+                assertTrue((234L..238L).all { camera.showPiece(it, world) })
+                checkNotNull(recorder).write(supplies, camera, i + 6, armoury = true)
+            }
+            fun collect(id: Long) {
+                val item = world.items.single { it.id == id }
+                go(item.pos.x, item.pos.y)
+                game.move(0.0, 0.0, 0.0)
+                if (id != 307L) {
+                    assertEquals("Offer at ${man.pos}", id, game.view.button)
+                    game.use(true)
+                    step()
+                    game.use(false)
+                    step()
+                }
+                assertTrue("Uncollected $id", world.items.none { it.id == id })
+            }
+            collect(301)
+            assertNotNull(man.vest)
+            collect(302)
+            assertNotNull(man.helmet)
+            val calibre = checkNotNull(man.gun?.weapon?.calibre)
+            val reserve = man.ammo[calibre]
+            collect(307)
+            assertEquals(reserve + 24, man.ammo[calibre])
+            val devices = game.view.devices
+            collect(303)
+            collect(304)
+            assertEquals(devices + 2, game.view.devices)
+        }
         if (tape != null) {
             assertEquals(210, frame)
             go(54.3, 95.4)
@@ -116,6 +164,15 @@ class ArmouryPassageTest {
         DataOutputStream(report.outputStream().buffered()).use { tape ->
             tape.writeBytes("SDH1")
             assertEquals(travel(true), travel(true, tape = tape))
+        }
+    }
+
+    @Test fun walkFromTheDoorToTheVestRoundsAndBothMissionCases() {
+        val report = File("build/reports/supplies.bin")
+        checkNotNull(report.parentFile).mkdirs()
+        DataOutputStream(report.outputStream().buffered()).use { views ->
+            views.writeBytes("SDS2")
+            travel(true, supplies = views)
         }
     }
 
