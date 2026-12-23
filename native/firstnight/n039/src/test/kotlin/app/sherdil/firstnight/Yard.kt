@@ -65,9 +65,9 @@ object Yard {
     /** A new run. The change prepares the case, for example by placing him somewhere. */
     fun world(change: World.(Night) -> Unit = {}) = mission.start(seed = 7).also { it.change(Night.of(it)) }
 
-    /** A man of the first group stands at his entry. As long as he does, somebody still attacks. */
+    /** A man of the second group stands at his entry. As long as he does, somebody still attacks, but too far away to warn of. */
     fun World.addAttacker() {
-        val man = PROBES[0].men[0]
+        val man = PROBES[1].men[0]
         foes += Foe(man.id, man.kind, man.pos, man.kind.hp, man.routine)
         Night.of(this).givenOrders[man.id] = man.pos
     }

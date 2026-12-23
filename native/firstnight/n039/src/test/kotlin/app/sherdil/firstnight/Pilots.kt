@@ -479,11 +479,19 @@ class Beginner(private val me: Player) {
         }
     }
 
+    /** Runs to the side of the hut that burns, stops when he sees somebody, and goes back when the marker lets him go. */
+    private suspend fun SequenceScope<Input>.putOut() {
+        cover = null
+        val burns = checkNotNull(me.screen.target)
+        reach(burns) { me.screen.word != Word.HUT_BURNS || sinceSeen == 0 }
+        fight()
+    }
+
     /**
      * Places this many devices at first, and the rest only when the clock stands at zero for them.
      * Defends the place he was sent to, or else the nearest of these, and goes on to the next one when the hut suffers and he sees nobody.
      */
-    suspend fun SequenceScope<Input>.play(places: List<Vec2>, devices: Int = SPOTS.size, comesBack: Boolean = true) {
+    suspend fun SequenceScope<Input>.play(places: List<Vec2>, devices: Int = SPOTS.size, comesBack: Boolean = true, obeys: Boolean = false) {
         reach(checkNotNull(me.screen.target)) { me.screen.step !is Step.Reach }
         // The text names a jacket, bandages, rounds and two claymores, and all of them lie here.
         for ((id, at) in listOf(thing(301), thing(306), thing(303), thing(304))) take(id, at)
@@ -499,9 +507,13 @@ class Beginner(private val me: Player) {
         var hut = 100.0
         while (me.playing && (me.screen.step is Step.Plant || me.screen.step is Step.Defend)) {
             if (comesBack && me.screen.word == Word.CLOCK_WAITS) plant(SPOTS.size)
+            if (obeys && me.screen.word == Word.HUT_BURNS) {
+                putOut()
+                continue
+            }
             val now = me.screen.hutHealth ?: 100.0
             // The bar of the hut falls and he sees nobody from here, so he looks from the next place.
-            if (now < hut && sinceSeen > REACTION) {
+            if (!obeys && now < hut && sinceSeen > REACTION) {
                 post = (post + 1) % posts.size
                 cover = null
                 hut = 0.0
@@ -531,3 +543,6 @@ val beginnerWhoForgets: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.
 
 /** The same, but nothing ever makes him leave the trench for the second mark. */
 val beginnerWhoNeverComesBack: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.at }, devices = 1, comesBack = false) } }
+
+/** He leaves the trench only when text and marker call him to the burning hut, and then he goes. */
+val beginnerWhoObeys: Plan = { me -> with(Beginner(me)) { play(SPOTS.map { it.at }, obeys = true) } }

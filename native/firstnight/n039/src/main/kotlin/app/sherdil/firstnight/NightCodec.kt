@@ -24,6 +24,8 @@ class NightCodec(private val mission: Mission) : PartCodec<Night> {
         optional(part.pressure) { long(it) }
         list(part.spots) { choice(it) }
         int(part.hutLoss)
+        optional(part.warnedAt) { long(it) }
+        optional(part.burningAt) { point(it) }
         list(part.orders.entries) { (foe, goal) ->
             long(foe)
             point(goal)
@@ -55,6 +57,8 @@ class NightCodec(private val mission: Mission) : PartCodec<Night> {
         spotStates.clear()
         spotStates += list { choice(SpotState.entries) }
         hutLoss = int()
+        warnedAt = optional { long() }
+        burningAt = optional { point() }
         givenOrders += list { long() to point() }
         wasInTrench = flag()
         postHeld = flag()

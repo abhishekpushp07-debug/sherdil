@@ -155,6 +155,7 @@ class PilotTest {
             "sits in the signal room" to signalRoom, "stands in its doorway" to doorway,
             "knows the map" to knowsTheMap,
             "beginner by the marks" to beginnerByTheMarks, "beginner who forgets" to beginnerWhoForgets,
+            "beginner who obeys" to beginnerWhoObeys,
         ).filterKeys { name -> System.getenv("PILOT_PLANS")?.split(",")?.contains(name) ?: true }
         val knobs = if (System.getenv("PILOT_KNOBS") == null) listOf(AS_BUILT) else KNOBS
         val wanted = System.getenv("PILOT_SEEDS") ?: if (level == null) "1-10" else "1-30"

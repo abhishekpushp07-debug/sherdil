@@ -53,6 +53,18 @@ sealed interface NightEvent : Event {
     /** These men turn back, because the post is safe. The first of them calls "Peeche hato!", "पीछे हटो!" or "Fall back!". */
     data class BrokeOff(val men: List<Long>) : NightEvent
 
+    /** These two of a group set off to burn the hut. */
+    data class BurnersSent(val men: List<Long>) : NightEvent
+
+    /** They are near, and one of them shouts. The warning begins. */
+    data class HutThreatened(val men: List<Long>) : NightEvent
+
+    /** The first harm to the hut since the last warning was over. */
+    data class HutBurning(val men: List<Long>) : NightEvent
+
+    /** The warning is over. */
+    data object HutSafe : NightEvent
+
     /** The post is lost although the soldier still stands. */
     data object HutBurnt : NightEvent
 
@@ -91,6 +103,12 @@ class Night(val mission: Mission, internal val seed: Long = 0) : Part {
 
     /** Men beside the hut, summed over the ticks of the attack. */
     internal var hutLoss = 0
+
+    /** The last tick on which a man was near to burn the hut or did it harm, as long as he is warned of it. */
+    internal var warnedAt: Long? = null
+
+    /** Where the first of them stood when the harm began. Null while they only come. */
+    internal var burningAt: Vec2? = null
 
     /** Where each man who has come is sent. It says nothing about the soldier. A man who has fallen keeps his entry, so he never comes back. */
     val orders: Map<Long, Vec2> get() = givenOrders
@@ -145,6 +163,8 @@ class Night(val mission: Mission, internal val seed: Long = 0) : Part {
         it.spotStates.clear()
         it.spotStates += spots
         it.hutLoss = hutLoss
+        it.warnedAt = warnedAt
+        it.burningAt = burningAt
         it.givenOrders.putAll(orders)
         it.wasInTrench = wasInTrench
         it.postHeld = postHeld
@@ -166,6 +186,8 @@ class Night(val mission: Mission, internal val seed: Long = 0) : Part {
         addOptional(pressure) { add(it) }
         addAll(spots) { add(it) }
         add(hutLoss)
+        addOptional(warnedAt) { add(it) }
+        addOptional(burningAt) { add(it) }
         addAll(orders.entries) { (foe, goal) ->
             add(foe)
             add(goal)
