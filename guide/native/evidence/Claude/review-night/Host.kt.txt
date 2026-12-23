@@ -1,0 +1,195 @@
+package app.sherdil.checkpoint.flow
+
+import app.sherdil.checkpoint.*
+import app.sherdil.firstnight.*
+import app.sherdil.firstnight.loss.*
+import app.sherdil.rules.*
+import app.sherdil.save.*
+
+enum class Act { LOSE, RETRY, SAVE, QUIT, LOAD, LEVEL, NEW, TICKS, WIN, RESTART, LOSE_ON_SAVE, REFILL }
+
+/** The app as native/checkpoint-adapter/README.md describes it, and beside it what the player expects. */
+class Host(private val seed: Long) {
+    // The disk and the head of the player stay. Everything else goes when he quits.
+    val disk = MemoryFiles()
+    private var number = 100L * seed
+    val found = LinkedHashMap<String, String>()
+    private val said = ArrayList<String>()
+
+    private class Mark(val print: String, val sitting: Long, val step: String?, val level: Difficulty)
+    /** The checkpoint each attempt has, how often he tried again in it, and whether he has won it. */
+    private val marks = HashMap<Long, Mark>()
+    private val retries = HashMap<Long, Int>()
+    private val won = HashSet<Long>()
+    private var lastBegun = 0L
+
+    private var kill = false
+    private val rules = FirstNight.rules.with(Stage.AI) {
+        if (kill) applyHit(it, Hit(it.soldier.id, damage = 500.0, Cause.BULLET, it.soldier.pos + Vec2(5.0, 0.0), 1L, Weapon.AK))
+    }
+
+    private inner class Run(val id: Long, val night: Attempt, step: Int, var from: Header? = null) {
+        val saves = StepSaves(RECORDS7, Mode.CAMPAIGN, id, step)
+        var fingers = night.world.forgetFingers()
+        var boundary = step
+    }
+    private var run: Run? = null
+    private val store get() = CheckpointStore(disk, RECORDS7)
+    private val profile get() = ProfileStore(disk)
+
+    private fun wrong(what: String, detail: String = "") { found.putIfAbsent(what, "$said $detail") }
+    private fun check(ok: Boolean, what: String, detail: () -> String = { "" }) { if (!ok) wrong(what, detail()) }
+    private fun Attempt.stepNumber() = FirstNight.mission.steps.indexOf(Night.of(world).step).let { if (it < 0) 5 else it }
+
+    private fun tick(input: Input = Input()) {
+        val run = run ?: return
+        val night = run.night
+        if (night.world.status != Status.PLAYING) return
+        night.world.keepAlive()
+        night.step(run.fingers.input(input))
+        val status = night.world.status
+        check((night.result() == null) == (status == Status.PLAYING), "result while playing, or none at the end")
+        val at = night.stepNumber()
+        if (at != run.boundary && status == Status.PLAYING && night.world.options.difficulty != Difficulty.SHERDIL) {
+            run.boundary = at
+            lastBegun = run.id
+            marks[run.id] = Mark(night.world.fingerprint(), Digest0(night.sitting), Night.of(night.world).step?.id, night.world.options.difficulty)
+        }
+        when (val captured = run.saves.afterTick(night.world, at, night.sitting)) {
+            is Capture -> store.save(captured).let { check(it == Saved.Done, "a save failed") { "$it" } }
+            is Captured.Refused -> check(status != Status.PLAYING, "a living step was refused") { captured.reason }
+            null -> {}
+        }
+        if (status != Status.PLAYING) ended(run)
+    }
+
+    private fun ended(run: Run) {
+        val night = run.night
+        val result = night.result()!!
+        check(result.retries == (retries[run.id] ?: 0), "the result screen has the wrong number of retries") { "$result, expected ${retries[run.id]}" }
+        check(result.status == night.world.status, "the result says something else")
+        check((night.world.status == Status.LOST) == (night.world.loss != null), "loss record and status disagree")
+        if (night.world.status == Status.WON) {
+            won += run.id
+            val before = profile.open().claimed.size
+            for (claim in Profile().afterNight(night, run.id).claimed) profile.claim(claim)
+            check(profile.open().claimed.size <= before + 1, "paid twice")
+            profile.countIzzat(run.id) { it }
+            check(night.world.soldier.hp > 0, "won and dead")
+        } else check(night.world.soldier.hp <= 0 || Night.of(night.world).hutHealthZero(), "lost and alive")
+    }
+    private fun Night.hutHealthZero() = hutHealth <= 0.0
+
+    fun act(act: Act, amount: Int = 5) {
+        said += if (act == Act.TICKS) "TICKS$amount" else act.name
+        val run = run
+        val night = run?.night
+        when (act) {
+            Act.TICKS -> repeat(amount) { tick(if (it % 7 == 3) Input(reload = true) else Input(mx = if (it % 3 == 0) 1.0 else 0.0, roll = it % 11 == 0)) }
+            Act.LOSE -> { kill = true; tick(); kill = false }
+            Act.SAVE, Act.WIN, Act.LOSE_ON_SAVE -> if (night?.world?.status == Status.PLAYING) {
+                repeat(if (act == Act.WIN) 5 else 1) { if (night.world.status == Status.PLAYING) advance(loseOnIt = act == Act.LOSE_ON_SAVE) }
+                if (act == Act.WIN && night.world.status != Status.WON) wrong("harness: no win", "${night.stepNumber()}")
+            }
+            Act.RETRY -> if (night?.world?.status == Status.LOST) {
+                val choice = night.world.lossChoices()
+                if (Word.RETRY !in choice) return
+                val before = night.run
+                night.retry()
+                retries.merge(run.id, 1, Int::plus)
+                check(night.run == before + 1, "the retry was not counted")
+                check(night.world.status == Status.PLAYING && night.world.events.isEmpty() && night.world.loss == null, "the retry is not new")
+                marks[run.id]?.let { mark ->
+                    check(night.world.fingerprint() == mark.print, "the retry is not the checkpoint")
+                    // README: open the checkpoint, afterRetry before forgetFingers, offer the capture.
+                    val captured = (run.from?.takeIf { it.step == run.boundary }?.let { run.saves.afterRetry(it, night.world, night.sitting) } ?: run.saves.afterRetry(night.world, run.boundary, night.sitting))
+                    check(captured is Capture && store.save(captured) == Saved.Done, "the retry was not saved") { "$captured" }
+                    marks[run.id] = Mark(mark.print, Digest0(night.sitting), mark.step, mark.level)
+                }
+                run.fingers = night.world.forgetFingers()
+            }
+            Act.RESTART -> if (night?.world?.status == Status.LOST) begin(night.world.options.difficulty, night.startOver())
+            Act.QUIT -> this.run = null
+            Act.LEVEL -> {
+                this.run = null
+                val profile = profile.open()
+                val next = Difficulty.entries[(profile.levels.chosen.ordinal + 1) % Difficulty.entries.size]
+                this.profile.chooseLevel(next)
+                check(this.profile.open().levels.chosen == next, "the level was not kept")
+            }
+            Act.NEW -> { this.run = null; begin(profile.open().levels.chosen) }
+            Act.LOAD -> { this.run = null; load() }
+            Act.REFILL -> {}
+        }
+    }
+
+    private fun begin(level: Difficulty, again: Attempt? = null) {
+        number++
+        lastBegun = number
+        profile.begin(number)
+        check(store.begin(number) == Saved.Done, "begin failed")
+        val night = again ?: Attempt(FirstNight.mission, rules, seed, Options(level))
+        check(night.world.options.difficulty == level && night.world.tick == 0L && night.run == 0, "a new night is not new")
+        run = Run(number, night, 0)
+    }
+
+    private fun load() {
+        val chosen = profile.open().levels.chosen
+        when (val it = store.offer(chosen, profile.open().counted)) {
+            is Found.Nothing -> { check(marks.keys.all { it in won } || chosen == Difficulty.SHERDIL, "gone, only one older run has a place"); begin(chosen) }
+            is Found.Game -> {
+                val id = it.header.attempt
+                check(id !in won, "A: a night he has won is offered as one to go on with")
+                check(id == lastBegun || it.from == Generation.ANOTHER_RUN, "B: a save of an earlier run is offered as the latest") { "$id, begun $lastBegun, ${it.from}" }
+                val mark = marks.getValue(id)
+                check(it.world.fingerprint() == mark.print, "opened another world")
+                check(Digest0(it.sitting!!) == mark.sitting, "opened another sitting") { "$id" }
+                check(it.world.options.difficulty == mark.level && it.header.difficulty == mark.level, "opened another level")
+                check(it.world.status == Status.PLAYING && it.world.soldier.hp > 0, "opened a lost run")
+                val night = Attempt.resume(FirstNight.mission, rules, it.world, it.sitting!!)
+                retries[id] = night.run
+                run = Run(id, night, it.header.step, it.header)
+            }
+            else -> wrong("cannot open", "$it")
+        }
+    }
+
+    /** The shortest honest way over the next boundary. */
+    private fun advance(loseOnIt: Boolean) {
+        val world = run!!.night.world
+        val night = Night.of(world)
+        fun last(input: Input = Input()) { kill = loseOnIt; tick(input); kill = false }
+        world.foes.clear()
+        val from = run!!.night.stepNumber()
+        when (run!!.night.stepNumber()) {
+            0 -> { world.soldier.pos = ARMOURY; last() }
+            1 -> { night.force("arrived", world.tick - 1800); last() }
+            2 -> {
+                @Suppress("UNCHECKED_CAST")
+                (night.spots as MutableList<SpotState>).fill(SpotState.ARMED)
+                night.force("pressure", world.tick - 6300)
+                last()
+            }
+            3 -> {
+                tick()
+                world.soldier.pos = night.radioAt!!
+                world.foes.clear()
+                tick(Input(take = ChowkiId.RADIO)); tick(Input(take = ChowkiId.RADIO)); last()
+            }
+            4 -> {
+                night.force("floor", Floor.ROOF)
+                world.soldier.pos = night.mark.at
+                repeat(20) { world.foes.clear(); tick() }
+                night.force("floor", Floor.ROOF)
+                world.soldier.pos = night.mark.at
+                tick(Input(take = ChowkiId.FIRE))
+                night.force("heldTicks", 89)
+                last(Input(take = ChowkiId.FIRE))
+            }
+        }
+        if (!loseOnIt && run!!.night.stepNumber() != from + 1) wrong("harness: did not advance", "$from")
+        if (loseOnIt && world.status != Status.LOST) wrong("harness: did not lose", "$from")
+    }
+
+    val where get() = run?.night?.let { "${it.stepNumber()} ${it.world.status}" }
+}

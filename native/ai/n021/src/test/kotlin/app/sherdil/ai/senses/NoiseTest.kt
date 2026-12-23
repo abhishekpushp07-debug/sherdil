@@ -7,6 +7,7 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
@@ -22,12 +23,14 @@ import app.sherdil.rules.Weather
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.shootAt
 import app.sherdil.rules.stepRadius
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class NoiseTest {
@@ -161,6 +164,39 @@ class NoiseTest {
             return checkNotNull(world.sense.heard).blur == 0.0
         }
         assertEquals(listOf(false, true, true), listOf(exact(0.0, ear = 0.0), exact(4.0, ear = 0.0), exact(0.0, ear = 40.0)))
+    }
+
+    @Test
+    fun `Noise · a shot is heard from where the round starts, and steps from the ground`() {
+        val low = CoverKind.SANDBAG_WALL
+        val high = CoverKind.STONE_WALL_HIGH
+        /** Whether he knows the exact place after a round, or a step, from right behind this wall. */
+        fun exact(kind: CoverKind, stance: Stance = Stance.STAND, sound: World.() -> Unit = {
+            Rules.EMPTY.with(Stage.FIRE) { shootAt(it, it.soldier, Weapon.INSAS, it.foes[0], chance = 0.0) }.with(Stage.END, ::hear).step(this, Input())
+        }): Boolean {
+            val world = duel(30.0, cover = listOf(Cover(50, kind, Shape.Box(40.0, SOLDIER_AT.y - 1.2, 20.0, 0.8), kind.hp)))
+            world.soldier.stance = stance
+            world.sound()
+            return checkNotNull(world.sense.heard).blur == 0.0
+        }
+        fun World.steps() = hears(Event.Step(0, SOLDIER_AT, Surface.GROUND, 40.0))
+        assertEquals(listOf(true, false), listOf(exact(low), exact(high)), "A shot by a man on his feet")
+        assertFalse(exact(low, Stance.PRONE), "A shot by a man who lies behind it")
+        assertFalse(exact(low) { steps() }, "Steps behind sandbags")
+
+        // Down behind sandbags he holds the gun out over them. The gun is heard, and his head stays down.
+        val world = duel(20.0, cover = listOf(Cover(50, low, Shape.Box(40.0, SOLDIER_AT.y - 1.2, 20.0, 0.8), low.hp)))
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.INSAS)
+        world.soldier.hand = Slot.LONG0
+        world.foes[0].hp = 1e6
+        val rules = Rules.BASE.with(Stage.END, ::hear)
+        val shot = (1..90).firstOrNull {
+            rules.step(world, Input(aad = true, blind = true))
+            world.events.any { it is Event.Shot }
+        }
+        assertNotNull(shot, "He never fired")
+        assertEquals(Guard.DUCKED, world.soldier.shelter?.guard)
+        assertEquals(0.0, world.sense.heard?.blur)
     }
 
     @Test

@@ -1,7 +1,7 @@
 package app.sherdil.actors.rig.tools
 
 import app.sherdil.actors.hold.SOCKETS
-import app.sherdil.actors.hold.lidEnds
+import app.sherdil.actors.hold.lidHinge
 import app.sherdil.actors.rig.*
 import app.sherdil.rules.Weapon
 
@@ -31,7 +31,7 @@ private fun Recipe.build(near: Boolean): GunModel {
 }
 
 /** Where the feed cover turns. */
-private val LID = lidEnds(SOCKETS.getValue(Weapon.LMG).feed!!, 0.0).first
+private val LID = lidHinge(SOCKETS.getValue(Weapon.LMG).feed!!, 0.0).at
 
 private val STEEL = Finish(Surface.METAL, 0x4b4e50)
 private val BRIGHT = Finish(Surface.METAL, 0x6b6e70)
