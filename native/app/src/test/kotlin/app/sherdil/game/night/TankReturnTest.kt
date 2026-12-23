@@ -58,7 +58,7 @@ class TankReturnTest {
             val dz = abs(man.pos.y - STAIR_FOOT.y) - .56
             val railGap = hypot(dx, dz) - BODY_RADIUS - .0285
             closestRail = minOf(closestRail, railGap)
-            if (man.raised in .001..2.999) climbing++
+            if (man.raised > .0 && man.raised < 3.0) climbing++
             val t = (frame / 210.0).coerceAtMost(1.0)
             camera.turn(347.0 - 56.0 * t * t * (3 - 2 * t) - camera.yawDegrees, .0)
             camera.follow(world)
@@ -104,6 +104,7 @@ class TankReturnTest {
         walk(112.5, 119.7)
         assertFalse(game.view.goals.cacheFound)
 
+        val firstTick = world.tick + 1
         val report = File("build/reports/tank-return.bin")
         requireNotNull(report.parentFile).mkdirs()
         DataOutputStream(report.outputStream().buffered()).use { out ->
@@ -122,7 +123,7 @@ class TankReturnTest {
             game.move(.0, .0, .0)
             while (frame < 345) tick()
         }
-        println("frames=$frame cargo=$cargo tankGap=$closestTank railGap=$closestRail climbing=$climbing")
+        println("firstTick=$firstTick frames=$frame cargo=$cargo tankGap=$closestTank railGap=$closestRail climbing=$climbing")
         assertEquals(345, frame)
         assertTrue("Skirt the tank without contact", closestTank in .12.. .55)
         assertTrue("Turn and climb between the rails", closestRail in .05.. .19)
