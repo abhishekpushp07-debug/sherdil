@@ -102,6 +102,13 @@ fragment {
                 }
                 float moss = variation(xz * 0.045);
                 float grit = variation(xz.yx * 0.45);
+                // Wind moves across the grade. Break the regular grid of the stone scans
+                // at a second scale, so the ground still has relief when grit mips away.
+                float wind = 0.0;
+                if (night) {
+                    highp vec2 slope = vec2(xz.x + xz.y * 0.34, xz.y - 0.71 * xz.x);
+                    wind = variation(slope * vec2(.011,.019) + moss * 0.045);
+                }
                 float offset = abs(pos.x - route + 0.34 * moss);
                 if (night) {
                     // A branch across the yard ends at the north door of the armoury.
@@ -115,8 +122,9 @@ fragment {
                 // Preserve oblique grain even on drivers with no anisotropic filtering.
                 // Fade the bias away beyond walking distance to keep distant stones stable.
                 float crisp = 1.0 - smoothstep(3.0, 14.0, dist);
-                vec3 trail = texture(materialParams_gravel, xz * 0.48, -0.92 * crisp).rgb;
-                vec3 outcrop = texture(materialParams_scree, xz * 0.232, -0.64 * crisp).rgb;
+                highp vec2 cuts = night ? vec2(.739*xz.x + .674*xz.y,.739*xz.y - .674*xz.x) : xz;
+                vec3 trail = texture(materialParams_gravel, xz * (night ? 0.32 : 0.48), -0.92 * crisp).rgb;
+                vec3 outcrop = texture(materialParams_scree, cuts * (night ? 0.144 : 0.232), -0.64 * crisp).rgb;
                 vec3 grass = texture(materialParams_meadow, xz * 0.305, -0.73 * crisp).rgb;
                 float pebbles = texture(materialParams_gravel, xz.yx * 0.926, -0.66 * crisp).r;
                 float bank = smoothstep(0.64,0.94,offset) * (1.0 - smoothstep(1.02,1.30,offset));
@@ -129,11 +137,16 @@ fragment {
                 float frost = col.b - 0.64 * moss - 0.36 * grit - 0.43 * rock;
                 float snow = smoothstep(0.66, 0.87, frost) * (1.0 - smoothstep(39.0, 61.0, pos.z));
                 if (night) {
-                    float drift = (col.b - col.r) * 1.05 + moss * 0.64 + grit * 0.28;
-                    snow = smoothstep(0.02,0.33,drift + 0.24 * smoothstep(113.0,138.0,pos.z));
-                    field = mix(outcrop * vec3(1.12,1.17,1.16), trail, 0.21) + 0.12 * grit + 0.16 * moss;
-                    path = 1.0 - smoothstep(width - 0.38, width + 0.45,
-                        offset + (outcrop.g - 0.35) * 0.59 + 0.22 * grit);
+                    float drift = (col.b - col.r) + moss * 0.51 + grit * 0.19 + wind * 0.64;
+                    snow = smoothstep(-0.043,0.226,drift + 0.20 * smoothstep(111.0,138.0,pos.z));
+                    float rubble = smoothstep(-.15,.16,wind + moss * .58 + .83*(outcrop.r-.32));
+                    vec3 earth = trail * vec3(.84,.73,.62) + .12 * grit;
+                    vec3 debris = outcrop * vec3(1.04,1.01,.97) + (outcrop.g - .33) * .39;
+                    field = mix(earth,debris,rubble) + .18 * moss;
+                    path = 1.0 - smoothstep(width - .24, width + .34,
+                        offset + (outcrop.g - .35) * .85 + .36 * grit + .31 * wind);
+                    // Fade into the north clearing, beyond the turn to the armoury.
+                    path *= smoothstep(75.0,89.0,pos.z + 6.0*moss + 7.0*wind);
                 }
                 if (!night) field = mix(field, vec3(0.779,0.852,0.93) + 0.18 * grit + 0.09 * rasp, snow);
                 float worn = 1.0 - smoothstep(0.06, 0.37, abs(offset - 0.48));
@@ -149,12 +162,26 @@ fragment {
                     vec3 prints = texture(materialParams_snowpack, track * vec2(0.44,0.43), -0.76 * crisp).rgb;
                     vec3 powder = vec3(0.824,0.886,0.944) + (prints - 0.77) * 0.93 + grit * 0.096;
                     vec3 crust = grass * vec3(0.95,1.04,1.14) + (outcrop - 0.35) * 0.165;
-                    float exposed = clamp(0.54 + 1.42 * moss + 0.27 * grit + 0.46 * bank, 0.04, 0.95);
+                    float exposed = clamp(.39 + 1.30*moss + .46*grit + .45*bank + .86*wind, .07, .96);
                     field = mix(field, mix(powder,crust,exposed), snow);
                     float slush = smoothstep(0.26,0.84,grass.r + 0.33 * grit - 0.57 * worn - 0.071 * bank);
                     vec3 crushed = mix(trail * vec3(0.87,0.92,1.0),prints * vec3(0.93,0.98,1.05),slush);
-                    trail = mix(trail, crushed * (1.0 - worn * 0.16), snow);
-                    light = min(1.12, light * 1.11);
+                    // Packed ruts cut through loose powder. A narrow rim catches light
+                    // along the western lip and the damp hollow keeps its cooler colour.
+                    float rut = abs(offset - .51 + .24*grit + .15*wind);
+                    float wheel = smoothstep(101.0,130.0,pos.z + 8.0*moss) *
+                        clamp(.74 + 1.23*wind + .98*grit,.17,1.0);
+                    float groove = (1.0 - smoothstep(.04,.24,rut)) * wheel;
+                    float lip = smoothstep(.10,.18,rut) * (1.0 - smoothstep(.18,.26,rut)) * wheel;
+                    float lit = clamp(.55 + 2.5 * (pos.x - route) * (offset-.51), .0,1.0);
+                    float disturbed = clamp(.56 + 1.36 * wind + 1.8*grit + 1.13 * moss,.0,1.0);
+                    trail = mix(trail, crushed, snow * (.51 + .49*disturbed)) * (1.0 - .13*groove - .06*worn);
+                    trail += (lip * (.05 + .16*lit) - .05 * groove) * (.32 + .68 * snow);
+                    trail *= vec3(1.12,1.03,.97) * (.91 + .18*disturbed);
+                    trail += (pebbles - .39) * .33;
+                    trail = mix(trail, field, (1.0-wheel)*(.06 + .28 * disturbed));
+                    field *= vec3(1.02,.98,1.03);
+                    light = min(1.15, light * (1.04 + .46*wind + .14*moss));
                 }
                 col = mix(field, trail, path) * light;
                 float shade = texture(materialParams_canopy, xz / vec2(160.0, 220.0)).r;
