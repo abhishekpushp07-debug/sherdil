@@ -17,12 +17,12 @@ import kotlin.math.sin
 
 /** Destruction removes a whole numbered piece, including its trim. Roofs hide independently. */
 internal fun nightPosts(world: World): Map<Long, Geometry> = buildMap {
-    fun add(id: Long, draw: PostBuilder.() -> Unit) {
-        val piece = PostBuilder(id)
+    fun add(id: Long, kind: CoverKind? = null, draw: PostBuilder.() -> Unit) {
+        val piece = PostBuilder(id, kind)
         piece.draw()
         put(id, piece.mesh)
     }
-    for (piece in world.cover) add(piece.id) { cover(piece) }
+    for (piece in world.cover) add(piece.id, piece.kind) { cover(piece) }
     add(-1L) { floorsAndStair(world.lamps) }
     add(-2L) { signalRoof() }
     add(-3L) { armouryRoof() }
@@ -39,8 +39,14 @@ private fun tone(rgb: Int, light: Double): Int {
     return channel(16) or channel(8) or channel(0)
 }
 
-private class PostBuilder(id: Long) {
-    val mesh = Geometry(205)
+private class PostBuilder(id: Long, kind: CoverKind?) {
+    // The mask is constant within one draw. A stone needs the cliff texture even beside
+    // a building, and packed snow on the bank should not inherit the timber grain.
+    val mesh = Geometry(when (kind) {
+        CoverKind.ROCK, CoverKind.BOULDER -> 216
+        CoverKind.BERM -> 219
+        else -> 205
+    })
     private val random = Random(8021L + id * 907L)
     private fun noise() = random.nextDouble() * 2 - 1
     // Model heights are relative to the visible grade. Use every corner's own Z,

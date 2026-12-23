@@ -82,12 +82,17 @@ class NightPostsTest {
             val y = FloatArray(n)
             val z = FloatArray(n)
             val rgb = IntArray(n)
+            val layer = when (world.cover.find { it.id == id }?.kind) {
+                CoverKind.ROCK, CoverKind.BOULDER -> 216
+                CoverKind.BERM -> 219
+                else -> 205
+            }
             for (i in 0 until n) {
                 x[i] = data.float
                 y[i] = data.float
                 z[i] = data.float
                 rgb[i] = data.int
-                assertEquals(205, rgb[i] ushr 24)
+                assertEquals("Material for cover $id", layer, rgb[i] ushr 24)
                 assertEquals(0, data.int)
             }
             if (id > 0) {

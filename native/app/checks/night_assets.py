@@ -45,12 +45,17 @@ def audit(path):
                 if layer == 155 and 0 <= x <= 160 and 0 <= z <= 220:
                     assert abs(y - max(0, min(4, (142.5 - z) / 6))) < 1e-5
             assert len(mesh_layers) == 1
-            layers[mesh_layers.pop()] += 1
+            layer = mesh_layers.pop()
+            if key == 203:
+                assert layer == 219
+            if key in {211, 214, 215, 219, 220, 221, 222}:
+                assert layer == 216
+            layers[layer] += 1
             assert max(read(stream, f"<{k}H")) < n
         assert not stream.read(1)
         assert {-3, -2, -1, 200, 201, 202, 215, 230, 237, 240, 10303, 10304} <= ids
         assert 10310 not in ids and sum(key >= 10000 for key in ids) == 25
-        assert {0, 85, 155, 176, 205, 232, 255} == layers.keys()
+        assert {0, 85, 155, 176, 205, 216, 219, 232, 255} == layers.keys()
         assert layers[85] == 24 and layers[232] >= 9
         assert len(apk.read("assets/materials/patrol.filamat")) > 1024
         for name in ("snow_01", "snow_03"):
