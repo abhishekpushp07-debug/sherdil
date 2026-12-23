@@ -120,6 +120,7 @@ internal class NightHud(
     private val vest = ArmourPanel(ArmourPiece.VEST)
     private val headings = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
     private val edges = EdgeWarnings()
+    private val settle = SettleArc()
     private val kinds = FoeKind.entries.map { it.id.replaceFirstChar(Char::uppercaseChar) }
     private val warningSpan = with(lettering) {
         textSize = EdgeWarnings.TEXT_SIZE
@@ -482,6 +483,7 @@ internal class NightHud(
 
     private fun Canvas.reticle(x: Float, y: Float, sight: FieldReticle) {
         val r = sight.radius
+        settle.read(world, session.autoFire)
         val blocked = sight == FieldReticle.BLOCKED
         val color = if (blocked) danger else gold
         drawCircle(x, y, r, ink(panel, 5.5f))
@@ -490,6 +492,14 @@ internal class NightHud(
             val d = r * .7071f
             drawLine(x - d, y + d, x + d, y - d, ink(panel, 5.5f))
             drawLine(x - d, y + d, x + d, y - d, ink(color, 2.5f))
+        } else if (settle.held) {
+            drawLine(x - r, y, x + r, y, ink(panel, 6f))
+            drawLine(x - r, y, x + r, y, ink(gold, 3f))
+        } else if (settle.progress > 0f) {
+            val outer = r + 6f
+            val sweep = settle.progress * 360f
+            drawArc(x - outer, y - outer, x + outer, y + outer, -90f, sweep, false, ink(panel, 6f))
+            drawArc(x - outer, y - outer, x + outer, y + outer, -90f, sweep, false, ink(cream, 3f))
         }
     }
 
