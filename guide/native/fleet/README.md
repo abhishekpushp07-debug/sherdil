@@ -153,6 +153,9 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 67. **Izzat of a mission counts for its first won night only**, like the completion credit. A lost or restarted night did not happen. (N044, N034)
 68. **A man may flank, rush and throw at the newest place he knows**, seen by himself or heard exactly by a shot, not by footsteps. The grenade keeps its 6 s, its warning and its way out. Measured before: three players who stay in one place of the trench never died on any level, and nobody flanked them or threw a grenade. (N024)
 69. **A flanker breaks off when he is hit or rounds pass close**, not because the soldier's gun turns towards him. (N024)
+70. **A roll with the stick still held runs on.** Nobody is caught by cover he runs from; without the stick a roll that ends beside cover ends ducked. (N012.20)
+71. **An empty gun without rounds gives way to the pistol, also later**, as soon as a man he may shoot is in the pistol's reach, and not only in the tick of the last shot. With reserve left the older rule stays. (N009)
+72. **A round that goes wide wears the breakable cover it strikes**, like one that hits. (N010, N008)
 
 ## From stand-ins to one real enemy
 

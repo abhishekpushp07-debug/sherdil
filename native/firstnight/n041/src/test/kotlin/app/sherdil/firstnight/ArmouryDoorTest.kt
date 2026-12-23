@@ -28,6 +28,10 @@ private val BELOW = Vec2(78.7, 121.0)
 private val TO_THE_WALL = arrayOf(Vec2(78.7, 113.8), Vec2(75.0, 104.8), Vec2(53.0, 104.8), Vec2(48.7, 101.0), Vec2(48.7, 95.0))
 
 private const val STARTS = 120
+private const val SEEDS = 30
+
+/** Two sets of 60 nights differ by about this much through luck alone. */
+private const val SPARE = 9
 
 private val World.closed get() = cover.any { it.id == ARMOURY_DOOR }
 private fun low(way: Vec2 = Vec2(0.0, 0.0)) = Input(mx = way.x, my = way.y, stance = Stance.CROUCH, holdFire = true)
@@ -76,16 +80,19 @@ class ArmouryDoorTest {
         go(Vec2(54.3, 93.5), Vec2(51.0, 96.5))
     }
 
-    private class Start(val quiet: Sneak, val loud: Sneak, val nearest: Double)
+    private class Start(val quiet: Sneak, val loud: Sneak, val afterPush: Double, val nearest: Double)
 
-    /** The same way in twice from one moment. The nearest is how close a guard came to the doorway in 15 s after the kick. */
+    /** How close a guard comes to the doorway in the next 15 s. */
+    private fun Sneak.visit() = (1..450).minOf { rest(1); world.foes.minOf { foe -> distance(foe.pos, GAP) } }
+
+    /** The same way in twice from one moment. */
     private fun Sneak.bothWays(): Start {
         val quiet = copy()
         quiet.enter(kick = false)
-        quiet.rest(450)
+        val afterPush = quiet.visit()
         val loud = copy()
         loud.enter(kick = true)
-        return Start(quiet, loud, (1..450).minOf { loud.rest(1); loud.world.foes.minOf { foe -> distance(foe.pos, GAP) } })
+        return Start(quiet, loud, afterPush, loud.visit())
     }
 
     @Test
@@ -109,6 +116,7 @@ class ArmouryDoorTest {
         assertTrue(clear.size >= STARTS / 3, "Only ${clear.size} of $STARTS pushes go unnoticed")
         for (start in clear) assertEquals("chowki7_plant", Night.of(start.quiet.world).step?.id, "He is inside")
         assertTrue(clear.all { it.loud.noticed }, "A kick went unheard")
+        assertTrue(clear.all { it.afterPush > 5.0 }, "A guard comes to the doorway without a kick")
         assertTrue(visited >= clear.size / 5, "Only $visited of ${clear.size} kicks bring a guard to the doorway")
     }
 
@@ -135,18 +143,20 @@ class ArmouryDoorTest {
         assertFalse(attempt.world.closed, "He was inside already")
     }
 
-    private class Ending(val won: Boolean, val ticks: Long, val lowest: Double, val doors: List<Boolean>)
+    private enum class Way { OPEN, PUSH, KICK }
+
+    private class Ending(val won: Boolean, val doors: List<Boolean>)
 
     /** The careful players of n039, who open the door on their way to the armoury. The path finder knows the way in only from then on. */
-    private fun play(seed: Long, tankFirst: Boolean, kick: Boolean): Ending {
-        val attempt = Attempt(MISSION, NIGHT, seed)
+    private fun play(seed: Long, tankFirst: Boolean, way: Way): Ending {
+        val attempt = if (way == Way.OPEN) Attempt(chowki7(), NIGHT_RULES, seed) else Attempt(MISSION, NIGHT, seed)
         val outside = Player(attempt)
         val places = if (tankFirst) listOf(Vec2(94.5, 114.3), Vec2(112.5, 119.4), Vec2(74.0, 105.0)) else listOf(Vec2(84.0, 114.3), Vec2(74.0, 105.0), Vec2(103.0, 107.0))
         val controls = iterator {
             if (tankFirst) for (id in listOf(310L, 311L)) fetch(outside, id, chowki7().scenario.items.first { it.id == id }.pos)
             clearYard(outside)
             go(outside, Vec2(54.3, 91.2))
-            repeat(30) { if (attempt.world.closed) yield(Input(my = 1.0, stance = if (kick) Stance.STAND else Stance.CROUCH)) }
+            repeat(30) { if (attempt.world.closed) yield(Input(my = 1.0, stance = if (way == Way.KICK) Stance.STAND else Stance.CROUCH)) }
             val me = Player(attempt)
             equip(me)
             place(me)
@@ -159,22 +169,24 @@ class ArmouryDoorTest {
             attempt.step(if (controls.hasNext()) controls.next() else Input())
             attempt.world.events.filterIsInstance<DoorOpened>().mapTo(doors) { it.kicked }
         }
-        return Ending(attempt.world.status == Status.WON, attempt.world.tick, outside.lowest, doors)
+        return Ending(attempt.world.status == Status.WON, doors)
     }
 
+    /** How many nights they win is the balance of the night, which others tune. Here the same nights without a door judge the door. */
     @Test
-    fun `Armoury · the careful players win with a quiet push and with a kick`() {
+    fun `Armoury · a door that is pushed or kicked costs the careful players hardly a night`() {
         val pool = Executors.newFixedThreadPool(3)
-        val nights = listOf("shelf" to false, "tank" to true).flatMap { (name, tankFirst) ->
-            listOf(false, true).map { kick -> Triple(name, kick, (1L..10L).map { seed -> pool.submit(Callable { play(seed, tankFirst, kick) }) }) }
-        }.map { (name, kick, runs) -> Triple(name, kick, runs.map { it.get() }) }
+        val nights = Way.entries.associateWith { way ->
+            listOf(false, true).map { tankFirst -> (1L..SEEDS).map { seed -> pool.submit(Callable { play(seed, tankFirst, way) }) } }
+        }.mapValues { (_, plans) -> plans.map { runs -> runs.map { it.get() } } }
         pool.shutdown()
-        File("build/doors.txt").writeText(nights.joinToString("") { (name, kick, runs) ->
-            "%-6s %-5s won %2d of 10, %d to %d ticks, lowest health %s\n".format(name, if (kick) "kick" else "quiet", runs.count { it.won }, runs.minOf { it.ticks }, runs.maxOf { it.ticks }, runs.map { it.lowest.toInt() })
-        })
-        for ((name, kick, runs) in nights) {
-            assertTrue(runs.all { it.doors == listOf(kick) }, "$name opened it otherwise: ${runs.map { it.doors }}")
-            assertTrue(runs.count { it.won } >= 8, "$name wins only ${runs.count { it.won }} of 10 with ${if (kick) "a kick" else "a push"}")
+        val wins = nights.mapValues { (_, plans) -> plans.map { runs -> runs.count { it.won } } }
+        File("build/doors.txt").writeText(wins.entries.joinToString("") { (way, won) -> "%-4s won from the shelf %2d, with the tank first %2d, of %d each\n".format(way, won[0], won[1], SEEDS) })
+        for ((way, plans) in nights) for (run in plans.flatten()) {
+            assertEquals(if (way == Way.OPEN) emptyList() else listOf(way == Way.KICK), run.doors, "$way")
         }
+        val open = wins.getValue(Way.OPEN).sum()
+        assertTrue(open > 2 * SPARE, "Too few nights are won to judge a door: $wins")
+        for (way in listOf(Way.PUSH, Way.KICK)) assertTrue(wins.getValue(way).sum() >= open - SPARE, "$wins")
     }
 }

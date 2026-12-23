@@ -54,8 +54,11 @@ sealed interface NightEvent : Event {
     data object ClueSeen : NightEvent
 }
 
-/** What has happened in the mission so far. These are facts only. The step, the clocks and the prompts follow from them. */
-class Night(val mission: Mission) : Part {
+/**
+ * What has happened in the mission so far. These are facts only. The step, the clocks and the prompts follow from them.
+ * The mission has the men of its level, and the seed says which men those are.
+ */
+class Night(val mission: Mission, internal val seed: Long = 0) : Part {
     init {
         require(mission.steps.map { it.kind } == PLAYED) { "Only a chain of ${PLAYED.joinToString { it.id }} can be played" }
     }
@@ -127,7 +130,7 @@ class Night(val mission: Mission) : Part {
         else -> null
     }
 
-    override fun copy() = Night(mission).also {
+    override fun copy() = Night(mission, seed).also {
         it.arrived = arrived
         it.pressure = pressure
         it.spotStates.clear()
@@ -183,7 +186,7 @@ fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor)
     .with(Stage.END, ::playMission)
 
 /** The rules of a whole night. The cause of a loss is written down after everything that can end the run. */
-internal fun Rules.withNight(hut: String = Word.HUT.hinglish) = withMission().withLossRecord { hutAsPost(it, hut) }
+fun Rules.withNight(hut: String = Word.HUT.hinglish) = withMission().withLossRecord { hutAsPost(it, hut) }
 
 /** The name is for the loss screen, in the language of the player. The signal fire stands on the hut and gives it its id. */
 private fun hutAsPost(world: World, name: String) = with(Night.of(world)) { Post(mark.fire, name, hutHealth, HUT_HEALTH.toDouble()) }

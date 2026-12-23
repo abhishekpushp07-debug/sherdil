@@ -51,6 +51,7 @@ class RealTest {
         val visited = mutableSetOf<Vec2>()
         var closest = Double.POSITIVE_INFINITY
         var runs = false
+        var seen = scenario.soldier
         repeat(3600) {
             // The player stands still until the man points his gun at him. Then he runs along the wall and hides in the yard.
             runs = runs || world.mind().pose == Pose.AIM
@@ -60,6 +61,8 @@ class RealTest {
                 my = if (runs && at.x >= 79.0 && at.y > 5.0) -1.0 else 0.0,
                 holdFire = true,
             ))
+            if (world.sense().seesNow) seen = world.soldier.pos
+            assertTrue(fits(foe.pos, world.size, world.cover.asSequence().map { it.shape }), "He stands in a wall at ${foe.pos}")
             changes += world.events.filterIsInstance<Changed>()
             val state = world.mind().state
             if (state is State.Lost) closest = min(closest, distance(foe.pos, state.lastKnown))
@@ -68,9 +71,12 @@ class RealTest {
         val story = listOf(Why.SAW, Why.SAW, Why.CONFIRMED, Why.LOST_SIGHT, Why.SLIPPED_AWAY, Why.GAVE_UP)
         assertEquals(story, changes.map { it.why }, "${changes.map { it.to }}")
         val lost = (changes[3].to as State.Lost).lastKnown
+        assertEquals(seen, lost, "Not where he saw him last")
+        assertTrue(distance(lost, scenario.soldier) > 3.0, "He looks where the soldier stood at first")
         assertTrue(closest < distance(beat[0], lost) - 8.0, "He did not go after him: $closest m")
         assertTrue(visited.size >= 3 && visited.any { distance(it, lost) < 0.3 }, "He searched only $visited")
         assertEquals(State.Routine, world.mind().state)
+        assertEquals(20.0 to 20.0, world.sense().base to world.sense().aware, "He is not on his guard afterwards")
         assertTrue(abs(foe.pos.x - 20.0) < 0.5 && foe.pos.y in 19.0..37.0, "He is not back on his beat but at ${foe.pos}")
     }
 
