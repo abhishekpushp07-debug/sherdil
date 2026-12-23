@@ -95,6 +95,18 @@ def camera(eye, bearing, pitch, aspect):
                      [0, 0, (far+near)/(near-far), 2*near*far/(near-far)], [0, 0, -1, 0]]) @ view
 
 
+def mip_bytes(texture):
+    # Android uploads RGBA8 even for JPEG. This counts texels before driver padding.
+    w, h = texture.size
+    channels = 1 if texture.components == 1 else 4
+    size = 0
+    while True:
+        size += w * h * channels
+        if w == 1 and h == 1:
+            return size
+        w, h = max(1, w//2), max(1, h//2)
+
+
 def orbit(path, directory, width, height):
     context = gl.create_standalone_context(backend="egl")
     target = context.simple_framebuffer((width, height))
@@ -103,6 +115,9 @@ def orbit(path, directory, width, height):
     program = material(context)
     batches = []
     with ZipFile(path) as apk, apk.open("assets/landscape/chowki7.bin") as stream:
+        compiled = Path(__file__).resolve().parents[1] / "src/main/assets/materials/valley.filamat"
+        if compiled.read_bytes() != apk.read("assets/materials/valley.filamat"):
+            raise RuntimeError("Use matching APK and material revisions")
         if stream.read(4) != b"SDV3":
             raise RuntimeError("Regenerate the landscape")
         heights = np.frombuffer(stream.read(81*111*4), dtype=">f4").reshape((111, 81))
@@ -114,7 +129,7 @@ def orbit(path, directory, width, height):
             indices = context.buffer(stream.read(k*2))
             vao = context.vertex_array(program, [(vertices, "3f 4f1 2u2", "point", "color", "texCoord")],
                                        indices, index_element_size=2)
-            batches.append((bounds, vao))
+            batches.append((bounds, vao, k // 3))
 
     # Walk starts on the southeast triangle of cell (39,26) with u=.55 and v=.50.
     ne, sw, se = heights[26, 40], heights[27, 39], heights[27, 40]
@@ -122,6 +137,8 @@ def orbit(path, directory, width, height):
     program["eye"].value = tuple(eye)
     directory.mkdir(exist_ok=True, parents=True)
     start = None
+    visits = []
+    storage = sum(mip_bytes(texture) for texture in textures.values())
     for turn in range(0, 361, 45):
         matrix = camera(eye, 316+turn, 7, width/height)
         program["m"].write(np.ascontiguousarray(matrix.T, dtype="f4").tobytes())
@@ -129,11 +146,16 @@ def orbit(path, directory, width, height):
         images = []
         for cull in (False, True):
             target.clear(1, 0, 1, 1, depth=1)
-            for box, vao in batches:
+            draws = triangles = 0
+            for box, vao, count in batches:
                 if cull and np.any(planes[:, :3] @ box[:3] + planes[:, 3] + np.abs(planes[:, :3]) @ box[3:] < 0):
                     continue
                 vao.render()
+                draws += 1
+                triangles += count
             images.append(target.read(components=3, alignment=1))
+        if turn < 360:
+            visits.append(f"{(316+turn)%360},{draws},{triangles},{storage}")
         frame = images[0]
         pixels = np.frombuffer(frame, dtype=np.uint8).reshape(-1, 3)
         if images[1] != frame or np.any(np.all(pixels == [255, 0, 255], axis=1)):
@@ -144,6 +166,8 @@ def orbit(path, directory, width, height):
             raise RuntimeError("Orbit did not close")
         image = Image.frombytes("RGB", (width, height), frame, "raw", "RGB", 0, -1)
         image.save(directory / f"turn-{turn:03d}.png")
+    (directory / "submissions.csv").write_text(
+        "bearing,host_draws,host_triangles,android_texture_payload_bytes\n" + "\n".join(visits) + "\n")
     print(f"{width}×{height} host orbit passed with {len(textures)} maps and {len(batches)} batches")
 
 

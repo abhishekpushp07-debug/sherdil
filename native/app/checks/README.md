@@ -39,3 +39,20 @@ python3 -B app/checks/chowki_emulator.py emulator-5554 /tmp/chowki-android.png
 ```
 
 A visible title alone misses graphics initialization failures. The texture upload path must request `Texture.Usage.GEN_MIPMAPPABLE` on every texture for which it calls `generateMipmaps`. Filament 1.70.2 aborts the process when the flag is missing.
+
+## Upper trail measurements at da7e7c0f5
+
+The `submissions.csv` from each orbit records draws and triangles submitted by the host check. The fixed camera starts at east 79.1 m and south 53 m, 1.72 m above the sampled ground with 7° of upward tilt. The scene has 30 batches and 230,096 triangles before culling. The 181° view is the busiest of the sampled bearings in both layouts.
+
+| Compass bearing | 640 × 360 draws | Triangles | 440 × 440 draws | Triangles |
+|---:|---:|---:|---:|---:|
+| 316° | 12 | 120,512 | 12 | 120,512 |
+| 1° | 16 | 150,320 | 12 | 120,512 |
+| 46° | 13 | 129,584 | 12 | 120,512 |
+| 91° | 17 | 153,680 | 15 | 138,776 |
+| 136° | 15 | 138,776 | 15 | 138,776 |
+| 181° | 18 | 157,040 | 18 | 157,040 |
+| 226° | 15 | 138,776 | 15 | 138,776 |
+| 271° | 16 | 147,848 | 15 | 138,776 |
+
+For this table use the orbit commands above with `--size 640x360` and `--size 440x440`. Every culled frame matched the corresponding full draw at both resolutions. The 11 texture payloads require 11,883,847 bytes across the mip levels at all bearings, using R8 for masks and RGBA8 for colour. This is a calculation from the actual texture dimensions, excluding alignment, driver allocations, frame buffers and decoded staging memory. Android GPU counters and an integrated play session are still required to assess runtime cost.

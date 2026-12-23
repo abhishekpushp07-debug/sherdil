@@ -33,9 +33,11 @@ N015.12,partial,02c9cbd99,Multi-scale rock and fracturing applied in map coordin
 N015.14,partial,96a177cb0,Seeded scree placement tests and tread exclusion pass,Check slope mask and building access after integration
 N015.16,partial,96a177cb0,Embedded rocks and directionally projected contact shadows pass host checks,Inspect low views behind blocking rocks
 N015.17,partial,993c1f742,Retention responds to elevation light and local slope,Check sheltered ledges against movement zones
-N015.23,partial,96a177cb0,Filament generates mip chains at upload time,Compare precomputed mip costs and distant shimmer
+N015.23,partial,da7e7c0f5,Filament generates mip chains on launch with near-field bias on oblique gravel and grass,Compare precomputed mip costs and check distant shimmer on device
 N015.24,partial,6ec4e9621,Eight sectors per range preserve all faces and cull at least one third of ridge vertices at eight tested headings,Measure live GPU cost before deciding on lower detail
 N015.25,partial,6ec4e9621,Rendered ridge geometry is isolated from the sampled walking surface,Verify future sight and collision queries
+N015.27,partial,da7e7c0f5,Host draws triangles and texture payload for eight headings in native/app/checks/README.md with 181 degrees busiest,Collect native driver trace and resident bytes during final profiling
+N015.29,partial,da7e7c0f5,Wide and square host orbits of the upper trail passed pixel parity with culling off and on,Post model and second mission route still required
 N016.01,partial,96a177cb0,Repeatable authored grove leaves the post yard and west view open,Overlay both final movement paths
 N016.02,checked,96a177cb0,Test checks every trunk across a steep plane for burial and outward faces,Inspect actual phone presentation
 N016.03,partial,96a177cb0,Bent branch fans layered along trunks with tapered crowns,Inspect side silhouettes at final screen size
