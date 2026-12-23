@@ -72,6 +72,7 @@ class PeopleRealChainTest {
         val ran = hashSetOf<Long>()
         var broken = false
         var wasFar = false
+        var crowded = 0
         repeat(1_500) { tick ->
             val out = world.foes.filter { !it.hostile || Minds.of(world)[it].out }.associate { it.id to it.pos }
             wasFar = wasFar || Senses.of(world)[8].far
@@ -86,14 +87,20 @@ class PeopleRealChainTest {
                 if (foe.surrendered) assertEquals(0.0, moved, "Tick $tick: prisoner $id walks")
                 if (moved > 0.0) ran += id
             }
-            // Places are given before anyone thinks, so whoever breaks in this tick still had one.
-            val able = world.foes.filter { it.id !in out }
-            // The crowd stands near enough to fill every place, so a place given to a man who is out would be missing here.
-            assertEquals(24, able.count { !Senses.of(world)[it].far }, "Tick $tick")
+            val able = world.foes.filter { it.hostile && !Minds.of(world)[it].out }
+            // More men want a place than there are, so one given to a man who is out would be missing here. A calm man
+            // far off wants none.
+            val wanting = able.count { threatOf(world, it) > Threat.CALM || distance(it.pos, world.soldier.pos) < Near.BACK_WITHIN - 1 }
+            // Whoever falls or breaks in this very tick may leave his empty until the next.
+            val lost = world.foes.count { it.id !in out && it !in able }
+            val full = able.count { !Senses.of(world)[it].far }
+            assertTrue(full in minOf(24, wanting) - lost..24, "Tick $tick: $full near, $wanting want to be, $lost lost in this tick")
+            if (wanting >= 24) crowded++
             seen += world.events.filter { it is Surrendered || it is Tied || it is Escaped }
             broken = broken || NerveLost(1, NerveLevel.BROKEN) in world.events
             for (id in Director.of(world).lived.keys) assertTrue(world.foe(id) != null, "Tick $tick: $id is gone but still owed ticks")
         }
+        assertTrue(crowded > 1_000, "Only $crowded ticks had more men than places")
         assertTrue(wasFar && 8L in ran, "One was far when his squad broke, and ran")
         assertTrue(seen.any { it is Surrendered } && seen.any { it is Tied } && seen.any { it is Escaped }, "$seen")
     }
