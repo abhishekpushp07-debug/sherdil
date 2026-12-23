@@ -574,10 +574,85 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
     private fun door(s: Shape.Box, y: Double, h: Double) {
         val x = s.x + s.w / 2
         val z = s.y + s.h / 2
-        box(x, y - .03, z, s.w, h + .03, s.h, 0x35261D)
-        for (i in 0..9) box(s.x + s.w * (i + .5) / 10, y, z, s.w / 10 - .009, 2.48, s.h + .025, tone(CEDAR, 1 + .13 * noise()))
-        for (v in listOf(.25, 2.05)) box(x, y + v, z, s.w, .115, s.h + .05, IRON)
-        box(x + .18, y + .96, z, .40, .065, s.h + .09, 0xBC9B5D)
+        // The jambs, worn sill and lintel stay behind. A continuous heartwood
+        // core closes the joints and presents a solid edge as the leaf swings.
+        val half = s.w / 2 - .020
+        val bottom = .042
+        val top = h - .51
+        box(x, y + bottom, z, half * 2, top - bottom, .046, HEARTWOOD)
+        val boards = IntArray(7) { tone(0xA86639, .95 + .13 * noise()) }
+        for (side in listOf(-1, 1)) {
+            fun at(u: Double, v: Double, depth: Double) = Vec3(x + u, y + v, z + side * depth)
+
+            // Raised work with four planed edges. The back is bedded in the
+            // previous layer, so only the bevels and face need triangles.
+            fun relief(left: Double, right: Double, low: Double, high: Double, bed: Double,
+                       depth: Double, bevel: Double, tint: Int, finish: Float) {
+                val a = at(left, low, bed)
+                val b = at(right, low, bed)
+                val c = at(right, high, bed)
+                val d = at(left, high, bed)
+                val e = at(left + bevel, low + bevel, depth)
+                val f = at(right - bevel, low + bevel, depth)
+                val g = at(right - bevel, high - bevel, depth)
+                val k = at(left + bevel, high - bevel, depth)
+                val shade = tone(tint, .51)
+                val wear = tone(tint, 1.38)
+                wash(a, b, f, e, shade, shade, shade, tint, finish)
+                wash(b, c, g, f, shade, shade, tint, shade, finish)
+                wash(c, d, k, g, tint, tint, wear, wear, finish)
+                wash(d, a, e, k, tint, shade, tint, wear, finish)
+                wash(e, f, g, k, tone(tint, .79), tone(tint, .64), tone(tint, .95), tint, finish)
+            }
+            val pitch = 2 * half / boards.size
+            for ((i, tint) in boards.withIndex()) {
+                val u = i * pitch - half
+                relief(u + .002, u + pitch - .002, bottom, top, .023, .034, .009, tint, .1f)
+            }
+
+            fun stud(u: Double, v: Double, bed: Double, radius: Double) {
+                val point = vertex(at(u, v, bed + .008), 0xAE966F, .8f)
+                for (i in 0..5) {
+                    val a = i * PI / 3
+                    vertex(at(u + radius * cos(a), v + radius * sin(a), bed),
+                        if (i in 1..2) 0xE6C58D else 0x392F28, .8f)
+                }
+                for (i in 0..5) mesh.face(point, point + 1 + i, point + 1 + (i + 1) % 6)
+            }
+            for (v in listOf(.32, 2.18)) {
+                relief(-.776, .776, v - .119, v + .119, .023, .044, .014, 0x88502B, .2f)
+                relief(-.65, .768, v - .052, v + .052, .044, .053, .007, IRON, .8f)
+                for (u in listOf(-.59, -.21, .25, .695)) stud(u, v, .053, .024)
+            }
+
+            // An eight-pointed khatamband star, cut from alternating wedges
+            // of golden and dark wood. The relief catches the lintel light.
+            val centre = vertex(at(.0, 1.32, .043), 0x673A22, .1f)
+            for (i in 0..15) {
+                val a = i * PI / 8
+                val r = if (i % 2 == 0) .425 else .226
+                val u = r * cos(a)
+                val v = r * sin(a)
+                vertex(at(u, 1.32 + v, .023), 0x46271A, .1f)
+                vertex(at(.94 * u, 1.32 + .94 * v, if (i % 2 == 0) .055 else .039),
+                    if (i % 2 == 0) 0xD79352 else 0x723D22, .1f)
+            }
+            for (i in 0..15) {
+                val a = centre + 1 + 2 * i
+                val b = centre + 1 + 2 * ((i + 1) % 16)
+                mesh.face(a, b, b + 1)
+                mesh.face(b + 1, a + 1, a)
+                mesh.face(a + 1, b + 1, centre)
+            }
+            // The free end stays west on either face. Offset the brass lever
+            // from its iron backplate so the grip reads in profile too.
+            relief(-.635, -.455, .92, 1.25, .023, .043, .015, IRON, .8f)
+            relief(-.602, -.488, 1.027, 1.153, .043, .054, .013, 0xB57631, .8f)
+            relief(-.582, -.302, 1.052, 1.128, .054, .064, .012, 0xF3B956, .8f)
+            quad(at(-.501, 1.052, .054), at(-.302, 1.052, .054),
+                at(-.302, 1.128, .054), at(-.501, 1.128, .054), 0x9B5928, .8f)
+            stud(-.545, .971, .043, .016)
+        }
     }
 
     private fun sandbags(s: Shape.Box, h: Double) {

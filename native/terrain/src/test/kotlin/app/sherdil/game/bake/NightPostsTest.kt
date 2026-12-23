@@ -183,6 +183,55 @@ class NightPostsTest {
         }
     }
 
+    @Test fun armouryLeafFillsTheOpeningOnBothFacesAndClearsTheJambsThroughoutItsSwing() {
+        val posts = nightPosts(chowki7().withArmouryDoor().start(7L))
+        val leaf = posts.getValue(ARMOURY_DOOR).triangles()
+        val corners = leaf.flatten()
+        val header = posts.getValue(-3L).triangles().filter { face ->
+            face.minOf { it.x } < 54.3 && face.maxOf { it.x } > 54.3 &&
+                face.minOf { it.z } < 92.15 && face.maxOf { it.z } > 92.15
+        }.minOf { face -> face.minOf { it.y } }
+        assertEquals("Underside of the fixed lintel", 2.52, header, .001)
+        assertTrue("Moving leaf budget", leaf.size in 1..500)
+        assertTrue("Hardware stays within the swing envelope",
+            corners.all { it.x in 53.51..55.09 && it.z in 92.085..92.215 })
+        // The greatest radius must miss the west jamb. At the east jamb the
+        // nearest corner must pass the far wall edge before swinging east.
+        // Mirroring across the wall centre gives the other direction of entry.
+        val west = 55.27 - corners.minOf { it.x }
+        val east = 55.27 - corners.maxOf { it.x }
+        val depth = corners.maxOf { kotlin.math.abs(it.z - 92.15) }
+        assertTrue(kotlin.math.hypot(west, .10 + depth) < 55.27 - 53.50)
+        assertTrue(kotlin.math.hypot(east, .10 - depth) > kotlin.math.hypot(55.27 - 55.10, 92.30 - 92.25))
+
+        for (side in listOf(-1, 1)) {
+            val face = leaf.filter { triangle -> triangle.all { (it.z - 92.15) * side > .015 } }
+            assertTrue("Bright brass latch near the free end on face $side", face.flatten().any {
+                it.x in 53.60..54.0 && it.y in .85..1.30 && it.r >= 190 && it.g >= 130 && it.b < it.g * .75
+            })
+            // Intersect vertical probe lines with actual triangles. A cracked
+            // board or missing rail must fail even if the bounds look correct.
+            for (column in 0..48) {
+                val x = 53.525 + 1.55 * column / 48
+                val spans = face.mapNotNull { triangle ->
+                    val hits = triangle.indices.mapNotNull { i ->
+                        val a = triangle[i]
+                        val b = triangle[(i + 1) % 3]
+                        if (a.x == b.x || x !in minOf(a.x, b.x)..maxOf(a.x, b.x)) null
+                        else a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x)
+                    }
+                    if (hits.isEmpty()) null else hits.min() to hits.max()
+                }.sortedBy { it.first }
+                var covered = .045
+                for ((bottom, top) in spans) {
+                    assertTrue("Daylight at $x, $covered on face $side", bottom <= covered + .0001)
+                    covered = maxOf(covered, top)
+                }
+                assertTrue("Excess gap below lintel at $x", header - covered in 0.019..0.041)
+            }
+        }
+    }
+
     @Test fun everyBlockerHasItsOwnGroundedMeshAndDoorsRemainPassable() {
         val world = chowki7().withArmouryDoor().start(1L)
         val ruleHeight = world.terrain.height(Vec2(78.0, 131.0))
@@ -233,7 +282,14 @@ class NightPostsTest {
                     is Shape.Circle -> Shape.Box(s.x - s.r, s.y - s.r, 2 * s.r, 2 * s.r)
                 }
                 val height = FloatArray(n) { y[it] - ((142.5f - z[it]) / 6f).coerceIn(0f, 4f) }
-                assertTrue("Buried base for $id", height.min() <= 0f)
+                if (id == ARMOURY_DOOR) {
+                    assertTrue("Leaf clears the worn sill", height.min() in 0.040f..0.045f)
+                    assertTrue("Leaf clears the fixed header", height.max() in 2.48f..2.50f)
+                    assertEquals("Vertical boards, cross grain and metal", setOf(1, 2, 8), finishes)
+                } else {
+                    assertTrue("Buried base for $id", height.min() <= 0f)
+                    assertEquals("Cover class for $id", cover.kind.height.metres, height.max().toDouble(), .06)
+                }
                 if (cover.kind == CoverKind.BOULDER || cover.kind == CoverKind.ROCK) {
                     val buried = height.indices.filter { height[it] < -.08f }
                     assertTrue("Embedded stone feet", buried.isNotEmpty())
@@ -247,7 +303,6 @@ class NightPostsTest {
                         assertTrue("Exposed dark stone", height.indices.any { height[it] > .10 && (rgb[it] and 255) < 120 })
                     }
                 }
-                assertEquals("Cover class for $id", cover.kind.height.metres, height.max().toDouble(), .06)
                 if (cover.kind == CoverKind.STONE_WALL_HIGH) {
                     for (end in listOf(box.y, box.y + box.h)) {
                         val edge = height.indices.filter { kotlin.math.abs(z[it] - end) < .05 }
