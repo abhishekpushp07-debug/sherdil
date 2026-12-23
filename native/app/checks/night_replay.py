@@ -172,9 +172,10 @@ def yard_visibility(target, poses, joints, equipment, tick):
 
 
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
-           bank=False, rail=False, sights=False, tank_return=False, low_trail=False, yard_pass=False):
+           bank=False, rail=False, sights=False, tank_return=False, low_trail=False, yard_pass=False,
+           distant=False):
     ascent = ascent or tank_return
-    route = bunker or ascent or armoury or bank or rail or sights or low_trail or yard_pass
+    route = bunker or ascent or armoury or bank or rail or sights or low_trail or yard_pass or distant
     if yard_pass:
         if trace.name != "yard-pass.bin":
             raise ValueError("Expected YardPassTest's live patrol trace")
@@ -187,6 +188,12 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         crawl_pixels = []
         obscured = []
     width, height = (vista or trench, 720) if (vista or trench) else (640, 360) if bank else (960, 540)
+    if distant:
+        if trace.name != "distant-look.bin":
+            raise ValueError("Expected DistantLookTest's live camera trace")
+        width, height, limit = 1280, 720, 105
+        distant_heights = []
+        previous_fov = 46.
     if sights:
         if trace.name != "sights.bin":
             raise ValueError("Use the three landmark views from BunkerEntryTest")
@@ -286,6 +293,11 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         if armoury:
             tape.read(4)
         for frame in range(1, limit + 1):
+            if distant:
+                fov, = read(tape, ">f")
+                if not 19 <= fov <= previous_fov or (frame <= 65 and fov != 46):
+                    raise ValueError(f"Unexpected projection at {frame}")
+                previous_fov = fov
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
             if tick != frame + (757 if yard_pass else 0) or not 1 <= people <= 3:
                 raise ValueError(f"Invalid tick or actor count at frame {frame}")
@@ -321,6 +333,9 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             textures["patrolShade"].write(tape.read(128 * 112))
             eye = (ex, ey, ez)
             matrix = camera(eye, yaw, pitch, width / height)
+            if distant:
+                # Use the recorded vertical lens. Preserve camera position, near and far planes.
+                matrix[:2] *= np.tan(np.radians(23.)) / np.tan(np.radians(fov / 2))
             for program in (ground, actors):
                 program["eye"].value = eye
                 program["m"].write(np.ascontiguousarray(matrix.T, dtype="f4").tobytes())
@@ -354,7 +369,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             if bank:
                 if 203 not in shown or abs(z - 104.8) > .09 or abs(x - (75. - frame * 22 / limit)) > .16:
                     raise ValueError(f"Left the bank at {frame}")
-            if bank or yard_pass:
+            if bank or yard_pass or distant:
                 poses = []
             if tank_return or low_trail:
                 # Save solid scene depth before adding the soldier, his rifle and any other actors.
@@ -376,7 +391,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                         raise ValueError(f"Lost crouch at {frame}")
                     if 188 <= frame <= 205 and not 1.3 <= height_agl <= 1.8:
                         raise ValueError(f"Failed to stand at {frame}")
-                if bank or yard_pass:
+                if bank or yard_pass or distant:
                     poses.append(pose)
                 joints.write(pose)
                 level = draw_kit(equipment, weapon, i != 0)
@@ -432,6 +447,17 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 probes.append(bank_depth(target, snow, poses, joints, equipment, frame))
             if yard_pass:
                 patrol_pixels.append(yard_visibility(target, poses, joints, equipment, tick))
+            if distant and tick >= 74:
+                if len(poses) != 2:
+                    raise ValueError(f"Missing marksman at {tick}")
+                finished = target.read(attachment=-1, components=1, dtype="f4")
+                target.clear(depth=1)
+                joints.write(poses[1])
+                equipment["sentry"].render()
+                depth = np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
+                visible = (depth < 1.) & (depth == np.frombuffer(finished, np.float32))
+                rows, cols = np.nonzero(visible.reshape(height, width))
+                distant_heights.append((len(rows), int(np.ptp(rows)) + 1 if len(rows) else 0))
             if route:
                 # Check every rendered frame, including the cutaway transitions. A
                 # sparse luma grid is sufficient to detect a full-screen exposure flash.
@@ -451,7 +477,8 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 else:
                     still.save(output.with_name(f"{output.stem}-{subject}.png"))
                 continue
-            if frame in {1, 90, 150, limit} or (route and frame % (30 if bunker or bank else 15) == 0):
+            if (frame in {1, 90, 150, limit} or (route and frame % (30 if bunker or bank else 15) == 0)
+                    or (distant and frame in (65, 69, 74))):
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
                 still.save(output.with_name(f"{output.stem}-{frame}.png"))
             encoder.stdin.write(pixels)
@@ -485,6 +512,11 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                   f"{(blocked > 0).sum()} poses behind snow, {(exposed > 0).sum()} with visible guards")
             if covered.max() > .05 or (blocked > 0).sum() < 10 or (exposed > 0).sum() < 10:
                 raise ValueError("Insufficient guard occlusion or player visibility")
+        if distant:
+            pixels, heights = zip(*distant_heights)
+            print(f"Marksman pixels {min(pixels)} to {max(pixels)}, height {min(heights)} to {max(heights)}")
+            if len(heights) != 32 or min(pixels) < 40 or min(heights) < 20:
+                raise ValueError("The magnified view lost the guard")
         if yard_pass:
             pair = [min(counts[1:]) for counts in patrol_pixels if len(counts) == 3]
             close = [counts[1] for counts in patrol_pixels[990-758:1016-758]]
@@ -505,6 +537,8 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--frames", type=int, default=210)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--distant", action="store_true",
+                      help="Show the assisted half turn and sight transition in DistantLookTest")
     mode.add_argument("--yard-pass", action="store_true",
                       help="Follow the crossing sentries from tick 758 through 1117 in YardPassTest")
     mode.add_argument("--low-trail", action="store_true",
@@ -528,4 +562,4 @@ if __name__ == "__main__":
     opts = parser.parse_args()
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
            opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights, opts.tank_return,
-           opts.low_trail, opts.yard_pass)
+           opts.low_trail, opts.yard_pass, opts.distant)
