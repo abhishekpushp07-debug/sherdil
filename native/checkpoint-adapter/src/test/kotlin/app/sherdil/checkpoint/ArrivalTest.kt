@@ -18,7 +18,6 @@ import app.sherdil.rules.Size
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
-import app.sherdil.save.assertSameWorld
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -61,7 +60,7 @@ class ArrivalTest {
         assertEquals(east, expected[0][2])
         assertEquals(roster, live.foes.takeLast(3).map { it.kind })
         assertEquals(expected, loaded.playUntil(900))
-        assertSameWorld(live, loaded)
+        assertSamePlay(live, loaded)
         // The next draw and the next number are the same too.
         assertEquals(live.rng.next(), loaded.rng.next())
         assertEquals(live.addFoe(FoeKind.DHAAVA, east), loaded.addFoe(FoeKind.DHAAVA, east))

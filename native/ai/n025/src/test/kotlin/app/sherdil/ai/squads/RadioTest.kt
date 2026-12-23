@@ -262,10 +262,11 @@ class RadioTest {
     }
 
     @Test
-    fun `Squad · a man with a newer sound is still alarmed by an old report`() {
+    fun `Squad · a suspicious man with a newer sound is still alarmed by an old report`() {
         val trial = Trial(field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 200.0, 100.0, FoeKind.RADIOWALA)), listOf(1), listOf(2))
         trial.notices(1, 150.0, 90.0)
         trial.step(30)
+        trial.think(2, Alarm.SUSPICIOUS)
         trial.sense(2).heard = Heard(Vec2(210.0, 90.0), tick = 30, radius = 14.0, blur = 0.0)
         trial.sense(2).aware = 40.0
         trial.step(32)
