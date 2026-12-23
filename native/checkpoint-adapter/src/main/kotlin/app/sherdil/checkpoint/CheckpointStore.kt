@@ -1,5 +1,6 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.rules.Difficulty
 import app.sherdil.rules.World
 import app.sherdil.save.Capture
 import app.sherdil.save.Claim
@@ -30,7 +31,7 @@ sealed interface Found {
     data class CouldNotRead(val reason: String) : Found
 }
 
-/** PREVIOUS stands in for a latest save that is damaged or missing. ANOTHER_RUN does too, but from an earlier attempt or scenario. */
+/** PREVIOUS stands in for a latest save that is damaged or missing. ANOTHER_RUN does too, but it comes from an earlier attempt or another map, so ask the player. */
 enum class Generation { LATEST, PREVIOUS, ANOTHER_RUN }
 
 /** After anything but Done, the saves that were there before are still whole. */
@@ -49,32 +50,43 @@ enum class Notice {
     fun text(language: Language): String = TODO("N034.26")
 }
 
-/** The latest and the previous checkpoint in one folder. Only one thread may use it at a time. */
+/**
+ * The latest checkpoint, the one before it in the same run, and the last one of an earlier run, in one folder.
+ * A run is one attempt on one map. Only one thread may use the store at a time.
+ */
 class CheckpointStore(private val files: Files, private val records: Records) {
-    fun open(): Found = try {
-        when (val latest = look(LATEST)) {
-            is Reading.Opened -> Found.Game(latest.header, latest.world, Generation.LATEST)
-            is Reading.TooNew -> Found.TooNew
-            else -> when (val previous = look(PREVIOUS)) {
-                is Reading.Opened -> Found.Game(previous.header, previous.world, Generation.PREVIOUS)
-                is Reading.TooNew -> Found.TooNew
-                else -> if (latest == null && previous == null) Found.Nothing else Found.Unusable
+    /** What a player who starts on this level can go on with. Sherdil has no checkpoints, so it is not offered one of another level. */
+    fun offer(difficulty: Difficulty): Found = if (difficulty == Difficulty.SHERDIL) Found.Nothing else open()
+
+    /** The newest save that is whole. */
+    fun open(): Found {
+        var unusable = false
+        for ((name, generation) in GENERATIONS) {
+            val reading = try {
+                look(name)
+            } catch (problem: IOException) {
+                return Found.CouldNotRead(problem.toString())
+            }
+            when (reading) {
+                is Reading.Opened -> return Found.Game(reading.header, reading.world, generation)
+                is Reading.TooNew -> return Found.TooNew
+                null -> {}
+                else -> unusable = true
             }
         }
-    } catch (problem: IOException) {
-        Found.CouldNotRead(problem.toString())
+        return if (unusable) Found.Unusable else Found.Nothing
     }
 
     /** At every moment the old save or the new one is whole on the disk, under a name that open() looks at. */
     fun save(capture: Capture): Saved = try {
-        val latest = look(LATEST)
-        val previous = look(PREVIOUS)
-        if (latest is Reading.TooNew || previous is Reading.TooNew) Saved.BlockedByNewer
+        val there = HashMap<String, Reading>()
+        for (name in GENERATIONS.keys) look(name)?.let { there[name] = it }
+        if (there.values.any { it is Reading.TooNew }) Saved.BlockedByNewer
         else {
             files.writeWaiting(LATEST, records.write(capture))
             val written = look(waiting(LATEST))
             if (written !is Reading.Opened) throw IOException("The new save cannot be read again: $written")
-            if (latest != null) makeRoom(latest, previous)
+            makeRoom(there, written.header)
             files.rename(waiting(LATEST), LATEST)
             Saved.Done
         }
@@ -83,11 +95,22 @@ class CheckpointStore(private val files: Files, private val records: Records) {
         Saved.Failed(Notice.SAVE_FAILED, problem.toString())
     }
 
-    /** Moves the latest save out of the way. A file that cannot be opened is never written over, and a whole one is never lost to it. */
-    private fun makeRoom(latest: Reading, previous: Reading?) {
-        if (latest !is Reading.Opened && previous != null) return files.setAside(LATEST)
-        if (previous != null && previous !is Reading.Opened) files.setAside(PREVIOUS)
-        files.rename(LATEST, PREVIOUS)
+    /** Moves the older saves one place back. After each move a whole save, or a file that says one was there, is still in some place. */
+    private fun makeRoom(there: MutableMap<String, Reading>, new: Header) {
+        fun Reading.isOther() = this is Reading.Opened && (header.attempt != new.attempt || header.scenario != new.scenario)
+        fun move(from: String, to: String) {
+            // Only a whole save may be written over. A newer game or the player may still want the others.
+            if (there[to].let { it != null && it !is Reading.Opened }) files.setAside(to)
+            files.rename(from, to)
+            there[to] = there.remove(from)!!
+        }
+        if (there[PREVIOUS]?.isOther() == true) move(PREVIOUS, EARLIER)
+        val latest = there[LATEST] ?: return
+        when {
+            latest.isOther() -> move(LATEST, EARLIER)
+            latest !is Reading.Opened && PREVIOUS in there -> files.setAside(LATEST)
+            else -> move(LATEST, PREVIOUS)
+        }
     }
 
     /** Null when there is no such file. It throws when the disk or the host does not answer, because that says nothing about the save. */
@@ -103,6 +126,10 @@ class CheckpointStore(private val files: Files, private val records: Records) {
     private companion object {
         const val LATEST = "checkpoint.save"
         const val PREVIOUS = "checkpoint.previous"
+        const val EARLIER = "checkpoint.earlier"
+
+        /** The newest first. */
+        val GENERATIONS = mapOf(LATEST to Generation.LATEST, PREVIOUS to Generation.PREVIOUS, EARLIER to Generation.ANOTHER_RUN)
     }
 }
 
