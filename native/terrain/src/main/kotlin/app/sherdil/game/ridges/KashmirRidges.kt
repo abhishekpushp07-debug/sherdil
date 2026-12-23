@@ -16,7 +16,7 @@ class RidgeMesh internal constructor(
 
 /** A stationary, fictional alpine basin. Generate once at scene load and upload in near-to-far order. */
 object KashmirRidges {
-    // Bearing in degrees clockwise from north, then apparent rise per 100 m of run.
+    // Bearing in degrees clockwise from north, then relative prominence within the range.
     // The split north summit, long east spur, southern fans and west pass each have
     // their own shoulder lines. The three combs overlap differently as the eye moves.
     private val foothills = intArrayOf(
@@ -32,46 +32,55 @@ object KashmirRidges {
         273, 14, 280, 27, 288, 35, 294, 29, 307, 21, 321, 31, 337, 19, 353, 29, 360, 24,
     )
     private val divide = intArrayOf(
-        0, 39, 3, 48, 6, 46, 9, 40, 13, 39, 18, 32, 27, 36, 36, 29, 45, 38,
+        0, 38, 3, 48, 4, 45, 6, 46, 9, 39, 11, 41, 13, 39, 18, 32, 27, 36, 36, 29, 45, 38,
         49, 35, 51, 36, 60, 26, 72, 34, 79, 35, 84, 43, 89, 37, 97, 36, 106, 29,
         113, 27, 120, 20, 133, 25, 141, 32, 151, 24, 165, 21, 181, 17, 195, 23,
         207, 19, 216, 28, 231, 30, 245, 26, 250, 34, 257, 41, 260, 36, 267, 23,
         271, 22, 275, 25, 283, 39, 286, 36, 291, 38, 303, 24, 314, 33, 323, 27,
-        333, 37, 339, 34, 349, 46, 352, 45, 356, 53, 358, 50, 360, 39,
+        333, 37, 339, 34, 343, 41, 346, 40, 349, 46, 352, 44, 356, 53, 358, 49, 360, 38,
     )
+
+    // A broad run up to the crest leaves room for slumped debris and snow benches.
+    private enum class Range(val base: Float, val radius: Float, val rise: Float) {
+        WOODS(0f, 177f, .54f),
+        // Circular feet must clear the rectangular map's 136.02 m corner radius.
+        ROCK(139f, 254f, .69f),
+        ICE(174f, 338f, .89f),
+    }
 
     fun build(centerX: Float = 80f, centerZ: Float = 110f): List<RidgeMesh> {
         require(centerX.isFinite() && centerZ.isFinite())
         return listOf(
-            belt(foothills, 960, 13, 0f, 162f, centerX, centerZ),
-            belt(escarpment, 1296, 17, 160f, 235f, centerX, centerZ),
-            belt(divide, 1728, 20, 236f, 325f, centerX, centerZ),
+            belt(foothills, 960, 13, Range.WOODS, centerX, centerZ),
+            belt(escarpment, 1296, 17, Range.ROCK, centerX, centerZ),
+            belt(divide, 1728, 20, Range.ICE, centerX, centerZ),
         )
     }
 
     private fun belt(
-        profile: IntArray, columns: Int, crest: Int, base: Float, radius: Float,
+        profile: IntArray, columns: Int, crest: Int, range: Range,
         centerX: Float, centerZ: Float,
     ): RidgeMesh {
         val rows = crest + 2
         val p = FloatArray(3 * columns * rows)
         val colors = FloatArray(p.size)
         val indices = ShortArray(6 * columns * (rows - 1))
-        var key = 0
         for (col in 0 until columns) {
             val degrees = 360f * col / columns
-            while (degrees > profile[key + 2]) key += 2
-            val fraction = (degrees - profile[key]) / (profile[key + 2] - profile[key])
             val angle = 2 * PI * col / columns
             val dx = sin(angle).toFloat()
             val dz = -cos(angle).toFloat()
-            val u = dx * radius
-            val v = dz * radius
+            val u = dx * range.radius
+            val v = dz * range.radius
             // The rectangular foot lies just beyond the map, beneath the visual terrain apron.
-            val foot = if (base == 0f) minOf(80.5f / abs(dx), 110.5f / abs(dz)) else base
-            val top = radius + 17f * noise(u / 45f, v / 45f) + 4f * noise(u / 13f, v / 13f)
-            val slope = mix(profile[key + 1].toFloat(), profile[key + 3].toFloat(), fraction)
-            val peak = top * .01f * (slope + 1.8f * noise(u / 9f, v / 9f) + noise(u / 3f, v / 3f))
+            val foot = if (range == Range.WOODS) minOf(80.5f / abs(dx), 110.5f / abs(dz)) else range.base
+            val top = range.radius + 14f * noise(u / 61f, v / 61f) + 3f * noise(u / 25f, v / 25f)
+            val slope = prominence(profile, degrees)
+            val flank = .5f * slope + .25f * (prominence(profile, degrees - 3f) + prominence(profile, degrees + 3f))
+            val mass = top * .01f * range.rise * (flank + 1.2f * noise(u / 40f, v / 40f))
+            val serration = if (range == Range.ICE) 1.65f else .55f
+            val peak = top * .01f * range.rise * (slope + 1.45f * noise(u / 12f, v / 12f) +
+                serration * noise(u / 3.8f, v / 3.8f))
             for (row in 0 until rows) {
                 val t = row.toFloat() / crest
                 val r = if (row > crest) top + 34f else mix(foot, top, t)
@@ -81,7 +90,9 @@ object KashmirRidges {
                 p[i + 1] = when (row) {
                     0, crest + 1 -> -8f
                     crest -> peak
-                    else -> face(u, v, dx * r, dz * r, peak, t)
+                    // Erosion widens the lower slopes. Only the last ledges inherit
+                    // the fine teeth of the skyline, so they don't form vertical ribs.
+                    else -> face(dx * r, dz * r, mix(mass, peak, smooth((t - .86f) / .14f)), t, range)
                 }
                 if (row == 0) continue
                 // Shared vertices across true north, including the normals used for lighting.
@@ -98,7 +109,7 @@ object KashmirRidges {
                 indices[k + 5] = d.toShort()
             }
         }
-        illuminate(p, colors, columns, crest)
+        illuminate(p, colors, columns, crest, range)
         for (i in p.indices step 3) {
             p[i] += centerX
             p[i + 2] += centerZ
@@ -106,18 +117,36 @@ object KashmirRidges {
         return RidgeMesh(p, colors, indices)
     }
 
-    private fun face(u: Float, v: Float, x: Float, z: Float, peak: Float, t: Float): Float {
-        // Flutes follow the fall line. A lateral warp bends their outlets into eroded fans.
-        val bend = 8f * noise(x / 31f, z / 31f) + 2f * noise(x / 9f, z / 9f)
-        val ribs = .5f - abs(noise((u + bend) / 14f, (v - bend) / 14f))
-        val channels = .4f - abs(noise((u - bend) / 5f, (v + bend) / 5f))
-        val cuts = noise(x / 13f, z / 13f) + .45f * noise(x / 4f, z / 4f)
-        val relief = .27f * ribs + .12f * channels + .09f * cuts
-        val section = t * (.53f + .47f * t) + 4f * t * (1f - t) * relief
-        return maxOf(.6f, peak * section)
+    private fun prominence(profile: IntArray, bearing: Float): Float {
+        val degrees = (bearing + 360f) % 360f
+        var key = 0
+        while (degrees > profile[key + 2]) key += 2
+        val fraction = (degrees - profile[key]) / (profile[key + 2] - profile[key])
+        return mix(profile[key + 1].toFloat(), profile[key + 3].toFloat(), fraction)
     }
 
-    private fun illuminate(p: FloatArray, rgb: FloatArray, columns: Int, crest: Int) {
+    private fun face(x: Float, z: Float, peak: Float, t: Float, range: Range): Float {
+        val weathering = 4f * t * (1f - t)
+        val shoulder = noise(x / 43f, z / 43f)
+        if (range == Range.WOODS) {
+            val rolling = t * (1.45f - .45f * t) + weathering * (.14f * shoulder + .04f * noise(x / 14f, z / 14f))
+            return maxOf(.6f, peak * rolling)
+        }
+        // Erosion acts in world space, crossing the radial mesh. A sloping bed of
+        // resistant rock interrupts each broad cirque and forms shelves in the scree.
+        val channel = abs(noise((x + 16f * shoulder) / 24f, (z - 13f * shoulder) / 29f))
+        val slope = t * (.78f + .22f * t)
+        val bowl = peak * (slope + weathering * (.105f * shoulder + .056f * (.37f - channel)))
+        val bed = bedding(x, bowl, z)
+        return maxOf(.6f, bowl + weathering * (4.8f * bed + 1.4f * noise(x / 10f, z / 10f)))
+    }
+
+    private fun bedding(x: Float, h: Float, z: Float): Float {
+        val dip = .13f * x - .09f * z + 13f * noise(x / 58f, z / 58f)
+        return noise((h + dip) / 10f, (x + z) / 45f)
+    }
+
+    private fun illuminate(p: FloatArray, rgb: FloatArray, columns: Int, crest: Int, range: Range) {
         val stride = 3 * columns
         for (i in p.indices step 3) {
             val row = i / stride
@@ -137,25 +166,42 @@ object KashmirRidges {
             val nz = ux * vy - uy * vx
             val length = sqrt(nx * nx + ny * ny + nz * nz)
             val up = ny / length
-            val sun = ((-.86f * nx + .39f * ny + .33f * nz) / length).coerceIn(0f, 1f)
+            val direct = ((-.91f * nx + .36f * ny + .18f * nz) / length).coerceIn(0f, 1f)
             val x = p[i]
             val h = p[i + 1]
             val z = p[i + 2]
-            val fleck = noise(x / 4f, z / 4f)
-            val bedding = noise(.18f * h + .042f * x - .07f * z, .024f * z + .033f * x)
-            val ledge = (up - .65f) * 2f
-            val frostLine = 75f + 13f * bedding + 8f * fleck + 10f * sun - ledge * 19f
-            val snow = smooth((h - frostLine) / 14f) *
-                smooth((up - .42f + .12f * fleck + (h - 100f) * .002f) / .22f)
-            val rock = (.79f + .21f * bedding + .13f * fleck + .11f * ledge).coerceAtLeast(.3f)
-            val haze = (.06f + .42f * smooth((sqrt(x * x + z * z) - 140f) / 190f) - .001f * h)
-                .coerceIn(.015f, .55f)
-            val red = mix(rock * (.029f + .20f * sun), .26f + .74f * sun, snow)
-            val green = mix(rock * (.038f + .16f * sun), .39f + .58f * sun, snow)
-            val blue = mix(rock * (.057f + .12f * sun), .57f + .32f * sun, snow)
-            rgb[i] = mix(red, .265f, haze)
-            rgb[i + 1] = mix(green, .38f, haze)
-            rgb[i + 2] = mix(blue, .50f, haze)
+            val fleck = noise(x / 5f, z / 5f)
+            val hollow = smooth(((p[a + 1] + p[b + 1]) * .5f - h) * .65f)
+            val sun = direct * (1f - .55f * hollow)
+            if (range == Range.WOODS) {
+                val grove = noise(x / 14f, z / 14f)
+                val grass = smooth((grove + .4f * fleck + sun - .67f) * 1.75f)
+                val light = (.54f + .68f * sun + .17f * fleck) * (1f - .38f * hollow)
+                rgb[i] = .009f + light * mix(.027f, .17f, grass)
+                rgb[i + 1] = .017f + light * mix(.068f, .18f, grass)
+                rgb[i + 2] = .019f + light * mix(.044f, .085f, grass)
+                continue
+            }
+            val bed = bedding(x, h, z)
+            val high = smooth((h - 46f) / 77f)
+            val frostLine = 44f + 11f * sun + 13f * bed - 17f * up - 7f * fleck
+            val retention = up + .24f * high - .21f * bed + .095f * fleck
+            val snow = smooth((h - frostLine) / 17f) * smooth((retention - .61f) / .21f)
+            val grit = (.83f + .28f * bed + .16f * fleck) * (1f - .33f * hollow)
+            val iron = smooth((bed + fleck * .4f) * 1.4f)
+            val rockR = grit * (.033f + (.13f + .13f * iron) * sun)
+            val rockG = grit * (.062f + (.14f + .06f * iron) * sun)
+            val rockB = grit * (.102f + (.16f - .05f * iron) * sun)
+            val bounce = (.09f + sqrt(sun)) * (1f - .38f * hollow)
+            val red = mix(rockR, .26f + .66f * bounce, snow)
+            val green = mix(rockG, .40f + .53f * bounce, snow)
+            val blue = mix(rockB, .59f + .35f * bounce, snow)
+            // Cool valley air is densest below the snowfields and clears at the divide.
+            val haze = if (range == Range.ROCK) .16f + .24f * (1f - smooth(h / 70f))
+                else .22f + .33f * (1f - high)
+            rgb[i] = mix(red, .275f, haze)
+            rgb[i + 1] = mix(green, .409f, haze)
+            rgb[i + 2] = mix(blue, .55f, haze)
         }
     }
 

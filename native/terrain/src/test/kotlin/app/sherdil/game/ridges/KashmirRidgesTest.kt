@@ -93,6 +93,24 @@ class KashmirRidgesTest {
         assertTrue("Snow and rock at summit elevation", pale > 30 && exposed > 30)
     }
 
+    @Test fun woodedFoothillsAndBlueEscarpmentLeaveRoomForTheSnowFields() {
+        val (near, middle, far) = ranges
+        fun RidgeMesh.count(predicate: (Float, Float, Float, Float) -> Boolean) =
+            (positions.indices step 3).count {
+                predicate(positions[it + 1], colors[it], colors[it + 1], colors[it + 2])
+            }
+        assertEquals(0, near.count { h, _, _, _ -> h > 30f })
+        val woods = near.count { h, r, g, b -> h > 0f && g > r && g > b }
+        assertTrue("Evergreen cover", woods > near.positions.size / 6)
+        val blue = middle.count { h, r, _, b -> h > 0f && b > r + .035f }
+        assertTrue("Blue middle distance", blue > middle.positions.size / 6)
+        val shelves = middle.count { h, _, g, _ -> h in 32f..65f && g > .40f }
+        assertTrue("Low snow shelves", shelves > 100)
+        val high = far.count { h, _, _, _ -> h > 100f }
+        val snow = far.count { h, _, g, _ -> h > 100f && g > .40f }
+        assertTrue("Broken snowfields", snow in high / 3..9 * high / 10)
+    }
+
     @Test fun changingOriginOnlyTranslatesTheSameDeterministicMesh() {
         val translated = KashmirRidges.build(0f, -90f)
         ranges.zip(translated).forEach { (original, moved) ->
