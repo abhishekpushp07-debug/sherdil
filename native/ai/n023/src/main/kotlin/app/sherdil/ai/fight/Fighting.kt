@@ -1,10 +1,13 @@
 package app.sherdil.ai.fight
 
+import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
+import app.sherdil.rules.Gun
 import app.sherdil.rules.Part
+import app.sherdil.rules.Posture
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
@@ -13,33 +16,32 @@ import app.sherdil.rules.hostile
 
 /** What one foe does in the fight. */
 class Fighter {
-    /** The cover he has claimed. A squad may write it to send him there. */
+    /** The cover he has claimed. A squad may write it to send him there. If the place is no good he chooses for himself. */
     var spot: Spot? = null
 
-    /** While true he stays where he is and covers the others. */
+    /** While true he stays where he is and covers the others, down for as short a time as he can. */
     var holds = false
 
     /** Whose front he keeps out of while he walks, as he last saw him. */
     var avoid: Avoid? = null
 
     internal var route = Route()
+    internal var plan: Plan? = null
 
     internal fun copy() = Fighter().also {
         it.spot = spot
         it.holds = holds
         it.avoid = avoid
         it.route = route.copy()
+        it.plan = plan
     }
 
     internal fun digest(into: Digest) = with(into) {
-        addOptional(spot) {
-            add(it.cover)
-            add(it.at)
-            add(it.peek)
-        }
+        addOptional(spot) { it.digest(this) }
         add(holds)
         addOptional(avoid) { it.digest(this) }
         route.digest(this)
+        addOptional(plan) { it.digest(this) }
     }
 }
 
@@ -124,6 +126,9 @@ private const val PART = "n023"
 class Fighting private constructor() : Part {
     private var grid: Grid? = null
     private val fighters = sortedMapOf<Long, Fighter>()
+
+    /** Everyone who has fought has a gun of his own, and it stays as he left it. */
+    private val guns = sortedMapOf<Long, Gun>()
     private val requests = ArrayDeque<Request>()
     private val seeker = PathSearch()
 
@@ -134,6 +139,22 @@ class Fighting private constructor() : Part {
     private var owed = 0
 
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
+
+    internal fun gunOf(world: World, foe: Foe) = guns.getOrPut(foe.id) { world.newGun(foe.kind.weapon) }
+
+    /** His fight is over, so his body and his place are free again. */
+    internal fun standDown(foe: Foe) {
+        val fighter = fighters[foe.id] ?: return
+        if (fighter.plan == null) return
+        fighter.plan = null
+        fighter.spot = null
+        forget(foe)
+        foe.posture = Posture.OPEN
+        foe.aiming = false
+    }
+
+    /** The place someone has claimed. Asking does not make a fighter of him. */
+    internal fun spotOf(foe: Foe) = fighters[foe.id]?.spot
 
     internal fun gridFor(world: World) = grid?.takeIf { it.matches(world) } ?: Grid(world.size, world.cover)
 
@@ -226,9 +247,10 @@ class Fighting private constructor() : Part {
         return budget - left
     }
 
-    /** Everyone else gives back whatever he holds: the dead, those who gave up and those who are far away. */
-    internal fun keepOnly(active: Set<Long>) {
+    /** Everyone else gives back whatever he holds: the dead, those who gave up or are out of the fight, and those who are far away. */
+    internal fun keepOnly(world: World, active: Set<Long>) {
         for (id in fighters.keys.filter { it !in active }) {
+            world.foe(id)?.let(::standDown)
             fighters -= id
             withdraw(id)
         }
@@ -239,6 +261,7 @@ class Fighting private constructor() : Part {
         it.grid = grid
         it.owed = owed
         for ((id, fighter) in fighters) it.fighters[id] = fighter.copy()
+        for ((id, gun) in guns) it.guns[id] = gun.copy()
         for (request in requests) it.requests += request.copy()
     }
 
@@ -247,6 +270,14 @@ class Fighting private constructor() : Part {
         addAll(fighters.entries.filter { (_, fighter) -> digestOf(fighter) != NOTHING }) { (id, fighter) ->
             add(id)
             fighter.digest(this)
+        }
+        addAll(guns.values) { gun ->
+            add(gun.serial)
+            add(gun.rounds)
+            add(gun.bloom)
+            add(gun.bloomIdleTicks)
+            add(gun.cooldown)
+            add(gun.burstShots)
         }
         addAll(requests) { it.digest(this) }
         add(owed)
@@ -264,12 +295,17 @@ class Fighting private constructor() : Part {
     }
 }
 
+/** What this foe does in the fight, for a squad that tells him where to go. A picture or a log looks through [Fighting.of]. */
+fun fighterOf(world: World, foe: Foe): Fighter = Fighting.attach(world)[foe]
+
 /** Adds the fight, with the senses and the minds under it. */
 fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world ->
     val fighting = Fighting.attach(world)
     fighting.refresh(world)
     val senses = Senses.of(world)
-    val active = world.foes.filter { it.hostile && !senses[it].far }.sortedBy { it.id }
-    fighting.keepOnly(active.mapTo(hashSetOf()) { it.id })
+    val minds = Minds.of(world)
+    val active = world.foes.filter { it.hostile && !senses[it].far && !minds[it].out }.sortedBy { it.id }
+    fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id })
+    for (foe in active) fight(world, fighting, foe)
     fighting.search(world)
 }
