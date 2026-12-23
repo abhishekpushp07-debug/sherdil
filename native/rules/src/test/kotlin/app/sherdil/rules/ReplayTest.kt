@@ -224,6 +224,33 @@ class ReplayTest {
     }
 
     @Test
+    fun `Replay · a log refuses any other start than its own`() {
+        val world = range.world(seed = 7)
+        // A phase may make its own empty state before the first tick. That is not another start.
+        world.parts["other"] = object : Part {
+            override fun copy() = this
+            override fun digest(into: Digest) = into.add(1)
+        }
+        val log = InputLog(range.id, seed = 7)
+        repeat(30) {
+            log.record(world, Input())
+            rules.step(world, Input())
+        }
+        val saved = InputLog(log.scenario, log.seed, log.entries, log.end, log.options, log.start)
+        assertEquals(30, saved.play(range, rules).tick)
+
+        val foe = range.foes[0]
+        for ((change, other) in mapOf(
+            "one man fewer" to range.copy(foes = range.foes.drop(1)),
+            "one man moved" to range.copy(foes = range.foes.drop(1) + foe.copy(pos = foe.pos + Vec2(0.5, 0.0))),
+            "another wall" to range.copy(cover = range.cover.drop(1)),
+        )) {
+            val problem = assertFailsWith<IllegalArgumentException>(change) { saved.play(other, rules) }
+            assertTrue("another start" in problem.message.orEmpty(), "$change: ${problem.message}")
+        }
+    }
+
+    @Test
     fun `Replay · sprint and stance replay the same`() {
         val full = Input(my = -1.0)
         // He bumps into the sandbags. Then come a double push, every stance, a change he takes back and a sprint until he is spent.

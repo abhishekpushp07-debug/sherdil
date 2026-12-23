@@ -60,10 +60,11 @@ private fun View.shows(points: List<Pair<Vec2, Double>>) = points.any { (at, up)
 
 class LossViewTest {
     @Test
-    fun `Loss view · the camera leaves the fallen man within half a second and does not come back`() {
+    fun `Loss view · the camera leaves the fallen man within half a second, a little later with less motion, and does not come back`() {
         for (camera in cameras) {
             assertTrue(camera.shows(man), "$camera must begin with him in the picture")
             for (tenths in 5..100) assertTrue(!fall.viewAfter(tenths / 10.0, camera).shows(man), "$camera shows him after $tenths tenths")
+            for (tenths in 6..100) assertTrue(!fall.viewAfter(tenths / 10.0, camera, lessMotion = true).shows(man), "$camera, less motion, $tenths tenths")
         }
     }
 
@@ -84,6 +85,14 @@ class LossViewTest {
         assertEquals(camera.pitch + 12 * DEGREES, fall.viewAfter(0.1, camera).pitch, 1e-9)
         assertEquals(camera.pitch + 6 * DEGREES, fall.viewAfter(0.1, camera, lessMotion = true).pitch, 1e-9)
         assertEquals(fall.viewAfter(9.0, camera), fall.viewAfter(9.0, camera, lessMotion = true))
+    }
+
+    @Test
+    fun `Loss view · it never turns over backwards, however close and low it was`() {
+        for (metres in listOf(0.2, 0.9, 1.1, 1.5)) for (height in listOf(0.3, 1.2, 1.7)) {
+            val last = fall.viewAfter(9.0, behind(metres, height, pitch = 0.0, angle = 58.0))
+            assertTrue(last.pitch <= PI / 2, "$metres m behind him at $height m it ends at ${last.pitch / DEGREES} degrees")
+        }
     }
 
     @Test

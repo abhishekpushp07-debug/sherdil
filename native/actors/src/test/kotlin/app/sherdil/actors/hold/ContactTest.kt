@@ -1,6 +1,7 @@
 package app.sherdil.actors.hold
 
 import app.sherdil.actors.hold.ContactName.*
+import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Event
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
@@ -20,7 +21,7 @@ private val RELOAD = Input(reload = true)
 /** Card ticks count from 1, and the event of tick 1 carries the key 0. Contacts carry the event's tick. */
 class ContactTest {
     /** Until hands are posed, a contact can only be placed where the soldier stands. */
-    private fun World.feet() = Point(soldier.pos.x, 0.0, soldier.pos.y)
+    private fun World.feet() = Vec3(soldier.pos.x, 0.0, soldier.pos.y)
 
     /** Every contact of a run. Each tick is drawn three times. */
     private fun World.contacts(ticks: Int, rules: Rules = Rules.BASE, input: (Long) -> Input = { Input() }): List<Contact> {

@@ -14,7 +14,10 @@ import kotlin.test.assertFailsWith
 class OutsideTest {
     private class Squad(val members: MutableList<Long>, var alarm: Double) : Part {
         override fun copy() = Squad(members.toMutableList(), alarm)
-        override fun digest(into: Digest) = Unit
+        override fun digest(into: Digest) {
+            into.addAll(members) { add(it) }
+            into.add(alarm)
+        }
     }
 
     private open class SquadCodec : PartCodec<Squad> {

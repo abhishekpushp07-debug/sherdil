@@ -96,7 +96,7 @@ private fun World.groundStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight:
 }
 
 fun lineOfSight(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
-    !obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), null) && world.groundStop(from, fromHeight, to, toHeight) == null
+    world.groundStop(from, fromHeight, to, toHeight) == null && !obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), null)
 
 /** The same answer without the grid, for checking it. */
 internal fun lineOfSightByHand(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
@@ -154,6 +154,6 @@ fun canSee(world: World, viewer: Body, target: Body): Boolean {
 
 internal fun lookAround(world: World) {
     world.visible.clear()
-    world.foes.filter { canSee(world, world.soldier, it) }.mapTo(world.visible) { it.id }
+    for (foe in world.foes) if (canSee(world, world.soldier, foe)) world.visible += foe.id
     world.visible.sort()
 }
