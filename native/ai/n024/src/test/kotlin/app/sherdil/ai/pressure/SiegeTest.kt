@@ -142,6 +142,7 @@ class SiegeTest {
     @Test
     fun `Flank · he does not know that the soldier came back`() {
         val world = fight(Vec2(50.0, 30.0))
+        world.pen(world.foes[0].pos)
         world.up(60)
         world.duck(1)
         world.sleep(true)
