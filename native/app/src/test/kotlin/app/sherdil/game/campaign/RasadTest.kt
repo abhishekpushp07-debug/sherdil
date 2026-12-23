@@ -38,6 +38,44 @@ class RasadTest {
         waitFor(2)
     }
 
+    private fun Rasad.column() = mutableListOf<Double>().also { positions ->
+        scene { kind, _, north, _ -> if (kind == Feature.MULE) positions.add(north) }
+    }
+
+    @Test fun theTailMustClearTheBendAndTheLeaderCannotPassTheEscort() {
+        val run = Rasad()
+        repeat(45) { run.tick(Orders()) }
+        assertTrue(run.column().max() < run.y)
+        run.walkTo(0.0, 31.0)
+        assertEquals(0, run.step)
+        assertTrue(run.column().min() < 16.0)
+        run.waitFor(1)
+        val positions = run.column()
+        assertEquals(12, positions.distinct().size)
+        assertTrue(positions.min() >= 16.0)
+        assertTrue(positions.max() < run.y)
+    }
+
+    @Test fun aSoldierWhoIgnoresRepeatedWarningsCanFallEvenWithAllTwelveMulesAlive() {
+        val run = Rasad()
+        run.walkTo(0.0, 31.0)
+        run.waitFor(1)
+        var warned = false
+        var previous = run.hp
+        repeat(1000) {
+            if (run.risk > 0f) warned = true
+            run.tick(Orders())
+            if (previous > run.hp) {
+                assertTrue(warned)
+                warned = false
+                previous = run.hp
+            }
+        }
+        assertEquals(0, run.hp)
+        assertEquals(Result.LOST, run.result)
+        assertEquals(12, run.column().size)
+    }
+
     @Test fun timelyDefenseAndLedgeApproachBringTheEntireColumnToTheDepot() {
         val game = Rasad()
         game.walkTo(-10.0, 13.0)

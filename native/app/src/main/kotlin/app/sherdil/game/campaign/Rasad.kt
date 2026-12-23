@@ -141,8 +141,9 @@ internal class Rasad : Chapter {
         val act = input.act && !usingCache
         when (step) {
             0 -> {
-                advanceColumn(34.0)
-                if (muleY(living - 1) >= 21.0) next()
+                // The rear animal has to enter the bend. The front one waits behind its escort.
+                advanceColumn(29.0, spacing = -1.4)
+                if (muleY(living - 1) >= 16.0) next()
             }
             1 -> clearSlide(act)
             2 -> defendFord(act)
