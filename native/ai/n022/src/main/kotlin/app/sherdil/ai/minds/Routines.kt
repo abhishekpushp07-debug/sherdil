@@ -32,11 +32,25 @@ private const val RISE_TICKS = 3 * TICKS_PER_SECOND / 2
 private const val SWEEP_TICKS = 6 * TICKS_PER_SECOND
 
 /** Remembers where he began. It happens before anything can move him, and only once. */
-internal fun settle(foe: Foe, mind: Mind) {
+internal fun settle(world: World, foe: Foe, mind: Mind) {
     if (mind.route.isNotEmpty()) return
     val routine = foe.routine
-    mind.route = if (routine is Routine.Patrol && routine.points.isNotEmpty()) routine.points else listOf(foe.pos)
-    mind.facing = foe.heading
+    if (routine !is Routine.Patrol || routine.points.isEmpty()) return mind.stand(foe, foe.pos)
+    // All men of one beat get their lanes together, so it does not matter which of them is near first.
+    val minds = Minds.own(world)
+    val men = world.foes.filter { it.routine == routine && minds[it].duty == null }.sortedBy { it.id }
+    val lanes = men.map { minds[it].route }.filter { it.size == routine.points.size }.toMutableList()
+    for (man in men) {
+        val his = minds.own(man)
+        if (his.route.isNotEmpty()) continue
+        if (his.walkLane(man, routine.points, lanes, world, emptyList())) lanes += his.route else his.stand(man, man.pos)
+    }
+}
+
+/** He stays at this place and looks the way he looks now. */
+internal fun Mind.stand(foe: Foe, at: Vec2) {
+    route = listOf(at)
+    facing = foe.heading
 }
 
 /** One tick of his job. */
@@ -120,8 +134,12 @@ internal fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
 
 private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Double) {
     if (!mind.there) {
-        val walk = stroll(world, foe, mind, mind.route[mind.leg], walker)
+        val walk = stroll(world, foe, mind, mind.entry ?: mind.route[mind.leg], walker)
         if (walk == Walk.WALKING) return
+        if (mind.entry != null) {
+            mind.entry = null
+            return
+        }
         if (walk == Walk.STUCK && !mind.balked) {
             // One blocked point costs him that point. After two in a row he rests, so he does not push at walls all day.
             nextLeg(foe, mind)
@@ -163,7 +181,7 @@ fun walkRoutine(world: World, foe: Foe, ticks: Int, walker: Walker = ::walkTo) {
     if (!foe.hostile || mind.out || mind.state != State.Routine) return
     val own = mindOf(world, foe)
     val sense = Senses.of(world)[foe]
-    settle(foe, own)
+    settle(world, foe, own)
     // He has lived these ticks, so he misses none when he is near again.
     own.thoughtTick += ticks
     repeat(ticks) {

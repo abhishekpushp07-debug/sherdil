@@ -147,11 +147,17 @@ private fun backOfCover(world: World, foe: Foe): Double {
 
 /** On a straight way to the last known place he comes close to this point, and no cover hides it from him there. */
 private fun passes(from: Vec2, to: Vec2, point: Vec2, shapes: List<Shape>): Boolean {
-    val way = to - from
-    if (way.length == 0.0) return false
-    val share = ((point.x - from.x) * way.x + (point.y - from.y) * way.y) / (way.length * way.length)
-    val nearest = between(from, to, share.coerceIn(0.0, 1.0))
+    if (from == to) return false
+    val nearest = nearest(from, to, point)
     return distance(nearest, point) < APART_METRES && shapes.none { crossing(nearest, point, it) != null }
+}
+
+/** The point of the line between two places that lies nearest to a third one. */
+internal fun nearest(from: Vec2, to: Vec2, at: Vec2): Vec2 {
+    val way = to - from
+    if (way.length == 0.0) return from
+    val share = ((at.x - from.x) * way.x + (at.y - from.y) * way.y) / (way.length * way.length)
+    return between(from, to, share.coerceIn(0.0, 1.0))
 }
 
 /** The spot on the far side of a piece, or null when the piece is too long to look behind it from here. */

@@ -56,6 +56,9 @@ class Mind {
     var leg = 0
         internal set
 
+    /** On a beat he shares, the point of his own lane that he walks to first. */
+    internal var entry: Vec2? = null
+
     /** Where he looks when he stands at his place. He looks to both sides of it. */
     internal var facing = 0.0
 
@@ -148,6 +151,7 @@ class Mind {
     internal fun relieve() {
         duty = null
         route = emptyList()
+        entry = null
     }
 
     /** He is not at his place any more, so he has to walk there and begins that walk anew. */
@@ -188,6 +192,7 @@ class Mind {
         it.duty = duty
         it.route = route
         it.leg = leg
+        it.entry = entry
         it.facing = facing
         it.balked = balked
         it.rise = rise
@@ -219,6 +224,7 @@ class Mind {
         addOptional(duty) { it.digest(this) }
         addAll(route) { add(it) }
         add(leg)
+        addOptional(entry) { add(it) }
         add(facing)
         add(balked)
         add(rise)
@@ -300,7 +306,7 @@ internal fun minds(walker: Walker) = Rule { world ->
 
 /** One tick of one man who is near and free to act. */
 private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
-    settle(foe, mind)
+    settle(world, foe, mind)
     // A gap means that he was far away until now. A man without any earlier tick may just have arrived instead.
     val gap = world.tick - mind.thoughtTick > 1
     val back = gap && mind.thoughtTick >= 0

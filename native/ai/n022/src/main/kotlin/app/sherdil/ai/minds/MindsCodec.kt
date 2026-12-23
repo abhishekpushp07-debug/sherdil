@@ -31,6 +31,7 @@ private fun SaveWriter.mind(mind: Mind) {
     optional(mind.duty) { duty(it) }
     list(mind.route) { point(it) }
     int(mind.leg)
+    optional(mind.entry) { point(it) }
     double(mind.facing)
     flag(mind.balked)
     int(mind.rise)
@@ -72,6 +73,7 @@ private fun SaveReader.mind() = Mind().also {
     it.duty = optional { duty() }
     it.route = list { point() }
     it.leg = int()
+    it.entry = optional { point() }
     it.facing = double()
     it.balked = flag()
     it.rise = int()

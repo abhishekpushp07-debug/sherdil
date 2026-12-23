@@ -261,13 +261,18 @@ class DutiesTest {
     }
 
     @Test
-    fun `Duties · a beat without room for a second lane is explained`() {
+    fun `Duties · a copy without a lane of his own stands where he starts`() {
         val walls = listOf(Shape.Box(3.0, 9.0, 1.6, 2.0), Shape.Box(5.4, 9.0, 1.6, 2.0), Shape.Box(4.6, 9.0, 0.8, 0.6), Shape.Box(4.6, 10.4, 0.8, 0.6))
         val narrow = hearth.copy(cover = walls.map { ScenarioCover(CoverKind.BRICK_WALL, it) })
         val beat = Duty.Patrol(listOf("gate", "well"))
         val alone = Roster(listOf(gate, well), mapOf(1L to beat))
         assertEquals(emptyList(), alone.problems(narrow))
-        assertEquals(listOf("Foe 2 has no lane of his own beside \"gate\" and \"well\""), alone.withMen(emptySet(), mapOf(2L to 1L)).problems(narrow))
+        // The author did not place the copy, so a harder level with him loads all the same.
+        val two = narrow.copy(setups = listOf(alone.withMen(emptySet(), mapOf(2L to 1L))))
+        assertEquals(emptyList(), two.problems())
+        val world = two.world(1)
+        world.play(900)
+        assertEquals(hearth.foes[1].pos, world.foes[1].pos)
     }
 
     @Test

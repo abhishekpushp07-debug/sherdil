@@ -33,6 +33,7 @@ class MindsCodecTest {
         it.setOff = spots[2]
         it.partner = 6
         it.covers = true
+        it.entry = Vec2(4.5, 6.5)
         it.still = 8
         it.runs = true
         it.way = Vec2(1.5, -0.5)

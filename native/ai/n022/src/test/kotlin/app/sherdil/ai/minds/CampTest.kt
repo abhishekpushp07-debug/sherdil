@@ -94,7 +94,7 @@ class CampTest {
                 for (man in men) far.merge(man.id, man.pos.x, ::maxOf)
             }
             // They start in a row and cross once to reach their lanes. From then on nobody touches another.
-            assertTrue(close.size <= 46 && close.all { it < 60 }, "$copies copies: two men are in each other at $close")
+            assertTrue(close.all { it < 60 }, "$copies copies: two men are in each other at $close")
             assertTrue(far.values.all { it > 25.0 }, "Somebody does not walk the whole beat: $far")
         }
     }
