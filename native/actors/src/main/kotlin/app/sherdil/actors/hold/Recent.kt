@@ -90,7 +90,7 @@ class Recent(private val who: Long) {
             if (event is Event.Hit && event.target == who) hurtTick = id.tick
         }
         val shots = world.events.filterIsInstance<Event.Shot>().filter { it.who == who }
-        recoil.advance(shots.map { it.weapon }, more = world.soldier.id == who && (world.soldier.gun?.burstShots ?: 0) > 0)
+        recoil.advance(shots.map { it.weapon }, gunInHand) { world.soldier.id == who && world.burstGoesOn() }
         if (world.soldier.id == who) {
             feel(world.soldier)
             raise.advance(world.soldier, upperPose(world.soldier, sinceShot, sinceHurt))

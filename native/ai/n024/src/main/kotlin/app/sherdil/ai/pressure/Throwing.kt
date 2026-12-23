@@ -18,6 +18,7 @@ import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.gap
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
 import app.sherdil.rules.minus
@@ -77,7 +78,7 @@ internal fun canFight(world: World, foe: Foe) = foe.hostile && !Senses.of(world)
 
 /** The newest place he knows, when cover lies beside it. He cannot know whether the soldier is still there. */
 internal fun hideout(world: World, foe: Foe): Known? =
-    quarry(world, foe)?.takeIf { known -> world.cover.any { it.shape.metresTo(known.at) <= BESIDE } }
+    quarry(world, foe)?.takeIf { known -> world.cover.any { it.shape.gap(known.at) <= BESIDE } }
 
 /** Whether he has neither seen the soldier nor heard him fire for so long that he does something about it. */
 internal fun isTired(world: World, known: Known) = world.tick - known.tick > PATIENCE_TICKS

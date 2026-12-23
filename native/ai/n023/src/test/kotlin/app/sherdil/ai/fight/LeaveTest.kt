@@ -114,7 +114,7 @@ class LeaveTest {
     fun `Combat · he thinks again while he runs, and never leaves a good place for a better one`() {
         var turned = 0
         for (kind in listOf(FoeKind.MACHINEGUN, FoeKind.BANDOOKCHI)) for (seed in 1L..4L) {
-            val world = ring(CoverKind.CRATE, seed, kind, metres = 12.0)
+            val world = ring(CoverKind.CRATE, seed, kind, metres = 14.0)
             val foe = world.foes[0]
             val circle = Circle(world)
             var stale = 0

@@ -9,7 +9,7 @@ import kotlin.test.*
 /** The one write after a won night, begin and resume, on a disk that fails. */
 class WinDiskTest {
     private val names = listOf("profile.save", "profile.copy")
-    private val hill = Best(900, 7, Difficulty.JAWAN)
+    private val hill = Best(900, Difficulty.JAWAN)
     private fun copy(f: MemoryFiles) = MemoryFiles(f.content.toSortedMap())
     private fun start() = MemoryFiles().also { f -> with(ProfileStore(f)) { begin(1); chooseLanguage(Language.HINDI); win(1, "camp", hill) { it - 5 }; begin(2) } }
 
@@ -78,7 +78,7 @@ class WinDiskTest {
                     }
                     3 -> if (running != 0L && step > 0) { // he wins, and asks until it answers or the game ends
                         val a = running; val name = scenarioOf.getValue(a); var said: Won?; var tries = 0
-                        do { said = go("win $a", 40) { ProfileStore(it).win(a, name, Best(900, 7, Difficulty.JAWAN)) { i -> i - 5 } } } while (said == null && tries++ < random.nextInt(4))
+                        do { said = go("win $a", 40) { ProfileStore(it).win(a, name, Best(900, Difficulty.JAWAN)) { i -> i - 5 } } } while (said == null && tries++ < random.nextInt(4))
                         if (said != null) { paid += said.pay; won += a; running = 0 }
                     }
                     4 -> { // the game starts again

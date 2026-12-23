@@ -163,13 +163,53 @@ class AnnouncedTest {
             copy.play(Stance.CROUCH)
             assertEquals(world.fingerprint(), copy.fingerprint())
         }
-        val other = duel(4)
-        other.untilWarned()
-        other.duckAfter(9)
-        other.soldier.hp = 0.0
-        repeat(30) {
-            other.play(Stance.CROUCH)
-            assertTrue(other.events.none { it is Event.Shot })
+        // He dies in the tick before a round would leave: the first one, and one in the middle of a burst.
+        for (kind in listOf(FoeKind.BANDOOKCHI, FoeKind.MACHINEGUN)) {
+            val fight = duel(4, kind = kind)
+            fight.untilWarned()
+            fight.duckAfter(9)
+            var rounds = 0
+            repeat(40) {
+                val dead = fight.copy()
+                dead.soldier.hp = 0.0
+                fight.play(Stance.CROUCH)
+                if (fight.events.none { it is Event.Shot }) return@repeat
+                rounds++
+                dead.play(Stance.CROUCH)
+                assertTrue(dead.events.none { it is Event.Shot }, "$kind: round $rounds")
+            }
+            assertEquals(kind.weapon.burstRounds, rounds)
         }
+    }
+
+    /** Rounds fired after a new warning in which he sees the soldier for so many ticks. */
+    private fun World.roundsAfter(ticks: Int): Int {
+        untilWarned()
+        duckAfter(ticks)
+        return (1..20).sumOf {
+            play(Stance.CROUCH)
+            events.count { event -> event is Event.Shot }
+        }
+    }
+
+    @Test
+    fun `Combat · what he saw before he had his hands full or lost the soldier for long does not count for the next warning`() {
+        val full = duel(4)
+        full.untilWarned()
+        repeat(9) { full.play() }
+        fighterOf(full, full.foes[0]).busy = true
+        full.play()
+        assertEquals(0, full.roundsAfter(3))
+
+        // He warns blind after more than two seconds, and then the soldier comes up.
+        val lost = duel(4)
+        lost.untilWarned()
+        do {
+            check(lost.tick < 3000)
+            lost.play(Stance.CROUCH)
+        } while (lost.plan.let { it?.step != Step.TELL || !it.blind || it.unseen < 60 })
+        val log = List(4) { lost.play(); lost.plan.let { "${it?.step} ${it?.blind} ${it?.unseen} ${it?.seen}" } }
+        assertEquals("LOOK false 0 0", log.first { "LOOK" in it }, "$log")
+        assertEquals(0, lost.roundsAfter(7))
     }
 }
