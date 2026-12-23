@@ -7,11 +7,11 @@ import kotlin.test.assertTrue
 
 /** The message is cut by a call, a headset or another app. Each number is a tick after the pickup. */
 class RadioInterruptedTest {
-    private val whole = Phrase.entries.sumOf { it.ticks }
+    private val whole = MESSAGE.sumOf { it.ticks }
 
     private fun Played.listen(message: RadioMessage, ticks: Int) = (1..ticks).mapNotNull {
         step()
-        message.step(attempt)
+        message.step()
     }
 
     /** The radio is his and the first phrase has just begun. */
@@ -19,7 +19,7 @@ class RadioInterruptedTest {
         val night = collecting()
         val message = RadioMessage(night.attempt)
         night.take(ChowkiId.RADIO)
-        assertEquals(Phrase.POST, message.step(night.attempt))
+        assertEquals(Phrase.POST, message.step())
         return night to message
     }
 
@@ -38,7 +38,7 @@ class RadioInterruptedTest {
             message.resume()
             message.resume()
             val after = night.listen(message, whole + 200)
-            assertEquals(Phrase.entries.dropWhile { it != current }, after, "Cut at $cut")
+            assertEquals(MESSAGE.dropWhile { it != current }, after, "Cut at $cut")
             assertTrue(night.night.radioHeld)
         }
     }
@@ -62,7 +62,7 @@ class RadioInterruptedTest {
         night.take(ChowkiId.RADIO)
         assertEquals(emptyList(), night.listen(message, 10))
         message.resume()
-        assertEquals(Phrase.entries.toList(), night.listen(message, whole + 1))
+        assertEquals(MESSAGE, night.listen(message, whole + 1))
         message.interrupt()
         message.resume()
         assertEquals(emptyList(), night.listen(message, 200))
@@ -74,7 +74,7 @@ class RadioInterruptedTest {
         assertEquals(0, message.heard)
         // The phone closes the game in the middle of the first phrase, then of the last.
         val second = RadioMessage(night.attempt, message.heard)
-        assertEquals(Phrase.entries.toList(), night.listen(second, whole - 5))
+        assertEquals(MESSAGE, night.listen(second, whole - 5))
         val third = RadioMessage(night.attempt, second.heard)
         assertEquals(listOf(Phrase.INSIDE), night.listen(third, whole))
         assertEquals(emptyList(), night.listen(RadioMessage(night.attempt, third.heard), whole))

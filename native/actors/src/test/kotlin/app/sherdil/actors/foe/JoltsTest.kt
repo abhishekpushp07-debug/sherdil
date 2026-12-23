@@ -182,7 +182,8 @@ class JoltsTest {
 
     @Test
     fun `Jolts · kicks and hits pass the common measures while he turns, for every gun`() {
-        for (kind in FoeKind.entries.distinctBy { it.weapon }) {
+        // Each gun is a world of its own, so they run side by side.
+        FoeKind.entries.distinctBy { it.weapon }.parallelStream().forEach { kind ->
             val world = yard(kind)
             val take = play(world, 70, each = { world.foe(1)!!.heading = PI + 0.08 * sin(it / 5.0) }) { tick ->
                 buildList { if (tick % 7 == 3) add(hit(sides.values.elementAt(tick / 7 % 4))); if (tick in 30..42 && tick % 3 == 0) add(shot(kind.weapon)) }

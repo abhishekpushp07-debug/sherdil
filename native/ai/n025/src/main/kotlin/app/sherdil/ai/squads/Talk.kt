@@ -17,7 +17,6 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.between
 import app.sherdil.rules.distance
-import app.sherdil.rules.eyes
 
 /** A man called out where he believes the soldier is. The contact names the message. If he passes on a radio report, relays names that. */
 data class Shout(val who: Long, val squad: Long, val at: Vec2, val contact: Contact, val relays: Long? = null) : Event
@@ -209,12 +208,15 @@ private fun leads(world: World, foe: Foe, member: Member, contact: Contact): Boo
 /** Runs after this tick's shots, so a man who has just been killed says nothing. */
 internal fun Squads.talk(world: World) = Talk(world, this).run()
 
-/** Whether the ground rises above the straight line between two men's eyes. The looks are less than a metre apart. */
+/**
+ * Whether the ground rises above the straight line between two men, at the eyes of a standing man. A voice carries over a
+ * low bank, whether they stand or kneel. The looks are less than a metre apart.
+ */
 private fun ridgeBetween(world: World, a: Body, b: Body): Boolean {
     val terrain = world.terrain
     if (terrain.level) return false
-    val from = terrain.height(a.pos) + a.eyes
-    val to = terrain.height(b.pos) + b.eyes
+    val from = terrain.height(a.pos) + a.raised + Entry.EYES
+    val to = terrain.height(b.pos) + b.raised + Entry.EYES
     val parts = distance(a.pos, b.pos).toInt() + 1
     return (1 until parts).any { step ->
         val share = step.toDouble() / parts

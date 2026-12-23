@@ -69,7 +69,7 @@ internal fun lying(weapon: Weapon, legs: Pose, facing: Quat, pitch: Double, now:
         weapon == Weapon.PISTOL -> Frame(pose.frame(Bone.HEAD) * Socket.EYES.local.at + aim * mix(WATCHED, SIGHTED, up), aim.aslant(facing, ASLANT * (1 - up)))
         weapon == Weapon.KHUKRI -> Frame(chest + facing * BLADE, facing * turnY(50.0) * turnX(8.0))
         else -> Frame(chest + facing * TUBE, aim)
-    }.let { if (support != null) it.nearer(pose, support, ARM) else it }.above(legs, sockets.muzzle)
+    }.above(legs, sockets.muzzle).let { if (support != null) it.nearer(pose, support, ARM) else it }
     val right = pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * Vec3(1.0, -0.6, 0.2))
     val left = pose.reachHand(Side.LEFT, if (support != null) gun * support else Frame(chest + facing * FREE, facing * turnX(20.0)), facing * Vec3(-0.45, -1.0, 0.1))
     pose.grip(weapon)

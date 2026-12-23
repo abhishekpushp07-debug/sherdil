@@ -5,6 +5,8 @@ import app.sherdil.actors.cues.tools.REAL
 import app.sherdil.actors.cues.tools.duel
 import app.sherdil.actors.cues.tools.film
 import app.sherdil.actors.foe.Deed
+import app.sherdil.actors.foe.FoeBody
+import app.sherdil.actors.rig.Placement
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.ai.fight.BlindShot
 import app.sherdil.ai.minds.Act
@@ -12,6 +14,7 @@ import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.minds.startTell
+import app.sherdil.ai.n026.withMorale
 import app.sherdil.ai.pressure.Yell
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
@@ -24,6 +27,7 @@ import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.plus
 import kotlin.math.acos
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -88,6 +92,23 @@ class CuesTest {
         assertEquals(Deed.FLEE to Weapon.SMG, tick().let { it.deed to it.weapon })
         foe.surrendered = true
         assertEquals(Deed.SURRENDER to null, tick().let { it.deed to it.weapon })
+    }
+
+    /** The world no longer lists a tied man, so his place comes with the cue. */
+    @Test
+    fun `Cues · a tied man is shown where he was tied, also in a loaded game`() {
+        val world = duel()
+        val foe = world.foe(1)!!
+        foe.surrendered = true
+        world.soldier.pos = foe.pos + Vec2(1.0, 0.0)
+        val rules = Rules.BASE.withMorale()
+        repeat(90) { if (world.foe(1) != null) rules.step(world, Input(tie = true)) }
+        assertEquals(null, world.foe(1))
+        val tied = Cues().also { it.observe(world) }[1]!!
+        assertEquals(Deed.TIED to null, tied.deed to tied.weapon)
+        assertEquals(Placement(Vec3(foe.pos.x, world.terrain.height(foe.pos), foe.pos.y), foe.heading), tied.place)
+        val body = FoeBody(1).also { it.observe(world, tied) }
+        assertEquals(tied.place, body.sample(1.0)!!.placement)
     }
 
     @Test

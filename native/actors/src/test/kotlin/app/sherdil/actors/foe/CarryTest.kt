@@ -1,6 +1,7 @@
 package app.sherdil.actors.foe
 
 import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.hold.proneSupport
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Socket
 import app.sherdil.actors.rig.Vec3
@@ -55,7 +56,9 @@ class CarryTest {
         for (weapon in GUNS) for (id in 1L..60L) for (stance in Stance.entries) for ((tick, man) in play(id, weapon, 18, stance, aimsFrom = 1).withIndex()) {
             val bones = solve(man.pose, man.placement)
             val sockets = SOCKETS.getValue(weapon)
-            for ((side, grip) in listOf(Side.RIGHT to sockets.grip, Side.LEFT to sockets.support!!)) {
+            // On his belly the left hand holds a gun with a stock a little farther back, as the soldier's does.
+            val support = if (stance == Stance.PRONE && weapon != Weapon.PISTOL) proneSupport(weapon) else sockets.support!!
+            for ((side, grip) in listOf(Side.RIGHT to sockets.grip, Side.LEFT to support)) {
                 val hand = bones[palm(side)]
                 val place = man.gun!!.frame * grip
                 assertTrue((hand.at - place.at).length < 0.001, "$weapon, man $id, $stance, tick $tick: $side is ${(hand.at - place.at).length * 1000} mm off")

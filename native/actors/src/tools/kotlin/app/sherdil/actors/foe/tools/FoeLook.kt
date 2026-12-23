@@ -263,6 +263,57 @@ private fun rising(weapon: Weapon, id: Long) = staged(
     id, BAGS, { if (it in 35..62) Stance.STAND else Stance.CROUCH },
 ) { emptyList() }
 
+/**
+ * A foe who gives up as the rules let him: on the first tick his gun lies at his feet, and [tied] seconds later he is tied.
+ * [doing] is what he did until then. It answers for the seconds from there on.
+ */
+fun captive(kind: FoeKind = FoeKind.BANDOOKCHI, seconds: Double, tied: Double = 100.0, id: Long = 1, deed: Deed = Deed.AIM, stance: Stance = Stance.STAND): (Double) -> FoeMoment {
+    val place = Vec2(30.0, 30.0)
+    val foe = Foe(id, kind, place, 100.0, Routine.Stand).also { it.heading = Math.PI; it.stance = stance }
+    val world = World(seed = 5, size = Size(60.0, 60.0), soldier = Soldier(0, Vec2(30.0, 50.0), 100.0), nextId = 10, foes = listOf(foe))
+    val body = FoeBody(id)
+    val bound = (tied / DT).roundToInt()
+    val take = (-30..ceil(seconds / DT).toInt()).flatMap { tick ->
+        Rules.EMPTY.with(Stage.FIRE) {
+            if (tick == 1) {
+                foe.surrendered = true
+                foe.stance = Stance.STAND
+                world.addItem(kind.drops.id, place, gun = world.newGun(kind.drops))
+            }
+            if (tick == bound) world.foes -= foe
+        }.step(world, Input())
+        body.observe(world, when {
+            tick < 1 -> Doing(deed, 0, 1, Vec3(30.0, 1.6, 50.0), kind.weapon)
+            tick < bound -> Doing(Deed.SURRENDER, 0, weapon = null)
+            else -> Doing(Deed.TIED, 0, weapon = null, place = Placement(Vec3(place.x, 0.0, place.y), foe.heading))
+        })
+        listOf(body.sample(0.5)!!, body.sample(1.0)!!)
+    }.drop(30 * 2 + 1)
+    return { time -> take[(time * 60).roundToInt().coerceIn(take.indices)] }
+}
+
+/** Men side by side as the soldier sees them, each so many pixels high, and the same drawn four times larger under it. */
+private fun outline(tall: Int) {
+    val men = listOf(
+        "aims" to aimed(Deed.AIM), "watches" to aimed(Deed.WATCH), "crouches" to captive(FoeKind.BANDOOKCHI, 1.0, deed = Deed.WATCH, stance = Stance.CROUCH)(0.0), "aims low" to captive(FoeKind.BANDOOKCHI, 1.0, stance = Stance.CROUCH)(0.0),
+        "gives up 0.3" to captive(seconds = 1.0)(0.3), "0.6" to captive(seconds = 1.0)(0.6), "stands" to captive(seconds = 2.0)(2.0), "pistol man" to captive(FoeKind.PEHREDAR, 2.0, id = 4)(2.0), "tied" to captive(seconds = 4.0, tied = 2.0)(4.0),
+    )
+    sheet("foe-yield-far-$tall", men.size, men.map { (name, man) ->
+        val items = listOf(BODY.posed(man.pose, man.placement)) + man.gun?.let { blockGun(it.weapon, it.frame) }.orEmpty()
+        val high = 2.6
+        val small = draw(items, Camera.around(Vec3(30.0, 1.05, 30.0), 180.0, high, 2.0), (tall * high / 1.7).roundToInt(), (tall * high / 1.7).roundToInt())
+        val big = BufferedImage(small.width * 4, small.height * 5 + 24, BufferedImage.TYPE_INT_RGB)
+        big.createGraphics().run {
+            drawImage(small, (big.width - small.width) / 2, 24, null)
+            drawImage(small, 0, small.height + 24, small.width * 4, small.height * 4, null)
+            dispose()
+        }
+        Cell(name, big)
+    })
+}
+
+private fun aimed(deed: Deed) = staged(Weapon.AK, 0.1, doing = { Doing(deed, 0, 1, Vec3(30.0, 1.6, 50.0), Weapon.AK) }) { emptyList() }(0.0)
+
 private val LOOKS: Map<String, () -> Unit> = mapOf(
     "today" to { shot().let { take -> film("foe-today", 1.6) { take[(it * 60).toInt().coerceAtMost(take.lastIndex)] } } },
     "recoil-ak" to { film("foe-recoil-ak", 0.55, 12, motion = burst(Weapon.AK, 1, 4, 7)) },
@@ -307,6 +358,16 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
         film("foe-cover-pistol", 1.6, 12, Ground(cover = BAGS), motion = rising(Weapon.PISTOL, 2))
         film("foe-cover-lmg", 1.6, 12, Ground(cover = BAGS), motion = rising(Weapon.LMG, 3))
     },
+
+    "yield" to { film("foe-yield", 1.3, 12, motion = captive(seconds = 1.3)) },
+    "yield-crouched" to { film("foe-yield-crouched", 1.3, 12, motion = captive(FoeKind.DHAAVA, 1.3, deed = Deed.WATCH, stance = Stance.CROUCH)) },
+    "tied" to { film("foe-tied", 1.7, 12, motion = captive(seconds = 4.0, tied = 2.0).let { take -> { t: Double -> take(1.95 + t) } }) },
+    "yield-dies" to {
+        val take = captive(seconds = 3.0)
+        val fall = Fall(take(2.0).let { FoeMoment(it.pose, it.placement, null) }, Vec2(0.0, 0.0), Stance.STAND, null, Yard({ 0.0 }, emptyList(), Size(60.0, 60.0)), 3)
+        film("foe-yield-dies", fall.seconds) { fall.at(it).let { man -> FoeMoment(man.pose, man.placement, take(3.0).gun) } }
+    },
+    "yield-far" to { outline(36); outline(60) },
     "ends" to { ends("foe-ends", FoeKind.entries.map { it.name.lowercase() to shot(it).last() }) },
 )
 

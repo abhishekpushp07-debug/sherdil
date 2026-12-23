@@ -2,7 +2,7 @@ package app.sherdil.actors.rig.tools
 
 import app.sherdil.actors.rig.*
 
-/** The parts of the dressed man by name, each a set of closed surfaces in the sculpted attitude. */
+/** The parts of the dressed man by name, each a set of closed surfaces in the sculpted attitude. They are sculpted side by side. */
 val PARTS: Map<String, Mesh> by lazy {
     mapOf<String, () -> Mesh>(
         "jacket" to { sculpted(listOf(JACKET_PIECE)) },
@@ -14,7 +14,7 @@ val PARTS: Map<String, Mesh> by lazy {
         "head" to { sculpted(HEAD_PIECES) },
         "gaiter" to { sculpted(listOf(GAITER_PIECE)) },
         "helmet" to { sculpted(listOf(HELMET_PIECE)) { helmetTrim() } },
-    ).mapValues { it.value() }
+    ).entries.parallelStream().map { it.key to it.value() }.toList().toMap()
 }
 
 private val WORN_OVER = setOf("gaiter", "helmet")

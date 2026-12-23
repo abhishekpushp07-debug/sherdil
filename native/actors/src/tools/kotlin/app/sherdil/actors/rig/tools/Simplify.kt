@@ -86,9 +86,9 @@ private const val PLACE = 0
 private const val NORMAL = 3
 private const val BENT = 6
 
-/** The squared distance to a set of planes in any number of dimensions: v·Av − 2b·v + c. */
+/** The squared distance to a set of planes in any number of dimensions: v·Av − 2b·v + c. A is the same across its diagonal, so only one half is kept. */
 private class Quadric(private val size: Int) {
-    private val a = DoubleArray(size * size)
+    private val a = DoubleArray(size * (size + 1) / 2)
     private val b = DoubleArray(size)
     private var c = 0.0
 
@@ -113,8 +113,9 @@ private class Quadric(private val size: Int) {
         val area = long * tall / 2
         val pe = dot(p, e)
         val pf = dot(p, f)
+        var k = 0
         for (i in 0 until size) {
-            for (j in 0 until size) a[i * size + j] = area * ((if (i == j) 1.0 else 0.0) - e[i] * e[j] - f[i] * f[j])
+            for (j in 0..i) a[k++] = area * ((if (i == j) 1.0 else 0.0) - e[i] * e[j] - f[i] * f[j])
             b[i] = area * (p[i] - pe * e[i] - pf * f[i])
         }
         c = area * (dot(p, p) - pe * pe - pf * pf)
@@ -122,10 +123,11 @@ private class Quadric(private val size: Int) {
 
     fun at(v: DoubleArray): Double {
         var sum = c
+        var k = 0
         for (i in 0 until size) {
-            var row = -2 * b[i]
-            for (j in 0 until size) row += a[i * size + j] * v[j]
-            sum += row * v[i]
+            var half = -b[i]
+            for (j in 0 until i) half += a[k++] * v[j]
+            sum += (2 * half + a[k++] * v[i]) * v[i]
         }
         return sum.coerceAtLeast(0.0)
     }
