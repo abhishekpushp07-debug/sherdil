@@ -149,7 +149,7 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
     val from = shooter.pos
     val to = target.pos
     world.events += Event.Shot(shooter.id, weapon, from, to, target.id)
-    world.events += Event.Noise(shooter.id, from, weapon.noise)
+    world.events += Event.Noise(shooter.id, from, weapon.noise, shooter.raised)
     val damage = damageAt(weapon, distance(from, to), heightFactor(world, shooter, target))
     // A round that has lost all its force falls short, however well it was aimed.
     val wide = world.rng.next() >= chance || damage <= 0.0

@@ -47,6 +47,7 @@ internal val Scenario.map: Long get() {
             shape(it.shape)
             choice(it.surface)
             double(it.ground)
+            optional(it.ceiling) { height -> double(height) }
         }
         list(lamps) { point(it) }
         choice(weather)

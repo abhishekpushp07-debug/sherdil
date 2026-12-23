@@ -5,6 +5,7 @@ import app.sherdil.save.PartCodec
 import app.sherdil.save.SaveReader
 import app.sherdil.save.SaveWriter
 import java.lang.reflect.Field
+import java.lang.reflect.Array as JavaArray
 import java.lang.reflect.Modifier
 
 /**
@@ -38,6 +39,7 @@ private class Writing(private val to: SaveWriter) {
         when (value) {
             null -> to.text("null")
             is Boolean -> tagged("flag") { flag(value) }
+            is Byte -> tagged("byte") { int(value.toInt()) }
             is Int -> tagged("int") { int(value) }
             is Long -> tagged("long") { long(value) }
             is Double -> tagged("double") { double(value) }
@@ -46,7 +48,7 @@ private class Writing(private val to: SaveWriter) {
                 text(value.declaringJavaClass.name)
                 text(value.name)
             }
-            is List<*> -> tagged("list") { list(value) { this@Writing.value(it) } }
+            is List<*> -> tagged(if (value is ArrayDeque<*>) "queue" else "list") { list(value) { this@Writing.value(it) } }
             is Set<*> -> tagged(if (value is java.util.SortedSet<*>) "sorted set" else "set") { list(value) { this@Writing.value(it) } }
             is Map<*, *> -> tagged(if (value is java.util.SortedMap<*, *>) "sorted map" else "map") {
                 list(value.entries) {
@@ -54,7 +56,11 @@ private class Writing(private val to: SaveWriter) {
                     this@Writing.value(it.value)
                 }
             }
-            else -> tagged("object") {
+            else -> if (value.javaClass.isArray) tagged("array") {
+                text(value.javaClass.name)
+                list(List(JavaArray.getLength(value)) { JavaArray.get(value, it) }) { this@Writing.value(it) }
+            } else tagged("object") {
+                check(value.javaClass.name.startsWith("app.sherdil.")) { "The stand-in cannot save a ${value.javaClass.name} yet" }
                 text(value.javaClass.name)
                 if (value.javaClass.kotlinObject() == null) for (field in fieldsOf(value.javaClass)) this@Writing.value(field.get(value))
             }
@@ -77,16 +83,28 @@ private class Reading(private val from: SaveReader) {
         "null" -> null
         AGAIN -> known[from.int()]
         "flag" -> from.flag()
+        "byte" -> from.int().toByte()
         "int" -> from.int()
         "long" -> from.long()
         "double" -> from.double()
         "text" -> from.text()
         "enum" -> Class.forName(from.text()).enumConstants.let { all -> from.text().let { name -> all.first { (it as Enum<*>).name == name } } }
         "list" -> ArrayList<Any?>().also { known += it; from.list { this@Reading.value() }.let(it::addAll) }
+        "queue" -> ArrayDeque<Any?>().also { known += it; from.list { this@Reading.value() }.let(it::addAll) }
         "set" -> LinkedHashSet<Any?>().also { known += it; from.list { this@Reading.value() }.let(it::addAll) }
         "sorted set" -> java.util.TreeSet<Any?>().also { known += it; from.list { this@Reading.value() }.let(it::addAll) }
         "map" -> LinkedHashMap<Any?, Any?>().also { known += it; from.list { this@Reading.value() to this@Reading.value() }.toMap(it) }
         "sorted map" -> java.util.TreeMap<Any?, Any?>().also { known += it; from.list { this@Reading.value() to this@Reading.value() }.toMap(it) }
+        "array" -> {
+            val type = Class.forName(from.text()).componentType
+            // Its place comes before those of its elements, which are read next.
+            val place = known.size.also { known += type }
+            val elements = from.list { this@Reading.value() }
+            JavaArray.newInstance(type, elements.size).also { made ->
+                known[place] = made
+                elements.forEachIndexed { index, element -> JavaArray.set(made, index, element) }
+            }
+        }
         "object" -> {
             val type = Class.forName(from.text())
             type.kotlinObject()?.also { known += it } ?: UNSAFE.allocateInstance(type).also { made ->

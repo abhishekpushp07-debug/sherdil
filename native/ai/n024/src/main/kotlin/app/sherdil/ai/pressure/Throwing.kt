@@ -6,6 +6,7 @@ import app.sherdil.ai.minds.Acted
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.cancelTell
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Event
@@ -92,10 +93,25 @@ internal fun flushOut(world: World) {
     }
 }
 
+/** Neither his search nor his fight may use this man in the next tick. */
+internal fun keep(world: World, foe: Foe) {
+    mindOf(world, foe).taken = true
+    fighterOf(world, foe).busy = true
+}
+
+/** An alarmed man who could throw waits where he is, and all the others search. The mark means nothing to a man in the fight. */
+internal fun waitToThrow(world: World) {
+    val pressure = Pressure.of(world)
+    val spell = pressure.spell?.takeUnless { pressure.hold } ?: return
+    for (foe in world.foes) {
+        if (grenadesLeft(world, foe) > 0 && throwTarget(world, foe, spell) != null) mindOf(world, foe).taken = true
+    }
+}
+
 /** A man whose arm is back stands still and does not fire. */
 internal fun standStill(world: World) {
     val foe = Pressure.of(world).windUp?.let { world.foe(it.by) } ?: return
-    fighterOf(world, foe).busy = true
+    keep(world, foe)
 }
 
 /** The grenade leaves his hand when the warning is over. A man who gives up, or is left far behind, keeps it. */

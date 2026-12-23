@@ -10,6 +10,7 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /** A solid described by how far a point is from its skin: negative inside, positive outside, in metres. */
 fun interface Field {
@@ -59,8 +60,11 @@ fun box(p: Vec3, centre: Vec3, half: Vec3, round: Double): Double {
 /** One measured section of a [Limb]: at height [y] it is [halfWidth] by [halfDepth] about ([x], [z]). */
 class Section(val y: Double, val halfWidth: Double, val halfDepth: Double, val x: Double = 0.0, val z: Double = 0.0)
 
-/** A trunk, sleeve or leg given by the measurements a tailor would take, joined by a smooth curve. It is closed with rounded ends. */
-class Limb(frame: Frame, vararg sections: Section) {
+/**
+ * A trunk, sleeve or leg given by the measurements a tailor would take, joined by a smooth curve. It is closed with rounded ends.
+ * With [square] at 2 every section is an ellipse. Above that it fills out toward its corners, as a chest does.
+ */
+class Limb(frame: Frame, vararg sections: Section, private val square: Double = 2.0) {
     private val cuts = sections.sortedBy { it.y }
     private val inverse = frame.inverse()
 
@@ -77,9 +81,13 @@ class Limb(frame: Frame, vararg sections: Section) {
         val deep = q.z - curve(y, a, b, c, d) { it.z }
         val wide = curve(y, a, b, c, d) { it.halfWidth }
         val thick = curve(y, a, b, c, d) { it.halfDepth }
-        val near = hypot(across / wide, deep / thick)
-        val slope = hypot(across / wide / wide, deep / thick / thick)
-        val side = if (slope < 1e-9) -min(wide, thick) else near * (near - 1) / slope
+        val x = abs(across / wide)
+        val z = abs(deep / thick)
+        val near = if (square == 2.0) hypot(x, z) else (x.pow(square) + z.pow(square)).pow(1 / square)
+        // How fast the measure grows here turns it into metres.
+        val slope = if (near < 1e-6) 0.0 else if (square == 2.0) hypot(x / wide, z / thick) / near
+            else hypot((x / near).pow(square - 1) / wide, (z / near).pow(square - 1) / thick)
+        val side = if (slope == 0.0) -min(wide, thick) else (near - 1) / slope
         return overlap(side, max(cuts.first().y - q.y, q.y - cuts.last().y), 0.012)
     }
 }

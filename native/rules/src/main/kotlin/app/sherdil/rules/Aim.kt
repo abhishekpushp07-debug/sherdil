@@ -53,10 +53,10 @@ private fun targetFactor(world: World, shooter: Body, target: Body, peeking: Dou
     if (!lineOfSight(world, shooter, target)) return 0.0
     // Whatever hides the shooter from his target also stops his own shot. On a slope that can happen to a standing man too.
     if (!lineOfSight(world, target, shooter)) return 0.0
-    if (shooter is Soldier && shelterFactor(world, shooter, target.pos) == 0.0) return 0.0
+    if (shooter is Soldier && shelterFactor(world, shooter, target) == 0.0) return 0.0
     if (target is Soldier) {
         if (target.action is Action.Roll) return 1 - Player.ROLL_DODGE
-        shelterFactor(world, target, shooter.pos)?.let { if (it == 0.0 || peeking != null) return it }
+        shelterFactor(world, target, shooter)?.let { if (it == 0.0 || peeking != null) return it }
     }
     val toShooter = shooter.pos - target.pos
     if (target is Foe) {
