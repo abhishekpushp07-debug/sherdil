@@ -132,6 +132,34 @@ class NightLandscapeTest {
         assertTrue("Low broken edge and taller upslope stands", young > 10 && upland > 30)
     }
 
+    @Test fun driftBanksBraidAroundExposedGravelAndStopShortOfTheHutPaths() {
+        val land = ByteBuffer.wrap(night.land.encode()).order(ByteOrder.LITTLE_ENDIAN)
+        val rows = mutableMapOf<Int, MutableList<Int>>()
+        repeat(land.getInt(0)) { i ->
+            val start = 8 + 20 * i
+            val x = land.getFloat(start)
+            val z = land.getFloat(start + 8)
+            if (x in 48f..120f && z in 0f..96f) {
+                val red = land.get(start + 12).toInt() and 255
+                val blue = land.get(start + 14).toInt() and 255
+                rows.getOrPut(z.toInt()) { mutableListOf() }.add(blue - red)
+            }
+        }
+        val branches = (0..72 step 2).map { z ->
+            val row = rows.getValue(z)
+            val frost = row.indices.filter { row[it] > 48 }
+            assertTrue("Lost the pass at z=$z", frost.size in 2..16)
+            frost
+        }
+        val split = branches.withIndex().count { (i, bank) ->
+            rows.getValue(2 * i).subList(bank.first(), bank.last()).any { it < -18 }
+        }
+        assertTrue("Only $split cross-sections keep a dark channel", split >= 24)
+        val course = branches.map { it.average() }
+        assertTrue("Parallel stripes", course.max() - course.min() >= 6)
+        for (z in 88..96 step 2) assertTrue(rows.getValue(z).all { it < -18 })
+    }
+
     @Test fun thePassHasTwoRaisedShouldersAndEveryPlayableTrunkMatchesLiveCover() {
         var west = 0.0
         var east = 0.0

@@ -149,6 +149,28 @@ private fun diffuse(x: Double, z: Double, n: TerrainPoint): Int {
     }
     val snowline = 114 + 3.5 * sin(x * .12) + 2 * cos(x * .23 + z * .21)
     val frost = (.06 + .87 * smooth((z - snowline) / 19)) * n.up * n.up
+    // Follow the gap between the two moraines down to the clearing. A dark
+    // gravel bed splits the drift into unequal banks that rejoin on gravel bars.
+    // Encode it in the existing frost and light channels, keeping the route dry.
+    if (z < 86 && x in 25.0..142.0) {
+        val fan = smooth((z + 8) / 8) * smooth((86 - z) / 15)
+        val bend = 84 + 10 * sin(.105 * z) - 4 * sin(.177 * z)
+        val across = x - bend + 1.6 * sin(.43 * z + .32 * x) + .9 * cos(.71 * z - .52 * x)
+        val split = 7 + 2.3 * cos(.29 * z) - 1.7 * sin(.17 * z)
+        fun bank(offset: Double, width: Double) = smooth((width - abs(across - offset)) / 3.6)
+        val left = bank(-split, 6.6 + 1.5 * sin(.19 * z))
+        val right = bank(split, 6.8 + 2 * cos(.24 * z + .3))
+        val shoal = bank(-20 + 6 * sin(.09 * z), 5.8) * smooth(.39 + .71 * sin(.25 * z))
+        val ice = fan * maxOf(left, right, shoal)
+        val shadow = fan * smooth((split + 1 - abs(across)) / 3.6) * (1 - ice)
+        val bed = fleck - 24 * shadow
+        if (ice > 0 || shadow > 0) {
+            val r = (106 + bed - 12 * ice).roundToInt()
+            val g = (96 + bed + 66 * ice).roundToInt()
+            val b = (79 + bed + 109 * ice).roundToInt()
+            return (r shl 16) or (g shl 8) or b
+        }
+    }
     fun channel(earth: Int, ice: Int) =
         ((earth + (ice - earth) * frost + fleck) * light).roundToInt().coerceIn(0, 255)
     return (channel(102, 177) shl 16) or (channel(94, 198) shl 8) or channel(74, 218)
