@@ -1,5 +1,7 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.n026.DeedKind
+import app.sherdil.ai.n026.Tied
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Rules
@@ -37,7 +39,7 @@ class CountsTest {
     }
 
     @Test
-    fun `Result · the numbers are those of the whole sitting, with a retry in it`() {
+    fun `Result · the numbers are those of the whole sitting, with a retry in it, and a man he tied is not one he defeated`() {
         var now: (World) -> Unit = {}
         var ticks = 0
         val night = collecting(Rules.BASE.with(Stage.DAMAGE) { world ->
@@ -60,12 +62,15 @@ class CountsTest {
         assertEquals(Status.LOST, night.world.status)
         night.attempt.retry()
         shoot()
+        now = { it.events += Tied(ChowkiId.SCOUT) }
+        night.step()
         night.toTheFire()
         night.man.hp = 62.5
         night.hold(null, 1)
         night.hold(ChowkiId.FIRE, 90)
         assertEquals(Status.WON, night.world.status)
 
+        assertEquals(listOf(DeedKind.TIE), night.attempt.result()?.deeds?.map { it.kind })
         val seconds = ticks / TICKS_PER_SECOND
         val kills = night.log.count { (_, event) -> event is Event.Kill && event.who == night.man.id && event.target != night.man.id }
         assertEquals(3, kills)
