@@ -17,7 +17,7 @@ import kotlin.math.sqrt
  * Something that can be heard. It carries the place of the noise, never the place of the man who made it. Nobody follows
  * the sounds of his own side.
  */
-private class Cue(val at: Vec2, val radius: Double, val friendly: Boolean) {
+private class Cue(val at: Vec2, val raised: Double, val radius: Double, val friendly: Boolean) {
     /** A shot or a blast. */
     val loud get() = radius >= Hearing.ALARM_METRES
 }
@@ -32,14 +32,14 @@ internal fun hear(world: World) {
 }
 
 private fun cue(world: World, event: Event) = when (event) {
-    is Event.Step -> cue(world, event.who, event.at, event.radius)
-    is Event.Noise -> cue(world, event.who, event.at, event.radius)
+    is Event.Step -> cue(world, event.who, event.at, event.raised, event.radius)
+    is Event.Noise -> cue(world, event.who, event.at, event.raised, event.radius)
     else -> null
 }
 
 /** Foes know their own side by its sound. A friend counts only when he is loud enough to hide something else. */
-private fun cue(world: World, who: Long, at: Vec2, radius: Double) =
-    Cue(at, radius, friendly = world.foe(who) != null).takeIf { !it.friendly || it.loud }
+private fun cue(world: World, who: Long, at: Vec2, raised: Double, radius: Double) =
+    Cue(at, raised, radius, friendly = world.foe(who) != null).takeIf { !it.friendly || it.loud }
 
 private fun listen(world: World, foe: Foe, sense: Sense, cues: List<Cue>) {
     var hidden = 0.0
@@ -59,7 +59,7 @@ private fun listen(world: World, foe: Foe, sense: Sense, cues: List<Cue>) {
         }
     }
     if (best == null) return
-    val clear = lineOfSight(world, best.at, Hearing.NOISE_HEIGHT, foe.pos, foe.raised + Hearing.EAR_HEIGHT)
+    val clear = lineOfSight(world, best.at, best.raised + Hearing.NOISE_HEIGHT, foe.pos, foe.raised + Hearing.EAR_HEIGHT)
     val heard = if (clear) Heard(best.at, world.tick, best.radius, blur = 0.0)
     else Heard(squareOf(best.at, world.size), world.tick, best.radius, HALF_DIAGONAL)
     sense.heard = heard

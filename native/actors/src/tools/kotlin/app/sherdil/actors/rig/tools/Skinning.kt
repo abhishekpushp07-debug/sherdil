@@ -1,91 +1,93 @@
 package app.sherdil.actors.rig.tools
 
-import app.sherdil.actors.rig.BIND
-import app.sherdil.actors.rig.Bone
-import app.sherdil.actors.rig.Digit
-import app.sherdil.actors.rig.Helper
-import app.sherdil.actors.rig.Side
-import app.sherdil.actors.rig.Vec3
-import app.sherdil.actors.rig.clavicle
-import app.sherdil.actors.rig.foot
-import app.sherdil.actors.rig.forearm
-import app.sherdil.actors.rig.hand
-import app.sherdil.actors.rig.joint
-import app.sherdil.actors.rig.knuckle
-import app.sherdil.actors.rig.shin
-import app.sherdil.actors.rig.smooth
-import app.sherdil.actors.rig.solve
-import app.sherdil.actors.rig.thigh
-import app.sherdil.actors.rig.toe
-import app.sherdil.actors.rig.upperArm
+import app.sherdil.actors.rig.*
 import kotlin.math.abs
 import kotlin.math.hypot
 
 /** The skeleton inside the sculpture. */
 val BOUND = solve(BIND)
 
-/** Which limbs a piece may follow. A jacket hem gives way to a rising thigh but never follows it all the way. */
-enum class Follows { TRUNK, ARMS, LEGS, HANDS }
+/** Which joints a piece may follow. A helmet rides on the head alone. The gaiter and the skin of the neck give way between head and chest. */
+enum class Follows { JACKET, LEGS, HANDS, NECK, HEAD }
 
 /** One rule for every garment: the weights depend only on the place in the sculpted body, so touching cloths move alike. */
 fun skinAt(p: Vec3, follows: Follows): List<Pair<Int, Double>> {
     val skin = Weights()
-    val side = if (p.x >= 0) Side.RIGHT else Side.LEFT
     when (follows) {
-        Follows.TRUNK -> trunk(p, 1.0, skin)
-        Follows.HANDS -> arm(p, side, 1.0, skin)
-        Follows.ARMS -> {
+        Follows.HEAD -> skin.add(Bone.HEAD.joint, 1.0)
+        Follows.NECK -> trunk(p, 1.0, skin, nods = true)
+        Follows.HANDS -> arm(p, sideOf(p), 1.0, skin)
+        Follows.LEGS -> hips(p, 1.0, skin)
+        Follows.JACKET -> {
+            val side = sideOf(p)
             val shoulder = local(p, upperArm(side))
-            val share = smooth(-0.055, 0.05, -shoulder.y) * (1 - smooth(0.075, 0.125, hypot(shoulder.x, shoulder.z)))
-            val hem = 0.85 * smooth(0.98, 0.80, p.y) * (1 - share) * (1 - share)
-            val toRight = smooth(-0.07, 0.07, p.x)
-            trunk(p, (1 - share) * (1 - share) - hem, skin)
-            skin.add(Helper.HIP_R, Side.RIGHT, hem * toRight)
-            skin.add(Helper.HIP_R, Side.LEFT, hem * (1 - toRight))
-            skin.add(Helper.SHOULDER_R, side, 2 * share * (1 - share))
-            arm(p, side, share * share, skin)
-        }
-        Follows.LEGS -> {
-            val toRight = smooth(-0.02, 0.02, p.x)
-            for (each in Side.entries) {
-                val half = if (each == Side.RIGHT) toRight else 1 - toRight
-                val share = smooth(-0.08, 0.075, (p - BOUND[thigh(each)].at) dot Vec3(0.3 * each.sign, -0.95, 0.0))
-                trunk(p, half * (1 - share) * (1 - share), skin)
-                skin.add(Helper.HIP_R, each, half * 2 * share * (1 - share))
-                leg(p, each, half * share * share, skin)
-            }
+            // The deltoid turns by halves and stays round. The armpit is drawn straight between ribs and sleeve and takes cloth from both.
+            val top = smooth(-0.045, 0.030, shoulder.x * side.sign)
+            val share = smooth(-0.060, mix(0.138, 0.095, top), -shoulder.y) * (1 - smooth(mix(0.055, 0.080, top), mix(0.162, 0.130, top), hypot(shoulder.x, shoulder.z)))
+            val round = share * (1 - share) * top
+            hips(p, 1 - share - round, skin)
+            skin.add(Helper.SHOULDER_R, side, 2 * round)
+            arm(p, side, share - round, skin)
         }
     }
     return skin.strongest()
 }
 
+private fun sideOf(p: Vec3) = if (p.x >= 0) Side.RIGHT else Side.LEFT
+
 private fun local(p: Vec3, bone: Bone) = BOUND[bone].inverse() * p
 
-private val TRUNK = listOf(Bone.WAIST to 0.05, Bone.SPINE to 0.055, Bone.CHEST to 0.055, Bone.NECK to 0.04, Bone.HEAD to 0.03)
+/** The seat, the hem of a jacket and the legs below them. */
+private fun hips(p: Vec3, share: Double, skin: Weights) {
+    val toRight = smooth(-0.02, 0.02, p.x)
+    for (side in Side.entries) {
+        val half = share * (if (side == Side.RIGHT) toRight else 1 - toRight)
+        val below = smooth(-0.08, 0.075, (p - BOUND[thigh(side)].at) dot Vec3(0.3 * side.sign, -0.95, 0.0))
+        trunk(p, half * (1 - below) * (1 - below), skin)
+        skin.add(Helper.HIP_R, side, half * 2 * below * (1 - below))
+        leg(p, side, half * below * below, skin)
+    }
+}
 
-private fun trunk(p: Vec3, share: Double, skin: Weights) {
+private val TRUNK = listOf(Bone.WAIST to 0.05, Bone.SPINE to 0.055, Bone.CHEST to 0.055, Bone.NECK to 0.04)
+
+private fun trunk(p: Vec3, share: Double, skin: Weights, nods: Boolean = false) {
     var left = share
     for ((bone, band) in TRUNK) {
         val above = smooth(-band, band, p.y - bone.rest.y)
         val girdle = if (bone == Bone.NECK) smooth(0.03, 0.13, abs(p.x)) * smooth(1.27, 1.40, p.y) else 0.0
         val here = left * (1 - above)
         skin.add(bone.parent!!.joint, here * (1 - girdle))
-        skin.add(clavicle(if (p.x >= 0) Side.RIGHT else Side.LEFT).joint, here * girdle)
+        skin.add(clavicle(sideOf(p)).joint, here * girdle)
         left *= above
     }
-    skin.add(Bone.HEAD.joint, left)
+    // The chin hangs lower than the joint it turns with, so the border between head and neck slopes from the nape to the throat.
+    val nod = if (nods) smooth(-0.03, 0.03, p.y - 1.535 + 0.9 * (0.02 - p.z)) * smooth(1.47, 1.505, p.y) else 0.0
+    skin.add(Bone.NECK.joint, left * (1 - nod))
+    skin.add(Bone.HEAD.joint, left * nod)
 }
 
 private fun arm(p: Vec3, side: Side, share: Double, skin: Weights) {
     val down = -local(p, upperArm(side)).y
     val elbow = -forearm(side).offset.y
     val wrist = elbow - hand(side).offset.y
-    val below = smooth(-0.055, 0.055, down - elbow)
-    twist(share * (1 - below) * (1 - below), down / (elbow - 0.04), Helper.UPPER_ARM_TOP_R, Helper.UPPER_ARM_MIDDLE_R, upperArm(side), side, skin)
-    skin.add(Helper.ELBOW_R, side, share * 2 * below * (1 - below))
+    val (above, half, below) = hinge(smooth(-0.055, 0.055, down - elbow), smooth(-0.030, 0.030, local(p, forearm(side)).z))
+    twist(share * above, down / (elbow - 0.04), Helper.UPPER_ARM_TOP_R, Helper.UPPER_ARM_MIDDLE_R, upperArm(side), side, skin)
+    skin.add(Helper.ELBOW_R, side, share * half)
     val held = smooth(-0.022, 0.022, down - wrist)
-    twist(share * below * below * (1 - held), (down - elbow - 0.03) / 0.18, Helper.FOREARM_TOP_R, Helper.FOREARM_MIDDLE_R, forearm(side), side, skin)
+    twist(share * below * (1 - held), (down - elbow - 0.03) / 0.18, Helper.FOREARM_TOP_R, Helper.FOREARM_MIDDLE_R, forearm(side), side, skin)
     if (held > 0) fingers(p, side, share * held, skin)
+}
+
+/**
+ * How much of the cloth at a hinge follows the bone above, the joint that bends by halves and the bone below, going [down] past it from 0 to 1.
+ * On the [outside] of the bend the cap rides wholly on the middle joint, or it would sink. In the hollow the three run softly into each other.
+ */
+private fun hinge(down: Double, outside: Double): Triple<Double, Double, Double> {
+    val up = 1 - down
+    val half = 2 * (1 + outside) * down * up
+    val above = (1 - half) * up * up / (up * up + down * down)
+    return Triple(above, half, 1 - half - above)
 }
 
 /** A limb twists little by little from its top to its end. */
@@ -123,12 +125,13 @@ private fun cone(p: Vec3, digit: Digit, side: Side, number: Int): Double {
 fun fingertip(side: Side, digit: Digit): Vec3 = BOUND[knuckle(side, digit, 3)] * (knuckle(side, digit, 3).offset * 0.6)
 
 private fun leg(p: Vec3, side: Side, share: Double, skin: Weights) {
-    val knee = smooth(-0.065, 0.065, -local(p, shin(side)).y)
-    skin.add(thigh(side).joint, share * (1 - knee) * (1 - knee))
-    skin.add(Helper.KNEE_R, side, share * 2 * knee * (1 - knee))
+    val knee = local(p, shin(side))
+    val (above, half, below) = hinge(smooth(-0.065, 0.065, -knee.y), smooth(-0.020, 0.090, -knee.z))
+    skin.add(thigh(side).joint, share * above)
+    skin.add(Helper.KNEE_R, side, share * half)
     val ankle = local(p, foot(side))
-    val boot = share * knee * knee * smooth(-0.03, 0.05, -ankle.y)
-    skin.add(shin(side).joint, share * knee * knee - boot)
+    val boot = share * below * smooth(-0.03, 0.05, -ankle.y)
+    skin.add(shin(side).joint, share * below - boot)
     val ball = smooth(-0.022, 0.022, toe(side).offset.z - ankle.z)
     skin.add(foot(side).joint, boot * (1 - ball))
     skin.add(toe(side).joint, boot * ball)

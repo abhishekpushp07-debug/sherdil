@@ -52,10 +52,14 @@ fun Pose.reachHand(side: Side, grip: Frame, pole: Vec3? = null): Miss {
     val palm = palm(side).local
     val wanted = grip.turn * palm.turn.inverse()
     var held = wanted
+    var sought = wanted
+    var way = pole
     var gap = 0.0
     for (round in 1..8) {
         // The shoulder settles once. After that only the last centimetres are left to the arm.
-        val lower = arm(chest, side, grip.at - held * palm.at, pole, settle = round == 1)
+        val lower = arm(chest, side, grip.at - sought * palm.at, way, settle = round == 1)
+        // The elbow keeps to the side it chose first, or it would lead the wrist a dance.
+        if (round == 1 && way == null) way = lower.at - lower.turn * hand(side).offset - mix(frame(upperArm(side)).at, lower.at, 0.5)
         val hinge = this[forearm(side)]
         val turn = lower.turn.inverse() * wanted
         val roll = turn.twistAbout(Vec3.UP)
@@ -65,8 +69,10 @@ fun Pose.reachHand(side: Side, grip: Frame, pole: Vec3? = null): Miss {
         clamp(hand(side))
         val before = held
         held = lower.turn * hinge.inverse() * this[forearm(side)] * this[hand(side)]
+        // A wrist that has to give way pulls the arm to and fro. Halving the step after a while calms it.
+        sought = if (round < 3) held else slerp(sought, held, 0.5)
         gap = (lower.at + held * palm.at - grip.at).length
-        if (gap < 5e-4 || before.same(held)) break
+        if (gap < 5e-4 || before.same(held) && sought.same(held)) break
     }
     return Miss(gap, held.degreesTo(wanted))
 }
@@ -124,7 +130,10 @@ private fun elbowBy(shoulder: Shoulder, aim: Vec3, side: Side): Vec3 {
     val out = -40 * (1 - hangs * hangs) + 25 * smooth(0.0, 0.6, arm.y)
     // A hand that goes over its own shoulder to the back takes the elbow up beside the head.
     val over = 130 * smooth(0.4, 0.65, arm.z) * smooth(0.2, 0.5, arm.y) * smooth(0.0, 0.3, -arm.x * side.sign)
-    return shoulder.unrolled(arm) * (turnY((out - over) * side.sign) * -Vec3.FORWARD)
+    val own = shoulder.unrolled(arm) * (turnY((out - over) * side.sign) * -Vec3.FORWARD)
+    // A hand across the front swings the elbow out and ahead, round the belly and whatever is worn on it.
+    val round = smooth(-0.05, 0.35, -arm.x * side.sign) * smooth(0.0, 0.3, -arm.z) * smooth(0.5, 0.1, arm.y)
+    return mix(own, Vec3(side.sign * 1.0, -0.6, -0.8).unit(), round)
 }
 
 /** A pole along the limb says nothing about where the joint should go. */

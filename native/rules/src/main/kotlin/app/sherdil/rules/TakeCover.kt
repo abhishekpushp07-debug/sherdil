@@ -326,7 +326,8 @@ private val CoverMaterial.hard get() = when (this) {
 }
 
 /** The target factor that his cover decides, or null when it leaves him as he would be in the open. */
-internal fun shelterFactor(world: World, soldier: Soldier, from: Vec2): Double? {
+internal fun shelterFactor(world: World, soldier: Soldier, other: Body): Double? {
+    val from = other.pos
     val shelter = soldier.shelter?.takeIf { insideArc(world, soldier, from) } ?: return null
     val piece = world.cover.find { it.id == shelter.cover } ?: return null
     // Someone on his own side of the wall has nothing in the way.
@@ -337,7 +338,7 @@ internal fun shelterFactor(world: World, soldier: Soldier, from: Vec2): Double? 
     return when {
         shelter.guard == Guard.PEEKING -> Accuracy.PEEKING
         // From high ground the line of sight alone decides.
-        piece.kind.material.hard && !highGround(world, from, soldier) -> 0.0
+        piece.kind.material.hard && !highGround(world, other, soldier) -> 0.0
         else -> null
     }
 }

@@ -124,7 +124,7 @@ private class Talk(private val world: World, private val squads: Squads) {
     private fun shout(foe: Foe, squad: Squad, contact: Contact, relays: Long? = null) {
         squad.learn(contact)
         world.events += Shout(foe.id, squad.id, foe.pos, contact, relays)
-        world.events += Event.Noise(foe.id, foe.pos, SquadTable.SHOUT_METRES)
+        world.events += Event.Noise(foe.id, foe.pos, SquadTable.SHOUT_METRES, foe.raised)
         for (mate in squad.members) {
             val hearer = present[mate.id] ?: continue
             if (hearer === foe || distance(foe.pos, hearer.pos) > SquadTable.SHOUT_METRES || ridgeBetween(world, foe, hearer)) continue
