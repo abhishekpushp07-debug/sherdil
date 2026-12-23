@@ -116,4 +116,30 @@ class RoofSightTest {
             }
         }
     }
+
+    @Test
+    fun `Roof · he cannot reach through the floor for what lies in the room or outside`() {
+        with(Night.of(world)) {
+            arrived = 0
+            pressure = 0
+            postHeld = true
+            radioAt = Vec2(80.2, 96.0)
+        }
+        climb()
+        walk(Vec2(81.7, 96.0))
+        assertEquals(null, attempt.view().button, "The radio lies outside, below him")
+        attempt.step(Input(take = ChowkiId.RADIO, holdFire = true))
+        attempt.step(Input(holdFire = true))
+        assertFalse(Night.of(world).radioHeld)
+
+        Night.of(world).radioHeld = true
+        val grenade = 315L
+        walk(Vec2(85.5, 94.3))
+        assertEquals(ChowkiId.FIRE, attempt.view().button)
+        attempt.step(Input(take = grenade, holdFire = true))
+        assertTrue(world.items.any { it.id == grenade }, "It still lies in the room")
+        attempt.step(Input(holdFire = true))
+        repeat(90) { attempt.step(Input(take = attempt.view().button, holdFire = true)) }
+        assertTrue(Night.of(world).lit)
+    }
 }

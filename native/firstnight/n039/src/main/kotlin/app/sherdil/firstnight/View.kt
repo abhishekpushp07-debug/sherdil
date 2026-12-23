@@ -88,6 +88,6 @@ private fun Night.button(world: World): Long? {
         listOfNotNull(radioAt?.takeIf { step === collect || step === defend && !clueSeen }?.let { collect.radio to it }) +
         listOfNotNull(offeredItem(world)?.let { it.id to it.pos })
     return usable.map { (id, at) -> id to distance(world.soldier.pos, at) }
-        .filter { (_, metres) -> metres <= REACH }
+        .filter { (id, metres) -> metres <= REACH && inReach(id) }
         .minWithOrNull(compareBy({ it.second }, { it.first }))?.first
 }

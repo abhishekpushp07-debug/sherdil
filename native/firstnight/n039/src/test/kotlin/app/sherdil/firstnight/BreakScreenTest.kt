@@ -58,6 +58,15 @@ class BreakScreenTest {
     }
 
     @Test
+    fun `Break · the goals count what he did and lost on his last tick`() {
+        val rules = Rules.BASE.with(Stage.DAMAGE) { if (it.tick == 9L) { it.events += kill(it.soldier.id, 12); it.soldier.hp = 0.0 } }
+        val attempt = Attempt(Yard.mission, rules, seed = 7)
+        attempt.world.soldier.pos = Vec2(11.0, 60.9)
+        repeat(10) { attempt.step(quiet.copy(aad = true)) }
+        assertEquals(Goals(lowestHealth = 0.0, cacheFound = false, coverKills = 1), attempt.result()?.goals)
+    }
+
+    @Test
     fun `Break · another man's kill is not his kill from cover`() {
         val rules = Rules.BASE.with(Stage.DAMAGE) { if (it.tick == 9L) it.events += listOf(kill(10, 11), kill(it.soldier.id, 12)) }.withMission()
         val world = Yard.world { soldier.pos = Vec2(11.0, 60.9) }
@@ -114,6 +123,6 @@ class BreakScreenTest {
 
     @Test
     fun `Break · a night without its hidden crate is refused with a reason`() {
-        for (id in listOf(ChowkiId.TANK, 999L)) assertContains(chowki7().copy(cache = id).problems(), "There is no crate $id")
+        for (id in listOf(ChowkiId.TANK, 999L)) assertContains(chowki7().copy(cache = id).problems(), "There is no hidden thing $id")
     }
 }

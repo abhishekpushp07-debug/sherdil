@@ -210,6 +210,9 @@ private fun Night.noteGoals(world: World) {
     if (soldier.shelter != null) coverKills += world.events.count { it is Event.Kill && it.who == soldier.id && it.cause == Cause.BULLET }
 }
 
+/** On the roof only the fire is in reach. Everything else near him on the map lies below his feet. */
+internal fun Night.inReach(id: Long) = floor != Floor.ROOF || id == mark.fire
+
 /** The ticks the button must be held for this place, or null when nothing can be done there now. */
 internal fun Night.holdNeeded(world: World, id: Long): Int? = when {
     id == mark.fire && step === mark && floor == Floor.ROOF && distance(world.soldier.pos, mark.at) <= REACH -> LIGHT_TICKS
@@ -292,6 +295,8 @@ private fun keepToFloor(world: World) {
     }
     if (way == Floor.OUTSIDE || night.floor == Floor.OUTSIDE) night.floor = way
     soldier.raised = if (night.floor == Floor.ROOF) ROOF_METRES else 0.0
+    // Nothing reads the button before this, so whatever he cannot reach was never asked for.
+    if (world.controls.take?.let(night::inReach) == false) world.controls = world.controls.copy(take = null)
     if (way == night.floor) return
     val floor = hut.floor
     soldier.pos = Vec2(at.x.coerceIn(floor.x, floor.x + floor.w), at.y.coerceIn(floor.y, floor.y + floor.h))
