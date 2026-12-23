@@ -30,7 +30,7 @@ object FirstNight {
 
     /** For every part of the night that can be saved today. */
     val codecs: List<PartCodec<*>> =
-        listOf(SensesCodec, MindsCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec, DirectorCodec, LossCodec)
+        listOf(SensesCodec, MindsCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec, DirectorCodec, LossCodec, HealHintCodec)
 
     fun attempt(seed: Long, options: Options = Options(), slot: SaveSlot = SaveSlot.CAMPAIGN) =
         Attempt(mission, rules, seed, options, slot = slot)
