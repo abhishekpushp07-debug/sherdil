@@ -56,3 +56,11 @@ The `submissions.csv` from each orbit records draws and triangles submitted by t
 | 271° | 16 | 147,848 | 15 | 138,776 |
 
 For this table use the orbit commands above with `--size 640x360` and `--size 440x440`. Every culled frame matched the corresponding full draw at both resolutions. The 11 texture payloads require 11,883,847 bytes across the mip levels at all bearings, using R8 for masks and RGBA8 for colour. This is a calculation from the actual texture dimensions, excluding alignment, driver allocations, frame buffers and decoded staging memory. Android GPU counters and an integrated play session are still required to assess runtime cost.
+
+## Android rendering check
+
+The trimmed debug build from `da7e7c0f5` installed on an API 26 x86_64 emulator and entered the terrain at 960 × 540 with SwiftShader OpenGL ES 3.0. The running app logged three submitted frames and two screen captures were byte-identical. The actual frame includes the mountain ridge, path, meadow and navigation overlay. An earlier build with the same camera controls also responded to a right-side turn and a forward drag.
+
+A fixed gravel crop at x 460–574 and y 386–460 had a mean absolute luminance step of 2.71 before near-field sharpening and 5.64 afterwards. For each crop, average the absolute differences between adjacent 8-bit luma values in each direction, then take the mean of the two directions. The skyline control at x 651–893 and y 95–179 stayed at 5.02. This comparison measures local contrast at the same initial camera. It does not score realism or stability during motion.
+
+Software emulation skipped frames during graphics startup. Keep launch latency, sustained frame rate, input delay and thermal behaviour open for the physical device pass.
