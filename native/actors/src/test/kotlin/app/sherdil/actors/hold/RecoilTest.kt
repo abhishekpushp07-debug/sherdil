@@ -18,10 +18,13 @@ import app.sherdil.rules.Options
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
+import app.sherdil.rules.SUPPRESSOR
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weapon.*
+import app.sherdil.rules.Weather
 import app.sherdil.rules.World
+import app.sherdil.rules.aimChance
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.tan
@@ -36,7 +39,7 @@ class RecoilTest {
     private class Exchange(
         weapon: Weapon, ticks: Int = 150, rounds: Int = weapon.magazine, distance: Double = 8.0, mode: FireMode? = null,
         input: (Int) -> Input = { Input(mode = mode) }, before: (World) -> Unit = {},
-        rules: Rules = Rules.BASE,
+        rules: Rules = Rules.BASE, weather: Weather = Weather.CLEAR,
     ) {
         val shots = mutableListOf<Int>()
         val aims = mutableListOf<Aimed>()
@@ -44,7 +47,7 @@ class RecoilTest {
         val halfway = mutableListOf<Kick>()
 
         init {
-            val world = duel(Options(autoReload = false)).also { it.arm(weapon, rounds) }
+            val world = duel(Options(autoReload = false), weather).also { it.arm(weapon, rounds) }
             world.foes[0].pos = world.soldier.pos.copy(y = world.soldier.pos.y - distance)
             val recent = Recent(world.soldier.id)
             kicks = List(ticks) { tick ->
@@ -152,6 +155,8 @@ class RecoilTest {
                     }
                 }),
                 "the tapped man is out of sight" to Exchange(weapon, input = { Input(mode = FireMode.AUTO, tap = duel().foes[0].id) }, rules = Rules.BASE.with(Stage.SENSES) { if (it.tick > stop) it.visible.clear() }),
+                "the man falls after the aim" to Exchange(weapon, mode = FireMode.AUTO, rules = Rules.BASE.with(Stage.DAMAGE) { if (it.tick > stop) it.foes[0].hp = 0.0 }),
+                "the man gives up after the aim" to Exchange(weapon, mode = FireMode.AUTO, rules = Rules.BASE.with(Stage.DAMAGE) { if (it.tick > stop) it.foes[0].surrendered = true }),
                 "the gun is empty" to Exchange(weapon, rounds = last + 1, mode = FireMode.AUTO),
             )
             for ((why, fight) in ends) {
@@ -164,6 +169,39 @@ class RecoilTest {
         val runs = runs(far.shots)
         assertTrue(runs.size > 3 && runs.any { it.size > 1 }, "${far.shots}")
         for (run in runs) assertTrue(far.kicks[run.last() + 1].up >= kick(AK).up, "The run that ends on ${run.last()} shows ${far.kicks[run.last() + 1]}")
+    }
+
+    /** A tapped man stays his target when he walks out of the reach of the sight, which is shorter in the dark. The soldier still sees him there. */
+    @Test
+    fun `Recoil · the muzzle climbs when the man goes too far for the sight, by day and in the dark`() {
+        val tap = { _: Int -> Input(mode = FireMode.AUTO, tap = duel().foes[0].id) }
+        for (weather in listOf(Weather.CLEAR, Weather.DUSK, Weather.NIGHT)) {
+            val stop = Exchange(LMG, input = tap, weather = weather).shots[2]
+            var seen = false
+            val fight = Exchange(LMG, input = tap, weather = weather, before = {
+                val soldier = it.soldier
+                if (it.tick > stop) it.foes[0].pos = soldier.pos.copy(y = soldier.pos.y - LMG.sight.limit * weather.sight - 0.5)
+                if (it.tick == stop + 2L) seen = soldier.aim.target in it.visible && aimChance(it, soldier, it.foes[0], LMG, soldier.gun!!.bloom) >= LMG.fireAt
+            })
+            assertTrue(seen, "$weather: something other than the distance stops him too")
+            assertEquals(3, fight.shots.size, "$weather: ${fight.shots}")
+            assertTrue(fight.kicks[stop + 1].up >= kick(LMG).up, "$weather: ${fight.kicks[stop + 1]}")
+        }
+    }
+
+    /** A suppressor takes a tenth of the range, so he stops at another moment than with the same gun without one. */
+    @Test
+    fun `Recoil · the muzzle climbs after the last round of a suppressed gun too`() {
+        var others = 0
+        for (metres in 10..40) {
+            fun fight(quiet: Boolean) = Exchange(SMG, distance = metres.toDouble(), mode = FireMode.AUTO, before = { if (quiet) it.soldier.gun!!.attachments += SUPPRESSOR })
+            val quiet = fight(true)
+            if (quiet.shots != fight(false).shots) others++
+            for (run in runs(quiet.shots)) if (run.last() < 149) {
+                assertTrue(quiet.kicks[run.last() + 1].up >= kick(SMG).up, "At $metres m the run that ends on ${run.last()} shows ${quiet.kicks[run.last() + 1]}")
+            }
+        }
+        assertTrue(others > 5, "The suppressor changes the runs at only $others distances")
     }
 
     @Test

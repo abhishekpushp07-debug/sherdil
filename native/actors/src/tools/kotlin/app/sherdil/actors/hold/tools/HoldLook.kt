@@ -45,6 +45,7 @@ import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.reloadTicks
@@ -428,6 +429,14 @@ fun hidden(eye: (Double) -> Vec3) = listOf(45.0, 90.0, 135.0, 180.0).joinToStrin
             println("M %-8s slope %3.0f: palms %s %s, eye %.1f mm, nose %.0f° down %.0f° aside, muzzle %.2f, eye %.2f, elbows %.2f and %.2f m up".format(weapon, slope, hold.right, hold.left,
                 Misses(weapon, hold).eyeMm, Misses(weapon, hold).faceDown, Misses(weapon, hold).faceAside, over(slope, hold.gun * SOCKETS.getValue(weapon).muzzle), over(slope, man[Bone.HEAD] * AIMING_EYE), over(slope, man[Bone.FOREARM_R].at), over(slope, man[Bone.FOREARM_L].at)))
         }
+    },
+    "flinch" to {
+        val stand = { _: Int -> Input(holdFire = true) }
+        val walk = { _: Int -> Input(holdFire = true, my = -0.5) }
+        flinches("hold-flinch-aims", { yard(foe = true) }, stand, from = 60.0)
+        flinches("hold-flinch-walks", { yard() }, walk, from = 60.0)
+        flinches("hold-flinch-crouches", { yard(foe = true) }, { Input(holdFire = true, stance = if (it == 1) Stance.CROUCH else null) }, from = 60.0)
+        flinchesFromBehind("hold-flinch-player", mapOf("stands" to stand, "walks" to walk))
     },
     "stand" to { turntable("hold-stand", Weapon.INSAS, shoulder(Weapon.INSAS, stand(), 0.0, 0.0, AHEAD)) },
 )
