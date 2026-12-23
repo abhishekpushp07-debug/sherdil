@@ -57,6 +57,8 @@ val TAKES: Map<String, () -> Take> = mapOf(
     "crouch-slope-east" to { fight("crouch-slope-east", 1, alone(HillEast), 170.0, ::upDownAndRound) },
     // Nobody knows of the soldier, and he keeps still.
     "camp" to { fight("camp", 1, camp().world(1), 150.0) { Input(holdFire = true) } },
+    // Man 1 is the first kind in the table of the rules, man 12 the last.
+    "kinds" to { fight("kinds", 1, everyKind(), 170.0) { Input(holdFire = true) } },
     // Pehli Raat. One player holds his fire until they are within 25 metres, the other shoots as soon as he sees them.
     "chowki7-waits" to { night("chowki7-waits", 1, waits = true) },
     "chowki7-waits8" to { night("chowki7-waits8", 8, waits = true) },
@@ -80,6 +82,12 @@ private fun hillside() = World(
     foes = listOf(listOf(Vec2(105.0, 53.0), Vec2(105.0, 17.0)), listOf(Vec2(112.0, 35.0), Vec2(134.0, 35.0))).mapIndexed { i, beat ->
         Foe(i + 1L, FoeKind.PEHREDAR, beat[0], FoeKind.PEHREDAR.hp, Routine.Patrol(beat))
     },
+)
+
+/** One man of every kind in a row, and the soldier far behind their backs. */
+private fun everyKind() = World(
+    seed = 1, Size(70.0, 120.0), Soldier(0, Vec2(35.0, 115.0), Player.HP), nextId = 100,
+    foes = FoeKind.entries.mapIndexed { i, kind -> Foe(i + 1L, kind, Vec2(5.0 + 5 * i, 20.0), kind.hp, Routine.Stand) },
 )
 
 /** One soldier behind a low wall twenty metres long, and nobody else. */
