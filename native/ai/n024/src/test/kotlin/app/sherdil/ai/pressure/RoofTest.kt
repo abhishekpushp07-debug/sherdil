@@ -14,6 +14,7 @@ import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Up
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
@@ -25,6 +26,7 @@ import app.sherdil.rules.minus
 import app.sherdil.rules.shootAt
 import app.sherdil.rules.times
 import kotlin.math.PI
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -170,6 +172,50 @@ class RoofTest {
         man.heading += PI
         Rules.BASE.with(Stage.FIRE) { shootAt(it, it.soldier, Weapon.INSAS, man, chance = 0.0) }.withPressure().step(world, still)
         assertEquals(3.0, Pressure.of(world).shots[man.id]?.raised)
+    }
+
+    /** What a grenade that lies here costs a soldier who stands or lies there. */
+    private fun World.costs(at: Vec2, raised: Double, man: Vec2, manRaised: Double, stance: Stance = Stance.STAND): Double {
+        put(man, manRaised)
+        soldier.stance = stance
+        soldier.hp = 1e9
+        dropGrenade(this, by = 9, at, raised)
+        play(150, Input(stance = stance, holdFire = true))
+        return 1e9 - soldier.hp
+    }
+
+    @Test
+    fun `Roof · a blast beside the hut does not come up through the roof, nor one on the roof down through it`() {
+        fun fromYard(x: Double, man: Double, stance: Stance = Stance.STAND) = hut.world(1).costs(Vec2(x, 96.0), 0.0, Vec2(man, 96.0), 3.0, stance)
+        assertEquals(0.0, fromYard(80.5, man = 84.0), "3 metres in from the edge")
+        assertEquals(0.0, fromYard(79.7, man = 81.4, Stance.PRONE), "Lying near the edge")
+        assertTrue(fromYard(79.7, man = 81.1) > 0, "Who stands at the very edge can be seen from below")
+        fun fromRoof(x: Double) = hut.world(1).costs(Vec2(x, 96.0), 3.0, Vec2(79.5, 96.0), 0.0)
+        assertEquals(0.0, fromRoof(84.0))
+        assertTrue(fromRoof(81.1) > 0, "From the very edge it reaches down")
+        val foot = Vec2(87.65, 93.0)
+        val head = Vec2(87.65, 96.5)
+        assertTrue(hut.world(1).costs(head, stair.height(head), foot, stair.height(foot)) > 0, "Down along the stair")
+    }
+
+    @Test
+    fun `Roof · a blast weakens with the height between the two floors as with the distance`() {
+        val below = hut.world(1).costs(Vec2(79.7, 96.0), 0.0, Vec2(81.1, 96.0), 3.0)
+        val level = hut.world(1).costs(Vec2(60.0, 96.0), 0.0, Vec2(60.0 + hypot(1.4, 3.0), 96.0), 0.0)
+        assertEquals(level, below, 1e-6)
+        assertTrue(hut.world(1).costs(Vec2(81.1, 96.0), 3.0, Vec2(81.1 - 5.3, 96.0), 0.0) == 0.0, "5.3 metres off and 3 down is out of reach")
+    }
+
+    @Test
+    fun `Roof · nobody remembers the floor for a man who is gone`() {
+        val world = world(Vec2(82.2, 96.0), 3.0)
+        world.soldier.hp = 1e9
+        val man = world.thrower(yard)
+        world.play(30)
+        assertEquals(mapOf(man.id to 3.0), Pressure.of(world).floors.toMap())
+        world.foes.clear()
+        world.play(1)
+        assertEquals(emptyMap(), Pressure.of(world).floors.toMap())
     }
 
     @Test

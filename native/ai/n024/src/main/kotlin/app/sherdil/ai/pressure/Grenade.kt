@@ -102,8 +102,9 @@ private fun explode(world: World, grenade: Grenade) {
     world.events += Exploded(grenade.by, centre, Frag.RADIUS, grenade.thrownTick, grenade.raised)
     world.events += Event.Noise(grenade.by, centre, Frag.NOISE, grenade.raised)
     fun strike(man: Body) {
-        val metres = distance(centre, man.pos)
-        if (metres >= Frag.RADIUS) return
+        // The height between the two floors counts like the distance on the map.
+        val metres = StrictMath.hypot(distance(centre, man.pos), grenade.raised - world.lies(man.pos, man.raised))
+        if (metres >= Frag.RADIUS || roofBetween(world, centre, grenade.raised + BLAST_HEIGHT, man.pos, man.eyes)) return
         // Floors, stone, sand, earth and steel stop it. Thin cover halves it, as it does a round.
         val scale = bulletPath(world, centre, grenade.raised + BLAST_HEIGHT, man.pos, man.eyes, BLAST_PENETRATION).scale
         applyHit(world, Hit(man.id, Frag.DAMAGE * (1 - metres / Frag.RADIUS), Cause.BLAST, centre, grenade.by, scale = scale))
