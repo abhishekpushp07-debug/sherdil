@@ -38,9 +38,11 @@ private const val BRAKES = 0.20
 private const val SLOWS = 0.12
 private const val FASTEST = 5.0
 
-/** Seconds in which his hands go behind him and he kneels, and in which he takes up arms again. */
+/** Seconds in which his hands go behind him, he sits down and lays one leg down, and in which he takes up arms again. */
 private const val HANDS_BEHIND = 1.10
-private const val KNEELS = 1.40
+private const val SITS_FROM = 0.35
+private const val SITS = 1.70
+private const val LIES_LEG = 2.20
 private const val ARMS_AGAIN = 0.60
 
 /** Long after anything he does. For a man whose beginning nobody saw. */
@@ -60,12 +62,24 @@ private val Weapon.lies get() = when (this) {
 /** A box reaches this far out of the gun. */
 private const val BOX = 0.22
 
-private const val KNEE_RADIUS = 0.078
-private const val KNEELING_HEEL = 62.0
+/** The leg that lies: how far its ankle is from the hip and how many degrees it points outward. */
+private const val LIES_AHEAD = 0.79
+private const val OUTWARD = 26.0
+private val HEEL = listOf(-0.045, 0.045).flatMap { x -> listOf(Vec3(x, -0.10, 0.065), Vec3(x, 0.0, 0.075)) }
+private const val SEAT_HEIGHT = 0.172
 
-/** The thigh of a man who sits on his heels goes back from the knee by so much. */
-private const val SITS_BACK = 0.29
+/** The knee that is up rises square to the ground under its boot, so that the ankle can lie flat. */
+private const val KNEE_RISES = 1.2
+
+/** The hips of a sitting man are so far behind the balls of his boots, and these so far from the middle. */
+private const val SITS_BEHIND = 0.60
 private const val APART = 0.115
+
+/** Places under his seat for the ground, and round it and under the lying leg for whatever is in the way. All seen from where he stood. */
+private val SEAT_SPOTS = listOf(Vec3.ZERO, Vec3(0.09, 0.0, 0.0), Vec3(-0.09, 0.0, 0.0))
+private val SEAT = listOf(0.0, 0.2, -0.2).flatMap { x -> listOf(0.2, 0.4, 0.55).map { x to it } }
+private val LEG = listOf(0.2 to 0.2, 0.3 to 0.05, 0.4 to -0.15, 0.48 to -0.3)
+private val GUN_SPOTS = listOf(-0.4, 0.0, 0.5, 1.0)
 
 private val TRUNK = listOf(Bone.WAIST, Bone.SPINE, Bone.CHEST, Bone.NECK, Bone.HEAD)
 private val ARMS = Side.entries.map { side -> Bone.entries.filter { bone -> generateSequence(bone) { it.parent }.any { it == clavicle(side) } } }
@@ -73,7 +87,7 @@ private val ONLY_ARM = ARMS.map { arm -> Mask { if (it in arm) 1.0 else 0.0 } }
 
 /**
  * How a man gives up, stands with his hands beside his head, is tied, and takes up arms again. The rules stand him up when he
- * gives up, and let a tied man be as low as a crouched one, so he kneels only then. His legs stay those of the walk until he is tied.
+ * gives up, and let a tied man be as low as a crouched one, so he sits only then. His legs stay those of the walk until he is tied.
  * The gun he lets go of is the one that the rules lay at his feet, and it is drawn here for as long as it lies there.
  */
 internal class Yield(private val seed: Long) {
@@ -129,7 +143,7 @@ internal class Yield(private val seed: Long) {
         if (tied != null) return
         val stands = last ?: FoeMoment(AT_EASE.copy(), place ?: return, null)
         bound = if (last != null) tick else null
-        tied = Tie(stands, world.terrain::height)
+        tied = Tie(stands, world.terrain::height, world.cover.toList(), lying(1.0))
     }
 
     private fun clear() {
@@ -324,28 +338,47 @@ internal class Yield(private val seed: Long) {
     /** What the rules laid at his feet when he gave up. */
     private fun lies(world: World, foe: Foe) = world.items.lastOrNull { it.gun != null && it.pos == foe.pos }
 
-    /** He takes his hands behind him and kneels where he stood. */
-    private inner class Tie(val start: FoeMoment, height: (Vec2) -> Double) {
+    /** He takes his hands behind him, sits down where he stood, and lays one leg out in front of him. */
+    private inner class Tie(val start: FoeMoment, height: (Vec2) -> Double, private val cover: List<Cover>, gun: Carried?) {
         private val from = start.pose
         private val home = start.placement.frame
         private val ground = { p: Vec3 -> (home * p).let { height(Vec2(it.x, it.z)) } - home.at.y }
         private val rng = Rng((seed + 77) * -0x61c8864680b583ebL)
         private val phase = 2 * PI * rng.next()
-        private val bow = 3 * rng.next()
         private val balls = Side.entries.map { from.frame(foot(it)) * toe(it).offset }
         private val yaws = Side.entries.map { side -> (from.frame(foot(side)).turn * Vec3.FORWARD).let { Math.toDegrees(atan2(it.x, -it.z)) } }
-        private val rests = ((balls[0] + balls[1]) * 0.5).let { middle -> Side.entries.map { Vec3(it.sign * APART, 0.0, middle.z) } }
-        private val end = Side.entries.map { side -> knee(side) }
 
-        /** His hips when he sits on his heels, level with his knees. */
-        private val sits = Vec3(0.0, end.map { it.y }.average() + sqrt(square(Bone.SHIN_R.offset.length) - square(SITS_BACK)) + Bone.PELVIS.rest.y - Bone.THIGH_R.rest.y, end.map { it.z }.average() + SITS_BACK)
-        private val roll = Quat.arc(Vec3.RIGHT, (end[0] - end[1]).let { Vec3(it.x, it.y, 0.0) }.unit())
-        private val kneeling = AT_EASE.copy().apply {
-            bend(Bone.WAIST, flex = 5.0 + bow)
-            bend(Bone.SPINE, flex = 4.0)
-            bend(Bone.CHEST, flex = 3.0)
-            bend(Bone.NECK, flex = 13.0 + bow)
-            bend(Bone.HEAD, flex = 11.0)
+        /** What he must not sit on or lay his leg over: cover, and the gun if it lies there. */
+        private val barrel = gun?.let { lies -> GUN_SPOTS.map { home.inverse() * (lies.frame * (SOCKETS.getValue(lies.weapon).muzzle * it)) } }.orEmpty()
+        private fun taken(x: Double, z: Double) = Vec3(x, 0.0, z).let { spot ->
+            val at = (home * spot).let { Vec2(it.x, it.z) }
+            cover.any { it.shape.has(at) } || barrel.any { (it - spot).copy(y = 0.0).length < 0.10 }
+        }
+
+        /** With no room behind him he first steps forward. */
+        private val ahead = listOf(0.0, 0.12, 0.24, 0.36).let { steps ->
+            steps.firstOrNull { step -> SEAT.none { (x, z) -> taken(x, z - step) } } ?: 0.0
+        }
+        private val rests = ((balls[0] + balls[1]) * 0.5).let { middle -> Side.entries.map { Vec3(it.sign * APART, 0.0, middle.z - ahead) } }
+        private val laid = (if (rng.next() < 0.5) Side.entries else Side.entries.reversed()).minBy { side -> LEG.count { (x, z) -> taken(side.sign * x, z - ahead) } }
+        private val away = -laid.sign
+
+        /** His hips on the ground, behind his boots. */
+        private val sits = Vec3(away * 0.02, 0.0, rests[0].z + SITS_BEHIND).let { it.copy(y = seat(it)) }
+        private val tilt = (ground(sits + Vec3.RIGHT * 0.2) - ground(sits - Vec3.RIGHT * 0.2)) / 0.4
+
+        /** How far the ground rises before him, in degrees. He leans back with it a little, but no farther than he can hold his back upright. */
+        private val rises = Math.toDegrees(atan2(ground(rests[0]) + ground(rests[1]) - 2 * (sits.y - SEAT_HEIGHT), 2 * SITS_BEHIND)).coerceIn(-10.0, 10.0)
+        private val sitting = AT_EASE.copy().apply {
+            this[Bone.PELVIS] = Quat.arc(Vec3.RIGHT, Vec3(1.0, tilt, 0.0).unit()) * turnX(14.0 + rises)
+            this[Bone.WAIST] = turnZ(-Math.toDegrees(tilt) * 0.5)
+            this[Bone.SPINE] = turnZ(-Math.toDegrees(tilt) * 0.5)
+            pelvis = sits - Bone.PELVIS.rest
+            this[Bone.WAIST] = this[Bone.WAIST] * turnX(-6.0 - rises / 2)
+            this[Bone.SPINE] = this[Bone.SPINE] * turnX(-5.0 - rises / 2)
+            bend(Bone.CHEST, flex = 4.0)
+            bend(Bone.NECK, flex = 3.0, twist = away * 6.0)
+            bend(Bone.HEAD, flex = 4.0, twist = away * 8.0)
         }
         private val aside = AT_EASE.copy().apply {
             for (side in Side.entries) {
@@ -363,61 +396,76 @@ internal class Yield(private val seed: Long) {
             }
         }
 
-        private fun square(a: Double) = a * a
-
-        /** Where a knee comes down when the boot stands on its toes. */
-        private fun knee(side: Side): Vec3 {
-            val ankle = sole(side, rests[side.ordinal], 0.0).let { print -> (print * (toe(side).offset + Vec3(0.0, foot(side).rest.y, 0.0))) - (print.turn * turnX(-KNEELING_HEEL)) * toe(side).offset }
-            var ahead = Bone.FOOT_R.offset.length
-            var at = ankle
-            repeat(3) {
-                at = Vec3(ankle.x, 0.0, ankle.z - ahead).let { it.copy(y = ground(it) + KNEE_RADIUS) }
-                ahead = sqrt(square(Bone.FOOT_R.offset.length) - square(ankle.y - at.y))
-            }
-            return at
+        /** The leg that lies goes a little outward, on the heel of its boot. */
+        private val boot = turnY(-laid.sign * (OUTWARD + 12)) * turnX(62.0)
+        private val ankle = sitting.copy().frame(thigh(laid)).at.let { hip ->
+            val way = Vec3(laid.sign * StrictMath.sin(Math.toRadians(OUTWARD)), 0.0, -StrictMath.cos(Math.toRadians(OUTWARD)))
+            (hip + way * LIES_AHEAD).let { at -> at.copy(y = HEEL.maxOf { ground(at + boot * it) - (boot * it).y }) }
         }
+        private val still = moved(1.0, 1.0, 1.0)
+
+        /** How high the joint of his hips is when he sits there. */
+        private fun seat(at: Vec3) = SEAT_SPOTS.maxOf { ground(at + it) } + SEAT_HEIGHT
 
         /** The print of a boot whose ball is over [ball]. */
         private fun sole(side: Side, ball: Vec3, yaw: Double): Frame {
             val slope = { way: Vec3 -> ground(ball + way * 0.1) - ground(ball - way * 0.1) }
             val n = Vec3(-slope(Vec3.RIGHT) / 0.2, 1.0, -slope(Vec3(0.0, 0.0, 1.0)) / 0.2).unit()
-            val way = turnY(-yaw) * Vec3.FORWARD
-            val turn = Quat.aligning(Vec3.UP, Vec3.FORWARD, n, way)
+            val turn = Quat.aligning(Vec3.UP, Vec3.FORWARD, n, turnY(-yaw) * Vec3.FORWARD)
             return Frame(ball.copy(y = ground(ball)) - turn * Vec3(toe(side).offset.x, 0.0, toe(side).offset.z), turn)
         }
 
-        fun at(t: Double): Pose {
-            val down = smooth(0.10, KNEELS, t)
-            val back = smooth(0.0, HANDS_BEHIND, t)
+        /** Hips and legs: [drawn] is how far his boots are in place, [down] his hips, and [folded] the leg that lies. */
+        private fun moved(drawn: Double, down: Double, folded: Double): Pose {
             val pose = from.copy()
-            for (bone in TRUNK) pose[bone] = slerp(from[bone], kneeling[bone], down)
-            val breath = smooth(0.5, KNEELS, t) * sin(2 * PI * t / 3.7 + phase)
-            pose[Bone.WAIST] = pose[Bone.WAIST] * turnX(-9 * sin(PI * down))
-            pose[Bone.CHEST] = pose[Bone.CHEST] * turnX(1.3 * breath)
-            pose[Bone.HEAD] = pose[Bone.HEAD] * turnX(-0.9 * breath) * turnY(down * 4 * sin(2 * PI * t / 11 + phase))
-            for (side in Side.entries) {
-                val out = smooth(0.0, 0.55, back)
-                val into = smooth(0.35, 1.0, back)
-                pose.arm(side, from, aside, out)
-                pose.arm(side, pose, behind, into)
-                pose.clamp(upperArm(side))
-            }
-            pose[Bone.PELVIS] = slerp(from[Bone.PELVIS], roll, down)
+            for (bone in TRUNK) pose[bone] = slerp(from[bone], sitting[bone], down)
+            pose[Bone.PELVIS] = slerp(from[Bone.PELVIS], sitting[Bone.PELVIS], down)
+            // On the way down he leans forward over his boots.
+            val lean = sin(PI * down)
+            pose[Bone.PELVIS] = turnX(-22 * lean) * pose[Bone.PELVIS]
+            pose[Bone.WAIST] = pose[Bone.WAIST] * turnX(-8 * lean)
             val hips = Bone.PELVIS.rest + from.pelvis
-            pose.pelvis = Vec3(mix(hips.x, sits.x, down), mix(hips.y, sits.y, down), mix(hips.z, sits.z, smooth(0.0, 0.85, down))) - Bone.PELVIS.rest
-            val heel = KNEELING_HEEL * smooth(0.0, 0.75, down)
-            repeat(3) {
-                val deep = Side.entries.minOf { side ->
-                    val drawn = smooth(0.05, 0.8, down)
-                    val was = balls[side.ordinal]
-                    val far = (rests[side.ordinal] - was).let { sqrt(it.x * it.x + it.z * it.z) }
-                    val print = sole(side, mix(was, rests[side.ordinal], drawn), yaws[side.ordinal] * (1 - drawn))
-                    val lift = Vec3.UP * (min(0.05, far * 0.4) * 4 * drawn * (1 - drawn))
-                    pose.plantFoot(side, print.copy(at = print.at + lift), heel, pole = Vec3(side.sign * 0.04, -0.15 * down, -1.0))
-                    pose.frame(shin(side)).at.let { it.y - ground(it) - KNEE_RADIUS }
-                }
-                if (deep > -0.0005) return pose
-                pose.pelvis -= Vec3(0.0, deep, 0.0)
+            val over = hips.z - ahead * drawn
+            pose.pelvis = Vec3(mix(hips.x, sits.x, down), mix(hips.y, sits.y, down), mix(over, sits.z, 0.35 * down + 0.65 * down * down)) - Bone.PELVIS.rest
+            for (side in Side.entries) {
+                val i = side.ordinal
+                // One boot after the other.
+                val step = if (side == laid) smooth(0.0, 0.55, drawn) else smooth(0.45, 1.0, drawn)
+                val far = (rests[i] - balls[i]).let { sqrt(it.x * it.x + it.z * it.z) }
+                val print = sole(side, mix(balls[i], rests[i], step), mix(yaws[i], side.sign * 6.0, step))
+                val lift = Vec3.UP * (min(0.05, far * 0.4) * 4 * step * (1 - step))
+                pose.plantFoot(side, print.copy(at = print.at + lift), 16 * lean * lean, pole = Vec3(side.sign * 0.12, 0.0, -1.0) + print.turn * Vec3.UP * (KNEE_RISES * down))
+                if (side == laid && folded > 0) lay(pose, folded)
+            }
+            return pose
+        }
+
+        private fun lay(pose: Pose, share: Double) {
+            val was = pose.frame(foot(laid))
+            val at = mix(was.at, ankle, share)
+            pose.reachAnkle(laid, at.copy(y = at.y + 0.03 * 4 * share * (1 - share)), mix(Vec3(laid.sign * 0.12, KNEE_RISES, -1.0).unit(), Vec3(laid.sign * 0.45, 1.0, -0.2).unit(), share))
+            pose[foot(laid)] = pose.frame(shin(laid)).turn.inverse() * slerp(was.turn, boot, share)
+            pose.clamp(foot(laid))
+            pose[toe(laid)] = slerp(pose[toe(laid)], Quat.IDENTITY, share)
+        }
+
+        fun at(t: Double): Pose {
+            val back = smooth(0.0, HANDS_BEHIND, t)
+            val down = smooth(SITS_FROM, SITS, t)
+            val pose = if (t >= LIES_LEG) still.copy() else moved(smooth(0.0, SITS_FROM + 0.25, t), down, smooth(SITS - 0.12, LIES_LEG, t))
+            // Signs of life: he breathes, shifts his weight and looks round now and then.
+            val calm = smooth(SITS, SITS + 1.2, t)
+            val breath = calm * sin(2 * PI * t / 3.7 + phase)
+            val shift = calm * sin(2 * PI * t / 8.9 + phase)
+            val look = calm * sin(2 * PI * t / 12.7 + 2 * phase).let { it * it * it }
+            pose[Bone.WAIST] = pose[Bone.WAIST] * turnZ(1.8 * shift)
+            pose[Bone.CHEST] = pose[Bone.CHEST] * turnX(1.3 * breath)
+            pose[Bone.NECK] = pose[Bone.NECK] * turnY(9 * look)
+            pose[Bone.HEAD] = pose[Bone.HEAD] * turnX(-0.9 * breath) * turnZ(-1.0 * shift) * turnY(15 * look)
+            for (side in Side.entries) {
+                pose.arm(side, from, aside, smooth(0.0, 0.55, back))
+                pose.arm(side, pose, behind, smooth(0.35, 1.0, back))
+                pose.clamp(upperArm(side))
             }
             return pose
         }
