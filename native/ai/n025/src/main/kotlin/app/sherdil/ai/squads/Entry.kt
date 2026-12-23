@@ -42,7 +42,7 @@ fun fairEntry(world: World, squad: DueSquad): List<Vec2>? =
  */
 private fun fairSpots(world: World, chosen: Vec2, men: Int): List<Vec2>? {
     if (chosen !in world.size) return null
-    val entry = insideBorder(world, chosen)
+    val entry = insideBorder(world.size, chosen)
     if (!fairPoint(world, entry)) return null
     val spots = mutableListOf<Vec2>()
     for (place in 0 until DueSquad.MOST_MEN) {

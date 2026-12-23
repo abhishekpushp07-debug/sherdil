@@ -33,7 +33,7 @@ internal class Scene(val world: World, afterTheirTurn: (World) -> Unit = {}) {
 }
 
 fun main(args: Array<String>) {
-    val arenas = mapOf("izzat" to ::izzatArena, "morale" to ::moraleArena, "surrender" to ::surrenderArena)
+    val arenas = mapOf("izzat" to ::izzatArena, "morale" to ::moraleArena, "surrender" to ::surrenderArena, "break" to ::breakPicture)
     val name = args.singleOrNull()
     val arena = arenas[name]
     if (arena == null) {

@@ -4,6 +4,7 @@ import app.sherdil.ai.squads.APART
 import app.sherdil.ai.squads.DIRECTIONS
 import app.sherdil.ai.squads.beside
 import app.sherdil.ai.squads.fits
+import app.sherdil.ai.squads.insideBorder
 import app.sherdil.ai.squads.openGround
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
@@ -51,8 +52,10 @@ private fun Scenario.copyMen(men: List<ScenarioFoe>, count: Int, rng: Rng): List
         for (man in men) {
             if (copies.size == count) break
             val first = rng.below(DIRECTIONS)
-            val spot = (first until first + DIRECTIONS).map { beside(man.pos, APART, it) }.find {
-                distance(it, soldier) >= distance(man.pos, soldier) && openGround(world, man.pos, it) && fits(world, it)
+            // A man may stand on the border of the map itself, but nobody fits right beside him there.
+            val from = insideBorder(size, man.pos)
+            val spot = (first until first + DIRECTIONS).map { beside(from, APART, it) }.find {
+                distance(it, soldier) >= distance(from, soldier) && openGround(world, from, it) && fits(world, it)
             } ?: continue
             copies += man.copy(id = world.addFoe(man.kind, spot, man.routine), pos = spot) to man.id
         }
