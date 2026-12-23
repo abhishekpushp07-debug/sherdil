@@ -809,6 +809,27 @@ class TakeCoverTest {
     }
 
     @Test
+    fun `Cover · new buttons have words`() {
+        assertEquals(
+            listOf(
+                listOf("ctl.aad", "Aad", "आड़", "Cover"),
+                listOf("ctl.peek", "Jhaanko", "झाँको", "Peek"),
+                listOf("ctl.blind", "Bina dekhe", "बिना देखे", "Blind"),
+                listOf("ctl.roll", "Lot", "लोट", "Roll"),
+                listOf("ctl.climb", "Chadho", "चढ़ो", "Climb"),
+                listOf("cover.blind", "Andhadhundh goli", "अंधाधुंध गोली", "Blind fire"),
+                listOf("cover.broken", "Aad toot gayi", "आड़ टूट गई", "Your cover broke"),
+            ),
+            CoverWord.entries.map { listOf(it.key, it.hinglish, it.hindi, it.english) },
+        )
+        for (word in CoverWord.entries) {
+            val texts = listOf(word.hinglish, word.hindi, word.english)
+            if (word.key.startsWith("ctl.")) assertTrue(texts.all { it.length <= 10 }, "$word does not fit on its button")
+            assertTrue(word.hindi.all { it in '\u0900'..'\u097F' || it == ' ' }, "$word")
+        }
+    }
+
+    @Test
     fun `Cover · a quick leave and return does not leave him crouched`() {
         val duck = Input(aad = true, holdFire = true)
         val world = world(sandbags(4.0), Vec2(30.0, 29.0)).play(duck)
