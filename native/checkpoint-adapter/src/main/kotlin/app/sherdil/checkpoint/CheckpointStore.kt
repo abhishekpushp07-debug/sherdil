@@ -27,14 +27,14 @@ sealed interface Found {
     /** There are saves and none can be played. The player chooses what to do. */
     data object Unusable : Found
 
-    /** The disk did not answer, which says nothing about the save. Trying again may help. */
+    /** The disk did not answer, which says nothing about the save. Trying again may help. If it does not, the player chooses as with Unusable. */
     data class CouldNotRead(val reason: String) : Found
 }
 
 /** PREVIOUS stands in for a latest save that is damaged or missing. ANOTHER_RUN does too, but it comes from an earlier attempt or another map, so ask the player. */
 enum class Generation { LATEST, PREVIOUS, ANOTHER_RUN }
 
-/** After anything but Done, the saves that were there before are still whole. */
+/** After anything but Done, the newest save from before is still whole. */
 sealed interface Saved {
     data object Done : Saved
 
@@ -114,22 +114,41 @@ class CheckpointStore(private val files: Files, private val records: Records) {
     }
 
     /** Null when there is no such file. It throws when the disk or the host does not answer, because that says nothing about the save. */
-    private fun look(name: String): Reading? {
+    private fun look(name: String): Reading? = read(name)?.also(::requireAnswer)
+
+    private fun read(name: String): Reading? {
         val size = files.size(name) ?: return null
-        if (size > Records.MAX_BYTES) return Reading.Damaged("$name is too large to be ours")
-        return records.read(files.read(name)).also { if (it is Reading.CouldNotLook) throw IOException(it.reason) }
+        return if (size > Records.MAX_BYTES) Reading.Damaged("$name is too large to be ours") else records.read(files.read(name))
+    }
+
+    private fun requireAnswer(reading: Reading) {
+        if (reading is Reading.CouldNotLook) throw IOException(reading.reason)
     }
 
     /**
-     * The player chose to begin again, although there are saves that cannot be opened. They are kept under other names, so
-     * the game can save again. Whole saves stay where they are.
+     * The player has chosen what to do about saves that cannot be opened: go on from an older one, or begin again. Both need the
+     * way clear. Every save that this game cannot open, or that the disk does not give, is kept under another name. Whole saves
+     * stay where they are, so open() finds the older one, and the game can save again.
      */
-    fun startFresh(): Saved = try {
-        val there = GENERATIONS.keys.associateWith(::look)
-        for ((name, reading) in there) if (reading != null && reading !is Reading.Opened) files.setAside(name)
+    fun clearTheWay(): Saved = try {
+        for (name in GENERATIONS.keys.filter(::isInTheWay)) files.setAside(name)
         Saved.Done
     } catch (problem: IOException) {
         Saved.Failed(Notice.SAVE_FAILED, problem.toString())
+    }
+
+    private fun isInTheWay(name: String): Boolean {
+        val reading = try {
+            read(name)
+        } catch (once: IOException) {
+            try {
+                read(name)
+            } catch (twice: IOException) {
+                return true
+            }
+        }
+        reading?.let(::requireAnswer)
+        return reading != null && reading !is Reading.Opened
     }
 
     private companion object {

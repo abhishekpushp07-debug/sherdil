@@ -40,8 +40,8 @@ game around it, so these rules are the host's.
   any other way, close the worker. Otherwise a save that still waits may land afterwards.
 - After a failed save you may offer the same capture again. It never pushes out a newer one. What `onSaved` throws comes out of
   `close()`.
-- Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, tell
-  him that it is a save of another run, and never open it silently.
+- Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, call
+  it an older save, and never open it without asking him.
 - After opening a game for the player, call `world.forgetFingers()` before the first tick. Give every play session its own
   number. Make a `SessionInput` only when a finger touches or leaves the screen, and take the controls of every tick from
   `world.inputFrom(latest, session)`, with null before the first touch. Until then he stays behind cover if he hid there.
@@ -49,11 +49,13 @@ game around it, so these rules are the host's.
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
   stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
   knows leave the bag. A changed map does not open.
-- When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player. Call `startFresh()` only when he
-  chooses it. It deletes nothing. `CouldNotRead` is no reason to begin again, so offer to try once more.
+- When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player. `CouldNotRead` may pass, so try
+  again first. When it lasts, ask the player in the same way.
+- Call `clearTheWay()` only when he has chosen. It moves the files that cannot be opened aside and deletes none. Then ask
+  `offer(difficulty)` again. It finds the save before them, if there is one, and he may go on from it or begin again.
 
 ## Messages
 
-- When a save fails, show `notice.text(language)` once, with the language of the profile, and let him play on. The saves
-  from before are still whole. The reason beside the notice is for developers and is never shown.
+- When a save fails, show `notice.text(language)` once, with the language of the profile, and let him play on. The newest
+  save from before is still whole. The reason beside the notice is for developers and is never shown.
 - When `ProfileStore` throws, show `noticeOf(problem)` in the same way.
