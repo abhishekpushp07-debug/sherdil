@@ -69,8 +69,11 @@ fun savedAndOpened(scenario: Scenario, world: World, codecs: List<PartCodec<*>> 
 /** Somebody's search for a way has begun, and it will go on in the next tick. */
 fun searching(world: World): Boolean = Fighting::class.java.getDeclaredField("seeking").apply { isAccessible = true }.getBoolean(Fighting.of(world))
 
-/** N023 does not save what is left in its searcher from a search that has ended. One that is going on is compared by its bytes. */
-private val REBUILT = setOf("Fighting.seeker")
+/**
+ * N023 does not save what is left in its searcher from a search that has ended. One that is going on is compared by its bytes.
+ * Grid.renamed says only what the last change of the cover cost. Fighting.refresh reads it in that same tick, and nobody later.
+ */
+private val REBUILT = setOf("Fighting.seeker", "Grid.renamed")
 
 /** A won mission of which only the izzat matters. Each attempt has one of its own. */
 fun ProfileStore.countIzzat(attempt: Long, izzat: (Int) -> Int): Won = win(attempt, "mission $attempt", Best(ticks = 9), izzat)
