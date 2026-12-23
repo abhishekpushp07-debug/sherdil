@@ -6,6 +6,7 @@ import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.fight.followPath
 import app.sherdil.ai.minds.Walk
 import app.sherdil.ai.minds.face
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -42,7 +43,12 @@ internal fun fallBack(world: World) {
     hurt -= hurt.keys - world.foes.filter { canFight(world, it) }.map { it.id }.toSet()
     for (foe in world.foes) {
         val known = quarry(world, foe)
-        if (known != null && foe.hp < HURT * foe.kind.hp && foe.kind.squad != SquadRole.PUSH) hurt[foe.id] = Hurt(coverBehind(world, foe, known), quiet = 0)
+        // First the shot he has warned of. The fight has moved him already in the tick in which he decides.
+        if (known != null && foe.hp < HURT * foe.kind.hp && foe.kind.squad != SquadRole.PUSH && !mindOf(world, foe).telling) {
+            hurt[foe.id] = Hurt(coverBehind(world, foe, known), quiet = 0)
+            keep(world, foe)
+            continue
+        }
         val goal = (hurt[foe.id] ?: continue).goal
         if (goal != null) {
             keep(world, foe)
