@@ -121,6 +121,26 @@ class RasadTest {
         assertEquals(12, game.column().size)
     }
 
+    @Test fun sixSurvivorsAreEnoughOnlyAfterTheyAndTheEscortReachTheDepot() {
+        val game = Rasad()
+        game.escortAndClearSlide()
+        game.walkTo(-4.0, 59.0)
+        // Let the first three rushes through. Each costs exactly two animals.
+        game.waitFor(3, 1801) {
+            Orders(low = true, act = game.column().size == 6 && game.cue.startsWith("Rush"))
+        }
+        assertEquals(6, game.column().size)
+        game.walkTo(9.0, 85.0)
+        game.waitFor(4) { Orders(low = true, act = true) }
+        game.walkTo(0.0, 109.0)
+        repeat(900) { game.tick(Orders()) }
+        assertTrue(game.column().all { it >= 114.0 })
+        assertEquals(Result.LIVE, game.result)
+        repeat(24) { game.tick(Orders(north = 1.0)) }
+        assertEquals(Result.WON, game.result)
+        assertEquals(1, game.stars)
+    }
+
     @Test fun holdingTheTriggerThroughQuietWaterSpendsTheBeltBeforeTheLastRush() {
         val game = Rasad()
         game.escortAndClearSlide()
