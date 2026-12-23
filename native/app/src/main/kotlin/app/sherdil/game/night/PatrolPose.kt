@@ -86,10 +86,15 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         val posture = checkNotNull(lowStance)
         val base = signalClimbPose(moment.pose, place, body)
         val pose = posture.apply(base, body, place.heading, moment.placement.feet.y)
-        val weapon = body.gun?.weapon ?: return pack(pose, place, null)
+        val weapon = body.gun?.weapon
         val history = recent!!
         val sinceShot = history.sinceShot
         val upper = upperPose(body, sinceShot, history.sinceHurt)
+        if (upper == UpperPose.ROLLING) {
+            val tuck = shoulderRoll(body, weapon, posture.prone, history.aim()?.heading)
+            return pack(tuck.pose, tuck.place, tuck.gun?.let { tuck.place.frame * it })
+        }
+        if (weapon == null) return pack(pose, place, null)
         // A kill can clear the target on the shot tick. Follow through on the
         // last bearing while the flash is visible, then lower over seven ticks.
         val release = if (upper == UpperPose.IDLE && body.action == null && sinceShot != null)
