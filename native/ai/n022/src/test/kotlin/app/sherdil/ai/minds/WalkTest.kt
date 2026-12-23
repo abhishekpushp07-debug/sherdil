@@ -4,7 +4,7 @@ import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
 import app.sherdil.rules.Deck
 import app.sherdil.rules.FoeKind
-import app.sherdil.rules.Player
+import app.sherdil.rules.STAIR_SPEED
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
@@ -296,7 +296,9 @@ class WalkTest {
                 walkTo(world, foe, goal, foe.kind.speed)
                 assertTrue(abs(foe.raised - before) <= stair.step)
                 assertEquals(world.floorAt(foe.pos, foe.raised), foe.raised)
-                if (world.onStair(from, before)) assertTrue(distance(from, foe.pos) <= Player.WALK * DT + 1e-9)
+                val metres = distance(from, foe.pos)
+                if (world.onStair(from, before)) assertTrue(metres <= STAIR_SPEED * DT + 1e-9)
+                else if (metres > 0.0 && distance(from, goal) > 1.0) assertEquals(foe.kind.speed * DT, metres, 1e-9, "Off the stair he has his usual speed at $from")
             }
             assertTrue(distance(foe.pos, goal) <= 0.3, "He stands at ${foe.pos}")
             assertEquals(height, foe.raised)

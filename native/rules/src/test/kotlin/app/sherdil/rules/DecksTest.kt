@@ -183,7 +183,28 @@ class DecksTest {
             assertEquals(null, world.soldier.action)
             assertTrue(world.soldier.gait == Gait.WALK || at.y == 92.3 && way == north)
             assertEquals(Player.STAMINA, world.soldier.stamina)
-            assertTrue(distance(at, world.soldier.pos) <= Player.WALK * DT + HAIR)
+            assertTrue(distance(at, world.soldier.pos) <= STAIR_SPEED * DT + HAIR)
+        }
+    }
+
+    @Test
+    fun `Stair · he needs 3,4 s for it, up and down, and the step after it has his usual speed again`() {
+        for ((start, raised, way) in listOf(Triple(Vec2(87.65, 91.0), 0.0, south), Triple(Vec2(87.65, 98.0), 3.0, north))) {
+            for ((input, usual) in listOf(way to Player.RUN, way.copy(my = way.my / 2) to Player.WALK)) {
+                val world = world(start, raised)
+                val steps = List(160) {
+                    val from = world.soldier.pos
+                    val on = world.onStair(from, world.soldier.raised)
+                    Rules.BASE.step(world, input)
+                    on to distance(from, world.soldier.pos) * TICKS_PER_SECOND
+                }.dropWhile { !it.first }
+                val climb = steps.takeWhile { it.first }
+                assertTrue(climb.size in 101..103, "${climb.size} ticks")
+                for ((_, speed) in climb) assertEquals(STAIR_SPEED, speed, 1e-6)
+                assertEquals(usual, steps[climb.size].second, 1e-6)
+            }
+            val prone = world(stair.footAt, stair.foot).also { it.soldier.stance = Stance.PRONE }
+            assertEquals(Stance.PRONE.row.speed, prone.pace(prone.soldier, Stance.PRONE.row.speed), "Whoever is slower stays slower")
         }
     }
 
@@ -246,7 +267,7 @@ class DecksTest {
             val foe = world.addMan(top, stair.height(top))
             repeat(90) {
                 val before = foe.raised
-                val moved = slide(world, foe.pos, Vec2(0.0, -Player.WALK * DT), foe.raised)
+                val moved = slide(world, foe.pos, Vec2(0.0, -STAIR_SPEED * DT), foe.raised)
                 foe.pos = moved.end
                 foe.raised = moved.raised
                 assertTrue(abs(before - foe.raised) <= stair.step)
@@ -468,7 +489,7 @@ class DecksTest {
             val from = world.soldier.pos
             world.hold(Input(mx = way.x, my = way.y, sprint = true), 30)
             assertEquals(foot + slope.height(world.soldier.pos) - slope.foot, world.soldier.raised, 1e-6)
-            assertEquals(Player.WALK, distance(from, world.soldier.pos), 1e-6, "$up")
+            assertEquals(STAIR_SPEED, distance(from, world.soldier.pos), 1e-6, "$up")
             world.hold(Input(mx = way.x, my = way.y, sprint = true), 200)
             assertEquals(foot + 3.0, world.soldier.raised, "$up from $foot")
             assertTrue(distance(world.soldier.pos, slope.headAt) <= 1.3 + 1e-6, "$up: he fell off the landing at ${world.soldier.pos}")
@@ -488,7 +509,7 @@ class DecksTest {
         assertTrue(climbs(tread, stair.height(tread), dead = true) > 98.0)
         assertTrue(climbs(Vec2(88.65, 95.5), 0.0, x = 88.2) > 98.0)
         val foe = world().addMan(tread, stair.height(tread))
-        assertEquals(Player.WALK, world().pace(foe, 5.0))
+        assertEquals(STAIR_SPEED, world().pace(foe, 5.0))
     }
 
     @Test

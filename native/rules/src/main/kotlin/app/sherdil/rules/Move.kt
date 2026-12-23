@@ -71,7 +71,7 @@ internal fun moveSoldier(world: World) {
     val soldier = world.soldier
     val stick = Vec2(world.controls.mx, world.controls.my)
     val push = stick.length
-    val speed = chooseGait(world, push)
+    val speed = world.pace(world.soldier, chooseGait(world, push))
     val moved = slide(world, soldier.pos, if (speed == 0.0) Vec2(0.0, 0.0) else stick * (speed * DT / push), soldier.raised)
     // Foes look before he aims again, so he keeps facing a man he aims at or watches.
     if (soldier.aim.target == null && soldier.aim.watched == null || soldier.gait == Gait.SPRINT) faceStick(world)

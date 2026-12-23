@@ -8,6 +8,12 @@ import kotlin.math.min
 /** No tread is higher than this in metres, or it would be a wall. */
 private const val HIGHEST_TREAD = 0.25
 
+/**
+ * Nobody goes faster than this on a stair, up or down, in metres per second. Like every speed it is measured on the map, so
+ * a slope 5.1 m long takes 3.4 s.
+ */
+const val STAIR_SPEED = 1.5
+
 /** The way up a stair. */
 enum class Up { NORTH, EAST, SOUTH, WEST }
 
@@ -159,8 +165,8 @@ private fun World.roomBeside(at: Vec2, raised: Double): Double {
     return room
 }
 
-/** Nobody runs on a stair. */
-fun World.pace(body: Body, speed: Double) = if (onStair(body.pos, body.raised)) min(speed, Player.WALK) else speed
+/** How fast somebody goes who would go at this speed on the ground. */
+fun World.pace(body: Body, speed: Double) = if (onStair(body.pos, body.raised)) min(speed, STAIR_SPEED) else speed
 
 /** Whether a step on a stair would take him into somebody else, or deeper into him. He himself still stands at `self`. */
 internal fun World.meets(self: Vec2, from: Vec2, to: Vec2, height: Double): Boolean {
