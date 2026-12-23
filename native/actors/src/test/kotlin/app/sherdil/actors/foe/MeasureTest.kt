@@ -85,6 +85,27 @@ class MeasureTest {
         assertEquals(40.0, Measure(swaying).slide().value, 3.0)
     }
 
+    @Test fun `a boot may slip a little until his hips are down, and not after`() {
+        // Two centimetres and a half, from the third frame on.
+        fun slipped(bone: Bone, from: Int): List<Finding> {
+            val stands = List(100) { f -> if (f < 60) tipped(0.0) else tipped(1.0) }
+            return Measure(stands.mapIndexed { f, moment -> moment.with(by = Vec3(0.0025 * (f - from).coerceIn(0, 10), 0.0, 0.0)) }).run {
+                assertEquals(60, hipsDown())
+                listOf(Finding("all", slide(frames = 0..59) { it == bone }, 20.0)) + findings(1.5).filter { it.name.endsWith("slide") && it.name != "gun slide" }
+            }
+        }
+        val before = slipped(Bone.FOOT_R, 2)
+        assertEquals(25.0, before[0].worst.value, 0.5)
+        assertEquals(listOf("all"), before.filter { it.bad }.map { it.name })
+        assertEquals(listOf("slide"), slipped(Bone.FOOT_R, 70).filter { it.bad }.map { it.name })
+    }
+
+    @Test fun `the stop of a dropped gun is no kick of the man`() {
+        val jumps = plank { f, moment -> if (f >= 30) moment.with(gun = moment.gun!!.moved(Vec3(0.1, 0.0, 0.0))) else moment }
+        assertTrue(Measure(jumps).kick().value > 5)
+        assertEquals(emptySet(), noticed(jumps).minus("gun slide"))
+    }
+
     @Test fun `a gun that slides is found once it is free`() {
         val sliding = plank { f, moment -> if (f < 60) moment.with(gun = moment.gun!!.moved(Vec3(0.004 * (60 - f), 0.0, 0.0))) else moment }
         assertEquals(0.0, Measure(sliding).slide().value, 2.0)
