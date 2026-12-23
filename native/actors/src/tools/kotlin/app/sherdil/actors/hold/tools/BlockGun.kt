@@ -19,7 +19,6 @@ private val MARK = colour(0xE0B020)
 fun blockGun(weapon: Weapon, gun: Frame): List<Item> {
     val sockets = SOCKETS.getValue(weapon)
     val bore = sockets.muzzle.y
-    val support = sockets.support!!.at
     val pistol = weapon == Weapon.PISTOL
     fun on(ahead: Double, up: Double) = Vec3(0.0, up, -ahead)
     fun bar(from: Vec3, to: Vec3, w: Double, h: Double, colour: Vec3 = STEEL): Item {
@@ -29,14 +28,23 @@ fun blockGun(weapon: Weapon, gun: Frame): List<Item> {
     }
     return buildList {
         add(block(Vec3.ZERO, Vec3(0.028, 0.10, 0.04), WOOD, Surface.WOOD).at(gun * sockets.grip))
-        if (pistol) add(bar(on(-0.05, bore), sockets.muzzle, 0.028, 0.032))
+        if (weapon == Weapon.KHUKRI) {
+            add(bar(on(0.05, 0.0), on(0.17, 0.01), 0.006, 0.04))
+            add(bar(on(0.16, 0.01), sockets.muzzle, 0.006, 0.05))
+            return@buildList
+        }
+        val support = sockets.support!!.at
+        if (weapon == Weapon.ROCKET) {
+            add(bar(sockets.feed!!, sockets.muzzle, 0.10, 0.10))
+            add(block(support, Vec3(0.028, 0.10, 0.04), WOOD, Surface.WOOD).at(gun))
+        } else if (pistol) add(bar(on(-0.05, bore), sockets.muzzle, 0.028, 0.032))
         else {
             add(bar(on(-0.05, bore - 0.01), on(0.18, bore - 0.01), 0.04, 0.06))
             add(bar(on(0.18, support.y), on(-support.z + 0.09, support.y), 0.042, 0.045, WOOD))
             add(bar(on(0.18, bore), sockets.muzzle, 0.018, 0.018))
             sockets.feed?.takeIf { weapon != Weapon.SHOTGUN && weapon != Weapon.ROCKET }?.let { add(bar(it, it + Vec3(0.0, -0.16, -0.03), 0.026, 0.06)) }
         }
-        sockets.butt?.let {
+        sockets.butt?.takeIf { weapon != Weapon.ROCKET }?.let {
             add(bar(on(-0.05, bore - 0.015), it + Vec3(0.0, 0.0, -0.02), 0.035, 0.05, WOOD))
             add(block(it + Vec3(0.0, 0.0, -0.01), Vec3(0.042, 0.125, 0.02), STEEL).at(gun))
         }
