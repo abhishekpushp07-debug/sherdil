@@ -243,3 +243,16 @@ The encoded frame rate is set by the exporter. It gives no information about run
 speed. On the earlier package the additional asset check rejected wall 230 because
 it lacked the new finishes. The current package has the expected finishes on every
 required piece with a single material code per triangle.
+
+The same debug build passed the mission entry smoke check with an Android 8 x86_64
+emulator using software OpenGL. The first title check lost focus to an Android
+System UI timeout. After the system dialog cleared, the title and the three-frame
+mission capture shared one process. The 960 × 540 image retained a system bar.
+The main peak cleared the health display and the 49 m objective cleared the
+soldier. The moving silhouette reached the right bank. Android logged skipped
+frames in this software environment. This is a launch and rendering result only.
+
+The joined 960 × 540 host export decoded through all 453 frames. The armoury shot
+starts at 12.4 seconds, after 7 seconds of the approach, 2.7 seconds of the
+sandbag wall and 2.7 seconds of the signal hut. Android controls and live
+performance are outside the scope of this export.
