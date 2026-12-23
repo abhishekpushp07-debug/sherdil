@@ -106,26 +106,38 @@ class ArmouryPassageTest {
         assertTrue(distance(man.pos, Vec2(54.3, 93.1)) <= .08)
         val result = Visit(metres, world.tick.toInt() - delay, exposed, game.enemyShots)
         if (supplies != null) {
-            // Five looks from the same threshold. No edits to the camera
-            // position, the patrol or the items in the world.
+            // Identical feet and angles on the wide and square lenses.
             val required = setOf(301L, 302L, 303L, 304L, 307L)
             assertTrue(world.items.map { it.id }.containsAll(required))
             assertEquals(required.size, world.items.filter { it.id in required }.map { it.pos }.distinct().size)
-            for ((i, yaw) in listOf(205, 217, 225, 231, 242).withIndex()) {
-                camera.turn(yaw - camera.yawDegrees, 0.0)
-                camera.follow(world)
-                checkNotNull(recorder).write(supplies, camera, i + 1, armoury = true)
+            val square = ChaseCamera().apply { resize(864, 720) }
+            var sample = 0
+            fun turn(inside: Boolean, vararg bearings: Int) {
+                for (yaw in bearings) {
+                    for (lens in listOf(camera, square)) {
+                        lens.turn(yaw - lens.yawDegrees, 0.0)
+                        lens.follow(world)
+                        if (inside) {
+                            assertTrue(lens.eyeX in 49.9..58.1 && lens.eyeZ in 92.4..99.6)
+                            assertTrue((234L..238L).all { lens.showPiece(it, world) })
+                        }
+                    }
+                    assertEquals(46.0, camera.fov, 0.0)
+                    assertEquals(54.0, square.fov, 0.0)
+                    assertEquals(camera.eyeX, square.eyeX, 0.0)
+                    assertEquals(camera.eyeY, square.eyeY, 0.0)
+                    assertEquals(camera.eyeZ, square.eyeZ, 0.0)
+                    assertEquals(camera.forwardY, square.forwardY, 0.0)
+                    sample++
+                    checkNotNull(recorder).write(supplies, camera, sample, armoury = true)
+                }
             }
-            // A second turn with the entire camera boom inside. The threshold
-            // turn can legally remove the east jamb behind the player's back.
+            turn(false, 205, 217, 219, 220, 221, 222, 225, 231, 242)
+            // Keep the entire boom inside for the next two turns.
+            go(54.7, 95.6)
+            turn(true, 229, 230, 233, 234)
             go(54.0, 96.2)
-            for ((i, yaw) in listOf(212, 221, 232, 246, 253).withIndex()) {
-                camera.turn(yaw - camera.yawDegrees, 0.0)
-                camera.follow(world)
-                assertTrue(camera.eyeX in 49.9..58.1 && camera.eyeZ in 92.4..99.6)
-                assertTrue((234L..238L).all { camera.showPiece(it, world) })
-                checkNotNull(recorder).write(supplies, camera, i + 6, armoury = true)
-            }
+            turn(true, 212, 224, 232, 246, 253)
             fun collect(id: Long) {
                 val item = world.items.single { it.id == id }
                 go(item.pos.x, item.pos.y)
@@ -182,7 +194,7 @@ class ArmouryPassageTest {
         val report = File("build/reports/supplies.bin")
         checkNotNull(report.parentFile).mkdirs()
         DataOutputStream(report.outputStream().buffered()).use { views ->
-            views.writeBytes("SDS2")
+            views.writeBytes("SDS3")
             travel(true, supplies = views)
         }
     }
