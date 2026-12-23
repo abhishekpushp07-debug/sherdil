@@ -7,12 +7,17 @@ class InputLog(
     entries: List<Pair<Long, Input>> = emptyList(),
     end: Long = 0,
     val options: Options = Options(),
+    start: String? = null,
 ) {
     private val changes = entries.toMutableList()
     val entries: List<Pair<Long, Input>> get() = changes
 
     /** The first tick that is not in the log. */
     var end = end
+        private set
+
+    /** The fingerprint of the authored world this run began in. Save it with the log, so a changed scenario is refused. */
+    var start = start
         private set
 
     /** Call this just before the step that uses the input. */
@@ -22,6 +27,7 @@ class InputLog(
         require(world.scenarioId == scenario) { "This log is for $scenario, not ${world.scenarioId}" }
         require(world.options == options) { "This log is for $options, not ${world.options}" }
         require(world.tick == end) { "This log ends at tick $end, but the world is at ${world.tick}" }
+        if (end == 0L) start = world.startFingerprint()
         if (input != (changes.lastOrNull()?.second ?: Input())) changes += end to input
         end++
     }
@@ -29,6 +35,7 @@ class InputLog(
     fun play(scenario: Scenario, rules: Rules): World {
         require(scenario.id == this.scenario) { "This log is for ${this.scenario}, not ${scenario.id}" }
         val world = scenario.world(seed, options)
+        require(start == null || start == world.startFingerprint()) { "This log began in another start of ${scenario.id}, with other people, items or cover" }
         val pilot = script(*changes.toTypedArray())
         while (world.tick < end && world.status == Status.PLAYING) rules.step(world, pilot(world))
         return world

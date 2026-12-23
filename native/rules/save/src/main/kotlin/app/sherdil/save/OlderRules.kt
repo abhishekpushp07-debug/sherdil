@@ -1,9 +1,7 @@
 package app.sherdil.save
 
 import app.sherdil.rules.Armour
-import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.Item
-import app.sherdil.rules.Wear
 import app.sherdil.rules.World
 import app.sherdil.rules.itemRow
 
@@ -19,20 +17,11 @@ internal fun World.fitToday() {
     }
     items.replaceAll { item ->
         val left = item.left
-        val new = item.durabilityWhenNew
-        if (left == null || new == null) item else Item(item.id, item.itemId, item.pos, item.count, item.gun, minOf(left, new))
+        val new = itemRow(item.itemId)?.durability
+        if (left == null || new == null) item else Item(item.id, item.itemId, item.pos, item.count, item.gun, minOf(left, new)).also { it.held = item.held }
     }
     soldier.bag.removeAll { itemRow(it.itemId) == null }
     for (stack in soldier.bag) stack.count = minOf(stack.count, itemRow(stack.itemId)!!.stack)
 }
 
 private fun Armour.atMost(new: Double) = copy(left = minOf(left, new))
-
-private val Item.durabilityWhenNew: Double? get() {
-    val row = itemRow(itemId) ?: return null
-    return when (row.wear) {
-        Wear.VEST -> ArmourLevel.entries[row.level - 1].vestDurability
-        Wear.HELMET -> ArmourLevel.entries[row.level - 1].helmetDurability
-        else -> null
-    }
-}

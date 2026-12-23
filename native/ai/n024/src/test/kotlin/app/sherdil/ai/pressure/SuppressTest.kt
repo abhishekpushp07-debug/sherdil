@@ -1,10 +1,12 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.minds.face
 import app.sherdil.rules.Body
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Hit
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
@@ -17,6 +19,7 @@ import app.sherdil.rules.applyHit
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.hitChance
 import app.sherdil.rules.shootAt
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -350,5 +353,30 @@ class SuppressTest {
         assertEquals(2, bearings.size)
         assertEquals(0.0, bearings[0], 1e-9, "He faces the man in the east")
         assertEquals(degrees(90.0), bearings[1], 1e-9, "So the other one fires from his right")
+    }
+
+    @Test
+    fun `Suppress · a pinned man is slow to turn`() {
+        /** Ticks he needs for half a turn while the rounds go on. */
+        fun ticks(strain: Double, kind: FoeKind = FoeKind.BANDOOKCHI): Int {
+            // Too far from the soldier to see him, so nothing else turns him.
+            val world = field(Vec2(95.0, 95.0))
+            val man = world.man(5.0, 5.0, kind)
+            val turning = Rules.BASE.withPressure().with(Stage.AI) { face(it, man, PI) }
+            fun step(rules: Rules) {
+                Pressure.of(world).strains[man.id] = Strain(strain, since = world.tick)
+                rules.step(world, Input(holdFire = true))
+            }
+            step(Rules.BASE.withPressure())
+            for (tick in 1..200) {
+                step(turning)
+                if (man.heading == PI) return tick
+            }
+            error("He never turned")
+        }
+        assertEquals(23, ticks(0.0), "240 degrees a second")
+        assertEquals(23, ticks(0.59), "Not pinned yet")
+        assertEquals(45, ticks(0.6))
+        assertEquals(listOf(90, 180), listOf(0.0, 1.0).map { ticks(it, FoeKind.MACHINEGUN) })
     }
 }
