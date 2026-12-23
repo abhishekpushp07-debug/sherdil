@@ -19,7 +19,45 @@ internal class Batch(
     val coverId: Long = 0L,
 )
 
-internal class PatrolMesh(val count: Int, val indexCount: Int, val vertices: ByteBuffer, val indices: ByteBuffer)
+internal class PatrolMesh(
+    val count: Int, val indexCount: Int, val vertices: ByteBuffer, val indices: ByteBuffer,
+    private val ends: IntArray? = null,
+) {
+    fun indicesFor(level: Int): Int {
+        require(level in 0..3)
+        return ends?.get(level) ?: indexCount
+    }
+}
+
+/** Rebase the three additions once on the asset worker, never on pickup or while drawing.
+ * All four appearances share the same vertex buffer, material, joints and draw call. */
+internal fun withFieldPack(soldier: PatrolMesh, additions: List<PatrolMesh>): PatrolMesh {
+    require(additions.size == 3)
+    val parts = listOf(soldier) + additions
+    val vertices = parts.sumOf { it.count }
+    require(vertices in 3..65535)
+    val indices = parts.sumOf { it.indexCount }
+    val points = ByteBuffer.allocateDirect(vertices * 28).order(ByteOrder.nativeOrder())
+    val faces = ByteBuffer.allocateDirect(indices * 2).order(ByteOrder.nativeOrder())
+    val ends = IntArray(parts.size)
+    var base = 0
+    parts.forEachIndexed { level, mesh ->
+        require(mesh.vertices.remaining() == 28 * mesh.count && mesh.indices.remaining() == mesh.indexCount * 2)
+        points.put(mesh.vertices.duplicate())
+        val input = mesh.indices.duplicate().order(ByteOrder.nativeOrder())
+        if (base == 0) faces.put(input) else repeat(mesh.indexCount) {
+            val index = input.short.toInt() and 65535
+            require(index < mesh.count)
+            faces.putShort((base + index).toShort())
+        }
+        ends[level] = faces.position() / 2
+        base += mesh.count
+    }
+    points.flip()
+    faces.flip()
+    return PatrolMesh(vertices, indices, points, faces, ends)
+}
+
 internal class PatrolAssets(
     val start: PatrolStart,
     val soldier: PatrolMesh, val sentry: PatrolMesh, val weapons: Map<Weapon, PatrolMesh>, val material: ByteBuffer,
@@ -112,7 +150,8 @@ internal class ValleyData(
             }
             val patrol = if (mission) {
                 val weapons = Weapon.entries.filter { it.firstMode != null }.associateWith { person(it.id) }
-                PatrolAssets(PatrolStart(), person("soldier"), person("sentry"), weapons, read("patrol.filamat"))
+                val hero = withFieldPack(person("soldier"), (1..3).map { person("ruck$it") })
+                PatrolAssets(PatrolStart(), hero, person("sentry"), weapons, read("patrol.filamat"))
             } else null
             val file = if (mission) "pehli" else "chowki7"
             return DataInputStream(assets.open("landscape/$file.bin").buffered()).use { input ->

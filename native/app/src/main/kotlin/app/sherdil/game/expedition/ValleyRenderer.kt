@@ -159,6 +159,7 @@ internal class ValleyRenderer(data: ValleyData) {
     }
 
     private inner class Uniform(mesh: PatrolMesh) {
+        val bareCount = mesh.indicesFor(0)
         val vertices = own(VertexBuffer.Builder().vertexCount(mesh.count).bufferCount(1)
             .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3, 0, 28)
             .attribute(VertexAttribute.COLOR, 0, AttributeType.UBYTE4, 12, 28)
@@ -205,6 +206,8 @@ internal class ValleyRenderer(data: ValleyData) {
         private val nearest = TextureSampler(TextureSampler.MinFilter.NEAREST,
             TextureSampler.MagFilter.NEAREST, TextureSampler.WrapMode.CLAMP_TO_EDGE)
         private val ours = Uniform(data.soldier)
+        private val kitCounts = IntArray(4) { data.soldier.indicesFor(it) }
+        private var worn = 0
         private val theirs = Uniform(data.sentry)
         private val weapons = data.weapons.mapValues { Uniform(it.value) }
         private val equipped = ArrayList<Weapon>()
@@ -225,7 +228,7 @@ internal class ValleyRenderer(data: ValleyData) {
             val id = entity()
             RenderableManager.Builder(2)
                 .boundingBox(Box(80f, 4f, 110f, 84f, 12f, 114f)).culling(false)
-                .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, uniform.vertices, uniform.indices)
+                .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, uniform.vertices, uniform.indices, 0, uniform.bareCount)
                 .geometry(1, RenderableManager.PrimitiveType.TRIANGLES, gun.vertices, gun.indices)
                 .material(0, cloth).material(1, cloth).castShadows(false).receiveShadows(false).build(engine, id)
             scene.addEntity(id)
@@ -268,6 +271,12 @@ internal class ValleyRenderer(data: ValleyData) {
             }
             cast(world)
             submit(world.soldier.id, world.soldier.gun?.weapon)
+            val pack = world.soldier.pack
+            if (worn != pack) {
+                manager.setGeometryAt(draws[0], 0, RenderableManager.PrimitiveType.TRIANGLES,
+                    ours.vertices, ours.indices, 0, kitCounts[pack])
+                worn = pack
+            }
             for (id in world.visible) {
                 val foe = world.foe(id) ?: continue
                 if (foe.hp > 0) submit(id, foe.kind.weapon)

@@ -13,6 +13,13 @@ def read(stream, layout):
     return frame.unpack(stream.read(frame.size))
 
 
+def equipment_name(record):
+    gun, marker, level = record.partition("+")
+    if not gun or (marker and level not in ("1", "2", "3")):
+        raise ValueError(f"Invalid equipment record {record!r}")
+    return gun, int(level) if marker else 0
+
+
 def audit(path):
     with ZipFile(path) as apk:
         stream = BytesIO(apk.read("assets/landscape/pehli.bin"))
@@ -91,20 +98,29 @@ def audit(path):
         for name in ("snow_01", "snow_03"):
             assert apk.read("assets/materials/" + name + ".jpg").startswith(b"\xff\xd8")
         parts = [name for name in apk.namelist() if name.startswith("assets/patrol/") and name.endswith(".bin")]
-        assert len(parts) == 13
+        kit = {"ruck1", "ruck2", "ruck3"}
+        assert len(parts) == 16 and kit <= {Path(name).stem for name in parts}
+        worn_vertices = 0
         for part in parts:
             data = BytesIO(apk.read(part))
             assert data.read(4) == b"SDA1"
             joints, n, k = read(data, ">III")
             assert joints == 69 and 3 <= n <= 65535 and 3 <= k <= 393210 and k % 3 == 0
             body = Path(part).stem in {"soldier", "sentry"}
+            pack = Path(part).stem in kit
+            if pack or Path(part).stem == "soldier":
+                worn_vertices += n
             for x, y, z, alpha, *skin in Struct("<3f3xB4B4H").iter_unpack(data.read(n * 28)):
                 assert all(map(isfinite, (x, y, z))) and sum(skin[4:]) == 65535
                 if body:
                     assert alpha == 255 and max(skin[:4]) < joints - 1
+                elif pack:
+                    assert alpha == 192
+                    assert {j for j, w in zip(skin[:4], skin[4:]) if w} <= {2, 3}
                 else:
                     assert alpha == 128 and skin[0] == joints - 1 and skin[4] == 65535
             assert max(read(data, f"<{k}H")) < n and not data.read(1)
+        assert worn_vertices <= 65535
         return f"{count} landscape batches, {tris} triangles, {len(parts)} separate patrol meshes"
 
 
