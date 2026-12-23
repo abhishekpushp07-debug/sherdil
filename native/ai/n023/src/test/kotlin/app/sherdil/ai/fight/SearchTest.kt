@@ -1,5 +1,6 @@
 package app.sherdil.ai.fight
 
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Shape
@@ -105,7 +106,7 @@ class SearchTest {
         world.foes -= gone
         // A new wall across his way: the answer must be the one for the map as it is now.
         world.addCover(CoverKind.BRICK_WALL, Shape.Box(100.0, 180.0, 50.0, 0.2))
-        repeat(60) { fight().step(world, Input()) }
+        repeat(60) { fight.step(world, Input()) }
         assertTrue(world.foes.none(fighting::waits))
         assertNull(fighting.pathOf(dead))
         assertEquals(findPath(Grid(world.size, world.cover), second.pos, corner)?.points, fighting.pathOf(second))
@@ -118,7 +119,8 @@ class SearchTest {
         val fighting = searching(world)
         for (foe in world.foes) fighting.ask(foe, corner)
         fighting[far].holds = true
-        repeat(60) { fight(far).step(world, Input()) }
+        Senses.of(world)[far].far = true
+        repeat(60) { fight.step(world, Input()) }
         assertNull(fighting.pathOf(far))
         assertFalse(fighting.waits(far) || fighting[far].holds)
         assertNotNull(fighting.pathOf(near))
@@ -215,11 +217,11 @@ class SearchTest {
         repeat(30) {
             world.removeCover(world.cover.last().id)
             world.addCover(CoverKind.CRATE, Shape.Box(20.0 + it, 20.0, 1.0, 1.0))
-            fight().step(world, Input())
+            fight.step(world, Input())
         }
         var calm = 0
         while (world.foes.any(fighting::waits)) {
-            fight().step(world, Input())
+            fight.step(world, Input())
             calm++
         }
         assertTrue(calm < 60, "$calm")

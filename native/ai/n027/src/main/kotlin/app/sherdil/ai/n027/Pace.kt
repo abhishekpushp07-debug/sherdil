@@ -1,5 +1,6 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.ai.squads.DueSquad
 import app.sherdil.rules.DT
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event

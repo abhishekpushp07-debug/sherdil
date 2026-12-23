@@ -1,5 +1,7 @@
 package app.sherdil.rules
 
+import kotlin.math.PI
+
 /** A test player. It reads the world and answers with one tick of controls. */
 typealias Pilot = (World) -> Input
 
@@ -58,4 +60,33 @@ val fighter: Pilot = { world ->
         val spent = gun.weapon.calibre?.let { soldier.ammo[it] } == 0
         Input(mx = step.x, my = step.y, swap = if (gun.rounds == 0 && spent) Slot.SIDE else null, reload = gun.rounds == 0)
     }
+}
+
+/** The figure of eight in metres, and how many points mark each of its two circles. */
+private const val LOOP_RADIUS = 8.0
+private const val LOOP_POINTS = 24
+private const val POINT_REACH = 0.5
+
+/** Runs a circle to the west and one to the east of where the run began, then rests there. */
+fun figureEight(): Pilot {
+    var start = Vec2(0.0, 0.0)
+    var point = 0
+    return { world ->
+        val at = world.soldier.pos
+        if (world.tick == 0L || point == 0) {
+            start = at
+            point = 1
+        }
+        while (point <= 2 * LOOP_POINTS && distance(at, start + loopPoint(point)) <= POINT_REACH) point++
+        if (point > 2 * LOOP_POINTS) Input() else {
+            val way = start + loopPoint(point) - at
+            Input(mx = way.x / way.length, my = way.y / way.length)
+        }
+    }
+}
+
+private fun loopPoint(point: Int): Vec2 {
+    val angle = point * 2 * PI / LOOP_POINTS
+    val side = if (point <= LOOP_POINTS) -1 else 1
+    return Vec2(side * LOOP_RADIUS * (1 - StrictMath.cos(angle)), LOOP_RADIUS * StrictMath.sin(angle))
 }
