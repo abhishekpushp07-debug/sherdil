@@ -51,6 +51,7 @@ class MapTest {
         "Scenario.foes" to "every foe is in the record",
         "Scenario.civilians" to "every civilian is in the record",
         "Scenario.kit" to "what he wears is in the record",
+        "Scenario.level" to "the options are in the record, and the foes it scaled are too",
     )
 
     @Test

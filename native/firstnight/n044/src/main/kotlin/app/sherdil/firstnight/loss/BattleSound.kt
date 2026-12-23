@@ -4,12 +4,12 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Status
 import app.sherdil.rules.World
 
-/** What the host's mixer can do. */
+/** The host connects its mixer here. The calls come in the order they are to be carried out. */
 interface Mixer {
-    /** Plays or queues the sounds of one tick. */
+    /** Starts every sound of this tick that is due now, before it returns, and queues the later rounds of a burst. */
     fun play(events: List<Event>)
 
-    /** Drops every round that is queued and has not sounded yet. */
+    /** Drops the rounds that are due later. A sound that has started plays on, so the fatal shot is always heard. */
     fun dropQueued()
 
     /** Lets everything that still sounds from the field die away. */

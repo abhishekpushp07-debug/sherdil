@@ -59,18 +59,33 @@ class StepSavesTest {
     fun `Steps · a step that changes as he dies is not saved`() = assertEquals(listOf(11L), play(Mode.CAMPAIGN, Difficulty.JAWAN, dies = 21))
 
     @Test
-    fun `Steps · a step that could not be saved on its first tick is saved on the next good one`() {
-        val world = range().world(seed = 7)
-        val saves = StepSaves(RECORDS, Mode.CAMPAIGN, attempt = 5, step = 1)
-        fun after(stride: Double): Captured? {
-            Rules.BASE.step(world, Input(holdFire = true))
-            world.soldier.stride = stride
-            return saves.afterTick(world, step = 2)
-        }
+    fun `Steps · Sherdil is not a failed save, so there is nothing to report`() {
+        val world = world(rounds = 3, Difficulty.SHERDIL)
+        assertNull(StepSaves(RECORDS, Mode.CAMPAIGN, attempt = 5, step = 1).afterTick(world, step = 2))
+    }
 
-        assertIs<Captured.Refused>(after(stride = 1e9))
-        assertIs<Capture>(after(stride = 0.0))
-        assertNull(after(stride = 0.0))
-        assertNull(StepSaves(RECORDS, Mode.CAMPAIGN, attempt = 5, step = 1).afterTick(world(rounds = 3, Difficulty.SHERDIL), step = 2))
+    @Test
+    fun `Steps · a jump over a step and a step back are saved too`() {
+        val world = range().world(seed = 7)
+        val saves = StepSaves(RECORDS, Mode.CAMPAIGN, attempt = 1, step = 1)
+        val saved = listOf(1, 4, 4, 2).map { step ->
+            Rules.BASE.step(world, Input())
+            (saves.afterTick(world, step) as? Capture)?.step
+        }
+        assertEquals(listOf(null, 4, null, 2), saved)
+    }
+
+    @Test
+    fun `Steps · a step that could not be captured is tried again on the next tick`() {
+        val world = range().world(seed = 7)
+        val saves = StepSaves(RECORDS, Mode.CAMPAIGN, attempt = 1, step = 1)
+        Rules.BASE.step(world, Input())
+        val gun = world.soldier.gun!!
+        val rounds = gun.rounds
+        gun.rounds = -1
+        assertIs<Captured.Refused>(saves.afterTick(world, step = 2))
+        gun.rounds = rounds
+        Rules.BASE.step(world, Input())
+        assertIs<Capture>(saves.afterTick(world, step = 2))
     }
 }

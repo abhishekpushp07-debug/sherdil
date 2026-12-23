@@ -28,6 +28,7 @@ import app.sherdil.rules.lets
 import app.sherdil.rules.plus
 import app.sherdil.rules.row
 import app.sherdil.rules.times
+import app.sherdil.rules.tuned
 import kotlin.math.PI
 
 /** The Shot just before this in the same tick was fired blind, at the last place he knew. */
