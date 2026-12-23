@@ -6,6 +6,7 @@ import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.fight.takeGun
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.Walk
+import app.sherdil.ai.minds.face
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.squads.Squads
@@ -128,7 +129,12 @@ private fun standDown(world: World, foe: Foe, pose: Pose) {
 }
 
 /** He lays down his own gun as he left it. Null when he had none. */
-private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { world.addItem(it.weapon.id, foe.pos, gun = it, raised = foe.raised) }
+private fun dropGun(world: World, foe: Foe) = takeGun(world, foe)?.let { own ->
+    // Some guns never fall into other hands. Then he leaves the one of his kind, with the rounds he had, as far as they fit.
+    val kind = foe.kind.drops
+    val gun = if (own.weapon == kind) own else world.newGun(kind, rounds = minOf(own.rounds, kind.magazine))
+    world.addItem(gun.weapon.id, foe.pos, gun = gun, raised = foe.raised)
+}
 
 /** One tick towards a way out. False when he cannot get there. */
 private fun run(world: World, foe: Foe, to: Vec2) = followPath(world, foe, footing(world, to), foe.kind.speed) != Walk.STUCK
@@ -189,7 +195,10 @@ internal fun Morale.runAway(world: World) {
             giveUp(world, foe)
             continue
         }
-        if (flight.waits(world.tick)) continue
+        if (flight.waits(world.tick)) {
+            turnToDanger(world, foe)
+            continue
+        }
         if (run(world, foe, flight.to)) {
             foe.posture = Posture.OPEN
             // Only a man who could walk there is out, not one who stands on the wrong side of a wall.
@@ -200,6 +209,12 @@ internal fun Morale.runAway(world: World) {
             flight.turnBack(world.tick)
         }
     }
+}
+
+/** With no way out he looks where he believes the soldier is, so he can see him and give up. */
+private fun turnToDanger(world: World, foe: Foe) {
+    val danger = Senses.of(world)[foe].clue ?: return
+    if (danger != foe.pos) face(world, foe, headingOf(danger - foe.pos))
 }
 
 private fun Morale.escape(world: World, foe: Foe) {
