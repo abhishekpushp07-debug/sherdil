@@ -44,6 +44,7 @@ import kotlin.test.assertTrue
 private const val PACK = 300L
 private const val VEST = 301L
 private const val HELMET = 302L
+private const val HIDDEN = 310L
 private val DEVICES = listOf(303L, 304L)
 private val SPOTS = listOf(ChowkiId.SOUTH_SPOT, ChowkiId.EAST_SPOT)
 
@@ -375,8 +376,9 @@ class LossRetryTest {
         repeat(2) {
             assertEquals(kept, goals())
             killFromCover(man = 102, health = 20.0)
-            attempt.world.soldier.pos = Vec2(112.5, 119.4) // Beside the hidden crate.
+            attempt.world.soldier.pos = attempt.world.items.first { it.id == HIDDEN }.pos
             attempt.pass(1)
+            attempt.step(quiet.copy(take = HIDDEN))
             assertEquals(Goals(lowestHealth = 20.0, cacheFound = true, coverKills = 2), goals())
             attempt.fall()
             attempt.retry()
