@@ -145,12 +145,18 @@ fun putGun(soldier: Soldier, gun: Gun): Boolean {
     return true
 }
 
-/** With the option on, a long gun that has just run dry gives way to a loaded pistol if he could fire that, as he moves now, at the man he will aim it at. */
+/**
+ * With the option on, an empty long gun gives way to a loaded pistol if he could fire that, as he moves now, at the man he will aim
+ * it at. While he has rounds to load he draws only in the tick of his own last shot, and an empty gun he chose to hold stays in his
+ * hand. With none he draws whenever such a man is there.
+ */
 internal fun drawOnDry(world: World) {
     val soldier = world.soldier
-    if (!world.options.autoSidearm || world.controls.reload || soldier.gun?.rounds != 0) return
-    // His own shot in this tick was the last. Event.Dry does not say whose gun it was, and an empty gun he chose to hold stays in his hand.
-    if (world.events.none { it is Event.Shot && it.who == soldier.id }) return
+    val gun = soldier.gun ?: return
+    if (!world.options.autoSidearm || world.controls.holdFire || gun.rounds != 0 || soldier.action != null) return
+    val canLoad = gun.weapon.calibre?.let { soldier.ammo[it] > 0 } ?: false
+    // Event.Dry does not say whose gun it was.
+    if (canLoad && (world.controls.reload || world.events.none { it is Event.Shot && it.who == soldier.id })) return
     val pistol = soldier[Slot.SIDE]?.takeIf { it.rounds > 0 } ?: return
     // Down behind cover he can only have fired blind, and he would fire the pistol the same way.
     if (soldier.guard == Guard.DUCKED) {

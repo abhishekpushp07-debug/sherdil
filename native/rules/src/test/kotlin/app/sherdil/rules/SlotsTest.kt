@@ -192,7 +192,17 @@ class SlotsTest {
         lastRoundKills { it.addFoe(FoeKind.BANDOOKCHI, Vec2(33.0, 25.0)) }.assertDraws("The last round killed one foe and another is in sight")
         ranDry(Input(swap = Slot.LONG0)).assertDraws("He asks for the gun he already holds")
         ranDry(Input(swap = Slot.LONG1)).assertDraws("A held button that swaps nothing is no choice")
-        ranDry(Input(reload = true)) { it.soldier.ammo.take(Calibre.MM556, 90) }.assertStays("He asks for a reload, even one he has no rounds for")
+        // Only a gun loaded round by round can fire while he asks for more.
+        ranDry(Input(reload = true)) {
+            it.soldier[Slot.LONG0] = it.newGun(Weapon.SHOTGUN)
+            it.soldier.ammo.add(Weapon.SHOTGUN.calibre!!, 10)
+            it.ahead(8.0)
+            it.foes[0].hp = 1e6
+        }.let {
+            assertNull(it.soldier.action, "He asks for a reload")
+            assertTrue(it.play(Input(reload = true)).any { event -> event is Event.ReloadStarted }, "He asks for a reload")
+        }
+        ranDry(Input(reload = true)) { it.soldier.ammo.take(Calibre.MM556, 90) }.assertDraws("He asks for a reload that he has no rounds for")
 
         ranDry(options = Options(autoSidearm = false)).assertStays("The setting is off")
         lastRoundKills().assertStays("The last round killed the only foe")
@@ -244,6 +254,73 @@ class SlotsTest {
                 two.assertReloads()
             }
         }
+    }
+
+    /** The far man takes his last rifle round, and nobody is in reach of the pistol then. */
+    private fun leftDry(options: Options = Options(autoSidearm = true), setUp: (World) -> Unit = {}) = ranDry(options = options) {
+        it.ahead(33.0)
+        it.foes[0].hp = 1e6
+        it.soldier.ammo.take(Calibre.MM556, 1000)
+        setUp(it)
+    }.also { world ->
+        repeat(40) { world.play() }
+        assertNull(world.soldier.action, "Nobody is in reach")
+        assertEquals(Slot.LONG0, world.soldier.hand, "Nobody is in reach")
+    }
+
+    @Test
+    fun `Slots · with nothing left to load he draws as soon as a man comes in reach`() {
+        fun World.comesNear(input: Input = Input(), ticks: Int = 2) = apply {
+            ahead(20.0)
+            repeat(ticks) { play(input) }
+        }
+        val near = leftDry().comesNear()
+        assertTrue(near.soldier.action is Action.Swap || near.soldier.hand == Slot.SIDE, "He draws at once")
+        val shots = (1..60).flatMap { near.play() }.filterIsInstance<Event.Shot>()
+        assertTrue(shots.isNotEmpty() && shots.all { it.weapon == Weapon.PISTOL }, "And fires: $shots")
+
+        // An empty rifle that he takes in his hand again is no better.
+        repeat(2) { near.play(Input(swap = Slot.LONG0)) }
+        repeat(60) { near.play() }
+        assertEquals(Slot.SIDE, near.soldier.hand)
+
+        leftDry().comesNear(Input(holdFire = true), ticks = 30).assertRifle("He holds his fire")
+        leftDry(Options(autoSidearm = false)).comesNear(ticks = 30).assertRifle("The setting is off")
+        leftDry { it.soldier[Slot.SIDE]!!.rounds = 0 }.comesNear(ticks = 30).assertRifle("The pistol is empty")
+        val given = leftDry()
+        given.foes[0].surrendered = true
+        given.comesNear(ticks = 30).assertRifle("He has given up")
+
+        // With rounds in reserve it is the player who loads, as before.
+        val loads = leftDry(Options(autoSidearm = true, autoReload = false)) { it.soldier.ammo.add(Calibre.MM556, 1) }
+        loads.comesNear(ticks = 30).assertRifle("He can still load")
+        // The very last of them fall away.
+        loads.soldier.ammo.take(Calibre.MM556, 1000)
+        repeat(20) { loads.play() }
+        assertEquals(Slot.SIDE, loads.soldier.hand)
+
+        // He never draws for a man he does not see, even one the player has tapped.
+        val hidden = leftDry()
+        hidden.play(Input(tap = 1))
+        hidden.addCover(CoverKind.STONE_WALL_HIGH, Shape.Box(20.0, 30.0, 20.0, 1.0))
+        hidden.ahead(20.0)
+        repeat(3) { hidden.play() }
+        assertTrue(1L !in hidden.visible)
+        assertEquals(1L, hidden.soldier.aim.tapped)
+        hidden.assertRifle("Nobody sees him")
+
+        // A busy man finishes what he does.
+        val rolls = leftDry()
+        rolls.ahead(20.0)
+        rolls.play(Input(mx = 1.0, roll = true))
+        assertTrue(rolls.soldier.action is Action.Roll)
+        repeat(90) { rolls.play() }
+        assertEquals(Slot.SIDE, rolls.soldier.hand)
+    }
+
+    private fun World.assertRifle(why: String) {
+        assertNull(soldier.action, why)
+        assertEquals(Slot.LONG0, soldier.hand, why)
     }
 
     @Test
