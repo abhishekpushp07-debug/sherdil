@@ -13,6 +13,8 @@ import app.sherdil.rules.scenarios.range
 import app.sherdil.rules.Event
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import kotlin.math.atan2
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
@@ -101,6 +103,7 @@ class AimTest {
                     assertTrue(Math.toDegrees((barrel - line).length) < 0.5, "$said: the barrel is ${Math.toDegrees((barrel - line).length)} degrees off")
                     assertTrue(off(aimed, headingOf(shot.to - shot.from)) < 0.5, said)
                     assertEquals(0.0, recent.dip(), said)
+                    if (ground != 0.0) assertTrue(aimed.pitch * ground > 0 && abs(aimed.pitch) > 10, "$said: he aims ${aimed.pitch} up")
                 }
             }
             assertTrue(kills == 1 && after > 0, "$weapon, ground $ground: kills $kills, shots after loading $after")
@@ -108,20 +111,69 @@ class AimTest {
     }
 
     @Test
-    fun `the gun is back at his eye before he fires, also between two shells`() {
+    fun `he aims down at a man who lies at his feet, and up from the ground at one who stands`() {
+        for ((his, theirs, sign) in listOf(Triple(Stance.STAND, Stance.PRONE, -1), Triple(Stance.PRONE, Stance.STAND, 1))) {
+            val world = duel().also { it.arm(Weapon.INSAS) }
+            world.soldier.stance = his
+            world.foes[0].stance = theirs
+            world.foes[0].pos = Vec2(world.soldier.pos.x, world.soldier.pos.y - 2)
+            val recent = Recent(world.soldier.id)
+            var shots = 0
+            repeat(60) {
+                world.foes[0].stance = theirs
+                Rules.BASE.step(world, Input())
+                recent.observe(world)
+                val shot = world.events.filterIsInstance<Event.Shot>().firstOrNull { it.who == world.soldier.id } ?: return@repeat
+                shots++
+                val wanted = Math.toDegrees(atan2(world.foes[0].eyes - world.soldier.eyes, distance(shot.from, shot.to)))
+                assertTrue(wanted * sign > 25, "The two eyes are only $wanted degrees apart")
+                assertEquals(wanted, recent.aim()!!.pitch, 0.5)
+            }
+            assertTrue(shots > 0, "$his never fired")
+        }
+    }
+
+    /** A runner this near moves about six degrees in a tick, so a gun that is one tick behind shows. */
+    @Test
+    fun `the settled gun stays on a man who runs past him, on every tick and not only when he fires`() {
+        for (weapon in listOf(Weapon.PISTOL, Weapon.INSAS)) {
+            val world = duel().also { it.arm(weapon) }
+            val recent = Recent(world.soldier.id)
+            val (x, y) = world.soldier.pos
+            var settled = 0
+            repeat(120) { tick ->
+                // To and fro on a line two metres before him, six metres a second.
+                world.foes[0].pos = Vec2(x - 3 + abs((tick * 0.2) % 12 - 6), y - 2)
+                val there = world.foes[0].pos
+                Rules.BASE.step(world, Input())
+                world.foes[0].pos = there
+                recent.observe(world)
+                val aim = world.soldier.aim
+                if (aim.settledOn == world.foes[0].id && aim.settle <= 0) {
+                    settled++
+                    val behind = off(recent.aim()!!, headingOf(world.foes[0].pos - world.soldier.pos))
+                    assertTrue(behind < 1.0, "$weapon, tick $tick: the gun is $behind degrees behind him")
+                }
+            }
+            assertTrue(settled > 20, "$weapon settled for only $settled ticks")
+        }
+    }
+
+    @Test
+    fun `the gun is back at his eye before he fires, and stays there while he feeds single rounds`() {
         for (weapon in Weapon.entries.filter { it.rpm > 0 }) {
             val world = duel().also { it.arm(weapon, 0) }
             val recent = Recent(world.soldier.id)
             var before = 0.0
-            var dipped = false
+            var deepest = 0.0
             repeat(400) {
                 Rules.BASE.step(world, Input())
                 recent.observe(world)
-                if (recent.sinceShot == 0L) assertTrue(before < if (weapon.feed == Feed.PER_ROUND) 0.1 else 0.01, "$weapon fires from a dip of $before")
+                if (recent.sinceShot == 0L) assertTrue(before < 0.01, "$weapon fires from a dip of $before")
                 before = recent.dip()
-                dipped = dipped || before > 0.3
+                deepest = maxOf(deepest, before)
             }
-            assertTrue(dipped, "$weapon never sank")
+            if (weapon.feed == Feed.PER_ROUND) assertEquals(0.0, deepest, "$weapon") else assertTrue(deepest > 0.3, "$weapon never sank")
         }
     }
 

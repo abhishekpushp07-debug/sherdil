@@ -73,7 +73,7 @@ internal class HandWork {
     private var dipBefore = 0.0
     private var dipNow = 0.0
 
-    fun advance(soldier: Soldier, wasLoading: Boolean, seated: Boolean, shot: Boolean) {
+    fun advance(soldier: Soldier, wasLoading: Boolean, seated: Boolean) {
         val held = soldier.gun
         if (held?.serial != gun?.serial) {
             now = held?.let(::atWork)
@@ -87,9 +87,9 @@ internal class HandWork {
             dipNow = 0.0
             return
         }
-        // He keeps his aim between single rounds and fires as soon as one is in, so the gun comes up along with it.
-        val down = loading != null && !(soldier.aim.settledOn != null && (held.rounds > 0 || loading.stage != ReloadStage.START))
-        dipNow = if (shot) 0.0 else (dipNow + if (down) DIP_STEP else -1 / (settleTicks(held.weapon) - 1.0)).coerceIn(0.0, 1.0)
+        // He feeds single rounds with the gun up, because the rules may fire as soon as one is in.
+        val down = loading != null && held.weapon.feed != Feed.PER_ROUND
+        dipNow = (dipNow + if (down) DIP_STEP else -1 / (settleTicks(held.weapon) - 1.0)).coerceIn(0.0, 1.0)
         if (!seated && wasLoading != (loading != null)) {
             from = now
             idle = 0
@@ -151,7 +151,8 @@ private const val ROCK = 25.0
 
 /** The left hand on an upright box: fingers ahead round it, thumb toward the gun. The SMG's box lies on its side, so he takes it from behind and above. */
 private fun boxHold(weapon: Weapon) =
-    if (weapon == Weapon.SMG) turnX(40.0) * Quat.ofAxes(-Vec3.UP, Vec3.RIGHT, -Vec3.FORWARD) else turnY(-20.0)
+    if (weapon == Weapon.SMG) turnX(65.0) * Quat.ofAxes(-Vec3.UP, Vec3.RIGHT, -Vec3.FORWARD) else UPRIGHT
+private val UPRIGHT = turnY(-20.0)
 
 /** Puts the hands and the box where they are drawn. */
 private fun place(weapon: Weapon, work: Work, pouch: Vec3): Handling {
@@ -160,14 +161,17 @@ private fun place(weapon: Weapon, work: Work, pouch: Vec3): Handling {
     val palm = work.left.on(pouch)
     val well = sockets.feed.takeIf { weapon.feed == Feed.CLOSED_BOLT } ?: return Handling(Frame(palm, support.turn), sockets.grip.at, work.grasp, bolt = work.bolt)
     val grip = boxGrip(weapon)
-    val top = if (work.carried) palm - grip else well
+    // On its way to the pouch a box comes upright, and his wrist with it, whichever way it sits in the gun.
+    val atPouch = if (weapon == Weapon.PISTOL) turnX(-PISTOL_UP) * UPRIGHT else UPRIGHT
+    val upright = slerp(Quat.IDENTITY, atPouch * boxHold(weapon).inverse(), work.left.pouch)
+    val top = if (work.carried) palm - upright * grip else well
     val out = ((top - well) dot grip.unit()) / boxDepth(weapon)
     val rock = if (weapon == Weapon.AK && work.carried) turnX(ROCK * out.coerceIn(0.0, 1.0) * (1 - work.left.pouch)) else Quat.IDENTITY
     return Handling(
-        left = Frame(palm + (rock * grip - grip), slerp(support.turn, rock * boxHold(weapon), work.grasp)),
+        left = Frame(palm + (rock * grip - grip), slerp(support.turn, rock * upright * boxHold(weapon), work.grasp)),
         right = sockets.grip.at,
         grasp = work.grasp,
-        box = Box(Frame(top, rock), work.fresh, work.empty),
+        box = Box(Frame(top, rock * upright), work.fresh, work.empty),
         bolt = work.bolt,
     )
 }

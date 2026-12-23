@@ -61,6 +61,9 @@ class LoadTest {
             val said = "$weapon, $pitch up, crouched $crouched, tick ${it.tick}"
             // The wrist gives way last on the box at the side of the SMG, up to 3.7 mm of it.
             assertTrue(gap(it.palm, it.man.gun * it.hands.left.at) < 0.004, "$said: the left palm is ${gap(it.palm, it.man.gun * it.hands.left.at)} m off")
+            // Aiming 30 degrees down bends the wrist by 21 on the plain hold. A raised pistol asks the most at the pouch.
+            val turned = it.solved[Socket.PALM_L].turn.degreesTo((it.man.gun * it.hands.left).turn)
+            assertTrue(turned < if (weapon == Weapon.PISTOL) 30 else 22, "$said: the left palm is turned $turned degrees away from its work")
             assertTrue(it.man.right.metres < 0.001, "$said: the right palm is ${it.man.right.metres} m off")
         }
     }
