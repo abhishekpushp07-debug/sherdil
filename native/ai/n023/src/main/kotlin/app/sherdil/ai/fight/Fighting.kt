@@ -4,7 +4,9 @@ import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
+import app.sherdil.rules.Gun
 import app.sherdil.rules.Part
+import app.sherdil.rules.Posture
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
@@ -23,13 +25,14 @@ class Fighter {
     var avoid: Avoid? = null
 
     internal var route = Route()
-        private set
+    internal var plan: Plan? = null
 
     internal fun copy() = Fighter().also {
         it.spot = spot
         it.holds = holds
         it.avoid = avoid
         it.route = route.copy()
+        it.plan = plan
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -41,13 +44,15 @@ class Fighter {
         add(holds)
         addOptional(avoid) { it.digest(this) }
         route.digest(this)
+        addOptional(plan) { it.digest(this) }
     }
 }
 
 /** Where a foe is walking and how he gets there. */
 internal class Route {
-    /** Where he last asked to go, or null when he should ask again. */
+    /** Where he last asked to go, or null when he should ask again, and whom he then avoided. */
     var goal: Vec2? = null
+    var avoid: Avoid? = null
     var path: Path? = null
 
     /** The point of the path that he walks towards. */
@@ -56,18 +61,25 @@ internal class Route {
     /** There is no way to his goal. */
     var stuck = false
 
+    /** Where the last step left him. */
+    var left: Vec2? = null
+
     fun copy() = Route().also {
         it.goal = goal
+        it.avoid = avoid
         it.path = path
         it.next = next
         it.stuck = stuck
+        it.left = left
     }
 
     fun digest(into: Digest) = with(into) {
         addOptional(goal) { add(it) }
+        addOptional(avoid) { it.digest(this) }
         addOptional(path) { path -> addAll(path.points) { add(it) } }
         add(next)
         add(stuck)
+        addOptional(left) { add(it) }
     }
 }
 
@@ -117,6 +129,9 @@ private const val PART = "n023"
 class Fighting private constructor() : Part {
     private var grid: Grid? = null
     private val fighters = sortedMapOf<Long, Fighter>()
+
+    /** Everyone who has fought has a gun of his own, and it stays as he left it. */
+    private val guns = sortedMapOf<Long, Gun>()
     private val requests = ArrayDeque<Request>()
     private val seeker = PathSearch()
 
@@ -127,6 +142,22 @@ class Fighting private constructor() : Part {
     private var owed = 0
 
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
+
+    internal fun gunOf(world: World, foe: Foe) = guns.getOrPut(foe.id) { world.newGun(foe.kind.weapon) }
+
+    /** His fight is over, so his body and his place are free again. */
+    internal fun standDown(foe: Foe) {
+        val fighter = fighters[foe.id] ?: return
+        if (fighter.plan == null) return
+        fighter.plan = null
+        fighter.spot = null
+        forget(foe)
+        foe.posture = Posture.OPEN
+        foe.aiming = false
+    }
+
+    /** The place someone has claimed. Asking does not make a fighter of him. */
+    internal fun spotOf(foe: Foe) = fighters[foe.id]?.spot
 
     internal fun gridFor(world: World) = grid?.takeIf { it.matches(world) } ?: Grid(world.size, world.cover)
 
@@ -152,8 +183,9 @@ class Fighting private constructor() : Part {
     internal fun ask(foe: Foe, to: Vec2, threat: Vec2? = null) {
         val route = this[foe].route
         route.goal = to
+        route.avoid = this[foe].avoid
         route.stuck = false
-        val wish = Wish(to, threat, this[foe].avoid)
+        val wish = Wish(to, threat, route.avoid)
         val waiting = requests.find { it.foe == foe.id }
         when {
             threat == null && wish.avoid == null && checkNotNull(grid).clear(foe.pos, to) -> {
@@ -169,6 +201,12 @@ class Fighting private constructor() : Part {
     }
 
     internal fun waits(foe: Foe) = requests.any { it.foe == foe.id }
+
+    /** He is not on his way anywhere any more. */
+    internal fun forget(foe: Foe) {
+        this[foe].route = Route()
+        withdraw(foe.id)
+    }
 
     private fun withdraw(foe: Long) {
         if (requests.firstOrNull()?.foe == foe) seeking = false
@@ -213,8 +251,9 @@ class Fighting private constructor() : Part {
     }
 
     /** Everyone else gives back whatever he holds: the dead, those who gave up and those who are far away. */
-    internal fun keepOnly(active: Set<Long>) {
+    internal fun keepOnly(world: World, active: Set<Long>) {
         for (id in fighters.keys.filter { it !in active }) {
+            world.foe(id)?.let(::standDown)
             fighters -= id
             withdraw(id)
         }
@@ -225,6 +264,7 @@ class Fighting private constructor() : Part {
         it.grid = grid
         it.owed = owed
         for ((id, fighter) in fighters) it.fighters[id] = fighter.copy()
+        for ((id, gun) in guns) it.guns[id] = gun.copy()
         for (request in requests) it.requests += request.copy()
     }
 
@@ -233,6 +273,14 @@ class Fighting private constructor() : Part {
         addAll(fighters.entries.filter { (_, fighter) -> digestOf(fighter) != NOTHING }) { (id, fighter) ->
             add(id)
             fighter.digest(this)
+        }
+        addAll(guns.values) { gun ->
+            add(gun.serial)
+            add(gun.rounds)
+            add(gun.bloom)
+            add(gun.bloomIdleTicks)
+            add(gun.cooldown)
+            add(gun.burstShots)
         }
         addAll(requests) { it.digest(this) }
         add(owed)
@@ -256,6 +304,7 @@ fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world
     fighting.refresh(world)
     val senses = Senses.of(world)
     val active = world.foes.filter { it.hostile && !senses[it].far }.sortedBy { it.id }
-    fighting.keepOnly(active.mapTo(hashSetOf()) { it.id })
+    fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id })
+    for (foe in active) fight(world, fighting, foe)
     fighting.search(world)
 }
