@@ -3,6 +3,7 @@ package app.sherdil.ai.fight
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Digest
 import app.sherdil.rules.FireMode
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Input
@@ -72,11 +73,11 @@ class SaveTest {
         part.owed = 12
         part.changed = 31
         // The grid, or its pieces, and the search follow from the rest. The last one is only for tests.
-        assertPartIsSaved(FightingCodec, part, rebuilt = setOf("Fighting.grid", "Fighting.loaded", "Fighting.seeker", "Fighting.seeking", "Fighting.spentLastTick"))
+        assertPartIsSaved(FightingCodec, part, rebuilt = setOf("Fighting.grid", "Fighting.seeker", "Fighting.seeking", "Fighting.spentLastTick"))
     }
 
     /** The senses and the minds have no codec yet, so another world carries this part through the bytes of a save. */
-    private fun throughBytes(part: Fighting) = Records(1, { Place(SAMPLE) }, listOf(FightingCodec))
+    private fun throughBytes(part: Fighting): Fighting = Records(1, { Place(SAMPLE) }, listOf(FightingCodec))
         .saveAndOpen(sampleWorld().also { it.parts[PART] = part }).parts.getValue(PART) as Fighting
 
     /** Thirty men look for ways across a large map, a wall comes in the middle, and one goes on the tick before the save. */
@@ -108,10 +109,46 @@ class SaveTest {
             repeat(20) {
                 world.play(15)
                 loaded.play(15)
-                // Cover that went in the middle of a search makes the ways differ, but everybody gets one.
-                if (late != 3) assertEquals(world.fingerprint(), loaded.fingerprint(), "$late: tick ${world.tick}")
+                assertEquals(world.fingerprint(), loaded.fingerprint(), "$late: tick ${world.tick}")
             }
             assertTrue(loaded.foes.none { Fighting.of(loaded).waits(it) }, "$late: everybody has his way")
         }
+    }
+
+    /** Every stage of a search is saved, and one piece of cover has gone away in the middle of it. */
+    @Test
+    fun `Nav · a search goes on in a loaded game from the very node where it was`() {
+        val stages = hashSetOf<PathSearch.Stage>()
+        for (avoids in listOf(false, true)) for (goes in 1..12) {
+            val world = largeMap(foes = 3)
+            val fighting = searching(world)
+            val threat = Vec2(world.size.w / 2, world.size.h / 2)
+            for (foe in world.foes) {
+                if (avoids) fighting[foe].avoid = Avoid(threat, 0.5)
+                fighting.ask(foe, corner, threat)
+            }
+            var ticks = 0
+            while (fighting.requests.isNotEmpty()) {
+                if (++ticks == goes) world.removeCover(world.cover[world.cover.size / 2].id)
+                fighting.refresh(world)
+                // The tick has less to spend each time, so a search also stops in its short stages.
+                fighting.owed += 110 * goes
+                fighting.search(world)
+                fighting.running?.let { stages += it.progress().stage } ?: continue
+                // Saved, opened, and saved once more before anybody plays.
+                val loaded = throughBytes(throughBytes(fighting).copy() as Fighting)
+                val same = fighting.copy() as Fighting
+                val (one, two) = world.copy() to world.copy()
+                while (same.requests.isNotEmpty()) {
+                    for ((part, own) in listOf<Pair<Fighting, World>>(same to one, loaded to two)) {
+                        part.refresh(own)
+                        part.search(own)
+                    }
+                    assertEquals(same.spentLastTick, loaded.spentLastTick, "$avoids $goes, saved at $ticks")
+                    assertEquals(Digest().also(same::digest).value, Digest().also(loaded::digest).value, "$avoids $goes, saved at $ticks")
+                }
+            }
+        }
+        assertEquals(PathSearch.Stage.entries.toSet(), stages)
     }
 }
