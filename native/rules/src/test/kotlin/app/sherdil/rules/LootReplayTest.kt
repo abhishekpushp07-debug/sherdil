@@ -84,4 +84,23 @@ class LootReplayTest {
         val prints = changes.mapValues { (_, change) -> world(change).fingerprint() } + ("nothing" to world().fingerprint())
         assertEquals(prints.size, prints.values.toSet().size, prints.entries.groupBy({ it.value }, { it.key }).values.filter { it.size > 1 }.toString())
     }
+
+    @Test
+    fun `Loot · two runs agree on every tick`() {
+        val worlds = listOf(loot().world(seed = 1), loot().world(seed = 1))
+            repeat(900) {
+            for (world in worlds) rules.step(world, lootPilot(world))
+            assertEquals(worlds[0].fingerprint(), worlds[1].fingerprint(), "tick ${worlds[0].tick}")
+        }
+    }
+
+    @Test
+    fun `State · a copy remembers which buttons are down`() {
+        val world = loot().world(seed = 1)
+        val near = world.addItem("bandage", world.soldier.pos)
+        rules.step(world, Input(take = near + 1))
+        val copy = world.copy()
+        for (each in listOf(world, copy)) rules.step(each, Input(take = near))
+        assertEquals(listOf(0, 0), listOf(world, copy).map { it.soldier.bag.size }, "A press that was held is no new press")
+    }
 }
