@@ -59,6 +59,8 @@ internal class ChapterRun(val operation: Int, private val onWin: (ChapterRun) ->
             if (chapter.result == Result.WON) onWin(this)
             if (chapter is Baaz && chapter.crossingInView) {
                 lens.crossing(chapter.x, chapter.y, chapter.bridgeTick)
+            } else if (chapter is Rasad && chapter.throwView >= 0) {
+                lens.ledge(chapter.x, chapter.y, chapter.grenadeX, chapter.throwView)
             } else lens.frame(chapter.x, chapter.y, gait, input.escort && canCheckEscort)
             observe(input)
             debt -= 1_000_000_000L
@@ -103,6 +105,23 @@ internal class RouteLens : ShotLens {
         north = y
     }
 
+    /** Let the thrower's hand, flight and burst stay visible during the dodge.
+     * The fixed landing mark anchors the composition, never the moving projectile. */
+    fun ledge(x: Double, y: Double, mark: Double, age: Int) {
+        val t = minOf(age / 18.0, (LedgeGrenade.VIEW_END - age) / 21.0).coerceIn(.0, 1.0)
+        val blend = t * t * (3.0 - 2.0 * t)
+        val aspect = if (cy > 0) cx / cy else 1.0
+        val offset = (.52 * (mark - x) + 1.65).coerceIn(-2.9, 2.9)
+        val back = maxOf(8.3, (9 - x - offset) * 1.64 / aspect - (44.0 - y)).coerceAtMost(12.5)
+        east = x + offset * blend
+        north = y
+        behind = 4.3 + (back - 4.3) * blend
+        eyeHeight = 2.72 + (2.87 + .20 * (back - 8.3)) * blend
+        pitch = Math.toRadians(14.5 - 1.0 * blend)
+        c = cos(pitch)
+        s = sin(pitch)
+    }
+
     /** Keep the hero and the crossing in the same north-facing view. On a
      * square screen a little more distance leaves both banks inside the frame. */
     fun crossing(x: Double, y: Double, age: Int) {
@@ -113,8 +132,8 @@ internal class RouteLens : ShotLens {
         east = x * (1.0 - .40 * blend)
         north = y
         behind = 4.3 + (back - 4.3) * blend
-        eyeHeight = 2.72 + (2.2 + .19 * (back - 7.9)) * blend
-        pitch = Math.toRadians(14.5 - 1.5 * blend)
+        eyeHeight = 2.72 + (2.78 + .19 * (back - 7.9)) * blend
+        pitch = Math.toRadians(14.5 + 1.35 * blend)
         c = cos(pitch)
         s = sin(pitch)
     }

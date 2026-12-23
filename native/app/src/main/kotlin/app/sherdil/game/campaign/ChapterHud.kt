@@ -394,9 +394,8 @@ internal class ChapterHud(
     private fun throwWarning(canvas: Canvas, game: Rasad) {
         val u = unit
         val tenths = (game.grenadeIn + 2) / 3
-        val inside = hypot(game.x - game.grenadeX, game.y - game.grenadeY) < LedgeGrenade.RADIUS
-        val label = if (inside) "MOVE" else "CLEAR"
-        val color = if (inside) RED else GREEN
+        val label = game.throwSafety
+        val color = if (label == "MOVE") RED else GREEN
         panel(canvas, 12f * u, 114f * u, 107f * u, 137f * u)
         text(canvas, label, 20f * u, 130f * u, 11f, color)
         text(canvas, "${tenths / 10}.${tenths % 10}s", 98f * u, 130f * u, 11f, CREAM, Paint.Align.RIGHT)
@@ -449,7 +448,7 @@ internal class ChapterHud(
                 circle(canvas, x, y, 2f * u, CREAM)
             }
             Feature.BLAST -> {
-                if (run.chapter is Rasad && scale == 2.15) return
+                if (run.chapter is Rasad && scale == LedgeGrenade.FLASH_SIZE) return
                 circle(canvas, x, y, 15f * u, ALERT_WASH)
                 circle(canvas, x, y, 12f * u, RED, stroke = 2f * u)
                 circle(canvas, x, y, 4f * u, GOLD)

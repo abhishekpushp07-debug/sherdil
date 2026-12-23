@@ -36,6 +36,8 @@ internal class Rasad : Chapter {
     val grenadeX get() = grenade.x
     val grenadeY get() = grenade.north
     val grenadeIn get() = if (step == 1) grenade.remaining else 0
+    val throwSafety get() = grenade.safety.name
+    val throwView get() = if (step == 1) grenade.viewTick else -1
     val grenadeImpact get() = step == 1 && grenade.impact
     private var living = COLUMN_SIZE
     private var lead = -2.0
@@ -97,6 +99,8 @@ internal class Rasad : Chapter {
             step == 3 && work in 14..45 -> "Counterfire on the ledge. Hold Low."
             fuse > 0 -> "Fuse lit. Leave the blast ring."
             step == 1 && phaseTicks % 150 in 138..149 -> "Incoming from the ledge. Get low."
+            grenadeIn > 0 && throwSafety == "COVER" -> "Stay low behind the rock."
+            grenadeIn > 0 && throwSafety == "CLEAR" -> "Stay clear until the blast."
             grenadeIn > 0 -> "Throw from the east ledge. Clear the marked ring."
             step == 2 && repelled && fordTicks - retreatAt < 44 -> "They broke. Hold your fire."
             step == 2 && belt == 0 -> "Belt empty. Stay behind the bank."
@@ -327,6 +331,11 @@ internal class Rasad : Chapter {
             else -> 128.0
         }
         y = (y + dy * pace).coerceIn(-4.0, limit)
+        val contact = LedgeGrenade.movePastRock(x, y)
+        if (contact != null) {
+            x = contact.x
+            y = contact.y
+        }
     }
 
     private fun advanceColumn(limit: Double, spacing: Double = 6.0) {
