@@ -8,6 +8,7 @@ import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.fingerprint
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
@@ -26,7 +27,8 @@ class WalkTest {
             val heading = foe.heading
             var walk = Walk.WALKING
             play(1, Rules.BASE.with(Stage.AI) { walk = walkTo(this, foe, to(index), speed) })
-            assertTrue(distance(from, foe.pos) <= speed * DT + 1e-9, "He jumped")
+            // Where a box meets a circle, slide can push a body up to 2 cm farther than its step.
+            assertTrue(distance(from, foe.pos) <= speed * DT + 0.02, "He jumped")
             assertTrue(abs(turn(heading, foe.heading)) <= PI * DT + 1e-9, "He snapped round")
             assertEquals((foe.pos.x - from.x) / DT, foe.velocity.x, 1e-6)
             assertEquals((foe.pos.y - from.y) / DT, foe.velocity.y, 1e-6)
@@ -76,5 +78,63 @@ class WalkTest {
         world.foes[0].pos = Vec2(21.0, 18.75)
         world.play(30)
         assertEquals(Walk.WALKING, world.walk(2.0, limit = 80) { Vec2(20.0, 5.0) }.first)
+    }
+
+    @Test
+    fun `Walk · he walks right onto an open place, also when it is close behind him`() {
+        for (to in listOf(Vec2(20.0, 20.25), Vec2(20.0, 10.0), Vec2(27.3, 24.1), Vec2(3.0, 20.0))) {
+            val world = field(start)
+            assertEquals(Walk.ARRIVED, world.walk(1.4) { to }.first)
+            assertEquals(0.0, distance(world.foes[0].pos, to), 0.01)
+        }
+    }
+
+    @Test
+    fun `Walk · nobody arrives where no body fits`() {
+        for (to in listOf(Vec2(0.0, 0.0), Vec2(60.0, 0.0), Vec2(0.0, 60.0), Vec2(0.0, 20.0), Vec2(20.0, 0.0))) {
+            val world = field(Vec2(to.x.coerceIn(3.0, 57.0), to.y.coerceIn(3.0, 57.0)))
+            assertEquals(Walk.STUCK, world.walk(2.0) { to }.first, "$to")
+            assertEquals(null, world.problem())
+        }
+        assertEquals(Walk.ARRIVED, field(Vec2(3.0, 3.0)).walk(2.0) { Vec2(0.2, 0.2) }.first)
+    }
+
+    @Test
+    fun `Walk · every new try takes its full three seconds`() {
+        val world = field(start)
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(17.0, 18.0, 6.0, 0.4))
+        world.walk(2.0) { Vec2(20.0, 10.0) }
+        assertEquals(List(3) { Walk.STUCK to 90 }, List(3) { world.walk(2.0) { Vec2(20.0, 10.0) } })
+    }
+
+    @Test
+    fun `Walk · a man pushed off his place walks back`() {
+        val world = field(start)
+        val to = Vec2(20.0, 15.0)
+        world.walk(2.0) { to }
+        world.foes[0].pos = Vec2(20.0, 10.0)
+        val (walk, ticks) = world.walk(2.0) { to }
+        assertEquals(Walk.ARRIVED, walk)
+        assertTrue(ticks > 75)
+        assertEquals(0.0, distance(world.foes[0].pos, to), 0.01)
+    }
+
+    @Test
+    fun `Walk · a copy made in mid walk and mid warning plays on alike`() {
+        val rules = RULES.with(Stage.AI) { world ->
+            walkTo(world, world.foes[0], Vec2(20.0, 10.0), 1.4)
+            world.mind().taken = true
+        }
+        for (ticks in listOf(1, 7, 40, 85, 100, 120, 200)) {
+            val world = field(start)
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(17.0, 18.0, 6.0, 0.4))
+            startTell(world, world.foes[0], Act.THROW, 5.0)
+            world.play(ticks, rules)
+            val copy = world.copy()
+            repeat(200) {
+                assertEquals(world.play(1, rules), copy.play(1, rules))
+                assertEquals(world.fingerprint(), copy.fingerprint(), "Copied after $ticks ticks")
+            }
+        }
     }
 }

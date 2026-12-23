@@ -13,11 +13,13 @@ private const val HEAVY_LOAD = 0.8
 private const val HEAVY_COST = 1.25
 
 /** Carried weight as a share of what he can carry. */
-val Soldier.load get() = ammo.weight / packCapacity(0)
+val Soldier.load get() = carriedWeight / packCapacity(pack)
+
+val Soldier.overloaded get() = load > HEAVY_LOAD
 
 val Soldier.heavyGun get() = Slot.entries.any { (this[it]?.weapon?.weight ?: 0.0) >= HEAVY_GUN }
 
-private val Soldier.effort get() = (if (load > HEAVY_LOAD) HEAVY_COST else 1.0) * (if (heavyGun) HEAVY_COST else 1.0)
+private val Soldier.effort get() = (if (overloaded) HEAVY_COST else 1.0) * (if (heavyGun) HEAVY_COST else 1.0)
 
 private fun spend(world: World, cost: Double) {
     val soldier = world.soldier

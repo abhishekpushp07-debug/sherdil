@@ -1,6 +1,9 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.Avoid
 import app.sherdil.ai.fight.gridOf
+import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.Foe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
@@ -45,6 +48,16 @@ fun flankGoal(world: World, from: Vec2, known: Vec2, facing: Double): Vec2? {
         least = metres
     }
     return best
+}
+
+/** A place beside or behind the soldier, and the front that the way there keeps out of. */
+data class FlankPlan(val goal: Vec2, val avoid: Avoid)
+
+/** How this foe would go round the soldier, from what he remembers alone. Null when he fights nobody or finds no place. */
+fun planFlank(world: World, foe: Foe): FlankPlan? {
+    val known = quarry(world, foe) ?: return null
+    val facing = Senses.of(world)[foe].lastSeenHeading ?: return null
+    return flankGoal(world, foe.pos, known, facing)?.let { FlankPlan(it, Avoid(known, facing)) }
 }
 
 /** Whether cover beside a place hides a man who ducks there from someone who stands over there. */

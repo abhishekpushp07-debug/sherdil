@@ -16,7 +16,13 @@ import kotlin.test.assertFailsWith
 
 class GuardTest {
     @Test
-    fun `Guard · nothing in the world is lost by a copy or a save`() = assertEveryFieldIsSaved(records(), fullWorld())
+    fun `Guard · nothing in the world is lost by a copy or a save`() = assertEveryFieldIsSaved(fullWorld(), records()::saveAndOpen)
+
+    @Test
+    fun `Guard · an empty pocket is no obstacle, and whatever is captured opens again`() {
+        val world = fullWorld().also { for (calibre in Calibre.entries) it.soldier.ammo.take(calibre, 150) }
+        assertEveryFieldIsSaved(world, records()::saveAndOpen)
+    }
 
     private fun assertCaught(by: String, check: () -> Unit) {
         assertContains(assertFailsWith<AssertionError>("Nobody noticed $by", check).message.orEmpty(), by)
@@ -53,27 +59,37 @@ class GuardTest {
     /** It was written before anybody could be calm. */
     private object MindCodec : PartCodec<Mind> {
         override val name = "mind"
+        override val version = 1
         override fun write(part: Mind, to: SaveWriter) {
             to.int((part.mood as Mood.Angry).level)
             to.list(part.route) { long(it) }
             to.optional(part.tired) { long(it) }
         }
 
-        override fun read(from: SaveReader) = Mind(Mood.Angry(from.int()), from.list { long() }, from.optional { long() })
+        override fun read(from: SaveReader, version: Int) = Mind(Mood.Angry(from.int()), from.list { long() }, from.optional { long() })
     }
 
     @Test
     fun `Guard · a new kind of a sealed type that the codec does not know is caught`() = assertCaught("Mind.mood") {
-        val records = Records(RULES, { Place(SAMPLE) }, listOf(MemoryCodec(), MindCodec))
-        assertEveryFieldIsSaved(records, fullWorld().also { it.parts["mind"] = Mind() })
+        assertPartIsSaved(MindCodec, Mind())
     }
 
-    private fun guard(part: Part) = assertEveryFieldIsSaved(fullWorld().also { it.parts["part"] = part }) { it.copy() }
+    /** Loses nothing, because only what the guard says about the part matters here. */
+    private class Perfect : PartCodec<Part> {
+        override val name = "part"
+        override val version = 1
+        private val written = ArrayList<Part>()
+        override fun write(part: Part, to: SaveWriter) = to.int(written.size).also { written += part.copy() }
+        override fun read(from: SaveReader, version: Int) = written[from.int()].copy()
+    }
+
+    private fun guard(part: Part) = assertPartIsSaved(Perfect(), part)
 
     @Test
     fun `Guard · a list with one entry proves nothing about its order`() {
         guard(Mind())
         assertCaught("the order of Mind.route") { guard(Mind(route = listOf(3))) }
+        assertCaught("two different values of it into the Mind you passed") { guard(Mind(route = listOf(3))) }
     }
 
     @Test
@@ -82,7 +98,7 @@ class GuardTest {
             override fun copy() = Hunter(foe.copy())
             override fun digest(into: Digest) = Unit
         }
-        val world = fullWorld()
+        val world = sampleWorld()
         world.parts["hunter"] = Hunter(world.foes[0])
         assertCaught("foe is the same as world.foes[0]") { assertEveryFieldIsSaved(world) { it.copy() } }
     }
@@ -103,5 +119,15 @@ class GuardTest {
             override fun digest(into: Digest) = Unit
         }
         assertCaught("Leader.body") { guard(Leader()) }
+    }
+
+    @Test
+    fun `Guard · a part that its codec loses is caught, and the message says where to look`() {
+        val forgetful = object : MemoryCodec() {
+            override fun read(from: SaveReader, version: Int) = super.read(from, version).also { it.lastSeen.replaceAll { _, _ -> 1.5 } }
+        }
+        val memory = Memory(sortedMapOf(5L to 1.5))
+        assertPartIsSaved(MemoryCodec(), memory)
+        assertCaught("Memory.lastSeen is not saved, so write and read it in the part's codec") { assertPartIsSaved(forgetful, memory) }
     }
 }

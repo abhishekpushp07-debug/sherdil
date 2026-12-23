@@ -51,12 +51,12 @@ class LossTextTest {
     }
 
     @Test
-    fun `Loss text · a fall gives the facts and one thing to do next time`() {
+    fun `Loss text · a fall gives the facts and one line with the cause and what to do`() {
         val advice = mapOf(
-            Reason.BLAST to "Keep clear of the blast.",
-            Reason.EXPOSED_SIDE to "Keep cover in between.",
-            Reason.RELOADING_IN_THE_OPEN to "Reload behind cover.",
-            Reason.OPEN_GROUND to "Move from cover to cover.",
+            Reason.BLAST to "Blast too close: keep away.",
+            Reason.EXPOSED_SIDE to "Side exposed: shift cover.",
+            Reason.RELOADING_IN_THE_OPEN to "Reload in the open: use cover.",
+            Reason.OPEN_GROUND to "In the open: get to cover.",
         )
         for (reason in Reason.entries) {
             val text = fallen(FoeKind.BANDOOKCHI, Cause.BULLET, 20.4, reason).text(Language.ENGLISH)
@@ -119,6 +119,28 @@ class LossTextTest {
         assertTrue(layout.bottom <= LossPicture.textBottom, "${report.text(language)} ends at ${layout.bottom} of ${LossPicture.textBottom}")
         assertTrue(layout.left + layout.widest <= LossPicture.textRight, "${report.text(language)} is too wide")
         assertTrue(layout.adviceLines <= 1, "${report.text(language)} needs ${layout.adviceLines} lines of advice")
+    }
+
+    @Test
+    fun `Loss text · the arrow points to where the shot came from`() {
+        /** How far right and down of the dial's middle the arrow's tip is, in dp. */
+        fun tip(lookingAt: Double): Pair<Double, Double> {
+            // The shot comes from the west.
+            val report = fallen(FoeKind.BANDOOKCHI, Cause.BULLET, 20.0, reason = null).copy(viewHeading = lookingAt * PI / 180)
+            val image = LossPicture.draw(report, Language.ENGLISH)
+            val reach = (LossPicture.ARROW / 2 * LossPicture.PIXELS).toInt()
+            val (x, y) = LossPicture.dial.run { (this.x * LossPicture.PIXELS).toInt() to (this.y * LossPicture.PIXELS).toInt() }
+            val arrow = (-reach..reach).flatMap { dx -> (-reach..reach).map { dx to it } }
+                .filter { (dx, dy) -> image.getRGB(x + dx, y + dy) == LossPicture.yellow.rgb }
+            val (dx, dy) = arrow.maxBy { (dx, dy) -> dx * dx + dy * dy }
+            return dx / LossPicture.PIXELS to dy / LossPicture.PIXELS
+        }
+        // Looking north-west, he was shot from ahead on the left. Looking south-east, from behind on the right.
+        for ((heading, x, y) in listOf(Triple(315.0, -24.0, -24.0), Triple(135.0, 24.0, 24.0))) {
+            val (right, down) = tip(heading)
+            assertEquals(x, right, 2.0, "looking at $heading")
+            assertEquals(y, down, 2.0, "looking at $heading")
+        }
     }
 
     @Test
