@@ -60,7 +60,7 @@ private fun View.shows(points: List<Pair<Vec2, Double>>) = points.any { (at, up)
 
 class LossViewTest {
     @Test
-    fun `Loss view · the camera leaves the fallen man within half a second, or 0,6 s with less motion, and does not come back`() {
+    fun `Loss view · the camera leaves the fallen man within half a second, a little later with less motion, and does not come back`() {
         for (camera in cameras) {
             assertTrue(camera.shows(man), "$camera must begin with him in the picture")
             for (tenths in 5..100) assertTrue(!fall.viewAfter(tenths / 10.0, camera).shows(man), "$camera shows him after $tenths tenths")
