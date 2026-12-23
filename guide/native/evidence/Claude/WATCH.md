@@ -26,23 +26,25 @@ The nights can be played again: probe, patch and starts are in [WATCH-nights](WA
 
 ## Motion
 
-Reported ready, not judged on film yet: the crouch (M9) in `399d942f`, the foes' raise (M3) in `ab622492`, the foes' recoil and hits (M6, M7) in `36cc5808`. M09 is repairing M1, M10 the soldier's part of M5 to M8 and M10.
+Judged twice: at `c24de689`, and at `0972334e` with M02's raise (`ab622492`) and M01's crouch (`399d942f`). The foes' recoil and hits (`36cc5808`) are ready and not judged yet.
 
-| # | Film and second | What is seen | Cause | Owner |
-|---|---|---|---|---|
-| M1 | follow0, 7.40 to 9.03 s and every crouch | The crouched soldier floats and treads on the spot, no boot on the ground. **Spoils the fight** | In `Legs.fit()` the loop that raises the heel is off for `Gait.STILL`, so the whole boot is lifted | M09, M01 |
-| M2 | all | The dead stay on their feet. **Spoils the fight** | No fall exists | M02 |
-| M3 | follow7, 6.17 s | A foe's gun jumps between belly and shoulder in one frame, 35 degrees, 41 times. **Spoils the fight** | Foes have no raise | M02 |
-| M4 | player, 7.17 s | A warning at 20 m can hardly be noticed: the man is 36 to 50 of 720 pixels high | The raise takes one frame and there is no other sign | M02 for the raise; Codex for a sign on the screen (N032) and a sound (N031) |
-| M5 | follow0, 6.30 to 6.73 s and 7.43 to 9.07 s | The rifle goes through the sandbags, 215 of 361 ticks | `hold` knows nothing of cover, and he stands 0.8 m from it | M10, M01 |
-| M6 | follow0, 5.13 and 9.30 s | No recoil at all, for foes neither | No kick exists | M10 |
-| M7 | follow0, 7.27 s | Hit for 17 health, he does not react. Foes 4 (9.30 s) and 6 (11.27 s) lose 59 and do not either | No reaction exists | M10, M02 |
-| M8 | follow7, 7.67 to 8.93 s | Standing foes are statues, all in the same pose | After `hold` the head points along the gun, so glances are lost; no breath is visible | M02, M10 |
-| M9 | follow0, 6.17 s | He drops and rises without weight, the head falls 11.7 cm in the first tick | `stride.toward(goal, 0.3)` takes its largest step first | M01, M09 |
-| M10 | follow0, 7.70 and 9.53 s | The soldier's gun drops in one frame, 33 degrees | The film had to choose how far the gun is raised, because no code says it; the app will have the same gap | M10 |
-| M11 | follow7, 16 s, foe 5 | In a fast turn the left hand leaves the gun by up to 3 cm. Only on a close look | The gun turns faster than the hips | M10 |
-| M12 | follow7, 9.53 s | A flash on a lowered gun | Our drawing | M05 |
+| # | Film and second | What is seen | Cause | Owner | State |
+|---|---|---|---|---|---|
+| M1 | follow0, 7.40 to 9.03 s and every crouch | The crouched soldier floats and treads on the spot, no boot on the ground. **Spoils the fight** | In `Legs.fit()` the loop that raises the heel is off for `Gait.STILL`, so the whole boot is lifted | M09, M01 | **Repaired behind cover**, `399d942f`: 0 of 2,040 samples without a loaded boot, before 893. M09 repairs the open ground |
+| M2 | all | The dead stay on their feet. **Spoils the fight** | No fall exists | M02 | First fall being connected |
+| M3 | follow7, 6.17 s | A foe's gun jumps between belly and shoulder in one frame, 35 degrees, 41 times. **Spoils the fight** | Foes have no raise | M02 | **Repaired**, `ab622492`: 0 jumps over 15 degrees, before 42 |
+| M4 | player, 7.17 s | A warning at 20 m can hardly be noticed: the man is 36 to 50 of 720 pixels high | The raise takes one frame and there is no other sign | M02 for the raise; Codex for a sign on the screen (N032) and a sound (N031) | Better: he raises over 9 ticks. Still lost at real size, needs the sign |
+| M5 | follow0, 6.30 to 6.73 s and 7.43 to 9.07 s | The rifle goes through the sandbags, 215 of 361 ticks | `hold` knows nothing of cover, and he stands 0.8 m from it | M10, M01 | Open: now 239 of 361 ticks, but less deep, 27 percent of the gun, before 44 |
+| M6 | follow0, 5.13 and 9.30 s | No recoil at all, for foes neither | No kick exists | M10 | Foes ready to judge, soldier being built |
+| M7 | follow0, 7.27 s | Hit for 17 health, he does not react. Foes 4 (9.30 s) and 6 (11.27 s) lose 59 and do not either | No reaction exists | M10, M02 | Foes ready to judge, soldier open |
+| M8 | follow7, 7.67 to 8.93 s | Standing foes are statues, all in the same pose | After `hold` the head points along the gun, so glances are lost; no breath is visible | M02, M10 | Open |
+| M9 | follow0, 6.17 s | He drops and rises without weight, the head falls 11.7 cm in the first tick | `stride.toward(goal, 0.3)` takes its largest step first | M01, M09 | Rising repaired. Dropping starts softer, but the rules give it 5 ticks for 51 cm, so he still looks pulled down |
+| M10 | follow0, 7.70 and 9.53 s | The soldier's gun drops in one frame, 33 degrees | The film had to choose how far the gun is raised, because no code says it; the app will have the same gap | M10 | Open: 8 jumps |
+| M11 | follow7, 16 s, foe 5 | In a fast turn the left hand leaves the gun by up to 3 cm. Only on a close look | The gun turns faster than the hips | M10 | **Repaired** by FoeBody: gun and hips at most 11 degrees apart |
+| M12 | follow7, 9.53 s | A flash on a lowered gun | Our drawing | M05 | Half: 12.80 s remains |
+| M13 | follow0, 9.47 and 11.33 s | He fires with the muzzle at 0.97 m, inside the 1.0 m wall | The drop now starts while the rules still let him shoot | M10, M01 | New |
+| M14 | follow0, every crouch | His helmet stands 13 cm above the wall while he is protected | `BehindTest` measures the pose before `hold`, and `hold` probably straightens his back | M10, M01 | New |
 
-Pictures of M1, M5, M9 and M6, from top to bottom: [WATCH-faults-soldier.jpg](WATCH-faults-soldier.jpg).
+Pictures of M1, M5, M9 and M6, from top to bottom: [WATCH-faults-soldier.jpg](WATCH-faults-soldier.jpg). Pictures of M13, M5, M10 with M12, and M9 at `0972334e`: [WATCH-faults-soldier2.jpg](WATCH-faults-soldier2.jpg).
 
 **Good, leave it alone:** planted boots slide at most 0.08 cm, steps fit the speed, heel strike and toe-off are right, feet step round in a turn, the hips follow the gun, and the right palm stays on the grip in every frame.
