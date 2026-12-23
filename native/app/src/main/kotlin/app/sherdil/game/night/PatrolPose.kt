@@ -38,7 +38,10 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var packed = false
     private val movingBox = if (player) FloatArray(16) else null
+    private val movingAction = if (player) FloatArray(4) else null
     var magazineDelta: FloatArray? = null
+        private set
+    var mechanism: FloatArray? = null
         private set
     private var weaponFrame: Frame? = null
     private var sentry: GuardSample? = null
@@ -67,6 +70,7 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
     fun observe(world: World) {
         packed = false
         magazineDelta = null
+        mechanism = null
         walker.observe(onSnow(world))
         recent?.observe(world)
         lowStance?.observe(world)
@@ -155,13 +159,7 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         val hold = if (low == .0) checkNotNull(upright)
             else bracedHold(pose, weapon, low, direction, pitch, raised, dip, upright, posture.crawl, posture.slope)
         val hands = history.hands(hold.pouch)
-        val box = hands?.box
-        if (box != null && (weapon == Weapon.INSAS || weapon == Weapon.AK || weapon == Weapon.PISTOL)) {
-            val well = SOCKETS.getValue(weapon).feed!!
-            if (box.at != well || box.place.turn != Quat.IDENTITY) {
-                magazineDelta = magazine(box.place, well)
-            }
-        }
+        if (hands != null) weaponParts(weapon, hands)
         val man = if (hands == null) hold else hold.with(weapon, hands)
         val gun = if (upper == UpperPose.SHOOTING && (sinceShot ?: Long.MAX_VALUE) >= FLASH_TICKS &&
             body.action == null && body.raised == 0.0 && body.stance == Stance.STAND &&
@@ -170,9 +168,40 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         return pack(man.pose, place, place.frame * gun)
     }
 
+    private fun weaponParts(weapon: Weapon, hands: Handling) {
+        val feed = SOCKETS.getValue(weapon).feed ?: return
+        val loose = weapon == Weapon.SHOTGUN || weapon == Weapon.SNIPER || weapon == Weapon.LMG
+        val box = hands.box
+        if (box != null && (loose || weapon == Weapon.INSAS || weapon == Weapon.AK || weapon == Weapon.PISTOL)) {
+            if (loose || box.at != feed || box.place.turn != Quat.IDENTITY) {
+                magazineDelta = magazine(box.place, feed, loose)
+            }
+        }
+        // A bolt or lid can move while the other hand carries a round.
+        // In grip space the motion stays in the YZ plane. Four scalars
+        // suffice for rotation about the hinge plus translation.
+        if (weapon == Weapon.SNIPER && hands.bolt != .0) {
+            val action = checkNotNull(movingAction)
+            action.fill(0f)
+            action[3] = (BOLT_TRAVEL * hands.bolt).toFloat()
+            mechanism = action
+        } else if (weapon == Weapon.LMG && hands.lid != .0) {
+            val (pivot, end) = lidEnds(feed, hands.lid)
+            val axis = (end - pivot).unit()
+            val c = axis.z - 1.0
+            val s = -axis.y
+            val action = checkNotNull(movingAction)
+            action[0] = c.toFloat()
+            action[1] = s.toFloat()
+            action[2] = (s * pivot.z - c * pivot.y).toFloat()
+            action[3] = (-s * pivot.y - c * pivot.z).toFloat()
+            mechanism = action
+        }
+    }
+
     // The box is baked seated. Rotate about the lip, then take the lip to
     // the palm. A zero delta leaves an inactive or slung weapon unchanged.
-    private fun magazine(to: Frame, well: Vec3): FloatArray {
+    private fun magazine(to: Frame, well: Vec3, loose: Boolean): FloatArray {
         val delta = checkNotNull(movingBox)
         fun put(i: Int, v: Vec3) {
             delta[i] = v.x.toFloat()
@@ -183,6 +212,9 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         put(4, to.turn * Vec3.UP - Vec3.UP)
         put(8, Vec3.FORWARD - to.turn * Vec3.FORWARD)
         put(12, to.at - to.turn * well)
+        // Only the three spatial components act on a point. W enables
+        // loose rounds, which disappear once inside the closed action.
+        delta[15] = if (loose) 1f else 0f
         return delta
     }
 

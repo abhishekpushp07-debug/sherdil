@@ -8,6 +8,7 @@ material {
     parameters : [
         { type : float4, name : flare, precision : high },
         { type : mat4, name : magazineDelta, precision : high },
+        { type : float4, name : mechanism, precision : high },
         { type : sampler2d, name : joints, precision : high }
     ]
 }
@@ -29,8 +30,15 @@ vertex {
         float brim = 1.652 - 0.036 * smoothstep(-0.075, -0.015, local.z)
                            - 0.030 * smoothstep(0.030, 0.120, local.z);
         material.bindPoint = vec4(local.x, local.y - 1.0, local.z, local.y - brim);
-        // 120/255 is the moving box. Keep the steel print on the original cut.
-        if (material.color.a < 0.485) local.xyz += (materialParams.magazineDelta * local).xyz;
+        // Keep the finish in the original cut. Roles 112/120 are loose
+        // rounds and boxes, 124 is the bolt or lid. The gun stays on 128.
+        if (material.color.a < 122.0/255.0) {
+            local.xyz += (materialParams.magazineDelta * local).xyz;
+            if (material.color.a < 116.0/255.0) local.xyz *= materialParams.magazineDelta[3].w;
+        } else if (material.color.a < 126.0/255.0) {
+            highp vec4 m = materialParams.mechanism;
+            local.yz += mat2(m.x, m.y, -m.y, m.x) * local.yz + m.zw;
+        }
         highp ivec4 ids = ivec4(getCustom0() * 255.0 + 0.5);
         highp vec4 weights = getCustom1();
         highp vec3 p = posed(ids.x, local) * weights.x;

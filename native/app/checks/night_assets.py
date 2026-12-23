@@ -124,6 +124,10 @@ def audit(path):
                 expected_roles = {255, 176}
             elif name in ("insas", "ak", "pistol"):
                 expected_roles = {128, 120}
+            elif name in ("lmg", "sniper"):
+                expected_roles = {128, 124, 112}
+            elif name == "shotgun":
+                expected_roles = {128, 112}
             else:
                 expected_roles = {192 if pack else 128}
             roles = []
@@ -142,6 +146,11 @@ def audit(path):
             assert max(faces) < n and not data.read(1)
             if 120 in expected_roles:
                 assert roles.count(120) >= 64
+            if 124 in expected_roles:
+                assert roles.count(124) >= 24
+            if 112 in expected_roles:
+                assert 32 <= roles.count(112) <= 1100
+            if 128 in expected_roles:
                 assert all(roles[a] == roles[b] == roles[c] for a, b, c in
                            zip(faces[0::3], faces[1::3], faces[2::3]))
             if name in ("soldier", "sentry"):

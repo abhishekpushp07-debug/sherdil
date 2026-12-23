@@ -242,6 +242,7 @@ internal class ValleyRenderer(data: ValleyData) {
         private val seated = FloatArray(16)
         private lateinit var playerCloth: MaterialInstance
         private var movingMagazine = false
+        private var movingAction = false
         private var active = 0
         private var lastTick = -1L
         private var current: World? = null
@@ -299,6 +300,7 @@ internal class ValleyRenderer(data: ValleyData) {
             val cloth = own(material.createInstance(), engine::destroyMaterialInstance)
             cloth.setParameter("joints", joints, nearest)
             cloth.setParameter("magazineDelta", MaterialInstance.FloatElement.MAT4, seated, 0, 1)
+            cloth.setParameter("mechanism", 0f, 0f, 0f, 0f)
             flare.attach { x, z, inverseRadius, strength ->
                 cloth.setParameter("flare", x, z, inverseRadius, strength)
             }
@@ -362,6 +364,12 @@ internal class ValleyRenderer(data: ValleyData) {
                         playerCloth.setParameter("magazineDelta", MaterialInstance.FloatElement.MAT4,
                             delta ?: seated, 0, 1)
                         movingMagazine = delta != null
+                    }
+                    val action = rig.mechanism
+                    if (action != null || movingAction) {
+                        val m = action ?: seated
+                        playerCloth.setParameter("mechanism", m[0], m[1], m[2], m[3])
+                        movingAction = action != null
                     }
                     left.update(world, pose)
                     right.update(world, pose)

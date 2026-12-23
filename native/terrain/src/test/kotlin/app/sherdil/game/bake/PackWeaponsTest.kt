@@ -1,6 +1,7 @@
 package app.sherdil.game.bake
 
 import app.sherdil.actors.rig.JOINTS
+import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.rig.Surface
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.tools.block
@@ -83,6 +84,10 @@ class PackWeaponsTest {
                     else assertTrue(detachable && kotlin.math.abs(x) < .022 && z in -.21..-.08)
                     top = maxOf(top, y)
                     foot = minOf(foot, y)
+                } else if (roles[i] == 112) {
+                    assertTrue(weapon == Weapon.SHOTGUN || weapon == Weapon.SNIPER || weapon == Weapon.LMG)
+                } else if (roles[i] == 124) {
+                    assertTrue(weapon == Weapon.SNIPER || weapon == Weapon.LMG)
                 } else {
                     assertEquals(128, roles[i])
                     // No stationary duplicate of the curved box, its ribs, or its foot.
@@ -103,6 +108,35 @@ class PackWeaponsTest {
                 assertEquals(first, role())
             }
             assertEquals(0, data.remaining())
+        }
+    }
+
+    @Test fun eachLooseRoundFitsItsPortAndTheBeltDrapesOverTheNearEdge() {
+        for (weapon in listOf(Weapon.SHOTGUN, Weapon.SNIPER, Weapon.LMG)) {
+            val data = ByteBuffer.wrap(packPatrol(emptyList(), weapon))
+            val n = data.getInt(8)
+            data.position(16)
+            data.order(ByteOrder.LITTLE_ENDIAN)
+            val points = mutableListOf<Vec3>()
+            repeat(n) {
+                val p = Vec3(data.float.toDouble(), data.float.toDouble(), data.float.toDouble())
+                if (data.int ushr 24 == 112) points += p - SOCKETS.getValue(weapon).feed!!
+                data.position(data.position() + 12)
+            }
+            assertTrue("missing round or excess vertices on $weapon", points.size in 32..1100)
+            val extent = points.maxOf { it.z } - points.minOf { it.z }
+            val expected = when (weapon) {
+                Weapon.SHOTGUN -> .070
+                Weapon.SNIPER -> .090
+                else -> .056
+            }
+            assertEquals(expected, extent, .001)
+            if (weapon == Weapon.LMG) {
+                assertTrue(points.any { it.x < -.07 && it.y < -.115 })
+                assertTrue(points.any { it.x > .01 && it.y > .0 })
+            } else {
+                assertTrue(points.all { kotlin.math.abs(it.x) < .011 && kotlin.math.abs(it.y) < .011 })
+            }
         }
     }
 

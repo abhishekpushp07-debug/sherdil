@@ -59,10 +59,12 @@ class ReloadPosePauseTest {
         }
 
         fun magazine(): FloatArray? = patrol.pose(man.id).magazineDelta?.copyOf()
+        fun mechanism(): FloatArray? = patrol.pose(man.id).mechanism?.copyOf()
 
         fun pauseAtTransfer() {
             val before = palette()
             val box = magazine()
+            val moving = mechanism()
             val tick = game.world.tick
             val action = man.action
             val fingerprint = game.world.fingerprint()
@@ -74,6 +76,7 @@ class ReloadPosePauseTest {
             repeat(3) {
                 assertArrayEquals(before, palette(), .0f)
                 if (box != null) assertArrayEquals(box, magazine(), .0f)
+                if (moving != null) assertArrayEquals(moving, mechanism(), .0f)
             }
             assertEquals(fingerprint, game.world.fingerprint())
         }
@@ -157,6 +160,30 @@ class ReloadPosePauseTest {
                         swing = maxOf(swing, base.z - well.z - (foot.z - top.z))
                     }
                 }
+                if (weapon == Weapon.SHOTGUN || weapon == Weapon.SNIPER || weapon == Weapon.LMG) {
+                    val feed = requireNotNull(SOCKETS.getValue(weapon).feed)
+                    val delta = interrupted.magazine()
+                    if (part == null) assertNull("phantom round for $weapon on $i", delta)
+                    else {
+                        val visible = requireNotNull(delta) { "missing $weapon round at tick $i" }
+                        assertEquals(1f, visible[15], .0f)
+                        assertEquals(.0, (feed + visible.applyTo(0, feed) - part.at).length, .0001)
+                    }
+                    val moving = interrupted.mechanism()
+                    fun posed(p: Vec3): Vec3 {
+                        val m = moving ?: return p
+                        return p + Vec3(.0, p.y * m[0] - p.z * m[1] + m[2], p.y * m[1] + p.z * m[0] + m[3])
+                    }
+                    if (weapon == Weapon.LMG) {
+                        val (hinge, tail) = lidEnds(feed, .0)
+                        assertEquals(.0, (posed(hinge) - hinge).length, .00001)
+                        assertEquals(.0, (posed(tail) - lidEnds(feed, handling.lid).second).length, .00001)
+                    } else if (weapon == Weapon.SNIPER) {
+                        val handle = requireNotNull(SOCKETS.getValue(weapon).bolt)
+                        assertEquals(handle.z + BOLT_TRAVEL * handling.bolt, posed(handle).z, .00001)
+                    }
+                    if (handling.bolt == .0 && handling.lid == .0) assertNull(moving)
+                }
                 if (!paused && action?.stage == ReloadStage.MID && part?.fresh == true &&
                     (part.at - requireNotNull(SOCKETS.getValue(weapon).feed)).length > .04) {
                     val actual = frame.applyTo(Bone.HAND_L.ordinal, rest[Socket.PALM_L].at)
@@ -167,6 +194,7 @@ class ReloadPosePauseTest {
                     paused = true
                 }
                 assertArrayEquals("$weapon at tick $i", original.palette(), frame, .0f)
+                assertArrayEquals(original.mechanism(), interrupted.mechanism(), .0f)
                 val expectedPart = original.magazine()
                 if (expectedPart == null) assertNull(interrupted.magazine())
                 else assertArrayEquals(expectedPart, interrupted.magazine(), .0f)
