@@ -251,7 +251,7 @@ class AimTest {
     @Test
     fun `Aim · hard cover that protects a ducked soldier stops his own shot past its edge`() {
         // The post is so narrow that both lines pass beside it, yet it protects 60 degrees to either side.
-        fun factors(guard: Guard, foe: Vec2): Pair<Double, Double> {
+        fun factors(guard: Guard, foe: Vec2, change: (World) -> Unit = {}): Pair<Double, Double> {
             val world = Scenario(
                 id = "post", size = Size(60.0, 60.0), soldier = Vec2(30.0, 30.0),
                 cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(29.9, 29.0, 0.2, 0.4), id = 1)),
@@ -259,6 +259,7 @@ class AimTest {
             ).world(seed = 7)
             world.soldier.stance = if (guard == Guard.DUCKED) Stance.CROUCH else Stance.STAND
             world.soldier.shelter = if (guard == Guard.OPEN) null else Shelter(cover = 1, heading = 0.0, guard)
+            change(world)
             return targetFactor(world, world.soldier, world.foes[0]) to targetFactor(world, world.foes[0], world.soldier)
         }
         val ahead = Vec2(40.0, 20.0)
@@ -266,10 +267,16 @@ class AimTest {
         assertEquals(1.0 to 0.5, factors(Guard.PEEKING, ahead), "He is only half in view while he peeks")
         assertEquals(1.0 to 1.0, factors(Guard.OPEN, ahead))
         assertEquals(1.0 to 1.0, factors(Guard.DUCKED, Vec2(40.0, 30.0)), "A foe on the flank and the soldier can hit each other")
+        for (side in listOf(-1, 1)) {
+            fun at(degrees: Double) = Vec2(30.0, 30.0) + forward(side * degrees * PI / 180) * 10.0
+            assertEquals(0.0 to 0.0, factors(Guard.DUCKED, at(59.9)))
+            assertEquals(1.0 to 1.0, factors(Guard.DUCKED, at(60.1)), "The protection ends at 60 degrees")
+        }
+        assertEquals(1.0 to 1.0, factors(Guard.DUCKED, ahead) { it.removeCover(1) }, "Broken cover protects nobody")
     }
 
     @Test
-    fun `Aim · a soldier running across is harder for a foe to hit too`() {
+    fun `Aim · a soldier running across or lying down is harder for a foe to hit too`() {
         val world = duel()
         fun factor() = targetFactor(world, world.foes[0], world.soldier)
         Rules.BASE.step(world, Input(mx = 1.0))
@@ -278,6 +285,20 @@ class AimTest {
         assertEquals(1.0, factor())
         Rules.BASE.step(world, Input(my = 1.0))
         assertEquals(1.0, factor())
+        world.soldier.stance = Stance.PRONE
+        assertEquals(0.7, factor())
+    }
+
+    @Test
+    fun `Aim · a shield is no use against a man on the same spot`() {
+        val world = duel()
+        val foe = world.foes[0]
+        foe.pos = world.soldier.pos
+        foe.posture = Posture.SHIELD
+        for (heading in listOf(0.0, PI / 2, PI)) {
+            foe.heading = heading
+            assertEquals(1.0, world.exposure())
+        }
     }
 
     /** A soldier with one foe this many metres east. The ground under the soldier can be raised. */

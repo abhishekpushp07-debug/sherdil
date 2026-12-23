@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -147,6 +148,75 @@ class FireTest {
     }
 
     @Test
+    fun `Fire · a raised shield stops him, even when the player taps the man`() {
+        val world = lane()
+        world.foes[0].posture = Posture.SHIELD
+        world.foes[0].heading = PI
+        assertEquals(0.0, aimChance(world, world.soldier, world.foes[0], Weapon.INSAS))
+        assertEquals(emptyList(), world.shots(40) { Input(tap = 5) })
+        world.foes[0].posture = Posture.OPEN
+        assertEquals(1, world.shots(1).size, "He was steady, so only the shield held him back")
+    }
+
+    @Test
+    fun `Fire · he does not fire in the tick he dies`() {
+        fun lastTick(hp: Double): Int {
+            val world = lane()
+            world.shots(20) { Input(tap = 5, holdFire = true) }
+            Rules.BASE.with(Stage.AI) { it.soldier.hp = hp }.step(world, Input(tap = 5))
+            return world.events.count { it is Event.Shot }
+        }
+        assertEquals(1, lastTick(hp = 1.0))
+        assertEquals(0, lastTick(hp = 0.0))
+    }
+
+    @Test
+    fun `Fire · an unsteady gun waits, and its rounds go wide`() {
+        val waiting = lane(metres = 30.0)
+        waiting.shots(11) { Input(holdFire = true) }
+        waiting.soldier.gun?.bloom = 0.5
+        assertEquals(emptyList(), waiting.shots(1), "0.37 is less than he waits for")
+
+        // The round at a man who peeks has a chance of its own, and that one loses to bloom as well.
+        var wide = 0
+        for (seed in 1L..100L) {
+            val world = lane(metres = 30.0, seed = seed)
+            world.soldier[Slot.LONG0] = world.newGun(Weapon.AK)
+            world.foes[0].posture = Posture.PEEK
+            world.shots(11) { Input(holdFire = true) }
+            world.soldier.gun?.bloom = 0.3
+            assertEquals(1, world.shots(1).size)
+            val draw = Rng(seed).next()
+            val chance = 0.66 * 0.7 * 0.5
+            assertEquals(draw < chance, world.events.any { it is Event.Hit }, "Seed $seed")
+            if (draw in chance..0.33) wide++
+        }
+        assertTrue(wide > 3, "Only $wide rounds went wide through bloom alone")
+    }
+
+    @Test
+    fun `Fire · another gun of the same model settles from the beginning`() {
+        for (before in listOf(6, 20)) {
+            val world = lane()
+            world.shots(before) { Input(holdFire = true) }
+            world.soldier[Slot.LONG0] = world.newGun(Weapon.INSAS)
+            assertEquals(11, world.shots(20).first(), "After $before ticks with the old one")
+        }
+    }
+
+    @Test
+    fun `Fire · an empty shotgun is not ready while the first round goes in`() {
+        val world = lane()
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.SHOTGUN)
+        world.shots(20) { Input(holdFire = true) }
+        val gun = checkNotNull(world.soldier.gun)
+        world.soldier.action = Action.Reload(gun.serial, ReloadStage.START, 9)
+        assertTrue(world.soldier.ready)
+        gun.rounds = 0
+        assertFalse(world.soldier.ready)
+    }
+
+    @Test
     fun `Fire · a trial asks for another chance and distance and nothing else changes`() {
         fun trial(metres: Double, fireAt: Double, limit: Double, input: Input = Input(), change: (World) -> Unit = {}): Int {
             val world = lane(metres)
@@ -272,6 +342,20 @@ class FireTest {
 
     /** Ticks of settling until he is ready. The target is set by hand, so nothing but the settling is at work. */
     private fun World.ticksToReady() = (1..99).first { settle(this); soldier.ready }
+
+    @Test
+    fun `Fire · every gun he does not hold steadies, also while he holds the khukri`() {
+        val world = lane()
+        val second = world.newGun(Weapon.AK).also { world.soldier[Slot.LONG1] = it }
+        val first = checkNotNull(world.soldier.gun)
+        for (hand in listOf(Slot.LONG0, Slot.KHUKRI)) {
+            world.soldier.hand = hand
+            first.bloom = 0.3
+            second.bloom = 0.3
+            world.shots(60) { Input(holdFire = true) }
+            assertEquals(0.0 to 0.0, first.bloom to second.bloom, "Holding $hand")
+        }
+    }
 
     @Test
     fun `Fire · settle delays the first shot`() {
