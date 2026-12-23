@@ -1,6 +1,5 @@
 package app.sherdil.ai.pressure
 
-import app.sherdil.ai.minds.withMinds
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
@@ -73,7 +72,7 @@ class FingerprintTest {
         val rules = Rules.BASE.with(Stage.FIRE) { world ->
             // Somebody fires past the soldier now and then.
             if (world.tick % 25 == 0L) shootAt(world, world.foes[0], Weapon.LMG, world.foes[1], chance = 0.5)
-        }.withMinds().withPressure()
+        }.withPressure()
         fun World.play(ticks: Int): List<Event> = (1..ticks).flatMap {
             rules.step(this, Input(aad = tick >= 60, holdFire = true))
             events.toList()

@@ -1,5 +1,6 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.minds.withMinds
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
@@ -62,13 +63,14 @@ class Pressure : Part {
     }
 }
 
-/** Suppression, flanking and grenades. It stands on the senses and the minds, so add those first. */
-fun Rules.withPressure(): Rules = this
+/** Suppression, flanking and grenades, with the senses and the minds they stand on. */
+fun Rules.withPressure(): Rules = withMinds()
     // The first tick makes the part, so a screen that only reads it never changes the run.
     .with(Stage.INPUT) { Pressure.of(it) }
     .with(Stage.AI, ::countDucked)
     .with(Stage.AI, ::letGo)
     .with(Stage.AI, ::flushOut)
+    .with(Stage.AI, ::standBack)
     .with(Stage.FIRE, ::burnFuses)
     .with(Stage.DAMAGE, ::fumble)
     .with(Stage.DAMAGE, ::suppress)

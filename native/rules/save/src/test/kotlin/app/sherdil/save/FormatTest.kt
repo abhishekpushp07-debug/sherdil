@@ -29,6 +29,6 @@ class FormatTest {
     @Test
     fun `Format · a damaged format number is damage, or no save could ever replace it`() {
         assertIs<Reading.Damaged>(untouched.read(saved.withInt(FORMAT_AT, format + 1)))
-        for (never in listOf(0, -1, Int.MIN_VALUE)) assertIs<Reading.Damaged>(untouched.read(saved.withInt(FORMAT_AT, never).resealed()))
+        for (never in listOf(0, -1, Int.MIN_VALUE)) assertIs<Reading.Unsupported>(untouched.read(saved.withInt(FORMAT_AT, never).resealed()))
     }
 }

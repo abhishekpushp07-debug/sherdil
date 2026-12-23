@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WorldTest {
     private val range = SCENARIOS.getValue("range")()
@@ -94,7 +95,8 @@ class WorldTest {
         assertEquals(14, world.addFoe(FoeKind.SARDAR, Vec2(7.0, 7.0)))
 
         val crowd = SCENARIOS.getValue("crowd")().world(seed = 7)
-        crowd.addFoe(FoeKind.SARDAR, Vec2(1.0, 1.0))
+        val highest = with(crowd) { foes.map { it.id } + items.map { it.id } + cover.map { it.id } }.max()
+        assertTrue(crowd.addFoe(FoeKind.SARDAR, Vec2(1.0, 1.0)) > highest)
         assertNull(crowd.problem(), "Cover without an authored id gets a fresh one")
     }
 }

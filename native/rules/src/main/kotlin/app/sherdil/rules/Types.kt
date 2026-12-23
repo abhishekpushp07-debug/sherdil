@@ -99,6 +99,9 @@ class Aim {
     var tapped: Long? = null
     var tappedHiddenTicks = 0
 
+    /** Where the soldier last saw him. */
+    var tappedAt: Vec2? = null
+
     /** The next target or gun must settle from the beginning. */
     fun unsettle() {
         settle = 0
@@ -113,6 +116,7 @@ class Aim {
         it.settledGun = settledGun
         it.tapped = tapped
         it.tappedHiddenTicks = tappedHiddenTicks
+        it.tappedAt = tappedAt
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -122,6 +126,7 @@ class Aim {
         addOptional(settledGun) { add(it) }
         addOptional(tapped) { add(it) }
         add(tappedHiddenTicks)
+        addOptional(tappedAt) { add(it) }
     }
 }
 
@@ -155,6 +160,9 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         private set
     var aim = Aim()
         private set
+
+    /** The least health he has had in this run, so that healing cannot hide a close call. */
+    var lowestHp = hp
 
     /** What stopped him from shooting this tick, so the player can be told. */
     var holding: Holding? = null
@@ -194,6 +202,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         guns.forEachIndexed { slot, gun -> it.guns[slot] = gun?.copy() }
         it.ammo = ammo.copy()
         it.aim = aim.copy()
+        it.lowestHp = lowestHp
         it.holding = holding
         it.pack = pack
         bag.mapTo(it.bag) { stack -> stack.copy() }
@@ -227,6 +236,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         for (gun in guns) addOptional(gun) { it.digest(this) }
         ammo.digest(this)
         aim.digest(this)
+        add(lowestHp)
         add(holding)
         add(pack)
         addAll(bag) { it.digest(this) }

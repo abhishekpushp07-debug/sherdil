@@ -156,6 +156,7 @@ class NoiseTest {
         val friends = listener(5.0)
         val friend = friends.addFoe(FoeKind.PEHREDAR, Vec2(12.0, 10.0))
         friends.hears(noise(spot, 80.0, who = friend), noise(spot, 80.0, who = 3))
+        friends.hears(Event.Step(friend, spot, Surface.GROUND, 14.0))
         friends.foes[1].hp = 0.0
         friends.hears(noise(spot, 80.0, who = friend))
         assertEquals(null, friends.sense.heard)
