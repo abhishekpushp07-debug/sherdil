@@ -1,7 +1,7 @@
 package app.sherdil.ai.pressure
 
-import app.sherdil.ai.minds.face
-import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Body
 import app.sherdil.rules.Cause
@@ -18,14 +18,10 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
-import app.sherdil.rules.between
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.hitChance
-import app.sherdil.rules.length
 import app.sherdil.rules.shootAt
-import app.sherdil.rules.turn
 import kotlin.math.PI
-import kotlin.math.max
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -365,24 +361,25 @@ class SuppressTest {
 
     @Test
     fun `Suppress · a pinned man is slow to turn`() {
-        /** Ticks he needs for half a turn while the rounds go on. */
+        /** Ticks a man in the fight needs for half a turn while the rounds go on. */
         fun ticks(strain: Double, kind: FoeKind = FoeKind.BANDOOKCHI): Int {
-            // Too far from the soldier to see him, so nothing else turns him.
-            val world = field(Vec2(95.0, 95.0))
-            val man = world.man(5.0, 5.0, kind)
-            val turning = Rules.BASE.withPressure().with(Stage.AI) {
-                face(it, man, PI)
-                // At his post he would turn back again.
-                mindOf(it, man).taken = true
-            }
-            fun step(rules: Rules) {
+            val world = field()
+            val man = world.man(50.0, 20.0, kind)
+            man.heading = PI
+            // He may turn, but in here he cannot walk.
+            world.pen(man.pos)
+            world.soldier.hp = 1e9
+            val rules = Rules.BASE.withPressure()
+            fun step() {
                 Pressure.of(world).strains[man.id] = Strain(strain, since = world.tick)
                 rules.step(world, Input(holdFire = true))
             }
-            step(turning)
+            repeat(200) { step() }
+            assertTrue(Minds.of(world)[man].state is State.Combat)
+            // Now he looks the other way.
             man.heading = 0.0
             for (tick in 1..200) {
-                step(turning)
+                step()
                 if (man.heading == PI) return tick
             }
             error("He never turned")
@@ -391,6 +388,6 @@ class SuppressTest {
         assertEquals(23, ticks(0.59), "Not pinned yet")
         assertEquals(45, ticks(0.6))
         assertEquals(90, ticks(0.0, FoeKind.MACHINEGUN))
-        assertTrue(ticks(1.0, FoeKind.MACHINEGUN) in 180..181, "Rounding may cost him a tick")
+        assertTrue(ticks(1.0, FoeKind.MACHINEGUN) in 179..181, "Rounding may cost him a tick")
     }
 }

@@ -185,6 +185,7 @@ private fun hutAsPost(world: World, name: String) = with(Night.of(world)) { Post
  * A press: the thing is asked for now, and nothing at all was before. The hidden thing and the clue need one.
  * A hold: the same thing is asked for on both ticks. A device and the fire count the ticks of one hold, and any gap
  *   starts them at one again. A gap is letting go, another thing, a disturbance, or loading, where no finger is down.
+ *   A retry goes on with the hold it had, because it must play like the replay.
  * Letting go: nothing at all is asked for now, and the thing was before. The radio is his when he pressed it beside it,
  *   held it without leaving, and lets go there. Sliding to something else is not letting go.
  *

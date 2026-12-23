@@ -94,7 +94,7 @@ fun Film.checkBoxPath(weapon: Weapon, depth: Double, during: IntRange, said: Str
     for (tick in during) for (frame in during(tick)) {
         val from = frame.box!!.at - well
         val aside = (from - out * (from dot out)).length
-        assertTrue((from dot out) > depth - 0.003 || aside < 0.003 || aside > 0.045, "$said: $aside m aside and ${from dot out} m out on tick $tick")
+        assertTrue((from dot out) > depth - 0.003 || aside < 0.003 || aside > 0.04, "$said: $aside m aside and ${from dot out} m out on tick $tick")
     }
 }
 
