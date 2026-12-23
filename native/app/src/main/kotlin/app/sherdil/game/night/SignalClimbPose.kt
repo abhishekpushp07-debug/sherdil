@@ -17,8 +17,11 @@ internal fun signalClimbPose(base: Pose, place: Placement, body: Soldier): Pose 
     // rise leaves the walking toe underneath the first two boards. A passing
     // soldier or one resting on the level ground keeps the normal gait.
     val approach = body.pos.x - 88.2
+    val exiting = rise == .0 && body.velocity.x > abs(body.velocity.y) && body.heading > .0
     if (rise == 0.0) {
-        if (approach !in .0.. .66 || body.velocity.x >= -abs(body.velocity.y)) return base
+        if (exiting) {
+            if (approach !in .0..1.20) return base
+        } else if (approach !in .0.. .66 || body.velocity.x >= -abs(body.velocity.y)) return base
     } else if (abs(approach + .4 * rise) > .051) return base
 
     val step = rise / .25
@@ -39,6 +42,8 @@ internal fun signalClimbPose(base: Pose, place: Placement, body: Soldier): Pose 
         // forward. Moving them in unison drags the rear sole along the snow.
         val weight = when {
             rise > .0 -> easeStep((12.0 - step) / .66)
+            exiting && standing -> easeStep((.37 - approach) / .37)
+            exiting -> easeStep((.54 - approach) / .35)
             standing -> easeStep((.66 - approach) / .425)
             else -> easeStep((.46 - approach) / .40)
         }
@@ -56,17 +61,24 @@ internal fun signalClimbPose(base: Pose, place: Placement, body: Soldier): Pose 
         val contact = Vec3(88.25 - .10 * tread + mix(.025, .012, uphill) + retreat * lift,
             ground + level, body.pos.y) + track
         val anchor = mix(heel(side).rest.at, toeTip(side).rest.at, uphill) - foot(side).rest.copy(y = 0.0)
-        val pitch = -12.0 * (1 - uphill) * easeStep((level - rise) / .22)
+        // Flatten the last heel strike as the other boot takes weight on snow.
+        val pitch = -12.0 * (1 - uphill) * easeStep((level - rise) / .22) * easeStep(step)
         val turn = yaw * turnX(pitch)
         var sole = model * Frame(contact - turn * anchor, turn)
         var heelUp = uphill * (27.0 + 9.0 * lift)
-        if (weight < 1.0) {
+        if (weight < 1.0 || exiting) {
             // Blend the sole before solving the knee. Blending joint angles
             // after planting bows the supporting foot through the surface.
             val toes = base.frame(toe(side))
             val ball = toe(side).offset + Vec3.UP * foot(side).rest.y
+            val walkHeel = Math.toDegrees(base[toe(side)].toRotationVector().x)
             val height = when {
                 rise > .0 -> 3.0 - rise
+                exiting -> {
+                    val toeHeight = (toes * toeTip(side).local.at).y
+                    val roll = .004 + .024 * easeStep((walkHeel - 10.0) / 22.0)
+                    maxOf(.0, roll - toeHeight) * easeStep((1.20 - approach) / .22)
+                }
                 standing -> .0
                 else -> {
                     val toeHeight = (toes * toeTip(side).local.at).y
@@ -74,12 +86,20 @@ internal fun signalClimbPose(base: Pose, place: Placement, body: Soldier): Pose 
                 }
             }
             val walk = toes.at - toes.turn * ball + Vec3.UP * height
-            val arc = if (rise > .0) Vec3.ZERO else {
+            val target = mix(walk, sole.at, weight)
+            val arc = if (rise > .0) Vec3.ZERO else if (exiting) {
+                // Walker can be midway through either stride. Hold the rear
+                // heel east of the board until the walking foot passes it.
+                val clear = maxOf(.0, 88.354 - (place.frame * target).x)
+                val ahead = if (standing) clear * easeStep(approach / .14) else clear
+                val liftOff = if (standing) .075 else .025 * easeStep(((place.frame * walk).x - 88.40) / .25)
+                model.turn * Vec3(ahead, liftOff * 4 * weight * (1 - weight), .0)
+            } else {
                 val swingBy = if (standing) Vec3(.13, .13, .0) else Vec3(.04, .065, .0)
                 model.turn * swingBy * (4 * weight * (1 - weight))
             }
-            sole = Frame(mix(walk, sole.at, weight) + arc, slerp(toes.turn, sole.turn, weight))
-            heelUp = mix(Math.toDegrees(base[toe(side)].toRotationVector().x), heelUp, weight)
+            sole = Frame(target + arc, slerp(toes.turn, sole.turn, weight))
+            heelUp = mix(walkHeel, heelUp, weight)
         }
         pose.plantFoot(side, sole, heelUp)
     }
