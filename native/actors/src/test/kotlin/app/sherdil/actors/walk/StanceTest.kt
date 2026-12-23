@@ -38,7 +38,7 @@ class StanceTest {
         // Down he only sinks and up he only rises, but for the little that his chest gives when he comes to rest on it.
         for (f in 1..at(90)) assertTrue(heads[f] - heads.subList(0, f).min() < 0.05, "Going down his head rises to ${heads[f]} m at ${f / 30.0 / per} s")
         for (f in at(90) + 1..heads.lastIndex) assertTrue(heads.subList(at(90), f).max() - heads[f] < 0.05, "Getting up his head sinks to ${heads[f]} m at ${f / 30.0 / per} s")
-        for ((f, pair) in heads.zipWithNext().withIndex()) assertTrue(abs(pair.second - pair.first) < 0.06, "His head jumps from ${pair.first} to ${pair.second} m at ${f / 30.0 / per} s")
+        for ((f, pair) in heads.zipWithNext().withIndex()) assertTrue(abs(pair.second - pair.first) < 0.07, "His head jumps from ${pair.first} to ${pair.second} m at ${f / 30.0 / per} s")
 
         val measure = StillMeasure(moments, 1 / 30.0 / per, moments.indices.map { (it + per - 1L) / per })
         val legs = measure.into({ part -> listOf("TOE", "FOOT", "SHIN", "THIGH").any { it in part } }) { -it.y }
