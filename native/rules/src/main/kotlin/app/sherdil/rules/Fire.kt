@@ -148,5 +148,6 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
         return
     }
     val head = world.rng.next() < headChance(shooter, weapon)
-    applyHit(world, Hit(target.id, damage, Cause.BULLET, from, shooter.id, weapon, gun, head, path.scale))
+    val cause = if (weapon.type == WeaponClass.LAUNCHER) Cause.BLAST else Cause.BULLET
+    applyHit(world, Hit(target.id, damage, cause, from, shooter.id, weapon, gun, head, path.scale))
 }

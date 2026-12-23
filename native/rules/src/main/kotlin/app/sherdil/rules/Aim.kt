@@ -141,10 +141,7 @@ fun bestTarget(world: World): Long? {
 internal fun chooseTarget(world: World) {
     val aim = world.soldier.aim
     val tap = world.controls.tap
-    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) {
-        aim.tapped = tap
-        aim.tappedHiddenTicks = 0
-    }
+    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) aim.tapped = tap
     val chosen = aim.tapped?.let(world::foe)
     if (chosen != null && chosen.hostile) {
         if (chosen.id in world.visible) {
@@ -170,8 +167,8 @@ internal fun chooseTarget(world: World) {
  */
 internal fun faceTarget(world: World) {
     val soldier = world.soldier
-    val target = soldier.aim.target?.let(world::foe) ?: return
     if (soldier.gait == Gait.SPRINT || soldier.guard == Guard.DUCKED || soldier.action is Action.Roll || soldier.action is Action.Climb) return
+    val target = soldier.aim.target?.let(world::foe) ?: return faceStick(world)
     val at = soldier.aim.tappedAt ?: target.pos
     if (at != soldier.pos) soldier.heading = headingOf(at - soldier.pos)
 }
