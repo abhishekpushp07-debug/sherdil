@@ -52,7 +52,7 @@ internal fun pushSpots(known: Vec2, first: List<Spot>, otherKnown: Vec2, second:
  */
 internal fun push(world: World) {
     val pressure = Pressure.of(world)
-    val men = world.foes.filter { it.kind.squad == SquadRole.LINE && !mindOf(world, it).telling && !fighterOf(world, it).holds }
+    val men = world.foes.filter { role(world, it) == SquadRole.LINE && !mindOf(world, it).telling && !fighterOf(world, it).holds }
         .mapNotNull { foe -> hideout(world, foe)?.let { foe to it } }
         .filter { (foe, _) -> isTired(world, foe) && Senses.of(world)[foe].lastSeenTick!! > (pressure.lastPush ?: -1) }
         .sortedWith(compareBy({ (foe, place) -> distance(foe.pos, place) }, { (foe, _) -> foe.id }))
@@ -87,11 +87,14 @@ private fun closeSpots(world: World, foe: Foe, known: Vec2): List<Spot> {
     return coverSpots(world, there, known).filter { distance(it.at, known) <= PUSH_METRES && coverScore(world, there, known, it) > Double.NEGATIVE_INFINITY }
 }
 
-/** Whoever pushes runs to his place without a shot, and fights from there. He stops when he knows that the soldier is somewhere else. */
+/**
+ * Whoever pushes runs to his place without a shot, and fights from there. He stops when he knows that the soldier is
+ * somewhere else, or when his squad takes him out of the line.
+ */
 internal fun closeIn(world: World) {
     val pushes = Pressure.of(world).pushes
     for ((who, spot) in pushes.toList()) {
-        val foe = world.foe(who)?.takeIf { foe -> quarry(world, foe)?.let { distance(it, spot.at) <= PUSH_METRES + SAME_PLACE } == true }
+        val foe = world.foe(who)?.takeIf { foe -> role(world, foe) == SquadRole.LINE && quarry(world, foe)?.let { distance(it, spot.at) <= PUSH_METRES + SAME_PLACE } == true }
         if (foe == null) {
             pushes -= who
             continue

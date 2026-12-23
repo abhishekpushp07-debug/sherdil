@@ -18,6 +18,8 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 
 `Mission.start(seed, options)` gives a bare `World`, and `Rules.withMission()` adds the mission's rules to any others. Add it last, because it judges the tick when everyone's health is final. `Night.of(world)` is the mission's `Part` and knows its `Mission`.
 
+`mission.content` is one number for all that the mission adds to its map: steps, places, times and groups. A save or a log with another number belongs to another edition of the night. The words do not count.
+
 `mission.replay(log, rules)` plays a log from the right start. `InputLog.play` starts from the bare map with the wrong kit.
 
 **The armoury door** (N041) is not in `chowki7()`. A host that wants it writes `val (mission, rules) = nightWithDoor()` and uses both for the attempt and for its replay. On that map with other rules nobody could ever go in. `DoorOpened(door, kicked)` tells the sound and the picture that it opened.

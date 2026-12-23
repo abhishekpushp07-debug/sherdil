@@ -127,11 +127,11 @@ class InterruptedSaveTest {
 
     @Test
     fun `Interrupted · whenever a profile stops being saved, the next start finds the old one or the new one`() {
-        val start = MemoryFiles().also { ProfileStore(it).save(Profile(Language.HINDI)) }.content
-        val steps = FaultyFiles(MemoryFiles(start.toSortedMap()), at = Int.MAX_VALUE, Fault.DIES).also { ProfileStore(it).save(Profile(Language.ENGLISH)) }.steps
+        val start = MemoryFiles().also { ProfileStore(it).chooseLanguage(Language.HINDI) }.content
+        val steps = FaultyFiles(MemoryFiles(start.toSortedMap()), at = Int.MAX_VALUE, Fault.DIES).also { ProfileStore(it).chooseLanguage(Language.ENGLISH) }.steps
         for (fault in Fault.entries) for (at in 0 until steps) {
             val disk = MemoryFiles(start.toSortedMap())
-            assertFailsWith<IOException> { ProfileStore(FaultyFiles(disk, at, fault)).save(Profile(Language.ENGLISH)) }
+            assertFailsWith<IOException> { ProfileStore(FaultyFiles(disk, at, fault)).chooseLanguage(Language.ENGLISH) }
             assertContains(listOf(Language.HINDI, Language.ENGLISH), ProfileStore(disk).open().language, "$fault at $at of $steps")
             assertEquals(start.keys, disk.content.keys - setOf("profile.save.tmp", "profile.copy.tmp"))
         }
