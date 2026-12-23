@@ -6,7 +6,7 @@ import app.sherdil.save.Profile
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.LinkedBlockingQueue
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -21,8 +21,8 @@ import org.junit.jupiter.api.io.TempDir
 class ProfileStoreTest {
     @TempDir
     lateinit var folder: File
-    private val profiles get() = ProfileStore(DiskFiles(folder))
-    private val checkpoints get() = CheckpointStore(DiskFiles(folder), RECORDS)
+    private val profiles get() = ProfileStore(disk(folder))
+    private val checkpoints get() = CheckpointStore(disk(folder), RECORDS)
 
     @Test
     fun `Profile · a language chosen after a checkpoint stays when the checkpoint is loaded`() {
@@ -76,7 +76,7 @@ class ProfileStoreTest {
 
     @Test
     fun `Files · a move that did not happen is reported`() {
-        assertFailsWith<IOException> { DiskFiles(folder).rename("nothing", "something") }
+        assertFailsWith<IOException> { disk(folder).rename("nothing", "something") }
     }
 
     /** Records what a store asks of the disk. */
@@ -95,7 +95,7 @@ class ProfileStoreTest {
 
     @Test
     fun `Files · a new profile is on the disk before it takes the old one's place`() {
-        val spy = Spy(DiskFiles(folder))
+        val spy = Spy(disk(folder))
         ProfileStore(spy).save(Profile())
         assertEquals(
             listOf("profile.save", "profile.copy").flatMap { listOf("create $it.tmp", "write", "sync", "close", "rename $it.tmp $it") }, spy.asked,
@@ -145,8 +145,8 @@ class ProfileStoreTest {
     fun `Profile · nothing is paid until both files have the result, and then it is paid once`() {
         begun()
         var broken = true
-        val files = object : Files by DiskFiles(folder) {
-            override fun create(name: String) = if (broken && name.startsWith("profile.copy")) throw IOException("The disk is full") else DiskFiles(folder).create(name)
+        val files = object : Files by disk(folder) {
+            override fun create(name: String) = if (broken && name.startsWith("profile.copy")) throw IOException("The disk is full") else disk(folder).create(name)
         }
         val store = ProfileStore(files)
         repeat(2) { assertFailsWith<IOException> { store.claim(claim) } }
@@ -169,8 +169,8 @@ class ProfileStoreTest {
     @Test
     fun `Profile · a file that did not keep what was written is noticed before anything is paid`() {
         begun()
-        val files = object : Files by DiskFiles(folder) {
-            override fun rename(from: String, to: String) = DiskFiles(folder).rename(from, to).also { spoil(to) }
+        val files = object : Files by disk(folder) {
+            override fun rename(from: String, to: String) = disk(folder).rename(from, to).also { spoil(to) }
         }
         assertFailsWith<IOException> { ProfileStore(files).claim(claim) }
         assertEquals("spoilt", File(folder, "profile.save").readText())
@@ -180,9 +180,9 @@ class ProfileStoreTest {
     @Test
     fun `Profile · a file far too large to be ours is not even read`() {
         begun()
-        val files = object : Files by DiskFiles(folder) {
-            override fun size(name: String) = if (name == "profile.save") 1L shl 40 else DiskFiles(folder).size(name)
-            override fun read(name: String) = if (name == "profile.save") error("There is no memory for this") else DiskFiles(folder).read(name)
+        val files = object : Files by disk(folder) {
+            override fun size(name: String) = if (name == "profile.save") 1L shl 40 else disk(folder).size(name)
+            override fun read(name: String) = if (name == "profile.save") error("There is no memory for this") else disk(folder).read(name)
         }
         assertEquals(Language.HINDI, ProfileStore(files).open().language)
     }
@@ -190,8 +190,8 @@ class ProfileStoreTest {
     @Test
     fun `Profile · a result that waited for the second file is paid by whatever save completes it`() {
         begun()
-        val files = object : Files by DiskFiles(folder) {
-            override fun create(name: String) = if (name.startsWith("profile.copy")) throw IOException("The disk is full") else DiskFiles(folder).create(name)
+        val files = object : Files by disk(folder) {
+            override fun create(name: String) = if (name.startsWith("profile.copy")) throw IOException("The disk is full") else disk(folder).create(name)
         }
         assertFailsWith<IOException> { ProfileStore(files).claim(claim) }
         assertEquals(setOf(claim), profiles.save(Profile(Language.ENGLISH)))
@@ -202,48 +202,72 @@ class ProfileStoreTest {
     fun `Profile · a result is not lost when the second file was missing before the disk failed`() {
         begun()
         File(folder, "profile.copy").delete()
-        val files = object : Files by DiskFiles(folder) {
-            override fun create(name: String) = if (name.startsWith("profile.copy")) throw IOException("The disk is full") else DiskFiles(folder).create(name)
+        val files = object : Files by disk(folder) {
+            override fun create(name: String) = if (name.startsWith("profile.copy")) throw IOException("The disk is full") else disk(folder).create(name)
         }
         assertFailsWith<IOException> { ProfileStore(files).claim(claim) }
         assertTrue(profiles.pays(claim))
     }
 
-    @Test
-    fun `Profile · a result won while the language is being saved is paid once, and both are kept`() {
-        begun()
+    /** Something else reaches the store while the language is being saved. Answers with what both have paid. */
+    private fun whileSavingTheLanguage(other: (ProfileStore) -> Set<Claim>): List<Claim> {
         val reached = CountDownLatch(1)
         val gate = CountDownLatch(1)
-        val files = object : Files by DiskFiles(folder) {
+        val files = object : Files by disk(folder) {
             override fun create(name: String): Output {
                 // The save has read the profile already and has written nothing yet.
                 if (Thread.currentThread().name == "language") {
                     reached.countDown()
                     gate.await()
                 }
-                return DiskFiles(folder).create(name)
+                return disk(folder).create(name)
             }
         }
         val store = ProfileStore(files)
-        val paid = AtomicInteger()
-        val language = thread(name = "language") { paid.addAndGet(store.save(Profile(Language.ENGLISH)).size) }
+        val paid = LinkedBlockingQueue<Claim>()
+        val language = thread(name = "language") { paid += store.save(Profile(Language.ENGLISH)) }
         reached.await()
-        val result = thread { paid.addAndGet(store.claim(claim).size) }
-        // The claim either waits for the save or, when nothing holds it back, is through.
-        while (result.state != Thread.State.BLOCKED && result.isAlive) Thread.onSpinWait()
+        val second = thread { paid += other(store) }
+        // The other one either waits for the save or, when nothing holds it back, is through.
+        while (second.state != Thread.State.BLOCKED && second.isAlive) Thread.onSpinWait()
         gate.countDown()
-        for (each in listOf(language, result)) each.join()
+        for (each in listOf(language, second)) each.join()
+        return paid.toList()
+    }
 
-        assertEquals(1, paid.get() + store.claim(claim).size)
-        assertEquals(Profile(Language.ENGLISH, setOf(claim), setOf(5L)), store.open())
+    @Test
+    fun `Profile · a result won while the language is being saved is paid once, and both are kept`() {
+        begun()
+        val paid = whileSavingTheLanguage { it.claim(claim) } + profiles.claim(claim)
+        assertEquals(listOf(claim), paid)
+        assertEquals(Profile(Language.ENGLISH, setOf(claim), setOf(5L)), profiles.open())
+    }
+
+    @Test
+    fun `Profile · an attempt that begins while the language is being saved is known afterwards`() {
+        begun()
+        whileSavingTheLanguage { it.begin(attempt = 6) }
+        assertEquals(Profile(Language.ENGLISH, attempts = setOf(5, 6)), profiles.open())
+        assertTrue(profiles.pays(Claim(attempt = 6, "plant")))
+    }
+
+    @Test
+    fun `Profile · a result that reached neither file is paid only when it is claimed again`() {
+        begun()
+        val files = object : Files by disk(folder) {
+            override fun create(name: String) = throw IOException("The disk is full")
+        }
+        assertFailsWith<IOException> { ProfileStore(files).claim(claim) }
+        assertEquals(emptySet(), profiles.save(Profile(Language.ENGLISH)))
+        assertEquals(setOf(claim), profiles.claim(claim))
     }
 
     @Test
     fun `Profile · when one file gives a read error, the other one opens, but nothing is saved or paid`() {
         begun()
         for (broken in listOf(setOf("profile.save"), setOf("profile.copy"), setOf("profile.save", "profile.copy"))) {
-            val files = object : Files by DiskFiles(folder) {
-                override fun read(name: String) = if (name in broken) throw IOException("A bad block") else DiskFiles(folder).read(name)
+            val files = object : Files by disk(folder) {
+                override fun read(name: String) = if (name in broken) throw IOException("A bad block") else disk(folder).read(name)
             }
             val store = ProfileStore(files)
             if (broken.size == 1) assertEquals(Language.HINDI, store.open().language) else assertFailsWith<IOException> { store.open() }
@@ -251,7 +275,7 @@ class ProfileStoreTest {
         }
         // Without a sound file nobody can say that there is no profile.
         File(folder, "profile.copy").delete()
-        val alone = object : Files by DiskFiles(folder) {
+        val alone = object : Files by disk(folder) {
             override fun read(name: String) = throw IOException("A bad block")
         }
         assertFailsWith<IOException> { ProfileStore(alone).open() }

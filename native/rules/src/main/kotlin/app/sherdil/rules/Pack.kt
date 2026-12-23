@@ -127,6 +127,7 @@ private fun needed(row: ItemRow) = when {
  * Send the last drop and the take in one Input. Rounds he stands on fill any room he leaves free for even one tick.
  * With more than one drop in the list, send the first, let go, and ask again, because such rounds may have changed the answer.
  * A belt past its middle keeps one round of its own calibre out of the list, because he cannot put the last ones down before that reload ends.
+ * At the exact middle it still names them, and the drop is refused because the belt is late one tick on. Nothing is lost, and he can ask again.
  */
 fun roomFor(soldier: Soldier, itemId: String, count: Int = 1): List<DropPack>? {
     val wanted = itemRow(itemId)?.takeIf { it.kind != ItemKind.WEAPON && it.wear == null } ?: return null
