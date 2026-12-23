@@ -16,7 +16,10 @@ private const val SPACED = 0.03
 private const val EDGE = 0.05
 
 /** A boot keeps this far from an edge beside it, and farther from a wall before its toe, where it has to go up next. On a short tread it takes what there is. */
-private val ROOM = listOf(0.03 to 0.12, 0.03 to 0.03, 0.005 to 0.005)
+private val ROOM = listOf(0.03 to 0.12, 0.03 to 0.03, 0.015 to 0.02, 0.005 to 0.005)
+
+/** Going up, the wall before his toes counts more, because his leg pulls the boot against it as it leaves. */
+private val ROOM_UP = listOf(0.03 to 0.12, 0.03 to 0.03, 0.005 to 0.035, 0.005 to 0.005)
 
 /** Where the ground changes level by an edge, his hips go up or down over this distance to either side. */
 private const val RAMP = 0.40
@@ -61,7 +64,7 @@ internal fun Terrain.tread(at: Vec2, yaw: Double, travel: Vec2, stands: Double):
     }
     if (fits(at, ROOM[0])) return print(this, at, yaw)
     val up = height(at + ahead * TIP_AHEAD) > stands + EDGE
-    for (room in ROOM) for (tries in 0..80) {
+    for (room in if (up) ROOM_UP else ROOM) for (tries in 0..80) {
         val place = at + travel * ((tries + 1) / 2 * if (tries % 2 == 0) 0.01 else -0.01)
         if (fits(place, room) && !(up && height(place) < stands + EDGE)) return print(this, place, yaw)
     }
