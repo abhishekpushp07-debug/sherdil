@@ -77,9 +77,10 @@ internal fun blindRound(world: World, foe: Foe, gun: Gun, at: Vec2) {
     }
     val near = distance(soldier.pos, at) <= HIT_METRES && soldier.hp > 0.0
     val end = if (near) soldier.pos else at
-    val damage = damageAt(weapon, distance(foe.pos, end), heightFactor(world, foe.pos, end))
+    val damage = damageAt(weapon, distance(foe.pos, end), heightFactor(world, foe, end, if (near) soldier.raised else 0.0))
     if (!good || damage <= 0.0) return land(miss, null)
-    val path = bulletPath(world, foe.pos, foe.eyes, end, if (near) soldier.eyes else Stance.STAND.row.eyes, weapon.penetration)
+    val path = if (near) bulletPath(world, foe, soldier, weapon.penetration)
+        else bulletPath(world, foe.pos, foe.eyes, at, Stance.STAND.row.eyes, weapon.penetration)
     for (piece in path.crossed) damageCover(world, piece.id, weapon.damage)
     val stop = path.stoppedAt
     when {

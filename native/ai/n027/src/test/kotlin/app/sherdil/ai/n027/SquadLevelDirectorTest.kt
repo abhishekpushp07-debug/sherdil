@@ -2,7 +2,6 @@ package app.sherdil.ai.n027
 
 import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.SquadPlan
-import app.sherdil.ai.squads.world
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Options
@@ -30,7 +29,7 @@ class SquadLevelDirectorTest {
             val (scaled, squads) = scenario.atLevel(seed, level, plan)
             assertEquals(scenario.atLevel(seed, level), scaled, "The squads never change who is there")
             assertEquals(emptyList(), squads.problems(scaled), "Seed $seed on $level")
-            scaled.world(seed, squads, Options(level))
+            scaled.copy(setups = listOf(squads)).world(seed, Options(level))
 
             val before = scenario.foes.associateBy { it.id }
             val now = scaled.foes.associateBy { it.id }

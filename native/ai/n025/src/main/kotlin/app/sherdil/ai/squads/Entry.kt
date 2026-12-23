@@ -11,7 +11,7 @@ object Entry {
     const val MIN_METRES = 25.0
     const val SIGHT_METRES = 150.0
 
-    /** Both ends of the line are at the eyes of a standing man, whatever the soldier does. */
+    /** Both ends of the line are at the eyes of a standing man, whatever the soldier does. A roof under him still counts. */
     const val EYES = 1.6
 }
 
@@ -25,7 +25,8 @@ fun fairPoint(world: World, point: Vec2): Boolean {
 /** Low cover can hide a man who still looks out over it, so the two directions can differ. Either one open is too open. */
 private fun clear(world: World, point: Vec2): Boolean {
     val soldier = world.soldier.pos
-    return lineOfSight(world, soldier, Entry.EYES, point, Entry.EYES) || lineOfSight(world, point, Entry.EYES, soldier, Entry.EYES)
+    val eyes = world.soldier.raised + Entry.EYES
+    return lineOfSight(world, soldier, eyes, point, Entry.EYES) || lineOfSight(world, point, Entry.EYES, soldier, eyes)
 }
 
 /**

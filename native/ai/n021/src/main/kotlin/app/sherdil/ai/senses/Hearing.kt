@@ -59,7 +59,7 @@ private fun listen(world: World, foe: Foe, sense: Sense, cues: List<Cue>) {
         }
     }
     if (best == null) return
-    val clear = lineOfSight(world, best.at, Hearing.NOISE_HEIGHT, foe.pos, Hearing.EAR_HEIGHT)
+    val clear = lineOfSight(world, best.at, Hearing.NOISE_HEIGHT, foe.pos, foe.raised + Hearing.EAR_HEIGHT)
     val heard = if (clear) Heard(best.at, world.tick, best.radius, blur = 0.0)
     else Heard(squareOf(best.at, world.size), world.tick, best.radius, HALF_DIAGONAL)
     sense.heard = heard
