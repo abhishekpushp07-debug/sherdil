@@ -1,6 +1,9 @@
 package app.sherdil.save
 
+import app.sherdil.rules.Action
 import app.sherdil.rules.Input
+import app.sherdil.rules.RECOVER_TICKS
+import app.sherdil.rules.ROLL_TICKS
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stance
 import app.sherdil.rules.StanceChange
@@ -8,10 +11,12 @@ import app.sherdil.rules.Surface
 import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.scenarios.range
 import kotlin.math.floor
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -52,6 +57,22 @@ class MovementTest {
         assertPlayOnAlike(live, loaded, ticks = 60, Input(my = -1.0, holdFire = true))
         assertEquals(Stance.CROUCH, loaded.soldier.stance)
         assertTrue(loaded.terrain.height(loaded.soldier.pos) > 15 * 0.17)
+    }
+
+    @Test
+    fun `Movement · a roll and the moment of getting up after it end where they would have`() {
+        val live = stairs()
+        Rules.BASE.step(live, Input(my = -1.0, roll = true, holdFire = true))
+        repeat(4) { Rules.BASE.step(live, Input(holdFire = true)) }
+        val rolling = onStairs.opened(onStairs.save(live)).world
+        assertEquals(Action.Roll(heading = headingOf(Vec2(0.0, -1.0)), ROLL_TICKS - 5), rolling.soldier.action)
+        assertPlayOnAlike(live, rolling, ticks = ROLL_TICKS - 5 + 3, Input(holdFire = true))
+
+        val rising = onStairs.opened(onStairs.save(live)).world
+        assertEquals(Action.Recover(RECOVER_TICKS - 3), rising.soldier.action)
+        // He asks for the next roll all the time, and may have it only when he is up.
+        repeat(20) { assertPlayOnAlike(live, rising, ticks = 1, Input(my = -1.0, roll = it % 2 == 0, holdFire = true)) }
+        assertIs<Action.Roll>(rising.soldier.action)
     }
 
     @Test
