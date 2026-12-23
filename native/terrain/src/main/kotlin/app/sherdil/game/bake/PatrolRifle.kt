@@ -13,9 +13,9 @@ import app.sherdil.rules.Weapon
 
 // A purely exterior prop. Each ring is a silhouette key in the artist's grip frame.
 // Clip the four corners so that even a 2-pixel highlight follows the shoulder roll.
-private data class Ring(val ahead: Double, val y: Double, val width: Double, val height: Double)
+internal data class Ring(val ahead: Double, val y: Double, val width: Double, val height: Double)
 
-private fun shell(rgb: Int, vararg rings: Ring, hanging: Boolean = false, cut: Double = .68): Item {
+internal fun shell(rgb: Int, vararg rings: Ring, hanging: Boolean = false, cut: Double = .68): Item {
     val tint = colour(rgb)
     val mesh = MeshBuilder()
     val u = listOf(1.0, cut, -cut, -1.0, -1.0, -cut, cut, 1.0)

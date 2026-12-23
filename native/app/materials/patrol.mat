@@ -253,6 +253,82 @@ fragment {
         return smoothstep(-.08, .08, max(at.y - top, max(end, gap)));
     }
 
+    // The opposing patrol wears charcoal field wool with warm brown panels.
+    // Cut coordinates stay on the cloth even during a roll. All lengths in metres.
+    vec3 winterPatrol(vec3 raw, vec4 cut, vec3 normal, vec3 view, float px, bool carrier) {
+        vec3 p = cut.xyz;
+        vec2 panel = vec2(abs(p.x), p.y) + vec2(.53, -.37) * p.z;
+        float up = smoothstep(-.44, .84, normal.y);
+        vec3 keyDir = normalize(vec3(-.81,.51,-.25));
+        float keyLight = max(0., dot(normal, keyDir));
+        float sheen = max(0., dot(normal, normalize(view + keyDir)));
+        float rimLight = pow(1. - abs(dot(normal, view)), 2.);
+        float fill = .68 + .38 * up + .15 * keyLight;
+        float fine = 1. - smoothstep(.003,.012,px);
+        float thread = (dye(panel * vec2(154.,191.)) - .5) * fine;
+        float wear = dye(panel * vec2(49.,75.)) - .5;
+        float level = dot(raw, vec3(.37,.50,.13));
+        float aa = min(.008,px);
+        if (carrier) {
+            float row = abs(fract((p.y + .021) * 26.) - .5);
+            float tape = smoothstep(.06,.23 + 9.*aa,row);
+            float stitch = smoothstep(.30,.46,row) * fine;
+            vec3 nylon = vec3(.78,.78,.76) * level * (.69 + .24*tape + .23*thread + .14*wear);
+            return nylon * fill + vec3(.076,.092,.108) * (.39*stitch + .36*up + .56*rimLight);
+        }
+        if (p.y > .44 && abs(p.x) < .143) {
+            if (cut.w > 0.) {
+                // Deep rubber rim on the helmet. Keep the original cover stitching.
+                return raw * vec3(.78,.84,.88) * (.84+.19*up) + vec3(.075,.083,.093)*rimLight;
+            }
+            float opening = smoothstep(.579,.601,p.y) * (1.-smoothstep(.617,.639,p.y))
+                          * (1.-smoothstep(.052,.074,abs(p.x))) * (1.-smoothstep(-.059,-.016,p.z));
+            float ribs = sin((p.y + p.z*.33) * 376.) * fine;
+            vec3 wrap = vec3(.059,.067,.075) + vec3(.34,.33,.32)*level;
+            wrap *= (.92 + .24*wear + .26*thread + .095*ribs) * (.46+.64*fill);
+            vec3 eyes = raw * vec3(.81,.75,.71) * (.65+.25*keyLight);
+            eyes *= 1.-.48*smoothstep(.602,.625,p.y);
+            return mix(wrap, eyes, opening);
+        }
+        if (p.y < -.749 || abs(p.x) > .492) {
+            // Oiled leather on gloves and boots, grey welt and trail dust.
+            float cuff = smoothstep(-.98,-.92,p.y);
+            vec3 hide = vec3(.39,.39,.38)*level * (.78+.31*wear+.29*thread);
+            vec3 dust = vec3(.141,.128,.110) * (1.-cuff) * (.66+.33*wear);
+            return (hide+dust)*fill + vec3(.096,.108,.123)*(pow(sheen,13.) + .38*rimLight);
+        }
+        // Low-contrast broken dye leaves the folds visible at arm's length.
+        float fleck = dye(panel * vec2(19.,26.) + .06 * wear);
+        float wash = smoothstep(.42,.57, fleck+.23*wear);
+        vec3 colour = mix(vec3(.104,.109,.124),vec3(.145,.132,.128),wash);
+        if (p.y > -.087) colour += vec3(.038,.009,-.004);
+        float base = clamp(level*2.6,.06,.82);
+        vec3 fabricTone = colour * (.55+base) * (1.+.22*wear+.31*thread);
+        // Warm yoke remains identifiable through gaps beside the plate carrier.
+        float yoke = smoothstep(.012,.074,p.z) * smoothstep(.066,.155,p.y);
+        fabricTone += yoke * vec3(.056,.008,.002);
+        vec3 edge = vec3(.078,.088,.109) * (.55*up+.63*rimLight+.55*pow(sheen,9.));
+        if (p.y < -.16) {
+            // Wrapped straps hold a dished knee guard over the trouser reinforcement.
+            float knee = p.y + .485;
+            float belt = abs(abs(knee)-.080);
+            float band = 1.-smoothstep(.013,.016+aa,belt);
+            fabricTone *= 1.-.48*band;
+            vec2 shell = vec2((abs(p.x)-.09)/.061, knee/.087);
+            float d = length(shell * vec2(1.+.14*abs(shell.y),1.));
+            float front = 1.-smoothstep(-.054,-.022,p.z);
+            float pad = (1.-smoothstep(.94,1.+aa*14.,d))*front;
+            float bead = (1.-smoothstep(.024,.063+aa*8.,abs(d-.81)))*fine;
+            vec3 plate = vec3(.058,.067,.078) * (.76+.57*up+.34*wear);
+            plate += vec3(.106,.12,.14)*(.55*bead + pow(sheen,18.) + .17*rimLight);
+            fabricTone = mix(fabricTone,plate,pad);
+        } else if (abs(p.x)<.20) {
+            float belt = 1.-smoothstep(.028,.033+aa,abs(p.y-.007));
+            fabricTone *= 1.-.57*belt;
+        }
+        return fabricTone * fill + edge;
+    }
+
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
         highp vec3 at = getWorldPosition();
@@ -336,6 +412,12 @@ fragment {
             float focus = 1.-smoothstep(2.4,4.5,length(ray));
             vec3 finish = gunFinish(albedo,cut.xyz,face,normalize(ray),pitchM);
             albedo = mix(albedo,finish,focus);
+        }
+        bool carrier = abs(getColor().a - 176.0/255.0) < .002;
+        if ((getColor().a > .98 || carrier) && dot(ray,ray) < 256.) {
+            float fit = 1.-smoothstep(8.,16.,length(ray));
+            albedo = mix(albedo,winterPatrol(albedo,cut,face,normalize(ray),pitchM,carrier),fit);
+            rim *= 1.-.56*fit;
         }
         vec3 cloth = albedo * light + vec3(0.12,0.15,0.18) * rim;
         if (materialParams.flare.w > .0) {

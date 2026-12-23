@@ -36,14 +36,15 @@ fun main(args: Array<String>) {
 }
 
 /** An empty body selects just the weapon. All variants share one palette and vertex format. */
-internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean = true, kit: Boolean = false, webbing: Mesh? = null): ByteArray {
+internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean = true, kit: Boolean = false, webbing: Mesh? = null, carrier: Mesh? = null): ByteArray {
     require((body.isNotEmpty() || includeWeapon) && JOINTS < 256)
     val rifle = when {
         !includeWeapon -> emptyList()
         weapon == Weapon.INSAS -> patrolRifle()
+        weapon == Weapon.AK -> patrolGuardRifle()
         else -> blockGun(weapon, Frame(Vec3.ZERO))
     }
-    val triangles = body.sumOf { it.triangles } + rifle.sumOf { it.mesh.triangles } + (webbing?.triangles ?: 0)
+    val triangles = body.sumOf { it.triangles } + rifle.sumOf { it.mesh.triangles } + (webbing?.triangles ?: 0) + (carrier?.triangles ?: 0)
     val vertices = ByteBuffer.allocate(STRIDE * minOf(65535, triangles * 3)).order(ByteOrder.LITTLE_ENDIAN)
     val indices = ByteBuffer.allocate(triangles * 6).order(ByteOrder.LITTLE_ENDIAN)
 
@@ -78,6 +79,7 @@ internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean
     }
     for (mesh in body) append(mesh, role = if (webbing != null) 240 else if (kit) 192 else 255)
     if (webbing != null) append(webbing, role = 208)
+    if (carrier != null) append(carrier, role = 176)
     for (part in rifle) append(part.mesh, part.palette)
     val result = ByteArrayOutputStream(16 + vertices.position() + indices.position())
     DataOutputStream(result).use { out ->

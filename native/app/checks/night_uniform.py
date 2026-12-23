@@ -86,19 +86,26 @@ def inspect(apk, trace):
         if package.read(path) != (Path(__file__).resolve().parents[1] / "src/main" / path).read_bytes():
             raise ValueError("Check out the patrol revision used to build the APK")
         equipped = package.read("assets/patrol/soldier.bin")
-        sentry = rig_mesh(ctx, program, package.read("assets/patrol/sentry.bin"))
-    # The player now has a separate fitted shape. Keep the uniform-only
-    # comparison exact by omitting the appended webbing from its control.
-    n, k = unpack_from(">II", equipped, 8)
-    roles = equipped[16 + 15:16 + n * 28:28]
-    assert set(roles) == {240, 208} and list(roles) == sorted(roles, reverse=True)
-    plain_n = roles.count(240)
-    all_indices = np.frombuffer(equipped, "<u2", count=k, offset=16 + 28 * n)
-    plain_k = np.count_nonzero(all_indices < plain_n)
-    assert plain_k % 3 == 0 and (all_indices[:plain_k] < plain_n).all()
-    body = bytearray(equipped[:16 + 28 * plain_n])
-    body.extend(equipped[16 + n * 28:16 + n * 28 + 2 * plain_k])
-    pack_into(">II", body, 8, plain_n, plain_k)
+        armed = package.read("assets/patrol/sentry.bin")
+
+    def underlayer(data, cloth, gear):
+        # Compare the same jacket mesh. Both teams now have extra raised kit.
+        n, k = unpack_from(">II", data, 8)
+        roles = data[16 + 15:16 + n * 28:28]
+        assert set(roles) == {cloth, gear} and list(roles) == sorted(roles, reverse=True)
+        plain_n = roles.count(cloth)
+        indices = np.frombuffer(data, "<u2", count=k, offset=16 + 28 * n)
+        plain_k = np.count_nonzero(indices < plain_n)
+        assert plain_k % 3 == 0 and (indices[:plain_k] < plain_n).all()
+        body = bytearray(data[:16 + 28 * plain_n])
+        body.extend(data[16 + n * 28:16 + n * 28 + 2 * plain_k])
+        pack_into(">II", body, 8, plain_n, plain_k)
+        return body, plain_n
+
+    base_foe, _ = underlayer(armed, 255, 176)
+    sentry = rig_mesh(ctx, program, base_foe)
+    carrier = rig_mesh(ctx, program, armed)
+    body, plain_n = underlayer(equipped, 240, 208)
     soldier = rig_mesh(ctx, program, body)
     dressed = rig_mesh(ctx, program, equipped)
     track = leg_samples(body)
@@ -133,6 +140,9 @@ def inspect(apk, trace):
         visible = ally[:, :, 3] > 0
         if not np.array_equal(visible, foe[:, :, 3] > 0):
             raise ValueError("Uniforms no longer share one silhouette")
+        with_vest = render(carrier, eye, pose)
+        if np.any(visible & (with_vest[:, :, 3] == 0)) or np.array_equal(foe, with_vest):
+            raise ValueError("Sentry carrier disappeared or cut the base silhouette")
         with_webbing = render(dressed, eye, pose)
         if np.any(visible & (with_webbing[:, :, 3] == 0)) or np.array_equal(ally, with_webbing):
             raise ValueError("Raised webbing disappeared or cut the base silhouette")

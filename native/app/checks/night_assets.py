@@ -118,13 +118,18 @@ def audit(path):
             if pack or name == "soldier":
                 worn_vertices += n
                 worn_triangles += k // 3
-            expected_roles = {240, 208} if name == "soldier" else {255 if name == "sentry" else 192 if pack else 128}
+            if name == "soldier":
+                expected_roles = {240, 208}
+            elif name == "sentry":
+                expected_roles = {255, 176}
+            else:
+                expected_roles = {192 if pack else 128}
             roles = []
             for x, y, z, alpha, *skin in Struct("<3f3xB4B4H").iter_unpack(data.read(n * 28)):
                 assert all(map(isfinite, (x, y, z))) and sum(skin[4:]) == 65535
                 assert alpha in expected_roles, (name, alpha)
                 roles.append(alpha)
-                if alpha in (240, 208, 255):
+                if alpha in (240, 208, 255, 176):
                     assert max(skin[:4]) < joints - 1, (name, alpha)
                 elif pack:
                     assert {j for j, w in zip(skin[:4], skin[4:]) if w} <= {2, 3}
@@ -133,15 +138,17 @@ def audit(path):
             assert len(roles) == n and set(roles) == expected_roles, name
             faces = read(data, f"<{k}H")
             assert max(faces) < n and not data.read(1)
-            if name == "soldier":
-                # The role reaches the shader through interpolated COLOR.a.
-                # Never share a face across the webbing and jacket roles.
+            if name in ("soldier", "sentry"):
+                # Keep faces homogeneous when COLOR.a selects clothing and gear.
                 assert roles == sorted(roles, reverse=True)
                 counts = Counter()
                 for a, b, c in zip(faces[0::3], faces[1::3], faces[2::3]):
-                    assert roles[a] == roles[b] == roles[c], "Mixed soldier material roles"
+                    assert roles[a] == roles[b] == roles[c], f"Mixed {name} material roles"
                     counts[roles[a]] += 1
-                assert counts[240] > 0 and 0 < counts[208] <= 95 and k // 3 <= 14000
+                if name == "soldier":
+                    assert counts[240] > 0 and 0 < counts[208] <= 95 and k // 3 <= 14000
+                else:
+                    assert counts[255] > 0 and 0 < counts[176] <= 512 and k // 3 <= 15000
         assert worn_vertices <= 65535 and worn_triangles <= 18000
         return f"{count} landscape batches, {tris} triangles, {len(parts)} separate patrol meshes"
 
