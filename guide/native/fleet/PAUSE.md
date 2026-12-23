@@ -8,8 +8,11 @@
 
 ## Red on `claude/sherdil-next`
 
+Tested as a whole at `4399cbb97`; after it only notes were added. Twelve tests fail in four builds: `ai` 1, `actors` 5, `firstnight` 5, `checkpoint-adapter` 1. `rules`, `rules/save` and `watch` are green, and `android-api` was green at `6fa88ed67`.
+
 | Test | What it says | Owner |
 |---|---|---|
+| n027 RadioRun, seed 73 | A call for help went out and nobody answers it. New with the last two merges, in which M12 and M16 changed how men turn and make room | M17 with M12 and M16 |
 | n041 OverlapTest, 4 cases | They do not know the new warning of the hut (HUT_THREAT) | M11 with M19 |
 | n043 RealNightTest, "the radio and the fire do not wait for the last enemy" | Too few men are left alive, since men now go home | M04 with M19 |
 | checkpoint-adapter FirstNightOnceTest, "the won night pays once" | Its player no longer wins the night on the newest rules, he still plays when the test expects a win | M18 with M19 |
