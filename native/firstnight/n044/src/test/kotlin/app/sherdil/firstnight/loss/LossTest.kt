@@ -1,5 +1,8 @@
 package app.sherdil.firstnight.loss
 
+import app.sherdil.firstnight.ARMOURY
+import app.sherdil.firstnight.Attempt
+import app.sherdil.firstnight.chowki7
 import app.sherdil.rules.Action
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Cause
@@ -31,6 +34,7 @@ import app.sherdil.rules.fingerprint
 import app.sherdil.rules.forward
 import app.sherdil.rules.guard
 import app.sherdil.rules.plus
+import app.sherdil.rules.revive
 import app.sherdil.rules.shootAt
 import app.sherdil.rules.times
 import kotlin.math.PI
@@ -38,6 +42,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -234,9 +239,9 @@ class LossTest {
     }
 
     @Test
-    fun `Loss · a man healed on the tick he was hit plays on`() {
+    fun `Loss · a man revived on the tick he was killed plays on`() {
         val world = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
-            .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = 40.0 }
+            .with(Stage.ITEMS) { if (it.tick == 3L) revive(it, 40.0) }
             .play(yard())
         assertEquals(Status.PLAYING, world.status)
         assertNull(world.loss)
@@ -459,13 +464,13 @@ class LossTest {
 
     @Test
     fun `Loss · a long crossing between two covers is open ground`() {
-        // He leaves the sandbags and runs east towards a second wall 20 m away.
+        // He leaves the sandbags and runs east towards a second wall 25 m away.
         fun crossing() = yard().also {
             it.addCover(CoverKind.SANDBAG_WALL, sandbags)
-            it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(50.0, 28.0, 0.6, 4.0))
+            it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(55.0, 28.0, 0.6, 4.0))
         }
         val run = Input(mx = 1.0)
-        assertEquals(Reason.OPEN_GROUND, shotOn(120, crossing(), run).fall.reason)
+        assertEquals(Reason.OPEN_GROUND, shotOn(140, crossing(), run).fall.reason)
         assertNull(shotOn(60, crossing(), run).fall.reason, "He had only just left cover")
         assertNull(shotOn(200, crossing(), run).fall.reason, "He had reached the second wall")
     }
@@ -550,9 +555,9 @@ class LossTest {
     }
 
     @Test
-    fun `Loss · a kill he was healed from does not explain how he fell later on the same tick`() {
+    fun `Loss · a kill he was revived from does not explain how he fell later on the same tick`() {
         val healed = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
-            .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = LAST_POINT }
+            .with(Stage.ITEMS) { if (it.tick == 3L) revive(it, LAST_POINT) }
 
         val noShot = healed.with(Stage.OBJECTIVES) { if (it.tick == 3L) it.soldier.hp = 0.0 }.play(yard())
         assertNull(noShot.fatalHit)
@@ -564,7 +569,7 @@ class LossTest {
     @Test
     fun `Loss · a kill on an earlier tick does not explain a later fall`() {
         val world = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
-            .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = LAST_POINT }
+            .with(Stage.ITEMS) { if (it.tick == 3L) revive(it, LAST_POINT) }
             .with(Stage.AI) { if (it.tick == 5L) it.soldier.hp = 0.0 }
             .play(yard())
         assertEquals(Loss(5, listOf(LossCause.SoldierFell(Vec2(30.0, 30.0), hit = null, reason = null))), world.loss)
@@ -619,15 +624,17 @@ class LossTest {
 
     @Test
     fun `Loss · the screen does not hear that a hidden man shot past the cover`() {
-        fun report(wall: Boolean): LossReport {
-            val world = yard().duckBehind()
-            if (wall) world.addCover(CoverKind.HUT_WALL, Shape.Box(20.0, 25.0, 0.3, 10.0))
-            return rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }.play(world).also {
-                assertEquals(Reason.EXPOSED_SIDE, it.fall.reason)
-            }.lossReport(0.0)!!
+        fun report(hidden: Boolean): LossReport {
+            val rules = Rules.BASE
+                .with(Stage.SENSES) { if (hidden) it.visible.clear() }
+                .with(Stage.DAMAGE) { if (it.tick == 3L) { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) } }
+                .withLossRecord { null }
+            val world = rules.play(yard().duckBehind())
+            assertEquals(Reason.EXPOSED_SIDE, world.fall.reason)
+            return world.lossReport(0.0)!!
         }
-        assertEquals(Reason.EXPOSED_SIDE, report(wall = false).reason)
-        assertNull(report(wall = true).reason)
+        assertEquals(Reason.EXPOSED_SIDE, report(hidden = false).reason)
+        assertNull(report(hidden = true).reason)
     }
 
     @Test
@@ -732,7 +739,7 @@ class LossTest {
     @Test
     fun `Loss · in the middle of a wide hut a round through the wall still blames no open ground`() {
         for (reloading in listOf(false, true)) {
-            val world = yard().also { it.addCover(CoverKind.HUT_WALL, Shape.Box(26.0, 25.0, 0.3, 10.0)) }
+            val world = yard().also { it.addCover(CoverKind.HUT_WALL, Shape.Box(24.0, 25.0, 0.3, 10.0)) }
             if (reloading) world.soldier.action = world.soldier.reload(200)
             assertNull(shotOn(100, world).fall.reason)
         }
@@ -748,7 +755,7 @@ class LossTest {
     }
 
     @Test
-    fun `Loss · cover three metres away is near him and a little farther is not, whichever way it lies`() {
+    fun `Loss · cover four metres away is near him and a little farther is not, whichever way it lies`() {
         for (side in listOf(Vec2(0.0, 1.0), Vec2(1.0, 0.0), Vec2(-1.0, 0.0))) for (kind in listOf(CoverKind.SANDBAG_WALL, CoverKind.BOULDER)) {
             fun reason(gap: Double, reloading: Boolean): Reason? {
                 val middle = Vec2(30.0, 30.0) + side * (gap + 0.5)
@@ -757,9 +764,46 @@ class LossTest {
                 return shotOn(100, world).fall.reason
             }
             if (side.x < 0 && kind == CoverKind.BOULDER) continue // The boulder stops that round.
-            for (reloading in listOf(false, true)) assertNull(reason(3.0, reloading), "$kind to $side")
-            assertEquals(Reason.OPEN_GROUND, reason(3.1, reloading = false), "$kind to $side")
-            assertEquals(Reason.RELOADING_IN_THE_OPEN, reason(3.1, reloading = true), "$kind to $side")
+            for (reloading in listOf(false, true)) assertNull(reason(4.0, reloading), "$kind to $side")
+            assertEquals(Reason.OPEN_GROUND, reason(4.1, reloading = false), "$kind to $side")
+            assertEquals(Reason.RELOADING_IN_THE_OPEN, reason(4.1, reloading = true), "$kind to $side")
         }
+    }
+
+    /** A guard of the real night stands here and shoots him after more than three seconds at this place. */
+    private fun nightShot(at: Vec2, guard: Vec2) = chowki7().start(seed = 7).let {
+        it.soldier.pos = at
+        it.foe(101)!!.pos = guard
+        val rules = Rules.BASE.with(Stage.AI) { world ->
+            if (world.tick == 100L) { world.soldier.hp = LAST_POINT; shootAt(world, world.foe(101)!!, Weapon.AK, world.soldier, chance = 1.0) }
+        }.withLossRecord { null }
+        while (it.status == Status.PLAYING) rules.step(it, Input(holdFire = true))
+        it.fall.reason
+    }
+
+    @Test
+    fun `Loss · at the marker in the armoury he is not in the open, and where the night begins he is`() {
+        assertNull(nightShot(ARMOURY, guard = Vec2(61.0, 91.0)), "The guard shoots through the door")
+        val start = chowki7().scenario.soldier
+        assertEquals(Reason.OPEN_GROUND, nightShot(start, guard = start + Vec2(10.0, 0.0)))
+    }
+
+    @Test
+    fun `Loss · adding the record twice is refused on the first tick`() {
+        assertFailsWith<IllegalStateException> { rules {}.withLossRecord { null }.step(yard(), Input()) }
+        // An attempt brings its own record.
+        assertFailsWith<IllegalStateException> { Attempt(chowki7(), Rules.BASE.withLossRecord { null }, seed = 7).step(Input()) }
+    }
+
+    @Test
+    fun `Loss · a round through his own long high wall did not come past his cover`() {
+        fun reason(degrees: Int, kind: CoverKind): Reason? {
+            // He ducks 0.8 m south of the wall.
+            val world = yard().duckBehind(kind, Shape.Box(20.0, 28.9, 20.0, 0.3))
+            val from = Vec2(30.0, 30.0) + forward(degrees * PI / 180) * 15.0
+            return rules { it.foe(WEST)!!.pos = from; it.kill(Cause.BULLET, WEST, Weapon.AK, from) }.play(world).fall.reason
+        }
+        for (degrees in listOf(61, 70, 80)) for (side in listOf(1, -1)) assertNull(reason(degrees * side, CoverKind.HUT_WALL), "$degrees")
+        for (degrees in listOf(95, 135, 180)) assertEquals(Reason.EXPOSED_SIDE, reason(degrees, CoverKind.HUT_WALL), "$degrees")
     }
 }

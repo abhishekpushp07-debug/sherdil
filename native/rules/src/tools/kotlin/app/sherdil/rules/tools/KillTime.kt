@@ -30,6 +30,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.system.exitProcess
 
+/** The guns of the rules that fire bullets by themselves. */
+private val GUNS = Weapon.entries.filter { it.rpm > 0.0 }.associateBy { it.id }
+
 /** What many duels came to. The seconds are the mean time to kill, from the moment the gun comes up. */
 data class Measured(
     val shots: Long, val hits: Long, val seconds: Double,
@@ -45,7 +48,7 @@ private const val LONGEST = 60 * TICKS_PER_SECOND
 /** More than a duel can use, because this measures the gun and not the reload. */
 private const val ROUNDS = 10_000
 
-/** Enough that chance alone moves a row by about 1 percent, well inside the 10 that are allowed. */
+/** Enough to keep chance inside the 10 percent that are allowed. On other seeds the dmr at 145 m moved by 4.8 percent. */
 private const val TRIALS = 4_000
 private const val EXPECTED_TRIALS = 20_000
 private const val ALLOWED = 0.1
@@ -204,6 +207,12 @@ data class KillTimeRow(val weapon: String, val metres: Double, val vest: Int, va
     )
 }
 
+/** The rules and the table must hold the same guns, or a gun left out of the table would never be checked. */
+fun tableProblems(guns: List<GunRow>): List<String> {
+    val authored = guns.map { it.id }.toSet()
+    return (GUNS.keys - authored).map { "$it is missing from the table" } + (authored - GUNS.keys).map { "$it is missing from the rules" }
+}
+
 /** What is wrong with these rows. Each gun must have one for each of its distances. */
 fun killTimeProblems(guns: List<GunRow>, rows: List<KillTimeRow>): List<String> = guns.flatMap { gun ->
     gun.distances.flatMap { metres ->
@@ -215,10 +224,10 @@ fun killTimeProblems(guns: List<GunRow>, rows: List<KillTimeRow>): List<String> 
 /** Three distances for each gun of the table, or for the one named. */
 fun killTimes(tables: Tables, vest: Int, only: String? = null, trials: Int = TRIALS): List<KillTimeRow> {
     require(vest in tables.vests.indices) { "A vest has level 0 to 3, not $vest" }
-    val guns = tables.choose(only)
+    val guns = tables.choose(only).filter { it.id in GUNS }
     // Every duel has its own seed, so the rows can be measured side by side and still come out the same.
     return guns.flatMap { gun -> gun.distances.map { gun to it } }.parallelStream().map { (gun, metres) ->
-        val weapon = Weapon.entries.single { it.id == gun.id }
+        val weapon = GUNS.getValue(gun.id)
         val worn = if (vest == 0) null else ArmourLevel.entries[vest - 1]
         KillTimeRow(gun.id, metres, vest, measure(weapon, metres, trials, worn), expect(gun, metres, tables.vests[vest]))
     }.toList()
@@ -237,7 +246,7 @@ fun main(args: Array<String>) {
         val tables = Tables(File(System.getProperty("repo"), "design2"))
         val rows = killTimes(tables, vest, words.firstOrNull())
         rows.forEach(::println)
-        val problems = killTimeProblems(tables.choose(words.firstOrNull()), rows)
+        val problems = tableProblems(tables.guns) + killTimeProblems(tables.choose(words.firstOrNull()), rows)
         problems.forEach(System.err::println)
         if (check && problems.isNotEmpty()) exitProcess(1)
     } catch (problem: IllegalArgumentException) {

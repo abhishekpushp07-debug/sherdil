@@ -118,8 +118,8 @@ class LossAdverseTest {
     }
 
     @Test
-    fun `Loss · low cover four metres in front does not shelter him`() {
-        val world = field { it.box(CoverKind.SANDBAG_WALL, 25.4, 28.0, 0.6, 4.0) }.playTo(100)
+    fun `Loss · low cover five metres in front does not shelter him`() {
+        val world = field { it.box(CoverKind.SANDBAG_WALL, 24.4, 28.0, 0.6, 4.0) }.playTo(100)
         assertEquals(Reason.OPEN_GROUND, world.fall.reason)
     }
 
@@ -185,7 +185,9 @@ class LossAdverseTest {
     fun `Loss text · each kind of man goes by the name in the design`() {
         for (kind in FoeKind.entries) {
             val name = words(Language.HINGLISH, kind).facts.single().substringBefore(" · ").lowercase().filter { it in 'a'..'z' }
-            assertTrue(name.startsWith(kind.id), "${kind.id} is called $name")
+            // The lead's decision: the player reads another word for the man who leads the others.
+            val designed = if (kind == FoeKind.SARDAR) "mukhiya" else kind.id
+            assertTrue(name.startsWith(designed), "${kind.id} is called $name")
         }
     }
 

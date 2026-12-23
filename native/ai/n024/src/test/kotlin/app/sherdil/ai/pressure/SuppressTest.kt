@@ -1,22 +1,31 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.minds.face
+import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Body
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Stage
-import app.sherdil.rules.Vec2
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
+import app.sherdil.rules.between
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.hitChance
+import app.sherdil.rules.length
 import app.sherdil.rules.shootAt
+import app.sherdil.rules.turn
+import kotlin.math.PI
+import kotlin.math.max
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -90,6 +99,8 @@ class SuppressTest {
         // Those who are fired at outlive the test, because a dead man feels nothing.
         init {
             for (target in listOf(east, north)) target.hp = 10_000.0
+            // And nobody goes looking for the one who fires.
+            for (foe in world.foes) Senses.of(world)[foe].asleep = true
         }
 
         private val rules = Rules.BASE.with(Stage.FIRE) { it.shots() }.withPressure()
@@ -350,5 +361,36 @@ class SuppressTest {
         assertEquals(2, bearings.size)
         assertEquals(0.0, bearings[0], 1e-9, "He faces the man in the east")
         assertEquals(degrees(90.0), bearings[1], 1e-9, "So the other one fires from his right")
+    }
+
+    @Test
+    fun `Suppress · a pinned man is slow to turn`() {
+        /** Ticks he needs for half a turn while the rounds go on. */
+        fun ticks(strain: Double, kind: FoeKind = FoeKind.BANDOOKCHI): Int {
+            // Too far from the soldier to see him, so nothing else turns him.
+            val world = field(Vec2(95.0, 95.0))
+            val man = world.man(5.0, 5.0, kind)
+            val turning = Rules.BASE.withPressure().with(Stage.AI) {
+                face(it, man, PI)
+                // At his post he would turn back again.
+                mindOf(it, man).taken = true
+            }
+            fun step(rules: Rules) {
+                Pressure.of(world).strains[man.id] = Strain(strain, since = world.tick)
+                rules.step(world, Input(holdFire = true))
+            }
+            step(turning)
+            man.heading = 0.0
+            for (tick in 1..200) {
+                step(turning)
+                if (man.heading == PI) return tick
+            }
+            error("He never turned")
+        }
+        assertEquals(23, ticks(0.0), "240 degrees a second")
+        assertEquals(23, ticks(0.59), "Not pinned yet")
+        assertEquals(45, ticks(0.6))
+        assertEquals(90, ticks(0.0, FoeKind.MACHINEGUN))
+        assertTrue(ticks(1.0, FoeKind.MACHINEGUN) in 180..181, "Rounding may cost him a tick")
     }
 }

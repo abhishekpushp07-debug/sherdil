@@ -25,6 +25,7 @@ object Yard {
         walls = Shape.Box(47.0, 47.0, 6.0, 6.0),
         floor = Shape.Box(47.3, 47.3, 5.4, 5.4),
         stair = Shape.Box(52.7, 49.0, 0.3, 1.4),
+        foot = Vec2(54.2, 49.7),
     )
 
     /** The door is in the south wall and the stair in the east wall. */

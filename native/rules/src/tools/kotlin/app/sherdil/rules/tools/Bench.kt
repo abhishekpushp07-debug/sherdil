@@ -3,6 +3,7 @@ package app.sherdil.rules.tools
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.DT
 import app.sherdil.rules.Event
+import app.sherdil.rules.Input
 import app.sherdil.rules.Pilot
 import app.sherdil.rules.Player
 import app.sherdil.rules.Rng
@@ -13,11 +14,14 @@ import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
 import app.sherdil.rules.Zone
 import app.sherdil.rules.distance
 import app.sherdil.rules.eyes
 import app.sherdil.rules.forward
+import app.sherdil.rules.length
 import app.sherdil.rules.lineOfSight
+import app.sherdil.rules.minus
 import app.sherdil.rules.randomPilot
 import app.sherdil.rules.scenarios.SCENARIOS
 import app.sherdil.rules.slide
@@ -129,11 +133,69 @@ private fun timeSight(name: String, scenario: Scenario): Double {
     return slow
 }
 
+/** Rows that a runner follows across the lower half of the crowd. The things on the ground lie on them, 10 metres apart. */
+private val ROUTE = List(20) { Vec2(if (it % 4 in 1..2) 6.0 else 196.0, 106.0 + it / 2 * 10.0) }
+
+/** A runner who never stops, so every bench run meets the same piles. */
+private fun runner(): Pilot {
+    var next = 0
+    return { world ->
+        val at = world.soldier.pos
+        if (next < ROUTE.lastIndex && distance(at, ROUTE[next]) < 0.5) next++
+        val way = ROUTE[next] - at
+        Input(mx = way.x / way.length, my = way.y / way.length)
+    }
+}
+
+/** The time of each step, and again of each that put rounds in his reserve. Nothing but walking over a pile does that here. */
+private fun timeSteps(world: World, pilot: Pilot, steps: Int): Pair<LongArray, LongArray> {
+    val times = LongArray(steps)
+    val walkOvers = mutableListOf<Long>()
+    for (step in 0 until steps) {
+        val input = pilot(world)
+        val before = world.soldier.ammo[Calibre.MM556]
+        val start = System.nanoTime()
+        Rules.BASE.step(world, input)
+        times[step] = System.nanoTime() - start
+        if (world.soldier.ammo[Calibre.MM556] > before) walkOvers += times[step]
+    }
+    check(world.tick == steps.toLong()) { "The run ended at tick ${world.tick}, so later samples are empty" }
+    return times to walkOvers.toLongArray()
+}
+
+/**
+ * Times a man who keeps picking rounds up, and a man who stands on 400 piles that do not fit.
+ * So few steps pick something up that a slow pickup would hide in the p99 of all steps. They have their own, which is the slowest.
+ * It answers with the slowest of the three.
+ */
+private fun timeLoot(crowd: Scenario): Double {
+    fun heap() = crowd.copy(items = crowd.items.map { it.copy(itemId = "ammo_5.56_ball", pos = crowd.soldier) }).world(seed = 1).also {
+        it.soldier.pack = 3
+        it.soldier.ammo.add(Calibre.MM556, Calibre.MM556.carry)
+    }
+    // He holds his fire, or a reload would make room for more rounds.
+    val still: Pilot = { Input(holdFire = true) }
+    timeSteps(crowd.world(seed = 1), runner(), WARM_UP)
+    timeSteps(heap(), still, WARM_UP)
+
+    // Fresh worlds, so all 400 things lie there when the first sample is taken.
+    val (route, walkOvers) = timeSteps(crowd.world(seed = 1), runner(), SAMPLES)
+    val (standing, _) = timeSteps(heap(), still, SAMPLES)
+    check(walkOvers.size >= 20) { "Walk-over pickups: ${walkOvers.size}. The time says nothing about picking up" }
+    val slowest = listOf(route, walkOvers, standing).map { p99(it) / 1e6 }
+    println("Crowd with loot: p99 %.4f ms. Walk-over pickups: %d, p99 %.4f ms. On 400 piles: p99 %.4f ms".format(slowest[0], walkOvers.size, slowest[1], slowest[2]))
+    return slowest.max()
+}
+
+/** The limit in milliseconds. A step is never slower than NaN or infinity, so those would let everything pass. */
+fun limitOf(args: Array<String>): Double = args.getOrElse(0) { "4" }.toDouble()
+    .also { require(it > 0.0 && it < Double.POSITIVE_INFINITY) { "A limit of $it ms means nothing" } }
+
 /** Graphics have their own budget and their own check. */
 fun main(args: Array<String>) {
-    val limit = args.getOrElse(0) { "4" }.toDouble()
+    val limit = limitOf(args)
     val crowd = SCENARIOS.getValue("crowd")()
-    val slowest = maxOf(timeWalking(), timeSight("Crowd", crowd), timeSight("Crowd on hills", hills(crowd)))
+    val slowest = maxOf(timeWalking(), timeSight("Crowd", crowd), timeSight("Crowd on hills", hills(crowd)), timeLoot(crowd))
     println("Slowest p99 over %d warmed steps: %.4f ms, limit %.4f ms".format(SAMPLES, slowest, limit))
     if (slowest >= limit) exitProcess(1)
 }

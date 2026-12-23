@@ -43,7 +43,7 @@ class PistolTest {
         for (cut in listOf(null) + (2..47)) {
             val film = film(rounds = 0) { if (it == cut) Input(swap = Slot.LONG0) else Input(reload = it == 1) }
             for (tick in if (cut == null) 0..60 else 0..cut + 10) {
-                val room = slide.y - SLIDE_HALF_HEIGHT - (film[tick].left.y + PALM_HALF_THICKNESS)
+                val room = slide.y - SLIDE_HALF_HEIGHT - (film[tick].left.at.y + PALM_HALF_THICKNESS)
                 assertTrue(room > 0.01, "Given up on $cut, $room m of room on tick $tick")
             }
             assertTrue(film.fastest(if (cut == null) 1..60 else 1..cut + 10).first <= PALM_LIMIT)

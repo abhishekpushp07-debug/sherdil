@@ -1,30 +1,39 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.ai.fight.followPath
+import app.sherdil.ai.minds.walkRoutine
+import app.sherdil.ai.n026.withMorale
 import app.sherdil.ai.squads.Squads
 import app.sherdil.ai.squads.arrive
 import app.sherdil.ai.squads.fairEntry
+import app.sherdil.rules.Foe
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
 import app.sherdil.rules.World
 
+/** Lets a calm man live so many ticks of his routine at once, looking for nobody. */
+internal typealias Stroll = (World, Foe, Int) -> Unit
+
 /**
- * The whole game, with a director who decides when foes arrive and who thinks fully. Compose it last, because a damage
- * rule added after it would run after the arrivals and could open a wall in front of them. Foes must also have heard
- * the tick's noises before the director wakes them at its end.
+ * The whole enemy, with a director who decides when foes arrive and who thinks fully. A damage rule added after it
+ * would run after the arrivals and could open a wall in front of them.
  */
-fun Rules.withDirector(below: Below): Rules = this
+fun Rules.withDirector(): Rules = withMorale().direct { world, foe, ticks -> walkRoutine(world, foe, ticks, ::followPath) }
+
+/** The director's own rules. Foes must have heard the tick's noises before he wakes them at its end. */
+internal fun Rules.direct(stroll: Stroll): Rules = this
     .with(Stage.NOISE) { world ->
-        sortFoes(world, below)
-        catchUp(world, below)
+        sortFoes(world)
+        catchUp(world, stroll)
     }
-    .with(Stage.AI) { walkFar(it, below) }
+    .with(Stage.AI) { walkFar(it, stroll) }
     // After damage the whole tick is known, and nothing moves the soldier or breaks cover before the player sees it.
     .with(Stage.DAMAGE) { world ->
-        feel(world, below)
-        ease(world, below)
+        feel(world)
+        ease(world)
         bringIn(world)
     }
-    .with(Stage.END) { wake(it, below) }
+    .with(Stage.END, ::wake)
 
 private fun bringIn(world: World) {
     for (squad in Squads.of(world).due) if (mayArrive(world, squad)) fairEntry(world, squad)?.let { arrive(world, squad, it) }

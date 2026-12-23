@@ -2,6 +2,7 @@ package app.sherdil.actors.rig
 
 import app.sherdil.actors.rig.tools.BODY
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,18 +34,34 @@ class SkinTest {
     private fun place(v: Int) = Vec3(BODY.places[v * 3].toDouble(), BODY.places[v * 3 + 1].toDouble(), BODY.places[v * 3 + 2].toDouble())
     private fun List<Vec3>.middle() = reduce(Vec3::plus) * (1.0 / size)
 
+    /** A point of the finished cloth between three vertices. Vertices alone lie too thinly and unevenly to stand for a surface. */
+    private class Spot(val corners: IntArray, val shares: DoubleArray, val at: Vec3)
+
+    /** One spot for every few square millimetres. */
+    private val spots = BODY.parts.values.flatMap { indices ->
+        (indices.indices step 3).flatMap { t ->
+            val corners = IntArray(3) { indices[t + it] }
+            val (a, b, c) = corners.map(::place)
+            val n = ceil(maxOf((b - a).length, (c - b).length, (a - c).length) / 0.004).toInt()
+            (0 until n).flatMap { i -> (0 until n - i).map { j ->
+                val shares = doubleArrayOf((i + 1 / 3.0) / n, (j + 1 / 3.0) / n, 0.0).also { it[2] = 1 - it[0] - it[1] }
+                Spot(corners, shares, a * shares[0] + b * shares[1] + c * shares[2])
+            } }
+        }
+    }
+
     /** The cloth round the middle of a limb. */
-    private fun Slice.vertices() = (0 until BODY.vertices).filter {
-        val p = place(it) - middle
+    private fun Slice.cloth() = spots.filter {
+        val p = it.at - middle
         val up = p dot along
         // The cloth between the thighs belongs to both legs.
-        place(it).x * bone.side!!.sign > 0.025 && abs(up) < max(0.012, (to - from).length * 0.12) && (p - along * up).length < radius
-    }.also { assertTrue(it.size >= 12, "$name has only ${it.size} vertices round the middle of its bone") }
+        it.at.x * bone.side!!.sign > 0.025 && abs(up) < max(0.012, (to - from).length * 0.12) && (p - along * up).length < radius
+    }.also { assertTrue(it.size >= 12, "$name has only ${it.size} spots round the middle of its bone") }
 
     @Test
     fun `the sculpted limbs lie round their own bones`() {
         for (slice in slices) {
-            val off = slice.vertices().map(::place).middle() - slice.middle
+            val off = slice.cloth().map { it.at }.middle() - slice.middle
             val aside = (off - slice.along * (off dot slice.along)).length
             assertTrue(aside < slice.slack, "${slice.name} lies ${"%.1f".format(aside * 1000)} mm beside its bone")
         }
@@ -67,15 +84,15 @@ class SkinTest {
         val man = solve(pose)
         val out = palette(pose)
         for (slice in slices) {
-            val chosen = slice.vertices()
-            for (v in chosen) for (k in 0..3) if (BODY.weights[v * 4 + k] > 0) {
+            val chosen = slice.cloth()
+            for (v in chosen.flatMap { it.corners.asList() }.distinct().filter { place(it).x * slice.bone.side!!.sign > 0.025 }) for (k in 0..3) if (BODY.weights[v * 4 + k] > 0) {
                 val joint = BODY.joints[v * 4 + k]
                 val side = (if (joint < Bone.entries.size) Bone.entries[joint] else Helper.entries[joint - Bone.entries.size].at).side
                 assertTrue(side == null || side == slice.bone.side, "${slice.name} follows joint $joint of the other side")
             }
-            val carried = chosen.map { v ->
+            fun carried(v: Int): Vec3 {
                 val p = place(v)
-                (0..3).map { k ->
+                return (0..3).map { k ->
                     val o = BODY.joints[v * 4 + k] * JOINT_FLOATS
                     Vec3(
                         out[o] * p.x + out[o + 4] * p.y + out[o + 8] * p.z + out[o + 12],
@@ -83,8 +100,9 @@ class SkinTest {
                         out[o + 2] * p.x + out[o + 6] * p.y + out[o + 10] * p.z + out[o + 14],
                     ) * BODY.weights[v * 4 + k].toDouble()
                 }.reduce(Vec3::plus)
-            }.middle()
-            val rigid = man[slice.bone] * (bind[slice.bone].inverse() * chosen.map(::place).middle())
+            }
+            val carried = chosen.map { spot -> (0..2).map { carried(spot.corners[it]) * spot.shares[it] }.reduce(Vec3::plus) }.middle()
+            val rigid = man[slice.bone] * (bind[slice.bone].inverse() * chosen.map { it.at }.middle())
             assertEquals(0.0, (carried - rigid).length, 0.005, "${slice.name} is left behind")
         }
     }

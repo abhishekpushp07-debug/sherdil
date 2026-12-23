@@ -39,15 +39,19 @@ private inline fun <R> contact(from: Vec2, to: Vec2, shape: Shape, found: (near:
 
 private fun towers(ground: Double, farGround: Double) = ground - farGround >= HIGH_GROUND - HAIR
 
+/** Whether the first man stands so much higher that low cover does not hide the second. */
+internal fun highGround(world: World, from: Body, to: Body) =
+    towers(world.terrain.height(from.pos) + from.raised, world.terrain.height(to.pos) + to.raised)
+
 private class Contact(val t: Double, val piece: Cover)
 
 /**
  * Stops at the first piece in the way, or collects them all for a bullet. Heights are above the ground at each end.
- * Lift is how much higher a floor the first man stands on than the second, beyond the ground under them.
+ * Raised is how much of each height is a floor under a man's feet.
  */
 private fun obstructed(
     world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double, pieces: List<Cover>, contacts: MutableList<Contact>?,
-    lift: Double = 0.0,
+    fromRaised: Double = 0.0, toRaised: Double = 0.0,
 ): Boolean {
     val terrain = world.terrain
     val ground = terrain.height(from)
@@ -59,7 +63,7 @@ private fun obstructed(
         if (terrain.level && min(eye, target) > height) continue
         val at = contact(from, to, piece.shape) { near, far ->
             // Just inside the far face, so an edge shared with a zone never counts the ground beyond it.
-            fun sheltered() = (1 - far) * distance(from, to) <= SHELTER_METRES + HAIR && !towers(ground + lift, farGround) &&
+            fun sheltered() = (1 - far) * distance(from, to) <= SHELTER_METRES + HAIR && !towers(ground + fromRaised, farGround + toRaised) &&
                 target <= height + terrain.height(between(from, to, far - SLIVER))
             // A man can always look and shoot out of the piece he touches.
             if (near == 0.0) null else terrain.meets(from, eye, to, target, height, near, far) ?: if (sheltered()) near else null
@@ -72,10 +76,12 @@ private fun obstructed(
 
 /**
  * Where the line goes below the ground, or null. Unlike cover, bare ground does not stop a line that only touches it.
- * A man leans over the ledge he stands on, so within his reach the ground stops nothing unless it rises above his feet.
+ * A man leans over the ledge or the roof he stands on, so within his reach the ground stops nothing unless it rises above his feet.
  * Without this nobody could defend a roof.
  */
-private fun World.groundStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double): Double? {
+private fun World.groundStop(
+    from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double, fromRaised: Double = 0.0, toRaised: Double = 0.0,
+): Double? {
     if (terrain.level) return null
     val ground = terrain.height(from)
     val farGround = terrain.height(to)
@@ -85,25 +91,27 @@ private fun World.groundStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight:
         if (end - start > SLIVER) terrain.meets(from, a, to, b, above = -2 * HAIR, start, end) else null
 
     val stop = stop(0.0, 1.0) ?: return null
-    val looksDown = ground >= farGround
-    val feet = max(ground, farGround)
+    val floor = ground + fromRaised
+    val farFloor = farGround + toRaised
+    val looksDown = floor >= farFloor
+    val feet = max(floor, farFloor)
     val drop = if (looksDown) eye - target else target - eye
     // Shares of the line, from the higher man: how far he leans, and where the line sinks below his feet.
     val reach = min(1.0, LEAN_METRES / distance(from, to))
-    val sinks = (if (looksDown) fromHeight else toHeight) / drop
+    val sinks = (if (looksDown) fromHeight - fromRaised else toHeight - toRaised) / drop
     if (drop <= 0.0 || sinks >= reach) return stop
     return if (looksDown) stop(0.0, sinks) ?: stop(sinks, reach, feet, feet) ?: stop(reach, 1.0)
     else stop(0.0, 1 - reach) ?: stop(1 - reach, 1 - sinks, feet, feet) ?: stop(1 - sinks, 1.0)
 }
 
 /** For two men use the one below, which knows when a roof makes high ground. */
-fun lineOfSight(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) = clear(world, from, fromHeight, to, toHeight, lift = 0.0)
+fun lineOfSight(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) = clear(world, from, fromHeight, to, toHeight, 0.0, 0.0)
 
-fun lineOfSight(world: World, from: Body, to: Body) = clear(world, from.pos, from.eyes, to.pos, to.eyes, from.raised - to.raised)
+fun lineOfSight(world: World, from: Body, to: Body) = clear(world, from.pos, from.eyes, to.pos, to.eyes, from.raised, to.raised)
 
-private fun clear(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double, lift: Double) =
-    world.groundStop(from, fromHeight, to, toHeight) == null &&
-        !obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), null, lift)
+private fun clear(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double, fromRaised: Double, toRaised: Double) =
+    world.groundStop(from, fromHeight, to, toHeight, fromRaised, toRaised) == null &&
+        !obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), null, fromRaised, toRaised)
 
 /** The same answer without the grid, for checking it. */
 internal fun lineOfSightByHand(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
@@ -120,18 +128,20 @@ class BulletPath(val crossed: List<Cover>, val stoppedAt: Double?, val stoppedBy
 fun CoverMaterial.lets(penetration: Int) = penetration >= stops
 
 fun bulletPath(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double, penetration: Int) =
-    path(world, from, fromHeight, to, toHeight, penetration, lift = 0.0)
+    path(world, from, fromHeight, to, toHeight, penetration, 0.0, 0.0)
 
-fun bulletPath(world: World, from: Body, to: Body, penetration: Int) =
-    path(world, from.pos, from.eyes, to.pos, to.eyes, penetration, from.raised - to.raised)
+/** The end is where a round goes that flies wide of him, as high above the ground as his eyes. */
+fun bulletPath(world: World, from: Body, to: Body, penetration: Int, end: Vec2 = to.pos) =
+    path(world, from.pos, from.eyes, end, to.eyes, penetration, from.raised, to.raised)
 
 private fun path(
-    world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double, penetration: Int, lift: Double,
+    world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double, penetration: Int,
+    fromRaised: Double, toRaised: Double,
 ): BulletPath {
     val contacts = mutableListOf<Contact>()
-    obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), contacts, lift)
+    obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), contacts, fromRaised, toRaised)
     contacts.sortWith(compareBy({ it.t }, { it.piece.id }))
-    val ground = world.groundStop(from, fromHeight, to, toHeight)
+    val ground = world.groundStop(from, fromHeight, to, toHeight, fromRaised, toRaised)
     val crossed = mutableListOf<Cover>()
     var scale = 1.0
     for (contact in contacts) {
@@ -146,8 +156,7 @@ private fun path(
 /** Metres from the ground of the map to his eyes, with the floor he stands on. */
 val Body.eyes get() = raised + stance.row.eyes
 
-fun heightFactor(world: World, from: Body, to: Body) =
-    if (towers(world.terrain.height(from.pos) + from.raised, world.terrain.height(to.pos) + to.raised)) HIGH_GROUND_FACTOR else 1.0
+fun heightFactor(world: World, from: Body, to: Body) = if (highGround(world, from, to)) HIGH_GROUND_FACTOR else 1.0
 
 /** Whether a lamp or a light that still burns shines on this place. */
 fun World.lit(at: Vec2) =

@@ -6,6 +6,7 @@ import app.sherdil.rules.tools.SAMPLES
 import app.sherdil.rules.tools.WARM_UP
 import app.sherdil.rules.tools.coverPilot
 import app.sherdil.rules.tools.goldenProblems
+import app.sherdil.rules.tools.limitOf
 import app.sherdil.rules.tools.p99
 import app.sherdil.rules.tools.parseSeeds
 import app.sherdil.rules.tools.playRows
@@ -49,6 +50,15 @@ class ToolsTest {
         assertEquals(listOf("range random 2: expected bb, got b0"), goldenProblems(right, right.toMutableList().also { it[1] = "range random 2 b0" }))
         assertEquals(listOf("range random 3: expected cc, got nothing"), goldenProblems(right, right.dropLast(1)))
         assertEquals(listOf("range random 3: expected nothing, got cc"), goldenProblems(right.dropLast(1), right))
+    }
+
+    @Test
+    fun `Golden · two results for one run never hide each other`() {
+        val right = listOf("range random 1 aa", "range random 2 bb")
+        val both = listOf("range random 2 b0") + right
+        assertEquals(listOf("range random 2: expected b0 and bb, got bb"), goldenProblems(both, right))
+        assertEquals(listOf("range random 2: expected bb, got b0 and bb"), goldenProblems(right, both))
+        assertEquals(listOf("range random 2: expected b0 and bb, got b0 and bb"), goldenProblems(both, both))
     }
 
     @Test
@@ -100,5 +110,12 @@ class ToolsTest {
             assertTrue(events.any { it is Event.Shot && it.weapon == Weapon.PISTOL }, "Seed $seed never fires the pistol")
             assertEquals(Slot.SIDE, world.soldier.hand)
         }
+    }
+
+    @Test
+    fun `Bench · a limit that nothing can break is refused`() {
+        assertEquals(4.0, limitOf(emptyArray()))
+        assertEquals(0.5, limitOf(arrayOf("0.5")))
+        for (wrong in listOf("NaN", "Infinity", "0", "-1", "four")) assertFailsWith<IllegalArgumentException>(wrong) { limitOf(arrayOf(wrong)) }
     }
 }

@@ -1,5 +1,6 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.Avoid
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
@@ -29,6 +30,7 @@ class FingerprintTest {
             lastThrow = 5
             windUp = WindUp(by = 2, here)
             used[2] = 1
+            flanks[4] = Flank(Avoid(here, 0.0), here)
         }
     }
 
@@ -50,6 +52,12 @@ class FingerprintTest {
         "who winds up" to { windUp = windUp?.copy(by = 3) },
         "what he throws at" to { windUp = windUp?.copy(target = there) },
         "grenades used" to { used[2] = 2 },
+        "flank round a place" to { flanks[4] = Flank(Avoid(there, 0.0), here) },
+        "flank round a front" to { flanks[4] = Flank(Avoid(here, 0.1), here) },
+        "where he flanks to" to { flanks[4] = Flank(Avoid(here, 0.0), there) },
+        "he got there" to { flanks[4] = Flank(Avoid(here, 0.0), here, runs = false) },
+        "he found no way" to { flanks[4] = Flank(Avoid(here, 0.0), null) },
+        "who flanks" to { flanks[5] = checkNotNull(flanks.remove(4)) },
         "who used them" to { used[3] = checkNotNull(used.remove(2)) },
     )
 
@@ -83,10 +91,18 @@ class FingerprintTest {
             for (at in listOf(Vec2(45.0, 28.0), Vec2(55.0, 75.0))) it.man(at.x, at.y, FoeKind.GOLABAAZ).also { man -> man.heading = PI; man.hp = 1e9 }
         }
 
-        // In the wind-up, in flight, and in the pause before the next throw.
-        for (ticks in listOf(250, 285, 385)) {
+        val moments = mapOf<Int, (Pressure) -> Boolean>(
+            250 to { it.windUp != null },
+            285 to { it.grenades.size == 1 },
+            // A second throw is due in the stretch that follows.
+            385 to { it.windUp == null && it.grenades.isEmpty() && it.used.values.sum() == 1 },
+            // The thrower has a single grenade left.
+            600 to { 2 in it.used.values },
+        )
+        for ((ticks, isNow) in moments) {
             val world = siege()
             world.play(ticks)
+            assertTrue(isNow(Pressure.of(world)), "The moment after $ticks ticks is the right one")
             val twin = world.copy()
             val events = world.play(300)
             assertEquals(events, twin.play(300))

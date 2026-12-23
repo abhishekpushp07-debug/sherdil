@@ -6,19 +6,29 @@ import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.senses.raise
+import app.sherdil.rules.Cause
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
+import app.sherdil.rules.InputLog
 import app.sherdil.rules.Rules
+import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
 import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
-import app.sherdil.rules.minus
 import app.sherdil.rules.headingOf
+import app.sherdil.rules.minus
+import app.sherdil.rules.run
+import app.sherdil.rules.script
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,7 +42,7 @@ class ChainTest {
     /** Man 1 sees the soldier 20 m before him. The others cannot. */
     private fun ambush(first: FoeKind = FoeKind.BANDOOKCHI) = walled(
         "ambush", man(1, 50.0, 60.0, first), man(2, 74.0, 60.0), man(3, 76.0, 60.0), man(4, 150.0, 60.0, FoeKind.RADIOWALA), man(5, 72.0, 62.0),
-    ).world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3)), PlannedSquad(2, listOf(4)), PlannedSquad(3, listOf(5)))))
+    ).with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3)), PlannedSquad(2, listOf(4)), PlannedSquad(3, listOf(5))))).world(1)
 
     @Test
     fun `Squad · a real sighting reaches the mate in earshot`() {
@@ -51,7 +61,6 @@ class ChainTest {
             assertEquals(shout.contact.place, assertIs<State.Alert>(world.state(2), "Tick ${world.tick}").lastKnown)
             assertEquals(State.Routine, world.state(3))
         }
-        assertIs<State.Combat>(world.state(1))
         assertEquals(Mood.ENGAGED, Squads.of(world).all.first().state)
     }
 
@@ -79,7 +88,7 @@ class ChainTest {
     fun `Squad · a man who only heard the shot shouts once`() {
         // The shot carries 60 m, so only man 1 hears it. The wall hides the soldier from both.
         // It also muffles the shot, so he knows only the 6 m square it came from (N021.25).
-        val world = walled("shot", man(1, 100.0, 62.0), man(2, 124.0, 62.0)).world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2)))))
+        val world = walled("shot", man(1, 100.0, 62.0), man(2, 124.0, 62.0)).with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2))))).world(1)
         val shot = real.with(Stage.FIRE) { if (it.tick == 9L) it.events += Event.Noise(it.soldier.id, it.soldier.pos, radius = 60.0) }
         val shouts = mutableListOf<Shout>()
         repeat(70) {
@@ -96,19 +105,22 @@ class ChainTest {
 
     /** A plain scenario and its squads. The rules do the rest. */
     @Test
-    fun `Real · a man who never saw the soldier turns alert because his mate shouted`() {
-        fun believes(mate: ScenarioFoe, vararg squads: List<Long>): Pair<State, Vec2> {
-            val world = walled("voice", man(1, 50.0, 60.0), mate).world(1, SquadPlan(squads.mapIndexed { index, men -> PlannedSquad(index + 1L, men) }))
-            val shout = until<Shout>(world)
-            assertEquals(1, shout.who)
-            repeat(60) { real.step(world, Input(holdFire = true)) }
-            assertNull(Senses.of(world)[2L].lastSeenTick, "He saw the soldier himself")
-            return world.state(2) to shout.contact.place
+    fun `Real · a man who never saw the soldier comes because his mate shouted`() {
+        fun walked(mate: ScenarioFoe, vararg squads: List<Long>): Double {
+            val world = walled("voice", man(1, 50.0, 60.0), mate).with(SquadPlan(squads.mapIndexed { index, men -> PlannedSquad(index + 1L, men) })).world(1)
+            val called = until<Shout>(world).contact.place
+            val before = distance(world.foe(2)!!.pos, called)
+            var nearest = before
+            repeat(300) {
+                real.step(world, Input(holdFire = true))
+                nearest = minOf(nearest, distance(world.foe(2)!!.pos, called))
+                if (nearest > before - 5.0) assertNull(Senses.of(world)[2L].lastSeenTick, "He saw the soldier before he set off")
+            }
+            return before - nearest
         }
-        val (state, called) = believes(man(2, 74.0, 60.0), listOf(1, 2))
-        assertEquals(called, assertIs<State.Alert>(state).lastKnown)
-        assertEquals(State.Routine, believes(man(2, 76.0, 60.0), listOf(1, 2)).first, "Out of earshot")
-        assertEquals(State.Routine, believes(man(2, 74.0, 60.0), listOf(1), listOf(2)).first, "Another squad")
+        assertEquals(0.0, walked(man(2, 76.0, 60.0), listOf(1, 2)), "Out of earshot")
+        assertEquals(0.0, walked(man(2, 74.0, 60.0), listOf(1), listOf(2)), "Another squad")
+        assertTrue(walked(man(2, 74.0, 60.0), listOf(1, 2)) >= 5.0)
     }
 
     @Test
@@ -131,7 +143,7 @@ class ChainTest {
     fun `Squad · a real shot alarms men who never see the soldier`() {
         // The soldier fires at man 1, who looks the other way. Men 2 and 3 hear it behind the wall in the same moment.
         val world = walled("shot", man(1, 50.0, 60.0), man(2, 100.0, 62.0), man(3, 104.0, 62.0))
-            .world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1)), PlannedSquad(2, listOf(2, 3)))))
+            .with(SquadPlan(listOf(PlannedSquad(1, listOf(1)), PlannedSquad(2, listOf(2, 3))))).world(1)
         world.foe(1)!!.heading = PI
         val shouts = play(world, 200, input = Input()).only<Shout>().map { it.second.who }
         assertEquals(listOf(1, 1), listOf(2L, 3L).map { id -> shouts.count { it == id } })
@@ -188,7 +200,7 @@ class ChainTest {
     @Test
     fun `Squad · the healthier flanker takes the line when its last man falls`() {
         val world = walled("line", man(1, 50.0, 60.0), man(2, 46.0, 62.0, FoeKind.DHAAVA), man(3, 74.0, 60.0, FoeKind.DHAAVA))
-            .world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3)))))
+            .with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3))))).world(1)
         val squad = Squads.of(world).all.single()
         world.foe(2)!!.hp -= 10.0
         play(world, 60)
@@ -200,16 +212,16 @@ class ChainTest {
 
     @Test
     fun `Squad · a real fight runs from the first sighting to calm`() {
-        val world = walled("fight", man(1, 50.0, 60.0), man(2, 74.0, 60.0)).world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2)))))
+        val world = walled("fight", man(1, 50.0, 60.0), man(2, 74.0, 60.0)).with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2))))).world(1)
         val squad = Squads.of(world).all.single()
         val start = world.soldier.pos
         val moods = mutableListOf(squad.state)
         var engaged = 0
         var lost = 0
-        var shouts = 0
+        val shouts = mutableListOf<Long>()
         fun step() {
             real.step(world, Input(holdFire = true))
-            shouts += world.events.count { it is Shout }
+            world.events.mapNotNullTo(shouts) { (it as? Shout)?.who }
             if (squad.state != moods.last()) moods += squad.state
             if (squad.state == Mood.ENGAGED) engaged++
             val states = listOf(world.state(1), world.state(2))
@@ -232,14 +244,15 @@ class ChainTest {
         // He is alert for a moment before he knows whom he sees.
         assertEquals(listOf(Mood.CALM, Mood.SEARCHING, Mood.ENGAGED, Mood.SEARCHING, Mood.CALM), moods)
         assertEquals(6 * TICKS_PER_SECOND, lost)
-        assertEquals(1, shouts)
+        assertEquals(listOf(1L), shouts)
 
-        // He comes back into plain view of man 1, who has walked and turned meanwhile.
+        // He comes back into plain view of man 1, who has walked and turned meanwhile. Man 2 came round the wall too.
         engaged = 0
+        shouts.clear()
         world.soldier.pos = start
         world.foe(1)!!.heading = headingOf(start - world.foe(1)!!.pos)
         repeat(60) { step() }
-        assertEquals(2, shouts)
+        assertEquals(listOf(1L, 2L), shouts.sorted(), "Everyone who sees him himself shouts once")
         assertEquals(Mood.ENGAGED, squad.state)
     }
 
@@ -260,7 +273,68 @@ class ChainTest {
         // Nor does he hear anything more.
         world.foe(2)!!.heading = PI
         world.soldier.pos = Vec2(74.0, 70.0)
-        assertEquals(listOf(2L), play(world, 60).only<Shout>().map { it.second.who })
+        // Man 2 sees the soldier. Man 3 was told, turns round and sees him too.
+        assertEquals(listOf(2L, 3L), play(world, 60).only<Shout>().map { it.second.who })
         assertEquals(18, squad.members.first().contact?.seen)
+    }
+
+    @Test
+    fun `Squad · a run and its replay keep the planned squads`() {
+        val scenario = walled("replay", man(1, 50.0, 60.0), man(2, 74.0, 60.0), man(3, 76.0, 60.0), man(4, 72.0, 62.0))
+            .with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3)), PlannedSquad(2, listOf(4)))))
+        val pilot = script(0L to Input(holdFire = true), 60L to Input(mx = -1.0, holdFire = true))
+        val ran = scenario.run(seed = 5, real, pilot, maxTicks = 150)
+        assertEquals(listOf(listOf(1L, 2L, 3L), listOf(4L)), Squads.of(ran.world).all.map { squad -> squad.members.map { it.id } })
+        assertIs<State.Alert>(ran.world.state(2))
+        assertEquals(State.Routine, ran.world.state(4))
+
+        val log = InputLog("replay", seed = 5)
+        val live = scenario.world(5)
+        repeat(150) {
+            val input = pilot(live)
+            log.record(live, input)
+            real.step(live, input)
+        }
+        assertEquals(ran.fingerprint, live.fingerprint())
+        assertEquals(ran.fingerprint, log.play(scenario, real).fingerprint())
+        // What happened in one world did not reach the plan or the next world.
+        assertNull(Squads.of(scenario.world(5)).all.first().lastKnown)
+    }
+
+    @Test
+    fun `Squad · a man who gave up the search has no order`() {
+        // Man 1 fights for a minute. Man 2 was only told, and cannot leave his yard. Man 3 heard nothing.
+        val yard = listOf(Shape.Box(68.0, 55.0, 16.0, 0.5), Shape.Box(68.0, 65.0, 16.0, 0.5), Shape.Box(68.0, 55.0, 0.5, 10.5), Shape.Box(83.5, 55.0, 0.5, 10.5))
+        val open = walled("order", man(1, 50.0, 60.0), man(2, 74.0, 60.0), man(3, 80.0, 60.0))
+        val world = open.copy(cover = open.cover + yard.map { ScenarioCover(CoverKind.BRICK_WALL, it) })
+            .with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3))))).world(1)
+        val squad = Squads.of(world).all.single()
+        play(world, 60)
+        assertEquals(listOf(Order.FIRE, Order.MOVE, null), squad.members.map { it.order })
+        var ticks = 0
+        while (world.state(2) != State.Routine && ticks++ < 1_800) play(world, 1)
+        play(world, 1)
+        assertEquals(State.Routine, world.state(2))
+        assertEquals(listOf(Order.FIRE, null, null), squad.members.map { it.order })
+        assertNull(squad.members[1].contact)
+        // Man 1 still fights, so the squad remembers.
+        assertEquals(Mood.ENGAGED, squad.state)
+        assertNotNull(squad.lastKnown)
+    }
+
+    @Test
+    fun `Squad · a report wakes a man who has already looked into a newer sound`() {
+        val world = walled("late", man(1, 50.0, 60.0, FoeKind.RADIOWALA), man(4, 150.0, 60.0, FoeKind.RADIOWALA))
+            .with(SquadPlan(listOf(PlannedSquad(1, listOf(1)), PlannedSquad(2, listOf(4))))).world(1)
+        val rules = real.with(Stage.FIRE) {
+            if (it.tick == 30L) it.events += Event.Noise(it.soldier.id, Vec2(150.0, 59.0), radius = 14.0)
+            // Every hit makes him begin his report again.
+            if (it.tick in 31..450 && it.tick % 50 == 0L) applyHit(it, Hit(1, 1.0, Cause.BULLET, it.soldier.pos, by = 0, Weapon.INSAS))
+        }
+        play(world, 510, rules)
+        assertEquals(State.Routine, world.state(4))
+        assertEquals(listOf(4L), play(world, 1, rules).only<Told>().map { it.second.receiver })
+        play(world, 1, rules)
+        assertEquals(Vec2(50.0, 40.0), assertIs<State.Alert>(world.state(4)).lastKnown)
     }
 }

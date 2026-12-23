@@ -1,5 +1,6 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.rules.Body
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Event
@@ -46,6 +47,11 @@ fun suppression(world: World, who: Long): Double {
 private fun fade(seconds: Double) = 1 - (seconds / DRAIN_SECONDS).coerceIn(0.0, 1.0)
 
 fun pinned(world: World, who: Long) = suppression(world, who) >= PINNED
+
+/** Rounds close by keep a man from turning fast, so he is easier to flank. */
+internal fun slowPinned(world: World) {
+    for (foe in world.foes) if (pinned(world, foe.id)) mindOf(world, foe).pinned = true
+}
 
 /** Only rounds from the other side frighten a man. The soldier's aim shakes as well. */
 internal fun suppress(world: World) {

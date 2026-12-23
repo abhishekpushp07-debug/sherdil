@@ -25,6 +25,21 @@ class Mesh(
     val triangles get() = parts.values.sumOf { it.size } / 3
 }
 
+/** Several meshes on one skeleton as a single mesh. */
+fun merged(meshes: Collection<Mesh>): Mesh {
+    val parts = LinkedHashMap<Surface, IntArray>()
+    var base = 0
+    for (mesh in meshes) {
+        for ((surface, indices) in mesh.parts) parts[surface] = (parts[surface] ?: IntArray(0)) + IntArray(indices.size) { indices[it] + base }
+        base += mesh.vertices
+    }
+    fun floats(of: (Mesh) -> FloatArray) = FloatArray(meshes.sumOf { of(it).size }).also { out ->
+        var o = 0
+        for (mesh in meshes) o = of(mesh).let { it.copyInto(out, o); o + it.size }
+    }
+    return Mesh(floats { it.places }, floats { it.normals }, floats { it.uvs }, floats { it.colours }, meshes.flatMap { it.joints.asList() }.toIntArray(), floats { it.weights }, parts)
+}
+
 /** A mesh and the matrices that place it, ready to draw. */
 class Item(val mesh: Mesh, val palette: FloatArray)
 
