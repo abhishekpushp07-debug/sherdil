@@ -145,7 +145,7 @@ fun putGun(soldier: Soldier, gun: Gun): Boolean {
     return true
 }
 
-/** With the option on, a long gun that has just run dry gives way to a loaded pistol if that can reach the man he will aim it at. */
+/** With the option on, a long gun that has just run dry gives way to a loaded pistol if he could fire that, as he moves now, at the man he will aim it at. */
 internal fun drawOnDry(world: World) {
     val soldier = world.soldier
     if (!world.options.autoSidearm || world.controls.reload || soldier.gun?.rounds != 0) return
@@ -157,10 +157,10 @@ internal fun drawOnDry(world: World) {
     if (inReach(world, next, pistol)) startSwap(world, Slot.SIDE)
 }
 
-/** Whether he would fire this gun at him from where he is, once he stands still. */
+/** Whether he would fire this gun at him from where he is, at his present gait. */
 private fun inReach(world: World, foe: Foe, weapon: Weapon) =
     distance(world.soldier.pos, foe.pos) <= weapon.sight.limit &&
-        aimChance(world, world.soldier, foe, weapon, gait = Gait.STILL) >= weapon.fireAt
+        aimChance(world, world.soldier, foe, weapon) >= weapon.fireAt
 
 // The ground
 

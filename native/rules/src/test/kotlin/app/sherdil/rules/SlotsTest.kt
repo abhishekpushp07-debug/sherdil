@@ -216,7 +216,6 @@ class SlotsTest {
             assertTrue(shots.isNotEmpty() && shots.all { it.weapon == Weapon.PISTOL && it.target == at }, "$why, and he fires: $shots")
         }
         ranDry { it.ahead(23.8) }.assertDrawsAndFires("Just near enough")
-        ranDry(Input(mx = 0.4)) { it.ahead(22.0) }.assertDrawsAndFires("Near enough once he stands still")
         ranDry {
             it.ahead(20.0)
             it.foes[0].posture = Posture.PEEK
@@ -245,6 +244,24 @@ class SlotsTest {
                 two.assertReloads()
             }
         }
+    }
+
+    @Test
+    fun `Slots · a walking man draws only what he can fire as he walks`() {
+        val walk = Input(mx = 0.4)
+        val near = ranDry(walk) { it.ahead(20.0) }
+        assertEquals<Action?>(Action.Swap(Slot.SIDE, 12), near.soldier.action)
+        val shots = (1..60).flatMap {
+            near.play(walk).also { assertEquals(Gait.WALK, near.soldier.gait) }
+        }.filterIsInstance<Event.Shot>()
+        assertTrue(shots.isNotEmpty() && shots.all { it.weapon == Weapon.PISTOL }, "He fires without stopping: $shots")
+
+        // Standing still he would reach this man. As he walks the pistol would stay silent.
+        val far = ranDry(walk) { it.ahead(22.0) }
+        assertNull(far.soldier.action)
+        assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), far.play(walk))
+        repeat(reloadTicks(Weapon.INSAS)) { far.play(walk.copy(holdFire = true)) }
+        assertEquals(Slot.LONG0 to 20, far.soldier.hand to far.soldier.gun!!.rounds)
     }
 
     private fun World.assertReloads() {
