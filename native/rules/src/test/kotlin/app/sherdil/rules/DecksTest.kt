@@ -57,4 +57,47 @@ class DecksTest {
         assertTrue(world.soldier.pos.y <= 91.9)
         assertEquals(0.0, world.soldier.raised)
     }
+
+    /** Whether they see each other, and whether a round goes from the soldier to the foe and back. Always the same answer. */
+    private fun World.open(me: Vec2, raised: Double, him: Vec2, hisRaised: Double, mine: Stance = Stance.STAND, his: Stance = Stance.STAND): Boolean {
+        soldier.pos = me
+        soldier.raised = raised
+        soldier.stance = mine
+        val foe = foes.firstOrNull() ?: foe(addFoe(FoeKind.PEHREDAR, him))!!
+        foe.pos = him
+        foe.raised = hisRaised
+        foe.stance = his
+        val answers = listOf(
+            lineOfSight(this, soldier, foe), lineOfSight(this, foe, soldier),
+            !bulletPath(this, soldier, foe, penetration = 0).blocked, !bulletPath(this, foe, soldier, penetration = 0).blocked,
+        )
+        assertEquals(1, answers.toSet().size, "$answers from $me at $raised to $him at $hisRaised, $mine and $his")
+        return answers.first()
+    }
+
+    @Test
+    fun `Floor · nobody sees or shoots through the ceiling between room and roof`() {
+        val world = world()
+        val places = listOf(Vec2(82.0, 94.0), Vec2(84.0, 96.0), Vec2(84.0, 96.5), Vec2(86.0, 98.0))
+        for (room in places) for (above in places) for (mine in Stance.entries) for (his in Stance.entries) {
+            assertEquals(false, world.open(room, 0.0, above, 3.0, mine, his))
+            assertEquals(false, world.open(above, 3.0, room, 0.0, mine, his))
+        }
+        assertEquals(true, world.open(places[0], 0.0, places[3], 0.0), "Across the room")
+        assertEquals(true, world.open(places[0], 3.0, places[3], 3.0), "Across the roof")
+        assertEquals(true, world.open(Vec2(84.0, 96.0), 0.0, Vec2(75.0, 96.2), 0.0), "Out of the door")
+    }
+
+    @Test
+    fun `Floor · the roof is defended as if it were not there`() {
+        val world = world()
+        val bare = hut.copy(decks = emptyList()).world(1)
+        var open = 0
+        for (x in 60..80 step 2) for (y in 88..104 step 4) for (edge in listOf(81.5, 82.0, 84.0)) for (stance in Stance.entries) {
+            val sees = bare.open(Vec2(edge, 96.0), 3.0, Vec2(x.toDouble(), y.toDouble()), 0.0, stance)
+            assertEquals(sees, world.open(Vec2(edge, 96.0), 3.0, Vec2(x.toDouble(), y.toDouble()), 0.0, stance))
+            if (sees) open++
+        }
+        assertTrue(open > 100, "Only $open lines were open")
+    }
 }

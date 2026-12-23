@@ -75,7 +75,7 @@ private fun obstructed(
 }
 
 /**
- * Where the line goes below the ground or into masonry, or null. Unlike cover, bare ground does not stop a line that only touches it.
+ * Where the line goes below the ground, into masonry or through a ceiling, or null. Unlike cover, bare ground does not stop a line that only touches it.
  * A man leans over the ledge or the roof he stands on, so within his reach the ground stops nothing unless it rises above his feet.
  * Without this nobody could defend a roof.
  */
@@ -83,8 +83,8 @@ private fun World.groundStop(
     from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double, fromRaised: Double = 0.0, toRaised: Double = 0.0,
 ): Double? {
     val earth = earthStop(from, fromHeight, to, toHeight, fromRaised, toRaised)
-    val masonry = masonryStop(from, fromHeight, to, toHeight) ?: return earth
-    return min(masonry, earth ?: masonry)
+    val deck = deckStop(from, fromHeight, to, toHeight) ?: return earth
+    return min(deck, earth ?: deck)
 }
 
 private fun World.earthStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double, fromRaised: Double, toRaised: Double): Double? {
