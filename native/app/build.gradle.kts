@@ -24,6 +24,11 @@ android {
     buildTypes {
         getByName("debug") {
             ndk.abiFilters += setOf("arm64-v8a", "x86_64")
+            // Size-limited preview builds can trim unused standard library and Filament APIs.
+            if (providers.gradleProperty("sherdil.trimPreview").orNull == "true") {
+                isMinifyEnabled = true
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            }
         }
         getByName("release") {
             ndk.abiFilters += "arm64-v8a"
