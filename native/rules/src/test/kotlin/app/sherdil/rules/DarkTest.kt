@@ -82,6 +82,18 @@ class DarkTest {
     }
 
     @Test
+    fun `Dark · he leaves a man who falls into the dark although his gun has not settled`() {
+        val world = world(60.0).apply { foes += Foe(6, FoeKind.BANDOOKCHI, Vec2(10.0, 300.0), 1e9, Routine.Stand) }
+        world.addLight(north(60.0), radius = 20.0, ticks = 3)
+        world.foes[0].aiming = true
+        world.play(ticks = 1)
+        assertEquals(5, world.soldier.aim.target)
+        world.play(ticks = 3)
+        assertTrue(world.soldier.aim.settle > 0)
+        assertEquals(6, world.soldier.aim.target)
+    }
+
+    @Test
     fun `Dark · a tapped man in the dark is watched and not shot`() {
         val world = world(41.0).apply { foes += Foe(6, FoeKind.BANDOOKCHI, Vec2(10.0, 300.0), 1e9, Routine.Stand) }
         assertDark(world, "tapped", Input(tap = 5))

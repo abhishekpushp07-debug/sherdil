@@ -157,6 +157,20 @@ fun bestTarget(world: World, gun: Gun? = world.soldier.gun, current: Long? = wor
     return best?.id
 }
 
+/**
+ * While his gun settles on a man he would shoot, nobody takes that man's place by coming first in the order. Otherwise men who aim
+ * by turns would keep a slow gun silent for ever. Once it has settled he has had his chance to fire, and the order counts again.
+ * A man in the nearest band is too dangerous to wait for. Five metres is what the order itself calls nearest, so no other number is needed.
+ */
+private fun settlesOnAnother(world: World, best: Long): Boolean {
+    val aim = world.soldier.aim
+    val gun = world.soldier.gun
+    if (aim.settle == 0 || gun == null || aim.target == best) return false
+    val current = aim.target?.let(world::foe) ?: return false
+    if (!current.hostile || distance(world.soldier.pos, world.foe(best)!!.pos) < BAND) return false
+    return distance(world.soldier.pos, current.pos) <= sightLimit(world, gun.weapon, current.pos) && wouldShoot(world, current, gun)
+}
+
 internal fun chooseTarget(world: World) {
     val aim = world.soldier.aim
     val tap = world.controls.tap
@@ -177,7 +191,8 @@ internal fun chooseTarget(world: World) {
     val reloading = world.soldier.action is Action.Reload && !world.soldier.actionAllowsAim
     val watched = (aim.target ?: aim.watched)?.takeIf { reloading }?.let(world::foe)?.takeIf { it.hostile }
     aim.watched = watched?.id
-    aim.target = bestTarget(world)
+    val best = bestTarget(world)
+    if (best == null || !settlesOnAnother(world, best)) aim.target = best
     rememberPlace(world, aim.target ?: aim.watched)
 }
 
