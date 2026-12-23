@@ -1141,3 +1141,40 @@ python3 -B app/checks/night_replay.py "$apk" app/build/reports/engagement.bin fi
 # With the yard and trail replays above, keep their neighbouring PNGs.
 python3 -B app/checks/night_lip.py "$apk" app/build/reports/yard-pass.bin yard.mp4
 ```
+
+### Running roll and forest edge
+
+Build 51 at `4c6aeacab` passed 75 app cases in the package check and
+19 terrain cases. Six further exterior and indoor route cases passed.
+Both geometry audits, the offline audit and debug signature check passed.
+The APK SHA-256 is
+`531174a0819bed2795ebdb0a05f0113d03e6df81c4efcd66f0232953c11aefb8`.
+
+* RollApproachTest starts in Pehli Raat, crosses the slope and presses
+  Roll at frame 46. The shoulder passes under the body and the soldier
+  enters recovery at frame 60. The head joint moves from 1.470 m to
+  0.174 m above the snow and back to 1.459 m by frame 75. Peak terrain
+  overlap in the moving body mask was 0.10%. The five-second route
+  includes a running entry. Prone and sidearm transitions need separate
+  visual review. The live roll follows the stick or the facing direction.
+* The southern forest uses existing vertices. The peak of the inner ridge
+  strip moved from 5.15 m above the floor to 8 m below it. The woodland
+  has 0 of 1,015 exposed ridge points there, previously 567. The packed
+  landscape remains at 102 batches and 278,077 triangles.
+* The two nearest visible ground guards share an extra 56 rows of the
+  128-wide shadow texture. DistantLookTest and EngagementTest each emit
+  a route and a matching optional `-guards.bin` companion. Keep them
+  together. The host rejects mismatched routes. An older capture without
+  the companion draws the player shadow only. The camera, pose and event
+  traces for both routes remain byte-identical to build 50. Mobile GPU
+  time and motion in hand remain open checks.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*RollApproachTest' --tests '*RollTouchTest' --tests '*ShoulderRollTest' --tests '*GuardShadowTest' --tests '*DistantLookTest' --tests '*EngagementTest' --tests '*TankReturnTest'
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/roll-approach.bin roll.mp4 --roll-approach
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/distant-look.bin scope.mp4 --distant
+python3 -B app/checks/night_grove.py "$apk" scope.mp4
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/engagement.bin fight.mp4 --engagement
+python3 -B app/checks/night_tour.py "$apk" tour.mp4
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/tank-return.bin tank.mp4 --tank-return
+```
