@@ -68,6 +68,10 @@ toolTask("picture", "Draws a scenario from above into build/: --args=\"range 60\
     systemProperty("java.awt.headless", "true")
 }
 
+toolTask("armour", "Draws the soldier's health, vest and helmet before and after two hits into build/armour.png", "ArmourPictureKt") {
+    systemProperty("java.awt.headless", "true")
+}
+
 toolTask("lootPicture", "Draws things of every tier and the load into build/lootground.png", "LootPictureKt") {
     systemProperty("java.awt.headless", "true")
 }

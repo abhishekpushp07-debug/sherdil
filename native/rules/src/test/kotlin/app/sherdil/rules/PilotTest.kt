@@ -98,35 +98,6 @@ class PilotTest {
         for ((problem, damage) in breaks) assertEquals(problem, range.world(seed = 7).also(damage).problem())
     }
 
-    @Test
-    fun `Bot · figure of eight comes back to the start`() {
-        val pilot = figureEight()
-        // The same player runs twice from different places, so nothing may be left over from the first run.
-        for (start in listOf(Vec2(30.0, 100.0), Vec2(25.0, 40.0))) {
-            val world = range.copy(soldier = start, cover = emptyList(), foes = emptyList()).world(seed = 7)
-            fun step(): Vec2 {
-                rules.step(world, pilot(world))
-                return world.soldier.pos - start
-            }
-            val path = mutableListOf(step())
-            while (world.soldier.gait != Gait.STILL) {
-                path += step()
-                assertTrue(path.size < 900, "Still running at ${path.last()}")
-            }
-            assertTrue(path.last().length <= 1.0, "He ends at ${path.last()} from the start")
-            // Two circles of 8 m touch side by side at the start. He cuts each bend by half a metre at most.
-            for (at in path) {
-                val off = distance(at, Vec2(if (at.x < 0) -8.0 else 8.0, 0.0)) - 8.0
-                assertTrue(off in -0.5..0.1, "$off m off the figure at $at")
-            }
-            val west = path.takeWhile { it.x <= 0.1 }
-            val east = path.drop(west.size)
-            assertTrue(west.minOf { it.x } < -15.4 && east.maxOf { it.x } > 15.4 && east.minOf { it.x } > -0.5, "He visits each side once")
-            for (side in listOf(west, east)) assertTrue(side.minOf { it.y } < -7.4 && side.maxOf { it.y } > 7.4, "He runs all the way round")
-            repeat(30) { assertEquals(path.last(), step(), "Then he rests") }
-        }
-    }
-
     /** Plays the fighter on the range, with these rounds and nothing done for him, until all three foes are down. */
     private fun fight(rounds: Int, reserve: Int): Pair<World, List<Event>> {
         val world = range.world(seed = 7, Options(autoReload = false))
@@ -177,6 +148,35 @@ class PilotTest {
             assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.PISTOL), Event.ReloadDone(Weapon.PISTOL)), reloads)
             assertEquals(inside + 13, events.count { it is Event.Shot && it.weapon == Weapon.PISTOL })
             assertEquals(0, world.allRounds(Calibre.MM9))
+        }
+    }
+
+    @Test
+    fun `Bot · figure of eight comes back to the start`() {
+        val pilot = figureEight()
+        // The same player runs twice from different places, so nothing may be left over from the first run.
+        for (start in listOf(Vec2(30.0, 100.0), Vec2(25.0, 40.0))) {
+            val world = range.copy(soldier = start, cover = emptyList(), foes = emptyList()).world(seed = 7)
+            fun step(): Vec2 {
+                rules.step(world, pilot(world))
+                return world.soldier.pos - start
+            }
+            val path = mutableListOf(step())
+            while (world.soldier.gait != Gait.STILL) {
+                path += step()
+                assertTrue(path.size < 900, "Still running at ${path.last()}")
+            }
+            assertTrue(path.last().length <= 1.0, "He ends at ${path.last()} from the start")
+            // Two circles of 8 m touch side by side at the start. He cuts each bend by half a metre at most.
+            for (at in path) {
+                val off = distance(at, Vec2(if (at.x < 0) -8.0 else 8.0, 0.0)) - 8.0
+                assertTrue(off in -0.5..0.1, "$off m off the figure at $at")
+            }
+            val west = path.takeWhile { it.x <= 0.1 }
+            val east = path.drop(west.size)
+            assertTrue(west.minOf { it.x } < -15.4 && east.maxOf { it.x } > 15.4 && east.minOf { it.x } > -0.5, "He visits each side once")
+            for (side in listOf(west, east)) assertTrue(side.minOf { it.y } < -7.4 && side.maxOf { it.y } > 7.4, "He runs all the way round")
+            repeat(30) { assertEquals(path.last(), step(), "Then he rests") }
         }
     }
 }
