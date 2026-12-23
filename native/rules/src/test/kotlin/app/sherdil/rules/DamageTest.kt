@@ -650,11 +650,19 @@ class DamageTest {
             applyHit(world, shot.copy(damage = 900.0, cause = cause, weapon = weapon, head = head))
             assertEquals(before to emptyList(), world.fingerprint() to world.events.toList(), "$weapon, $cause, head $head")
         }
-        for (weapon in Weapon.entries) {
+        val (launchers, others) = Weapon.entries.partition { it.type == WeaponClass.LAUNCHER }
+        for (weapon in others) {
             val world = yard()
             shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
             assertEquals(listOf("Shot", "Noise"), world.events.map { it::class.simpleName }, "$weapon")
             assertEquals(50.0 to ArmourLevel.ONE.newVest(), world.foes[0].hp to world.foes[0].vest, "$weapon")
+        }
+
+        // A launcher round is a blast. He never fires one at such a man by himself, but the round does not choose.
+        for (weapon in launchers) {
+            val world = yard()
+            shootAt(world, world.soldier, weapon, world.foes[0], chance = 1.0)
+            assertEquals(0L, world.events.filterIsInstance<Event.Kill>().single().who, "$weapon")
         }
 
         // His grenade can, and the kill names him, so the game can make him answer for it.
