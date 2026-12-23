@@ -1,6 +1,7 @@
 package app.sherdil.save
 
 import app.sherdil.rules.Difficulty
+import app.sherdil.rules.Part
 import app.sherdil.rules.World
 import java.util.concurrent.atomic.AtomicLong
 
@@ -10,7 +11,9 @@ sealed interface Captured {
 }
 
 /** A world frozen after a completed tick. The live world plays on without touching it, so any thread may write it. */
-class Capture internal constructor(internal val world: World, internal val map: Long, val attempt: Long, val step: Int) : Captured {
+class Capture internal constructor(
+    internal val world: World, internal val map: Long, val attempt: Long, val step: Int, internal val sitting: Part? = null,
+) : Captured {
     /** Later captures have a higher number. It counts within this start of the game only, so it is never saved. */
     val order = MADE.incrementAndGet()
 
@@ -27,9 +30,23 @@ enum class Mode { CAMPAIGN, PRACTICE, ROYALE }
  */
 class StepSaves(private val records: Records, private val mode: Mode, private val attempt: Long, private var step: Int) {
     /** Call it from the clock's onTick, after every tick. Null means that this tick has nothing to save. */
-    fun afterTick(world: World, step: Int): Captured? {
-        if (mode != Mode.CAMPAIGN || world.options.difficulty == Difficulty.SHERDIL || step == this.step) return null
-        val captured = records.capture(world, attempt, step)
+    fun afterTick(world: World, step: Int, sitting: Part? = null): Captured? {
+        return if (step == this.step) null else save(world, step, sitting)
+    }
+
+    /**
+     * Saves the checkpoint once more with what the sitting is now, so ending the game does not undo a loss. The world is the
+     * checkpoint that this run kept in memory, before forgetFingers(), and step is the checkpoint's. Null also when this run has
+     * no checkpoint yet. Then the mission begins again.
+     */
+    fun afterRetry(world: World, step: Int, sitting: Part): Captured? = save(world, step, sitting)
+
+    /** The same with a checkpoint from the disk. Null also when it is of another run. Then the mission begins again. */
+    fun afterRetry(from: Header, world: World, sitting: Part): Captured? = save(world, from.step, sitting)
+
+    private fun save(world: World, step: Int, sitting: Part?): Captured? {
+        if (mode != Mode.CAMPAIGN || world.options.difficulty == Difficulty.SHERDIL) return null
+        val captured = records.capture(world, attempt, step, sitting)
         // A refused step has no save yet, so the next tick tries again.
         if (captured is Capture) this.step = step
         return captured

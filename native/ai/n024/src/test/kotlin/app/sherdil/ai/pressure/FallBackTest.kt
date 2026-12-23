@@ -18,11 +18,15 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.hostile
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
 import kotlin.math.PI
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** A man who is badly hurt gets away from the soldier. */
@@ -38,7 +42,7 @@ class FallBackTest {
         it.man(50.0, 27.0, kind).heading = PI
     }
 
-    private fun World.run(ticks: Int, each: World.() -> Unit = {}) = repeat(ticks) {
+    private fun World.run(ticks: Int, rules: Rules = this@FallBackTest.rules, each: World.() -> Unit = {}) = repeat(ticks) {
         rules.step(this, Input(holdFire = true))
         each()
     }
@@ -142,7 +146,7 @@ class FallBackTest {
         it.run(90)
         it.foes[0].hp = hp
         repeat(300) { _ -> if (Pressure.of(it).hurt[it.foes[0].id]?.goal != null || it.tick < 100) it.run(1) }
-        assertEquals(it.tick - 1, Pressure.of(it).hurt.getValue(it.foes[0].id).since, "He has just arrived")
+        assertEquals(0, Pressure.of(it).hurt.getValue(it.foes[0].id).quiet, "He has just arrived")
     }
 
     @Test
@@ -175,6 +179,34 @@ class FallBackTest {
     }
 
     @Test
+    fun `Flank · a man falls back to heal only once`() {
+        val world = down()
+        val man = world.foes[0]
+        world.run(430)
+        assertEquals(60.0, man.hp)
+        man.hp = 30.0
+        world.run(600) { assertEquals(emptyMap(), Pressure.of(this).hurt, "Tick $tick") }
+        assertEquals(30.0, man.hp, "He fights on")
+    }
+
+    @Test
+    fun `Flank · a fight against a soldier who ducks after every hit ends`() {
+        for (seed in 1L..20L) {
+            val world = field(seed = seed)
+            world.soldier.hp = 1e9
+            world.piece(CoverKind.SANDBAG_WALL, 45.0, 48.8, 55.0, 49.4)
+            for (x in listOf(40.0, 48.0, 56.0)) for (y in listOf(1.0, 9.0)) world.piece(CoverKind.ROCK, x, y, x + 2, y + 1)
+            val man = world.man(50.0, 11.0).also { it.heading = PI }
+            var ducks = 0
+            while (man.hp > 0 && world.tick < 120 * 30) {
+                rules.step(world, Input(aad = ducks-- > 0))
+                if (world.events.any { it is Event.Hit && it.target == man.id }) ducks = 300
+            }
+            assertTrue(!man.hostile, "Seed $seed: he still fights with ${man.hp}")
+        }
+    }
+
+    @Test
     fun `Flank · a hit or a near round starts the eight seconds again`() {
         val hit = rules.with(Stage.FIRE) { world ->
             val man = world.foes[0]
@@ -191,7 +223,7 @@ class FallBackTest {
             val world = down()
             while (world.tick < 500) {
                 // Nothing heals him before.
-                Pressure.of(world).hurt[world.foes[0].id] = Hurt(goal = null, since = 290)
+                Pressure.of(world).hurt[world.foes[0].id] = Hurt(goal = null, quiet = 100)
                 disturbed.step(world, Input(holdFire = true))
             }
             world.foes[0].hp = 30.0
@@ -200,5 +232,183 @@ class FallBackTest {
             disturbed.step(world, Input(holdFire = true))
             assertEquals(31.0, world.foes[0].hp, name)
         }
+    }
+
+    @Test
+    fun `Flank · a soldier who sways does not keep a hurt man idle`() {
+        // In these maps, out of 500, the edge of a rock shows the man for a moment at each turn of the soldier.
+        for (seed in listOf(33L, 97L, 161L, 276L, 291L)) {
+            val random = Random(seed)
+            val world = field(seed = seed).also {
+                it.soldier.hand = Slot.KHUKRI
+                it.soldier.hp = 1e9
+            }
+            repeat(16) {
+                val at = Vec2(random.nextDouble(35.0, 65.0), random.nextDouble(4.0, 40.0))
+                if (distance(at, Vec2(50.0, 33.0)) > 2.5) world.piece(CoverKind.ROCK, at.x - 1, at.y - 0.5, at.x + 1, at.y + 0.5)
+            }
+            val man = world.man(50.0, 33.0, FoeKind.BANDOOKCHI).also { it.heading = PI }
+            world.run(90)
+            man.hp = 30.0
+            var last = world.tick
+            repeat(1800) {
+                val before = man.hp
+                // 2.4 m to one side and back.
+                rules.step(world, Input(mx = if (it / 18 % 2 == 0) 1.0 else -1.0, holdFire = true))
+                if (man.hp > before || world.events.any { event -> event is Event.Shot && event.who == man.id }) last = world.tick
+                assertTrue(world.tick - last < 600, "Seed $seed, tick ${world.tick}: 20 seconds without a shot or a bandage")
+            }
+        }
+    }
+
+    @Test
+    fun `Flank · while the soldier can see him he neither heals nor counts, and then goes on`() {
+        val world = down()
+        val man = world.foes[0]
+        world.run(200)
+        val quiet = Pressure.of(world).hurt.getValue(man.id).quiet
+        assertEquals(200, quiet)
+        // He is moved away from his rock for a moment.
+        val behind = man.pos
+        man.pos = Vec2(60.0, behind.y)
+        world.run(5)
+        assertEquals(quiet, Pressure.of(world).hurt.getValue(man.id).quiet)
+        man.pos = behind
+        var began = 0
+        world.run(100) {
+            began += events.count { it is PatchesUp }
+            if (tick % 50 == 0L) man.pos = Vec2(60.0, behind.y) else man.pos = behind
+        }
+        assertEquals(1, began, "One event")
+        assertTrue(man.hp in 38.0..41.0, "About 58 ticks of healing: ${man.hp}")
+    }
+
+    @Test
+    fun `Flank · a hurt man whose new place is taken stays where he is`() {
+        val world = fight()
+        val man = world.foes[0]
+        world.run(90)
+        man.hp = 30.0
+        world.run(5)
+        val goal = checkNotNull(Pressure.of(world).hurt.getValue(man.id).goal)
+        world.piece(CoverKind.BOULDER, goal.x - 1, goal.y - 1, goal.x + 1, goal.y + 0.4)
+        world.run(2)
+        assertEquals(null, Pressure.of(world).hurt.getValue(man.id).goal)
+    }
+
+    private fun World.hurt(foe: Foe) = Pressure.of(this).hurt[foe.id]
+
+    @Test
+    fun `Flank · a third of his own health counts, not of a hundred`() {
+        val world = fight(FoeKind.DHAAVA)
+        val man = world.foes[0]
+        world.run(60)
+        man.hp = 33.0
+        world.run(1)
+        assertNull(world.hurt(man), "31.5 of 90 is the limit")
+        man.hp = 31.0
+        world.run(1)
+        assertNotNull(world.hurt(man))
+    }
+
+    @Test
+    fun `Flank · he falls back from where he saw the soldier, not from where he is`() {
+        val world = fight()
+        val man = world.foes[0]
+        world.run(90)
+        world.soldier.pos = Vec2(50.0, 5.0)
+        man.hp = 30.0
+        world.run(1)
+        assertTrue(assertNotNull(assertNotNull(world.hurt(man)).goal).y < 22.0, "North, away from the place he remembers")
+    }
+
+    @Test
+    fun `Flank · on his way back he runs at his own speed, no faster, and does not fire`() {
+        val world = fight()
+        val man = world.foes[0]
+        world.run(90)
+        man.hp = 30.0
+        var before = man.pos
+        var fastest = 0.0
+        var way = 0
+        world.run(200) {
+            if (hurt(man)?.goal != null) { way++; assertTrue(events.none { it is Event.Shot && it.who == man.id }) }
+            fastest = maxOf(fastest, distance(before, man.pos))
+            before = man.pos
+        }
+        assertTrue(way > 20)
+        assertEquals(man.kind.speed / 30, fastest, 1e-9)
+    }
+
+    @Test
+    fun `Flank · when his way is closed he goes down where he is`() {
+        val world = fight()
+        val man = world.foes[0]
+        world.run(90)
+        man.hp = 30.0
+        world.run(3)
+        val goal = assertNotNull(world.hurt(man)?.goal)
+        for (side in listOf(-3.0, 2.4)) {
+            world.piece(CoverKind.SANDBAG_WALL, goal.x - 3.0, goal.y + side, goal.x + 3.0, goal.y + side + 0.6)
+            world.piece(CoverKind.SANDBAG_WALL, goal.x + side, goal.y - 3.0, goal.x + side + 0.6, goal.y + 3.0)
+        }
+        world.run(120)
+        assertNull(assertNotNull(world.hurt(man)).goal)
+    }
+
+    @Test
+    fun `Flank · he does not set off for cover that nobody can reach`() {
+        val world = fight(rocks = listOf(28.0, 18.0))
+        val man = world.foes[0]
+        for (side in listOf(-3.0, 2.4)) {
+            world.piece(CoverKind.SANDBAG_WALL, 46.0, 18.5 + side, 54.6, 19.1 + side)
+            world.piece(CoverKind.SANDBAG_WALL, if (side < 0) 46.0 else 54.0, 15.5, if (side < 0) 46.6 else 54.6, 21.5)
+        }
+        world.run(90)
+        man.hp = 30.0
+        world.run(200) { hurt(man)?.goal?.let { assertTrue(it.y !in 15.5..21.0, "Tick $tick: he wants to go to $it") } }
+        assertNotNull(world.hurt(man))
+    }
+
+    @Test
+    fun `Flank · he does not heal while he runs`() {
+        val world = fight()
+        val man = world.foes[0]
+        world.run(90)
+        man.hp = 30.0
+        world.run(2)
+        val hurt = assertNotNull(world.hurt(man))
+        assertNotNull(hurt.goal)
+        Pressure.of(world).hurt[man.id] = hurt.copy(quiet = 260)
+        world.run(12) { if (hurt(man)?.goal != null) assertEquals(30.0, man.hp) }
+    }
+
+    @Test
+    fun `Flank · somebody else's wound does not disturb him`() {
+        val world = fight()
+        val man = world.foes[0]
+        world.run(90)
+        man.hp = 30.0
+        world.run(300)
+        Pressure.of(world).hurt[man.id] = Hurt(null, 0)
+        man.hp = 30.0
+        val other = rules.with(Stage.FIRE) { if (it.tick % 60 == 0L) it.events += Event.Hit(null, 99, it.soldier.pos, 1.0, Cause.BLAST, it.soldier.pos, null, null, false) }
+        world.run(300, other)
+        assertTrue(man.hp > 30.0)
+    }
+
+    @Test
+    fun `Flank · a hit on the way does not stop him in the open`() {
+        val world = fight()
+        val man = world.foes[0]
+        world.run(90)
+        man.hp = 30.0
+        world.run(3)
+        val goal = assertNotNull(world.hurt(man)?.goal)
+        val hit = rules.with(Stage.FIRE) { it.events += Event.Hit(null, man.id, man.pos, 0.0, Cause.BLAST, man.pos, null, null, false) }
+        world.run(1, hit)
+        assertEquals(goal, world.hurt(man)?.goal)
+        world.run(200)
+        assertTrue(distance(man.pos, goal) < 0.1)
     }
 }

@@ -134,6 +134,18 @@ class PlayableTest {
         }
     }
 
+    /** Near misses shake his aim, and the gun then counts the ticks since its last shot for as long as they go on. */
+    @Test
+    fun `Playable · a man who is under fire for minutes and does not shoot can still be saved`() {
+        val world = range().copy(foes = emptyList()).world(seed = 7)
+        repeat(2_500) {
+            world.soldier.gun!!.bloom = 0.5
+            Rules.BASE.step(world, Input(holdFire = true))
+        }
+        assertEquals(2_500, world.soldier.gun!!.bloomIdleTicks)
+        assertSameWorld(world, records().let { it.opened(it.save(world)).world })
+    }
+
     @Test
     fun `Playable · a tick that is only half played is not captured`() {
         val seen = mutableListOf<Captured>()

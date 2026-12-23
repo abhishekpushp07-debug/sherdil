@@ -4,6 +4,8 @@ import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.Placement
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.Socket
+import app.sherdil.actors.rig.smooth
 import app.sherdil.actors.rig.solve
 import app.sherdil.actors.rig.turnX
 import app.sherdil.actors.rig.turnY
@@ -24,8 +26,9 @@ import kotlin.test.assertTrue
 class MeasureTest {
     private val still = 1.0
 
+    /** The clean fall is stiff, so it is always out of order. That measure has its own tests. */
     private fun noticed(take: List<FoeMoment>, ground: (Vec2) -> Double = { 0.0 }, cover: List<Cover> = emptyList(), size: Size? = null) =
-        Measure(take, ground = ground, cover = cover, size = size).findings(still).filter { it.bad }.map { it.name }.toSet()
+        Measure(take, ground = ground, cover = cover, size = size).findings(still).filter { it.bad && it.name != "order" }.map { it.name }.toSet()
 
     private fun late(change: (FoeMoment) -> FoeMoment) = plank { f, moment -> if (f >= 60) change(moment) else moment }
 
@@ -60,7 +63,8 @@ class MeasureTest {
         val up = Measure(plank(), ground = { at -> 0.3 * at.y })
         assertTrue(up.sunk(72..72).value > 300, "${up.sunk(72..72)}")
         val down = Measure(plank(), ground = { at -> -0.3 * at.y })
-        assertEquals("HEAD", down.floats().part)
+        // Head and forearm stick out over the edge together, and the jacket decides which of them is higher.
+        assertTrue(down.floats().part in listOf("HEAD", "FOREARM_L"), "${down.floats()}")
         assertTrue(down.floats().value > 300, "${down.floats()}")
         // A gun laid level lies wrong on ground that tips along its barrel.
         assertEquals(16.7, up.gunTilt()!!, 0.1)
@@ -88,6 +92,52 @@ class MeasureTest {
         val worst = Measure(sliding).slide(gunFrom = 0)
         assertEquals("GUN", worst.part)
         assertEquals(240.0, worst.value, 5.0)
+    }
+
+    @Test fun `a gun that skids after it is on the ground is a finding of its own`() {
+        assertEquals(setOf("gun slide"), noticed(plank { f, moment -> moment.with(gun = moment.gun!!.moved(Vec3(0.004 * maxOf(0, 40 - f), 0.0, 0.0))) }))
+        // While he holds it, it goes where he goes.
+        val held = List(73) { f -> tipped(0.0).let { it.with(by = Vec3(0.01 * f, 0.0, 0.0), gun = Carried(it.gun!!.weapon, Frame(solve(it.pose)[Socket.PALM_R].at + Vec3(0.01 * f, 0.0, 0.0)))) } }
+        assertEquals(held.size, Measure(held).letsGo())
+        val dropped = held.mapIndexed { f, moment -> if (f < 30) moment else moment.with(gun = held[30].gun) }
+        assertEquals(35, Measure(dropped).letsGo(), "it is 5 cm behind his hand")
+    }
+
+    @Test fun `hips, chest or head that rise again are found`() {
+        fun up(f: Int) = if (f in 60..72) 0.06 * sin((f - 60) * Math.PI / 12) else 0.0
+        val bounce = Measure(plank(90) { f, moment -> moment.with(by = Vec3(0.0, up(f), 0.0)) }).bounces()
+        assertEquals(60.0, bounce.value, 4.0)
+        assertEquals(66, bounce.frame)
+        // His head lies back on the ground, and then he lifts it.
+        val nod = Measure(plank(90) { f, moment -> moment.with(turn = Bone.HEAD to turnX(if (f in 64..70) -25.0 else 15.0)) }).bounces()
+        assertEquals("HEAD", nod.part)
+        assertTrue(nod.value > 20, "$nod")
+        assertTrue("bounces" in noticed(plank(90) { f, moment -> moment.with(by = Vec3(0.0, up(f), 0.0)) }))
+    }
+
+    @Test fun `a roll toward his side is no bounce`() {
+        val rolling = plank(120) { f, moment -> if (f <= 60) moment else rolled(moment, smooth(0.0, 40.0, f - 60.0) * 25) }
+        assertTrue(Measure(rolling).bounces().value < 20, "${Measure(rolling).bounces()}")
+    }
+
+    @Test fun `each part out of its turn is found and named`() {
+        val good = Measure(folding()).order()!!
+        assertTrue(good.late.second < 0, "$good")
+        for ((part, fall) in listOf("KNEES" to folding(knees = 0.6), "HIPS" to folding(hips = 0.6), "HANDS" to folding(hands = 0.0))) {
+            val late = Measure(fall).order()!!.late
+            assertEquals(part, late.first)
+            assertTrue(late.second > 0.05, "$late")
+            assertTrue(Measure(fall).findings(1.35).single { it.name == "order" }.bad)
+        }
+        assertEquals("KNEES", Measure(plank()).order()!!.late.first, "a stiff man never bends his knees")
+        assertNull(Measure(List(73) { tipped(1.0) }).order(), "a man who lies has no way to fall")
+    }
+
+    /** Turned about the length of his body, and set down again on the skin that is lowest then. */
+    private fun rolled(moment: FoeMoment, degrees: Double): FoeMoment {
+        val turned = FoeMoment(moment.pose.copy().also { it[Bone.PELVIS] = it[Bone.PELVIS] * turnY(degrees); for (arm in listOf(Bone.UPPER_ARM_R, Bone.UPPER_ARM_L)) it[arm] = turnX(90.0) * it[arm] }, moment.placement, moment.gun)
+        val lift = Measure(listOf(turned.with(by = Vec3(0.0, -1.0, 0.0), gun = Carried(moment.gun!!.weapon, Frame(Vec3(3.0, 1.0, 0.0)))))).sunk().value / 1000 - 1
+        return turned.with(by = Vec3(0.0, lift, 0.0))
     }
 
     @Test fun `a jump of the whole man for good is found`() {

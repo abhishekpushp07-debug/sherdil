@@ -372,7 +372,9 @@ class Chowki7Test {
         assertTrue(men.all { it === run.foe(it.id) }, "They are the same men, with whatever they carry")
         assertEquals(listOf(40.0, 0.0), men.take(2).map { it.hp })
         marching.step(run, quiet)
-        for (man in men) assertTrue(distance(west.goal, Night.of(run).orders.getValue(man.id)) < 1.5)
+        // Two go to the hut. The fallen one is not among them, and the others stand 3 m behind.
+        assertEquals(listOf(112L, 114L), men.map { it.id }.filter { distance(west.goal, Night.of(run).orders.getValue(it)) < 1.5 })
+        for (man in men) assertTrue(distance(west.goal, Night.of(run).orders.getValue(man.id)) < 3.5)
     }
 
     @Test

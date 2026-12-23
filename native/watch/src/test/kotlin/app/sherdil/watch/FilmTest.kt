@@ -11,11 +11,11 @@ class FilmTest {
             val alone = take()
             repeat(30) { alone.step() }
 
-            for (view in listOf(Shoulder(), Player(), Follow(1), take().high())) {
+            val eyes = alone.world.foes.firstOrNull()?.let { Eyes(it.id) }
+            for (view in listOfNotNull(Shoulder(), Player(), Follow(0), eyes, high(take(), emptySet(), 0.9, 1.0))) {
                 val filmed = take()
                 var pictures = 0
-                film(filmed, view, from = 0.9, until = 1.0) { world, notes, picture ->
-                    tickLog(world, notes)
+                film(filmed, view, from = 0.9, until = 1.0) { _, picture ->
                     if (picture != null) pictures++
                 }
                 assertEquals(3 / view.every, pictures, "$name, ${view.name}")

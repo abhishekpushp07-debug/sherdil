@@ -1,0 +1,367 @@
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Duties.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Duties.kt
+index 01a6aee1..ab40c25e 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Duties.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Duties.kt
+@@ -12,6 +12,7 @@ import app.sherdil.rules.contains
+ import app.sherdil.rules.crossing
+ import app.sherdil.rules.distance
+ import app.sherdil.rules.forward
++import app.sherdil.rules.gap
+ import app.sherdil.rules.headingOf
+ import app.sherdil.rules.minus
+ import app.sherdil.rules.plus
+@@ -93,17 +94,12 @@ private fun Duty.footing(at: Vec2) = when (this) {
+     Duty.Stand, is Duty.Fire, is Duty.Work -> emptyList()
+ }
+ 
+-internal fun metres(at: Vec2, shape: Shape) = when (shape) {
+-    is Shape.Circle -> distance(at, Vec2(shape.x, shape.y)) - shape.r
+-    is Shape.Box -> distance(at, Vec2(at.x.coerceIn(shape.x, shape.x + shape.w), at.y.coerceIn(shape.y, shape.y + shape.h)))
+-}
+-
+ /** Rounding must not turn away a man who just touches a wall. */
+ private const val CLEARANCE = BODY_RADIUS - 1e-9
+ 
+ /** Whether a body fits here without touching the edge of the map or a piece of cover. */
+ internal fun fits(at: Vec2, size: Size, shapes: Sequence<Shape>) =
+-    at.x in CLEARANCE..size.w - CLEARANCE && at.y in CLEARANCE..size.h - CLEARANCE && shapes.all { metres(at, it) >= CLEARANCE }
++    at.x in CLEARANCE..size.w - CLEARANCE && at.y in CLEARANCE..size.h - CLEARANCE && shapes.all { it.gap(at) >= CLEARANCE }
+ 
+ /** A man warms himself this far from the fire, or a little farther where the ground is not free. */
+ private const val FIRE_METRES = 1.2
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Search.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Search.kt
+index 7157e3b0..9b60e90c 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Search.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Search.kt
+@@ -9,6 +9,7 @@ import app.sherdil.rules.World
+ import app.sherdil.rules.between
+ import app.sherdil.rules.crossing
+ import app.sherdil.rules.distance
++import app.sherdil.rules.gap
+ import app.sherdil.rules.headingOf
+ import app.sherdil.rules.length
+ import app.sherdil.rules.minus
+@@ -51,7 +52,7 @@ private const val SCAN_TICKS = 4 * TICKS_PER_SECOND
+  */
+ fun searchPoints(world: World, lastKnown: Vec2, searcher: Vec2): List<Vec2> {
+     val shapes = world.cover.map { it.shape }
+-    val behind = shapes.filter { metres(lastKnown, it) <= SEARCH_METRES }.mapNotNull { behind(it, lastKnown, searcher) }
++    val behind = shapes.filter { it.gap(lastKnown) <= SEARCH_METRES }.mapNotNull { behind(it, lastKnown, searcher) }
+         .filter { !passes(searcher, lastKnown, it, shapes) }
+         .sortedBy { distance(lastKnown, it) }
+     val points = mutableListOf(lastKnown)
+@@ -135,8 +136,8 @@ private fun look(world: World, foe: Foe, mind: Mind, ticks: Int) {
+ 
+ /** The heading to the cover beside him, or the one he has when there is none. */
+ private fun backOfCover(world: World, foe: Foe): Double {
+-    val near = world.cover.minByOrNull { metres(foe.pos, it.shape) }?.shape ?: return foe.heading
+-    return if (metres(foe.pos, near) <= BESIDE_METRES) headingOf(middle(near, foe.pos) - foe.pos) else foe.heading
++    val near = world.cover.minByOrNull { it.shape.gap(foe.pos) }?.shape ?: return foe.heading
++    return if (near.gap(foe.pos) <= BESIDE_METRES) headingOf(middle(near, foe.pos) - foe.pos) else foe.heading
+ }
+ 
+ /** On a straight way to the last known place he comes close to this point, and no cover hides it from him there. */
+@@ -154,7 +155,7 @@ private fun behind(shape: Shape, lastKnown: Vec2, searcher: Vec2): Vec2? {
+     val away = middle - searcher
+     if (away.length == 0.0) return null
+     val step = away * (BEHIND_STEP_METRES / away.length)
+-    return (1..BEHIND_STEPS).firstNotNullOfOrNull { count -> (middle + step * count.toDouble()).takeIf { metres(it, shape) >= BEHIND_METRES } }
++    return (1..BEHIND_STEPS).firstNotNullOfOrNull { count -> (middle + step * count.toDouble()).takeIf { shape.gap(it) >= BEHIND_METRES } }
+ }
+ 
+ /** The middle of a round or square piece. A long wall has a middle line, and this is the place on it nearest to him. */
+diff --git a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/SearchTest.kt b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/SearchTest.kt
+index a921fdd7..0f95becb 100644
+--- a/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/SearchTest.kt
++++ b/native/ai/n022/src/test/kotlin/app/sherdil/ai/minds/SearchTest.kt
+@@ -3,6 +3,7 @@ package app.sherdil.ai.minds
+ import app.sherdil.ai.senses.Heard
+ import app.sherdil.ai.senses.Notice
+ import app.sherdil.ai.senses.raise
++import app.sherdil.rules.gap
+ import app.sherdil.rules.CoverKind
+ import app.sherdil.rules.FoeKind
+ import app.sherdil.rules.Player
+@@ -162,7 +163,7 @@ class SearchTest {
+         assertEquals(points, checks.map { it.first }.take(4))
+         for ((at, stood) in checks) assertTrue(stood in 45..68, "He stood $stood ticks at $at")
+         for (point in points.drop(1)) {
+-            val crate = crates.minBy { metres(point, it) }
++            val crate = crates.minBy { it.gap(point) }
+             val back = headingOf(middle(crate, point) - point)
+             val sides = looks.getValue(point).map { turn(back, it) * 180 / PI }
+             assertTrue(sides.max() > 35.0 && sides.min() < -35.0, "Behind $crate he looks from ${sides.min()} to ${sides.max()}")
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Blind.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Blind.kt
+index 41d0812f..8f7c339f 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Blind.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Blind.kt
+@@ -76,7 +76,10 @@ internal fun blindRound(world: World, foe: Foe, gun: Gun, at: Vec2) {
+     val there = if (near) soldier else Soldier(soldier.id, at, soldier.hp)
+     val end = there.pos
+     val damage = damageAt(weapon, distance(foe.pos, end), heightFactor(world, foe, there))
+-    if (!good || damage <= 0.0) return land(miss, null)
++    if (!good || damage <= 0.0) {
++        val path = bulletPath(world, foe, there, weapon.penetration, miss)
++        return land(path.stoppedAt?.let { between(foe.pos, miss, it) } ?: miss, path.stoppedBy?.kind?.material)
++    }
+     val path = bulletPath(world, foe, there, weapon.penetration)
+     for (piece in path.crossed) damageCover(world, piece.id, weapon.damage)
+     val stop = path.stoppedAt
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/CoverSpots.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/CoverSpots.kt
+index 58ef599d..e7e6543d 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/CoverSpots.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/CoverSpots.kt
+@@ -9,6 +9,7 @@ import app.sherdil.rules.Vec2
+ import app.sherdil.rules.World
+ import app.sherdil.rules.bulletPath
+ import app.sherdil.rules.distance
++import app.sherdil.rules.gap
+ import app.sherdil.rules.length
+ import app.sherdil.rules.lineOfSight
+ import app.sherdil.rules.minus
+@@ -70,7 +71,7 @@ internal fun isGood(world: World, foe: Foe, threat: Vec2, spot: Spot) = claimed(
+ fun coverSpots(world: World, foe: Foe, threat: Vec2): List<Spot> {
+     val grid = gridOf(world)
+     val claimed = claimed(world, foe)
+-    return world.cover.filter { it.shape.gapTo(foe.pos) <= REACH }.sortedBy { it.id }.flatMap { piece ->
++    return world.cover.filter { it.shape.gap(foe.pos) <= REACH }.sortedBy { it.id }.flatMap { piece ->
+         fun check(at: Vec2, peek: Vec2) = grid.clear(at, peek) && claimed.leave(at) && claimed.leave(peek) && grid.cellsAround(at).isNotEmpty() &&
+             hides(world, at, threat) && sees(world, peek, threat)
+         val places = if (piece.kind.height.metres < UP) piece.shape.placesBehind(foe.pos, threat).map { sequenceOf(it to it) }
+@@ -80,12 +81,6 @@ fun coverSpots(world: World, foe: Foe, threat: Vec2): List<Spot> {
+     }
+ }
+ 
+-/** Metres from a place outside to the edge. */
+-internal fun Shape.gapTo(at: Vec2) = when (this) {
+-    is Shape.Circle -> distance(at, Vec2(x, y)) - r
+-    is Shape.Box -> distance(at, Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h)))
+-}
+-
+ /** The faces of a box that the threat cannot see, each from one end to the other, and the way out from it. */
+ private class Face(val from: Vec2, val to: Vec2, val out: Vec2) {
+     val metres = distance(from, to)
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Grid.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Grid.kt
+index 86394948..1818f480 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Grid.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Grid.kt
+@@ -9,6 +9,7 @@ import app.sherdil.rules.World
+ import app.sherdil.rules.between
+ import app.sherdil.rules.crossing
+ import app.sherdil.rules.distance
++import app.sherdil.rules.distanceToLine
+ import kotlin.math.ceil
+ import kotlin.math.floor
+ import kotlin.math.max
+@@ -213,10 +214,10 @@ internal class Piece(val id: Long, val shape: Shape) {
+         if (max(from.x, to.x) + ROOM <= left || min(from.x, to.x) - ROOM >= right) return false
+         if (max(from.y, to.y) + ROOM <= top || min(from.y, to.y) - ROOM >= bottom) return false
+         return when (shape) {
+-            is Shape.Circle -> gap(Vec2(shape.x, shape.y), from, to) < shape.r + ROOM
++            is Shape.Circle -> distanceToLine(Vec2(shape.x, shape.y), from, to) < shape.r + ROOM
+             is Shape.Box -> crossing(from, to, shape) != null || gapToBox(from) < ROOM || gapToBox(to) < ROOM ||
+-                gap(Vec2(left, top), from, to) < ROOM || gap(Vec2(right, top), from, to) < ROOM ||
+-                gap(Vec2(left, bottom), from, to) < ROOM || gap(Vec2(right, bottom), from, to) < ROOM
++                distanceToLine(Vec2(left, top), from, to) < ROOM || distanceToLine(Vec2(right, top), from, to) < ROOM ||
++                distanceToLine(Vec2(left, bottom), from, to) < ROOM || distanceToLine(Vec2(right, bottom), from, to) < ROOM
+         }
+     }
+ 
+@@ -226,15 +227,5 @@ internal class Piece(val id: Long, val shape: Shape) {
+     private fun gapToBox(at: Vec2) = distance(at, Vec2(at.x.coerceIn(left, right), at.y.coerceIn(top, bottom)))
+ }
+ 
+-/** Metres between a point and the nearest place on a line. */
+-private fun gap(point: Vec2, from: Vec2, to: Vec2): Double {
+-    val x = to.x - from.x
+-    val y = to.y - from.y
+-    val square = x * x + y * y
+-    if (square == 0.0) return distance(point, from)
+-    val along = ((point.x - from.x) * x + (point.y - from.y) * y) / square
+-    return distance(point, between(from, to, along.coerceIn(0.0, 1.0)))
+-}
+-
+ /** The grid of this world, as its cover stands now. */
+ fun gridOf(world: World): Grid = Fighting.of(world).gridFor(world)
+diff --git a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/CoverTest.kt b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/CoverTest.kt
+index b298c594..30dc6f5a 100644
+--- a/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/CoverTest.kt
++++ b/native/ai/n023/src/test/kotlin/app/sherdil/ai/fight/CoverTest.kt
+@@ -14,6 +14,7 @@ import app.sherdil.rules.Zone
+ import app.sherdil.rules.bulletPath
+ import app.sherdil.rules.distance
+ import app.sherdil.rules.fingerprint
++import app.sherdil.rules.gap
+ import app.sherdil.rules.lineOfSight
+ import app.sherdil.rules.row
+ import kotlin.test.Test
+@@ -39,7 +40,7 @@ class CoverTest {
+             for (spot in spots) {
+                 assertEquals(world.piece(kind).id, spot.cover)
+                 assertTrue(spot.at.y > 30, "$kind $shape: ${spot.at} is not on the far side")
+-                assertEquals(0.45, shape.gapTo(spot.at), 1e-9)
++                assertEquals(0.45, shape.gap(spot.at), 1e-9)
+                 assertFalse(lineOfSight(world, threat, STAND, spot.at, CROUCH), "$kind $shape: he is seen at ${spot.at}")
+                 assertTrue(gridOf(world).clear(spot.at, spot.peek))
+                 assertTrue(distance(spot.at, spot.peek) < 1.6, "$kind $shape: $spot")
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Ducked.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Ducked.kt
+index d173f9e3..1b7301ae 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Ducked.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Ducked.kt
+@@ -6,6 +6,7 @@ import app.sherdil.rules.TICKS_PER_SECOND
+ import app.sherdil.rules.Vec2
+ import app.sherdil.rules.World
+ import app.sherdil.rules.distance
++import app.sherdil.rules.gap
+ 
+ /** He may be up this long, and move this many metres, and still count as the man who stays behind his cover. */
+ private const val PEEK_TICKS = TICKS_PER_SECOND / 2
+@@ -27,7 +28,7 @@ internal fun countDucked(world: World) {
+     val pressure = Pressure.of(world)
+     val soldier = world.soldier
+     // The button brings him down as well, and without it he is just as safe there.
+-    val down = soldier.stance != Stance.STAND && world.cover.any { it.shape.metresTo(soldier.pos) <= BESIDE }
++    val down = soldier.stance != Stance.STAND && world.cover.any { it.shape.gap(soldier.pos) <= BESIDE }
+     val spell = pressure.spell?.takeIf { distance(it.at, soldier.pos) <= SAME_PLACE }
+     pressure.spell = if (down) spell?.copy(lastDown = world.tick) ?: Spell(soldier.pos, since = world.tick, lastDown = world.tick)
+     else spell?.takeIf { world.tick - it.lastDown <= PEEK_TICKS }
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Flank.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Flank.kt
+index 2c542f2e..450521a7 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Flank.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Flank.kt
+@@ -10,6 +10,7 @@ import app.sherdil.rules.Vec2
+ import app.sherdil.rules.World
+ import app.sherdil.rules.distance
+ import app.sherdil.rules.forward
++import app.sherdil.rules.gap
+ import app.sherdil.rules.headingOf
+ import app.sherdil.rules.lineOfSight
+ import app.sherdil.rules.minus
+@@ -61,9 +62,4 @@ internal fun remembered(world: World, foe: Foe): Avoid? = quarry(world, foe)?.le
+ 
+ /** Whether cover beside a place hides a man who ducks there from someone who stands over there. */
+ private fun isHidden(world: World, at: Vec2, watcher: Vec2) =
+-    world.cover.any { it.shape.metresTo(at) <= BESIDE } && !lineOfSight(world, watcher, Stance.STAND.row.eyes, at, Stance.CROUCH.row.eyes)
+-
+-internal fun Shape.metresTo(at: Vec2) = when (this) {
+-    is Shape.Circle -> distance(at, Vec2(x, y)) - r
+-    is Shape.Box -> distance(at, Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h)))
+-}
++    world.cover.any { it.shape.gap(at) <= BESIDE } && !lineOfSight(world, watcher, Stance.STAND.row.eyes, at, Stance.CROUCH.row.eyes)
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Suppression.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Suppression.kt
+index 56c9f39e..74f66b61 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Suppression.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Suppression.kt
+@@ -12,6 +12,7 @@ import app.sherdil.rules.World
+ import app.sherdil.rules.between
+ import app.sherdil.rules.bulletPath
+ import app.sherdil.rules.distance
++import app.sherdil.rules.distanceToLine
+ import app.sherdil.rules.eyes
+ import app.sherdil.rules.headingOf
+ import app.sherdil.rules.minus
+@@ -93,13 +94,13 @@ fun nearRounds(world: World): List<NearRound> {
+         val done = shot ?: return
+         shot = null
+         fun check(man: Body) {
+-            if (man.id != done.who && man.hp > 0.0 && metresToLine(man.pos, done.from, at) <= NEAR) near += NearRound(man.id, done)
++            if (man.id != done.who && man.hp > 0.0 && distanceToLine(man.pos, done.from, at) <= NEAR) near += NearRound(man.id, done)
+         }
+         check(world.soldier)
+         world.foes.forEach(::check)
+     }
+     // A round at a man who died a moment before brings no hit. It ends where he was.
+-    fun endWithoutHit() = shot?.let { end(strayEnd(world, it, it.to)) }
++    fun endWithoutHit() = shot?.let { end(it.to) }
+     for (event in world.events) when (event) {
+         is Event.Shot -> {
+             endWithoutHit()
+@@ -107,31 +108,13 @@ fun nearRounds(world: World): List<NearRound> {
+         }
+         // A blast hits as well, but it is no round.
+         is Event.Hit -> if (event.cause == Cause.BULLET && event.who == shot?.who) end(event.at)
+-        is Event.Impact -> shot?.let { end(if (event.material == null) strayEnd(world, it, event.at) else event.at) }
++        is Event.Impact -> end(event.at)
+         else -> {}
+     }
+     endWithoutHit()
+     return near
+ }
+ 
+-private fun World.body(id: Long): Body? = if (id == soldier.id) soldier else foe(id)
+-
+-/** A stray round lands beside its target without a look at the cover on its way, so the first piece that stops it is found here. */
+-private fun strayEnd(world: World, shot: Event.Shot, landing: Vec2): Vec2 {
+-    val shooter = world.body(shot.who) ?: return landing
+-    val target = world.body(shot.target) ?: return landing
+-    val stop = bulletPath(world, shot.from, shooter.eyes, landing, target.eyes, shot.weapon.penetration).stoppedAt ?: return landing
+-    return between(shot.from, landing, stop)
+-}
+-
+-private fun metresToLine(point: Vec2, from: Vec2, to: Vec2): Double {
+-    val line = to - from
+-    val way = point - from
+-    val square = line.x * line.x + line.y * line.y
+-    if (square == 0.0) return distance(point, from)
+-    return distance(point, between(from, to, ((way.x * line.x + way.y * line.y) / square).coerceIn(0.0, 1.0)))
+-}
+-
+ /** How dark each edge of the screen is, from 0 to 1. */
+ data class EdgeShade(val top: Double, val right: Double, val bottom: Double, val left: Double)
+ 
+diff --git a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FlankerTest.kt b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FlankerTest.kt
+index 338cddb1..0874b5cf 100644
+--- a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FlankerTest.kt
++++ b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FlankerTest.kt
+@@ -12,6 +12,7 @@ import app.sherdil.rules.Slot
+ import app.sherdil.rules.Vec2
+ import app.sherdil.rules.World
+ import app.sherdil.rules.distance
++import app.sherdil.rules.gap
+ import app.sherdil.rules.headingOf
+ import app.sherdil.rules.minus
+ import kotlin.math.PI
+@@ -132,7 +133,7 @@ class FlankerTest {
+                 before = man.pos
+             }
+             world.walk(waits)
+-            if (waits == 200) assertTrue(world.cover.any { it.shape.metresTo(man.pos) < 1.5 } && distance(man.pos, place) < 21, "Held for $held, he is in cover at that side: ${man.pos}")
++            if (waits == 200) assertTrue(world.cover.any { it.shape.gap(man.pos) < 1.5 } && distance(man.pos, place) < 21, "Held for $held, he is in cover at that side: ${man.pos}")
+             world.soldier.pos = Vec2(50.0, 58.0)
+             world.walk(200)
+             assertEquals(world.soldier.pos, Pressure.of(world).flanks[man.id]?.front?.at)
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Room.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Room.kt
+index 7f1fef0f..f46bd8b4 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Room.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Room.kt
+@@ -7,6 +7,7 @@ import app.sherdil.rules.World
+ import app.sherdil.rules.contains
+ import app.sherdil.rules.distance
+ import app.sherdil.rules.forward
++import app.sherdil.rules.gap
+ import app.sherdil.rules.lineOfSight
+ import app.sherdil.rules.plus
+ import app.sherdil.rules.times
+@@ -28,9 +29,3 @@ fun fits(world: World, at: Vec2) = at in world.size &&
+ 
+ /** Nothing, however low, stands between two places. A wall that touches the first one counts. */
+ fun openGround(world: World, from: Vec2, to: Vec2) = lineOfSight(world, to, 0.0, from, 0.0)
+-
+-/** Metres from a place to the edge of a shape, never above 0 inside it. */
+-private fun Shape.gap(at: Vec2) = when (this) {
+-    is Shape.Circle -> distance(at, Vec2(x, y)) - r
+-    is Shape.Box -> distance(at, Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h)))
+-}
+diff --git a/native/rules/src/main/kotlin/app/sherdil/rules/Clear.kt b/native/rules/src/main/kotlin/app/sherdil/rules/Clear.kt
+index 8809976c..e7a7a3de 100644
+--- a/native/rules/src/main/kotlin/app/sherdil/rules/Clear.kt
++++ b/native/rules/src/main/kotlin/app/sherdil/rules/Clear.kt
+@@ -39,7 +39,7 @@ internal fun comeClear(world: World): Boolean {
+ }
+ 
+ /** Metres to the edge, and nothing inside. */
+-internal fun Shape.gap(at: Vec2) = distance(at, nearest(at))
++fun Shape.gap(at: Vec2) = distance(at, nearest(at))
+ 
+ /** Whether his whole body is on the map there. */
+ internal fun World.holds(at: Vec2) =

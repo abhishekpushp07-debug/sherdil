@@ -1,0 +1,127 @@
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+index d2dfe360..702eeca5 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/Minds.kt
+@@ -138,6 +138,9 @@ class Mind {
+         looked = 0
+     }
+ 
++    /** Ticks for which a man who lost the soldier still presses him. */
++    val pressTicks get() = ticksLeft ?: LOST_TICKS
++
+     /** Lets one tick of a wait pass. The length is asked for only when the wait begins. */
+     internal inline fun waits(length: () -> Int): Boolean {
+         val left = (ticksLeft ?: length()) - 1
+diff --git a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/States.kt b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/States.kt
+index 160854bb..a69977c1 100644
+--- a/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/States.kt
++++ b/native/ai/n022/src/main/kotlin/app/sherdil/ai/minds/States.kt
+@@ -78,7 +78,7 @@ private const val MOST_WARY = 30.0
+ 
+ /** He fights on for a second without seeing his man, then presses him where he saw him last for six. */
+ private const val UNSEEN_TICKS = 1 * TICKS_PER_SECOND
+-private const val LOST_TICKS = 6 * TICKS_PER_SECOND
++internal const val LOST_TICKS = 6 * TICKS_PER_SECOND
+ 
+ /**
+  * One tick of thought. News is something he saw or heard since his last tick. A missed noise reached him while he was
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+index 59ef15f3..fdccd1f8 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+@@ -227,7 +227,9 @@ private fun look(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
+     }
+     if (plan.ticks > 1) return plan.copy(ticks = plan.ticks - 1)
+     val lost = mindOf(world, foe).state is State.Lost
+-    val sprays = !Senses.of(world)[foe].seesNow && (fighter.blind || fighter.holds || lost && plan.sprayed < BLIND_BURSTS)
++    val sprays = !Senses.of(world)[foe].seesNow && (fighter.blind || fighter.holds || lost && plan.sprayed < BLIND_BURSTS) &&
++        // A search that begins in the middle would leave the player with a warning and no shots.
++        (!lost || mindOf(world, foe).pressTicks > seconds(TELL_SECONDS) + TICKS_PER_SECOND / 2)
+     if (!sprays || blindChance(world, foe, gun, threat) <= 0.0 || !startTell(world, foe, Act.SHOT, TELL_SECONDS)) {
+         return duck(world, foe, fighter, plan)
+     }
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Flanker.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Flanker.kt
+index d256a1b0..290a57af 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Flanker.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Flanker.kt
+@@ -57,12 +57,15 @@ internal fun goRound(world: World) {
+     val flanks = Pressure.of(world).flanks
+     flanks -= flanks.keys - world.foes.map { it.id }.toSet()
+     for (foe in world.foes.filter { it.kind.squad == SquadRole.FLANK }.sortedBy { it.id }) {
+-        val flank = plan(world, foe, flanks[foe.id])?.yell(world, foe)
++        val old = flanks[foe.id]
++        val flank = plan(world, foe, old)?.yell(world, foe)
+         if (flank == null) flanks -= foe.id else flanks[foe.id] = flank
+         val fighter = fighterOf(world, foe)
+         fighter.avoid = flank?.takeIf { it.goal != null }?.front
+         val goal = flank?.goal?.takeIf { flank.runs } ?: continue
+         keep(world, foe)
++        // In the tick in which he decides, his search or his fight has already moved him.
++        if (old?.runs != true) continue
+         val walk = followPath(world, foe, goal, foe.kind.speed)
+         if (walk == Walk.WALKING) {
+             flanks[foe.id] = flank.step(world, foe)
+@@ -94,7 +97,7 @@ private fun Flank.step(world: World, foe: Foe): Flank {
+ private fun plan(world: World, foe: Foe, old: Flank?): Flank? {
+     val front = remembered(world, foe) ?: return null
+     if (old != null && old.suits(front)) return old
+-    if (Pressure.of(world).hold || fighterOf(world, foe).holds) return old
++    if (Pressure.of(world).hold || fighterOf(world, foe).holds || foe.aiming) return old
+     // A soldier who turns with him would only make him run on and on.
+     if (old != null && inFrontArc(front.at, front.heading, foe.pos)) return old.copy(front = front, goal = null, runs = false)
+     val others = Pressure.of(world).flanks.filterKeys { it != foe.id }.values.mapNotNull { it.goal }
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Push.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Push.kt
+index 476d15d5..5ee9da5b 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Push.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Push.kt
+@@ -96,6 +96,8 @@ internal fun closeIn(world: World) {
+             continue
+         }
+         keep(world, foe)
++        // In the tick in which the two set off, their search or their fight has already moved them.
++        if (Pressure.of(world).lastPush == world.tick) continue
+         val walk = followPath(world, foe, spot.at, foe.kind.speed)
+         if (walk == Walk.WALKING) continue
+         pushes -= who
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Arrival.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Arrival.kt
+index 02c03860..67f7b2fe 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Arrival.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Arrival.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.ai.squads
+ 
++import app.sherdil.rules.BODY_RADIUS
+ import app.sherdil.rules.Digest
+ import app.sherdil.rules.Event
+ import app.sherdil.rules.FoeKind
+@@ -62,6 +63,10 @@ fun arrive(world: World, squad: DueSquad, spots: List<Vec2>) {
+     val waiting = squads.waiting.find { it.id == squad.id } ?: return
+     require(spots.size == waiting.kinds.size) { "Squad ${squad.id} has ${waiting.kinds.size} men, but ${spots.size} spots" }
+     squads.waiting -= waiting
+-    squads.add(Squad(squad.id, waiting.kinds.zip(spots) { kind, spot -> Member(world.addFoe(kind, spot), kind.squad) }))
++    squads.add(Squad(squad.id, waiting.kinds.zip(spots) { kind, spot -> Member(world.addFoe(kind, inside(world, spot)), kind.squad) }))
+     world.events += Arrived(squad.id, spots.first())
+ }
++
++/** As far from the edge as his body needs, or his first step would push him in. */
++private fun inside(world: World, at: Vec2) =
++    Vec2(at.x.coerceIn(BODY_RADIUS, world.size.w - BODY_RADIUS), at.y.coerceIn(BODY_RADIUS, world.size.h - BODY_RADIUS))
+diff --git a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Orders.kt b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Orders.kt
+index 1d4f9fb2..a087b091 100644
+--- a/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Orders.kt
++++ b/native/firstnight/n039/src/main/kotlin/app/sherdil/firstnight/Orders.kt
+@@ -38,7 +38,13 @@ fun Rules.withOrders(): Rules = this
+     .with(Stage.NOISE) { world ->
+         val orders = Night.of(world).orders
+         val senses = Senses.of(world)
+-        for (foe in world.foes) if (foe.id in orders) senses[foe].far = false
++        for (foe in world.foes) {
++            val order = orders[foe.id] ?: continue
++            senses[foe].far = false
++            // His routine must not walk him in the tick in which he sets off for a new order.
++            val mind = mindOf(world, foe)
++            if (foe.hostile && !mind.out && mind.state == State.Routine && distance(foe.pos, order) > NEAR_METRES) mind.taken = true
++        }
+     }
+     .with(Stage.AI, ::followOrders)
+ 

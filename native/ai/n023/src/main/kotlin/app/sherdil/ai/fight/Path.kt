@@ -96,9 +96,10 @@ internal const val BEGINNING = 25
  * With someone to avoid it looks for the hidden way at once.
  */
 internal class PathSearch {
-    private enum class Stage { SHORTEST, LOOKING, HIDDEN }
+    internal enum class Stage { SHORTEST, LOOKING, HIDDEN }
 
-    private lateinit var grid: Grid
+    internal lateinit var grid: Grid
+        private set
     private lateinit var from: Vec2
     private lateinit var to: Vec2
     private var threat: Vec2? = null
@@ -135,6 +136,64 @@ internal class PathSearch {
     var path: Path? = null
         private set
 
+    /** A cell that was reached, and whether the search still has to go on from it. */
+    internal class Reached(val cell: Int, val cost: Int, val length: Int, val way: Int, val waits: Boolean)
+
+    /** How far an unfinished search has come, for a save. */
+    internal class Progress(val stage: Stage, val longest: Int, val looked: Int, val inView: Int, val spent: Int, val path: Path?, val reached: List<Reached>)
+
+    internal fun progress(): Progress {
+        val waiting = frontier.cellsAt { cost[it] }
+        // While it looks at the way it has found, it needs none of the cells.
+        val known = if (stage == Stage.LOOKING) emptyList() else seen.indices.filter { seen[it] == round }
+        return Progress(stage, longest, looked, inView, spent, path, known.map { Reached(it, cost[it], length[it], cameBy[it].toInt(), it in waiting) })
+    }
+
+    /** Takes up a search where a save left it. */
+    internal fun resume(progress: Progress, grid: Grid, from: Vec2, to: Vec2, threat: Vec2?, avoid: Avoid?) {
+        begin(grid, from, to, threat, avoid)
+        openNone(progress.stage, progress.longest)
+        looked = progress.looked
+        inView = progress.inView
+        spent = progress.spent
+        path = progress.path
+        finished = false
+        for (known in progress.reached) {
+            seen[known.cell] = round
+            cost[known.cell] = known.cost
+            length[known.cell] = known.length
+            cameBy[known.cell] = known.way.toByte()
+            if (known.waits) frontier.add(known.cell, known.cost, atLeast(known.cell))
+        }
+    }
+
+    /** The same search at the same point, for a copy of the world. */
+    fun copy() = PathSearch().also {
+        if (spent == 0) return@also
+        it.grid = grid
+        it.from = from
+        it.to = to
+        it.threat = threat
+        it.avoid = avoid
+        it.starts = starts
+        it.goals = goals
+        it.goalCell = goalCell
+        it.leeway = leeway
+        it.round = round
+        it.seen = seen.copyOf()
+        it.cost = cost.copyOf()
+        it.length = length.copyOf()
+        it.cameBy = cameBy.copyOf()
+        it.frontier.follow(frontier)
+        it.stage = stage
+        it.longest = longest
+        it.looked = looked
+        it.inView = inView
+        it.spent = spent
+        it.finished = finished
+        it.path = path
+    }
+
     fun begin(grid: Grid, from: Vec2, to: Vec2, threat: Vec2? = null, avoid: Avoid? = null) {
         this.grid = grid
         this.from = from
@@ -163,6 +222,14 @@ internal class PathSearch {
     }
 
     private fun openAll(stage: Stage, longest: Int) {
+        openNone(stage, longest)
+        for (cell in starts) {
+            val metres = (distance(from, grid.centre(cell)) * STRAIGHT).roundToInt()
+            reach(cell, metres, metres, START)
+        }
+    }
+
+    private fun openNone(stage: Stage, longest: Int) {
         this.stage = stage
         this.longest = longest
         if (seen.size != grid.cells) {
@@ -174,10 +241,6 @@ internal class PathSearch {
         }
         round++
         frontier.clear()
-        for (cell in starts) {
-            val metres = (distance(from, grid.centre(cell)) * STRAIGHT).roundToInt()
-            reach(cell, metres, metres, START)
-        }
     }
 
     /** The shortest way is known. Without a threat that is the answer. */
@@ -296,10 +359,22 @@ internal class Frontier {
     val cell get() = cells[0]
 
     /** What the first cell had cost when it was added. */
-    val cost get() = (keys[0] ushr 32).toInt() - keys[0].toInt()
+    val cost get() = costAt(0)
+
+    private fun costAt(at: Int) = (keys[at] ushr 32).toInt() - keys[at].toInt()
+
+    /** The cells that wait with this cost. One that was reached more cheaply since then is passed over. */
+    fun cellsAt(cost: (Int) -> Int): Set<Int> = (0 until size).filter { costAt(it) == cost(cells[it]) }.mapTo(hashSetOf()) { cells[it] }
 
     fun clear() {
         size = 0
+    }
+
+    /** Takes over what another one holds. */
+    fun follow(other: Frontier) {
+        keys = other.keys.copyOf()
+        cells = other.cells.copyOf()
+        size = other.size
     }
 
     fun add(cell: Int, cost: Int, rest: Int) {
