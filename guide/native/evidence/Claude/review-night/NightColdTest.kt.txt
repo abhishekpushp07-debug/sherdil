@@ -1,0 +1,26 @@
+package app.sherdil.checkpoint
+
+import app.sherdil.firstnight.FirstNight
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import app.sherdil.save.Place
+import java.lang.management.ManagementFactory
+import kotlin.test.*
+
+/** Each runs alone in a new process. */
+class NightColdTest {
+    private val cpu = ManagementFactory.getThreadMXBean()
+    private val place = Place(FirstNight.mission.scenario)
+    private val records = Records(1, { place }, FirstNight.codecs + listOf(StandInCodec("n039"), StandInCodec("n027")))
+    private fun run(name: String, prepare: (World) -> Any?) {
+        val rules = FirstNight.rules.night()
+        val live = FirstNight.mission.start(7)
+        val said = prepare(live)
+        repeat(300) { rules.step(live, Input(mx = 1.0)) }
+        val times = (1..3).map { step -> val a = cpu.currentThreadCpuTime; check(records.capture(live, 1, step) is Capture); val b = cpu.currentThreadCpuTime; rules.step(live, Input()); (b - a) / 1e6 }
+        println("COLD $name: the first captures of the game thread took $times ms. While loading: ${said.toString().take(70)}")
+    }
+    @Test fun none() = run("nothing before") { null }
+    @Test fun atStart() = run("README, capture while loading") { records.capture(it, 1, 0) }
+    @Test fun scrap() = run("capture of a copy one tick on") { w -> records.capture(w.copy().also { FirstNight.rules.night().step(it, Input()) }, 1, 0)::class }
+}

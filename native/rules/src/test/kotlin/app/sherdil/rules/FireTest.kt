@@ -414,7 +414,7 @@ class FireTest {
                 val world = lane()
                 shootAt(world, world.soldier, weapon, world.foes[0], chance)
                 val noise = world.events.filterIsInstance<Event.Noise>().single()
-                assertEquals(Event.Noise(0, Vec2(20.0, 300.0), row["noise"].asDouble), noise, "${weapon.id} at chance $chance")
+                assertEquals(Event.Noise(0, Vec2(20.0, 300.0), row["noise"].asDouble, height = 1.6), noise, "${weapon.id} at chance $chance")
             }
         }
 
