@@ -21,12 +21,15 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.minus
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -234,5 +237,71 @@ class ChainTest {
         assertEquals(listOf(SquadRole.LINE, SquadRole.FLANK, SquadRole.FLANK), squad.members.map { it.job })
         play(world, 10, hurt(1, damage = 1_000.0, tick = 62))
         assertEquals(listOf(null, SquadRole.FLANK, SquadRole.LINE), squad.members.map { it.job })
+    }
+
+    @Test
+    fun `Squad · a real fight runs from the first sighting to calm`() {
+        val world = walled("fight", man(1, 50.0, 60.0), man(2, 74.0, 60.0)).world(1, SquadPlan(listOf(PlannedSquad(1, listOf(1, 2)))))
+        val squad = Squads.of(world).all.single()
+        val start = world.soldier.pos
+        val moods = mutableListOf(squad.state)
+        var engaged = 0
+        var lost = 0
+        var shouts = 0
+        fun step() {
+            rules.step(world, Input(holdFire = true))
+            shouts += world.events.count { it is Shout }
+            if (squad.state != moods.last()) moods += squad.state
+            if (squad.state == Mood.ENGAGED) engaged++
+            val states = listOf(world.state(1), world.state(2))
+            if (states.any { it is State.Lost }) {
+                lost++
+                assertEquals(Mood.ENGAGED, squad.state)
+            }
+            // They forget in the tick when the last of them is back at his routine, and not before.
+            val calm = states.all { it == State.Routine }
+            if (engaged > 0) assertEquals(calm, squad.lastKnown == null, "Tick ${world.tick}")
+            if (calm) assertEquals(listOf(null, null), squad.members.map { it.contact })
+            // The first tick of a fight is not yet a tick that has passed.
+            if (engaged > 0) assertEquals(if (calm) 0 else engaged - 1, squad.combatTicks, "Tick ${world.tick}")
+        }
+        repeat(60) { step() }
+        // The soldier slips far away, out of everyone's sight.
+        world.soldier.pos = Vec2(190.0, 20.0)
+        var ticks = 0
+        while (squad.state != Mood.CALM && ticks++ < 3_000) step()
+        // He is alert for a moment before he knows whom he sees.
+        assertEquals(listOf(Mood.CALM, Mood.SEARCHING, Mood.ENGAGED, Mood.SEARCHING, Mood.CALM), moods)
+        assertEquals(6 * TICKS_PER_SECOND, lost)
+        assertEquals(1, shouts)
+
+        // He comes back into plain view of man 1, who has walked and turned meanwhile.
+        engaged = 0
+        world.soldier.pos = start
+        world.foe(1)!!.heading = headingOf(start - world.foe(1)!!.pos)
+        repeat(60) { step() }
+        assertEquals(2, shouts)
+        assertEquals(Mood.ENGAGED, squad.state)
+    }
+
+    @Test
+    fun `Squad · a man who runs for an exit is out of the squad`() {
+        // He is on the air when he runs, so his report never arrives.
+        val world = ambush(first = FoeKind.RADIOWALA)
+        play(world, 40)
+        val squad = Squads.of(world).all.first()
+        assertEquals(listOf(Mood.ENGAGED, SquadRole.COMMAND), listOf(squad.state, squad.members.first().job))
+        mindOf(world, world.foe(1)!!).out = true
+        val log = play(world, 200)
+        assertEquals(emptyList(), log.only<Told>())
+        assertNull(squad.members.first().job)
+        // His mate still searches, and only he counts.
+        assertIs<State.Combat>(world.state(1))
+        assertEquals(Mood.SEARCHING, squad.state)
+        // Nor does he hear anything more.
+        world.foe(2)!!.heading = PI
+        world.soldier.pos = Vec2(74.0, 70.0)
+        assertEquals(listOf(2L), play(world, 60).only<Shout>().map { it.second.who })
+        assertEquals(18, squad.members.first().contact?.seen)
     }
 }
