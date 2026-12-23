@@ -233,7 +233,7 @@ class SpacingTest {
         val shot = real.with(Stage.FIRE) { if (it.tick == 5L) it.events += Event.Noise(it.soldier.id, Vec2(100.0, 60.0), 60.0) }
         play(world, 90, shot)
         world.foe(1)!!.hp = 0.0
-        // He goes past, and is where the noise was as soon as a man alone would be.
+        // He goes past, and after twelve seconds he stands where the noise was.
         assertTrue(distance(world.foe(2)!!.pos, Vec2(100.0, 60.0)) > 10.0)
         play(world, 270, shot)
         assertTrue(distance(world.foe(2)!!.pos, Vec2(100.0, 60.0)) < 1.0)
