@@ -119,16 +119,17 @@ class RealTest {
             id = "long sandbags", foes = listOf(ScenarioFoe(10, FoeKind.DHAAVA, Vec2(50.0, 64.0))),
             cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(45.0, 40.7, 45.0, 0.6))),
         )
-        // He ducks as before, and creeps on behind his cover from the third second until the 16th.
-        val moves: Pilot = { ducks(it).copy(mx = if (it.tick in 90..480) 1.0 else 0.0) }
+        // He ducks as before, and creeps on behind his cover from the third second to the end.
+        val moves: Pilot = { ducks(it).copy(mx = if (it.tick >= 90) 1.0 else 0.0) }
         for (seed in 1L..20L) {
+            /** Hits from his side. Whoever has given up may still fire at him from far away. */
             fun hits(pilot: Pilot): Int {
                 val world = long.world(seed)
                 val rules = Rules.BASE.withPressure()
                 var hits = 0
                 while (world.tick < 600 && world.status == Status.PLAYING) {
                     rules.step(world, pilot(world))
-                    if (world.tick > 60) hits += world.events.count { it is Event.Hit && it.target == world.soldier.id }
+                    if (world.tick > 60) hits += world.events.count { it is Event.Hit && it.target == world.soldier.id && distance(it.from, it.at) < 12 }
                 }
                 return hits
             }
