@@ -11,6 +11,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -298,5 +299,23 @@ class PushTest {
         val (who, spot) = world.firstPusher()
         world.runUntil { who !in pushers() }
         assertEquals(spot, fighterOf(world, checkNotNull(world.foe(who))).spot)
+    }
+
+    @Test
+    fun `Flank · whom the squad has in the line pushes, whatever his kind, and the others do not`() {
+        val rushers = crew(47.0, 53.0, kind = FoeKind.DHAAVA)
+        for (foe in rushers.foes) fighterOf(rushers, foe).role = SquadRole.LINE
+        rushers.duck(200)
+        assertEquals(2, rushers.pushers().size)
+
+        val riflemen = crew(47.0, 53.0)
+        riflemen.duck(200)
+        val (one, other) = riflemen.pushers()
+        fighterOf(riflemen, riflemen.foe(one)!!).role = SquadRole.FLANK
+        val before = riflemen.foe(one)!!.pos
+        riflemen.duckOn(1)
+        assertEquals(listOf(other), riflemen.pushers(), "He leaves the push")
+        assertEquals(true, Pressure.of(riflemen).flanks[one]?.runs, "to go round")
+        assertTrue(distance(before, riflemen.foe(one)!!.pos) <= 4.0 / 30 + 1e-9, "One step in a tick")
     }
 }

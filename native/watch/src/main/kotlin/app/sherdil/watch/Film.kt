@@ -36,8 +36,8 @@ private val DAY = Lighting(
     sky = Vec3(0.36, 0.42, 0.52), bounce = Vec3(0.3, 0.28, 0.25), backdrop = Vec3(0.30, 0.36, 0.44),
 )
 
-/** Plays the take and hands over every tick, with a picture for some of those between the two seconds. The world is only read. */
-fun film(take: Take, view: View, from: Double, until: Double, show: (World, List<Note>, BufferedImage?) -> Unit) {
+/** Plays the take and hands over every tick and its log, with a picture for some of those between the two seconds. The world is only read. */
+fun film(take: Take, view: View, from: Double, until: Double, show: (String, BufferedImage?) -> Unit) {
     val world = take.world
     val men = mutableMapOf<Long, Man>()
     val watcher = Watcher()
@@ -52,11 +52,12 @@ fun film(take: Take, view: View, from: Double, until: Double, show: (World, List
         for (body in bodies) men.getOrPut(body.id) { Man(body.id) }.observe(world, cues)
         if (world.status != Status.PLAYING) down++
         val notes = watcher.observe(world)
+        val log = tickLog(world, notes, men.getValue(world.soldier.id).landed)
         val camera = view.follow(world, men)
         // Somebody may come later in the night, but once his film runs it ends when he has gone.
         if (camera == null && world.tick > from * TICKS_PER_SECOND) return
         if (camera == null || world.tick <= from * TICKS_PER_SECOND || world.tick % view.every != 0L) {
-            show(world, notes, null)
+            show(log, null)
             continue
         }
         val blocks = blocks(world)
@@ -73,10 +74,10 @@ fun film(take: Take, view: View, from: Double, until: Double, show: (World, List
             font = Font(Font.SANS_SERIF, Font.BOLD, 13)
             view.mark(world, notes, camera, this)
             font = Font(Font.SANS_SERIF, Font.BOLD, 20)
-            text("${take.name}, seed ${take.seed}   %.2f s   tick ${world.tick}   health %.0f   foes dead ${notes.count { it.dead }} of ${notes.size}   $COMMIT".format(world.tick * DT, world.soldier.hp), 8, 22, Color.WHITE)
+            text("${take.name}, seed ${take.seed}   %.2f s   tick ${world.tick}   health %.0f   foes dead ${notes.count { it.dead }} of ${notes.size} (pale)   $COMMIT".format(world.tick * DT, world.soldier.hp), 8, 22, Color.WHITE)
             dispose()
         }
-        show(world, notes, image)
+        show(log, image)
     }
 }
 
@@ -117,10 +118,13 @@ private fun viewsOf(word: String, start: () -> Take, from: Double, until: Double
     }
     return when {
         word == "close" -> listOf(Shoulder())
-        word == "player" -> listOf(Player())
+        word.startsWith("player") -> listOf(Player(word.removePrefix("player").ifEmpty { "$PLAYER_BEHIND" }.toDoubleOrNull() ?: return null))
         word.startsWith("high") -> ids("high")?.let { listOf(high(start(), it.toSet(), from, until)) }
         word.startsWith("eyes") -> ids("eyes")?.map(::Eyes)
-        word.startsWith("follow") -> ids("follow")?.map(::Follow)
+        word.startsWith("follow") -> ids("follow")?.map { Follow(it) }
+        word.startsWith("behind") -> ids("behind")?.map { Follow(it, "behind", round = 0.0) }
+        word.startsWith("beside") -> ids("beside")?.map { Follow(it, "beside", round = 90.0) }
+        word.startsWith("side") -> ids("side")?.map { Follow(it, "side", round = 90.0, lens = 7.4) }
         else -> null
     }
 }
@@ -137,7 +141,7 @@ fun main(args: Array<String>) {
 
 private fun usage(): Nothing {
     System.err.println("Use: film <${TAKES.keys.joinToString("|")}> <cameras> <from> <until> <folder>, in seconds")
-    System.err.println("Cameras: close, player, high, high104,105 (fitted to these men), follow104,105 (a film for each), eyes104,105 (zoomed). Join several with +")
+    System.err.println("Cameras: close, player, player7.5 (nearer), high, high104,105 (fitted to these men), follow104,105 (a film for each, beside him), behind0 and beside0 (near), side104 (from 20 m), eyes104 (zoomed). Join several with +")
     exitProcess(2)
 }
 
@@ -148,8 +152,8 @@ private fun save(take: Take, view: View, from: Double, until: Double, to: File) 
     val frames = mutableListOf<File>()
     val begun = System.nanoTime()
     File(to, "$name.txt").bufferedWriter().use { log ->
-        film(take, view, from, until) { world, notes, image ->
-            log.write(tickLog(world, notes))
+        film(take, view, from, until) { text, image ->
+            log.write(text)
             if (image != null) {
                 val file = File(folder, "%05d.png".format(frames.size + 1))
                 ImageIO.write(image, "png", file)
