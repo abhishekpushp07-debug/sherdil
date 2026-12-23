@@ -77,6 +77,7 @@ fun Rules.withPressure(): Rules = withFighting()
     .with(Stage.INPUT) { Pressure.of(it) }
     .with(Stage.AI, ::countDucked)
     .with(Stage.AI, ::letGo)
+    .with(Stage.AI, ::waitToThrow)
     .with(Stage.AI, ::flushOut)
     .with(Stage.AI, ::standStill)
     .with(Stage.AI, ::slowPinned)

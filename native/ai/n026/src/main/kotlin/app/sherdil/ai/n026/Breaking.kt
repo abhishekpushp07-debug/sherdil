@@ -20,6 +20,8 @@ import app.sherdil.rules.hostile
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
 import app.sherdil.rules.turn
+import app.sherdil.save.SaveReader
+import app.sherdil.save.SaveWriter
 import kotlin.math.PI
 import kotlin.math.abs
 
@@ -43,6 +45,8 @@ internal data class Prisoner(val since: Long, val dropped: Long, val alone: Int 
 
 /** A man on the run, with his ways out in the order he prefers them. */
 internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, private var nextTry: Long = 0) {
+    constructor(from: SaveReader) : this(from.list { point() }, from.int(), from.long())
+
     val to get() = ways[way]
 
     fun waits(tick: Long) = tick < nextTry
@@ -54,6 +58,12 @@ internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, pr
     }
 
     fun copy() = Flight(ways, way, nextTry)
+
+    fun write(to: SaveWriter) = with(to) {
+        list(ways) { point(it) }
+        int(way)
+        long(nextTry)
+    }
 
     fun digest(into: Digest) = with(into) {
         addAll(ways) { add(it) }
