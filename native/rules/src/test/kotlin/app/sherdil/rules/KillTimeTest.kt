@@ -67,6 +67,8 @@ class KillTimeTest {
         assertEquals(listOf("dmr at 90 m, vest 0: spent 99 rounds on 100 shots"), problems(said.copy(spent = 99)))
         assertEquals(listOf("dmr at 90 m, vest 0: 1 dry events"), problems(said.copy(dry = 1)))
         assertEquals(listOf("dmr at 90 m, vest 0: 2 reload events"), problems(said.copy(reloads = 2)))
+        val once = dmr.distances.map { KillTimeRow("dmr", it, vest = 0, said, said) }
+        assertEquals(listOf("dmr at 145 m: 2 rows, expected 1"), killTimeProblems(listOf(dmr), once + once.last()))
         assertEquals(3, killTimeProblems(listOf(dmr), emptyList()).size)
         assertEquals("dmr at 45 m: 0 rows, expected 1", killTimeProblems(listOf(dmr), emptyList()).first())
 
@@ -92,6 +94,13 @@ class KillTimeTest {
         val lost = measure(Weapon.PISTOL, metres = 60.0, trials = 3)
         assertEquals(0 to 3, lost.kills to lost.timeouts)
         assertEquals(lost.shots, lost.spent)
+    }
+
+    @Test
+    fun `Range2 · half the authored damage fails every row of that gun`() {
+        val insas = gun("insas")
+        val weak = killTimes(tables, vest = 0, only = "insas").map { it.copy(expected = expect(insas.copy(damage = insas.damage / 2), it.metres)) }
+        assertEquals(listOf("insas at 22.5 m", "insas at 45 m", "insas at 77.5 m"), killTimeProblems(listOf(insas), weak).map { it.substringBefore(",") })
     }
 
     @Test
