@@ -152,15 +152,11 @@ internal fun chooseTarget(world: World) {
     if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) aim.tapped = tap
     val chosen = aim.tapped?.let(world::foe)
     if (chosen != null && chosen.hostile) {
-        if (chosen.id in world.visible) {
-            aim.tappedHiddenTicks = 0
-            aim.tappedAt = chosen.pos
-        } else {
-            aim.tappedHiddenTicks++
-        }
+        if (chosen.id in world.visible) aim.tappedHiddenTicks = 0 else aim.tappedHiddenTicks++
         if (aim.tappedHiddenTicks < TAPPED_HIDDEN_TICKS) {
             aim.target = chosen.id
             aim.watched = null
+            rememberPlace(world, chosen.id)
             return
         }
     }
@@ -170,9 +166,14 @@ internal fun chooseTarget(world: World) {
     val reloading = world.soldier.action is Action.Reload && !world.soldier.actionAllowsAim
     val watched = (aim.target ?: aim.watched)?.takeIf { reloading }?.let(world::foe)?.takeIf { it.hostile }
     aim.watched = watched?.id
-    if (watched == null) aim.tappedAt = null
-    else if (watched.id in world.visible || aim.tappedAt == null) aim.tappedAt = watched.pos
     aim.target = bestTarget(world)
+    rememberPlace(world, aim.target ?: aim.watched)
+}
+
+/** While he sees the man he faces he remembers the place, so a man who hides at any moment is not followed through a wall. */
+private fun rememberPlace(world: World, faced: Long?) {
+    val aim = world.soldier.aim
+    if (faced == null) aim.seenAt = null else if (faced in world.visible) aim.seenAt = world.foe(faced)?.pos
 }
 
 /**
@@ -184,7 +185,7 @@ internal fun faceTarget(world: World) {
     val soldier = world.soldier
     if (soldier.gait == Gait.SPRINT || soldier.guard == Guard.DUCKED || soldier.action is Action.Roll || soldier.action is Action.Climb) return
     val target = (soldier.aim.target ?: soldier.aim.watched)?.let(world::foe) ?: return faceStick(world)
-    val at = soldier.aim.tappedAt ?: target.pos
+    val at = soldier.aim.seenAt ?: target.pos
     if (at != soldier.pos) soldier.heading = headingOf(at - soldier.pos)
 }
 
@@ -216,6 +217,7 @@ val Soldier.ready: Boolean get() {
 /** Someone who is dead or gone can no longer be aimed at. */
 internal fun forget(world: World, id: Long) {
     val aim = world.soldier.aim
+    if ((aim.target ?: aim.watched) == id) aim.seenAt = null
     if (aim.target == id) {
         aim.target = null
         aim.unsettle()

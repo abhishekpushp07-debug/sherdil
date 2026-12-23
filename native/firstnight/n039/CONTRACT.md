@@ -5,12 +5,13 @@ Pure Kotlin, package `app.sherdil.firstnight`. `n039` holds the mission, the map
 ## What the host calls
 
 ```kotlin
-val night = Attempt(chowki7(), NIGHT_RULES, seed, options)  // start kit and mission state included
+val night = FirstNight.attempt(seed, options, slot)  // M20's, beside N044. Start kit and mission state included
 night.step(input)        // one tick
 night.world              // draw it, and read its events
 night.view()             // step, target, metres, seconds left, hut health, spots, the Uthao button, goals
 night.retry()            // Rangroot, Jawan and Commando: the last step. Sherdil: the whole operation. Only after a loss.
 night.run                // 0, then 1 more for each retry
+night.sitting            // what a save keeps beside the world
 night.result()           // when the run has ended: grade, counts, deeds and goals
 izzat = izzatAfter(izzat, night.deeds)  // once, after a won night
 night.startOver()       // a new Attempt from the beginning: same mission, rules, seed, options and slot
@@ -18,11 +19,17 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 
 `Mission.start(seed, options)` gives a bare `World`, and `Rules.withMission()` adds the mission's rules to any others. Add it last, because it judges the tick when everyone's health is final. `Night.of(world)` is the mission's `Part` and knows its `Mission`.
 
-`mission.content` is one number for all that the mission adds to its map: steps, places, times and groups. A save or a log with another number belongs to another edition of the night. The words do not count.
+`mission.content` is one number for all that the mission adds to its map: steps, places, times, groups and the place of the hidden thing. A save or a log with another number belongs to another edition of the night. The words do not count.
+
+**Saving.** `NightCodec(mission)` saves the night's facts, and `SittingCodec` what he did in this attempt: retries, the counts of the result, and `night.sitting.notes`, where other modules may remember something through a retry. `Records` gets the first among its codecs, the second as `sittings`, and `mission.place()` as the place. `Attempt(mission, rules, opened.world, opened.sitting as Sitting)` goes on with a save, and its retry point is the opened world. Everything works without saving too.
+
+**Fingers.** After `retry()` and after opening a save, call `world.forgetFingers()` before the first tick and take the controls from its answer. Capture the world for the save before that call. A finger that was down before does not count: a hold begins again at one, and a press needs a new finger. `Attempt` does not do this itself, because its world must be exactly the checkpoint when it is saved.
 
 `mission.replay(log, rules)` plays a log from the right start. `InputLog.play` starts from the bare map with the wrong kit.
 
-**The armoury door** (N041) is not in `chowki7()`. A host that wants it writes `val (mission, rules) = nightWithDoor()` and uses both for the attempt and for its replay. On that map with other rules nobody could ever go in. `DoorOpened(door, kicked)` tells the sound and the picture that it opened.
+`FirstNight` is the night of the player in one place: its mission with the door of the armoury, its rules and its codecs. Hosts use it and nothing else. `Attempt(chowki7(), NIGHT_RULES, seed)` is the same night without the door, for the tests of this module.
+
+**The armoury door** (N041) is not in `chowki7()`. `nightWithDoor()` gives mission and rules together, for the attempt and for its replay, and `FirstNight` uses both. On that map with other rules nobody could ever go in. `DoorOpened(door, kicked)` tells the sound and the picture that it opened.
 
 ## Decisions
 
@@ -34,7 +41,7 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 | Who loses? | The soldier at 0 health, or the hut at 0. A loss always beats a success on the same tick. Each hostile within 4 m of the hut's walls costs it 4 health a second. |
 | Which floor is he on? | The mission keeps `Night.floor`. The stairs change it. Below the fire he is on the ground floor, whatever the map distance says. |
 | Who are the fifteen? | Ids 101 to 115 for the whole run. Two guards walk at the armoury. South: 1 pehredar, 3 bandookchi at 0 s. South-east: 1 and 4 at 70 s. West: 1 bandookchi and 3 dhaava enter at 0 s, stand in the saddle while the flare burns, hide behind the ridge in the dark, and advance at 140 s. A man who falls early never comes back. |
-| How do they enter? | At their own entry, only when it is 25 m or more from the soldier and out of his clear sight within 150 m. Otherwise they wait, and after 10 s they try another group's entry. N027 can take this over through `arrive`. |
+| How do they enter? | At their own entry, only when it is 25 m or more from the soldier and out of his clear sight within 150 m. Otherwise the whole group waits, and after 10 s it tries another group's entry. N027 can take this over through `arrive`. |
 | How do foes know where to go? | `Night.of(world).orders[foe]` names a goal. It says nothing about the soldier. `withOrders()`, which is part of `NIGHT_RULES`, runs calm men there. The order is also their post, so they go back to it when they have given up. A man with an order is never far for the director. Give an order only to a man as he enters: one who was far before still owes the director ticks, and would walk them all at once later. |
 
 ## What a caller must know
@@ -45,7 +52,7 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 - **Ticks.** If he arrives on tick T, the minute ends on tick T + 1800. A last placement on that tick gives one attack with both spots filled. The hold ends on tick P + 6300, where P is the tick the attack began.
 - **A hold breaks** on a stick push of `Stick.WALK` or more (even into a wall), on movement, on release, on any hit, and on a fall in health. Crouching does not break it. A running hold keeps its id whatever drops nearby.
 - **The radio** is taken by pressing the button within 2 m and letting go there. The comment above `playMission` in `Night.kt` says what counts as a press, a hold and letting go, for every button here. During the defence a press only records `ClueSeen`, once. It lies where the scout fell or was tied. If he ran away it lies where he began to run, and if he was shot on the run, where he fell. If he still stands, or has given up and is not tied, it lies where he is when the post is safe. The soldier can walk to every place on his way.
-- **Entries.** A blocked man tries the other groups' entries after 10 s. The west group never does before 140 s. Nobody comes once the post is safe, and then there are no orders any more. The men of a group stand in a row, 0.9 m apart. Only two of each group stand at the hut and burn it. The others guard them 5 to 8 m from it and move up one by one when one of the two falls, gives up or runs away. Whoever gave up or runs away does the hut no harm.
+- **Entries.** An entry has a place for each of its men and a second row 2 m farther in. A group takes the free ones, comes whole or not at all, and is one squad of N025 from that tick on. A blocked group tries the other groups' entries after 10 s. The west group never does before 140 s. Nobody comes once the post is safe, and then there are no orders any more. The men of a group stand in a row, 0.9 m apart. Only two of each group stand at the hut and burn it. The others guard them 5 to 8 m from it and move up one by one when one of the two falls, gives up or runs away. Whoever gave up or runs away does the hut no harm.
 - **The hut** can lose health only from the start of the attack until the post is safe. A burnt hut ends the run with `HutBurnt` and without `Event.Lost`, because the soldier still stands. If both fall on one tick, the cause is the soldier's.
 - **The flare** is a light of the world, `world.lit(at)`, for the 600 ticks after the attack begins. The soldier and the men see by it with the common rule. The fence falls at the end of its last tick and sends `Event.CoverBroken` like any other piece. `shownByFlare(world)` names the armed men of the west group in it, for the map. It never names anyone else. It makes calm guards suspicious of their own place. They learn nothing about him.
 - **The roof** can be left only by the stair. On it `soldier.raised` is 3 m and he can be seen and hit. In the room and outside it is 0. The rules know no floors, so a man in the room would see and hit him through the roof. No order leads there and nobody has followed him in, but a path through the door exists.
@@ -53,7 +60,7 @@ night.startOver()       // a new Attempt from the beginning: same mission, rules
 
 ## Home
 
-`MISSIONS` is what the campaign offers. `Attempt(..., slot = SaveSlot.PRACTICE)` plays the same night for nothing: it has no deeds, so izzat stays as it is, and its saves belong in `SaveSlot.folder`, apart from the campaign's.
+M20's `FirstNight` beside N044 is what the campaign offers. `Attempt(..., slot = SaveSlot.PRACTICE)` plays the same night for nothing: it has no deeds, so izzat stays as it is, and its saves belong in `SaveSlot.folder`, apart from the campaign's.
 
 ## The view
 

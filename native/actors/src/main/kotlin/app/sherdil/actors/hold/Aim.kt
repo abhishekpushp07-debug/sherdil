@@ -37,7 +37,7 @@ internal class DrawnAim {
         // A round that kills has already cleared the target, so on its tick only the shot knows where he aimed.
         val wanted = when {
             shot != null -> world.line(soldier, shot.from, shot.to, world.foe(shot.target))
-            target != null -> world.line(soldier, soldier.pos, soldier.aim.tappedAt ?: target.pos, target).copy(heading = Math.toDegrees(soldier.heading))
+            target != null -> world.line(soldier, soldier.pos, soldier.aim.seenAt ?: target.pos, target).copy(heading = Math.toDegrees(soldier.heading))
             else -> Aimed(Math.toDegrees(soldier.heading), 0.0)
         }
         val drawn = now
