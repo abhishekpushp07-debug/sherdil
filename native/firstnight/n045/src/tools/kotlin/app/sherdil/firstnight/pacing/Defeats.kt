@@ -5,6 +5,7 @@ import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Plan
 import app.sherdil.firstnight.Player
+import app.sherdil.firstnight.SaveSlot
 import app.sherdil.firstnight.Sitting
 import app.sherdil.firstnight.Step
 import app.sherdil.firstnight.beginnerByTheHut
@@ -83,7 +84,7 @@ private fun play(attempt: Attempt, controls: Iterator<Input>, until: Long = LONG
 private enum class Act { RUN, COVER, STAY }
 
 private fun lives(from: World, end: Long, act: Act, danger: Vec2, blast: Boolean): String {
-    val attempt = FirstNight.resume(from.copy(), Sitting())
+    val attempt = FirstNight.resume(from.copy(), Sitting(), SaveSlot.PRACTICE)
     val me = Player(attempt)
     val controls = when (act) {
         Act.STAY -> iterator { while (true) yield(Input()) }
@@ -113,7 +114,7 @@ private fun retries(lost: World): String {
     val step = stepOf(lost)
     if (step is Step.Reach) return "retry from the beginning of the night"
     val won = POSTS.filterValues { post ->
-        val attempt = FirstNight.resume(lost.copy(), Sitting())
+        val attempt = FirstNight.resume(lost.copy(), Sitting(), SaveSlot.PRACTICE)
         val again = iterator {
             val me = Player(attempt)
             place(me)
@@ -165,7 +166,7 @@ private fun alternatives(night: Night, seed: Long, options: Options, hit: FatalH
     val again = FirstNight.attempt(seed, options)
     val seconds = listOf(5, 3)
     val worlds = seconds.map { before -> play(again, night.inputs.drop(again.world.tick.toInt()).iterator(), end - before * TICKS_PER_SECOND).attempt.world.copy() }
-    val same = play(FirstNight.resume(worlds.last().copy(), Sitting()), night.inputs.drop(worlds.last().tick.toInt()).iterator()).attempt.world
+    val same = play(FirstNight.resume(worlds.last().copy(), Sitting(), SaveSlot.PRACTICE), night.inputs.drop(worlds.last().tick.toInt()).iterator()).attempt.world
     check(same.tick == end && same.status == Status.LOST) { "The copy of seed $seed did not end like the night itself" }
     val blast = night.attempt.world.loss?.primary.let { it is LossCause.SoldierFell && it.reason == Reason.BLAST }
     return seconds.zip(worlds).joinToString("") { (before, world) ->
