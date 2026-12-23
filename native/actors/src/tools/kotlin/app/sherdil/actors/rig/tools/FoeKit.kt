@@ -29,7 +29,10 @@ private val BAND = Trim(Surface.WEBBING, Follows.JACKET, colour(0x45402f))
 private fun across(side: Double, above: Double, bulk: Double = 0.0) = JACKET.drape(through(listOf(
     Vec3(-0.175, 0.960, -0.060), Vec3(-0.130, 1.040, -0.115), Vec3(-0.040, 1.180, -0.140), Vec3(0.050, 1.320, -0.130), Vec3(0.098, 1.420, -0.060), Vec3(0.104, 1.440, 0.020),
     Vec3(0.080, 1.380, 0.120), Vec3(0.000, 1.240, 0.140), Vec3(-0.100, 1.080, 0.120), Vec3(-0.175, 0.960, 0.060),
-).map { Vec3(it.x * side, it.y, it.z) }, 6), above).let { (path, out) -> path.indices.map { path[it] + out[it] * (bulk * padded(path[it])) } to out }
+).map { Vec3(it.x * side, it.y, it.z) }, 6), above).let { (path, out) -> path.indices.map { path[it] + out[it] * (bulk * padded(path[it])) } to out }.let { (path, out) ->
+    // Its own weight pulls it straight over pockets and folds.
+    path.eased(10).mapIndexed { i, p -> p + out[i].unit() * maxOf(0.0, above + bulk * padded(p) - JACKET.at(p)) }.eased(2) to out.eased(20).map { it.unit() }
+}
 
 /** Where a bigger man is bigger: on trunk and thighs, not at the neck. */
 private fun padded(p: Vec3) = smooth(1.46, 1.38, p.y) * smooth(0.40, 0.62, p.y)
@@ -58,7 +61,7 @@ private val KITS: Map<FoeKind, Kit> = mapOf(
     })),
     FoeKind.BANDOOKCHI to Kit(0x4c4a3a, 0x3f3b30, CHEST_RIG, PEAKED_CAP, SHORT_SCARF),
     FoeKind.DHAAVA to Kit(0x3a4046, 0x2d2f33, BALACLAVA, HOOD_DOWN, bulk = -0.006),
-    FoeKind.GOLABAAZ to Kit(0x564a38, 0x3d382f, SATCHEL, FLAP_CAP, gear = {
+    FoeKind.GOLABAAZ to Kit(0x564a38, 0x3d382f, SATCHEL, CLOSE_CAP, gear = {
         sling(BAND, 1.0, 0.065)
         // Grenades ride on the strap across his chest.
         val (path, out) = across(1.0, 0.030)
@@ -68,16 +71,16 @@ private val KITS: Map<FoeKind, Kit> = mapOf(
             grenade(path[k], spin)
         }
     }),
-    FoeKind.MACHINEGUN to Kit(0x47423a, 0x35322d, WOOL_CAP, WIDE_SCARF, bulk = BIG, gear = { bandolier(1.0); bandolier(-1.0) }),
-    FoeKind.NISHANCHI to Kit(0x4c4a40, 0x3c3a32, CLOAK, HOOD, SHORT_SCARF),
-    FoeKind.DHAALWALA to Kit(0x3b3d3e, 0x2f3032, BOWL, WAISTCOAT, SHORT_SCARF),
+    FoeKind.MACHINEGUN to Kit(0x47423a, 0x35322d, WOOL_CAP, WIDE_SCARF, bulk = BIG, gear = { bandolier(1.0) }),
+    FoeKind.NISHANCHI to Kit(0x3a3a30, 0x2e2d26, CLOAK, HOOD, BALACLAVA),
+    FoeKind.DHAALWALA to Kit(0x3b3d3e, 0x2f3032, PLAIN_HELMET, WAISTCOAT, SHORT_SCARF),
     FoeKind.RADIOWALA to Kit(0x4a4d42, 0x3a392f, PEAKED_CAP, SHORT_SCARF, gear = {
         for (side in listOf(1.0, -1.0)) {
             val line = listOf(Vec3(0.105, 1.10, -0.13), Vec3(0.105, 1.25, -0.13), Vec3(0.098, 1.40, -0.07), Vec3(0.098, 1.445, 0.01), Vec3(0.095, 1.40, 0.10), Vec3(0.100, 1.30, 0.13))
             JACKET.drape(through(line.map { Vec3(it.x * side, it.y, it.z) }, 5), 0.002).let { (path, out) -> strap(BAND, path, out, 0.050, 0.010) }
         }
     }, rigid = mapOf(Bone.CHEST to {
-        on(spot(0.0, 1.0, 0.250)) {
+        on(spot(0.0, 0.965, 0.226)) {
             on(spot(0.0, 0.0, 0.0, turnY(90.0))) {
                 plate(GREY, mm(-165, 70, 165, 70, 165, 470, -165, 470), 80.0, 14.0)
                 plate(BLACK, mm(-150, 462, 150, 462, 150, 500, -150, 500), 62.0, 8.0)
@@ -100,8 +103,8 @@ private val KITS: Map<FoeKind, Kit> = mapOf(
     FoeKind.TOPWALA to Kit(0x554b3b, 0x3f3a31, WAISTCOAT, BRIM_HAT, SHORT_SCARF, gear = { sling(BAND, -1.0, 0.050, 0.036) }, rigid = mapOf(Bone.CHEST to {
         // The tube of the mortar rides slantwise on his back.
         val along = Vec3(0.50, 0.87, 0.0).unit()
-        turned(GREY, Vec3(0.0, 1.22, 0.255) - along * 0.52, 0.0 to 40.0, 20.0 to 58.0, 90.0 to 58.0, 100.0 to 50.0, 1000.0 to 50.0, 1000.0 to 56.0, 1040.0 to 56.0, 1040.0 to 42.0, 700.0 to 42.0, axis = along)
-        for (k in listOf(0.22, 0.80)) turned(BLACK, Vec3(0.0, 1.22, 0.255) + along * (k - 0.52), 0.0 to 55.0, 35.0 to 55.0, axis = along)
+        turned(GREY, Vec3(0.0, 1.22, 0.214) - along * 0.52, 0.0 to 40.0, 20.0 to 58.0, 90.0 to 58.0, 100.0 to 50.0, 1000.0 to 50.0, 1000.0 to 56.0, 1040.0 to 56.0, 1040.0 to 42.0, 700.0 to 42.0, axis = along)
+        for (k in listOf(0.22, 0.80)) turned(BLACK, Vec3(0.0, 1.22, 0.214) + along * (k - 0.52), 0.0 to 55.0, 35.0 to 55.0, axis = along)
     })),
     FoeKind.DRONEWALA to Kit(0x43484a, 0x33363a, HOOD_DOWN, PEAKED_CAP, gear = {
         for (side in listOf(1.0, -1.0)) {
@@ -183,7 +186,7 @@ private fun Mesh.cloth(hex: Int, bulk: Double): Mesh {
 
 /** The machine-gunner is a big man in a padded jacket. */
 private const val BIG = 0.045
-private val HEADWEAR = setOf(WOOL_CAP, FLAP_CAP, PEAKED_CAP, BRIM_HAT, BERET, BOWL, HOOD, HEAVY_HELMET)
+private val HEADWEAR = setOf(WOOL_CAP, CLOSE_CAP, PEAKED_CAP, BRIM_HAT, BERET, PLAIN_HELMET, HOOD, HEAVY_HELMET)
 private val SCARVES = setOf(SCARF, SHORT_SCARF, WIDE_SCARF)
 private val COMMON = PARTS.filterKeys { it.startsWith("boot") || it.startsWith("glove") }.values
 
@@ -200,6 +203,9 @@ private fun dressed(kit: Kit): Mesh {
 
 private val WARDROBE = FoeKind.entries.associateWith { lazy { dressed(KITS.getValue(it)) } }
 
+/** A man in a jacket and trousers with nothing on his head and nothing on his back, to compare them with. */
+val PLAIN_MAN: Mesh by lazy { dressed(Kit(0x4c4a3a, 0x3f3b30)) }
+
 /** What a foe of this kind wears and carries on his body, as one mesh on the common skeleton. */
 fun foeClothes(kind: FoeKind): Mesh = WARDROBE.getValue(kind).value
 
@@ -210,22 +216,40 @@ fun foeClothes(kind: FoeKind): Mesh = WARDROBE.getValue(kind).value
 val SHIELD: Mesh by lazy {
     Smith(true).apply {
         on(Frame(Vec3(0.0, 0.0, -0.100), turnY(90.0))) {
-            plate(PAINT, mm(400, -1130, -175, -1130, -175, -75, 48, -75, 60, 240, 90, 270, 370, 270, 400, 240), 5.0, 2.0)
+            plate(PAINT, mm(400, -1050, -175, -1050, -175, -75, 48, -75, 60, 240, 90, 270, 370, 270, 400, 240), 5.0, 2.0)
             mark(GLASS, mm(120, 30, 345, 30, 345, 92, 120, 92), 5.0)
             for (up in listOf(20, 92)) plate(IRON, mm(108, up, 357, up, 357, up + 10, 108, up + 10), 11.0, 2.0)
-            for (a in listOf(-165, 380)) plate(IRON, mm(a - 8, -1120, a + 10, -1120, a + 10, if (a < 0) -85 else 235, a - 8, if (a < 0) -85 else 235), 12.0, 3.0)
-            for (up in listOf(-1000, -560, -140)) plate(IRON, mm(-160, up, 385, up, 385, up + 22, -160, up + 22), 9.0, 2.0)
+            for (a in listOf(-165, 380)) plate(IRON, mm(a - 8, -1040, a + 10, -1040, a + 10, if (a < 0) -85 else 235, a - 8, if (a < 0) -85 else 235), 12.0, 3.0)
+            for (up in listOf(-930, -520, -140)) plate(IRON, mm(-160, up, 385, up, 385, up + 22, -160, up + 22), 9.0, 2.0)
         }
-        // The handles on his side.
-        for (up in listOf(-0.30, -0.10)) rod(BLACK, Vec3(-0.300, up, -0.050), Vec3(-0.140, up, -0.050), 13.0, 8)
-        for (x in listOf(-0.300, -0.140)) for (up in listOf(-0.30, -0.10)) rod(BLACK, Vec3(x, up, -0.100), Vec3(x, up, -0.045), 9.0)
+        // An upright handle on his side, and a pad for the forearm below it.
+        val (x, y, z) = SHIELD_GRIP.at
+        rod(BLACK, Vec3(x, y - 0.075, z), Vec3(x, y + 0.075, z), 14.0, 8)
+        for (end in listOf(-0.070, 0.070)) rod(BLACK, Vec3(x, y + end, -0.100), Vec3(x, y + end, z), 9.0)
     }.build()
 }
 
-/** Everything drawn of a foe but his gun: his clothes, and the shield that stands before the [gun] while he holds one. */
-fun foeItems(kind: FoeKind, pose: Pose, placement: Placement = Placement(), gun: Frame? = null): List<Item> {
-    val clothes = foeClothes(kind).posed(pose, placement)
-    if (kind != FoeKind.DHAALWALA || gun == null) return listOf(clothes)
+/** Where his left palm holds the shield, in the shield's frame. */
+val SHIELD_GRIP = Frame(Vec3(-0.215, -0.170, -0.020), turnY(-25.0))
+private const val SHIELD_FOOT = 1.05
+
+/** The shield stands upright before the [gun] however he aims, and never sinks into the [ground]. */
+fun shieldFrame(gun: Frame, ground: Double): Frame {
     val ahead = (gun.turn * Vec3.FORWARD).let { Vec3(it.x, 0.0, it.z).unit() }
-    return listOf(clothes, SHIELD.at(Frame(gun.at, Quat.aligning(Vec3.FORWARD, Vec3.UP, ahead, Vec3.UP))))
+    return Frame(Vec3(gun.at.x, maxOf(gun.at.y, ground + SHIELD_FOOT + 0.005), gun.at.z), Quat.aligning(Vec3.FORWARD, Vec3.UP, ahead, Vec3.UP))
+}
+
+/** The same man with his left hand on the handle of the [shield], given in the world. The pistol stays in his right hand alone. */
+fun Pose.holdingShield(shield: Frame, placement: Placement = Placement()): Pose = copy().apply {
+    reachHand(Side.LEFT, placement.frame.inverse() * shield * SHIELD_GRIP)
+    curl(Side.LEFT, Digit.THUMB, 35.0)
+    for (digit in Digit.entries.drop(1)) curl(Side.LEFT, digit, 65.0, 75.0, 45.0)
+}
+
+/** Everything drawn of a foe but his gun: his clothes, and the shield in his left hand while he holds a [gun]. */
+fun foeItems(kind: FoeKind, pose: Pose, placement: Placement = Placement(), gun: Frame? = null): List<Item> {
+    val clothes = foeClothes(kind)
+    if (kind != FoeKind.DHAALWALA || gun == null) return listOf(clothes.posed(pose, placement))
+    val shield = shieldFrame(gun, placement.frame.at.y)
+    return listOf(clothes.posed(pose.holdingShield(shield, placement), placement), SHIELD.at(shield))
 }

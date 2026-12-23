@@ -255,8 +255,7 @@ private val RECIPES: Map<Weapon, Recipe> = mapOf(
             for (k in 0..17) {
                 val down = (k * 12 - 80).coerceAtLeast(0) / 141.0
                 val round = if (down > 0) mix(at(0, 0, -60), at(0, -140, -80), down) else at(0, 0, 20 - k * 12)
-                turned(BRASS, round + Vec3(0.0, 0.0, 0.035), 0 r 5.6, 48 r 5.6, 52 r 3.8, 70 r 0.8, sides = 6)
-                fine { turned(STEEL, round + Vec3(0.0, 0.0, 0.020), 0 r 6.4, 12 r 6.4, sides = 6) }
+                turned(BRASS, round + Vec3(0.0, 0.0, 0.035), 0 r 5.8, 48 r 5.8, 70 r 0, sides = 4)
             }
         },
         lid = {
