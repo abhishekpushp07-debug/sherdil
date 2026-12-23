@@ -70,10 +70,10 @@ internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, 
     )
     world.resumeAt(moment)
     world.controls = moment.lastControls
-    if (fromOlderRules) world.fitToday()
     world.visible += list { long() }
     world.parts += list { part(codecs) }
     finish("The payload")
+    if (fromOlderRules) world.fitToday()
     return world
 }
 
