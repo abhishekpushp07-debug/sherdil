@@ -1,5 +1,6 @@
 """Draw a host-only animation proof from the Android unit test's camera and bone trace."""
 from argparse import ArgumentParser
+from contextlib import nullcontext
 from io import BytesIO
 from pathlib import Path
 import struct
@@ -46,8 +47,14 @@ def cloth(ctx):
     """ + fragment)
 
 
-def replay(apk, trace, output, limit):
-    width, height = 960, 540
+def replay(apk, trace, output, limit, vista=None):
+    width, height = (vista, 720) if vista else (960, 540)
+    if vista:
+        # NightVistaTest records four independent views of one instant.
+        if trace.name != f"vista-{width}.bin":
+            raise ValueError("Use the matching width from NightVistaTest")
+        limit = 4
+        output.mkdir(parents=True, exist_ok=True)
     ctx = gl.create_standalone_context(backend="egl")
     target = ctx.simple_framebuffer((width, height))
     target.use()
@@ -89,12 +96,13 @@ def replay(apk, trace, output, limit):
     joints.filter = (gl.NEAREST, gl.NEAREST)
     joints.use(len(textures))
     actors["materialParams_joints"].value = len(textures)
-    with BytesIO(trace.read_bytes()) as tape, subprocess.Popen([
+    writer = nullcontext(None) if vista else subprocess.Popen([
         "ffmpeg", "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{width}x{height}", "-r", "30", "-i", "-", "-vf", "vflip", "-c:v", "libx264",
         "-threads", "2", "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags",
         "+faststart", "-n", str(output)
-    ], stdin=subprocess.PIPE) as encoder:
+    ], stdin=subprocess.PIPE)
+    with BytesIO(trace.read_bytes()) as tape, writer as encoder:
         for frame in range(1, limit + 1):
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
             assert tick == frame and 1 <= people <= 3
@@ -116,10 +124,18 @@ def replay(apk, trace, output, limit):
                 equipment["sentry" if i else "soldier"].render()
                 equipment[weapon].render()
             pixels = target.read(components=3, alignment=1)
+            if vista:
+                still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
+                still.save(output / f"view-{width}-{round(yaw)}.png")
+                continue
             if frame in {1, 90, 150, limit}:
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
                 still.save(output.with_name(f"{output.stem}-{frame}.png"))
             encoder.stdin.write(pixels)
+        if vista:
+            if tape.read(1):
+                raise RuntimeError("Unexpected view count")
+            return
         encoder.stdin.close()
         if encoder.wait():
             raise RuntimeError("Movie encoding failed")
@@ -131,5 +147,7 @@ if __name__ == "__main__":
     parser.add_argument("trace", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--frames", type=int, default=210)
+    parser.add_argument("--vista", type=int, choices=[1280, 864],
+                        help="Draw the four 720-unit NightVistaTest stills into the output directory")
     opts = parser.parse_args()
-    replay(opts.apk, opts.trace, opts.output, opts.frames)
+    replay(opts.apk, opts.trace, opts.output, opts.frames, opts.vista)
