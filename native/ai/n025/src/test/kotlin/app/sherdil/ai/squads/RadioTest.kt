@@ -272,4 +272,19 @@ class RadioTest {
         assertEquals(Vec2(210.0, 90.0), trial.sense(2).heard?.at)
         assertEquals(Alarm.ALERT, trial.alarm(2))
     }
+
+    @Test
+    fun `Squad · a second report leads him on although the first came in after it began`() {
+        val trial = Trial(
+            field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 100.0, 160.0, FoeKind.RADIOWALA), man(3, 100.0, 250.0, FoeKind.SARDAR)),
+            listOf(1), listOf(2), listOf(3),
+        )
+        trial.notices(1, 150.0, 90.0)
+        trial.step(30)
+        trial.notices(2, 170.0, 90.0)
+        trial.step(32)
+        assertEquals(150.0, trial.sense(3).heard?.at?.x)
+        trial.step(30)
+        assertEquals(170.0, trial.sense(3).heard?.at?.x)
+    }
 }

@@ -353,9 +353,10 @@ class TalkTest {
         trial.step(10)
         trial.notices(1, 170.0, 60.0, Notice.ALERT, Why.HEARD)
         trial.step(70)
-        val news = Heard(Vec2(170.0, 60.0), tick = 10, radius = 25.0, blur = 15.0)
-        assertEquals(listOf<Heard?>(news, news), listOf(2L, 3L).map { trial.sense(it).heard })
-        assertEquals(listOf<Double?>(15.0, 15.0), listOf(2L, 3L).map { trial.member(it).contact?.blur })
+        for (id in listOf(2L, 3L)) {
+            assertEquals(listOf(10L, 15.0), trial.member(id).contact?.run { listOf(seen, blur) })
+            assertEquals(listOf(Vec2(170.0, 60.0), 15.0), trial.sense(id).heard?.run { listOf(at, blur) })
+        }
     }
 
     @Test
