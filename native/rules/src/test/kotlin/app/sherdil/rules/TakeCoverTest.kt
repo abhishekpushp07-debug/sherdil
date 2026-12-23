@@ -847,6 +847,42 @@ class TakeCoverTest {
     }
 
     @Test
+    fun `Cover · his eye never goes into or through joined walls`() {
+        val rng = Rng(5)
+        var stepped = 0
+        repeat(900) { round ->
+            val thick = rng.between(0.1, 0.5)
+            val seam = 30.0 + rng.between(-0.7, 0.7)
+            val front = 28.4
+            val row = Shape.Box(seam - 2.0, front - thick, 2.0, thick)
+            // The next piece carries on the row, stands on its end as an L, or leaves a doorway, plain or with a wall towards him.
+            val gap = rng.between(0.3, 1.2)
+            val other = when (round % 5) {
+                0 -> Shape.Box(seam, front - thick, 0.3, thick)
+                1 -> Shape.Box(seam - 0.1, front - 2.0, thick, 2.0)
+                2 -> Shape.Box(seam, front - thick, thick, 2.0)
+                3 -> Shape.Box(seam + gap, front - thick, 2.0, thick)
+                else -> Shape.Box(seam + gap, front - thick, thick, 2.0)
+            }
+            val at = Vec2(seam - rng.between(0.35, 1.0), front + rng.between(0.35, 0.79))
+            val world = world(at, CoverKind.BRICK_WALL to row, CoverKind.BRICK_WALL to other, foe = Vec2(seam + rng.between(-2.0, 2.0), 10.0))
+            world.addFoe(FoeKind.BANDOOKCHI, Vec2(seam + rng.between(-15.0, 15.0), 26.0))
+            for (tick in 0 until 40) {
+                val was = world.soldier.pos
+                world.play(Input(aad = tick % 20 < 6, holdFire = true))
+                val eye = world.soldier.pos
+                for (wall in listOf(row, other)) {
+                    assertTrue(distance(eye, wall.nearest(eye)) > 0.3, "At $eye he is in $wall")
+                    assertNull(crossing(was, eye, wall), "From $was to $eye he went through $wall")
+                    for (foe in world.visible) assertNull(crossing(eye, world.foe(foe)!!.pos, wall), "He sees through $wall")
+                }
+                if (distance(eye, at) > 0.1) stepped++
+            }
+        }
+        assertTrue(stepped > 5000, "He stepped out for only $stepped ticks")
+    }
+
+    @Test
     fun `Cover · a quick leave and return does not leave him crouched`() {
         val duck = Input(aad = true, holdFire = true)
         val world = world(sandbags(4.0), Vec2(30.0, 29.0)).play(duck)
