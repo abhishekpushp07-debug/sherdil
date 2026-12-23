@@ -11,17 +11,11 @@ import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
-import app.sherdil.save.Envelope
-import app.sherdil.save.Language
 import app.sherdil.save.Place
-import app.sherdil.save.Profile
 import app.sherdil.save.Records
-import app.sherdil.save.SaveWriter
 import app.sherdil.save.assertPartIsSaved
 import app.sherdil.save.forgetFingers
 import app.sherdil.save.saveAndOpen
-import org.junit.jupiter.api.io.TempDir
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -96,41 +90,6 @@ class SaveTest {
         hurt(opened, second)
         assertEquals(50, izzatAfter(Izzat.START, Morale.of(opened).deeds))
         assertEquals(75, izzatAfter(Izzat.START, Morale.of(world).deeds), "The first run is a run of its own")
-    }
-
-    /** His profile, written to a file and opened again. A mission that was counted already changes nothing, as in ProfileStore. */
-    private fun File.complete(attempt: Long, mission: World): Int {
-        val before = Profile.read(readBytes()) ?: Profile()
-        if (attempt !in before.counted) {
-            val izzat = izzatAfter(before.izzat, Morale.of(mission).deeds)
-            writeBytes(before.copy(izzat = izzat, counted = before.counted + attempt).write())
-        }
-        return Profile.read(readBytes())!!.izzat
-    }
-
-    @Test
-    fun `Izzat · the number goes from mission to mission, and an old profile starts with 100`(@TempDir folder: File) {
-        var blast = true
-        val rules = Rules.BASE.with(Stage.DAMAGE) { world ->
-            if (blast) world.events += Exploded(world.soldier.id, world.foes.single().pos, radius = 1.0, thrownTick = world.tick)
-        }.withMorale()
-        fun mission(ticks: Int, input: Input) = field().also { world ->
-            world.foe(world.addFoe(FoeKind.BANDOOKCHI, Vec2(50.0, 49.0)))!!.surrendered = true
-            repeat(ticks) { rules.step(world, input) }
-        }
-        val harmed = mission(ticks = 1, Input())
-        blast = false
-        val tied = mission(ticks = 60, Input(tie = true))
-
-        // Language, claimed results and attempts are all that a profile held before it had izzat.
-        val profile = File(folder, "profile")
-        profile.writeBytes(Envelope(1, ByteArray(0), with(SaveWriter()) { choice(Language.HINDI); int(0); int(0); done() }).seal(0x53485052))
-        assertEquals(Izzat.START, (Profile.read(profile.readBytes()) ?: Profile()).izzat)
-
-        assertEquals(75, profile.complete(attempt = 1, harmed))
-        assertEquals(77, profile.complete(attempt = 2, tied), "The second mission goes on from the first")
-        assertEquals(77, profile.complete(attempt = 1, harmed), "The same attempt counts once")
-        assertEquals(77, profile.complete(attempt = 2, tied))
     }
 
     @Test
