@@ -7,11 +7,13 @@ import app.sherdil.actors.rig.mix
 import app.sherdil.actors.rig.slerp
 import app.sherdil.actors.rig.turnX
 import app.sherdil.actors.rig.turnY
+import app.sherdil.rules.DT
 import app.sherdil.rules.Feed
 import app.sherdil.rules.Gun
 import app.sherdil.rules.ReloadStage
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Weapon
+import kotlin.math.ceil
 import kotlin.math.pow
 
 /** Where both palms and the loose parts of the gun are, in the gun's own metres. A null part is out of sight. */
@@ -71,7 +73,7 @@ internal class HandWork {
     private var dipBefore = 0.0
     private var dipNow = 0.0
 
-    fun advance(soldier: Soldier, wasLoading: Boolean, seated: Boolean) {
+    fun advance(soldier: Soldier, wasLoading: Boolean, seated: Boolean, shot: Boolean) {
         val held = soldier.gun
         if (held?.serial != gun?.serial) {
             now = held?.let(::atWork)
@@ -81,8 +83,13 @@ internal class HandWork {
         before = now
         dipBefore = dipNow
         val loading = loading(soldier)
-        dipNow = (dipNow + if (loading != null) DIP_STEP else -DIP_STEP).coerceIn(0.0, 1.0)
-        if (held == null) return
+        if (held == null) {
+            dipNow = 0.0
+            return
+        }
+        // He keeps his aim between single rounds and fires as soon as one is in, so the gun comes up along with it.
+        val down = loading != null && !(soldier.aim.settledOn != null && (held.rounds > 0 || loading.stage != ReloadStage.START))
+        dipNow = if (shot) 0.0 else (dipNow + if (down) DIP_STEP else -1 / (settleTicks(held.weapon) - 1.0)).coerceIn(0.0, 1.0)
         if (!seated && wasLoading != (loading != null)) {
             from = now
             idle = 0
@@ -120,8 +127,10 @@ internal class HandWork {
     }
 }
 
-/** The gun comes down, and goes up again, in a third of a second. */
+/** The gun comes down in a third of a second. It is back at his eye a tick before he can have settled. */
 private const val DIP_STEP = 0.1
+
+private fun settleTicks(weapon: Weapon) = ceil(weapon.settle / DT)
 
 /** How far a box has to come straight out before it is free of the gun. A pistol's fills the whole grip. */
 private fun boxDepth(weapon: Weapon) = if (weapon == Weapon.PISTOL) 0.13 else 0.06

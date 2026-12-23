@@ -15,6 +15,7 @@ import app.sherdil.rules.Stance
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.reloadTicks
 import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -101,6 +102,13 @@ class LoadTest {
         for (weapon in boxed) for (moment in play(weapon)) {
             val nose = moment.solved[Bone.HEAD].turn * Vec3.FORWARD
             assertTrue(nose.y > -0.45 && abs(nose.x) < 0.35, "$weapon, tick ${moment.tick}: his nose points along $nose")
+        }
+        // He needs the sights when he aims and not when he loads, so his head comes up off the stock.
+        for (weapon in boxed - Weapon.PISTOL) {
+            val film = play(weapon)
+            fun down(it: Moment) = -Math.toDegrees(asin((it.solved[Bone.HEAD].turn * Vec3.FORWARD).y))
+            val loading = film.first { it.hands.box!!.fresh }
+            assertTrue(down(loading) < down(film[0]) - 8 && down(loading) < 8, "$weapon: ${down(film[0])} degrees down at aim, ${down(loading)} at the pouch")
         }
         // Before the pistol goes back up his face has not moved at all.
         val pistol = play(Weapon.PISTOL)
