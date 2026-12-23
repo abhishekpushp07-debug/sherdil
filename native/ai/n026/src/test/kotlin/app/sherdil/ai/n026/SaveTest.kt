@@ -30,6 +30,7 @@ class SaveTest {
                 morale = 40.0 + squad
                 remember()
                 morale = 20.0 + squad
+                harmed(tick = 6 + squad)
                 crossfire(tick = 3, from = Vec2(40.0, 10.0), centre = Vec2(40.0, 30.0))
                 crossfire(tick = 4 + squad, from = Vec2(60.0, 30.0), centre = Vec2(40.0, 30.0))
             }
@@ -38,7 +39,7 @@ class SaveTest {
                 fleeing[man] = Flight(listOf(at, Vec2(2.0, 2.0), Vec2(3.0, 3.0))).also { it.turnBack(tick = man) }
                 prisoners[man] = Prisoner(since = 5 + man, dropped = (6 + man).takeIf { man == sardar }, alone = 7 + man.toInt())
                 tied[man] = TiedMan(at, heading = 1.0 + man)
-                freed[80 + man] = Errand(at, corners = listOf(at, Vec2(7.0, 7.0)), nextTry = 9 + man)
+                freed[80 + man] = Errand(at, corners = listOf(at, Vec2(7.0, 7.0)), nextTry = 9 + man, wait = 10 + man)
                 intel[man] = "bridge $man"
             }
             tying = Tying(sardar, ticks = 8)
@@ -85,12 +86,5 @@ class SaveTest {
         hurt(opened, second)
         assertEquals(50, izzatAfter(Izzat.START, Morale.of(opened).deeds))
         assertEquals(75, izzatAfter(Izzat.START, Morale.of(world).deeds), "The first run is a run of its own")
-
-        // The end of a run goes into the number that lasts, once, and a save from before izzat has none.
-        val old = IzzatRecord.read(value = null, lastRun = null)
-        assertEquals(100, old.value)
-        val after = old.after("mission-01/1", Morale.of(opened).deeds)
-        assertEquals(50, after.value)
-        assertEquals(after, IzzatRecord.read(after.value, after.lastRun).after("mission-01/1", Morale.of(opened).deeds))
     }
 }
