@@ -6,6 +6,7 @@ import app.sherdil.save.Capture
 import app.sherdil.save.Claim
 import app.sherdil.save.Header
 import app.sherdil.save.Language
+import app.sherdil.save.MOST_IZZAT
 import app.sherdil.save.Profile
 import app.sherdil.save.Reading
 import app.sherdil.save.Records
@@ -161,6 +162,9 @@ class CheckpointStore(private val files: Files, private val records: Records) {
     }
 }
 
+/** His izzat now, and the results to pay now. */
+data class Counted(val izzat: Int, val pay: Set<Claim>)
+
 /**
  * The player's profile, in two files with the same content. One sound file is enough to go on.
  * Every function throws IOException when the disk does not answer or did not keep what was written.
@@ -182,7 +186,7 @@ class ProfileStore(private val files: Files) {
         return if (found.all { it == null }) problem?.let { throw it } ?: Profile() else together(found)
     }
 
-    /** Saves the player's preferences. Attempts and results are counted only by the two functions below. Answers with the results to pay now. */
+    /** Saves the player's preferences. The functions below keep the rest. Answers with the results to pay now. */
     @Synchronized
     fun save(profile: Profile): Set<Claim> = update { it.copy(language = profile.language) }
 
@@ -203,6 +207,21 @@ class ProfileStore(private val files: Files) {
     }
 
     /**
+     * Counts a completed mission once for each attempt. change turns the izzat from before into the new one and is not called
+     * for an attempt that was counted. When this throws, call it again until it answers, as with claim.
+     */
+    @Synchronized
+    fun countIzzat(attempt: Long, change: (Int) -> Int): Counted {
+        var izzat = 0
+        val pay = update { old ->
+            val new = if (attempt in old.counted) old else old.copy(izzat = change(old.izzat).coerceIn(0, MOST_IZZAT), counted = old.counted + attempt)
+            // Reading it from the disk afterwards could fail, and then the results to pay would be lost.
+            new.also { izzat = it.izzat }
+        }
+        return Counted(izzat, pay)
+    }
+
+    /**
      * Answers with the results to pay now, because only now both files have them.
      * One that a broken save left in a single file is among them, whichever function completes it.
      */
@@ -218,10 +237,7 @@ class ProfileStore(private val files: Files) {
 
     /** The first file is written first, so it is the newer one whenever they differ. */
     private fun together(found: List<Profile?>): Profile = found.filterNotNull().let { sound ->
-        Profile(
-            sound.firstOrNull()?.language ?: Profile().language,
-            sound.flatMapTo(LinkedHashSet()) { it.claimed }, sound.flatMapTo(LinkedHashSet()) { it.attempts },
-        )
+        (sound.firstOrNull() ?: Profile()).copy(claimed = sound.flatMapTo(LinkedHashSet()) { it.claimed }, attempts = sound.flatMapTo(LinkedHashSet()) { it.attempts })
     }
 
     /** A profile that this game cannot read is kept aside, because a newer game may still want it. */
