@@ -1,5 +1,7 @@
 package app.sherdil.save
 
+const val MOST_IZZAT = 100
+
 enum class Language { HINGLISH, HINDI, ENGLISH }
 
 /** A result that pays once, however often the player reaches it again from a checkpoint. */
@@ -10,7 +12,15 @@ data class Profile(
     val language: Language = Language.HINGLISH, val claimed: Set<Claim> = emptySet(),
     /** Every attempt that began while this profile kept count. Of any other attempt nobody knows what it was paid. */
     val attempts: Set<Long> = emptySet(),
+    /** How honourably he has fought so far, from 0 to MOST_IZZAT. The rules for it are not here. */
+    val izzat: Int = MOST_IZZAT,
+    /** The attempts that izzat has in it already. The two belong together, so take both from one profile. */
+    val counted: Set<Long> = emptySet(),
 ) {
+    init {
+        require(izzat in 0..MOST_IZZAT) { "Izzat cannot be $izzat" }
+    }
+
     fun write(): ByteArray {
         val payload = with(SaveWriter()) {
             choice(language)
@@ -19,6 +29,8 @@ data class Profile(
                 text(it.result)
             }
             list(attempts) { long(it) }
+            int(izzat)
+            list(counted) { long(it) }
             done()
         }
         return Envelope(FORMAT, header = ByteArray(0), payload).seal(MAGIC)
@@ -30,7 +42,10 @@ data class Profile(
             val envelope = Envelope.open(MAGIC, bytes)
             require(envelope.format == FORMAT) { "Format ${envelope.format} is unknown" }
             val from = SaveReader(envelope.payload)
-            Profile(from.choice(Language.entries), from.list { Claim(long(), text()) }.toSet(), from.list { long() }.toSet()).also { from.finish("The profile") }
+            Profile(
+                from.choice(Language.entries), from.list { Claim(long(), text()) }.toSet(), from.list { long() }.toSet(),
+                from.int(), from.list { long() }.toSet(),
+            ).also { from.finish("The profile") }
         } catch (_: Exception) {
             null
         }

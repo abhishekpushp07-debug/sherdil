@@ -80,10 +80,7 @@ internal val Shape.bounds get() = when (this) {
     is Shape.Box -> doubleArrayOf(x, y, x + w, y + h)
 }
 
-fun Shape.fitsIn(size: Size) = when (this) {
-    is Shape.Circle -> Vec2(x - r, y - r) in size && Vec2(x + r, y + r) in size
-    is Shape.Box -> Vec2(x, y) in size && Vec2(x + w, y + h) in size
-}
+fun Shape.fitsIn(size: Size) = bounds.let { (west, north, east, south) -> Vec2(west, north) in size && Vec2(east, south) in size }
 
 /**
  * Where an endless line first meets the shape, in steps of dx and dy from the start. It is negative behind the start.

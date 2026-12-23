@@ -14,9 +14,11 @@ import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
 import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
 import app.sherdil.rules.TICKS_PER_SECOND
@@ -336,5 +338,42 @@ class ChainTest {
         assertEquals(listOf(4L), play(world, 1, rules).only<Told>().map { it.second.receiver })
         play(world, 1, rules)
         assertEquals(Vec2(50.0, 40.0), assertIs<State.Alert>(world.state(4)).lastKnown)
+    }
+
+    @Test
+    fun `Squad · an old report does not hide what he saw himself since`() {
+        val world = walled("glimpse", man(1, 50.0, 60.0, FoeKind.RADIOWALA), man(2, 150.0, 60.0, FoeKind.RADIOWALA))
+            .with(SquadPlan(listOf(PlannedSquad(1, listOf(1)), PlannedSquad(2, listOf(2))))).world(1)
+        val there = Vec2(150.0, 85.0)
+        world.foe(2)!!.heading = PI
+        play(world, 40)
+        world.soldier.pos = there
+        play(world, 12)
+        world.soldier.pos = Vec2(190.0, 20.0)
+        // Man 1 saw the soldier at tick 18. Man 2 has had a glimpse of him since, too short to alarm him.
+        assertEquals(18, until<Told>(world) { it.receiver == 2L }.contact.seen)
+        play(world, 1)
+        assertTrue(Senses.of(world)[2L].lastSeenTick!! > 18)
+        assertEquals(there, assertIs<State.Alert>(world.state(2)).lastKnown)
+    }
+
+    @Test
+    fun `Squad · a new sound from the called place is still his own`() {
+        val first = Vec2(100.5, 41.0)
+        val second = Vec2(103.0, 41.0)
+        val world = Scenario(
+            "square", Size(300.0, 300.0), soldier = Vec2(290.0, 10.0),
+            cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(0.0, 50.0, 299.0, 1.0))),
+            foes = listOf(man(1, 45.5, 62.0, FoeKind.RADIOWALA), man(2, 159.0, 62.0, FoeKind.RADIOWALA), man(3, 100.0, 101.5, FoeKind.RADIOWALA)),
+        ).with(SquadPlan((1L..3L).map { PlannedSquad(it, listOf(it)) })).world(1)
+        // Men 1 and 2 report the first two shots. Man 3 hears only the third, from the same place as the first.
+        val shots = mapOf(9L to (first to 60.0), 60L to (second to 60.0), 110L to (first to 66.0))
+        val rules = real.with(Stage.FIRE) { shots[it.tick]?.let { (at, metres) -> it.events += Event.Noise(it.soldier.id, at, metres) } }
+        val told = play(world, 111, rules).only<Told>().filter { it.second.receiver == 3L }
+        val heard = assertNotNull(Senses.of(world)[3L].heard)
+        assertEquals(told.single().second.contact.place to 110L, heard.at to heard.tick)
+        // The report about the second shot comes in later, but it is older than what he heard.
+        assertEquals(1, play(world, 30, rules).only<Told>().count { it.second.receiver == 3L })
+        assertEquals(heard, Senses.of(world)[3L].heard)
     }
 }
