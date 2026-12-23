@@ -29,11 +29,10 @@ import kotlin.math.min
 internal const val THERE_METRES = 0.001
 
 /**
- * After the last far shot he stays down for so long, and then he goes to look, as his mind wants. Behind cover he has time,
- * and everyone waits a little longer or shorter by his id, so they do not all come out together.
+ * After the last far shot nobody walks about for so long. Then he goes to look, as his mind wants. Everyone waits a little
+ * longer or shorter by his id, so they do not all come out together.
  */
-private const val STAY_LOW_TICKS = 6 * TICKS_PER_SECOND
-private const val STAY_HIDDEN_TICKS = 13 * TICKS_PER_SECOND
+private const val WARY_TICKS = 13 * TICKS_PER_SECOND
 private const val SPREAD_TICKS = 4 * TICKS_PER_SECOND
 
 /** Has no common factor with the spread, so neighbours in the list come out well apart. */
@@ -62,14 +61,17 @@ internal fun threatTo(world: World, foe: Foe) = when (val state = Minds.of(world
  */
 internal fun isShotAtFromAfar(world: World, foe: Foe): Boolean {
     val state = Minds.of(world)[foe].state as? State.Alert ?: return false
-    if (shotHeard(world, foe) == null) return false
-    return distance(foe.pos, state.lastKnown) > visionRange(world, foe, state.lastKnown) * Stance.PRONE.row.sight
+    return isUnderFarFire(world, foe, state.lastKnown)
 }
+
+/** Somebody fired a moment ago, and from where he is he would not be sure to see a man at that place. */
+internal fun isUnderFarFire(world: World, foe: Foe, place: Vec2) =
+    shotHeard(world, foe) != null && distance(foe.pos, place) > visionRange(world, foe, place) * Stance.PRONE.row.sight
 
 /** The tick of the last shot he heard, or null when it was too long ago to matter. */
 internal fun shotHeard(world: World, foe: Foe): Long? {
     val fighter = Fighting.of(world).fighters[foe.id]
-    val stays = if (fighter?.plan?.spot == null && fighter?.dash?.back != true) STAY_LOW_TICKS else STAY_HIDDEN_TICKS + (foe.id * SPREAD_STEP).mod(SPREAD_TICKS)
+    val stays = WARY_TICKS + (foe.id * SPREAD_STEP).mod(SPREAD_TICKS)
     val heard = Senses.of(world)[foe].heard?.takeIf { it.radius >= Hearing.ALARM_METRES }?.tick
     return listOfNotNull(heard, fighter?.shotAt).maxOrNull()?.takeIf { world.tick - it < stays }
 }

@@ -180,6 +180,14 @@ private fun offers(world: World, foe: Foe, threat: Vec2, spots: List<Spot>, spen
 fun coverScore(world: World, foe: Foe, threat: Vec2, spot: Spot): Double =
     offers(world, foe, threat, listOf(spot)).firstOrNull()?.score ?: Double.NEGATIVE_INFINITY
 
+/** The nearest place within a run of so many seconds that brings him so many metres nearer to the threat. */
+internal fun nextSpot(world: World, foe: Foe, threat: Vec2, seconds: Double, nearer: Double, spend: (Int) -> Unit): Spot? {
+    spend(piecesNear(world, foe).size * NODES_PER_PIECE)
+    val metres = distance(foe.pos, threat) - nearer
+    val spots = coverSpots(world, foe, threat).filter { distance(it.at, threat) < metres }
+    return offers(world, foe, threat, spots, spend).filter { it.metres <= foe.kind.speed * seconds }.minByOrNull { it.metres }?.spot
+}
+
 /**
  * The best place for him, or null when there is none that he can reach. Of equals he takes the one of the oldest piece.
  * He does not run past a place that would hide him within two seconds.

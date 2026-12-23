@@ -66,6 +66,7 @@ class FarShotTest {
 
     @Test
     fun `Combat · men take cover from a soldier who may lie beyond their sight`() {
+        var hidden = 0
         var alive = 0
         for (seed in 1L..6L) {
             // At 40 m they would see him standing, but he lies in the grass.
@@ -79,11 +80,13 @@ class FarShotTest {
                 world.soldier.stance = Stance.PRONE
                 world.soldier.hp = 1e6
                 rules.step(world, Input())
+                // From about here on they go on towards him.
+                if (it == 7 * 30) hidden += world.foes.count { foe -> foe.hp > 0 && foe.pos.y > 76 && fighterOf(world, foe).plan?.spot != null }
             }
             alive += world.foes.count { it.hp > 0 }
         }
-        println("FAR prone alive $alive of 48")
-        assertTrue(alive >= 30, "$alive of 48 are alive")
+        println("FAR prone hidden after 7 s $hidden, alive after 30 s $alive of 48")
+        assertTrue(hidden >= 40, "$hidden of 48 are in cover")
     }
 
     @Test

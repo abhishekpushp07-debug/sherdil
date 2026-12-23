@@ -51,7 +51,7 @@ class Fighter {
     /** When he last heard a shot. His ears remember only the newest sound, and a call from a mate would replace it. */
     internal var shotAt: Long? = null
 
-    /** What he does without cover under far shots. */
+    /** What he does under far shots, between two places. */
     internal var dash: Dash? = null
 
     internal fun copy() = Fighter().also {
@@ -309,9 +309,13 @@ class Fighting internal constructor() : Part {
 
     private fun lookingRound(world: World, foe: Foe) = piecesNear(world, foe).size * NODES_PER_PIECE
 
+    /** Whether there is time in this tick for one more choice of cover. */
+    internal fun mayLook(world: World, foe: Foe) =
+        owed == 0 || owed + FLOOD_NODES <= NODES_PER_TICK && owed + FLOOD_NODES + lookingRound(world, foe) <= NODES_PER_TICK
+
     /** Whether there is time for one more choice of cover, and he has a reason to look. If not, he waits. */
     internal fun mayChoose(world: World, foe: Foe, threat: Vec2) =
-        (owed == 0 || owed + FLOOD_NODES <= NODES_PER_TICK && owed + FLOOD_NODES + lookingRound(world, foe) <= NODES_PER_TICK) && this[foe].tried.let { it == null || world.tick - it.tick >= LOOK_AGAIN_TICKS || changed > it.tick || distance(threat, it.threat) >= LOOK_AGAIN_METRES }
+        mayLook(world, foe) && this[foe].tried.let { it == null || world.tick - it.tick >= LOOK_AGAIN_TICKS || changed > it.tick || distance(threat, it.threat) >= LOOK_AGAIN_METRES }
 
     /**
      * Men who wait for cover choose first, and among them whoever looked longest ago, so nobody waits for ever behind men

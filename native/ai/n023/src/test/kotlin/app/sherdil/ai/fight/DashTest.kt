@@ -79,7 +79,7 @@ class DashTest {
     }
 
     @Test
-    fun `Combat · beyond the reach of their guns they fall back`() {
+    fun `Combat · far away without cover they lie still`() {
         for (gap in listOf(70.0, 78.0)) {
             var early = 0
             var late = 0
@@ -94,7 +94,8 @@ class DashTest {
                 late += world.foes.count { it.hp > 0 }
             }
             println("DASH day $gap m alive after 22 s $early and after 60 s $late of 160")
-            assertTrue(early > 11, "$gap m: $early of 160 are alive")
+            // Later they go to look, and then they come so near that they go on.
+            assertTrue(early >= 155, "$gap m: only $early of 160 are alive")
         }
     }
 
@@ -146,5 +147,54 @@ class DashTest {
         rules.step(world, Input())
         rules.step(late, Input())
         assertEquals(world.fingerprint(), late.fingerprint())
+    }
+
+    /** Eight men 45 m from the soldier at night, and rows of boxes between them and him. */
+    private fun rows(seed: Long, boxes: Boolean = true) = Scenario(
+        "rows", Size(100.0, 100.0), Vec2(50.0, 70.0),
+        if (boxes) List(15) { ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(33.0 + 7 * (it % 5) + 3 * (it / 5 % 2), 30.0 + 10 * (it / 5), 2.0, 1.0)) } else emptyList(),
+        foes = List(8) { ScenarioFoe(100L + it, FoeKind.BANDOOKCHI, Vec2(36.0 + 4 * it, 25.0)) }, weather = Weather.NIGHT,
+    ).world(seed)
+
+    @Test
+    fun `Combat · whoever is shot at does not walk, and goes on from cover to cover`() {
+        for (boxes in listOf(true, false)) {
+            var met = 0
+            var alive = 0
+            val waits = mutableListOf<Int>()
+            for (seed in 1L..12L) {
+                val world = rows(seed, boxes)
+                val saw = mutableSetOf<Long>()
+                val down = mutableMapOf<Long, Int>()
+                val last = mutableMapOf<Long, Long>()
+                repeat(60 * 30) {
+                    val from = world.foes.associate { it.id to it.pos }
+                    world.soldier.hp = 1e6
+                    rules.step(world, Input())
+                    for (foe in world.foes) if (foe.hp > 0) {
+                        if (Senses.of(world)[foe].seesNow) saw += foe.id
+                        val metres = distance(foe.pos, from.getValue(foe.id))
+                        // A shot from very far away, or from behind walls, may not reach his ears.
+                        Senses.of(world)[foe].heard?.let { if (it.radius >= 55) last[foe.id] = it.tick }
+                        val far = distance(foe.pos, world.soldier.pos) > 24
+                        // N022's search goes at 1.8 m/s. A man who turns or steps up to a corner is slower for a moment.
+                        val shot = last[foe.id]
+                        if (shot != null && world.tick in shot + 3..shot + 380 && far && foe.id !in saw) {
+                            val searches = fighterOf(world, foe).plan == null && metres > 0.03
+                            assertTrue(!searches, "$seed: tick ${world.tick}, ${foe.id} walks upright, shot at $shot")
+                        }
+                        val plan = fighterOf(world, foe).plan
+                        if (plan?.step == Step.DOWN && plan.spot != null) down.merge(foe.id, 1, Int::plus)
+                        else if (plan?.step == Step.RUN) down.remove(foe.id)?.let { waits += it }
+                    }
+                }
+                met += saw.size
+                alive += world.foes.count { it.hp > 0 }
+            }
+            println("DASH rows $boxes: see him $met of 96, alive after 60 s $alive, shortest time down ${waits.minOrNull()}")
+            // The soldier here never dies, never misses a chance and stands still. Before, not one of them came so far.
+            assertTrue(!boxes || met >= 12, "Only $met of 96 get so near that they see him")
+            assertTrue(waits.count { it < 85 } * 10 <= waits.size, "$waits")
+        }
     }
 }
