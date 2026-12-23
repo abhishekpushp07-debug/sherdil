@@ -46,6 +46,11 @@ game around it, so these rules are the host's.
   any other way, close the worker. Otherwise a save that still waits may land afterwards.
 - Make one capture while the mission loads and throw it away. The first one of a process is far slower than the others,
   because Java still has to load the code.
+- Give `afterTick` and `afterRetry` what the player did in this attempt that is not in the world, such as how often he tried again
+  and what the result screen counts. Its owner writes a `PartCodec` for it, which `Records` gets as `sittings`. `Found.Game.sitting`
+  gives it back.
+- When he tries again, open the checkpoint, call `afterRetry` before `forgetFingers()` and offer the capture. Then ending the game
+  does not undo a loss. What he did after the last save is still lost when the game ends before he tries again.
 - After a failed save you may offer the same capture again to the same worker. There it never pushes out a newer one. Wait a few
   seconds first, because a full disk stays full. What `onSaved` throws comes out of
   `close()`.
@@ -64,7 +69,9 @@ game around it, so these rules are the host's.
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
   stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
   knows leave the bag. A changed map does not open.
-- When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player what to do. `CouldNotRead` may pass,
+- Give each `Place` a `content` number that changes whenever anything of the mission that is not in its `Scenario` changes. Older
+  saves of it then do not open. `Found.Unusable.changed` names the run, so offer to begin the same mission again.
+- When `Found` is `Unusable`, show its `notice`, and for `TooNew` show `SAVE_TOO_NEW`. Ask the player what to do. `CouldNotRead` may pass,
   so try again first. When it lasts and names files in `silent`, ask him too.
 - Ask him also during a run, when the game he plays opened well and no save succeeds. That is `BlockedByNewer`, or a `Failed`
   that keeps naming files in `silent`. The save he plays from stays, unless its own file is one of those in `silent`. Then

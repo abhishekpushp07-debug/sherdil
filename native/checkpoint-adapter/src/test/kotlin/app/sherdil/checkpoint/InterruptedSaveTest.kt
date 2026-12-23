@@ -119,7 +119,7 @@ class InterruptedSaveTest {
             override fun size(name: String) = if (disk.content[name].contentEquals(latest)) 1L shl 40 else disk.size(name)
             override fun read(name: String) = if (disk.content[name].contentEquals(latest)) error("There is no memory for this") else disk.read(name)
         }
-        assertEquals(Found.Unusable, CheckpointStore(huge, RECORDS).open())
+        assertEquals(Found.Unusable(), CheckpointStore(huge, RECORDS).open())
         assertEquals(Saved.Done, CheckpointStore(huge, RECORDS).save(next))
         assertEquals(13, disk.found())
         assertTrue(disk.content.values.any { it.contentEquals(latest) })
@@ -177,7 +177,7 @@ class InterruptedSaveTest {
         val spoilt = listOf(LATEST, PREVIOUS).associateWith { "spoilt $it".toByteArray() }
         val disk = MemoryFiles(spoilt.toSortedMap())
         val store = CheckpointStore(disk, RECORDS)
-        repeat(2) { assertEquals(Found.Unusable, store.open()) }
+        repeat(2) { assertEquals(Found.Unusable(), store.open()) }
         assertEquals(spoilt.keys, disk.content.keys)
 
         assertEquals(Saved.Done, store.clearTheWay())

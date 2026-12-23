@@ -1,6 +1,7 @@
 package app.sherdil.checkpoint
 
 import app.sherdil.rules.Difficulty
+import app.sherdil.rules.Part
 import app.sherdil.rules.World
 import app.sherdil.save.Best
 import app.sherdil.save.Capture
@@ -21,13 +22,18 @@ sealed interface Found {
     data object Nothing : Found
 
     /** The world still has the fingers that were on the screen. The README of this module says what to do before the first tick. */
-    data class Game(val header: Header, val world: World, val from: Generation) : Found
+    data class Game(val header: Header, val world: World, val from: Generation, val sitting: Part? = null) : Found
 
     /** A save belongs to a newer game. */
     data object TooNew : Found
 
-    /** There are saves and none can be played. The player chooses what to do. */
-    data object Unusable : Found
+    /**
+     * There are saves and none can be played. The player chooses what to do. When the newest one is whole and only its mission
+     * has been changed since, changed says which run it was, so the host can offer to begin that mission again.
+     */
+    data class Unusable(val changed: Header? = null) : Found {
+        val notice get() = if (changed == null) Notice.SAVES_UNUSABLE else Notice.MISSION_CHANGED
+    }
 
     /** The disk or the host did not answer, which says nothing about the save. Trying again may help. silent names the files that the disk did not give. */
     data class CouldNotRead(val reason: String, val silent: Set<String> = emptySet()) : Found
@@ -68,6 +74,11 @@ enum class Notice(private val hinglish: String, private val hindi: String, priva
         "Purana save khul nahi paya. Aap nayi shuruaat kar sakte hain. Purani files rakhi rahengi.",
         "पुराना सेव खुल नहीं पाया। आप नई शुरुआत कर सकते हैं। पुरानी फ़ाइलें रखी रहेंगी।",
         "Your save could not be opened. You can begin again. The old files will be kept.",
+    ),
+    MISSION_CHANGED(
+        "Game update mein yeh mission badal gaya hai. Ise shuru se khelein. Purana save rakha rahega.",
+        "गेम अपडेट में यह मिशन बदल गया है। इसे शुरू से खेलें। पुराना सेव रखा रहेगा।",
+        "An update has changed this mission. Please play it from the start. The old save will be kept.",
     );
 
     fun text(language: Language): String = when (language) {
@@ -98,7 +109,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
     /** The newest save that is whole. */
     fun open(): Found {
         val silent = LinkedHashMap<String, IOException>()
-        var unusable = false
+        var first: Reading? = null
         for ((name, generation) in GENERATIONS) {
             val reading = try {
                 look(name)
@@ -109,14 +120,14 @@ class CheckpointStore(private val files: Files, private val records: Records) {
             when {
                 // The silent one may be newer, so nothing older is offered in its place.
                 silent.isNotEmpty() -> {}
-                reading is Reading.Opened -> return Found.Game(reading.header, reading.world, generation)
+                reading is Reading.Opened -> return Found.Game(reading.header, reading.world, generation, reading.sitting)
                 reading is Reading.TooNew -> return Found.TooNew
                 reading is Reading.CouldNotLook -> return Found.CouldNotRead(reading.reason)
-                reading != null -> unusable = true
+                first == null -> first = reading
             }
         }
         silent.values.firstOrNull()?.let { return Found.CouldNotRead(it.toString(), silent.keys) }
-        return if (unusable) Found.Unusable else Found.Nothing
+        return if (first == null) Found.Nothing else Found.Unusable((first as? Reading.MapChanged)?.header)
     }
 
     /** At every moment the old save or the new one is whole on the disk, under a name that open() looks at. */
