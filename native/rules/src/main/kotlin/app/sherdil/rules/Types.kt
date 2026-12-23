@@ -79,6 +79,9 @@ sealed interface Action {
     data class Reload(val gun: Long, val stage: ReloadStage, override val ticksLeft: Int) : Action
 
     data class Roll(val heading: Double, override val ticksLeft: Int) : Action
+
+    /** Getting up after a roll. He can walk, and nothing else. */
+    data class Recover(override val ticksLeft: Int) : Action
     data class Climb(override val ticksLeft: Int) : Action
 }
 
@@ -157,6 +160,9 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
     var aim = Aim()
         private set
 
+    /** The least health he has had in this run, so that healing cannot hide a close call. */
+    var lowestHp = hp
+
     /** What stopped him from shooting this tick, so the player can be told. */
     var holding: Holding? = null
 
@@ -195,6 +201,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         guns.forEachIndexed { slot, gun -> it.guns[slot] = gun?.copy() }
         it.ammo = ammo.copy()
         it.aim = aim.copy()
+        it.lowestHp = lowestHp
         it.holding = holding
         it.pack = pack
         bag.mapTo(it.bag) { stack -> stack.copy() }
@@ -219,6 +226,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
                 is Action.Reload -> { add(1); add(it.gun); add(it.stage) }
                 is Action.Roll -> { add(2); add(it.heading) }
                 is Action.Climb -> add(3)
+                is Action.Recover -> add(4)
             }
             add(it.ticksLeft)
         }
@@ -227,6 +235,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         for (gun in guns) addOptional(gun) { it.digest(this) }
         ammo.digest(this)
         aim.digest(this)
+        add(lowestHp)
         add(holding)
         add(pack)
         addAll(bag) { it.digest(this) }

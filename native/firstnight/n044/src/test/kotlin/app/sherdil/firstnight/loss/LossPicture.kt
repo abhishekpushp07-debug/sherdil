@@ -10,6 +10,7 @@ import java.awt.font.LineBreakMeasurer
 import java.awt.font.TextAttribute
 import java.awt.font.TextLayout
 import java.awt.geom.Path2D
+import java.awt.geom.Point2D
 import java.awt.geom.RoundRectangle2D
 import java.awt.image.BufferedImage
 import java.io.File
@@ -24,13 +25,17 @@ internal object LossPicture {
     const val WIDTH = 568
     const val HEIGHT = 320
     private const val TEXT_SCALE = 2.0f
-    private const val PIXELS = 2.0
+    const val PIXELS = 2.0
     private const val MARGIN = 16.0
-    private const val ARROW = 72.0
+    const val ARROW = 72.0
     private const val BUTTONS = 56.0
 
     /** How much room the words take. */
     class Layout(val bottom: Double, val widest: Double, val left: Double, val adviceLines: Int)
+
+    /** The middle of the dial the arrow turns in. */
+    val dial = Point2D.Double(MARGIN + ARROW / 2, HEIGHT / 2.0 - 24)
+    val yellow = Color(0xffc861)
 
     val textBottom = HEIGHT - BUTTONS - MARGIN
     val textRight = WIDTH - MARGIN
@@ -63,11 +68,11 @@ internal object LossPicture {
         }
         put(text.title, 16f, bold = true, Color(0xf4ead2))
         for (fact in text.facts) put(fact, 14f, bold = false, Color(0xd5dbe2))
-        val adviceLines = text.advice?.let { put(it, 15f, bold = true, Color(0xffc861)) } ?: 0
+        val adviceLines = text.advice?.let { put(it, 15f, bold = true, yellow) } ?: 0
         return Layout(y, widest, left, adviceLines)
     }
 
-    fun save(name: String, report: LossReport, language: Language) {
+    fun draw(report: LossReport, language: Language): BufferedImage {
         val image = BufferedImage((WIDTH * PIXELS).toInt(), (HEIGHT * PIXELS).toInt(), BufferedImage.TYPE_INT_RGB)
         val g = image.createGraphics()
         g.scale(PIXELS, PIXELS)
@@ -84,19 +89,23 @@ internal object LossPicture {
             it.draw(g, (textRight - 110 - it.advance / 2).toFloat(), (HEIGHT - 8 - BUTTONS / 2 + it.ascent / 3).toFloat())
         }
         g.dispose()
+        return image
+    }
+
+    fun save(name: String, report: LossReport, language: Language) {
         val folder = File(System.getProperty("repo"), "native/firstnight/n044/build/pictures").apply { mkdirs() }
-        ImageIO.write(image, "png", File(folder, "$name.png"))
+        ImageIO.write(draw(report, language), "png", File(folder, "$name.png"))
     }
 
     /** Straight up means ahead in the last view. */
     private fun arrow(g: Graphics2D, bearing: Double) {
         val before = g.transform
-        g.translate(MARGIN + ARROW / 2, HEIGHT / 2.0 - 24)
+        g.translate(dial.x, dial.y)
         g.color = Color(0x3c4c5b)
         g.stroke = BasicStroke(2f)
         g.drawOval((-ARROW / 2).toInt(), (-ARROW / 2).toInt(), ARROW.toInt(), ARROW.toInt())
         g.rotate(bearing)
-        g.color = Color(0xffc861)
+        g.color = yellow
         g.fill(Path2D.Double().apply { moveTo(0.0, -34.0); lineTo(16.0, 10.0); lineTo(0.0, 2.0); lineTo(-16.0, 10.0); closePath() })
         g.transform = before
     }

@@ -938,4 +938,130 @@ class DamageTest {
         applyHit(scratched, shot.copy(damage = 1.0))
         assertEquals(0.6, scratched.foes[0].vest?.left ?: 0.0, 1e-9, "A scratch does not use it up")
     }
+
+    @Test
+    fun `Damage · a soldier who gets up again leaves his old death behind`() {
+        val lethal = Hit(target = 0, damage = 900.0, cause = Cause.BULLET, from = Vec2(10.0, 5.0), by = 5, weapon = Weapon.AK)
+        val saved = Rules.BASE
+            .with(Stage.DAMAGE) { applyHit(it, lethal) }
+            .with(Stage.ITEMS) { revive(it, health = 30.0) }
+        fun after(rules: Rules) = duel().also { rules.step(it, Input()) }
+
+        val up = after(saved)
+        assertEquals(Triple(30.0, Status.PLAYING, null), Triple(up.soldier.hp, up.status, up.death))
+        val byHand = after(saved.with(Stage.OBJECTIVES) { it.soldier.hp = 0.0 })
+        assertEquals(Event.Lost(death = null), byHand.events.last(), "The first killer has nothing to do with this death")
+        val again = after(saved.with(Stage.OBJECTIVES) { applyHit(it, lethal.copy(by = 6)) })
+        assertEquals(6L, (again.events.last() as Event.Lost).death?.who, "The second killer is named")
+    }
+
+    @Test
+    fun `Damage · only the fallen are revived, and only with real health`() {
+        val well = duel()
+        well.soldier.hp = 10.0
+        revive(well, health = 30.0)
+        assertEquals(10.0, well.soldier.hp)
+
+        val down = duel()
+        applyHit(down, Hit(target = 0, damage = 900.0, cause = Cause.FALL, from = Vec2(10.0, 15.0), by = null))
+        val death = down.death
+        for (bad in listOf(0.0, -5.0, Double.NaN, Double.POSITIVE_INFINITY)) revive(down, bad)
+        assertEquals(0.0 to death, down.soldier.hp to down.death, "Nothing real, so he stays down and the record stays")
+        revive(down, health = 500.0)
+        assertEquals(100.0 to null, down.soldier.hp to down.death, "Never above full health")
+    }
+
+    @Test
+    fun `Damage · a gun traded after the shot does not take the credit`() {
+        /** The world after a round that was already in the air when the soldier did this with his hands. */
+        fun landing(vararg turns: Input): World {
+            val world = duel(hp = 50.0)
+            val gun = checkNotNull(world.soldier.gun)
+            val round = Hit(target = 5, damage = 90.0, cause = Cause.BULLET, from = world.soldier.pos, by = 0, weapon = gun.weapon, gun = gun.serial)
+            for (turn in turns) Rules.BASE.step(world, turn.copy(holdFire = true))
+            assertTrue(world.soldier.gun?.serial != gun.serial, "Another gun is in his hand when it lands")
+            applyHit(world, round)
+            val credit = world.events.mapNotNull { event ->
+                when (event) {
+                    is Event.Hit -> event.weapon to event.gun
+                    is Event.Kill -> event.weapon to event.gun
+                    else -> null
+                }
+            }
+            assertEquals(List(2) { Weapon.INSAS to gun.serial }, credit)
+            return world
+        }
+        landing(Input(drop = true))
+        val long = Array(60) { Input(swap = Slot.SIDE) }
+        assertEquals(Slot.SIDE, landing(*long).soldier.hand)
+    }
+
+    @Test
+    fun `Damage · an allied bullet or blade does nothing, and an allied blast does`() {
+        fun pair(surrendered: Boolean = false) = duel(hp = 50.0).also {
+            it.foes[0].vest = ArmourLevel.ONE.newVest()
+            it.foes[0].surrendered = surrendered
+        }
+        for (surrendered in listOf(false, true)) for (cause in listOf(Cause.BULLET, Cause.BLADE)) {
+            val world = pair(surrendered)
+            val before = world.fingerprint()
+            applyHit(world, shot.copy(damage = 900.0, by = 9, cause = cause))
+            assertEquals(before to emptyList(), world.fingerprint() to world.events.toList(), "$cause on his own side, surrendered $surrendered")
+        }
+        val own = duel()
+        val before = own.fingerprint()
+        applyHit(own, shot.copy(target = 0, by = 0))
+        assertEquals(before to emptyList(), own.fingerprint() to own.events.toList(), "Nor can the soldier shoot himself")
+
+        for (surrendered in listOf(false, true)) {
+            val world = pair(surrendered)
+            applyHit(world, shot.copy(damage = 900.0, by = 9, cause = Cause.BLAST, weapon = null, gun = null))
+            assertEquals(9L, world.events.filterIsInstance<Event.Kill>().single().who, "The thrower is named, surrendered $surrendered")
+            val fallen = pair(surrendered)
+            applyHit(fallen, Hit(target = 5, damage = 20.0, cause = Cause.FALL, from = fallen.foes[0].pos, by = null))
+            assertEquals(30.0, fallen.foes[0].hp, "A fall spares nobody, surrendered $surrendered")
+        }
+
+        val crossfire = pair()
+        shootAt(crossfire, crossfire.foe(crossfire.addFoe(FoeKind.PEHREDAR, Vec2(12.0, 5.0)))!!, Weapon.AK, crossfire.foes[0], chance = 1.0)
+        assertEquals(listOf("Shot", "Noise"), crossfire.events.map { it::class.simpleName })
+
+        val row = Scenario("row", Size(20.0, 20.0), Vec2(10.0, 15.0), foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(10.0, 5.0))))
+        val grenade = Rules.EMPTY.with(Stage.DAMAGE) { applyHit(it, shot.copy(by = 9, cause = Cause.BLAST)) }
+        val end = row.run(seed = 7, grenade, idle, maxTicks = 3)
+        assertEquals(0.0 to 0, end.world.foes[0].hp to end.kills, "The soldier gets nothing for it")
+    }
+
+    @Test
+    fun `Damage · healing cannot hide how low he fell`() {
+        fun wound(world: World, damage: Double) =
+            applyHit(world, Hit(target = 0, damage = damage, cause = Cause.FALL, from = Vec2(10.0, 15.0), by = null))
+        val world = duel()
+        assertEquals(100.0, world.soldier.lowestHp)
+        wound(world, 65.0)
+        val rules = Rules.BASE.with(Stage.ITEMS) { heal(it.soldier, amount = 50.0, limit = 100.0) }
+        rules.step(world, Input())
+        assertEquals(85.0 to 35.0, world.soldier.hp to world.soldier.lowestHp, "He dipped below 40 once, and that stands")
+        wound(world, 20.0)
+        assertEquals(65.0 to 35.0, world.soldier.hp to world.soldier.lowestHp, "A smaller dip changes nothing")
+        assertEquals(35.0, world.copy().soldier.lowestHp)
+
+        // Hurt and healed within one tick, so nobody looking at the end of the tick would know.
+        val quick = duel()
+        Rules.BASE.with(Stage.DAMAGE) { wound(it, 65.0) }.with(Stage.ITEMS) { heal(it.soldier, amount = 65.0, limit = 100.0) }.step(quick, Input())
+        assertEquals(100.0 to 35.0, quick.soldier.hp to quick.soldier.lowestHp)
+
+        val saved = duel()
+        saved.soldier.helmet = ArmourLevel.THREE.newHelmet()
+        applyHit(saved, Hit(target = 0, damage = 220.0, cause = Cause.BULLET, from = Vec2(10.0, 5.0), by = 5, weapon = Weapon.SNIPER, head = true))
+        assertEquals(1.0, saved.soldier.lowestHp, "Saved by the helmet at one point")
+
+        wound(saved, 900.0)
+        revive(saved, health = 30.0)
+        assertEquals(30.0 to 0.0, saved.soldier.hp to saved.soldier.lowestHp, "He was down, whatever came after")
+
+        val other = duel()
+        applyHit(other, shot)
+        assertEquals(100.0, other.soldier.lowestHp, "Somebody else's wound is not his")
+    }
 }
