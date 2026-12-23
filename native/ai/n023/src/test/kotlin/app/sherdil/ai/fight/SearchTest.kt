@@ -123,6 +123,12 @@ class SearchTest {
         for (foe in world.foes) fighting.ask(foe, corner)
         fighting[far].holds = true
         Senses.of(world)[far].far = true
+        // The far man asked first.
+        while (fighting.waits(near)) {
+            assertTrue(fighting.waits(far), "He waits until the near man has his way")
+            check(world.tick < 60) { "The near man never got a way" }
+            fight.step(world, Input())
+        }
         repeat(60) { fight.step(world, Input()) }
         assertNotNull(fighting.pathOf(far))
         assertFalse(fighting[far].holds)

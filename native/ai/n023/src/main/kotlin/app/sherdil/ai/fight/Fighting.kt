@@ -1,6 +1,7 @@
 package app.sherdil.ai.fight
 
 import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
@@ -137,6 +138,13 @@ internal class Request(val foe: Long, var wish: Wish) {
     /** Spent on it so far. */
     var spent = 0
 
+    /** Forgets a search that has begun. */
+    fun restart() {
+        wish = newest
+        from = null
+        spent = 0
+    }
+
     fun copy() = Request(foe, wish).also {
         it.from = from
         it.newest = newest
@@ -206,9 +214,8 @@ class Fighting internal constructor() : Part {
     /** Work on the grid and on choices of cover that must be paid for before anyone searches again. */
     internal var owed = 0
 
-    /** Nodes spent on choices and searches in the last tick, for tests and timing. */
+    /** Nodes spent on choices and searches in the last tick. A far man may still use the rest. */
     internal var spentLastTick = 0
-        private set
 
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
 
@@ -290,11 +297,7 @@ class Fighting internal constructor() : Part {
         }
         // Where a piece has gone every way is still free, so a search goes on with the map it began on.
         if (!blocked) return
-        requests.firstOrNull()?.let {
-            it.wish = it.newest
-            it.from = null
-            it.spent = 0
-        }
+        requests.firstOrNull()?.restart()
         seeking = false
     }
 
@@ -364,10 +367,10 @@ class Fighting internal constructor() : Part {
         route.next = if (path != null && !checkNotNull(grid).clear(foe.pos, path.points[1])) 0 else 1
     }
 
-    /** Who is served first: a man who needs cover, then the others in a fight, such as one on his way round somebody's front, then those who stroll. */
-    private fun rank(request: Request): Int {
+    /** Who is served first: a man who needs cover, then the others in a fight, such as one on his way round somebody's front, then those who stroll, and the far ones last. */
+    private fun rank(world: World, request: Request): Int {
         val fighter = fighters[request.foe]
-        val plan = fighter?.plan ?: return 2
+        val plan = fighter?.plan ?: return if (Senses.of(world)[checkNotNull(world.foe(request.foe))].far) 3 else 2
         return if (fighter.avoid == null && plan.step == Step.RUN && plan.spot?.at == request.newest.to) 0 else 1
     }
 
@@ -379,7 +382,7 @@ class Fighting internal constructor() : Part {
         owed = maxOf(0, owed - NODES_PER_TICK)
         while (left >= BEGINNING) {
             // A search that has begun is finished first, whoever wants it.
-            if (requests.firstOrNull()?.from == null) requests.minByOrNull(::rank)?.let {
+            if (requests.firstOrNull()?.from == null) requests.minByOrNull { rank(world, it) }?.let {
                 requests.remove(it)
                 requests.addFirst(it)
             }
@@ -427,11 +430,18 @@ class Fighting internal constructor() : Part {
         }
     }
 
+    /** Goes on searching with what the last searches left of their tick. */
+    internal fun searchOn(world: World) {
+        owed += spentLastTick
+        search(world)
+    }
+
     /** The grid follows from the cover, so copies share it and the digest leaves it out. */
     override fun copy() = Fighting().also {
         it.grid = grid
         it.owed = owed
         it.changed = changed
+        it.spentLastTick = spentLastTick
         for ((id, fighter) in fighters) it.fighters[id] = fighter.copy()
         for ((id, gun) in guns) it.guns[id] = gun.copy()
         it.reloads.putAll(reloads)
@@ -469,6 +479,7 @@ class Fighting internal constructor() : Part {
         addAll(requests) { it.digest(this) }
         add(owed)
         add(changed)
+        add(spentLastTick)
     }
 
     companion object {
