@@ -60,17 +60,38 @@ class FlareFlightTest {
         val hidden = Vec2(3.0, 113.0)
         val launch = (game.view.step as Step.Plant).seconds * TICKS_PER_SECOND + 1
         while (world.tick < launch - 31L) tick()
+        val released = List(3) { ChaseCamera().apply { resize(960, 540); turn(38.0 - yawDegrees, .0) } }
+        var atTurn = .0
+        val bearing = Math.toRadians(38.0)
+        val path = man.pos
         GuardRecorder(patrol).record(file) { tape, snapshot ->
             for (age in -30..600) {
                 // Pan into the saddle as the soldier steps along the parapet.
-                // These are replay inputs. No automatic turn in ordinary play.
+                // Manual replay input takes priority over the automatic look.
                 val u = ((age + 8.0) / 105).coerceIn(.0, 1.0)
                 val ease = u * u * (3 - 2 * u)
                 lens.turn(259.0 + 12.0 * ease - lens.yawDegrees, .0)
-                if (age == 24) game.move(-.57, .0, .0)
+                if (age in 24..67) {
+                    game.steer(-.57 * kotlin.math.cos(bearing), -.57 * kotlin.math.sin(bearing), released[1], true)
+                }
                 if (age == 68) game.move(.0, .0, .0)
                 tick()
                 val view = game.view
+                if (age == 60) {
+                    atTurn = released.first().yawDegrees
+                    // Just under half of the 129° turn has elapsed on tick 59.
+                    assertTrue("turn $atTurn", atTurn in 335.0..338.0)
+                    released[0].interruptGlance()
+                    released[1].turn(7.0, 2.0)
+                }
+                for ((i, look) in released.withIndex()) {
+                    look.follow(world, view, if (i == 2 && age == 60) world.tick else game.lastHitTick)
+                    if (age >= 60) {
+                        assertEquals((atTurn + (if (i == 1) 7.0 else .0)).mod(360.0), look.yawDegrees, 1e-8)
+                    }
+                }
+                if (age in 24..67) assertEquals(path.y, man.pos.y, 1e-5)
+                if (age == 67) assertTrue(man.pos.x < path.x - 1.0)
                 pool.update(view)
                 val active = age in 0..599
                 assertEquals(if (active) 600 - age else 0, view.flareTicks)

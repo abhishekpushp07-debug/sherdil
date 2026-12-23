@@ -1,6 +1,7 @@
 package app.sherdil.game.night
 
 import app.sherdil.game.expedition.framing
+import app.sherdil.firstnight.NightView
 import app.sherdil.game.layout.LayoutClass
 import app.sherdil.game.layout.layoutClass
 import app.sherdil.rules.*
@@ -43,6 +44,7 @@ internal class ChaseCamera {
     private var landscape = false
     private val posture = LowStancePose()
     private val coverLook = CoverLook()
+    private val glance = FlareLook()
     val assistance = AssistedYaw()
     var fov = 46.0
         private set
@@ -71,6 +73,7 @@ internal class ChaseCamera {
     fun turn(rightDegrees: Double, upDegrees: Double) {
         if (!rightDegrees.isFinite() || !upDegrees.isFinite()) return
         if (rightDegrees == 0.0 && upDegrees == 0.0) return
+        interruptGlance()
         optic.interrupt()
         assistance.cancel()
         revision++
@@ -80,6 +83,7 @@ internal class ChaseCamera {
 
     fun face(x: Double, z: Double) {
         if (!x.isFinite() || !z.isFinite() || (x == foot.x && z == foot.y)) return
+        interruptGlance()
         optic.select()
         assistance.cancel()
         revision++
@@ -88,6 +92,7 @@ internal class ChaseCamera {
     }
 
     fun select(world: World, foe: Foe) {
+        interruptGlance()
         optic.select()
         assistance.cancel()
         val point = projectFigure(foe)
@@ -98,9 +103,14 @@ internal class ChaseCamera {
         }
     }
 
-    fun follow(world: World) {
+    fun interruptGlance() = glance.interrupt()
+
+    fun follow(world: World, view: NightView? = null, lastHit: Long = -1L) {
         val soldier = world.soldier
-        val yawStep = assistance.advance(world, yawDegrees)
+        val cue = glance.advance(world, view, lastHit, assistance.turning || assistance.reducedMotion,
+            yawDegrees, pitchDegrees)
+        if (cue) pitchDegrees = glance.pitch
+        val yawStep = if (cue) glance.yaw else assistance.advance(world, yawDegrees)
         if (yawStep != yawDegrees) {
             yawDegrees = yawStep
             revision++
@@ -145,7 +155,7 @@ internal class ChaseCamera {
         if (cy > 0) {
             val scale = min(cx, cy) / 360.0
             optic.observe(world, sinYaw, cosYaw, normalReach, shoulder, normalFocal / scale,
-                2 * cx / scale, assistance.turning)
+                2 * cx / scale, assistance.turning || glance.active)
             setLens()
         }
         val blend = optic.blend

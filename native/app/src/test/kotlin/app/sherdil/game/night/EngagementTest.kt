@@ -68,7 +68,10 @@ class EngagementTest {
                         val screen = lens.project(muzzle.x, muzzle.y, muzzle.z)
                         assertTrue(screen.depth > 0 && screen.x in 20f..940f && screen.y in 20f..520f)
                     }
-                    is Event.Hit -> if (event.target == man.id) damage += event.damage
+                    is Event.Hit -> if (event.target == man.id) {
+                        assertEquals(world.tick, game.lastHitTick)
+                        damage += event.damage
+                    }
                     else -> Unit
                 }
             }

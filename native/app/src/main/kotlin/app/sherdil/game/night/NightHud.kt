@@ -667,6 +667,7 @@ internal class NightHud(
         val index = event.actionIndex
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                camera.interruptGlance()
                 val x = event.getX(index) / scale
                 val y = event.getY(index) / scale
                 val area = controlAt(x, y) ?: return true

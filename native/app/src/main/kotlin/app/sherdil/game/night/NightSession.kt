@@ -66,6 +66,8 @@ internal class NightSession(private val attempt: Attempt) {
         private set
     var lastShotTick = -1L
         private set
+    var lastHitTick = -1L
+        private set
     var warnings: Set<Long> = emptySet()
         private set
 
@@ -302,6 +304,7 @@ internal class NightSession(private val attempt: Attempt) {
         noise.observe(world)
         for (event in world.events) {
             pulse = maxOf(pulse, FieldPulse.forEvent(event, world.soldier.id))
+            if (event is Event.Hit && event.target == world.soldier.id) lastHitTick = world.tick
             if (event is DoorOpened) armouryLeaf.open(world, event)
             if (event !is Event.Shot) continue
             if (event.who == world.soldier.id) {
@@ -361,6 +364,7 @@ internal class NightSession(private val attempt: Attempt) {
         result = null
         lastShot = null
         lastShotTick = -1L
+        lastHitTick = -1L
         warnings = emptySet()
         firedUntil.clear()
         noise.clear()

@@ -325,7 +325,7 @@ internal class ValleyRenderer(data: ValleyData) {
             lastSoundTick = world.tick
             lastSounds = world
         }
-        chase.follow(world)
+        chase.follow(world, session.view, session.lastHitTick)
         if (projection != chase.fov) {
             projection = chase.fov
             camera.setProjection(projection, aspect, 0.15, 1450.0, Camera.Fov.VERTICAL)
