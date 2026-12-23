@@ -524,3 +524,55 @@ blocked at 16 cm. Removing the corresponding piece from a copy restored
 28 cm of free travel each time. Moving trench 200 by a metre without
 changing its ID cleared the original site and blocked the new one. The
 seven matched departures still reached the same indoor point by both routes.
+
+### Sheltered crossing and full mission replay
+
+Run from `native/` at `3fc342152` or a compatible revision.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*ChowkiPilotTest' --tests '*SignalAscentTest' --tests '*ArmouryPassageTest' --tests '*BunkerEntryTest'
+python3 -B app/checks/night_replay.py "$apk" "$reports/bank.bin" "$reports/bank.mp4" --bank
+```
+
+**Bank.** A crouching player can look out over low cover. To check the reverse
+direction, compare each guard's sight to that same tick without piece 203.
+Seven start times gave between 661 and 917 guard observations per crossing
+where the bank sheltered the player. The comparison is made at the perception
+stage before AI movement. Only the undelayed 506-tick crossing is rendered.
+
+At 640 × 360 the full-scene depth was compared to the player, bank and
+sentries drawn separately. The first take lost 10.10% of the soldier at
+frame 309. Isolating the pistol ammunition tin reproduced the entire
+overlap there. A small 20-round packet now sits flat. The new eroded drift
+and packet together reduced the worst overlap to 2.15% at 459. Guards were
+partly or fully behind snow in 404 frames. None of those covered samples
+showed through. At least one guard was visible in 459 frames. These counts
+overlap when only part of a guard is visible. The largest mean luma step
+was 0.73 levels out of 255. The movie decoded for all 506 frames.
+
+**Signal stair.** The test shares the N039 pilot and the N041 clock through
+unit-test sources only. The earlier shelf route with a kick won on seed 1
+at tick 8894. Its controls are pinned by length and SHA-256 in
+`ChowkiPilotTest`. The first different ground contact in the physical stair
+version was tick 8762 after four objectives. At the south handrail the
+original diagonal movement from (87.7964, 98.8717) towards (87.8581, 98.7461)
+was entirely cancelled. The integrated pilot stayed on objective five at
+the 27,000-tick limit. A two-sided test reproduced this at the other rail.
+
+The rail now stops only the inward motion, with collision checks along the
+rail. The first differing position is (87.8581, 98.8717). The pilot reacts
+to that change. Its newly recorded controls won all five objectives on
+the roof at tick 8952 (298.4 simulation seconds) without a retry. Both
+winning runs independently replayed to their matching final fingerprints.
+The simulation test uses the same rules as NightSession. It does not
+exercise touch input or render all 8952 ticks.
+
+**Package.** The trimmed debug APK is 20,230,464 bytes, SHA-256
+`f84ac94bbf80bcdb1373526ccaac2308c857b06ca5b8c1b0c7a87078ddc720cf`.
+Signature, offline and packed-geometry checks passed. The bank and packet
+changed two mission meshes. The final package keeps 102 landscape batches
+and 277,453 triangles, including 447 for the drift and 2,934 across loot.
+After the rail change all 31 assets matched, and the five recordings for
+the bank, entry, supplies, bunker and roof remained byte-identical.
+The 360-frame entry replay decoded in full. Its largest mean luma change
+was 4.04 levels out of 255 at frame 225.
