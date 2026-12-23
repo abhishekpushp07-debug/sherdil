@@ -22,6 +22,7 @@ import app.sherdil.rules.Weather
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.stepRadius
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -149,6 +150,18 @@ class NoiseTest {
     /** One tick in which only these things are heard. */
     private fun World.hears(vararg sounds: Event) =
         Rules.EMPTY.with(Stage.NOISE) { it.events += sounds }.with(Stage.END, ::hear).step(this, Input())
+
+    @Test
+    fun `Noise · a sound on a roof is heard over the wall below, and so is any sound by a man up there`() {
+        val wall = Cover(9, CoverKind.HUT_WALL, Shape.Box(40.0, 247.0, 20.0, 0.3), hp = 100.0)
+        fun exact(floor: Double, ear: Double): Boolean {
+            val world = duel(20.0, cover = listOf(wall))
+            world.foes[0].raised = ear
+            world.hears(Event.Noise(0, SOLDIER_AT, 80.0, raised = floor))
+            return checkNotNull(world.sense.heard).blur == 0.0
+        }
+        assertEquals(listOf(false, true, true), listOf(exact(0.0, ear = 0.0), exact(4.0, ear = 0.0), exact(0.0, ear = 40.0)))
+    }
 
     @Test
     fun `Noise · heard memory keeps the noise spot`() {

@@ -7,7 +7,7 @@ import app.sherdil.rules.resumeAt
 
 /**
  * Makes a restored world forget the fingers that were on the screen when it was saved. The host calls it before the
- * player goes on. A replay does not, because its input continues where it stopped.
+ * player goes on, see the README of native/checkpoint-adapter. A replay does not, because its input continues where it stopped.
  */
 fun World.forgetFingers() {
     controls = Input()
