@@ -32,7 +32,7 @@ class Recent(private val who: Long) {
     private var gunInHand: Long? = null
     private val lit = mutableListOf<Flash>()
 
-    /** The flashes in view, oldest first. This is a live view, so copy it to keep it. */
+    /** The flashes in view, oldest first. A suppressed shot has none. This is a live view, so copy it to keep it. */
     val flashes: List<Flash> get() = lit
 
     /** The gun he was reloading a tick ago and its rounds then. */
@@ -41,6 +41,7 @@ class Recent(private val who: Long) {
     private var contact: ContactName? = null
     private val work = HandWork()
     private val aim = DrawnAim()
+    private val recoil = Recoil()
 
     /**
      * Both hands on the soldier's gun, or null without one. A fraction of 1 means the last completed tick and 0 the one
@@ -53,6 +54,9 @@ class Recent(private val who: Long) {
 
     /** Where the soldier's drawn gun points. The rules turn him at once, and this follows in time for his shot. */
     fun aim(fraction: Double = 1.0): Aimed? = aim.at(fraction)
+
+    /** How far this actor's shots have pushed the gun. It is not part of [aim], which stays on the line of every shot. */
+    fun kick(fraction: Double = 1.0) = recoil.at(fraction)
 
     /** The gun part the hands closed during the last completed tick. The caller says where that part is. */
     fun contact(at: (ContactName) -> Vec3): Contact? = contact?.let { Contact(it, tick - 1, at(it)) }
@@ -70,13 +74,15 @@ class Recent(private val who: Long) {
         for ((id, event) in world.keyedEvents()) {
             if (event is Event.Shot && event.who == who) {
                 shotTick = id.tick
-                lit += Flash(id, event)
+                if (event.flash) lit += Flash(id, event)
             }
             if (event is Event.Hit && event.target == who) hurtTick = id.tick
         }
+        val shots = world.events.filterIsInstance<Event.Shot>().filter { it.who == who }
+        recoil.advance(shots.map { it.weapon })
         if (world.soldier.id == who) {
             feel(world.soldier)
-            aim.advance(world, lit.lastOrNull()?.takeIf { it.id.tick == tick - 1 }?.shot)
+            aim.advance(world, shots.lastOrNull())
         }
     }
 
