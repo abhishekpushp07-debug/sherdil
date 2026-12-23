@@ -11,7 +11,7 @@ class LootReplayTest {
 
     /** The test player, who also puts something down every two seconds. */
     private fun looter(): Pilot {
-        val pilot = lootPilot()
+        val pilot = lootPilot
         return { world ->
             val stack = world.soldier.bag.lastOrNull()
             val drop = if (stack != null && world.tick % 60 == 0L) DropPack(stack.itemId, 1) else null
