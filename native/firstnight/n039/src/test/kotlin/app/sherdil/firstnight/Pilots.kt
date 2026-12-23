@@ -15,6 +15,7 @@ import app.sherdil.rules.contains
 import app.sherdil.rules.coverInReach
 import app.sherdil.rules.distance
 import app.sherdil.rules.gap
+import app.sherdil.rules.hostile
 import app.sherdil.rules.length
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
@@ -391,8 +392,10 @@ class Beginner(private val me: Player) {
     private fun notice() {
         sinceHit = if (me.health < health && sinceHit > REACTION) 0 else sinceHit + 1
         health = me.health
-        me.nearest?.let { danger = it.pos }
-        sinceSeen = if (me.nearest != null) 0 else sinceSeen + 1
+        // Nobody hides from a man with his hands up.
+        val foe = me.enemies.filter { it.hostile }.minByOrNull { distance(it.pos, me.at) }
+        foe?.let { danger = it.pos }
+        sinceSeen = if (foe != null) 0 else sinceSeen + 1
     }
 
     /** Runs there, but gives up when he is hit on the way or the run has lost its sense. */
