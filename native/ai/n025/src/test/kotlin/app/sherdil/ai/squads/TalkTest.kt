@@ -368,5 +368,6 @@ class TalkTest {
         trial.world.foe(1)!!.hp = 0.0
         trial.step(5)
         assertEquals(150.0, trial.member(2).contact?.place?.x)
+        assertEquals(150.0, trial.squads.all.single().lastKnown?.place?.x, "His squad does not forget before he does")
     }
 }

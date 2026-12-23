@@ -28,7 +28,8 @@ class CallTest {
 
     /** The tick in which the squad began to fight. */
     private fun begin(world: World): Long {
-        while (squad(world).state != Mood.ENGAGED) play(world, 1)
+        repeat(300) { if (squad(world).state != Mood.ENGAGED) play(world, 1) }
+        assertEquals(Mood.ENGAGED, squad(world).state)
         return world.tick - 1
     }
 
