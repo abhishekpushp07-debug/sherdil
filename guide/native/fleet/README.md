@@ -120,6 +120,10 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 34. **N019 has two builders.** M01 builds .17 to .25 (stances, crawl, peeks, roll), M09 the walk and the end.
 35. **Ducking saves him, it does not switch the enemy off.** A man who has finished more than half of his warning when the soldier disappears still fires the announced burst at the place where he saw him last. (N023, with its own blind round)
 36. **A held action needs an unbroken finger.** Tying, planting, taking and bandaging count a tick only if the same button was down on the tick before. After loading it was not. (N026, N039)
+37. **A tied man stays protected.** The world keeps the places of tied men, in its copy, fingerprint and save. The soldier's fire holds for them as for a prisoner. Only somebody in front of the gun counts, never one behind his back. (M03 builds it in N008 and N026)
+38. **Foes act on what they know.** Every phase of `native/ai` runs `assertNoCheating(rules)`. The grenade goes to the place where a man saw him last, whether he is still there or not. The one exception: a prisoner stays while the soldier watches him, even if he does not know it, because that only helps the player. (N021 to N027)
+39. **The hips follow the gun.** While he aims, Walker keeps the hips inside `AIM_RANGES` of N020 and crosses his feet or steps back instead. (N019)
+40. **The pistol's reach counts his gait.** The automatic sidearm draws only when he could hit as he moves now. (N009)
 
 ## From stand-ins to one real enemy
 

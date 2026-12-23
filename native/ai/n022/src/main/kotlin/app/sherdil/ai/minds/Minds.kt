@@ -83,6 +83,9 @@ class Mind {
     /** He is where his state sends him, or as close as he can get. */
     internal var there = false
     internal var pending: Pending? = null
+
+    /** He has warned of an act that has not come yet. */
+    val telling get() = pending != null
     internal var progress: Progress? = null
 
     /** The last tick in which he was near and able to act, so a gap shows that he was far away. */
@@ -193,8 +196,8 @@ class Mind {
     }
 }
 
-class Minds private constructor() : Part {
-    private val byFoe = sortedMapOf<Long, Mind>()
+class Minds internal constructor() : Part {
+    internal val byFoe = sortedMapOf<Long, Mind>()
 
     /**
      * Looking never stores anything, so a picture or a log cannot change the run. Before a man's first tick this
@@ -212,7 +215,7 @@ class Minds private constructor() : Part {
     }
 
     companion object {
-        private const val KEY = "n022"
+        internal const val KEY = "n022"
 
         fun of(world: World) = world.parts[KEY] as Minds? ?: Minds()
 
