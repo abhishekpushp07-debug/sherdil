@@ -12,6 +12,8 @@ import app.sherdil.rules.Slot
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.minus
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,6 +36,11 @@ class FlankerTest {
         rules.step(this, Input(holdFire = true))
         each()
         events.toList()
+    }
+
+    private fun World.runUntil(done: World.() -> Boolean) {
+        repeat(600) { if (!done()) run(1) }
+        assertTrue(done(), "It never happened")
     }
 
     private fun World.isBeside(foe: Foe) = !inFrontArc(place, 0.0, foe.pos) && distance(foe.pos, place) in 9.0..11.0
@@ -86,22 +93,22 @@ class FlankerTest {
         val man = world.foes[0]
         // By then he has come round far enough to see the soldier again.
         world.run(100)
-        while (!Senses.of(world)[man].seesNow) world.run(1)
+        world.runUntil { Senses.of(this)[man].seesNow }
         world.run(5)
         val goal = checkNotNull(world.goalOf(man))
         world.soldier.pos = Vec2(51.5, 50.0)
         world.soldier.heading = if (goal.x > 50.0) -0.2 else 0.2
         world.run(10)
         assertEquals(goal, world.goalOf(man), "A step and a glance are not worth a new plan")
-        world.soldier.heading = if (goal.x > 50.0) PI / 2 else -PI / 2
+        world.soldier.heading = headingOf(man.pos - world.soldier.pos)
         world.run(10)
+        assertEquals(null, world.goalOf(man), "Faced, he stays and fights")
+        assertEquals(null, fighterOf(world, man).avoid, "And any cover will do")
+        world.soldier.heading += PI
+        world.runUntil { goalOf(man) != null }
         val other = world.goalOf(man)
-        assertTrue(other != null && other != goal, "He turned to that side")
         world.soldier.pos = Vec2(56.0, 50.0)
-        world.run(1)
-        while (!Senses.of(world)[man].seesNow) world.run(1)
-        world.run(5)
-        assertTrue(world.goalOf(man) != other, "He is somewhere else")
+        world.runUntil { goalOf(man) != other }
     }
 
     @Test
@@ -117,7 +124,7 @@ class FlankerTest {
             world.run(held)
             assertTrue(fighterOf(world, man).spot != null, "First he has cover in front of the soldier")
             Pressure.of(world).hold = false
-            while (Pressure.of(world).flanks[man.id]?.runs != false) world.run(1)
+            world.runUntil { Pressure.of(this).flanks[man.id]?.runs == false }
             world.soldier.heading = if (man.pos.x > 50.0) PI / 2 else -PI / 2
             var before = man.pos
             fun World.walk(ticks: Int) = run(ticks) {
@@ -133,8 +140,39 @@ class FlankerTest {
     }
 
     @Test
+    fun `Flank · a soldier who keeps turning to him gets a fight, not a runner`() {
+        for (x in 20..80 step 10) {
+            val world = hunt(Vec2(x.toDouble(), 25.0))
+            val man = world.foes[0]
+            world.soldier.heading = headingOf(man.pos - place)
+            val shots = world.run(600) { soldier.heading = headingOf(man.pos - place) }.flatten().count { it is Event.Shot }
+            assertTrue(shots > 0, "From $x m he fired $shots rounds")
+        }
+    }
+
+    @Test
+    fun `Flank · walls round the soldier do not take a rusher out of the fight`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        // Nobody comes near, but every wall is low enough to fire over.
+        for (side in listOf(-20.0, 19.4)) {
+            world.piece(CoverKind.SANDBAG_WALL, 30.0, 50.0 + side, 70.0, 50.6 + side)
+            world.piece(CoverKind.SANDBAG_WALL, 50.0 + side, 30.0, 50.6 + side, 70.0)
+        }
+        val shots = world.run(900).flatten().count { it is Event.Shot }
+        assertTrue(shots > 0, "He fires over the wall")
+    }
+
+    @Test
+    fun `Flank · two men take two places`() {
+        val world = hunt(Vec2(55.0, 25.0), Vec2(57.0, 25.0))
+        world.run(100)
+        val (one, other) = world.foes.map { checkNotNull(world.goalOf(it)) }
+        assertTrue(distance(one, other) > 1.5, "$one and $other")
+    }
+
+    @Test
     fun `Flank · he drops the plan when he is out of the fight`() {
-        val ways = listOf<(World) -> Unit>({ it.foes[0].surrendered = true }, { it.foes[0].hp = 0.0 })
+        val ways = listOf<(World) -> Unit>({ it.foes[0].surrendered = true }, { it.foes[0].hp = 0.0 }, { it.foes.clear() })
         for (way in ways) {
             val world = hunt(Vec2(50.0, 25.0))
             world.run(60)

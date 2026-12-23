@@ -3,6 +3,7 @@ package app.sherdil.ai.n027
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.minds.walkRoutine
 import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.pressure.Pressure
 import app.sherdil.ai.senses.Heard
@@ -495,6 +496,7 @@ class DirectorTest {
         for ((id, row) in Design.rows("difficulty")) {
             val level = Difficulty.valueOf(id.uppercase())
             assertEquals("eases off" in row.get("note").asString, level.row.eases, "$level against the note in the table")
+            assertEquals(row.get("numbers").asDouble, level.row.numbers, "$level against the numbers in the table")
         }
 
         // Afterwards only the memory of the ease tells the two worlds apart.
@@ -509,6 +511,9 @@ class DirectorTest {
         assertNotEquals(eased.fingerprint(), rested.fingerprint(), "A copy remembers the ease")
     }
 
+    /** Men who fight but never shoot, so that only the test decides what hurts the soldier. */
+    private fun Rules.withPeacefulMinds() = withMinds().direct(::walkRoutine)
+
     @Test
     fun `Director · the step feeds the director`() {
         val world = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
@@ -520,7 +525,7 @@ class DirectorTest {
                 it.soldier.hp -= harm
                 it.events += hit(it.soldier.id, harm)
             }
-        }.withDirector()
+        }.withPeacefulMinds()
         fun play(seconds: Int) = repeat(seconds * 30) { rules.step(world, Input(holdFire = true)) }
 
         play(3)
@@ -728,15 +733,21 @@ class DirectorTest {
     }
 
     private val open = arrayOf(Vec2(200.0, 310.0), Vec2(208.0, 310.0), Vec2(208.0, 316.0), Vec2(201.0, 317.0))
-    private val near = Rules.BASE.withBeats()
-    private val sorted = near.direct(::walkBeat)
+    private val near = Rules.BASE.withRoutines()
+    private val sorted = near.direct(::walkRoutine)
 
     @Test
     fun `Director · far foes step at five hertz`() {
+        var strolls = 0
+        val sorted = near.direct { world, foe, ticks ->
+            strolls++
+            walkRoutine(world, foe, ticks)
+        }
         for (blocked in listOf(false, true)) {
             val world = beat(*open, blocked = blocked)
             val full = world.copy()
             val man = world.foes[0]
+            strolls = 0
             for (tick in 1..900) {
                 sorted.step(world, Input())
                 near.step(full, Input())
@@ -744,15 +755,15 @@ class DirectorTest {
                 assertTrue(distance(man.pos, full.foes[0].pos) <= 0.3, "Tick $tick: ${man.pos}, a near man is at ${full.foes[0].pos}")
                 assertTrue(world.cover.none { man.pos in it.shape })
             }
-            assertEquals(150, Beats.of(world).walks[man.id], "Five steps a second for thirty seconds")
+            assertEquals(150, strolls, "Five steps a second for thirty seconds")
         }
         // They take turns, so the work spreads over the ticks.
         val world = beat(*open)
         repeat(5) { world.addFoe(FoeKind.PEHREDAR, open[1], Routine.Patrol(open.toList())) }
         repeat(6) {
-            val before = Beats.of(world).walks.values.sum()
+            strolls = 0
             sorted.step(world, Input())
-            assertEquals(1, Beats.of(world).walks.values.sum() - before)
+            assertEquals(1, strolls)
         }
     }
 
@@ -911,7 +922,7 @@ class DirectorTest {
         val world = field()
         world.threaten(Threat.FIGHTING, 3)
         world.threaten(Threat.OUT, 2)
-        val rules = Rules.BASE.withDirector()
+        val rules = Rules.BASE.withPeacefulMinds()
         val samples = (0 until 90).mapNotNull {
             rules.step(world, Input(holdFire = true))
             if (it == 60) world.soldier.hp = 40.0

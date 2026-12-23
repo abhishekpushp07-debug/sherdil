@@ -6,6 +6,7 @@ import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Pilot
 import app.sherdil.rules.Rules
@@ -17,8 +18,10 @@ import app.sherdil.rules.Size
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** Whole runs of a plain scenario. Nothing is set by hand, so these hold only when every phase below works too. */
@@ -80,7 +83,7 @@ class RealTest {
             fun List<Event>.blasts() = count { it is Event.Hit && it.target != thrower && it.cause == Cause.BLAST }
 
             val stays = play(ducks)
-            val circle = stays.filterIsInstance<Danger>().first()
+            val circle = assertNotNull(stays.filterIsInstance<Danger>().firstOrNull(), "Seed $seed: nobody threw")
             assertEquals(thrower, circle.by)
             assertTrue(distance(circle.at, sandbags.soldier) < circle.radius, "Seed $seed: the circle lies around him")
             // One that lands beyond the sandbags does him no harm, but not all three do.
@@ -88,6 +91,25 @@ class RealTest {
             val leaves = play(careful(ducks))
             assertTrue(leaves.any { it is Exploded }, "Seed $seed: he lived to see it")
             assertEquals(0, leaves.blasts(), "Seed $seed: he left the circle")
+        }
+    }
+
+    @Test
+    fun `Real · cover does not save him from a rusher, who comes from the side`() {
+        val rushed = sandbags.copy(id = "rushed", foes = listOf(ScenarioFoe(10, FoeKind.DHAAVA, Vec2(50.0, 64.0)), ScenarioFoe(11, FoeKind.DHAAVA, Vec2(48.0, 17.0))))
+        for (seed in 1L..5L) {
+            val world = rushed.world(seed)
+            // The second one comes from behind and looks his way.
+            world.foes[1].heading = PI
+            val rules = Rules.BASE.withPressure()
+            var hits = 0
+            while (world.tick < 960 && world.status == Status.PLAYING) {
+                rules.step(world, ducks(world))
+                val inFront = world.events.filterIsInstance<Event.Shot>().filter { it.who != world.soldier.id && inFrontArc(world.soldier.pos, world.soldier.heading, it.from) }
+                assertEquals(emptyList(), inFront, "Seed $seed: nobody fires from the front")
+                if (world.tick > 60) hits += world.events.count { it is Event.Hit && it.target == world.soldier.id && it.cause == Cause.BULLET }
+            }
+            assertTrue(hits > 0, "Seed $seed")
         }
     }
 }

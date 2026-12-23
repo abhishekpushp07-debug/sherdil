@@ -19,6 +19,8 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.addToBag
+import app.sherdil.rules.Hit
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.plus
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -59,7 +61,7 @@ class BreakScreenTest {
 
     @Test
     fun `Break · the goals count what he did and lost on his last tick`() {
-        val rules = Rules.BASE.with(Stage.DAMAGE) { if (it.tick == 9L) { it.events += kill(it.soldier.id, 12); it.soldier.hp = 0.0 } }
+        val rules = Rules.BASE.with(Stage.DAMAGE) { if (it.tick == 9L) { it.events += kill(it.soldier.id, 12); applyHit(it, Hit(it.soldier.id, 500.0, Cause.FALL, it.soldier.pos, by = null)) } }
         val attempt = Attempt(Yard.mission, rules, seed = 7)
         attempt.world.soldier.pos = Vec2(11.0, 60.9)
         repeat(10) { attempt.step(quiet.copy(aad = true)) }

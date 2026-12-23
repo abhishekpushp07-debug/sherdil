@@ -525,4 +525,25 @@ class PackTest {
         }
         for (count in listOf(0, -1, Int.MIN_VALUE)) assertFailsWith<IllegalArgumentException> { roomFor(soldier, "medkit", count) }
     }
+
+    @Test
+    fun `Pack · a late belt keeps one round of its own calibre and no more`() {
+        val world = bare()
+        val soldier = world.soldier
+        val gun = world.newGun(Weapon.LMG, rounds = 0)
+        soldier[Slot.LONG0] = gun
+        fun asked(radios: Int, rifle: Int, ticksLeft: Int, wanted: String): List<DropPack>? {
+            for (calibre in Calibre.entries) soldier.ammo.take(calibre, calibre.carry)
+            soldier.ammo.add(Calibre.MM762, 5)
+            soldier.ammo.add(Calibre.MM556, rifle)
+            soldier.bag.clear()
+            soldier.bag += Stack("radio", radios)
+            soldier.action = Action.Reload(gun.serial, ReloadStage.MID, ticksLeft)
+            assertEquals(75.0, soldier.carriedWeight, 1e-9)
+            return roomFor(soldier, wanted)
+        }
+        assertEquals(listOf(DropPack("ammo_7.62_ball", 2)), asked(36, 0, 20, "painkiller"), "Only the last round is kept")
+        assertEquals(listOf(DropPack("ammo_5.56_ball", 8)), asked(34, 8, 20, "cloak"), "Rounds of another calibre may all go")
+        assertEquals(listOf(DropPack("ammo_7.62_ball", 5)), asked(36, 0, reloadTicks(Weapon.LMG), "cutter"), "An early reload can be given up")
+    }
 }

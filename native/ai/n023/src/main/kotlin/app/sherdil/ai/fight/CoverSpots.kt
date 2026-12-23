@@ -167,6 +167,12 @@ private fun scores(world: World, foe: Foe, threat: Vec2, spots: List<Spot>, spen
 fun coverScore(world: World, foe: Foe, threat: Vec2, spot: Spot): Double =
     scores(world, foe, threat, listOf(spot)).firstOrNull()?.second ?: Double.NEGATIVE_INFINITY
 
-/** The best place for him, or null when there is none that he can reach. Of equals he takes the one of the oldest piece. */
-internal fun bestSpot(world: World, foe: Foe, threat: Vec2, spend: (Int) -> Unit = {}): Spot? =
-    scores(world, foe, threat, coverSpots(world, foe, threat), spend).maxByOrNull { it.second }?.first
+/**
+ * The best place for him, or null when there is none that he can reach. Of equals he takes the one of the oldest piece.
+ * Once he is out of the front of the man he avoids, he does not go back there for cover.
+ */
+internal fun bestSpot(world: World, foe: Foe, threat: Vec2, avoid: Avoid? = null, spend: (Int) -> Unit = {}): Spot? {
+    val front = avoid?.takeIf { !it.isAhead(foe.pos) }
+    val spots = coverSpots(world, foe, threat).filter { front == null || !front.isAhead(it.at) && !front.isAhead(it.peek) }
+    return scores(world, foe, threat, spots, spend).maxByOrNull { it.second }?.first
+}
