@@ -148,6 +148,24 @@ internal class PropMesh(yaw: Double = .0) {
         quad(a, b, c, e, coat.shade(.71))
     }
 
+    /** A radial weight over the road material. At the rim the underlying texel is unchanged. */
+    fun contact(rx: Double, rz: Double, x: Double, z: Double, strength: Double) {
+        val core = Ink((255 * strength.coerceIn(.0, 1.0)).toInt() shl 16, 160)
+        val clear = Ink(0, 160)
+        val center = Point(x, .018, z)
+        fun rim(i: Int): Point {
+            val angle = 2 * PI * i / 12
+            return Point(x + rx * cos(angle), .018, z + rz * sin(angle))
+        }
+        repeat(12) { i ->
+            val base = count
+            point(center, core)
+            point(rim(i + 1), clear)
+            point(rim(i), clear)
+            faces.putShort(base.toShort()).putShort((base + 1).toShort()).putShort((base + 2).toShort())
+        }
+    }
+
     fun shadow(rx: Double, rz: Double, x: Double = 0.0, z: Double = 0.0) {
         val center = Point(x, .018, z)
         fun rim(i: Int): Point {

@@ -83,16 +83,8 @@ private fun PropMesh.family(wear: Wear, gait: Gait?) {
             y + .031 * free * cos((gait?.angle ?: .0) * 2 - .9), z + .15 * free)
     }
     fun pad(x: Double, z: Double, height: Double) {
-        val center = Point(x, .018, z)
-        val shadow = 1.0 - height * 1.35
-        fun edge(index: Int, radius: Double): Point {
-            val angle = 2 * PI * index / 10
-            return center + Point(.105 * radius * shadow * cos(angle), 0.0, .152 * radius * shadow * sin(angle))
-        }
-        repeat(10) { i ->
-            triangle(center, edge(i + 1, .67), edge(i, .67), Ink(0x565548).shade(1.0 + height))
-            quad(edge(i, .67), edge(i + 1, .67), edge(i + 1, 1.0), edge(i, 1.0), Ink(0x817762))
-        }
+        val weight = 1.0 - height * 1.35
+        contact((if (gait == null) .108 else .137) * weight, .236 * weight, x, z, weight)
     }
     fun limb(start: Point, end: Point, base: Double, tip: Double, material: Ink, sides: Int) {
         if (gait == null) return shaft(start, end, base, tip, material, sides)

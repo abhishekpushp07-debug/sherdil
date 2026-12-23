@@ -59,7 +59,7 @@ private class MuleMotion(phase: Double?) {
 }
 
 private fun PropMesh.mule(motion: MuleMotion) {
-    shadow(.64, 1.13, 0.0, -.04)
+    contact(.64, 1.10, .045, -.04, .94)
     val hide = Ink(0x756658)
     val dark = Ink(0x4d433b)
     val muzzle = Ink(0x978e7e)

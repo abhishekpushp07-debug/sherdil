@@ -28,7 +28,7 @@ class RoutePropsTest {
             repeat(mesh.indexCount) { assertTrue((faces.short.toInt() and 0xffff) < mesh.count) }
             val vertices = mesh.vertices.duplicate().order(ByteOrder.nativeOrder())
             var shadow = false
-            repeat(mesh.count) {
+            repeat(mesh.count) { index ->
                 for (axis in 0..2) {
                     val point = vertices.float
                     assertTrue(point.isFinite())
@@ -37,12 +37,35 @@ class RoutePropsTest {
                 }
                 vertices.position(vertices.position() + 3)
                 val material = vertices.get().toInt() and 255
-                assertTrue(material in setOf(10, 40, 60, 80, 100))
+                if (material == 160) {
+                    assertTrue(kind in Feature.FAMILY..Feature.MULE)
+                    assertEquals(.018f, vertices.getFloat(index * 20 + 4), .00001f)
+                } else assertTrue(material in setOf(10, 40, 60, 80, 100))
                 val u = vertices.short.toInt() and 0xffff
                 val v = vertices.short.toInt() and 0xffff
                 assertTrue(if (material == 100) u != 0 || v != 0 else u == 0 && v == 0)
             }
             assertTrue("$kind has a contact shadow", shadow)
+        }
+    }
+
+    @Test fun travellingActorsShadeTheUnderlyingTrailWithAFadingEdge() {
+        for (kind in listOf(Feature.FAMILY, Feature.MULE)) {
+            for (frame in 0..STRIDE_FRAMES) {
+                val mesh = escortPose(kind, frame)
+                val bytes = mesh.vertices.duplicate().order(ByteOrder.nativeOrder())
+                var centre = false
+                var edge = false
+                for (i in 0 until mesh.count) {
+                    val j = i * 20
+                    if ((bytes.get(j + 15).toInt() and 255) != 160) continue
+                    assertEquals(.018f, bytes.getFloat(j + 4), .00001f)
+                    val weight = bytes.get(j + 12).toInt() and 255
+                    if (weight > 90) centre = true
+                    if (weight == 0) edge = true
+                }
+                assertTrue("Missing graded contacts on $kind frame $frame", centre && edge)
+            }
         }
     }
 
