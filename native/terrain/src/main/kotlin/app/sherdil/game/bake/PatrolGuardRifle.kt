@@ -42,7 +42,7 @@ private fun MutableList<Item>.fittings(s: Sockets, start: Double, grip: Int) {
 }
 
 /** A broad chestnut silhouette and curved dark box distinguish the sentry at dusk. */
-internal fun patrolGuardRifle(): List<Item> = buildList {
+internal fun patrolGuardRifle(magazine: MutableList<Item>): List<Item> = buildList {
     val s = SOCKETS.getValue(Weapon.AK)
     val butt = s.butt!!
     val heel = -butt.z
@@ -69,7 +69,7 @@ internal fun patrolGuardRifle(): List<Item> = buildList {
     val curve = arrayOf(Ring(lip, feed.y, .035, .067), Ring(lip, -.018, .035, .067),
         Ring(lip + .007, -.055, .034, .066), Ring(lip + .021, -.085, .033, .064),
         Ring(lip + .046, -.117, .033, .062))
-    add(shell(0x363B40, *curve, hanging = true))
+    magazine.add(shell(0x363B40, *curve, hanging = true))
     // Trace fine raised edges along the existing curve without adding
     // hidden faces on the inside of the magazine.
     val ribs = MeshBuilder()
@@ -87,8 +87,8 @@ internal fun patrolGuardRifle(): List<Item> = buildList {
             ribs.triangle(Surface.METAL, a.first, b.second, b.first)
         }
     }
-    add(ribs.build().at(Frame(Vec3.ZERO)))
-    add(shell(INK, Ring(lip + .042, -.112, .038, .069),
+    magazine.add(ribs.build().at(Frame(Vec3.ZERO)))
+    magazine.add(shell(INK, Ring(lip + .042, -.112, .038, .069),
         Ring(lip + .048, -.1205, .038, .067), hanging = true))
     val palm = s.support!!.at
     val fore = -palm.z + .079

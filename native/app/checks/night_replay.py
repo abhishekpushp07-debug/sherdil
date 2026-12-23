@@ -35,6 +35,7 @@ def cloth(ctx):
     vertex = vertex.replace("getPosition()", "point").replace("getCustom0()", "joints")
     vertex = vertex.replace("getCustom1()", "vec4(weights) / 65535.0")
     vertex = vertex.replace("material.bindPoint", "variable_bindPoint")
+    vertex = vertex.replace("material.color", "color").replace("materialParams.magazineDelta", "magazineDelta")
     vertex = vertex.replace("material.worldPosition = getWorldFromModelMatrix() * vec4(p, 1.0);",
                             "tint = color; atWorld = p; gl_Position = m * vec4(p, 1.0);")
     fragment = fragment.strip()[:-1].replace("highp ", "").replace(
@@ -48,6 +49,7 @@ def cloth(ctx):
         in vec4 color, joints;
         in uvec4 weights;
         uniform mat4 m;
+        uniform mat4 magazineDelta;
         uniform sampler2D materialParams_joints;
         out vec3 atWorld;
         out vec4 variable_bindPoint;

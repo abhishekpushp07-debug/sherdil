@@ -6,6 +6,7 @@ import app.sherdil.actors.rig.Frame
 import app.sherdil.actors.rig.JOINTS
 import app.sherdil.actors.rig.Surface
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.tools.Item
 import app.sherdil.actors.rig.tools.Mesh
 import app.sherdil.actors.rig.tools.SOLDIER
 import app.sherdil.rules.Weapon
@@ -38,13 +39,15 @@ fun main(args: Array<String>) {
 /** An empty body selects just the weapon. All variants share one palette and vertex format. */
 internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean = true, kit: Boolean = false, webbing: Mesh? = null, carrier: Mesh? = null): ByteArray {
     require((body.isNotEmpty() || includeWeapon) && JOINTS < 256)
+    val magazine = mutableListOf<Item>()
     val rifle = when {
         !includeWeapon -> emptyList()
-        weapon == Weapon.INSAS -> patrolRifle()
-        weapon == Weapon.AK -> patrolGuardRifle()
+        weapon == Weapon.INSAS -> patrolRifle(magazine)
+        weapon == Weapon.AK -> patrolGuardRifle(magazine)
         else -> blockGun(weapon, Frame(Vec3.ZERO))
     }
-    val triangles = body.sumOf { it.triangles } + rifle.sumOf { it.mesh.triangles } + (webbing?.triangles ?: 0) + (carrier?.triangles ?: 0)
+    val triangles = body.sumOf { it.triangles } + (rifle + magazine).sumOf { it.mesh.triangles } +
+        (webbing?.triangles ?: 0) + (carrier?.triangles ?: 0)
     val vertices = ByteBuffer.allocate(STRIDE * minOf(65535, triangles * 3)).order(ByteOrder.LITTLE_ENDIAN)
     val indices = ByteBuffer.allocate(triangles * 6).order(ByteOrder.LITTLE_ENDIAN)
 
@@ -68,7 +71,7 @@ internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean
                     } else {
                         // Each rifle part is already in grip space. At runtime joint JOINTS is
                         // placement.frame * hold.gun, with no body inverse-bind transform.
-                        vertices.put(128.toByte())
+                        vertices.put(role.toByte())
                         vertices.putInt(JOINTS)
                         vertices.putShort((-1).toShort()).putShort(0).putShort(0).putShort(0)
                     }
@@ -80,7 +83,8 @@ internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean
     for (mesh in body) append(mesh, role = if (webbing != null) 240 else if (kit) 192 else 255)
     if (webbing != null) append(webbing, role = 208)
     if (carrier != null) append(carrier, role = 176)
-    for (part in rifle) append(part.mesh, part.palette)
+    for (part in rifle) append(part.mesh, part.palette, 128)
+    for (part in magazine) append(part.mesh, part.palette, 120)
     val result = ByteArrayOutputStream(16 + vertices.position() + indices.position())
     DataOutputStream(result).use { out ->
         out.writeInt(0x53444131)

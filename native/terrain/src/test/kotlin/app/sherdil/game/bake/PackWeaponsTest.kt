@@ -68,13 +68,38 @@ class PackWeaponsTest {
             assertTrue(vertices in 1..65534 && indices > 0 && indices % 3 == 0)
             assertEquals(16 + 28 * vertices + 2 * indices, bytes.size)
             data.order(ByteOrder.LITTLE_ENDIAN)
-            repeat(vertices) {
-                repeat(3) { assertTrue(data.float.isFinite()) }
-                assertEquals(128, data.int ushr 24)
+            val detachable = weapon == Weapon.INSAS || weapon == Weapon.AK
+            val roles = IntArray(vertices)
+            var top = -1f
+            var foot = 1f
+            repeat(vertices) { i ->
+                val x = data.float
+                val y = data.float
+                val z = data.float
+                assertTrue(x.isFinite() && y.isFinite() && z.isFinite())
+                roles[i] = data.int ushr 24
+                if (roles[i] == 120) {
+                    assertTrue(detachable && kotlin.math.abs(x) < .022 && z in -.21..-.08)
+                    top = maxOf(top, y)
+                    foot = minOf(foot, y)
+                } else {
+                    assertEquals(128, roles[i])
+                    // No stationary duplicate of the curved box, its ribs, or its foot.
+                    if (detachable && z in -.21..-.08) assertTrue("fixed magazine on $weapon", y >= 0f)
+                }
                 assertEquals(JOINTS, data.int)
                 assertEquals(65535L, data.long)
             }
-            repeat(indices) { assertTrue((data.short.toInt() and 65535) < vertices) }
+            if (detachable) {
+                assertTrue(top in .044f.. .054f && foot < -.11f)
+                assertTrue(roles.count { it == 120 } in 64 until vertices)
+            }
+            repeat(indices / 3) {
+                fun role() = roles[data.short.toInt() and 65535]
+                val first = role()
+                assertEquals(first, role())
+                assertEquals(first, role())
+            }
             assertEquals(0, data.remaining())
         }
     }

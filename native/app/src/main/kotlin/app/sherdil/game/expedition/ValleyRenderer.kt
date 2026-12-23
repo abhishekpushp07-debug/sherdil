@@ -239,6 +239,9 @@ internal class ValleyRenderer(data: ValleyData) {
         private val equipped = ArrayList<Weapon>()
         private val start = data.start
         private val draws = ArrayList<Int>()
+        private val seated = FloatArray(16)
+        private lateinit var playerCloth: MaterialInstance
+        private var movingMagazine = false
         private var active = 0
         private var lastTick = -1L
         private var current: World? = null
@@ -295,6 +298,7 @@ internal class ValleyRenderer(data: ValleyData) {
         private fun cloth(joints: Texture): MaterialInstance {
             val cloth = own(material.createInstance(), engine::destroyMaterialInstance)
             cloth.setParameter("joints", joints, nearest)
+            cloth.setParameter("magazineDelta", MaterialInstance.FloatElement.MAT4, seated, 0, 1)
             flare.attach { x, z, inverseRadius, strength ->
                 cloth.setParameter("flare", x, z, inverseRadius, strength)
             }
@@ -308,6 +312,7 @@ internal class ValleyRenderer(data: ValleyData) {
                 .build(engine), engine::destroyTexture)
             palettes.add(joints)
             val cloth = cloth(joints)
+            if (draws.isEmpty()) playerCloth = cloth
             val id = entity()
             RenderableManager.Builder(2)
                 .boundingBox(Box(80f, 4f, 110f, 84f, 12f, 114f)).culling(false)
@@ -349,8 +354,15 @@ internal class ValleyRenderer(data: ValleyData) {
                     equipped[next] = held
                 }
                 if (next >= active) manager.setLayerMask(draw, 255, 1)
-                val pose = (fallen ?: start.pose(id)).matrices(world)
+                val rig = fallen ?: start.pose(id)
+                val pose = rig.matrices(world)
                 if (next == 0) {
+                    val delta = rig.magazineDelta
+                    if (delta != null || movingMagazine) {
+                        playerCloth.setParameter("magazineDelta", MaterialInstance.FloatElement.MAT4,
+                            delta ?: seated, 0, 1)
+                        movingMagazine = delta != null
+                    }
                     left.update(world, pose)
                     right.update(world, pose)
                 }

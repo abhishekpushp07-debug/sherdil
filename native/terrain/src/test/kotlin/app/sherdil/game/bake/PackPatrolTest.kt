@@ -56,7 +56,7 @@ class PackPatrolTest {
                     assertArrayEquals(cloth.joints.copyOfRange(4 * i, 4 * i + 4), bone)
                     for (k in weight.indices) assertEquals(cloth.weights[4 * i + k], weight[k] / 65535f, .00002f)
                 } else {
-                    assertEquals(128, rgba ushr 24)
+                    assertTrue((rgba ushr 24) in setOf(128, 120))
                     assertEquals(JOINTS, bone[0])
                     assertEquals(65535, weight[0])
                     muzzle = minOf(muzzle, z)

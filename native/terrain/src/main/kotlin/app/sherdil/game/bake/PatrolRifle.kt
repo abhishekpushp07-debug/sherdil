@@ -42,8 +42,8 @@ internal fun shell(rgb: Int, vararg rings: Ring, hanging: Boolean = false, cut: 
     return mesh.build().at(Frame(Vec3.ZERO))
 }
 
-/** The runtime still packs a single rigid mesh and uses the original hand, eye and flash sockets. */
-internal fun patrolRifle(): List<Item> = buildList {
+/** A single draw with one detachable magazine in the original grip frame. */
+internal fun patrolRifle(magazine: MutableList<Item>): List<Item> = buildList {
     val s = SOCKETS.getValue(Weapon.INSAS)
     val butt = s.butt!!
     val end = -s.muzzle.z
@@ -78,9 +78,9 @@ internal fun patrolRifle(): List<Item> = buildList {
         detail(Vec3(x,.056,z),.004,.007,.007,worn)
     }
     val well = -s.feed!!.z
-    add(shell(0x3C403E, Ring(well,.053,.037,.074), Ring(well,.012,.036,.074),
+    magazine.add(shell(0x3C403E, Ring(well,.053,.037,.074), Ring(well,.012,.036,.074),
         Ring(well+.006,-.049,.036,.072), Ring(well+.027,-.106,.036,.071), hanging=true))
-    add(shell(dark, Ring(well+.023,-.096,.040,.076), Ring(well+.029,-.112,.040,.076), hanging=true))
+    magazine.add(shell(dark, Ring(well+.023,-.096,.040,.076), Ring(well+.029,-.112,.040,.076), hanging=true))
     // Narrow light breaks separate the fore-end from the steel at dusk.
     val fore = -s.support!!.at.z + .084
     add(shell(walnut, Ring(.181,.083,.048,.065), Ring(.227,.081,.053,.071),
