@@ -9,6 +9,7 @@ import app.sherdil.rules.Guard
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
 import app.sherdil.rules.Rule
+import app.sherdil.rules.Remedy
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Shelter
@@ -64,6 +65,10 @@ class PlayableTest {
         "next id" to { it.soldier.action = climb.copy(way = climb.way!!.copy(piece = it.nextId)) },
         "heal" to { it.soldier.action = Action.Heal("bandage", limit = 75.0, left = Double.NaN, ticksLeft = 5) },
         "heal like" to { it.soldier.action = Action.Heal("bandage", limit = 1e9, left = 5.0, ticksLeft = 5) },
+        "heal like" to { it.soldier.action = Action.Heal("bandage", limit = 75.0, left = -1.0, ticksLeft = 5) },
+        "heal like" to { it.soldier.action = Action.Heal("bandage", limit = 75.0, left = 5.0, ticksLeft = 0) },
+        "heal like" to { it.soldier.action = Action.Heal("bandage", limit = 75.0, left = 5.0, ticksLeft = Remedy.BANDAGE.ticks + 1) },
+        "heal like" to { it.soldier.action = Action.Heal("ak", limit = 75.0, left = 5.0, ticksLeft = 5) },
         "roll" to { it.soldier.action = Action.Roll(Double.NaN, 5) },
         "speed" to { it.soldier.velocity = Vec2(Double.POSITIVE_INFINITY, 0.0) },
         "speed" to { it.foes[0].velocity = Vec2(0.0, Double.NaN) },
