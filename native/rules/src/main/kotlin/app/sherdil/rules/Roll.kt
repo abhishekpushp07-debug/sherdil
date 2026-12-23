@@ -44,7 +44,7 @@ internal fun pushedHeading(world: World): Double {
 }
 
 private fun breakLocks(world: World) {
-    if (world.foes.none { it.aiming }) return
+    if (world.foes.none { it.hostile && it.aiming }) return
     for (foe in world.foes) foe.aiming = false
     world.events += Event.LockBroken
 }

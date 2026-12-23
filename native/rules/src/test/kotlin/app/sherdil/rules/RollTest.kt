@@ -98,6 +98,11 @@ class RollTest {
             assertTrue(world.foes[0].aiming)
         }
         assertEquals(0, aimedAt(first = false, second = false).broken())
+        val gone = aimedAt(first = true, second = true).also { it.foes[0].hp = 0.0; it.foes[1].surrendered = true }
+        assertEquals(0, gone.broken(), "Neither the dead nor those who gave up aim at anyone")
+        val one = aimedAt(first = true, second = true).also { it.foes[0].hp = 0.0 }
+        assertEquals(1, one.broken())
+        assertFalse(one.foes[1].aiming)
         val tired = aimedAt(first = true, second = true).also { it.soldier.stamina = 10.0 }
         assertEquals(0, tired.broken())
         assertTrue(tired.foes.all { it.aiming }, "Without a roll they keep him in their sights")
@@ -191,8 +196,14 @@ class RollTest {
         }
         val ahead = CoverKind.HUT_WALL to Shape.Box(34.0, 20.0, 0.1, 20.0)
         assertEquals(Guard.DUCKED, rolled(ahead).soldier.guard, "A thin wall stands ahead of him")
-        val segments = List(20) { CoverKind.STONE_WALL_HIGH to Shape.Box(25.0 + it, 30.5, 1.0, 0.4) }
-        assertEquals(Guard.DUCKED, rolled(*segments.toTypedArray()).soldier.guard, "He rolls along his own wall")
+        for (tenths in 0..9) {
+            val segments = List(20) { CoverKind.STONE_WALL_HIGH to Shape.Box(25.0 + it + tenths / 10.0, 30.5, 1.0, 0.4) }
+            assertEquals(Guard.DUCKED, rolled(*segments.toTypedArray()).soldier.guard, "He rolls along his own wall, with seams at $tenths tenths")
+        }
+        // A crate he leaves behind is nearer than the wall he rolled to.
+        val wall = CoverKind.STONE_WALL_LOW to Shape.Box(34.1, 27.0, 0.4, 6.0)
+        assertEquals(2L, rolled(crate(32.1, north = 30.4), wall).soldier.shelter?.cover)
+        assertEquals(1L, rolled(crate(32.1, north = 30.4), wall, then = Input()).soldier.shelter?.cover, "Without the stick the nearest is his")
     }
 
     @Test

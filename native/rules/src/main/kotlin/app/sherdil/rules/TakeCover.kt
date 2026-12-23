@@ -116,24 +116,29 @@ internal fun takeCover(world: World) {
     val held = world.controls.aad
     val old = soldier.shelter
     if (old != null) use(world, old.after(held).copy(mark = soldier.aim.target ?: old.mark))
-    else if (held && !soldier.carried) duckBehind(world, waits = false)
+    else if (held && !soldier.carried) nearestInReach(world, soldier.pos) { true }?.let { duckBehind(world, it, waits = false) }
 }
 
-/** He rolled there to hide, so nobody has to press anything. But no cover holds a man whose stick is about to take him past it. */
+/**
+ * He rolled there to hide, so nobody has to press anything. But no cover holds a man whose stick is about to take him past
+ * it. With the stick held he takes what is nearest a little farther on, if that or a piece it joins is in reach already.
+ */
 internal fun duckAfterRoll(world: World) {
     val stick = Vec2(world.controls.mx, world.controls.my)
     val at = world.soldier.pos
-    val stays = world.controls.aad || stick.length < Stick.WALK ||
-        coverInReach(world, slide(world, at, stick * (2 * COVER_REACH / stick.length)).end) != null
-    if (stays) duckBehind(world, waits = true)
+    val piece = if (world.controls.aad || stick.length < Stick.WALK) nearestInReach(world, at) { true } else {
+        val end = slide(world, at, stick * (2 * COVER_REACH / stick.length)).end
+        val here = world.cover.filter { it.shape.gap(at) <= COVER_REACH + ROUNDING }
+        val there = nearestInReach(world, end) { next -> here.any { touching(it.shape, next.shape) } }
+        there?.let { nearestInReach(world, at) { touching(it.shape, there.shape) } }
+    }
+    if (piece != null) duckBehind(world, piece, waits = true)
 }
 
-/** Ducks behind the nearest piece in reach, if there is one. */
-private fun duckBehind(world: World, waits: Boolean) {
+private fun duckBehind(world: World, piece: Cover, waits: Boolean) {
     val soldier = world.soldier
-    val reach = coverInReach(world, soldier.pos) ?: return
     val before = soldier.change?.to ?: soldier.stance
-    use(world, Shelter(reach.piece.id, headingOf(reach.front), Guard.DUCKED, before = before, mark = soldier.aim.target, waits = waits))
+    use(world, Shelter(piece.id, headingOf(piece.frontFrom(soldier.pos)), Guard.DUCKED, before = before, mark = soldier.aim.target, waits = waits))
 }
 
 private fun use(world: World, shelter: Shelter) {
