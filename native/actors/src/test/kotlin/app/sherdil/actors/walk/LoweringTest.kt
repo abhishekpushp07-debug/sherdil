@@ -63,6 +63,7 @@ class LoweringTest {
         }
         // The rules protect him at once when he first ducks. A body needs its time.
         for (s in seen) if (s.guard == Guard.DUCKED && s.tick > DUCK_TICKS) assertTrue(s.at > 1.4, "Tick ${s.tick}: ${seen.show()}")
-        assertEquals(0.0, seen[40].at)
+        // Up at last he keeps his knees bent, ready to drop again.
+        assertEquals(0.3, seen[40].at)
     }
 }

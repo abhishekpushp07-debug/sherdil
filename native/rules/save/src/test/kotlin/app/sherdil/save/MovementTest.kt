@@ -1,16 +1,25 @@
 package app.sherdil.save
 
 import app.sherdil.rules.Action
+import app.sherdil.rules.CLIMB_TICKS
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.RECOVER_TICKS
 import app.sherdil.rules.ROLL_TICKS
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
 import app.sherdil.rules.Stance
 import app.sherdil.rules.StanceChange
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.Zone
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.scenarios.range
 import kotlin.math.floor
@@ -18,9 +27,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** A move that was half done when he saved goes on from there. The rules have no stairs yet, so the ground itself has steps. */
+/** A move that was half done when he saved goes on from there. The rules have no stairs, so in some tests the ground itself has steps. */
 class MovementTest {
     /** Stairs to the north, with a wooden step every 30 cm. */
     private object Stairs : Terrain {
@@ -81,5 +91,43 @@ class MovementTest {
         repeat(300) { if (live.soldier.lockTicks == 0) Rules.BASE.step(live, Input(my = -1.0, sprint = true, holdFire = true)) }
         assertNotEquals(0, live.soldier.lockTicks)
         assertPlayOnAlike(live, onStairs.opened(onStairs.save(live)).world, ticks = 60, Input(my = -1.0, sprint = true, holdFire = true))
+    }
+
+    /** Sandbags in a low room, on a floor that lies higher than the snow outside. */
+    private val room = Scenario(
+        id = "room", size = Size(60.0, 60.0), soldier = Vec2(30.0, 29.5),
+        cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(26.0, 28.4, 8.0, 0.6), id = 1)),
+        zones = listOf(Zone(Shape.Box(20.0, 20.0, 20.0, 20.0), Surface.WOOD, ground = 3.0, ceiling = 2.3)),
+        foes = listOf(ScenarioFoe(5, FoeKind.BHAARI, Vec2(30.0, 22.0))),
+    )
+    private val inRoom = records(scenario = room)
+    private val climb = Input(climb = true, holdFire = true)
+
+    private fun climbing() = room.world(seed = 7).also { Rules.BASE.step(it, climb) }
+
+    @Test
+    fun `Movement · saved at any moment of a climb he lands on the same spot, and a held button does not climb again`() {
+        val live = climbing()
+        for (tick in 1 until CLIMB_TICKS) {
+            assertEquals(CLIMB_TICKS - tick, assertIs<Action.Climb>(live.soldier.action).ticksLeft)
+            val loaded = inRoom.opened(inRoom.save(live)).world
+            assertEquals(Surface.WOOD to 2.3, loaded.terrain.surface(loaded.soldier.pos) to loaded.terrain.ceiling(loaded.soldier.pos))
+            assertPlayOnAlike(live.copy(), loaded, ticks = CLIMB_TICKS + 20, climb)
+            assertEquals(null, loaded.soldier.action)
+            assertTrue(loaded.soldier.pos.y < 28.4, "He should be on the other side")
+            Rules.BASE.step(live, climb)
+        }
+    }
+
+    @Test
+    fun `Movement · a man who has to turn back in the middle of a climb still goes back after loading`() {
+        val live = climbing()
+        repeat(10) { Rules.BASE.step(live, climb) }
+        live.foes.single().pos = Vec2(30.0, 28.0)
+        repeat(3) { Rules.BASE.step(live, Input(holdFire = true)) }
+        assertTrue(assertNotNull(assertIs<Action.Climb>(live.soldier.action).way).back)
+        val loaded = inRoom.opened(inRoom.save(live)).world
+        assertPlayOnAlike(live, loaded, ticks = CLIMB_TICKS, Input(holdFire = true))
+        assertTrue(loaded.soldier.pos.y > 29.0, "He should be back where he came from")
     }
 }

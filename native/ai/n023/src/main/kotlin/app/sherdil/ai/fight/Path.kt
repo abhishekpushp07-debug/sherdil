@@ -48,6 +48,13 @@ fun coveredPath(world: World, from: Vec2, to: Vec2, threat: Vec2): Path? = PathS
 
 /** A man whose front a foe keeps out of: where he was last seen and which way he looked. */
 data class Avoid(val at: Vec2, val heading: Double) {
+    /** Whether a place lies in his front, near enough to matter. The edges count. */
+    internal fun isAhead(at: Vec2): Boolean {
+        val away = at - this.at
+        val look = forward(heading)
+        return away.length <= FRONT_METRES && away.x * look.x + away.y * look.y >= away.length * COS_FRONT - 1e-9
+    }
+
     internal fun digest(into: Digest) = with(into) {
         add(at)
         add(heading)
@@ -193,16 +200,9 @@ internal class PathSearch {
 
     /** What each metre from this place costs. The higher price counts alone, so the front needs no look. */
     private fun price(world: World, at: Vec2) = when {
-        avoid?.let { isAhead(it, at) } == true -> IN_FRONT
+        avoid?.isAhead(at) == true -> IN_FRONT
         isSeen(world, at) -> IN_VIEW
         else -> 1
-    }
-
-    /** The edges count as in front. */
-    private fun isAhead(avoid: Avoid, at: Vec2): Boolean {
-        val away = at - avoid.at
-        val look = forward(avoid.heading)
-        return away.length <= FRONT_METRES && away.x * look.x + away.y * look.y >= away.length * COS_FRONT - 1e-9
     }
 
     private fun isSeen(world: World, at: Vec2): Boolean {

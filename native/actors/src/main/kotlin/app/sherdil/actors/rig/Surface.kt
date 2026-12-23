@@ -75,7 +75,7 @@ private fun noise(u: Double, v: Double, length: Double, seed: Int, tile: Double 
     val fx = smooth(0.0, 1.0, u / length - x)
     val fy = smooth(0.0, 1.0, v / length - y)
     fun corner(dx: Int, dy: Int): Double {
-        var h = Math.floorMod(x.toLong() + dx, cells) * 73856093 xor Math.floorMod(y.toLong() + dy, cells) * 19349663 xor seed * 83492791
+        var h = (x.toLong() + dx).mod(cells) * 73856093 xor (y.toLong() + dy).mod(cells) * 19349663 xor seed * 83492791
         h = (h xor (h ushr 13)) * 1274126177
         return ((h xor (h ushr 16)) and 0xffff) / 32767.5 - 1
     }

@@ -16,6 +16,8 @@ import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.row
+import app.sherdil.rules.headingOf
+import kotlin.test.assertNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -174,5 +176,24 @@ class CoverTest {
         }
         assertEquals(emptyList(), spots(3.0))
         assertTrue(spots(1.2).isNotEmpty())
+    }
+
+    @Test
+    fun `Flank · once he is beside a man he does not go back to his front for cover`() {
+        // The soldier looks north. One crate stands before him, and the other at the flanker's own height.
+        val before = CoverKind.CRATE to Shape.Box(33.0, 22.0, 1.2, 1.2)
+        val beside = CoverKind.CRATE to Shape.Box(37.0, 29.5, 1.2, 1.2)
+        val at = Vec2(30.0, 30.0)
+        val front = Avoid(at, headingOf(Vec2(0.0, -1.0)))
+        val world = map(60.0, 60.0, before)
+        val foe = world.bandookchi(38.0, 26.5)
+        assertTrue(!front.isAhead(foe.pos) && bestSpot(world, foe, at) != null)
+        assertNull(bestSpot(world, foe, at, front), "He would rather fight in the open")
+        val both = map(60.0, 60.0, before, beside)
+        val other = both.bandookchi(38.0, 26.5)
+        val spot = bestSpot(both, other, at, front)!!
+        assertTrue(!front.isAhead(spot.at) && !front.isAhead(spot.peek))
+        // A man who still stands in front takes what he finds.
+        assertTrue(bestSpot(world, world.bandookchi(33.5, 18.0), at, front) != null)
     }
 }

@@ -189,4 +189,16 @@ class EntryTest {
         val prints = listOf(print(), print(FoeKind.SARDAR), print(caller = there), print(entry = there), print(optional = false), print(late = true))
         assertEquals(prints.size, prints.toSet().size)
     }
+
+    @Test
+    fun `Squad · a squad on its way does not change with the lists it was made from`() {
+        val world = field()
+        val kinds = mutableListOf(FoeKind.SARDAR, FoeKind.DHAAVA)
+        val entries = mutableListOf(Vec2(10.0, 20.0))
+        val due = expectSquad(world, kinds, caller = Vec2(5.0, 6.0), entries)
+        kinds += FoeKind.BANDOOKCHI
+        entries += Vec2(30.0, 40.0)
+        assertEquals(listOf(Vec2(10.0, 20.0)) to 2, due.entries to Squads.of(world).due.single().men)
+        assertEquals(listOf(due), Squads.of(world).due)
+    }
 }

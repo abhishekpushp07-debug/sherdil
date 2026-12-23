@@ -16,6 +16,9 @@ import kotlin.math.min
 private const val BRINK = 1.45
 private const val OVER_THE_EDGE = -0.35
 
+/** Once he is up he keeps his knees bent and leans to the edge, ready to drop again. */
+private const val PEEKS_AT = 0.3
+
 /**
  * How low a man holds himself while he is on his feet: 0 stands, 1 crouches and 2 tucks in behind cover.
  * It ends a change on the very tick the rules end it, and turns back without a jump when the change is taken back.
@@ -51,16 +54,25 @@ internal class Lowering {
     }
 
     /** He is somewhere new, so nothing leads up to how he stands. */
-    fun restart(body: Body) {
+    fun restart(body: Body) = rest(restOf(body))
+
+    /** Somebody else has moved him and left him in that stance. */
+    fun leftAt(stance: Stance) = rest(low(stance))
+
+    private fun rest(there: Double) {
         known = true
-        at = restOf(body)
+        at = there
         goal = at
         speed = 0.0
         left = 0
         spent = 0
     }
 
-    private fun restOf(body: Body) = if ((body as? Soldier)?.guard == Guard.DUCKED) 2.0 else low(body.stance)
+    private fun restOf(body: Body) = when ((body as? Soldier)?.guard) {
+        Guard.DUCKED -> 2.0
+        Guard.PEEKING -> PEEKS_AT
+        else -> low(body.stance)
+    }
 
     private fun low(stance: Stance) = if (stance == Stance.STAND) 0.0 else 1.0
 

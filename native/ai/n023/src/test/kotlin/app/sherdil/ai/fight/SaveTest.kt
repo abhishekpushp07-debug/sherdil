@@ -69,6 +69,7 @@ class SaveTest {
             }
         }
         part.owed = 12
+        part.spentLastTick = 7
         // The grid, or its pieces, and the search follow from the rest. The last one is only for tests.
         assertPartIsSaved(FightingCodec, part, rebuilt = setOf("Fighting.grid", "Fighting.loaded", "Fighting.seeker", "Fighting.seeking", "Fighting.spentLastTick"))
     }
