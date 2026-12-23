@@ -54,7 +54,7 @@ class EnemyPreparationTest {
         played.waitUntil(played.expiry + 1)
         assertEquals(Status.LOST, played.world.status)
         assertNull(played.night.pressure)
-        assertEquals(listOf(Word.PLANT), played.attempt.view().lines(), "The last frame does not speak of the defence")
+        assertEquals(Word.PLANT, played.attempt.view().word, "The last frame does not speak of the defence")
         played.attempt.retry()
         assertEquals("chowki7_plant", played.night.step?.id)
         assertEquals(100.0, played.man.hp)

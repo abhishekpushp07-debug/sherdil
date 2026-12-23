@@ -57,7 +57,7 @@ internal class OverlapPicture(private val view: NightView, private val marks: Li
         thumbs()
         view.hutHealth?.let { hut(it) }
         clock()
-        for ((row, word) in view.lines().withIndex()) text(say(word), WIDTH / 2, 78.0 + row * 24, if (row == 0) 18f else 16f, if (row == 0) INK else YELLOW, 0.5)
+        view.word?.let { text(say(it), WIDTH / 2, 78.0, 18f, INK, 0.5) }
         val device = checkNotNull(itemName(DEVICE))
         text("${listOf(device.hinglish, device.hindi, device.english)[language]}: ${view.devices}", WIDTH / 2, HEIGHT - MARGIN, 16f, INK, 0.5)
         marks.forEach { (spot, state) -> mark(spot, state) }
