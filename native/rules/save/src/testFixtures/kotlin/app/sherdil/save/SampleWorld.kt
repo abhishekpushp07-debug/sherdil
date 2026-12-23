@@ -125,7 +125,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
     val input = Input(
         mx = 0.625, my = -0.5, sprint = true, stance = Stance.CROUCH, holdFire = false,
         tap = 7, mode = FireMode.AUTO, swap = Slot.SIDE, reload = true, drop = false, take = 12,
-        tie = true, aad = false, blind = true, roll = false, climb = true, dropPack = DropPack("bandage", 2),
+        tie = true, aad = false, blind = true, roll = false, climb = true, dropPack = DropPack("bandage", 2), heal = true,
     )
     world.resumeAt(Moment(tick = 120, random = -123_456_789, input))
     world.controls = world.lastControls
