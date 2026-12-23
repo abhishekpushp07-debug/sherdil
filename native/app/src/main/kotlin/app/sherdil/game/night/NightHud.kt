@@ -19,6 +19,8 @@ import app.sherdil.firstnight.NightView
 import app.sherdil.firstnight.SpotState
 import app.sherdil.firstnight.Step
 import app.sherdil.rules.Action
+import app.sherdil.rules.ArmourLevel
+import app.sherdil.rules.ArmourPiece
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Guard
 import app.sherdil.rules.Item
@@ -115,6 +117,8 @@ internal class NightHud(
     private val fire = RectF()
     private val use = RectF()
     private val retry = RectF()
+    private val helmet = ArmourPanel(ArmourPiece.HELMET)
+    private val vest = ArmourPanel(ArmourPiece.VEST)
     private val headings = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
     private val edges = EdgeWarnings()
     private val kinds = FoeKind.entries.map { it.id.replaceFirstChar(Char::uppercaseChar) }
@@ -146,6 +150,8 @@ internal class NightHud(
         scale = min(width, height) / 720f
         w = width / scale
         h = height / scale
+        helmet.place(w)
+        vest.place(w)
         stickX = if (w < 930f) 106f else 143f
         stickY = h - 156f
         val runX = maxOf(stickX, 138f)
@@ -315,6 +321,8 @@ internal class NightHud(
         drawRoundRect(x, 62f, x + 2.1f * hp, 76f, 5f, 5f, ink(hpInk))
         drawLine(x + 157.5f, 62f, x + 157.5f, 76f, ink(panel, 3f))
         drawRect(x, 83f, x + 2.1f * man.stamina.toFloat(), 87f, ink(gold))
+        armour(helmet)
+        armour(vest)
 
         val target = objective.at ?: return@with
         val point = camera.project(target.x, snowHeight(target.y) + objective.raised + 1.7, target.y)
@@ -337,6 +345,51 @@ internal class NightHud(
         restore()
         fieldLabel("${distance(man.pos, target).roundToInt()} m", markerX,
             FieldLabel.distanceBaseline(markerX, markerY, w), FieldLabel.distanceSize)
+    }
+
+    private fun Canvas.armour(badge: ArmourPanel) {
+        if (!badge.read(man)) return
+        save()
+        translate(badge.left, badge.top)
+        drawRoundRect(0f, 0f, badge.width, badge.height, 10f, 10f, ink(panel))
+        path.rewind()
+        if (badge.piece == ArmourPiece.HELMET) {
+            path.moveTo(7f, 25f)
+            path.cubicTo(7f, -4f, 47f, -4f, 47f, 25f)
+            path.lineTo(43f, 34f)
+            path.lineTo(38f, 34f)
+            path.lineTo(37f, 27f)
+            path.lineTo(17f, 27f)
+            path.lineTo(16f, 34f)
+            path.lineTo(11f, 34f)
+            path.close()
+            drawPath(path, ink(cream))
+            drawLine(6f, 25f, 48f, 25f, ink(cream, 3f))
+            drawLine(9f, 21f, 45f, 21f, ink(dark, 3f))
+            path.rewind()
+            path.moveTo(14f, 32f)
+            path.quadTo(27f, 53f, 40f, 32f)
+            drawPath(path, ink(cream, 3f))
+        } else {
+            path.moveTo(7f, 5f)
+            path.lineTo(17f, 3f)
+            path.lineTo(27f, 13f)
+            path.lineTo(37f, 3f)
+            path.lineTo(47f, 5f)
+            path.quadTo(40f, 19f, 48f, 22f)
+            path.lineTo(45f, 44f)
+            path.lineTo(9f, 44f)
+            path.lineTo(6f, 22f)
+            path.quadTo(14f, 19f, 7f, 5f)
+            path.close()
+            drawPath(path, ink(cream))
+            drawLine(27f, 13f, 27f, 42f, ink(dark, 2.5f))
+            drawLine(10f, 28f, 44f, 28f, ink(dark, 3f))
+        }
+        label(ARMOUR_LEVELS[badge.level], 63f, 33f, 26f)
+        drawRoundRect(7f, 46f, 73f, 51f, 2f, 2f, ink(0xff4b5c61.toInt()))
+        drawRoundRect(7f, 46f, 7f + 66f * badge.share, 51f, 2f, 2f, ink(if (badge.share <= .25f) gold else green))
+        restore()
     }
 
     private fun bearing(pos: Vec2) =
@@ -593,5 +646,6 @@ internal class NightHud(
 
     private companion object {
         const val STICK = 80f
+        val ARMOUR_LEVELS = Array(ArmourLevel.entries.size + 1) { it.toString() }
     }
 }
