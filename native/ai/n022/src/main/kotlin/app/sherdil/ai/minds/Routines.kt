@@ -85,7 +85,7 @@ internal fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose
 /** He is blind only while he lies on his bed. On the way there he sees like anyone else. */
 private fun sleep(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
     // Someone may have moved him while he was far away.
-    if (distance(foe.pos, mind.route.single()) > ARRIVAL_METRES) getUp(mind, sense)
+    if (distance(foe.pos, mind.route.single()) > ON_IT_METRES) getUp(mind, sense)
     stay(world, foe, mind, walker, Pose.LIE)
     if (mind.pose != Pose.LIE) return
     sense.asleep = true

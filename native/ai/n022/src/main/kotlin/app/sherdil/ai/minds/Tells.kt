@@ -35,7 +35,8 @@ internal data class Pending(val act: Act, val ticksLeft: Int) {
 fun startTell(world: World, foe: Foe, act: Act, seconds: Double): Boolean {
     if (!foe.hostile || Senses.of(world)[foe].far) return false
     val mind = mindOf(world, foe)
-    if (mind.out || mind.pending != null) return false
+    // A man in his bed cannot warn, and neither can one who still gets up.
+    if (mind.out || mind.rise > 0 || mind.pending != null) return false
     mind.pending = Pending(act, (seconds * TICKS_PER_SECOND).roundToInt())
     world.events += Tell(foe.id, act, foe.pos, seconds)
     return true

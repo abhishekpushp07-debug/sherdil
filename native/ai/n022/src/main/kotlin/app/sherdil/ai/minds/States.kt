@@ -144,7 +144,8 @@ private fun suspect(world: World, foe: Foe, mind: Mind, state: State.Suspicious,
         return null
     }
     if (!mind.there && near(foe, state)) mind.lookRound(towards(foe, state.spot))
-    if (!mind.there || mind.waits { world.ticks(LOOK_LEAST, LOOK_MOST) }) return null
+    // The time of his look begins when he is out of bed.
+    if (!mind.there || mind.rise > 0 || mind.waits { world.ticks(LOOK_LEAST, LOOK_MOST) }) return null
     return Changed(foe.id, state, State.Routine, Why.NOTHING_THERE)
 }
 
