@@ -7,7 +7,8 @@ game around it, so these rules are the host's.
 
 - `DiskFiles` needs a function that syncs a folder, because Java alone has none. On Android open the folder, call `fsync` on it
   and close it. Throw an `IOException` when that fails. Without it a power cut may undo a save that was reported as done.
-- When you make the folder yourself, make it before the first save and sync the folder above it too.
+- `DiskFiles` makes the folder and syncs the one above it, which must exist already.
+- Make one `CheckpointStore` for the folder, as with `ProfileStore`. Two of them would move each other's files.
 
 ## Paying results
 
@@ -45,12 +46,15 @@ game around it, so these rules are the host's.
   seconds first, because a full disk stays full. What `onSaved` throws comes out of
   `close()`.
 - Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, call
-  it an older save, and never open it without asking him.
+  it an older save, and never open it without asking him. Only one older run has a place.
+  When a player goes from run B back to run A, the first new step of A puts B's save there, and the older save of A is gone.
 - When the player goes on, after opening a game or after coming back from another app, call `world.forgetFingers()` once before
   the first tick. Do the same for a new run, at tick 0. Take the controls of every tick from its answer with `fingers.input(touch)`, until he leaves again. He
   stays hidden if he hid, and holds his fire if he was told to.
-- Put into `touch` only fingers that came down on a game control after that. A finger that lifts from the button that goes on, or
-  that moves the camera, leaves `touch` as `Input()`.
+- Put into `touch` only fingers that came down on a game control after that. Keep a set of the pointer ids whose DOWN landed on
+  a game control after `forgetFingers()`, and empty it at every such call. Ignore every other pointer until it is lifted
+  and comes down again. A finger that lifts from the button that goes on, or that moves the camera, leaves `touch` as
+  `Input()`.
 - The hold-fire button shows and sets `fingers.holdFire`. What `touch` says about hold fire is ignored.
 - Opening never changes a file. `Found` says what there is, and only the player decides about saves that cannot be opened.
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
