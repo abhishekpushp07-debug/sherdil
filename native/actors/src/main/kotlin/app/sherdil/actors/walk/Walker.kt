@@ -35,7 +35,7 @@ private const val DIP = 0.45
 
 /** Moves one body's limbs by what the finished ticks of the world show. It only reads the world. */
 class Walker internal constructor(val id: Long, seed: Long, private val newFloor: () -> Floor) {
-    constructor(id: Long, seed: Long = 0) : this(id, seed, ::Floor)
+    constructor(id: Long, seed: Long = 0) : this(id, seed, ::Prone)
 
     private val habits = Habits(id, seed)
 

@@ -1,0 +1,239 @@
+package app.sherdil.actors.walk
+
+import app.sherdil.actors.rig.Frame
+import app.sherdil.actors.rig.Placement
+import app.sherdil.actors.rig.Side
+import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.mix
+import app.sherdil.actors.rig.slerp
+import app.sherdil.rules.Body
+import app.sherdil.rules.DT
+import app.sherdil.rules.Gait
+import app.sherdil.rules.Soldier
+import app.sherdil.rules.Stance
+import app.sherdil.rules.StanceChange
+import app.sherdil.rules.Terrain
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.forward
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.minus
+import app.sherdil.rules.times
+import app.sherdil.rules.turn
+import kotlin.math.abs
+import kotlin.math.max
+
+/** His body turns no faster than this along the ground, in radians a tick. */
+private const val FASTEST_TURN = 0.12
+
+/** And no more than this in all on the way down or up, in radians. The rest he turns when he lies. */
+private const val MOST_TURN = 0.2
+
+/** An arm or a leg. */
+private data class Limb(val side: Side, val arm: Boolean)
+
+private val LIMBS = Side.entries.flatMap { listOf(Limb(it, true), Limb(it, false)) }
+
+private fun Low.holds(limb: Limb) = held(
+    if (limb.arm) arms.getValue(limb.side).let { max(it.palmHeld, it.elbowHeld) } else legs.getValue(limb.side).let { max(it.toeHeld, it.kneeHeld) },
+)
+
+/** Moves him between his boots and his belly. */
+internal class Prone : Floor() {
+    /**
+     * One finished tick. [down] counts from 0, on his boots, to 18, on his belly. Up there he belongs to the place [high] and down here to [low].
+     * The [body] goes over from one to the other, and so does each limb while it is free. While a limb holds on to the ground its anchor stays.
+     */
+    private class Tick(
+        val root: Vec3, val step: Vec3, val axis: Double, val down: Double, val way: Way,
+        val high: Frame, val low: Frame, val body: Frame = high, val anchors: Map<Limb, Frame> = LIMBS.associateWith { body },
+    )
+
+    private var last: Tick? = null
+    private var now: Tick? = null
+    private var change: StanceChange? = null
+    private var start: Moment? = null
+    private var isNew = true
+    private var stance = Stance.STAND
+    private lateinit var terrain: Terrain
+
+    override var owns = false
+        private set
+
+    override fun observe(world: World, body: Body, from: Handover) {
+        terrain = world.terrain
+        val root = Vec3(body.pos.x, terrain.height(body.pos), body.pos.y)
+        val wanted = (body as? Soldier)?.change?.to ?: body.stance
+        val goal = if (wanted == Stance.PRONE) DOWN else 0.0
+        val known = now?.takeIf { it.down > 0 }
+        owns = known != null || goal > 0
+        start = null
+        if (owns) {
+            stance = wanted
+            now = follow(body, root, known ?: if (isNew && body.stance == Stance.PRONE) found(body, root) else entry(body, root, from), goal)
+        }
+        isNew = false
+    }
+
+    private fun follow(body: Body, root: Vec3, before: Tick, goal: Double): Tick {
+        last = before
+        val left = ticksLeft(body, abs(goal - before.down))
+        val axis = before.axis + turn(before.axis, body.heading).coerceIn(-FASTEST_TURN, FASTEST_TURN)
+        val down = goal + (before.down - goal) * left / (left + 1)
+        val way = if (goal == 0.0) before.way.toward(top(stance), 1.0 / (left + 1), before.down) else before.way
+        val end = Placement(root + step(body) * left.toDouble(), axis).frame
+        // Once a boot or a knee stands in the new place, he goes there and nowhere else.
+        val low = if (goal > 0 && !way.kneels(down)) way.near(before.high, end) else before.low
+        val high = if (goal == 0.0 && !way.stands(down)) way.near(before.low, end) else before.high
+        val place = if (goal > 0) low else high
+        val trunk = before.body.toward(place, way.trunkShare(before.down, down))
+        val anchors = before.anchors.mapValues { (limb, anchor) ->
+            if (before.way.at(before.down).holds(limb) || way.at(down).holds(limb)) anchor else anchor.toward(place, way.freeShare(limb, before.down, down))
+        }
+        return Tick(root, root - before.root, axis, down, way, high, low, trunk, anchors)
+    }
+
+    private fun Frame.toward(goal: Frame, share: Double) = Frame(mix(at, goal.at, share), slerp(turn, goal.turn, share))
+
+    private fun step(body: Body) = Vec3(body.velocity.x, 0.0, body.velocity.y) * DT
+
+    private fun entry(body: Body, root: Vec3, from: Handover): Tick {
+        start = from.moment
+        val at = root - step(body)
+        val frame = Placement(at, from.heading).frame
+        val top = from.moment.low(frame)
+        // The boot that is behind goes back.
+        val first = Side.entries.maxBy { top.legs.getValue(it).print.z }
+        return Tick(at, step(body), from.heading, 0.0, Way(top, first), frame, frame)
+    }
+
+    /** After a jump he may be lying already. */
+    private fun found(body: Body, root: Vec3): Tick {
+        val frame = Placement(root, body.heading).frame
+        return Tick(root, Vec3.ZERO, body.heading, DOWN, Way(top(Stance.CROUCH), Side.RIGHT), frame, frame)
+    }
+
+    /** How many ticks he still needs. The rules count for the soldier. A foe and a man who changes his mind take as long as the way is. */
+    private fun ticksLeft(body: Body, way: Double): Int {
+        val before = change
+        change = (body as? Soldier)?.change
+        change?.let { return it.ticksLeft }
+        return if (before?.ticksLeft == 1 && before.to == body.stance) 0 else max(0, StrictMath.ceil(way).toInt() - 1)
+    }
+
+    /** How he stands when he is up again, seen from his root. */
+    private fun top(stance: Stance) = standing(Placement(), stance) { side ->
+        Foot(right(0.0) * (side.sign * strideAt(stance.low, Gait.STILL).width), side.sign * 0.12, 0.0, 0.0)
+    }.moment.low(Frame(Vec3.ZERO))
+
+    private fun standing(place: Placement, stance: Stance, boot: (Side) -> Foot): Handover {
+        val still = strideAt(stance.low, Gait.STILL)
+        val ahead = forward(place.heading)
+        val hips = Vec2(place.feet.x, place.feet.z) - ahead * backAt(stance.low)
+        val bow = bowAt(stance.low)
+        return Handover(boot(Side.LEFT), boot(Side.RIGHT), hips.at(place.feet.y + still.hips), place.heading, ahead * (still.lean + bow), bow)
+    }
+
+    private val Stance.low get() = if (this == Stance.CROUCH) 1.0 else 0.0
+
+    /** Both boots stand where the last limb of the way put them. Before that nobody asks. */
+    override val handover: Handover get() = now!!.let { end ->
+        standing(Placement(end.body.at, end.axis), stance) { side ->
+            val leg = end.way.top.legs.getValue(side).from(end.anchors.getValue(Limb(side, arm = false)))
+            val ahead = leg.turn * Vec3.FORWARD
+            print(terrain, Vec2(leg.print.x, leg.print.z), headingOf(Vec2(ahead.x, ahead.z)))
+        }
+    }
+
+    override fun sample(fraction: Double): Moment {
+        val from = last!!
+        val to = now!!
+        start?.let { if (fraction <= 0) return it }
+        if (to.down == 0.0 && fraction >= 1) return handover.moment
+        fun along(of: (Vec3) -> Double) = bend(of(from.root), of(to.root), of(from.step), of(to.step), fraction)
+        val way = if (from.way === to.way || fraction >= 1) to.way else from.way.toward(to.way.top, fraction)
+        val shape = way.at(mix(from.down, to.down, fraction))
+        fun anchor(side: Side, arm: Boolean) = Limb(side, arm).let { from.anchors.getValue(it).toward(to.anchors.getValue(it), fraction) }
+        val root = Vec3(along { it.x }, along { it.y }, along { it.z })
+        val axis = mix(from.axis, to.axis, fraction)
+        return Low(
+            root, axis, Placement(root, axis).frame.inverse() * from.body.toward(to.body, fraction) * shape.hips, shape.back, shape.neck,
+            shape.legs.mapValues { (side, leg) -> leg.kneeling().from(anchor(side, arm = false)) },
+            shape.arms.mapValues { (side, arm) -> arm.from(anchor(side, arm = true)) },
+        ).solve()
+    }
+}
+
+/** The way between his boots and his belly, from [top] and with the [first] boot going back. */
+private class Way(val top: Low, private val first: Side) {
+    private val keys = descent(top, first)
+
+    /** 0 for a man who starts from a crouch, 1 for one who stands. The hips of a standing man fall further, so everything else waits for them. */
+    private val tall = ((top.hips.at.y - 0.6) / 0.35).coerceIn(0.0, 1.0)
+
+    /** One boot stands where it stood. */
+    fun stands(down: Double) = time(down) <= STANDS
+
+    /** The first leg is down. */
+    fun kneels(down: Double) = time(down) >= KNEELS
+
+    /**
+     * The place nearest to [wish] where he can go from [here]. One boot is still up, and it can stand only just behind the place he lies down in.
+     * It also lets him turn only a little.
+     */
+    fun near(here: Frame, wish: Frame): Frame {
+        val way = here.inverse() * wish.at
+        val boot = top.legs.getValue(first.other).print.z
+        val angle = (here.turn.inverse() * wish.turn).toRotationVector().length
+        return Frame(here * Vec3(0.0, way.y, way.z.coerceIn(boot - 0.05, boot)), slerp(here.turn, wish.turn, MOST_TURN / max(MOST_TURN, angle)))
+    }
+
+    /** Which part of its way to the other place the trunk goes between two moments. It begins with a push and comes to rest. */
+    fun trunkShare(from: Double, to: Double): Double {
+        fun left(down: Double) = if (to > from) (STANDS - time(down)) / STANDS else time(down) / (2 * STANDS)
+        val before = left(from)
+        return if (before <= 0) 1.0 else if (before > 1) 0.0 else 1 - (max(0.0, left(to)) / before).let { it * it }
+    }
+
+    private fun time(down: Double) = (down / DOWN).let { DOWN * (it - 0.8 * tall * it * (1 - it)) }
+
+    /** The way that begins nearer to another [goal] by that share. A boot that stands at [down] stays where it is. */
+    fun toward(goal: Low, share: Double, down: Double? = null): Way {
+        val stands = down != null && stands(down)
+        val legs = goal.legs.mapValues { (side, leg) -> if (stands && side != first) top.legs.getValue(side).let { leg.copy(print = it.print, turn = it.turn) } else leg }
+        val wanted = Low(goal.root, goal.axis, goal.hips, goal.back, goal.neck, legs, goal.arms)
+        return Way(low(top) { of -> mix(of(top), of(wanted), share) }, first)
+    }
+
+    fun at(down: Double): Low {
+        val time = time(down)
+        val i = keys.indexOfLast { it.first <= time }.coerceIn(0, keys.size - 2)
+        val (from, start) = keys[i]
+        val (to, end) = keys[i + 1]
+        val length = to - from
+        return low(like = start) { of ->
+            fun slope(k: Int): Double {
+                if (k == 0 || k == keys.size - 1) return 0.0
+                val before = (of(keys[k].second) - of(keys[k - 1].second)) / (keys[k].first - keys[k - 1].first)
+                val after = (of(keys[k + 1].second) - of(keys[k].second)) / (keys[k + 1].first - keys[k].first)
+                // It never goes past a key and comes back, so what is held stays put.
+                return if (before * after <= 0) 0.0 else 2 * before * after / (before + after)
+            }
+            if (of(start) == of(end)) of(end) else bend(of(start), of(end), slope(i) * length, slope(i + 1) * length, (time - from) / length)
+        }
+    }
+
+    /**
+     * Which share of its way a free limb goes in the tick between two moments. It arrives at the end of the last tick before the one
+     * in which it takes hold, so it comes straight down on its place.
+     */
+    fun freeShare(limb: Limb, from: Double, to: Double): Double {
+        val down = to > from
+        val here = time(from)
+        val hold = (if (down) keys else keys.asReversed()).firstOrNull { (at, low) -> (if (down) at > here else at < here) && low.holds(limb) }
+        val end = hold?.first ?: if (down) DOWN else 0.0
+        val next = time((to + to - from).coerceIn(0.0, DOWN))
+        val left = abs(end - here) - abs(next - time(to))
+        return if (left <= 0) 1.0 else (abs(time(to) - here) / left).coerceAtMost(1.0)
+    }
+}
