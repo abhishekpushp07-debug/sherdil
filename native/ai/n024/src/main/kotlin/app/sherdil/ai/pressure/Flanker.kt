@@ -53,12 +53,24 @@ internal data class Flank(
         (goal != null && !runs || abs(turn(front.heading, now.heading)) <= GLANCE)
 }
 
+/** What he does in the fight: what his squad wants, or else what his kind does. */
+internal fun role(world: World, foe: Foe) = fighterOf(world, foe).role ?: foe.kind.squad
+
 /** Every man whose part it is runs round to the side of the place where he remembers the soldier, and fights from there. */
 internal fun goRound(world: World) {
     val flanks = Pressure.of(world).flanks
     flanks -= flanks.keys - world.foes.map { it.id }.toSet()
-    for (foe in world.foes.filter { it.kind.squad == SquadRole.FLANK }.sortedBy { it.id }) {
+    for (foe in world.foes.sortedBy { it.id }) {
         val old = flanks[foe.id]
+        if (role(world, foe) != SquadRole.FLANK) {
+            // His squad needs him elsewhere, so he stops, and the fight finds him cover where he is.
+            if (old != null) {
+                flanks -= foe.id
+                fighterOf(world, foe).avoid = null
+                fighterOf(world, foe).spot = null
+            }
+            continue
+        }
         val flank = plan(world, foe, old)?.yell(world, foe)
         if (flank == null) flanks -= foe.id else flanks[foe.id] = flank
         val fighter = fighterOf(world, foe)

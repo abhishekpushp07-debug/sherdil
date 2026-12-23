@@ -64,7 +64,7 @@ internal class Course(body: Body, place: Vec2 = body.pos, facing: Double = body.
     private var about = 0.0
 
     /** How far the hips still have to turn. */
-    val toTurn get() = turn(hips.at, aim + 0.62 * twist).let { if (it * about < 0) it + about * 2 * PI else it }
+    val toTurn get() = turn(hips.at, aim + 0.62 * twist).let { if (it * about < 0 && abs(it) > ABOUT) it + about * 2 * PI else it }
 
     /** Takes in one tick. Answers whether he has just set off. */
     fun follow(body: Body): Boolean {
@@ -96,19 +96,26 @@ internal class Course(body: Body, place: Vec2 = body.pos, facing: Double = body.
         return was == Gait.STILL && gait != Gait.STILL
     }
 
+    /** How far the hips turn from a boot that carries. */
+    val hipTurn get() = HIP_TURN - SQUAT * min(1.0, low.at)
+
     /** Turns the hips toward the way he goes, as far as the boots let them. */
     fun turnHips(left: Foot, right: Foot) {
         val way = toTurn
         // To face about he turns away from his front foot, because the other way round his legs would cross.
-        if (abs(way) < 2.2) about = 0.0
+        if (abs(way) < ABOUT) about = 0.0
         else if (about == 0.0) about = if (((left.at - right.at) dot forward(hips.at)) > 0) 1.0 else -1.0
         hips.follow(hips.at + toTurn)
         for (boot in listOf(left, right)) {
             val over = turn(boot.yaw, hips.at)
-            if (abs(over) > HIP_TURN) hips.hold(hips.at - over + over.coerceIn(-HIP_TURN, HIP_TURN))
+            if (abs(over) > hipTurn) hips.hold(hips.at - over + over.coerceIn(-hipTurn, hipTurn))
         }
     }
 }
 
-/** The hips turn this far from each boot. */
-internal const val HIP_TURN = 0.85
+/** From here on he turns about, and keeps to one side while he does. */
+private const val ABOUT = 2.2
+
+/** The hips of a standing man turn this far from each boot, and in a squat by [SQUAT] less. */
+private const val HIP_TURN = 0.85
+private const val SQUAT = 0.45

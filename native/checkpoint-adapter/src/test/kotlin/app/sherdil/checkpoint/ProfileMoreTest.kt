@@ -29,7 +29,7 @@ class ProfileMoreTest {
         profiles.claim(claim)
         for (name in listOf("profile.save", "profile.copy")) {
             File(folder, name).delete()
-            assertEquals(emptySet(), profiles.save(Profile(Language.HINDI)))
+            assertEquals(emptySet(), profiles.chooseLanguage(Language.HINDI))
             File(folder, name).writeText("spoilt")
             assertEquals(emptySet(), profiles.begin(attempt = name.length.toLong()))
         }
@@ -37,11 +37,11 @@ class ProfileMoreTest {
 
     @Test
     fun `Profile · the language chosen last counts, although only one file has it`() {
-        profiles.save(Profile(Language.HINDI))
+        profiles.chooseLanguage(Language.HINDI)
         val full = object : Files by disk(folder) {
             override fun create(name: String) = if (name.startsWith("profile.copy")) throw IOException("The disk is full") else disk(folder).create(name)
         }
-        assertFailsWith<IOException> { ProfileStore(full).save(Profile(Language.ENGLISH)) }
+        assertFailsWith<IOException> { ProfileStore(full).chooseLanguage(Language.ENGLISH) }
         assertEquals(Language.ENGLISH, profiles.open().language)
     }
 }

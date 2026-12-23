@@ -54,8 +54,8 @@ sealed interface Reading {
  * It is a part like the others and has a codec of its own, but it is not in the world and so not in its fingerprint.
  */
 class Records(
-    private val rules: Int,
-    private val place: (String) -> Place?,
+    internal val rules: Int,
+    internal val place: (String) -> Place?,
     codecs: List<PartCodec<*>> = emptyList(),
     private val sittings: PartCodec<*>? = null,
 ) {
@@ -119,6 +119,10 @@ class Records(
             Reading.Unsupported(problem.message ?: problem.toString())
         }
     }
+
+    /** Of a save that this game has just opened. Throws on any other. */
+    internal fun header(save: ByteArray): Header =
+        Envelope.open(MAGIC, save).let { envelope -> SaveReader(envelope.header).run { header(envelope.format, rules = int()) } }
 
     private fun open(envelope: Envelope): Reading {
         require(envelope.format > 0) { "There never was a format ${envelope.format}" }
