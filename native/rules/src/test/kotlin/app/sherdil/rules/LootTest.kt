@@ -747,4 +747,28 @@ class LootTest {
         soldier.ammo.add(Calibre.MM9, 1)
         assertTrue(soldier.overloaded)
     }
+
+    @Test
+    fun `Loot · of two things on one spot he is offered the one that fits`() {
+        val world = world(lying(3, "medkit", 0.5), lying(4, "bandage", 0.5), lying(5, "intel", 0.5), lying(6, "dhaal", 0.4))
+        fun fill(points: Int) {
+            world.soldier.bag.clear()
+            world.soldier.bag += Stack("painkiller", points)
+        }
+        world.items.removeAll { it.id == 6L }
+        assertEquals(3, offeredItem(world)?.id, "Both fit, so the lowest id")
+        // He carries 52.8 points of rounds and has 75.
+        fill(12)
+        assertEquals(4, offeredItem(world)?.id, "A medkit weighs 12 and does not fit")
+        world.items.reverse()
+        assertEquals(4, offeredItem(world)?.id, "The order of the list says nothing")
+        fill(22)
+        assertEquals(5, offeredItem(world)?.id, "Only the papers fit")
+        world.items.removeAll { it.id == 5L }
+        assertEquals(3, offeredItem(world)?.id, "None fits, so the lowest id, and a press says why")
+        world.addItem("vest1", world.items[0].pos)
+        assertEquals("vest1", offeredItem(world)?.itemId, "A vest never needs room")
+        val closer = world.addItem("dhaal", Vec2(world.items[0].pos.x - 0.1, world.items[0].pos.y))
+        assertEquals(closer, offeredItem(world)?.id, "The closest still comes first")
+    }
 }

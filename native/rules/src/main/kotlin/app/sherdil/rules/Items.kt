@@ -225,6 +225,9 @@ internal fun walkOver(world: World) {
     }
 }
 
+/** What goes in the hands or on the body needs no room in the pack. */
+private fun Soldier.fits(row: ItemRow) = row.kind == ItemKind.WEAPON || row.wear != null || room(row) > 0
+
 /** The nearest thing in reach that the take button should name, or null when nothing needs a choice. */
 fun offeredItem(world: World): Item? {
     val soldier = world.soldier
@@ -233,10 +236,16 @@ fun offeredItem(world: World): Item? {
     var bestSquared = REACH * REACH
     for (item in world.items) {
         val squared = soldier.squaredTo(item)
-        if (!(squared <= bestSquared) || best != null && squared == bestSquared && item.id > best.id) continue
+        if (!(squared <= bestSquared)) continue
         val row = itemRow(item.itemId) ?: continue
         // A blade on the ground is no gun he can take, and he always has his own.
         if (row.kind == ItemKind.WEAPON && item.gun == null || soldier.takesByWalking(item, row)) continue
+        // All he puts down lies on one spot, so there a thing that would be refused must not hide one that fits.
+        if (best != null && squared == bestSquared) {
+            val fits = soldier.fits(row)
+            val bestFits = soldier.fits(checkNotNull(itemRow(best.itemId)))
+            if (if (fits == bestFits) item.id > best.id else bestFits) continue
+        }
         best = item
         bestSquared = squared
     }
