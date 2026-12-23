@@ -12,7 +12,8 @@ night.view()             // step, target, metres, seconds left, hut health, spot
 night.retry()            // Rangroot, Jawan and Commando: the last step. Sherdil: the whole operation. Only after a loss.
 night.run                // 0, then 1 more for each retry
 night.result()           // when the run has ended: grade, counts, deeds and goals
-izzat = night.settleDeeds(izzat)
+izzat = izzatAfter(izzat, night.deeds)  // once, after a won night
+night.startOver()       // a new Attempt from the beginning: same mission, rules, seed, options and slot
 ```
 
 `Mission.start(seed, options)` gives a bare `World`, and `Rules.withMission()` adds the mission's rules to any others. Add it last, because it judges the tick when everyone's health is final. `Night.of(world)` is the mission's `Part` and knows its `Mission`.
@@ -48,7 +49,7 @@ izzat = night.settleDeeds(izzat)
 
 ## Home
 
-`MISSIONS` is what the campaign offers. `Attempt(..., slot = SaveSlot.PRACTICE)` plays the same night for nothing: it leaves izzat alone, and its saves belong in `SaveSlot.folder`, apart from the campaign's.
+`MISSIONS` is what the campaign offers. `Attempt(..., slot = SaveSlot.PRACTICE)` plays the same night for nothing: it has no deeds, so izzat stays as it is, and its saves belong in `SaveSlot.folder`, apart from the campaign's.
 
 ## The view
 
@@ -64,7 +65,8 @@ On the tick the night is lost, call `world.lossReport(cameraHeading)` once and k
 
 - A device never hurts a surrendered man and lets a man who runs away go, so it never costs izzat.
 - `night.result()` is null until the night is won or lost. Its counts cover the whole sitting, with the parts he played again. Its goals are those of the last try.
-- Call `izzat = night.settleDeeds(izzat)` after the end and store the answer. Each man counts once for harm and once for tying, however often he retries or the host calls it. What was settled is not saved yet, so call it once more only on the same `Attempt`.
+- `night.deeds` is what `izzatAfter` needs. It is empty until the night is won, after a loss and in practice, so nothing is paid for a night that he may play again. Each man counts once for harm and once for tying, however often he retried. The host applies it once for each won night. `startOver()` carries no deeds, counts or retries over.
+- `health` is what he has left on the tick the night ended, and 0 when he fell. The lowest health is in `goals`.
 - A kill is silent when it was made with a blade or no living enemy stood within the noise.
 
 A device kills through `applyHit`, so the rules send `Event.Kill` with the soldier's id and no weapon. `DeviceFired` only says that it went off. Never count both.

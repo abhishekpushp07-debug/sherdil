@@ -68,8 +68,8 @@ class ResultTest {
         assertEquals(Status.WON, result.status)
         assertEquals(Grade.A, result.grade)
         assertEquals(91, result.ticks)
-        assertEquals(75, attempt.settleDeeds(izzat = 100))
-        assertEquals(75, attempt.settleDeeds(izzat = 75), "Each deed is saved once")
+        assertEquals(listOf(Deed(50, DeedKind.HARM)), attempt.deeds)
+        assertEquals(100.0, result.health)
     }
 
     @Test
@@ -77,21 +77,23 @@ class ResultTest {
         win()
         assertEquals(Grade.S, attempt.result()?.grade)
         assertEquals(0.0, attempt.result()?.accuracy)
-        assertEquals(100, attempt.settleDeeds(izzat = 100))
+        assertEquals(emptyList(), attempt.deeds)
     }
 
     @Test
-    fun `Result · a tied man is remembered after a retry and paid for once`() {
+    fun `Result · a tied man is remembered after a retry, and only a won night is paid`() {
         tick { it.events += Tied(50) }
         lose()
         assertEquals(listOf(Deed(50, DeedKind.TIE)), attempt.result()?.deeds)
-        assertEquals(72, attempt.settleDeeds(izzat = 70))
+        assertEquals(0.0, attempt.result()?.health)
+        assertEquals(emptyList(), attempt.deeds, "A lost night costs and earns nothing")
         attempt.retry()
         assertNull(attempt.result())
         tick { it.events += Tied(50) }
         tick { it.events += Harmed(50) }
-        lose()
-        assertEquals(47, attempt.settleDeeds(izzat = 72))
+        assertEquals(emptyList(), attempt.deeds, "The night still goes on")
+        win()
+        assertEquals(listOf(Deed(50, DeedKind.TIE), Deed(50, DeedKind.HARM)), attempt.deeds)
         assertEquals(Grade.A, attempt.result()?.grade)
         assertEquals(1, attempt.result()?.retries)
     }
@@ -140,6 +142,15 @@ class ResultTest {
         lose()
         assertEquals(3, attempt.result()?.kills?.values?.sum())
         assertEquals(2, attempt.result()?.silentKills)
+    }
+
+    @Test
+    fun `Result · the health is what he has left at the end, and not the lowest`() {
+        tick { applyHit(it, Hit(soldier.id, 40.0, Cause.FALL, soldier.pos, by = null)) }
+        tick { it.soldier.hp = 90.0 }
+        win()
+        assertEquals(90.0, attempt.result()?.health)
+        assertEquals(60.0, attempt.result()?.goals?.lowestHealth)
     }
 
     @Test
