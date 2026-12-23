@@ -41,12 +41,13 @@ game around it, so these rules are the host's.
 - Save only through `StepSaves`, in the clock's `onTick`. It knows which modes and levels have checkpoints.
 - Give each capture to one `SaveWorker`, which writes away from the play thread. Before you open a save or use the store in
   any other way, close the worker. Otherwise a save that still waits may land afterwards.
-- After a failed save you may offer the same capture again. It never pushes out a newer one. What `onSaved` throws comes out of
+- After a failed save you may offer the same capture again to the same worker. There it never pushes out a newer one. Wait a few
+  seconds first, because a full disk stays full. What `onSaved` throws comes out of
   `close()`.
 - Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, call
   it an older save, and never open it without asking him.
 - When the player goes on, after opening a game or after coming back from another app, call `world.forgetFingers()` once before
-  the first tick. Take the controls of every tick from its answer with `fingers.input(touch)`, until he leaves again. He
+  the first tick. Do the same for a new run, at tick 0. Take the controls of every tick from its answer with `fingers.input(touch)`, until he leaves again. He
   stays hidden if he hid, and holds his fire if he was told to.
 - Put into `touch` only fingers that came down on a game control after that. A finger that lifts from the button that goes on, or
   that moves the camera, leaves `touch` as `Input()`.
@@ -55,10 +56,15 @@ game around it, so these rules are the host's.
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
   stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
   knows leave the bag. A changed map does not open.
-- When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player. `CouldNotRead` may pass, so try
-  again first. When it lasts, ask the player in the same way.
-- Call `clearTheWay()` only when he has chosen. It moves the files that cannot be opened aside and deletes none. Then ask
-  `offer(difficulty)` again. It finds the save before them, if there is one, and he may go on from it or begin again.
+- When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player what to do. `CouldNotRead` may pass,
+  so try again first. When it lasts and names files in `silent`, ask him too.
+- Ask him also during a run, when the game he plays opened well and no save succeeds. That is `BlockedByNewer`, or a `Failed`
+  that keeps naming files in `silent`. The save he plays from stays.
+- Call `clearTheWay()` only when he has chosen. After `CouldNotRead` or `Failed` pass the `silent` that he was asked about. It
+  moves the files that are in the way aside and deletes none. If it fails and names other files, nothing was moved, so ask
+  about those. After it is done, `offer(difficulty)` finds the save before them, if there is one. He may go on from it or
+  begin again, and saving works.
+- Close the `SaveWorker` before you call it, and make a new one afterwards.
 
 ## Messages
 
