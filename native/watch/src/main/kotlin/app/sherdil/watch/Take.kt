@@ -22,6 +22,7 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
@@ -45,6 +46,15 @@ val TAKES: Map<String, () -> Take> = mapOf(
     "breaking" to { fight("breaking", 14, breakingScene().world(14), 80.0, steadyPlayer()) },
     "slope" to { fight("slope", 1, hillside(), 170.0, ::upAndDown) },
     "shuffle" to { fight("shuffle", 1, wall(), 170.0, ::alongTheWall) },
+    // His gun is empty, and he loads it without once coming up.
+    "reload" to {
+        val world = wall(Options(autoReload = false)).also { it.soldier.gun!!.rounds = 0 }
+        fight("reload", 1, world, 170.0) { Input(aad = true, holdFire = true, reload = it.tick == 30L) }
+    },
+    "crouch" to { fight("crouch", 1, alone(null), 170.0, ::upDownAndRound) },
+    "crouch-slope" to { fight("crouch-slope", 1, alone(Hill), 170.0, ::upDownAndRound) },
+    // The same slope rises to the east, so he turns uphill and then about, downhill.
+    "crouch-slope-east" to { fight("crouch-slope-east", 1, alone(HillEast), 170.0, ::upDownAndRound) },
     // Nobody knows of the soldier, and he keeps still.
     "camp" to { fight("camp", 1, camp().world(1), 150.0) { Input(holdFire = true) } },
     // Pehli Raat. One player holds his fire until they are within 25 metres, the other shoots as soon as he sees them.
@@ -59,6 +69,11 @@ private object Hill : Terrain {
     override fun surface(at: Vec2) = Surface.SNOW
 }
 
+private object HillEast : Terrain {
+    override fun height(at: Vec2) = 0.25 * at.x
+    override fun surface(at: Vec2) = Surface.SNOW
+}
+
 /** The soldier on the slope, and far out of his sight two men who walk their beats, one up and down it and one along it. */
 private fun hillside() = World(
     seed = 1, Size(140.0, 70.0), Soldier(0, Vec2(20.0, 54.0), Player.HP).also { it[Slot.LONG0] = Gun(3, Weapon.INSAS) }, nextId = 4, terrain = Hill,
@@ -68,12 +83,35 @@ private fun hillside() = World(
 )
 
 /** One soldier behind a low wall twenty metres long, and nobody else. */
-private fun wall() = Scenario(
+private fun wall(options: Options = Options()) = Scenario(
     "shuffle", Size(40.0, 30.0), soldier = Vec2(20.0, 15.1), cover = listOf(ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(10.0, 14.0, 20.0, 0.6))), foes = emptyList(),
-).world(1)
+).world(1, options)
 
 /** He holds the button that keeps him down: a second at rest, two to the right, one at rest, two to the left and one at rest. */
 private fun alongTheWall(world: World) = Input(mx = when (world.tick / 30) { 1L, 2L -> 1.0; 4L, 5L -> -1.0; else -> 0.0 }, aad = true, holdFire = true)
+
+/** One soldier in the open, on level ground or in the middle of the slope with his face uphill, and nobody else. */
+private fun alone(hill: Terrain?): World {
+    val size = Size(40.0, 70.0)
+    val soldier = Soldier(0, Vec2(20.0, 35.0), Player.HP).also { it[Slot.LONG0] = Gun(3, Weapon.INSAS) }
+    return if (hill == null) World(seed = 1, size, soldier, nextId = 4) else World(seed = 1, size, soldier, nextId = 4, terrain = hill)
+}
+
+/**
+ * He stands for a second, crouches for three, stands for two and crouches again. Then he taps the stick north three times, turns
+ * right by 90 degrees and about by 180, and stands up. Only the stick turns him, so each turn is a push of one tick.
+ */
+private fun upDownAndRound(world: World): Input {
+    val tick = world.tick
+    val stance = if (tick in 30..119 || tick in 180..449) Stance.CROUCH else Stance.STAND
+    val (east, south) = when (tick) {
+        in 240..242, in 270..272, in 300..302 -> 0.0 to -0.5
+        330L -> 0.5 to 0.0
+        390L -> -0.5 to 0.0
+        else -> 0.0 to 0.0
+    }
+    return Input(mx = east, my = south, stance = stance, holdFire = true)
+}
 
 /** Three seconds each: he walks up, stands, runs up, runs along the slope, runs down and walks down. */
 private fun upAndDown(world: World): Input {
