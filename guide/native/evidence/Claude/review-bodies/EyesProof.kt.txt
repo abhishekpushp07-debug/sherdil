@@ -1,0 +1,112 @@
+package app.sherdil.actors.foe.tools
+
+import app.sherdil.actors.foe.*
+import app.sherdil.actors.hold.tools.corners
+import app.sherdil.actors.rig.*
+import app.sherdil.actors.rig.tools.*
+import app.sherdil.actors.rig.tools.Item
+import app.sherdil.rules.*
+import java.io.File
+
+private fun act(name: String) = ACTS.first { it.name == name }
+
+private fun shotFrom(degrees: Double) = Math.toRadians(degrees).let { Vec2(30 + 20 * kotlin.math.sin(it), 30 - 20 * kotlin.math.cos(it)) }
+
+private fun corner(items: List<Item>) = items.flatMap { it.points() }
+private fun Item.points() = (0 until mesh.vertices).map { i ->
+    fun row(r: Int) = (0..3).sumOf { k ->
+        val b = mesh.joints[i * 4 + k] * 16
+        mesh.weights[i * 4 + k] * ((0..2).sumOf { palette[b + it * 4 + r].toDouble() * mesh.places[i * 3 + it] } + palette[b + 12 + r])
+    }
+    Vec3(row(0), row(1), row(2))
+}
+
+/** As the player sees him who stands [away] metres before the soldier, on a phone 1080 pixels high, enlarged three times. */
+private fun seen(kind: FoeKind, name: String, away: Double): Cell {
+    val m = play(kind, act(name))
+    val feet = m.placement.feet
+    val eye = feet + Vec3(0.0, 4.65, away + 10.1)
+    val target = feet + Vec3(0.0, 0.85, 0.0)
+    val high = 2 * (target - eye).length * kotlin.math.tan(Math.toRadians(23.0)) * 180 / 1080
+    val small = draw(dressed(kind, m), Camera(eye, target, high), 130, 180)
+    val big = java.awt.image.BufferedImage(390, 540, java.awt.image.BufferedImage.TYPE_INT_RGB)
+    for (y in 0 until 540) for (x in 0 until 390) big.setRGB(x, y, small.getRGB(x / 3, y / 3))
+    return Cell("$name ${kind.id} %.0f m".format(away), big)
+}
+
+/** The rules take a tied man from the list of foes. His body is asked on. */
+private fun gone() {
+    val foe = Foe(1, FoeKind.BANDOOKCHI, Vec2(30.0, 30.0), 100.0, Routine.Stand)
+    val world = World(seed = 5, size = Size(80.0, 80.0), soldier = Soldier(0, Vec2(30.0, 50.0), 100.0), nextId = 10, foes = listOf(foe))
+    val body = FoeBody(1)
+    for (tick in 1..60) {
+        Rules.EMPTY.with(Stage.MOVE) { if (tick <= 40) foe.pos = Vec2(30.0, 30.0 + tick * 3.6 / 30) else it.foes.remove(foe) }.step(world, Input())
+        body.observe(world, Doing(Deed.TIED, 0, null, null, null))
+        if (tick in 39..46) println("GONE tick $tick hips at fraction 0, 0.5, 1: " + listOf(0.0, 0.5, 1.0).joinToString { "%.0f".format((body.sample(it)!!.let { m -> m.placement.frame * m.pose.frame(Bone.PELVIS).at }).z * 1000) })
+    }
+}
+
+fun main(args: Array<String>) {
+    if ("gone" in args) return gone()
+    if ("sides" in args) {
+        val sides = (1L..60L).map { seed ->
+            val m = play(FoeKind.BANDOOKCHI, Act("d", 170, Deed.AIM, dieAt = 50, from = shotFrom(seed * 47.0)), seed = seed)
+            // Which shoulder is under him?
+            if (m.pose.frame(Bone.UPPER_ARM_L).at.y < m.pose.frame(Bone.UPPER_ARM_R).at.y) "L" else "R"
+        }
+        println("SIDES " + sides.joinToString(""))
+        return
+    }
+    if ("yield" in args) {
+        val cells = listOf(false, true).flatMap { better ->
+            app.sherdil.actors.foe.EYES_PRONE = better
+            listOf(Deed.SURRENDER, Deed.TIED).filter { !better || it == Deed.SURRENDER }.flatMap { deed ->
+                val m = play(FoeKind.BANDOOKCHI, act(deed.name.lowercase()))
+                listOf(25.0, 90.0, 180.0).map { Cell("${deed.name} repaired $better", draw(dressed(FoeKind.BANDOOKCHI, m), Camera.around(m.placement.feet + Vec3(0.0, 1.0, 0.0), it + 180, 2.4), 300, 400)) }
+            }
+        }
+        app.sherdil.actors.rig.tools.sheet("eyes-yield", 9, cells)
+        return
+    }
+    if ("prone" in args) {
+        val cells = listOf(FoeKind.BANDOOKCHI, FoeKind.MACHINEGUN, FoeKind.NISHANCHI, FoeKind.PEHREDAR).flatMap { kind ->
+            listOf(false, true).flatMap { better ->
+                app.sherdil.actors.foe.EYES_PRONE = better
+                val m = play(kind, act("prone-aim"))
+                val gun = m.gun!!
+                val hand = m.placement.frame * m.pose.frame(Bone.HAND_L).at
+                val head = m.placement.frame * m.pose.frame(Bone.HEAD).at
+                val left = app.sherdil.actors.hold.SOCKETS.getValue(gun.weapon).support!!
+                println("PRONE ${kind.id} repaired $better left wrist %.0f mm from the place for his palm, muzzle at %.0f mm".format((hand - gun.frame * left.at).length * 1000, (gun.frame * app.sherdil.actors.hold.SOCKETS.getValue(gun.weapon).muzzle).y * 1000))
+                listOf(35.0, 90.0).map { from -> Cell("${kind.id} repaired $better", draw(dressed(kind, m), Camera.around(head, from + 180, 1.1, 12.0), 520, 400)) }
+            }
+        }
+        app.sherdil.actors.rig.tools.sheet("eyes-prone", 4, cells)
+        return
+    }
+    if ("player" in args) {
+        app.sherdil.actors.rig.tools.sheet("eyes-player", 12, listOf("stand" to 8.0, "aim" to 8.0, "surrender" to 8.0, "tied" to 8.0, "lying" to 8.0).flatMap { (n, d) -> FoeKind.entries.map { seen(it, n, d) } })
+        return
+    }
+    // Which deeds can be told from standing on guard?
+    val calm = play(FoeKind.BANDOOKCHI, act("stand"))
+    for (deed in Deed.entries) {
+        val m = play(FoeKind.BANDOOKCHI, Act("x", 60, deed))
+        val apart = Bone.entries.maxOf { (m.pose.frame(it).at - calm.pose.frame(it).at).length } * 1000
+        println("DEED %-10s farthest joint from WATCH %.0f mm, gun %s".format(deed, apart, m.gun?.weapon))
+    }
+    // How much clothing and gear lies under the ground, and what stands above him.
+    val from = listOf(8.0, 10.0, 16.0)
+    val seen = mutableListOf<Cell>()
+    for (kind in FoeKind.entries) for (way in from) {
+        if (kind.id == "dhaalwala") REPAIRED = way > 8
+        val m = play(kind, Act("d", 170, Deed.AIM, dieAt = 50), seed = way.toLong())
+        val worn = foeItems(kind, m.pose, m.placement, null).flatMap { it.lowHigh() }
+        println("LIES %-11s seed %3.0f lowest %5.0f mm highest %5.0f mm".format(kind.id, way, worn[0] * 1000, worn[1] * 1000))
+        val middle = m.placement.frame * m.pose.frame(Bone.PELVIS).at
+        seen += Cell("${kind.id} %.0f".format(way), draw(dressed(kind, m), Camera.around(Vec3(middle.x, 0.2, middle.z), 140.0, 2.0, 22.0), 380, 300))
+    }
+    app.sherdil.actors.rig.tools.sheet("eyes-lying", 3, seen)
+}
+
+private fun Item.lowHigh(): List<Double> = corner(listOf(this)).map { it.y }.let { listOf(it.min(), it.max()) }

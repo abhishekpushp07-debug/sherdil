@@ -147,49 +147,28 @@ class BodyTest {
 
     private fun Solved.chain(vararg bones: Bone) = bones.map { this[it].at.array() }
 
-    private class Fold(val section: Double, val cap: Double, val wrong: Double)
+    private class Fold(val section: Double, val wrong: Double)
 
     /**
-     * Folds elbow and knee in steps of 5 degrees. Returns the least section left, how far the cap of the joint still stands off it, and the most cloth inside out.
-     * In a tight fold a slice runs on into the crease and hides a flat kneecap, so the cap is measured by itself.
+     * Folds elbow and knee in steps of 5 degrees. Returns the least section left and the most cloth inside out. SculptureTest watches the outside of the bend.
      */
-    private fun fold(name: String, bones: List<Bone>, turnedIn: Double, spoil: (FloatArray) -> Unit = {}): Fold {
+    private fun fold(name: String, bones: List<Bone>, turnedIn: Double): Fold {
         val bind = PARTS.getValue(name).shape()
         val sculpture = solve(BIND)
         val (a, b, c) = bones
-        val round = cap(bind, sculpture, bones)
         var section = 9.0
-        var least = 9.0
-        var worst = 0
         var wrong = 0.0
         for (step in 0..29) {
             val pose = folded(step / 29.0).apply { bend(Bone.FOREARM_R, flex = 145 * step / 29.0, twist = turnedIn) }
             val man = solve(pose)
-            val moved = Measure.skin(bind, palette(pose).also(spoil))
+            val moved = Measure.skin(bind, palette(pose))
             val bend = Measure.bend(bind, moved, sculpture.chain(a, b, c), man.chain(a, b, c), (sculpture[a].turn * Vec3.RIGHT).array(), (man[a].turn * Vec3.RIGHT).array(), 0.45, 19)
             assertEquals(0, bend.missed, "$name has a hole at step $step")
             section = min(section, bend.area)
-            val stands = cap(moved, man, bones) / round
-            if (stands < least) { least = stands; worst = step * 5 }
             wrong = max(wrong, insideOut(moved, man[b].at, (man[a].at - man[b].at).unit() + (man[c].at - man[b].at).unit()))
         }
-        println("%-8s turned %3.0f: least section %.2f, cap stands at %.2f of %.0f mm near %d degrees, inside out %.1f cm2".format(name, turnedIn, section, least, round * 1000, worst, wrong * 1e4))
-        return Fold(section, least, wrong)
-    }
-
-    /** From the joint straight out to the cloth on the outside of the bend. */
-    private fun cap(shape: Shape, man: Solved, bones: List<Bone>): Double {
-        val (a, b, c) = bones.map { man[it].at }
-        val along = ((b - a).unit() + (c - b).unit()).unit()
-        val out = ((man[bones[0]].turn * Vec3.RIGHT) cross along).unit() * (if (bones[1] == Bone.SHIN_R) 1.0 else -1.0)
-        fun corner(i: Int) = Vec3(shape.positions[i * 3].toDouble(), shape.positions[i * 3 + 1].toDouble(), shape.positions[i * 3 + 2].toDouble()) - b
-        return (shape.indices.indices step 3).mapNotNull { t ->
-            val (p, q, r) = (0..2).map { corner(shape.indices[t + it]) }
-            val face = (q - p) cross (r - p)
-            val far = (p dot face) / (out dot face)
-            val hit = out * far
-            far.takeIf { it in 0.0..0.15 && listOf(p to q, q to r, r to p).all { (s, e) -> (((e - s) cross (hit - s)) dot face) >= 0 } }
-        }.max()
+        println("%-8s turned %3.0f: least section %.2f, inside out %.1f cm2".format(name, turnedIn, section, wrong * 1e4))
+        return Fold(section, wrong)
     }
 
     /** Cloth round a joint that faces the wrong way, leaving out the hollow of the bend, where it folds on itself unseen. The fold runs to 5 mm past the hinge. */
@@ -210,14 +189,8 @@ class BodyTest {
         val knee = listOf(Bone.THIGH_R, Bone.SHIN_R, Bone.FOOT_R)
         for (fold in listOf(fold("jacket", elbow, 0.0), fold("jacket", elbow, 80.0), fold("jacket", elbow, -80.0), fold("trousers", knee, 0.0))) {
             assertTrue(fold.section > 0.75, "a joint thins to ${fold.section}")
-            assertTrue(fold.cap > 0.75, "the outside of a joint sinks to ${fold.cap}")
             assertTrue(fold.wrong < 0.0002, "${fold.wrong} square metres turn inside out")
         }
-        // Let the cloth between thigh and shin follow both by plain averaging, as without a joint that bends by halves: the knee must be seen to collapse.
-        fun averaged(palette: FloatArray) {
-            for (i in 0 until JOINT_FLOATS) palette[Helper.KNEE_R.joint * JOINT_FLOATS + i] = (palette[Bone.THIGH_R.joint * JOINT_FLOATS + i] + palette[Bone.SHIN_R.joint * JOINT_FLOATS + i]) / 2
-        }
-        assertTrue(fold("trousers", knee, 0.0) { averaged(it) }.cap < 0.75)
     }
 
     @Test

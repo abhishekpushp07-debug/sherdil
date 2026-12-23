@@ -97,6 +97,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
         it.velocity = Vec2(-1.5, 1.25)
         it.posture = Posture.PEEK
         it.aiming = true
+        it.leaving = true
         it.vest = Armour(ArmourLevel.ONE, left = 50.5)
         it.helmet = Armour(ArmourLevel.TWO, left = 60.25)
     }
@@ -126,7 +127,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
     val input = Input(
         mx = 0.625, my = -0.5, sprint = true, stance = Stance.CROUCH, holdFire = false,
         tap = 7, mode = FireMode.AUTO, swap = Slot.SIDE, reload = true, drop = false, take = 12,
-        tie = true, aad = false, blind = true, roll = false, climb = true, dropPack = DropPack("bandage", 2),
+        tie = true, aad = false, blind = true, roll = false, climb = true, dropPack = DropPack("bandage", 2), heal = true,
     )
     world.resumeAt(Moment(tick = 120, random = -123_456_789, input))
     world.controls = world.lastControls

@@ -19,6 +19,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.contains
 import app.sherdil.rules.distance
+import app.sherdil.rules.hostile
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
@@ -53,8 +54,11 @@ sealed interface NightEvent : Event {
     data object ClueSeen : NightEvent
 }
 
-/** What has happened in the mission so far. These are facts only. The step, the clocks and the prompts follow from them. */
-class Night(val mission: Mission) : Part {
+/**
+ * What has happened in the mission so far. These are facts only. The step, the clocks and the prompts follow from them.
+ * The mission has the men of its level, and the seed says which men those are.
+ */
+class Night(val mission: Mission, internal val seed: Long = 0) : Part {
     init {
         require(mission.steps.map { it.kind } == PLAYED) { "Only a chain of ${PLAYED.joinToString { it.id }} can be played" }
     }
@@ -126,10 +130,11 @@ class Night(val mission: Mission) : Part {
         else -> null
     }
 
-    override fun copy() = Night(mission).also {
+    override fun copy() = Night(mission, seed).also {
         it.arrived = arrived
         it.pressure = pressure
-        spots.forEachIndexed { index, spot -> it.spotStates[index] = spot }
+        it.spotStates.clear()
+        it.spotStates += spots
         it.hutLoss = hutLoss
         it.givenOrders.putAll(orders)
         it.postHeld = postHeld
@@ -181,7 +186,7 @@ fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor)
     .with(Stage.END, ::playMission)
 
 /** The rules of a whole night. The cause of a loss is written down after everything that can end the run. */
-internal fun Rules.withNight(hut: String = Word.HUT.hinglish) = withMission().withLossRecord { hutAsPost(it, hut) }
+fun Rules.withNight(hut: String = Word.HUT.hinglish) = withMission().withLossRecord { hutAsPost(it, hut) }
 
 /** The name is for the loss screen, in the language of the player. The signal fire stands on the hut and gives it its id. */
 private fun hutAsPost(world: World, name: String) = with(Night.of(world)) { Post(mark.fire, name, hutHealth, HUT_HEALTH.toDouble()) }
@@ -191,8 +196,8 @@ private fun hutAsPost(world: World, name: String) = with(Night.of(world)) { Post
  *
  * A press: the thing is asked for now, and nothing at all was before. The hidden thing and the clue need one.
  * A hold: the same thing is asked for on both ticks. A device and the fire count the ticks of one hold, and any gap
- *   starts them at one again. A gap is letting go, another thing, a disturbance, or loading, where no finger is down.
- *   A retry goes on with the hold it had, because it must play like the replay.
+ *   starts them at one again. A gap is letting go, another thing, a disturbance, loading or a retry. After the last two
+ *   the host forgets the fingers, so what was down before does not count. The run log remembers when that was.
  * Letting go: nothing at all is asked for now, and the thing was before. The radio is his when he pressed it beside it,
  *   held it without leaving, and lets go there. Sliding to something else is not letting go.
  *
@@ -277,7 +282,7 @@ private fun Night.disturbed(world: World): Boolean {
  */
 private fun Night.takeRadio(world: World) {
     val scout = world.foe(collect.scout)
-    if (scout != null && (scout.hp <= 0.0 || !mindOf(world, scout).out)) scoutAt = scout.pos
+    if (scout != null && !(scout.hostile && mindOf(world, scout).out)) scoutAt = scout.pos
     // A man who was tied or has got away is not among the foes any more.
     val gone = scout == null || scout.hp <= 0.0
     if (radioAt == null && gone) radioAt = scoutAt

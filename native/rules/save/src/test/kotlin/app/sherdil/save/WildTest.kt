@@ -25,6 +25,7 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.addToBag
 import app.sherdil.rules.damageCover
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.guard
@@ -56,7 +57,9 @@ class WildTest {
         val now = world.tick
         fun pick(count: Int, salt: Long) = Math.floorMod((now + salt) * 7919 + salt * 31 + world.seed * 104_729, count.toLong()).toInt()
         if (now % 11 == 0L) world.foes.getOrNull(pick(maxOf(1, world.foes.size), 1))?.let { shootAt(world, it, Weapon.entries[1 + pick(if (world.seed % 4 == 0L) 9 else 2, 2)], man, 0.4) }
-        heal(man, if (world.seed % 4 == 0L) 5.0 else 90.0, Player.HP)
+        // In every fourth run he is left hurt, so that he has something to heal himself.
+        if (world.seed % 4 == 0L) heal(man, 5.0, 60.0) else heal(man, 90.0, Player.HP)
+        if (now == 0L) addToBag(man, "bandage", 5)
         if (now % 23 == 0L && world.items.size < 40) {
             val row = ITEM_ROWS[pick(ITEM_ROWS.size, 3)]
             val at = Vec2(man.pos.x.coerceIn(1.0, 23.0), man.pos.y.coerceIn(1.0, 23.0))
@@ -106,7 +109,7 @@ class WildTest {
         val records = Records(RULES, { Place(yard) })
         val seen = sortedSetOf<String>()
         // He leans out from behind high cover only in the last of these runs.
-        for (seed in (1L..16) + 33L) {
+        for (seed in (1L..16) + 29L) {
             val pilot = wild(seed)
             val live = yard.world(seed, Options(Difficulty.entries[(seed % 3).toInt()], autoReload = seed % 2 == 0L, autoSidearm = seed % 3 == 0L))
             var resumed = live.copy()
@@ -128,14 +131,14 @@ class WildTest {
 
     private val EVERYTHING = setOf(
         "vest", "helmet", "pack", "bag", "ducked", "peeking", "lean", "mark", "holding", "roll", "climb", "reload", "ammo type", "attachments", "warned", "held",
-        "blind", "tie", "dropPack",
+        "blind", "tie", "dropPack", "heal",
     )
 
     private fun World.shows(): Set<String> = with(soldier) {
         listOf(
             "vest" to (vest != null), "helmet" to (helmet != null), "pack" to (pack > 0), "bag" to (bag.size > 2),
             "ducked" to (guard == Guard.DUCKED), "peeking" to (guard == Guard.PEEKING), "lean" to ((shelter?.lean?.length ?: 0.0) > 0.1), "mark" to (shelter?.mark != null),
-            "holding" to (holding != null), "roll" to (action is Action.Roll), "climb" to (action is Action.Climb), "reload" to (action is Action.Reload),
+            "holding" to (holding != null), "roll" to (action is Action.Roll), "climb" to (action is Action.Climb), "heal" to (action is Action.Heal), "reload" to (action is Action.Reload),
             "ammo type" to (gun?.ammoType != null), "attachments" to (gun?.attachments.orEmpty().isNotEmpty()), "warned" to (gun?.warned == true),
             "held" to items.any { it.held }, "blind" to lastControls.blind, "tie" to lastControls.tie, "dropPack" to (lastControls.dropPack != null),
         ).filter { it.second }.map { it.first }.toSet()

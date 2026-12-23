@@ -68,13 +68,13 @@ class PreparationTest {
     }
 
     @Test
-    fun `Arrival · 3_1 m from the marker is not there yet, 3 m is, and nothing he carries changes`() {
+    fun `Arrival · 3_01 m from the marker is not there yet, 3 m is, and nothing he carries changes`() {
         val night = Played()
         night.toTrenchPack()
         night.toArmouryDoor()
         assertEquals("chowki7_reach", night.night.step?.id)
         val kit = night.man.kit()
-        night.man.pos = ARMOURY + Vec2(0.0, -3.1)
+        night.man.pos = ARMOURY + Vec2(0.0, -3.01)
         night.step()
         assertEquals("chowki7_reach", night.night.step?.id)
         night.man.pos = ARMOURY + Vec2(0.0, -3.0)

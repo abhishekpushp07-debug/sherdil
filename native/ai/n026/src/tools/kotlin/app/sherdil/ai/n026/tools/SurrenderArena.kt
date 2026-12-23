@@ -38,9 +38,12 @@ import app.sherdil.rules.times
 
 private const val SEEDS = 50L
 
-/** A squad breaks within a minute. Whoever runs has half a minute, and the rest goes on for a minute and a half. */
+/**
+ * A squad breaks within a minute, and the rest goes on for a minute and a half. Whoever runs has 45 seconds, because a Bhaari walks
+ * 1.6 metres in one and may first have to come round the wall.
+ */
 private const val FIGHT_TICKS = 60 * 30
-private const val RUN_TICKS = 30 * 30
+private const val RUN_TICKS = 45 * 30
 private const val AFTER_TICKS = 90 * 30
 
 /** The rules in this arena's own words: metres to give up in, metres to watch from, and ticks alone before he takes up arms. */
@@ -50,7 +53,11 @@ private const val ALONE = 40 * 30
 
 private val HOME = Vec2(50.0, 60.0)
 
-/** Eight men in the open or behind crates, nine to nineteen metres from the soldier. */
+/** The one thing here that nobody sees over, and the place behind it. */
+private val WALL = Shape.Box(53.0, 57.0, 7.0, 0.5)
+private val BEHIND_WALL = Vec2(56.5, 58.5)
+
+/** Eight men in the open or behind crates, nine to nineteen metres from the soldier. A high wall stands beside him. */
 private fun closeFight(seed: Long): Scenario {
     val rng = Rng(seed)
     val kinds = listOf(FoeKind.SARDAR, FoeKind.BHAARI, FoeKind.GOLABAAZ, FoeKind.PEHREDAR)
@@ -61,7 +68,9 @@ private fun closeFight(seed: Long): Scenario {
     val crates = List(6) { Shape.Box(rng.between(35.0, 64.0), rng.between(42.0, 54.0), 1.5, 1.0) }
         .filter { crate -> men.none { distance(it.pos, Vec2(crate.x + 0.75, crate.y + 0.5)) < 1.8 } }
     val plan = SquadPlan(listOf(PlannedSquad(1, men.map { it.id })), listOf(EntryPoint(1, Vec2(50.0, 14.0), EntryKind.DOOR)))
-    return Scenario("surrender", Size(100.0, 100.0), soldier = HOME, cover = crates.map { ScenarioCover(CoverKind.CRATE, it) }, foes = men, setups = listOf(plan))
+    return Scenario("surrender", Size(100.0, 100.0), soldier = HOME,
+        cover = crates.map { ScenarioCover(CoverKind.CRATE, it) } + ScenarioCover(CoverKind.BRICK_WALL, WALL),
+        foes = men, setups = listOf(plan))
 }
 
 /** One fight, what became of everybody, and what was against the rules. */
@@ -91,8 +100,8 @@ private class Surrenders(private val seed: Long) {
             check(world.tick < FIGHT_TICKS) { "Seed $seed: the squad never broke, at morale ${scene.morale}" }
             world.soldier.ammo.add(Calibre.MM556, Calibre.MM556.carry)
             // He stands and fires by himself, and changes his place for one second in four. After five seconds one heavy round in each
-            // second also finds the nearest man he sees. When he
-            // sees nobody he goes to look for them. On every other seed he throws a grenade at them.
+            // second also finds the nearest man he sees. When he sees nobody he goes to look for them. On every other seed he throws a
+            // grenade at them.
             val target = world.foes.filter { it.hostile && it.id in world.visible }.minByOrNull { distance(it.pos, world.soldier.pos) }
             step(if (target == null) towardsThem() else Input(mx = when (world.tick / 30 % 8) { 3L -> 1.0; 7L -> -1.0; else -> 0.0 })) {
                 if (target != null && world.tick >= 150 && world.tick % 30 == 0L) scene.shoot(target.id, Weapon.DMR)
@@ -108,19 +117,24 @@ private class Surrenders(private val seed: Long) {
 
     private fun towardsThem(): Input {
         val man = world.foes.filter { it.hostile }.minByOrNull { distance(it.pos, world.soldier.pos) } ?: return Input()
+        return towards(man.pos)
+    }
+
+    private fun towards(place: Vec2): Input {
         val here = world.soldier.pos
-        val corner = findPath(gridOf(world), here, man.pos)?.points?.find { distance(it, here) > 0.2 } ?: return Input()
+        val corner = findPath(gridOf(world), here, place)?.points?.find { distance(it, here) > 0.2 } ?: return Input()
         val way = (corner - here) * (1 / distance(corner, here))
         return Input(mx = way.x, my = way.y)
     }
 
     /**
-     * On a third of the seeds he stays. On another he goes away at once and does not come back. On the last he goes away, returns after
-     * some seconds to look at them, and leaves again.
+     * On a quarter of the seeds he stays. On another he goes away at once and does not come back. On the third he goes away, returns
+     * after some seconds to look at them, and leaves again. On the last he steps behind the wall, where he is near and sees nobody.
      */
     private fun after(now: Int): Input {
+        if (seed % 4 == 3L) return towards(BEHIND_WALL).copy(holdFire = true)
         val y = world.soldier.pos.y
-        val away = when (seed % 3) {
+        val away = when (seed % 4) {
             0L -> false
             1L -> true
             else -> now !in 600..1000
@@ -191,6 +205,7 @@ private class Surrenders(private val seed: Long) {
 }
 
 internal fun surrenderArena(): String {
+    println("Staged: the soldier cannot fall and never runs out, and after five seconds one sure round a second finds the nearest man he sees.")
     val fights = (1..SEEDS).map(::Surrenders)
     println(fights.joinToString("\n"))
     val faults = fights.flatMap { it.faults }

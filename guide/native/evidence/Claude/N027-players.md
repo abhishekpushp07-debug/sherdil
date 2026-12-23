@@ -128,6 +128,8 @@ Again with newer rules, 10 seeds (`--tests '*StrongRun'`):
 | v11 v2, hunts any number | COMMANDO | 6 | 4 | 0 | 40.0 | 57.8 | 40.0 | 52.2 | 2.1 | 0.0 | 8.4 | 43.3 | 29.6 |
 | v11 v2, hunts any number | SHERDIL | 3 | 7 | 0 | 79.4 | 62.8 | 41.6 | 47.2 | 3.6 | 0.0 | 9.0 | 40.5 | 52.5 |
 
+**The wins from the berm do not show that Sherdil is fair.** With the rules of bacb0f98, 40 seeds, v13 won 21 of 40 there and lost no health at all in 80 fights: the men see 45 m and he fires to 80 m. The players who start at the sandbags, v10 and v14, won 15 of 40 each, died 6 times and timed out 19 times. They are the better measure.
+
 # What is cover worth?
 
 At acb86ed8, 60 seeds, level 2 armour, the player in the open won 45, 7, 0, 0 and the one who stays in cover 44, 5, 0, 0. So the open was not really better; ten seeds were too few. Cover gained him nothing because this simple player ducks 1.5 s after every hit: he fired 1.60 rounds a second against 2.93, and lived twice as long under half the hit chance. Without that duck he won 53, 21 and 1 on Rangroot, Jawan and Sherdil. No rule change is suggested.
@@ -152,3 +154,39 @@ Again with newer rules, 20 seeds (`--tests '*CoverRun'`):
 | sandbags, ducks at each warning | JAWAN | 5 | 112.6 | 71 | 0.54 | 85.7 | 4.5 |
 | sandbags, ducks at each warning | COMMANDO | 0 | 88.9 | 76 | 0.59 | 107.5 | 3.3 |
 | sandbags, ducks at each warning | SHERDIL | 0 | 45.7 | 75 | 0.71 | 105.7 | 4.4 |
+
+## After the repairs in N024
+
+Before them, badly hurt men could heal again and again, and fights in cover dragged on to the time limit. Since de2945e28 each man falls back to heal once. 20 seeds, with sherdil-next 50f46b419 joined. On Rangroot and Jawan cover is now worth more than the open:
+
+| player | level | won of 20 | died | timed out | health lost | men patched up | seconds | ducked % | he fires a second | rounds at him | hits on him |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| in the open | RANGROOT | 13 | 7 | 0 | 80 | 1.5 | 57.9 | 0 | 1.08 | 41.5 | 11.2 |
+| in the open | JAWAN | 0 | 20 | 0 | 100 | 0.4 | 16.0 | 0 | 2.52 | 39.5 | 11.7 |
+| in the open | COMMANDO | 1 | 19 | 0 | 99 | 0.1 | 12.4 | 0 | 2.53 | 24.8 | 8.4 |
+| in the open | SHERDIL | 0 | 20 | 0 | 100 | 0.0 | 7.1 | 0 | 3.16 | 17.0 | 6.6 |
+| sandbags, ducks 1.5 s after a hit | RANGROOT | 16 | 4 | 0 | 52 | 2.6 | 74.7 | 25 | 1.03 | 72.9 | 8.1 |
+| sandbags, ducks 1.5 s after a hit | JAWAN | 2 | 17 | 1 | 97 | 2.0 | 47.0 | 37 | 1.22 | 86.9 | 11.4 |
+| sandbags, ducks 1.5 s after a hit | COMMANDO | 0 | 20 | 0 | 100 | 1.3 | 23.5 | 49 | 1.57 | 66.9 | 8.3 |
+| sandbags, ducks 1.5 s after a hit | SHERDIL | 0 | 20 | 0 | 100 | 0.6 | 16.7 | 50 | 1.63 | 47.5 | 6.7 |
+| sandbags, ducks only to reload | RANGROOT | 20 | 0 | 0 | 36 | 2.6 | 78.4 | 12 | 1.02 | 58.8 | 5.7 |
+| sandbags, ducks only to reload | JAWAN | 11 | 8 | 1 | 85 | 2.6 | 65.2 | 13 | 1.15 | 84.4 | 9.9 |
+| sandbags, ducks only to reload | COMMANDO | 0 | 20 | 0 | 100 | 1.1 | 22.1 | 23 | 2.11 | 66.2 | 8.3 |
+| sandbags, ducks only to reload | SHERDIL | 0 | 20 | 0 | 100 | 0.1 | 13.6 | 26 | 2.38 | 56.2 | 6.6 |
+| sandbags, ducks at each warning | RANGROOT | 14 | 0 | 6 | 3 | 2.8 | 146.4 | 60 | 0.49 | 52.6 | 0.8 |
+| sandbags, ducks at each warning | JAWAN | 5 | 2 | 13 | 14 | 3.5 | 160.2 | 69 | 0.48 | 75.3 | 1.3 |
+| sandbags, ducks at each warning | COMMANDO | 5 | 6 | 9 | 43 | 3.2 | 132.7 | 73 | 0.51 | 110.1 | 2.2 |
+| sandbags, ducks at each warning | SHERDIL | 3 | 13 | 4 | 72 | 2.1 | 95.8 | 72 | 0.52 | 122.1 | 3.3 |
+
+## Cover, judged on 100 seeds
+
+`:n027:test --tests '*CoverRun'` now plays 100 seeds on Jawan and on Commando. Twenty were too few: one more rule turned the verdict round. Both tables come from a trial join of N012, N022 (a919d5e8) and N023 (dc34790f) with N027. The second also has N024 at d2d85210, where men act on a place they know exactly from the sound of a shot. Armour of level 2.
+
+| Player | Jawan, without N024's rule | Commando | Jawan, with it | Commando |
+|---|---|---|---|---|
+| In the open | 27 | 5 | 11 | 1 |
+| Sandbags, ducks only to reload | 37 | 5 | **58** | **15** |
+| Sandbags, ducks 1.5 s after a hit | 24 | 1 | 38 | 8 |
+| Sandbags, ducks at each warning | 5 | 2 | 4 | 1 |
+
+Without N024's rule cover was worth little, and on Commando nothing. With it cover is clearly worth it. Whoever ducks at every warning hardly wins: he fires 0.31 rounds a second, and 41 of his 100 fights on Jawan reach the end of the three minutes.

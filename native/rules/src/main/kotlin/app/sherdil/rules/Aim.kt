@@ -182,7 +182,10 @@ private fun settlesOnAnother(world: World, best: Long): Boolean {
 internal fun chooseTarget(world: World) {
     val aim = world.soldier.aim
     val tap = world.controls.tap
-    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) aim.tapped = tap
+    if (tap != null && tap != world.lastControls.tap && tap in world.visible && world.foe(tap)?.hostile == true) {
+        aim.tapped = tap
+        stopHealing(world)
+    }
     val chosen = aim.tapped?.let(world::foe)
     if (chosen != null && chosen.hostile) {
         if (chosen.id in world.visible) aim.tappedHiddenTicks = 0 else aim.tappedHiddenTicks++
@@ -195,9 +198,9 @@ internal fun chooseTarget(world: World) {
     }
     aim.tapped = null
     aim.tappedHiddenTicks = 0
-    // A magazine keeps him from aiming, so until it is in he only watches the man he aimed at last.
-    val reloading = world.soldier.action is Action.Reload && !world.soldier.actionAllowsAim
-    val watched = (aim.target ?: aim.watched)?.takeIf { reloading }?.let(world::foe)?.takeIf { it.hostile }
+    // A magazine or healing keeps him from aiming, so until it is over he only watches the man he aimed at last.
+    val watching = world.soldier.healing || world.soldier.action is Action.Reload && !world.soldier.actionAllowsAim
+    val watched = (aim.target ?: aim.watched)?.takeIf { watching }?.let(world::foe)?.takeIf { it.hostile }
     aim.watched = watched?.id
     val before = aim.target
     aim.coveredTicks = if (covered(world, before?.let(world::foe))) minOf(aim.coveredTicks + 1, COVERED_TICKS) else 0
@@ -221,13 +224,13 @@ private fun rememberPlace(world: World, faced: Long?) {
  */
 internal fun faceTarget(world: World) {
     val soldier = world.soldier
-    if (soldier.gait == Gait.SPRINT || soldier.guard == Guard.DUCKED || soldier.action is Action.Roll || soldier.action is Action.Climb) return
+    if (soldier.gait == Gait.SPRINT || soldier.goesDown || soldier.action is Action.Roll || soldier.action is Action.Climb) return
     val target = (soldier.aim.target ?: soldier.aim.watched)?.let(world::foe) ?: return faceStick(world)
     val at = soldier.aim.seenAt ?: target.pos
     if (at != soldier.pos) soldier.heading = headingOf(at - soldier.pos)
 }
 
-private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim && guard != Guard.DUCKED
+private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim && !goesDown
 
 /** Counts down before the first shot at a new target or from a new gun. Busy hands start it again. */
 internal fun settle(world: World) {

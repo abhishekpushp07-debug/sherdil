@@ -1,5 +1,6 @@
 package app.sherdil.save
 
+import app.sherdil.rules.Deck
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Event
 import app.sherdil.rules.FireMode
@@ -49,7 +50,7 @@ class AdverseTest {
 
     @Test
     fun `Header · any difference between the map and its scenario stops a capture`() {
-        val edits = listOf(range().copy(size = Size(60.0, 121.0)), range().copy(zones = listOf(patch)), range().copy(weather = Weather.FOG))
+        val edits = listOf(range().copy(size = Size(60.0, 121.0)), range().copy(zones = listOf(patch)), range().copy(weather = Weather.FOG), range().copy(decks = listOf(Deck.Floor(Shape.Box(1.0, 1.0, 2.0, 2.0), 3.0))))
         for (edit in edits) assertIs<Captured.Refused>(records(scenario = edit).capture(played(ticks = 1), attempt = 1, step = 1))
     }
 
@@ -96,10 +97,11 @@ class AdverseTest {
         val before = payload {}
         val places = listOf(
             press { it.copy(sprint = false) }, press { it.copy(holdFire = true) }, press { it.copy(reload = false) }, press { it.copy(drop = true) },
-            press { it.copy(tie = false) }, press { it.copy(aad = true) }, press { it.copy(blind = false) }, press { it.copy(roll = true) }, press { it.copy(climb = false) },
+            press { it.copy(tie = false) }, press { it.copy(aad = true) }, press { it.copy(blind = false) }, press { it.copy(roll = true) }, press { it.copy(climb = false) }, press { it.copy(heal = false) },
             { it.soldier.sprintArmed = true }, { it.soldier.bumped = false }, { it.soldier.gun!!.warned = false }, { it.items[2].held = false },
+            { it.foes[0].aiming = false }, { it.foes[0].leaving = false },
         ).map { change -> payload(change).let { after -> before.indices.single { before[it] != after[it] } } }
-        assertEquals(listOf(22, 34, 62, 63, 73, 74, 75, 76, 77, 259, 268, 516, 1448), places)
+        assertEquals(listOf(22, 34, 62, 63, 73, 74, 75, 76, 77, 94, 260, 269, 517, 1451, 1054, 1056), places)
     }
 
     private val plain = records().save(fullWorld())

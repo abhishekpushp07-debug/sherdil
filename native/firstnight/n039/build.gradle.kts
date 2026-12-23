@@ -7,6 +7,7 @@ configurations[tools.implementationConfigurationName].extendsFrom(configurations
 
 dependencies {
     "testImplementation"(tools.output)
+    "testImplementation"(testFixtures("app.sherdil:save:0.1.0"))
 }
 
 fun goldenTask(name: String, about: String, setup: JavaExec.() -> Unit) = tasks.register<JavaExec>(name) {

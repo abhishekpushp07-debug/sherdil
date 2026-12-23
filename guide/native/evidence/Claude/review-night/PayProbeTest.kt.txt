@@ -1,0 +1,38 @@
+package app.sherdil.checkpoint
+
+import app.sherdil.firstnight.FirstNight
+import app.sherdil.firstnight.loss.afterNight
+import app.sherdil.firstnight.loss.claim
+import app.sherdil.rules.Status
+import app.sherdil.save.Claim
+import java.io.File
+import kotlin.test.Test
+import org.junit.jupiter.api.io.TempDir
+
+class PayProbeTest {
+    @TempDir
+    lateinit var folder: File
+
+    private fun won() = FirstNight.attempt(7).apply { world.status = Status.WON }
+
+    @Test
+    fun pay() {
+        val store = ProfileStore(disk(folder))
+        store.begin(1)
+        val after = store.open().afterNight(won(), number = 1)
+        println("PROBE afterNight ${after.claimed} paid by save ${store.save(after)} on disk ${store.open().claimed}")
+        println("PROBE first night claim pays ${store.claim(Claim(1, "chowki7_won"))}")
+        store.begin(2)
+        println("PROBE afterNight says for night 2: ${store.open().afterNight(won(), number = 2).claimed}")
+        println("PROBE second night claim pays ${store.claim(Claim(2, "chowki7_won"))} total ${store.open().claimed}")
+    }
+
+    @Test
+    fun repaired() {
+        val store = ProfileStore(disk(folder))
+        for (number in 1L..2L) {
+            store.begin(number)
+            println("PROBE repaired night $number pays ${won().claim(number, store.open().claimed)?.let(store::claim)}")
+        }
+    }
+}

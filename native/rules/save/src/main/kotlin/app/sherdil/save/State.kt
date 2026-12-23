@@ -74,7 +74,7 @@ internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, 
         header.seed, scenario.size, nextId = long(), soldier = soldier(fromOlderRules),
         foes = list { foe() }, civilians = list { civilian() }, items = list { item() }, cover = list { cover() },
         zones = scenario.zones, scenarioId = scenario.id, options = options,
-        weather = scenario.weather, lamps = scenario.lamps, terrain = place.terrain,
+        weather = scenario.weather, lamps = scenario.lamps, terrain = place.terrain, decks = scenario.decks,
     )
     world.resumeAt(moment)
     world.controls = moment.lastControls
@@ -135,6 +135,7 @@ fun SaveWriter.input(input: Input) {
         text(it.itemId)
         int(it.count)
     }
+    flag(input.heal)
 }
 
 fun SaveReader.input() = Input(
@@ -155,6 +156,7 @@ fun SaveReader.input() = Input(
     roll = flag(),
     climb = flag(),
     dropPack = optional { DropPack(itemId = text(), count = int()) },
+    heal = flag(),
 )
 
 /** The facts a body is built with come first, and the ones that are set on it follow. */
@@ -260,6 +262,12 @@ private fun SaveWriter.action(action: Action) {
             text("climb")
             optional(action.way) { way(it) }
         }
+        is Action.Heal -> {
+            text("heal")
+            text(action.itemId)
+            double(action.limit)
+            double(action.left)
+        }
     }
     int(action.ticksLeft)
 }
@@ -270,6 +278,7 @@ private fun SaveReader.action(): Action = when (val kind = text()) {
     "roll" -> Action.Roll(heading = double(), then = choice(Stance.entries), ticksLeft = int())
     "recover" -> Action.Recover(ticksLeft = int())
     "climb" -> Action.Climb(way = optional { way() }, ticksLeft = int())
+    "heal" -> Action.Heal(itemId = text(), limit = double(), left = double(), ticksLeft = int())
     else -> throw IllegalArgumentException("No action is called $kind")
 }
 
@@ -380,6 +389,7 @@ private fun SaveWriter.foe(foe: Foe) {
     choice(foe.posture)
     flag(foe.aiming)
     flag(foe.surrendered)
+    flag(foe.leaving)
 }
 
 private fun SaveReader.foe() =
@@ -388,6 +398,7 @@ private fun SaveReader.foe() =
         it.posture = choice(Posture.entries)
         it.aiming = flag()
         it.surrendered = flag()
+        it.leaving = flag()
     }
 
 private fun SaveWriter.routine(routine: Routine) = when (routine) {

@@ -59,6 +59,8 @@ data class Order(val knees: Double, val hips: Double, val trunk: Double, val tru
 }
 
 private const val GUN = "GUN"
+private const val MUZZLE = "MUZZLE"
+private val GUN_ENDS = setOf(GUN, MUZZLE)
 private val LEGS = Side.entries.flatMap { listOf(shin(it), foot(it), toe(it)) }.map { it.name }.toSet()
 private const val DISPLAY = 1 / 60.0
 
@@ -92,6 +94,7 @@ private val PIECES: Array<Bone> by lazy {
 }
 
 private val OF: Map<Bone, List<Int>> by lazy { PIECES.indices.groupBy { PIECES[it] } }
+private val SLIPS = Side.entries.flatMap { listOf(thigh(it), foot(it)) }
 private val TRUNK = listOf(Bone.PELVIS, Bone.CHEST, Bone.HEAD)
 
 private val TRIANGLES: IntArray by lazy { BODY.parts.values.reduce(IntArray::plus) }
@@ -153,23 +156,27 @@ class Measure(
 
     /**
      * The farthest any point of skin or gun moves along the ground while it touches it. A rolling body passes,
-     * because the point of it that touches stands still. A gun counts from the frame [gunFrom], when it has left his hands. Without [man] it asks only for the gun.
+     * because the point of it that touches stands still. A gun counts from the frame [gunFrom], when it has left his hands.
+     * [parts] chooses among the pieces of him, and nothing before the first of [frames] counts.
      */
-    fun slide(gunFrom: Int = take.size, man: Boolean = true): Worst {
-        val skin = (if (man) PIECES.indices.asSequence() else emptySequence()).map { v -> PIECES[v].name to creep(0) { f -> skins[f].at(v) } }
-        val gun = if (gunFrom > take.lastIndex) emptySequence() else gunPoints[gunFrom].indices.asSequence().map { i -> GUN to creep(gunFrom) { f -> gunPoints[f][i] } }
+    fun slide(gunFrom: Int = take.size, frames: IntRange = take.indices, parts: (Bone) -> Boolean = { true }): Worst {
+        val skin = PIECES.indices.asSequence().filter { parts(PIECES[it]) }.map { v -> PIECES[v].name to creep(frames) { f -> skins[f].at(v) } }
+        val gun = if (gunFrom > take.lastIndex) emptySequence() else gunPoints[gunFrom].indices.asSequence().map { i -> GUN to creep(gunFrom..take.lastIndex) { f -> gunPoints[f][i] } }
         return (skin + gun).map { (part, far) -> Worst(far.first * 1000, far.second, part) }.maxByOrNull { it.value } ?: Worst(0.0, take.lastIndex, GUN)
     }
+
+    /** The first frame with his hips on the ground, or the last one when they never come down. */
+    fun hipsDown(): Int = take.indices.firstOrNull { f -> OF.getValue(Bone.PELVIS).minOf { above(skins[f].at(it)) } < RESTS } ?: take.lastIndex
 
     /** The fastest joint or end of the gun. */
     fun speed(): Worst = worst(1..take.lastIndex) { f -> marks(f).keys.intersect(marks(f - 1).keys).map { it to (velocity(f, it)).length } }
 
     /**
      * The largest change of speed from one frame to the next. A pop shows here even when it is small, and so does a hard stop.
-     * With [legs] it asks for knees and feet, which kick much harder in any run, and without it for the rest and the gun.
+     * With [legs] it asks for knees and feet, which kick much harder in any run, and without it for the rest and the [gun].
      */
-    fun kick(legs: Boolean = false): Worst = worst(2..take.lastIndex) { f ->
-        listOf(f, f - 1, f - 2).map { marks(it).keys }.reduce(Set<String>::intersect).filter { (it in LEGS) == legs }
+    fun kick(legs: Boolean = false, gun: Boolean = true): Worst = worst(2..take.lastIndex) { f ->
+        listOf(f, f - 1, f - 2).map { marks(it).keys }.reduce(Set<String>::intersect).filter { (it in LEGS) == legs && (gun || it !in GUN_ENDS) }
             .map { it to (velocity(f, it) - velocity(f - 1, it)).length * DISPLAY / dt }
     }
 
@@ -251,11 +258,17 @@ class Measure(
     /** How deep the gun and the man are in each other. While he holds it his gloves are, so ask only when he has let go. */
     fun gunInMan(frame: Int = take.lastIndex): Worst {
         val skin = skins[frame]
-        val inGun = guns[frame].maxOfOrNull { bar -> bar.box().let { (box, half) -> skin.all().maxOf { p -> (box.inverse() * p).let { minOf(half.x - Math.abs(it.x), half.y - Math.abs(it.y), half.z - Math.abs(it.z)) } } } } ?: 0.0
-        // A thin barrel passes between two corners of the skin, so ask for its middle line too.
-        val inMan = guns[frame].flatMap { bar -> bar.box().let { (box, half) -> (-4..4).map { box * Vec3(0.0, 0.0, half.z * it / 4) } } }
-            .filter { p -> skin.all().any { (it - p).length < 0.15 } }.map { doubleArrayOf(it.x, it.y, it.z) }
-            .filter { Mesh.winding(skin, TRIANGLES, it) > 0.5 }.maxOfOrNull { Mesh.distance(skin, TRIANGLES, it) } ?: 0.0
+        fun FloatArray.depth(triangles: IntArray, p: Vec3) = doubleArrayOf(p.x, p.y, p.z).let { if (Mesh.winding(this, triangles, it) > 0.5) Mesh.distance(this, triangles, it) else 0.0 }
+        val inGun = guns[frame].maxOfOrNull { part ->
+            val (box, half) = part.box()
+            val near = skin.all().filter { p -> (box.inverse() * p).let { Math.abs(it.x) < half.x && Math.abs(it.y) < half.y && Math.abs(it.z) < half.z } }.toList()
+            // The box round a gun is mostly air, so ask the gun itself.
+            if (near.isEmpty()) 0.0 else part.points().let { gun -> near.maxOf { gun.depth(part.mesh.parts.values.reduce(IntArray::plus), it) } }
+        } ?: 0.0
+        // Barrel, stock and magazine pass between two corners of the skin, so ask one corner of the gun in every 2 cm, and the middle of the barrel.
+        val barrel = take[frame].gun?.let { gun -> SOCKETS.getValue(gun.weapon).muzzle.let { muzzle -> (0..12).map { gun.frame * Vec3(0.0, muzzle.y, muzzle.z * it / 12) } } }.orEmpty()
+        val corners = gunPoints[frame].distinctBy { Triple(floor(it.x / 0.02), floor(it.y / 0.02), floor(it.z / 0.02)) }
+        val inMan = (barrel + corners).filter { p -> skin.all().any { (it - p).length < 0.15 } }.maxOfOrNull { skin.depth(TRIANGLES, it) } ?: 0.0
         return Worst(max(0.0, max(inGun, inMan)) * 1000, frame, GUN)
     }
 
@@ -277,12 +290,16 @@ class Measure(
         add(Finding("limits", pastLimits(), 1.0))
         add(Finding("sunk", sunk(), 15.0))
         add(Finding("inside", inside(), 15.0))
-        add(Finding("slide", slide(), 20.0))
-        if (take.last().gun != null) add(Finding("gun slide", slide(letsGo(), man = false), 20.0))
+        // While he goes down his boots and thighs may slip a little farther.
+        val down = hipsDown()
+        add(Finding("slide", maxOf(slide { it !in SLIPS }, slide(frames = down..take.lastIndex) { it in SLIPS }, compareBy { it.value }), 20.0))
+        add(Finding("leg slide", slide(frames = 0..down) { it in SLIPS }, 30.0))
+        if (take.last().gun != null) add(Finding("gun slide", slide(letsGo()) { false }, 20.0))
         add(Finding("bounces", bounces(), 20.0))
         add(Finding("order", order()?.late?.let { (part, late) -> Worst(late * 1000, take.lastIndex, part) } ?: Worst(0.0, 0, "HIPS"), 50.0))
         add(Finding("speed", speed(), 13.0))
-        add(Finding("kick", kick(), 2.5))
+        // A rifle that he drops hits the ground at 3 to 4 m/s, and that stop is right.
+        add(Finding("kick", kick(gun = false), 2.5))
         add(Finding("leg kick", kick(legs = true), 9.0))
         add(Finding("turn", turn(), 25.0))
         add(Finding("twitch", twitch(), 12.0))
@@ -323,12 +340,12 @@ class Measure(
     }
 
     /** The widest span along the ground of one point in one touch, with the frame that completed it. */
-    private inline fun creep(from: Int, at: (Int) -> Vec3): Pair<Double, Int> {
-        var most = 0.0 to from
+    private inline fun creep(frames: IntRange, at: (Int) -> Vec3): Pair<Double, Int> {
+        var most = 0.0 to frames.first
         val low = DoubleArray(WAYS.size)
         val high = DoubleArray(WAYS.size)
         var touching = false
-        for (f in from..take.lastIndex) {
+        for (f in frames) {
             val p = at(f)
             val touches = above(p) < TOUCH
             if (touches) for ((i, way) in WAYS.withIndex()) {
@@ -352,7 +369,7 @@ class Measure(
     /** Every joint and both ends of the gun. */
     private val marked = HashMap<Int, Map<String, Vec3>>()
     private fun marks(f: Int) = marked.getOrPut(f) {
-        Bone.entries.associate { it.name to men[f][it].at } + take[f].gun?.let { mapOf(GUN to it.frame.at, "MUZZLE" to it.frame * SOCKETS.getValue(it.weapon).muzzle) }.orEmpty()
+        Bone.entries.associate { it.name to men[f][it].at } + take[f].gun?.let { mapOf(GUN to it.frame.at, MUZZLE to it.frame * SOCKETS.getValue(it.weapon).muzzle) }.orEmpty()
     }
 
     private fun turns(f: Int): Map<String, Quat> = Bone.entries.associate { it.name to men[f][it].turn } + take[f].gun?.let { mapOf(GUN to it.frame.turn) }.orEmpty()

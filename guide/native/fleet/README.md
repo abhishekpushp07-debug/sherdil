@@ -147,6 +147,21 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 61. **A gun that settles keeps its man.** Nobody who only comes first in the order takes the target while the gun is still settling on a man he may shoot. A tap, a death, hands up, hiding, or a man very near change it at once. (N008)
 62. **When the post is safe, attackers who are not fighting break off and leave.** Those in a fight go on. (N039)
 63. **The first duck protects at once**, though his body needs four ticks: doubt goes to the player. Coming back from a peek he waits the five ticks, and from the tick he goes down he starts no new shot. (N012)
+64. **He can heal himself.** The first night gives him two bandages, but no pocket built the rule. Input `heal`, a press: the smallest item that still helps, with the numbers of `design2/gear.json`. It is spent at the start and health rises evenly. His gun stays silent meanwhile, he walks at most; behind cover it goes on. As the scorecard asks, being hit breaks it off, and so do sprint, roll, climb, swap, take, tie and a shot he asks for (tap, blind fire). What he has gained stays. (native/rules, built by N034's machine)
+65. **A man who runs away is no target.** His own aim leaves him out, like a man who has given up, and a tap cannot mark him. A round in the air or a blast can still hit him. The mark is `leaving` on `Foe`. (N026 sets it, N008 reads it)
+66. **A stair is walked, not jumped.** On it his height grows evenly with the way he has gone; sight, sound and rounds use the real height. On Chowki 7 it runs straight along the east wall of the hut, 18 treads of 0.30 m. (rule N012, map N039, legs N019)
+67. **Izzat of a mission counts for its first won night only**, like the completion credit. A lost or restarted night did not happen. (N044, N034)
+68. **A man may flank, rush and throw at the newest place he knows**, seen by himself or heard exactly by a shot, not by footsteps. The grenade keeps its 6 s, its warning and its way out. Measured before: three players who stay in one place of the trench never died on any level, and nobody flanked them or threw a grenade. (N024)
+69. **A flanker breaks off when he is hit or rounds pass close**, not because the soldier's gun turns towards him. (N024)
+70. **A roll with the stick still held runs on.** Nobody is caught by cover he runs from; without the stick a roll that ends beside cover ends ducked. (N012.20)
+71. **An empty gun without rounds gives way to the pistol, also later**, as soon as a man he may shoot is in the pistol's reach, and not only in the tick of the last shot. With reserve left the older rule stays. (N009)
+72. **A round that goes wide wears the breakable cover it strikes**, like one that hits. (N010, N008)
+73. **The first night teaches healing once.** The first time he is below 60 health, has a bandage, stands behind cover and was not hit for 2 seconds, the heal button pulses with one line. It ends when he heals, leaves cover or is hit, and comes back at most once more. (M11 in N041's build, text with M19, rule of decision 64)
+74. **Each of his rounds pushes the camera** 0.15 to 0.2 degrees up and back in 3 to 4 ticks. It never moves the aim, never adds up in a burst and can be switched off. (Codex, N029; tried first in the film camera of M05)
+75. **After a reload from an empty magazine he pulls the bolt**, inside the time the reload has today. Pictures only. (M10)
+76. **Height follows a change of stance over its ticks** in the rules, for him and for the men, instead of jumping at one end. One change with one new golden. (M07 with M01 and M03)
+77. **Only a won night writes izzat, in both directions.** A lost or practice night writes nothing, because he plays the same night again; the loss screen still shows the counts and the grade. This settles "won or lost" on the card of N039.19. (M19)
+78. **A man who has begun a run to cover finishes it**, also when he comes within his own sight of the soldier. Before, he dropped it in the open and walked on under fire. It makes the fight harder; that is balanced by how many men fight at once and by the pace of the waves, never by worse men. For the simple test player the goal over at least 120 seeds is: Rangroot 70 % and more, Jawan about half, Commando a quarter, Sherdil a tenth. (M13, balance M17 and M19)
 
 ## From stand-ins to one real enemy
 

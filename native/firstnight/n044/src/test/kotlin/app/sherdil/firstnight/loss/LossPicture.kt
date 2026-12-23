@@ -1,5 +1,6 @@
 package app.sherdil.firstnight.loss
 
+import app.sherdil.save.Language
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Font
