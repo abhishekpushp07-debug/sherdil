@@ -127,6 +127,10 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 41. **A muzzle flash is only a picture.** It gives nobody away in the first night. The groups come out of cover about 35 m away instead, because a rifleman sees 22.5 m in the dark. (N039)
 42. **He shoots at a man he may shoot.** That means nobody protected is in the line and a steady aim reaches `fire_at`. Such a man comes before all others; a tapped man always stays the target. (N008)
 43. **New owners.** M11 takes N041, M04 takes N043, M05 builds `native/watch`, a film tool that shows a real fight, M06 reviews `native/ai` as a whole and M02 `native/rules`.
+44. **A dropped gun holds the rounds that were left in it**, at most one magazine, for the dead and for a man who gives up alike. `drops` on `FoeKind` says which gun a kind leaves behind. (M16 builds it in the rules, N073 reads it)
+45. **Men behind cover stay down about 15 s after the last shot**, then they come out, not all in the same second. (N023)
+46. **The bodies of the foes** are a gap in the plan: no pocket says how a man falls, aims, reloads or gives up. M02 builds `app.sherdil.actors.foe`, falls first.
+47. **The phone may have Android 8.** `native/rules/gradlew -p native/android-api check` looks through everything that goes into the game for calls it does not know. Run it before you publish code that uses a new Java function.
 
 ## From stand-ins to one real enemy
 
