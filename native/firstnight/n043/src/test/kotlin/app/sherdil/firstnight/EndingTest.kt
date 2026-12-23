@@ -12,7 +12,11 @@ class EndingTest {
 
     /** The host of one ending. It writes down what starts on which tick after the win, by the clock of the ending. */
     private class Host(val night: Played, saved: Int?) {
-        val message = RadioMessage(night.attempt, saved)
+        init {
+            with(night.attempt.sitting.notes) { if (saved == null) remove("n043.heard") else put("n043.heard", saved) }
+        }
+
+        val message = RadioMessage(night.attempt)
         val ending = Ending(message)
         val ignitions = mutableListOf<Int>()
         val phrases = mutableListOf<Pair<Int, Phrase>>()
@@ -40,14 +44,16 @@ class EndingTest {
         night.take(ChowkiId.RADIO)
         night.toTheFire()
         night.hold(ChowkiId.FIRE, 89)
-        // The host steps while he still plays, too.
-        return heard.map { Host(night, it) }.onEach { it.step() }
+        // Each plays on by himself from here. The host steps while he still plays, too.
+        return heard.map { Host(night.twin(), it) }.onEach { it.step() }
     }
 
     private fun List<Host>.win() = also {
-        for (host in this) assertNull(host.ending.fire)
-        first().night.hold(ChowkiId.FIRE, 1)
-        assertEquals(Status.WON, first().night.world.status)
+        for (host in this) {
+            assertNull(host.ending.fire)
+            host.night.hold(ChowkiId.FIRE, 1)
+            assertEquals(Status.WON, host.night.world.status)
+        }
     }
 
     private fun starts(phrases: List<Phrase>) = phrases.indices.map { index -> IGNITION_TICKS + phrases.take(index).sumOf { it.ticks } to phrases[index] }
@@ -212,11 +218,12 @@ class EndingTest {
         for (steps in listOf(0, 1, IGNITION_TICKS + 5, IGNITION_TICKS + Phrase.INSIDE.ticks, IGNITION_TICKS + Phrase.INSIDE.ticks + 1, ends)) {
             val closed = almost(2).win().single()
             repeat(steps) { closed.step() }
-            val opened = Host(closed.night, closed.message.heard)
+            val heard = closed.message.heard
+            val opened = Host(closed.night, heard)
             assertNull(opened.ending.result, "Closed after $steps ticks")
             opened.toTheResult()
             assertEquals(listOf(0), opened.ignitions)
-            assertEquals(starts(all.drop(closed.message.heard - 2)), opened.phrases)
+            assertEquals(starts(all.drop(heard - 2)), opened.phrases)
         }
     }
 

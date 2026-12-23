@@ -73,10 +73,10 @@ class RadioInterruptedTest {
         val (night, message) = begun()
         assertEquals(0, message.heard)
         // The phone closes the game in the middle of the first phrase, then of the last.
-        val second = RadioMessage(night.attempt, message.heard)
+        val second = RadioMessage(night.attempt)
         assertEquals(MESSAGE, night.listen(second, whole - 5))
-        val third = RadioMessage(night.attempt, second.heard)
+        val third = RadioMessage(night.attempt)
         assertEquals(listOf(Phrase.INSIDE), night.listen(third, whole))
-        assertEquals(emptyList(), night.listen(RadioMessage(night.attempt, third.heard), whole))
+        assertEquals(emptyList(), night.listen(RadioMessage(night.attempt), whole))
     }
 }
