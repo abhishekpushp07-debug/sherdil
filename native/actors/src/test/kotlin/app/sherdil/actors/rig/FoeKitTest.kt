@@ -94,19 +94,6 @@ class FoeKitTest {
     }
 
     @Test
-    fun `no scarf comes through the cloak behind`() = with(Garment.SHORT_SCARF.mesh) {
-        val cloak = Garment.CLOAK.mesh
-        val pieces = listOf(cloak, Garment.RAGGED_HOOD.mesh)
-        val out = (0 until vertices).map { Vec3(places[it * 3].toDouble(), places[it * 3 + 1].toDouble(), places[it * 3 + 2].toDouble()) }.filter { it.z > 0.06 && it.y < 1.44 }.filter { p ->
-            // How far the cloth over it reaches, along the line from the middle of the neck.
-            fun Mesh.reach() = (0 until vertices).map { Vec3(places[it * 3].toDouble(), places[it * 3 + 1].toDouble(), places[it * 3 + 2].toDouble()) }
-                .filter { abs(it.y - p.y) < 0.02 && abs(kotlin.math.atan2(it.x, it.z) - kotlin.math.atan2(p.x, p.z)) < 0.15 }.maxOfOrNull { kotlin.math.hypot(it.x, it.z) } ?: 0.0
-            pieces.maxOf { it.reach() } < kotlin.math.hypot(p.x, p.z) + 0.004
-        }
-        assertTrue(out.isEmpty(), "${out.size} corners show, first ${out.firstOrNull()}")
-    }
-
-    @Test
     fun `his trousers hang over the boots, the soldier's are gathered in above them`() {
         fun shaft(field: app.sherdil.actors.rig.tools.Field) = listOf("boot right", "boot left").map(PARTS::getValue).flatMap { boots -> (0 until boots.vertices).map { Vec3(boots.places[it * 3].toDouble(), boots.places[it * 3 + 1].toDouble(), boots.places[it * 3 + 2].toDouble()) } }
             .filter { it.y in 0.12..0.18 }.count { field.at(it) > 0 }

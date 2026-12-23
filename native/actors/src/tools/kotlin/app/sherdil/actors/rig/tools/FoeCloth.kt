@@ -96,7 +96,10 @@ private fun coat(hex: Int, hem: Double = 0.46) = piece("coat", 3600, Vec3(-0.64,
     val tail = overlap(carve(carve(skirt, hollow, 0.010), slit, 0.012), hem - p.y, 0.010)
     var d = join(WORK_JACKET.at(p) - 0.007, tail, 0.035)
     // A broad collar turned up against the wind, a belt and two rows of buttons.
-    val collar = overlap(abs(hypot(p.x / 1.02, p.z - 0.012) - 0.130 - 0.22 * (1.50 - p.y)) - 0.008, max(1.42 - p.y, p.y - 1.535 - 0.25 * p.z), 0.008)
+    val wide = hypot(p.x / 1.02, p.z - 0.012) - 0.130 - 0.22 * (1.50 - p.y)
+    val wall = overlap(abs(wide) - 0.008, max(1.42 - p.y, p.y - 1.535 - 0.25 * p.z), 0.008)
+    // Cloth closes its foot against the neck, or the ground shows through from above.
+    val collar = join(wall, overlap(wide, abs(p.y - 1.432) - 0.012, 0.006), 0.008)
     d = join(d, carve(collar, max(abs(p.x) - 0.060, p.z), 0.01), 0.012)
     d - 0.006 * smooth(0.026, 0.020, abs(p.y - 0.985)) * smooth(0.30, 0.26, abs(p.x))
 }
@@ -210,6 +213,6 @@ enum class Garment(make: () -> Piece) {
     COAT({ coat(0x4a443c) }), TUNIC({ coat(0x3a2f25, hem = 0.680) }), CLOAK({ cloak() }), CHEST_RIG({ chestRig(0x4b4330) }), WAISTCOAT({ waistcoat(0x574a38) }), SATCHEL({ satchel(0x5a4d36) }),
     PLATES({ plates(0x393630) }), SHOULDERS({ shoulders(0x393630) }), GUARDS({ guards(0x393630) });
 
-    /** Without the side that lies unseen against the body. */
-    val mesh by lazy { make().let { piece -> sculpted(listOf(piece)).without { JACKET.at(it) < -0.006 || TROUSERS.at(it) < -0.006 } } }
+    /** Without the side that lies unseen against the body. A coat has no jacket under it, so it stays whole about the neck. */
+    val mesh by lazy { make().let { piece -> sculpted(listOf(piece)).without { JACKET.at(it) < -0.006 && !(piece.name == "coat" && it.y > 1.30) || TROUSERS.at(it) < -0.006 } } }
 }

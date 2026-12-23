@@ -33,6 +33,12 @@ fun foesAiming() = sheet("foes-aiming", 6, FoeKind.entries.flatMap { kind ->
     listOf(-35.0, 165.0, 235.0).map { from -> Cell("${kind.id} %.0f°".format(from), draw(foeWithGun(kind), Camera.around(Vec3(0.0, 1.42, -0.05), from, 0.95, 2.8), 300, 300)) }
 })
 
+/** Into every collar from above, as the game's camera looks, at ease and aiming. The soldier comes last. */
+fun necks() = sheet("necks", 8, listOf(0.0, 1.0).flatMap { raised ->
+    (FoeKind.entries.map { it.id to if (raised > 0) foeWithGun(it) else foeItems(it, AT_EASE) } + ("soldier" to SOLDIER.posed(if (raised > 0) hold(app.sherdil.rules.Weapon.INSAS, stand(0.0), pitch = 0.0, bearing = AHEAD, raised = 1.0, crouch = 0.0).pose else AT_EASE)))
+        .flatMap { (name, items) -> listOf(-30.0, 30.0, 150.0, 210.0).map { from -> Cell("$name %.0f°".format(from), draw(items, Camera.around(Vec3(0.0, 1.46, 0.0), from, 0.45, 50.0), 220, 220)) } }
+})
+
 /** What a crouch and a stride do to the long and the hard things they wear. */
 fun foesMoving() = sheet("foes-moving", 6, FoeKind.entries.flatMap { kind ->
     val stride = AT_EASE.copy().apply {

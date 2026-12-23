@@ -40,6 +40,7 @@ private val LOOKS: Map<String, () -> File> = mapOf(
     "armed" to { armed() },
     "foes" to { foes() },
     "foes-close" to { foesClose() },
+    "necks" to { necks() },
     "foes-aiming" to { foesAiming() },
     "foes-moving" to { foesMoving() },
     "foes-lying" to { foesLying() },
