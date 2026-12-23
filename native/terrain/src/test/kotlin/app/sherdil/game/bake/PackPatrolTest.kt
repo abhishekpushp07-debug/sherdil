@@ -1,0 +1,80 @@
+package app.sherdil.game.bake
+
+import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.rig.JOINTS
+import app.sherdil.actors.rig.Surface
+import app.sherdil.actors.rig.Vec3
+import app.sherdil.actors.rig.tools.MeshBuilder
+import app.sherdil.rules.Weapon
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PackPatrolTest {
+    // Exercise the real rifle and a joint seam without running the full sculptor for unit tests.
+    private val cloth = MeshBuilder().apply {
+        val skin = listOf(3 to .40, 5 to .30, 6 to .20, (JOINTS - 1) to .10)
+        val white = Vec3(1.0, 1.0, 1.0)
+        vertex(Vec3.ZERO, Vec3.UP, .02, .09, white, skin)
+        vertex(Vec3.RIGHT, Vec3.UP, .16, .04, white, skin)
+        vertex(Vec3.FORWARD, Vec3.UP, .21, .02, white, skin)
+        triangle(Surface.CAMOUFLAGE, 0, 1, 2)
+    }.build()
+
+    @Test fun bigEndianHeaderAndLittleEndianSkinHaveAnIndependentRigidRifleJoint() {
+        for (weapon in listOf(Weapon.INSAS, Weapon.AK)) {
+            val bytes = packPatrol(listOf(cloth), weapon)
+            assertArrayEquals(bytes, packPatrol(listOf(cloth), weapon))
+            val data = ByteBuffer.wrap(bytes)
+            assertEquals(0x53444131, data.int)
+            assertEquals(JOINTS + 1, data.int)
+            val vertices = data.int
+            val indices = data.int
+            assertTrue(vertices in 4..65534 && indices > 3 && indices % 3 == 0)
+            assertEquals(16 + 28 * vertices + 2 * indices, bytes.size)
+            data.order(ByteOrder.LITTLE_ENDIAN)
+            var muzzle = 0f
+            var butt = 0f
+            repeat(vertices) { i ->
+                val x = data.float
+                val y = data.float
+                val z = data.float
+                val rgba = data.int
+                val bone = IntArray(4) { data.get().toInt() and 255 }
+                val weight = IntArray(4) { data.short.toInt() and 65535 }
+                assertEquals(65535, weight.sum())
+                if (i < 3) {
+                    assertEquals(cloth.places[3 * i], x, 0f)
+                    assertEquals(cloth.places[3 * i + 1], y, 0f)
+                    assertEquals(cloth.places[3 * i + 2], z, 0f)
+                    assertEquals(255, rgba ushr 24)
+                    assertArrayEquals(cloth.joints.copyOfRange(4 * i, 4 * i + 4), bone)
+                    for (k in weight.indices) assertEquals(cloth.weights[4 * i + k], weight[k] / 65535f, .00002f)
+                } else {
+                    assertEquals(128, rgba ushr 24)
+                    assertEquals(JOINTS, bone[0])
+                    assertEquals(65535, weight[0])
+                    muzzle = minOf(muzzle, z)
+                    butt = maxOf(butt, z)
+                }
+            }
+            val sockets = SOCKETS.getValue(weapon)
+            assertEquals(sockets.muzzle.z, muzzle.toDouble(), .005)
+            assertEquals(sockets.butt!!.z, butt.toDouble(), .005)
+            repeat(indices) { i ->
+                val id = data.short.toInt() and 65535
+                assertTrue(if (i < 3) id == i else id in 3 until vertices)
+            }
+            assertEquals(0, data.remaining())
+        }
+    }
+
+    @Test fun theTwoUniformsRemainDistinctAfterBaking() {
+        fun tint(weapon: Weapon) = ByteBuffer.wrap(packPatrol(listOf(cloth), weapon)).getInt(16 + 12)
+        assertNotEquals(tint(Weapon.INSAS), tint(Weapon.AK))
+    }
+}

@@ -44,6 +44,8 @@ android {
 dependencies {
     testImplementation("junit:junit:4.13.2")
     implementation(libs.filament.android)
+    implementation("app.sherdil:actors:0.1.0")
+    implementation("app.sherdil.firstnight:n041:0.1.0")
 }
 
 kotlin {
@@ -110,4 +112,4 @@ tasks.register("reportNativeToolchain") {
 }
 
 // Bake once per changed terrain revision, shared by both Android variants.
-tasks.named("preBuild") { dependsOn(":terrain:bakeValley") }
+tasks.named("preBuild") { dependsOn(":terrain:bakeValley", ":terrain:bakePatrol") }

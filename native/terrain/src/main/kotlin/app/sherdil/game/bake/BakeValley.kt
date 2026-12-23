@@ -1,5 +1,7 @@
 package app.sherdil.game.bake
 
+import app.sherdil.firstnight.chowki7
+import app.sherdil.firstnight.withArmouryDoor
 import app.sherdil.game.ridges.KashmirRidges
 import app.sherdil.game.terrain.Chowki7
 import app.sherdil.game.terrain.HeightField
@@ -75,33 +77,47 @@ private fun slope(ground: HeightField): Geometry = Geometry(155).apply {
     edge(0, 220, 0, -2, 110)
 }
 
-fun main(args: Array<String>) {
-    val ground = Chowki7.create()
-    println("Chowki 7 in metres: ${ground.report}")
-    val meshes = mutableListOf(slope(ground))
-    val ranges = KashmirRidges.build()
-    for (ridge in ranges) meshes += ridgeSectors(ridge)
-    val forest = deodars(ground)
-    meshes += forest
-    val bank = scree(ground)
-    meshes += bank
-    meshes += meadow(ground)
-    meshes += treeline(ranges.first())
-    meshes += sky()
-    val target = File(args.single())
+private fun writeScene(
+    target: File, ground: HeightField, meshes: List<Geometry>, shadows: ByteArray, contacts: ByteArray,
+    pieces: Map<Long, Geometry> = emptyMap(),
+) {
     target.parentFile.mkdirs()
     DataOutputStream(target.outputStream().buffered()).use { out ->
-        out.writeInt(0x53445633)
+        out.writeInt(if (pieces.isEmpty()) 0x53445633 else 0x53444e31)
         for (z in 0..220 step 2) for (x in 0..160 step 2) {
             out.writeFloat(ground.floor(x.toDouble(), z.toDouble())!!.up.toFloat())
         }
-        out.write(canopyLight(ground, forest))
-        out.write(trailLight(ground, bank))
-        out.writeInt(meshes.size)
-        meshes.forEach {
-            it.bounds().forEach(out::writeFloat)
-            out.write(it.encode())
+        out.write(shadows)
+        out.write(contacts)
+        out.writeInt(meshes.size + pieces.size)
+        fun batch(id: Long, geometry: Geometry) {
+            if (pieces.isNotEmpty()) out.writeLong(id)
+            geometry.bounds().forEach(out::writeFloat)
+            out.write(geometry.encode())
         }
+        meshes.forEach { batch(0, it) }
+        pieces.forEach { (id, geometry) -> batch(id, geometry) }
     }
-    println("Chowki 7: ${meshes.size} batches, ${meshes.sumOf { it.size }} vertices, ${target.length()} bytes")
+    println("${target.name}: ${meshes.size + pieces.size} batches, ${target.length()} bytes")
+}
+
+fun main(args: Array<String>) {
+    require(args.size in 1..2)
+    val ground = Chowki7.create()
+    val ranges = KashmirRidges.build()
+    val ridges = ranges.flatMap { ridgeSectors(it) }
+    val skyLine = listOf(treeline(ranges.first()), sky())
+    val forest = deodars(ground)
+    val bank = scree(ground)
+    writeScene(File(args[0]), ground, listOf(slope(ground)) + ridges + forest + bank + meadow(ground) + skyLine,
+        canopyLight(ground, forest), trailLight(ground, bank))
+
+    if (args.size == 2) {
+        val world = chowki7().withArmouryDoor().start(7L)
+        val night = nightLandscape(world)
+        val posts = nightPosts(world)
+        require(posts.isNotEmpty() && 0L !in posts)
+        writeScene(File(args[1]), night.ground, listOf(night.land) + ridges + night.forest + skyLine,
+            canopyLight(night.ground, night.forest), ByteArray(768 * 1152) { (-1).toByte() }, posts)
+    }
 }

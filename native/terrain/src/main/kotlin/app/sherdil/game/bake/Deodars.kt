@@ -10,9 +10,10 @@ import kotlin.math.sqrt
 /** Authored east/south pairs leave a clear centre, west sightline, and open post yard. */
 internal fun deodars(ground: HeightField): List<Geometry> {
     val batch = Geometry(layer = 255)
+    fun floor(x: Float, z: Float) = ground.floor(x.toDouble(), z.toDouble())!!.up.toFloat()
     fun grove(detail: Detail, vararg sites: Int) {
         for (i in sites.indices step 2) {
-            Cedar(sites[i], sites[i + 1], detail, ground, batch).grow()
+            Cedar(sites[i], sites[i + 1], detail, batch, ::floor).grow()
         }
     }
     grove(
@@ -36,6 +37,11 @@ internal fun deodars(ground: HeightField): List<Geometry> {
     return listOf(batch)
 }
 
+/** Place a single tree on a mission floor or the outer slopes beyond its playable limits. */
+internal fun deodar(
+    east: Int, south: Int, near: Boolean, batch: Geometry, floor: (Float, Float) -> Float,
+) = Cedar(east, south, if (near) Detail.NEAR else Detail.OUTER, batch, floor).grow()
+
 // Two sprays cross each bough at different angles. Close trees get an
 // extra bend and denser whorls, with the same texture at every distance.
 private enum class Detail(val sides: Int, val tiers: Int, val arms: Int, val sections: Int) {
@@ -52,11 +58,11 @@ private enum class Age(val height: Float, val spread: Float, val bare: Float, va
 
 private class Cedar(
     east: Int, south: Int, val detail: Detail,
-    val ground: HeightField, val mesh: Geometry,
+    val mesh: Geometry, val floor: (Float, Float) -> Float,
 ) {
     // Independent streams keep every other tree intact when a site is moved.
     private val random = Random(36941L * east + 73477L * south)
-    private val age = Age.entries[(east + 2 * south) % Age.entries.size]
+    private val age = Age.entries[Math.floorMod(east + 2 * south, Age.entries.size)]
     private val x = east.toFloat()
     private val z = south.toFloat()
     private val y = floor(x, z)
@@ -64,7 +70,6 @@ private class Cedar(
     private val drift = (2.0 * PI * random.nextFloat()).toFloat()
     private val span = age.spread * vary(.09f)
 
-    private fun floor(x: Float, z: Float) = ground.floor(x.toDouble(), z.toDouble())!!.up.toFloat()
     private fun vary(amount: Float) = 1f + amount * (random.nextFloat() * 2f - 1f)
     private fun axisX(t: Float) = x + age.bend * cos(drift) * t * t
     private fun axisZ(t: Float) = z + age.bend * sin(drift) * t * t

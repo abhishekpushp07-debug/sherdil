@@ -45,8 +45,10 @@ internal fun canopyLight(ground: HeightField, forest: List<Geometry>): ByteArray
                 val x = tree.getFloat(offset)
                 val y = tree.getFloat(offset + 4)
                 val z = tree.getFloat(offset + 8)
-                if (sample == 0 && y < checkNotNull(ground.floor(x.toDouble(), z.toDouble())).up) {
-                    rootShade(contact, x, z)
+                if (sample == 0) {
+                    // Silhouette trees outside the map still cast shadows onto the playable edge.
+                    val floor = ground.floor(x.toDouble(), z.toDouble())
+                    if (floor != null && y < floor.up) rootShade(contact, x, z)
                 }
                 projected[vertex * 3] = sun.project(x, y, dx)
                 projected[vertex * 3 + 1] = y
