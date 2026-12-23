@@ -19,13 +19,11 @@ class ReloadTest {
         val rest = Input(holdFire = true)
         val saved = ArrayList<ByteArray>()
         val events = ArrayList<List<Event>>()
-        var input = first
-        do {
-            Rules.BASE.step(start, input)
-            input = rest
+        start.waitFor("The end of the action", within = 600, { saved.isNotEmpty() && start.soldier.action == null }) {
+            Rules.BASE.step(start, if (saved.isEmpty()) first else rest)
             events += start.events.toList()
             saved += records().save(start)
-        } while (start.soldier.action != null)
+        }
 
         saved.forEachIndexed { tick, bytes ->
             val loaded = records().opened(bytes).world
@@ -55,7 +53,7 @@ class ReloadTest {
     fun `Reload · one tick before a reload ends, the save holds the old rounds and the next tick gives the new ones`() {
         val live = holding(Weapon.INSAS, rounds = 5)
         Rules.BASE.step(live, Input(reload = true, holdFire = true))
-        while (live.soldier.action?.ticksLeft != 1) Rules.BASE.step(live, Input(holdFire = true))
+        live.waitFor("The last tick of the reload", within = 600, { live.soldier.action?.ticksLeft == 1 }) { Rules.BASE.step(live, Input(holdFire = true)) }
         val loaded = records().opened(records().save(live)).world
         val calibre = Weapon.INSAS.calibre!!
 

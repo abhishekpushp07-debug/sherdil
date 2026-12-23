@@ -1,0 +1,477 @@
+diff --git a/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/Count.kt b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/Count.kt
+new file mode 100644
+index 000000000..d57c36c72
+--- /dev/null
++++ b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/Count.kt
+@@ -0,0 +1,20 @@
++package app.sherdil.checkpoint
++
++import app.sherdil.rules.Digest
++import app.sherdil.rules.Part
++import app.sherdil.save.PartCodec
++import app.sherdil.save.SaveReader
++import app.sherdil.save.SaveWriter
++
++/** The smallest sitting there can be. */
++internal class Count(var value: Int) : Part {
++    override fun copy(): Part = Count(value)
++    override fun digest(into: Digest) = into.add(value)
++}
++
++internal object CountCodec : PartCodec<Count> {
++    override val name = "count"
++    override val version = 1
++    override fun write(part: Count, to: SaveWriter) = to.int(part.value)
++    override fun read(from: SaveReader, version: Int) = Count(from.int())
++}
+diff --git a/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/PracticeSlotTest.kt b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/PracticeSlotTest.kt
+new file mode 100644
+index 000000000..5011888bb
+--- /dev/null
++++ b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/PracticeSlotTest.kt
+@@ -0,0 +1,75 @@
++package app.sherdil.checkpoint
++
++import app.sherdil.firstnight.SaveSlot
++import app.sherdil.rules.Difficulty
++import app.sherdil.rules.Input
++import app.sherdil.rules.Rules
++import app.sherdil.save.*
++import org.junit.jupiter.api.io.TempDir
++import java.io.File
++import kotlin.random.Random
++import kotlin.test.*
++
++/** The campaign and practice each have a folder, side by side, and the profile lies in the one above. */
++class PracticeSlotTest {
++    @TempDir
++    lateinit var root: File
++
++    private fun folder(slot: SaveSlot) = File(root, slot.folder)
++    private fun content(of: File): Map<String, List<Byte>> = of.listFiles().orEmpty().filter { it.isFile }.associate { it.name to it.readBytes().toList() }
++
++    /** Stops at a random step of the disk, as when the game is killed. */
++    private fun store(slot: SaveSlot, random: Random): CheckpointStore {
++        val real = disk(folder(slot))
++        return CheckpointStore(if (random.nextInt(4) == 0) FaultyFiles(real, random.nextInt(60), Fault.entries.random(random)) else real, RECORDS)
++    }
++
++    @Test
++    fun `Slot · whatever happens in one slot, the files of the other and the profile stay as they were, and each offers only its own runs`() {
++        val random = Random(4)
++        val profile = ProfileStore(disk(root)).also { it.begin(1) }
++        var attempt = 0L
++        val mine = SaveSlot.entries.associateWith { HashSet<Long>() }
++        val opened = SaveSlot.entries.associateWith { 0 }.toMutableMap()
++        repeat(500) { round ->
++            val slot = SaveSlot.entries.random(random)
++            val others = SaveSlot.entries.filter { it != slot }.map(::folder) + root
++            val before = others.map(::content)
++            val store = store(slot, random)
++            when (random.nextInt(6)) {
++                0 -> store.clearTheWay(setOf("checkpoint.save", "checkpoint.previous"))
++                1 -> folder(slot).listFiles().orEmpty().filter { it.isFile }.randomOrNull(random)?.writeText("damaged")
++                2 -> if (folder(slot).listFiles().orEmpty().size > 40) folder(slot).listFiles().orEmpty().filter { "kept" in it.name }.forEach { it.delete() }
++                else -> {
++                    if (random.nextInt(3) == 0 || mine.getValue(slot).isEmpty()) mine.getValue(slot) += ++attempt
++                    store.save(capture(rounds = 1 + random.nextInt(20), attempt = mine.getValue(slot).max(), step = round))
++                }
++            }
++            for (level in Difficulty.entries) (CheckpointStore(disk(folder(slot)), RECORDS).offer(level) as? Found.Game)?.let {
++                assertContains(mine.getValue(slot), it.header.attempt, "Round $round offers a run of the other slot in $slot")
++                opened.merge(slot, 1, Int::plus)
++            }
++            assertEquals(before, others.map(::content), "Round $round in $slot")
++        }
++        for ((slot, times) in opened) assertTrue(times > 100, "$slot opened only $times times")
++        assertEquals(setOf(1L), profile.open().attempts)
++    }
++
++    @Test
++    fun `Slot · a practice night played beside a campaign writes nothing anywhere, also when he tries again or goes on from the campaign's save`() {
++        val campaign = CheckpointStore(disk(folder(SaveSlot.CAMPAIGN)), RECORDS)
++        assertEquals(Saved.Done, campaign.save(capture(rounds = 9, attempt = 5, step = 3)))
++        val found = assertIs<Found.Game>(campaign.open())
++        val before = root.walk().filter { it.isFile }.associate { it.path to it.readBytes().toList() }
++        for (saves in listOf(StepSaves(RECORDS, Mode.PRACTICE, attempt = 6, step = 1), StepSaves(RECORDS, Mode.PRACTICE, found.header))) {
++            val world = found.world.copy()
++            for (step in listOf(3, 4, 4, 5)) {
++                Rules.BASE.step(world, Input(mx = 1.0))
++                assertNull(saves.afterTick(world, step))
++                assertNull(saves.afterRetry(world, step, Count(1)))
++            }
++        }
++        assertEquals(Found.Nothing, CheckpointStore(disk(folder(SaveSlot.PRACTICE)), RECORDS).open())
++        assertEquals(before, root.walk().filter { it.isFile }.associate { it.path to it.readBytes().toList() })
++    }
++}
+diff --git a/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/RetryLogTest.kt b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/RetryLogTest.kt
+new file mode 100644
+index 000000000..ae56d8360
+--- /dev/null
++++ b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/RetryLogTest.kt
+@@ -0,0 +1,104 @@
++package app.sherdil.checkpoint
++
++import app.sherdil.ai.n027.withDirector
++import app.sherdil.rules.*
++import app.sherdil.rules.scenarios.crowd
++import app.sherdil.save.*
++import kotlin.random.Random
++import kotlin.test.*
++
++/** A host that does what the README says, through losses and calls and new starts, and keeps every log. */
++class RetryLogTest {
++    private class Kept(val log: RunLog, val ticks: List<String>, val end: World)
++
++    /** He is healed all the time, so that the fight lasts, and is lost every 220 ticks. */
++    private val rules = Rules.BASE.withDirector().with(Stage.DAMAGE) { it.soldier.hp = if (it.tick % 220 == 219L) 0.0 else 100.0 }
++    private val records = Records(rules = 1, { Place(crowd()).takeIf { _ -> it == "crowd" } }, OWNERS, sittings = CountCodec)
++    private val logs = RunLogs(records, build = "test")
++
++    @Test
++    fun `Retry log · every log of a run with retries, calls in the middle and new starts plays again, tick by tick`() {
++        val kept = ArrayList<Kept>()
++        var retries = 0
++        var starts = 0
++        var calls = 0
++        var losses = 0
++        for (seed in 1L..2L) {
++            val random = Random(seed)
++            val disk = MemoryFiles()
++            var world = crowd().world(seed)
++            var recorder = logs.begin(world, attempt = seed)
++            var fingers = recorder.forgetFingers(world)
++            var saves = StepSaves(records, Mode.CAMPAIGN, attempt = seed, step = 1)
++            var checkpoint: Pair<World, Int>? = null
++            val sitting = Count(0)
++            var step = 1
++            var ticks = ArrayList<String>()
++            var touch = randomPilot(seed)
++            fun keep() {
++                kept += Kept(assertIs<LogReading.Opened>(logs.read(logs.write(recorder.log()))).log, ticks, world.copy())
++                ticks = ArrayList()
++            }
++            fun save(capture: Captured?) = assertEquals(Saved.Done, CheckpointStore(disk, records).save(assertIs<Capture>(capture)))
++            /** Goes on from the checkpoint in a new log. */
++            fun goOn(bytes: ByteArray, from: World) {
++                world = from
++                recorder = logs.goOn(bytes, world)
++                fingers = recorder.forgetFingers(world)
++            }
++            repeat(900) { at ->
++                if (world.status != Status.PLAYING) return@repeat
++                if (at % 90 == 89) step++
++                val input = fingers.input(touch(world))
++                recorder.record(world, input)
++                rules.step(world, input)
++                ticks += world.fingerprint()
++                if (random.nextInt(50) == 0) recorder.mark(world)
++                saves.afterTick(world, step, sitting)?.let {
++                    if (it is Capture) checkpoint = world.copy() to step
++                    if (it is Capture) save(it)
++                }
++                if (random.nextInt(60) == 0) {
++                    calls++
++                    fingers = recorder.forgetFingers(world)
++                    if (random.nextBoolean()) fingers = recorder.forgetFingers(world)
++                    if (random.nextBoolean()) fingers.holdFire = !fingers.holdFire
++                }
++                val safe = checkpoint
++                if (safe != null && (world.status != Status.PLAYING || random.nextInt(80) == 0)) {
++                    if (world.status == Status.LOST) losses++
++                    keep()
++                    if (random.nextBoolean()) {
++                        retries++
++                        sitting.value++
++                        step = safe.second
++                        val from = safe.first.copy()
++                        val capture = saves.afterRetry(from, step, sitting)
++                        save(capture)
++                        goOn(records.write(capture as Capture), from)
++                    } else {
++                        starts++
++                        val found = assertIs<Found.Game>(CheckpointStore(disk, records).open())
++                        assertEquals(sitting.value, (found.sitting as Count).value)
++                        assertEquals(safe.first.fingerprint() to safe.second, found.world.fingerprint() to found.header.step)
++                        step = found.header.step
++                        saves = StepSaves(records, Mode.CAMPAIGN, found.header)
++                        checkpoint = found.world.copy() to step
++                        goOn(disk.content.getValue("checkpoint.save"), found.world)
++                    }
++                    touch = randomPilot(random.nextLong(1, 1_000))
++                }
++            }
++            keep()
++        }
++        assertTrue(retries > 5 && starts > 5 && calls > 10 && losses > 3, "$retries retries, $starts starts, $calls calls, $losses losses")
++        assertTrue(kept.any { it.log.start is Start.Beginning } && kept.count { it.log.start is Start.Checkpoint } > 10)
++        for ((at, one) in kept.withIndex()) {
++            val again = ArrayList<String>()
++            val played = assertIs<Played.Done>(logs.play(one.log, rules, afterTick = { again += it.fingerprint() }), "Log $at")
++            assertEquals(one.ticks, again, "Log $at")
++            assertNull(played.wrong, "Log $at")
++            assertSamePlay(one.end, played.world)
++        }
++    }
++}
+diff --git a/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/WorkerTimingTest.kt b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/WorkerTimingTest.kt
+new file mode 100644
+index 000000000..47d7fda36
+--- /dev/null
++++ b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/WorkerTimingTest.kt
+@@ -0,0 +1,146 @@
++package app.sherdil.checkpoint
++
++import app.sherdil.rules.scenarios.range
++import app.sherdil.save.*
++import org.junit.jupiter.api.Timeout
++import java.io.IOException
++import java.util.Collections
++import java.util.concurrent.TimeUnit
++import java.util.concurrent.atomic.AtomicBoolean
++import java.util.concurrent.locks.LockSupport
++import kotlin.concurrent.thread
++import kotlin.random.Random
++import kotlin.test.*
++
++/** The play thread, the writer and a slow disk, in very many orders. */
++@Timeout(60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
++class WorkerTimingTest {
++    private val records = Records(rules = 1, { Place(range()) }, sittings = CountCodec)
++
++    /** Each step of the disk takes a while, and some of them fail. */
++    private class Moody(private val real: Files, private val random: Random, private val faults: Boolean) : Files {
++        private fun step(mayFail: Boolean = faults) {
++            when (random.nextInt(4)) {
++                0 -> Thread.yield()
++                1 -> LockSupport.parkNanos(random.nextLong(60_000))
++            }
++            if (mayFail && random.nextInt(25) == 0) throw IOException("EIO")
++        }
++
++        override fun size(name: String) = step().let { real.size(name) }
++        override fun read(name: String) = step().let { real.read(name) }
++        override fun rename(from: String, to: String) = step().let { real.rename(from, to) }
++        override fun syncFolder() = step().let { real.syncFolder() }
++        override fun create(name: String): Output {
++            step()
++            val out = real.create(name)
++            return object : Output by out {
++                override fun sync() = step().let { out.sync() }
++            }
++        }
++    }
++
++    /** Which offer this was. It counts on through every retry and every new attempt. */
++    private val Found.number get() = ((this as Found.Game).sitting as Count).value
++
++    @Test
++    fun `Timing · new steps, retries, new attempts and closing in any order, and the next start opens the newest save that was reported`() {
++        var replaced = 0
++        var retried = 0
++        var reportedFailures = 0
++        for (seed in 1L..700L) {
++            val random = Random(seed)
++            val faults = seed % 2 == 0L
++            val real = MemoryFiles()
++            var offers = 0
++            var attempt = 1L
++            var step = 1
++            var checkpoint: Pair<app.sherdil.rules.World, Int>? = null
++            repeat(3) { start ->
++                val answers = Collections.synchronizedList(ArrayList<Pair<Int, Saved>>())
++                val numbers = Collections.synchronizedMap(HashMap<Capture, Int>())
++                val store = CheckpointStore(Moody(real, Random(seed * 10 + start), faults), records)
++                val again = AtomicBoolean(random.nextBoolean())
++                lateinit var worker: SaveWorker
++                worker = SaveWorker(store) { capture, saved ->
++                    answers += numbers.getValue(capture) to saved
++                    if (saved is Saved.Failed && again.get()) worker.offer(capture)
++                }
++                val first = offers + 1
++                fun offer(capture: Captured?) {
++                    numbers[assertIs<Capture>(capture)] = offers
++                    worker.offer(capture)
++                }
++                var saves = StepSaves(records, Mode.CAMPAIGN, attempt, step)
++                repeat(1 + random.nextInt(8)) {
++                    val safe = checkpoint
++                    when (random.nextInt(5)) {
++                        0 -> if (safe != null && safe.second == step) {
++                            retried++
++                            saves.afterRetry(safe.first, step, Count(++offers))?.let(::offer) ?: offers--
++                        }
++                        1 -> {
++                            attempt++
++                            step = 1
++                            checkpoint = null
++                            saves = StepSaves(records, Mode.CAMPAIGN, attempt, step)
++                        }
++                        2 -> LockSupport.parkNanos(random.nextLong(300_000))
++                        else -> {
++                            val world = world(rounds = 1 + offers % 20)
++                            step++
++                            checkpoint = world.copy() to step
++                            offer(saves.afterTick(world, step, Count(++offers)))
++                        }
++                    }
++                }
++                worker.close()
++                val case = "Seed $seed, start $start, answers $answers"
++                val done = answers.filter { it.second == Saved.Done }.map { it.first }
++                assertEquals(done.sorted().distinct(), done, case)
++                reportedFailures += answers.size - done.size
++                replaced += offers - first + 1 - answers.map { it.first }.distinct().size
++                // The newest offer is always tried, whatever became of the ones before it.
++                if (offers >= first) assertEquals(offers, answers.last().first, case)
++                val found = CheckpointStore(real, records).open()
++                if (done.isNotEmpty()) assertTrue(found.number >= done.last(), "$case, but ${found.number} opened")
++                if (!faults && offers > 0) assertEquals(offers, found.number, case)
++                if (found is Found.Game) {
++                    assertTrue(found.number <= offers, case)
++                    // What a fresh start goes on with.
++                    attempt = found.header.attempt
++                    step = found.header.step
++                    checkpoint = found.world.copy() to step
++                }
++            }
++        }
++        assertTrue(replaced > 200 && retried > 200 && reportedFailures > 100, "$replaced replaced, $retried retried, $reportedFailures failed")
++    }
++
++    @Test
++    fun `Timing · somebody who opens again and again while the worker writes never sees an older save after a newer one`() {
++        for (seed in 1L..60L) {
++            val random = Random(seed)
++            val store = CheckpointStore(Moody(MemoryFiles(), Random(seed), faults = false), records)
++            val done = AtomicBoolean()
++            val seen = ArrayList<Int>()
++            var problem: Throwable? = null
++            val reader = thread {
++                problem = runCatching {
++                    while (!done.get()) store.open().let { if (it is Found.Game) seen += it.number else assertEquals(Found.Nothing, it) }
++                }.exceptionOrNull()
++            }
++            val worker = SaveWorker(store) { _, saved -> check(saved == Saved.Done) }
++            repeat(25) { at ->
++                worker.offer(assertIs<Capture>(records.capture(world(rounds = 3), attempt = 1L + at / 10, step = at, Count(at))))
++                LockSupport.parkNanos(random.nextLong(TimeUnit.MICROSECONDS.toNanos(400)))
++            }
++            worker.close()
++            done.set(true)
++            reader.join()
++            problem?.let { throw it }
++            assertEquals(seen.sorted(), seen, "Seed $seed")
++            assertEquals(24, store.open().number)
++        }
++    }
++}
+diff --git a/native/rules/save/src/test/kotlin/app/sherdil/save/SpoiledLogTest.kt b/native/rules/save/src/test/kotlin/app/sherdil/save/SpoiledLogTest.kt
+new file mode 100644
+index 000000000..e714840e9
+--- /dev/null
++++ b/native/rules/save/src/test/kotlin/app/sherdil/save/SpoiledLogTest.kt
+@@ -0,0 +1,102 @@
++package app.sherdil.save
++
++import app.sherdil.rules.DropPack
++import app.sherdil.rules.FireMode
++import app.sherdil.rules.Input
++import app.sherdil.rules.Rules
++import app.sherdil.rules.Slot
++import app.sherdil.rules.Stance
++import app.sherdil.rules.World
++import app.sherdil.rules.fingerprint
++import app.sherdil.rules.randomPilot
++import kotlin.random.Random
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertIs
++import kotlin.test.assertTrue
++
++/** Logs that a fault in the game spoiled before it sealed them, and logs that somebody else wrote. */
++class SpoiledLogTest {
++    private class Enough : RuntimeException()
++
++    private val records = records()
++    private val logs = RunLogs(records, "today")
++
++    /** From a checkpoint in the middle of the full sample world, where every kind of thing is. */
++    private fun log(ticks: Int): RunLog {
++        val save = records.saveFull(fullWorld())
++        val world = records.opened(save).world
++        val recorder = logs.goOn(save, world)
++        recorder.forgetFingers(world)
++        val pilot = randomPilot(3)
++        repeat(ticks) {
++            if (it % 20 == 10) recorder.mark(world)
++            if (it % 30 == 20) recorder.forgetFingers(world)
++            pilot(world).let { input ->
++                recorder.record(world, input)
++                Rules.BASE.step(world, input)
++            }
++        }
++        return recorder.log()
++    }
++
++    /** Plays a while of whatever the log claims. Only the test's own exception may come out. */
++    private fun play(log: RunLog): Played? {
++        var ticks = 0
++        return try {
++            logs.play(log, Rules.BASE, afterTick = { if (++ticks == 90) throw Enough() })
++        } catch (_: Enough) {
++            null
++        }
++    }
++
++    @Test
++    fun `Spoiled log · whatever a sealed log says, reading and playing it throws nothing`() {
++        val bytes = logs.write(log(ticks = 60))
++        assertIs<Played.Done>(play(assertIs<LogReading.Opened>(logs.read(bytes)).log))
++        val random = Random(5)
++        var opened = 0
++        var played = 0
++        repeat(6_000) { round ->
++            val bad = bytes.copyOf()
++            // Most of the bytes belong to the checkpoint, which has a checksum of its own. So the ends get more than their share.
++            repeat(1 + random.nextInt(3)) {
++                val at = if (random.nextInt(3) == 0) random.nextInt(HEADER_AT, bad.size - CHECKSUM_BYTES) else random.nextInt(bad.size * 6 / 10, bad.size - CHECKSUM_BYTES)
++                bad[at] = if (random.nextBoolean()) random.nextInt().toByte() else (bad[at] + listOf(-1, 1).random(random)).toByte()
++            }
++            try {
++                val log = (logs.read(bad.resealed()) as? LogReading.Opened ?: return@repeat).log.also { opened++ }
++                if (play(log) !is Played.Refused) played++
++            } catch (problem: Throwable) {
++                throw AssertionError("Round $round", problem)
++            }
++        }
++        assertTrue(opened > 300 && played > 200, "Only $opened of the spoiled logs opened and $played were played")
++    }
++
++    @Test
++    fun `Spoiled log · presses that no thumb can make are played without an exception`() {
++        val random = Random(9)
++        val ids = listOf(0L, 1L, 2L, 3L, 10L, 11L, 12L, 20L, 21L, 30L, 31L, 32L, Long.MAX_VALUE)
++        val far = listOf(0.0, -0.0, 1.0, -1.0, 1e-300, 1e9, 1e308, -Double.MAX_VALUE)
++        val packs = listOf("ammo_5.56_ball", "bandage", "", "nothing", "vest2", "insas", "हथियार")
++        fun flag() = random.nextInt(3) == 0
++        fun input() = Input(
++            far.random(random), far.random(random), flag(), Stance.entries.random(random).takeIf { flag() }, flag(), ids.random(random).takeIf { flag() },
++            FireMode.entries.random(random).takeIf { flag() }, Slot.entries.random(random).takeIf { flag() }, flag(), flag(), ids.random(random).takeIf { flag() },
++            flag(), flag(), flag(), flag(), flag(), DropPack(packs.random(random), listOf(Int.MIN_VALUE, -1, 0, 1, 7, Int.MAX_VALUE).random(random)).takeIf { flag() }, flag(),
++        )
++        val start = log(ticks = 0)
++        repeat(300) { round ->
++            val wild = RunLog(start.identity, start.start, List(80) { start.start.tick + it to input() }, start.start.tick + 80, emptyList(), emptyList())
++            try {
++                val again = assertIs<LogReading.Opened>(logs.read(logs.write(wild))).log
++                assertEquals(wild.inputs, again.inputs)
++                val ends = List(2) { assertIs<Played.Done>(logs.play(again, Rules.BASE)).world.let(World::fingerprint) }
++                assertEquals(ends[0], ends[1])
++            } catch (problem: Throwable) {
++                throw AssertionError("Round $round", problem)
++            }
++        }
++    }
++}

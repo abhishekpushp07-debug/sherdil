@@ -1,0 +1,291 @@
+diff --git a/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/HealPlayTest.kt b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/HealPlayTest.kt
+new file mode 100644
+index 000000000..0711fdb10
+--- /dev/null
++++ b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/HealPlayTest.kt
+@@ -0,0 +1,227 @@
++package app.sherdil.checkpoint
++
++import app.sherdil.rules.*
++import app.sherdil.save.*
++import kotlin.math.abs
++import kotlin.math.min
++import kotlin.random.Random
++import kotlin.test.*
++
++private val HELP = listOf("bandage", "firstaid", "medkit")
++private const val TINY = 1e-6
++
++/** Knows from outside, and from the design's numbers, what a healing may do in one tick. It never asks the rules. */
++private class Watch(private val world: World, private val case: () -> String) {
++    private class Row(val gives: Double, val limit: Double, val ticks: Int)
++
++    private val rows = mapOf("bandage" to Row(15.0, 75.0, 120), "firstaid" to Row(75.0, 75.0, 180), "medkit" to Row(100.0, 100.0, 240))
++
++    /** The healing that is under way as the events tell it, with what he had at its first tick. */
++    private class Course(val item: String, val begun: Long, val from: Double, val toGain: Double)
++
++    private var course: Course? = null
++    private var before = look()
++    val counts = sortedMapOf<String, Int>()
++
++    private class Look(val hp: Double, val help: Map<String, Int>, val rounds: Map<Calibre, Int>, val action: Action?)
++
++    private fun look() = world.soldier.let { he ->
++        Look(
++            he.hp, HELP.associateWith { id -> he.bag.filter { it.itemId == id }.sumOf { it.count } + world.items.filter { it.itemId == id }.sumOf { it.count } },
++            Calibre.entries.associateWith { calibre -> he.ammo[calibre] + Slot.entries.mapNotNull { he[it] }.filter { it.weapon.calibre == calibre }.sumOf { it.rounds } }, he.action,
++        )
++    }
++
++    private fun count(what: String) = counts.merge(what, 1, Int::plus)
++    private fun check(right: Boolean, what: String) {
++        if (!right) fail("$what. ${case()}, tick ${world.tick - 1}: ${world.lastControls}, ${world.events}, ${before.hp} to ${world.soldier.hp}, ${before.action} to ${world.soldier.action}")
++    }
++
++    /** Between two ticks, after the test has changed something and before the rules run. */
++    fun before() {
++        before = look()
++    }
++
++    fun after(last: Input) {
++        val he = world.soldier
++        val now = look()
++        val input = world.lastControls
++        var starts = 0
++        var hurt = 0.0
++        var hitSince = false
++        for (event in world.events) when (event) {
++            is Event.HealStarted -> {
++                check(course == null, "A healing began in the middle of another")
++                val row = rows.getValue(event.itemId)
++                check(event.ticks == row.ticks, "Another length")
++                val from = before.hp - hurt
++                check(from > 0.0 && from < row.limit, "A healing that cannot help")
++                course = Course(event.itemId, world.tick - 1, from, min(row.gives, row.limit - from))
++                hitSince = false
++                starts++
++                if (before.action is Action.Reload || world.events.any { it is Event.ReloadCancelled }) {
++                    count("it gave up a reload")
++                    if (world.events.none { it is Event.Picked || it is Event.Dropped }) check(now.rounds == before.rounds, "A round was lost with the reload")
++                }
++                count("started ${event.itemId}")
++            }
++            is Event.HealEnded -> {
++                val one = course
++                check(one != null && one.item == event.itemId, "An end of nothing")
++                course = null
++                if (event.done) {
++                    check(world.tick - one!!.begun == rows.getValue(one.item).ticks.toLong(), "It took another time")
++                    check(abs(he.hp - (one.from + one.toGain)) < TINY, "It ended at another health than ${one.from + one.toGain}")
++                    count("done")
++                } else {
++                    val why = listOfNotNull(
++                        "a hit".takeIf { hurt > 0.0 || hitSince }, "a roll".takeIf { he.action is Action.Roll }, "a climb".takeIf { he.action is Action.Climb },
++                        "a swap".takeIf { he.action is Action.Swap }, "a sprint".takeIf { he.gait == Gait.SPRINT }, "a reload".takeIf { input.reload && !last.reload },
++                        "a tap".takeIf { input.tap != null && input.tap != last.tap }, "blind fire".takeIf { input.blind && !last.blind },
++                        "a drop".takeIf { input.drop && !last.drop }, "a thing he took".takeIf { input.take != null && input.take != last.take },
++                    )
++                    check(why.isNotEmpty(), "Nothing broke it off")
++                    why.forEach { count("broken by $it") }
++                    if (he.hp == 0.0) count("he died in the middle")
++                }
++            }
++            is Event.HealRefused -> count("refused ${event.reason}")
++            is Event.Hit -> if (event.target == he.id) {
++                hurt += event.damage
++                hitSince = true
++                // Its end comes straight after the hit, whatever else happens in this tick.
++                if (course != null) check(world.events.any { it is Event.HealEnded && !it.done }, "It goes on after a hit")
++            }
++            is Event.Shot -> if (event.who == he.id) check(course == null, "He shoots while he heals")
++            else -> {}
++        }
++        val ends = world.events.count { it is Event.HealEnded }
++        check(starts == 0 || ends == 0 || hurt > 0.0, "One tick began a healing and ended one, and no hit did it")
++        if (starts > 0 && world.events.any { it is Event.Picked }) count("begun and picked up in one tick")
++        val one = course
++        val action = he.action as? Action.Heal
++        check((one == null) == (action == null), "The events and his hands say different things")
++        check(HELP.all { now.help.getValue(it) == before.help.getValue(it) - world.events.count { event -> event is Event.HealStarted && event.itemId == it } }, "A thing was lost or came from nowhere: ${before.help} to ${now.help}")
++        val pressed = input.heal && !last.heal && he.hp > 0.0 && before.hp > 0.0
++        val answers = world.events.count { it is Event.HealStarted || it is Event.HealRefused }
++        check(answers == if (pressed) 1 else 0, "$answers answers to a press: $pressed")
++        val gained = now.hp - (before.hp - hurt)
++        if (action != null) {
++            val row = rows.getValue(action.itemId)
++            val done = (world.tick - one!!.begun).toDouble()
++            check(abs(gained - one.toGain / row.ticks) < TINY, "He gained $gained in this tick")
++            check(abs(he.hp - (one.from + one.toGain * done / row.ticks)) < TINY, "It does not rise evenly")
++            check(abs(action.share - done / row.ticks) < TINY, "The ring shows ${action.share}")
++            check(he.gait == Gait.STILL || he.gait == Gait.WALK || starts > 0, "He runs while he heals")
++            check(he.hp <= row.limit + TINY, "Above the limit")
++            if (he.shelter != null) count("he heals behind cover")
++        } else if (world.events.none { it is Event.HealEnded && it.done }) {
++            // What lies on the ground is taken after this tick has healed.
++            val taken = (before.action as? Action.Heal)?.takeIf { input.take != null && input.take != last.take && hurt == 0.0 }
++            check(abs(gained) < TINY || taken != null && abs(gained - taken.left / taken.ticksLeft) < TINY, "He gained $gained without healing")
++        }
++    }
++}
++
++class HealPlayTest {
++    private val seen = sortedMapOf<String, Int>()
++    private var saves = 0
++
++    private fun open(ground: Ground, world: World): World {
++        fun bytes(of: World) = ground.recordsFor(of).let { it.write(assertIs<Capture>(it.capture(of, attempt = 1, step = 1))) }
++        val bytes = bytes(world)
++        val opened = assertIs<Reading.Opened>(ground.recordsFor(world).read(bytes)).world
++        assertContentEquals(bytes, bytes(opened))
++        if (saves++ % 5 == 0) assertSamePlay(world, opened)
++        return opened
++    }
++
++    private fun play(ground: Ground, seed: Long, ticks: Int) {
++        val random = Random(seed * 31)
++        val live = ground.start(seed)
++        val rules = ground.rules()
++        val hand = Hand(Random(seed), ground)
++        val watch = Watch(live) { "${ground.name}, seed $seed" }
++        val twins = ArrayList<Twin>()
++        var press = 0
++        var careful = false
++        while (live.tick < ticks && live.status == Status.PLAYING) {
++            val he = live.soldier
++            val deed = hand.next(live)
++            val healing = he.action is Action.Heal
++            if (healing && press <= 0 && random.nextInt(40) == 0) press = 1
++            if (!healing && press <= 0 && random.nextInt(25) == 0) {
++                press = 1 + random.nextInt(3)
++                careful = random.nextInt(3) > 0
++            }
++            var input = deed.input.copy(heal = press-- > 0)
++            if (careful && healing) input = Input(input.mx, input.my, holdFire = input.holdFire, stance = input.stance, aad = input.aad, heal = input.heal, dropPack = input.dropPack)
++            // Two fingers come down in the same tick.
++            if (input.heal && !live.lastControls.heal && random.nextInt(3) == 0) input = when (random.nextInt(8)) {
++                0, 1 -> input.copy(take = live.items.filter { distance(it.pos, he.pos) <= REACH }.randomOrNull(random)?.id)
++                2 -> input.copy(roll = true, mx = 1.0)
++                3 -> input.copy(swap = Slot.entries.random(random))
++                4 -> input.copy(drop = true)
++                5 -> input.copy(reload = true)
++                6 -> input.copy(tap = live.visible.randomOrNull(random), blind = true)
++                else -> input.copy(climb = true, my = -1.0, sprint = true)
++            }
++            if (random.nextInt(60) == 0) input = input.copy(dropPack = DropPack(HELP.random(random), 1 + random.nextInt(2)))
++            val health = when {
++                healing -> null
++                random.nextInt(40) == 0 -> listOf(random.nextDouble(1.0, 100.0), 59.0, 60.0, 75.0, 74.9999999999, 100.0).random(random)
++                he.hp < 30.0 && random.nextInt(3) > 0 -> 70.0
++                else -> null
++            }
++            val thing = listOf("bandage", "medkit", "chai", "vest1", "helmet1").random(random).takeIf { random.nextInt(70) == 0 && live.items.size < 30 }
++            val gift = HELP.random(random).takeIf { random.nextInt(90) == 0 }
++            // A call comes in the middle. The game goes on and forgets what was held.
++            val call = random.nextInt(120) == 0
++            val act: (World) -> Unit = { world ->
++                if (call) world.forgetFingers()
++                // While he heals only the rules may touch his health or carry him elsewhere.
++                if (!healing) deed.act?.invoke(world)
++                if (health != null) world.soldier.hp = health
++                if (thing != null) world.addItem(thing, world.soldier.pos)
++                if (gift != null && world.soldier.bag.sumOf { it.count } < 6) addToBag(world.soldier, gift, 1)
++            }
++            act(live)
++            val last = live.lastControls
++            watch.before()
++            rules.step(live, input)
++            watch.after(last)
++            val print = live.fingerprint()
++            for (twin in twins.toList()) {
++                act(twin.world)
++                twin.rules.step(twin.world, input)
++                val case = "${ground.name}, seed $seed, saved ${twin.saves} times, first after tick ${twin.from}, now after tick ${live.tick}"
++                assertEquals(live.events, twin.world.events, case)
++                if (print != twin.world.fingerprint()) fail("$case: " + runCatching { assertSamePlay(live, twin.world) }.exceptionOrNull()?.message)
++                if (live.tick - twin.from >= 260) {
++                    assertSamePlay(live, twin.world)
++                    twins -= twin
++                } else if (live.status == Status.PLAYING && random.nextInt(if (he.action is Action.Heal) 25 else 80) == 0) {
++                    twin.world = open(ground, twin.world)
++                    twin.saves++
++                }
++            }
++            if (live.status != Status.PLAYING) break
++            if (he.action is Action.Heal && twins.size < 5 && random.nextInt(15) == 0) twins += Twin(open(ground, live), ground.rules(), live.tick, emptyList())
++        }
++        watch.counts.forEach { (what, times) -> seen.merge(what, times, Int::plus) }
++    }
++
++    @Test
++    fun `Heal play · in any fight, whatever he does, healing keeps to its numbers, and a loaded run heals on in the same way`() {
++        for (seed in 1L..200L) {
++            if (seed > 8 && seen.keys.containsAll(KINDS)) break
++            val level = Difficulty.entries[(seed % 3).toInt()]
++            play(if (seed % 6 == 0L) night(level) else if (seed % 6 == 1L) siege(level) else yard(seed, level), seed, ticks = 1_500)
++        }
++        assertEquals(emptySet(), KINDS - seen.keys, "These never came, so nothing is proved about them")
++        assertTrue(saves > 300, "Only $saves saves")
++    }
++}
++
++private val KINDS = listOf("a hit", "a roll", "a climb", "a swap", "a sprint", "a reload", "a tap", "blind fire", "a drop", "a thing he took").map { "broken by $it" }.toSet() +
++    listOf("done", "started bandage", "started firstaid", "started medkit", "it gave up a reload", "he heals behind cover", "refused BUSY", "refused HEALTHY", "refused NOTHING_THAT_HELPS")
+diff --git a/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/WildPlayTest.kt b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/WildPlayTest.kt
+index b9b8d27b2..00deac1a9 100644
+--- a/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/WildPlayTest.kt
++++ b/native/checkpoint-adapter/src/test/kotlin/app/sherdil/checkpoint/WildPlayTest.kt
+@@ -28,7 +28,7 @@ import kotlin.test.*
+ private fun Any.peek(name: String): Any? = javaClass.getDeclaredField(name).also { it.isAccessible = true }[this]
+ 
+ /** One map with its rules. */
+-private class Ground(val name: String, val scenario: Scenario, val rules: () -> Rules, val start: (Long) -> World) {
++internal class Ground(val name: String, val scenario: Scenario, val rules: () -> Rules, val start: (Long) -> World) {
+     fun recordsFor(world: World) = Records(1, { Place(scenario).takeIf { _ -> it == scenario.id } }, codecsFor(world))
+ }
+ 
+@@ -37,7 +37,7 @@ private val HELP = Reinforcements(listOf(listOf(FoeKind.SARDAR, FoeKind.BANDOOKC
+ /** No way leads to the entry inside, so whoever wants to flee there has to turn back. */
+ private val SEALED_ROOM = listOf(Shape.Box(80.0, 80.0, 6.0, 0.6), Shape.Box(80.0, 85.4, 6.0, 0.6), Shape.Box(80.0, 80.0, 0.6, 6.0), Shape.Box(85.4, 80.0, 0.6, 6.0)).map { ScenarioCover(CoverKind.BRICK_WALL, it) }
+ 
+-private fun yard(seed: Long, difficulty: Difficulty): Ground {
++internal fun yard(seed: Long, difficulty: Difficulty): Ground {
+     val r = Random(seed * 7919)
+     val side = 90.0
+     fun d(a: Double, b: Double) = r.nextDouble(a, b)
+@@ -69,7 +69,7 @@ private fun Rules.withFalls(every: Long) = with(Stage.FIRE) { world ->
+ }
+ 
+ /** He lies behind sandbags between two grenadiers. */
+-private fun siege(difficulty: Difficulty): Ground {
++internal fun siege(difficulty: Difficulty): Ground {
+     val foes = listOf(FoeKind.GOLABAAZ to Vec2(45.0, 28.0), FoeKind.GOLABAAZ to Vec2(55.0, 75.0), FoeKind.BANDOOKCHI to Vec2(50.0, 26.0), FoeKind.SARDAR to Vec2(60.0, 26.0), FoeKind.RADIOWALA to Vec2(40.0, 26.0),
+         FoeKind.BANDOOKCHI to Vec2(44.0, 24.0), FoeKind.BANDOOKCHI to Vec2(56.0, 24.0))
+     val scenario = Scenario("siege", Size(100.0, 100.0), Vec2(50.0, 50.0), listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(10.0, 48.8, 80.0, 0.6), 1), ScenarioCover(CoverKind.CRATE, Shape.Box(47.0, 38.0, 6.0, 1.0), 2)),
+@@ -91,7 +91,7 @@ private fun camp(difficulty: Difficulty): Ground {
+ 
+ private val HIDEOUT = Vec2(50.0, 150.0)
+ 
+-private fun night(difficulty: Difficulty): Ground {
++internal fun night(difficulty: Difficulty): Ground {
+     val mission = chowki7()
+     return Ground("chowki7", mission.scenario, { Rules.BASE.withDirector().withMission() }, { mission.start(it, Options(difficulty)) })
+ }
+@@ -99,14 +99,14 @@ private fun night(difficulty: Difficulty): Ground {
+ private fun plain(scenario: Scenario, difficulty: Difficulty) = Ground(scenario.id, scenario, { Rules.BASE.withDirector() }, { scenario.world(it, Options(difficulty)) })
+ 
+ /** A run that was loaded, with rules of its own. */
+-private class Twin(var world: World, val rules: Rules, val from: Long, val why: List<String>) {
++internal class Twin(var world: World, val rules: Rules, val from: Long, val why: List<String>) {
+     var saves = 1
+ }
+ 
+ /** What the player and the test do on one tick. The same is done to every copy of the run. */
+-private class Deed(val input: Input, val act: ((World) -> Unit)?)
++internal class Deed(val input: Input, val act: ((World) -> Unit)?)
+ 
+-private class Hand(val r: Random, val ground: Ground) {
++internal class Hand(val r: Random, val ground: Ground) {
+     var mx = 0.0; var my = 0.0; var left = 0; var sprint = false; var aad = false; var tie = 0; var take: Long? = null; var hold = 0
+     private var fire = true
+     fun next(w: World): Deed {

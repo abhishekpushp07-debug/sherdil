@@ -149,7 +149,7 @@ class MovementTest {
         val live = house.world(seed = 7)
         val up = Input(my = 0.5, holdFire = true)
         val heights = sortedSetOf<Double>()
-        while (live.soldier.raised < 3.0) {
+        live.waitFor("The upper floor", within = 600, { live.soldier.raised >= 3.0 }) {
             Rules.BASE.step(live, up)
             val loaded = records.opened(records.save(live)).world
             assertEquals(live.fingerprint(), loaded.fingerprint())

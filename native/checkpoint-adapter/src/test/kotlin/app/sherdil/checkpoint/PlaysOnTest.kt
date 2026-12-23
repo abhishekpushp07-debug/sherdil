@@ -29,6 +29,7 @@ import app.sherdil.rules.scenarios.crowd
 import app.sherdil.save.Capture
 import app.sherdil.save.Place
 import app.sherdil.save.Records
+import app.sherdil.save.waitFor
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -129,8 +130,7 @@ class PlaysOnTest {
         val world = HIDDEN_ENTRY.world(seed = 7)
         world.foes[0].heading = PI
         for (foe in world.foes) foe.hp = 5_000.0
-        while (world.events.none { it is HelpCall && it.stage == CallStage.SENT && it.eta != null }) {
-            assertTrue(world.tick < 3_000, "Nobody called for help")
+        world.waitFor("A call for help", within = 3_000, { world.events.any { it is HelpCall && it.stage == CallStage.SENT && it.eta != null } }) {
             game.rules.step(world, Input(mx = if (world.tick % 180 < 90) 0.6 else -0.6, holdFire = true))
         }
         val men = world.foes.size

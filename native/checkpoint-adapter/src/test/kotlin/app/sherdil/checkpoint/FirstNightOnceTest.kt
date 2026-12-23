@@ -7,6 +7,7 @@ import app.sherdil.firstnight.DEVICE
 import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.NightEvent
+import app.sherdil.firstnight.SaveSlot
 import app.sherdil.firstnight.SpotState
 import app.sherdil.firstnight.devices
 import app.sherdil.firstnight.loss.best
@@ -88,7 +89,7 @@ class FirstNightOnceTest {
     private fun opened(): Sitting {
         val found = assertIs<Found.Game>(offer())
         found.world.forgetFingers()
-        return Sitting(FirstNight.resume(found.world, found.sitting), StepSaves(FirstNight.records, Mode.CAMPAIGN, found.header))
+        return Sitting(FirstNight.resume(found.world, found.sitting, SaveSlot.CAMPAIGN), StepSaves(FirstNight.records, Mode.CAMPAIGN, found.header))
     }
 
     @Test

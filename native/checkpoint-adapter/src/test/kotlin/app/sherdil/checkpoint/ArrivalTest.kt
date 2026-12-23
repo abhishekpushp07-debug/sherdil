@@ -18,6 +18,7 @@ import app.sherdil.rules.Size
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.save.waitFor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -43,7 +44,7 @@ class ArrivalTest {
 
     /** The tick, the squad's number, the place and the men of every arrival until this tick. */
     private fun World.playUntil(end: Long): List<List<Any>> = buildList {
-        while (tick < end) {
+        waitFor("Tick $end", within = 2_000, { tick >= end }) {
             rules.step(this@playUntil, Input(mx = if (tick % 60 < 30) 1.0 else -1.0))
             for (event in events) if (event is Arrived) add(listOf(tick, event.squad, event.at, foes.takeLast(3).map { it.id to it.kind }))
         }

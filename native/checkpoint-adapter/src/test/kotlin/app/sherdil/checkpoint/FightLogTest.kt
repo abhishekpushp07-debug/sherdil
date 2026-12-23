@@ -19,6 +19,7 @@ import app.sherdil.save.Reading
 import app.sherdil.save.Records
 import app.sherdil.save.RunLogs
 import app.sherdil.save.Start
+import app.sherdil.save.waitFor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -32,8 +33,7 @@ class FightLogTest {
         val rules = Rules.BASE.withDirector().with(Stage.END) { it.soldier.hp = 10_000.0 }
         val live = crowd().world(seed = 1)
         fun fighting() = live.foes.count { it.hp > 0.0 && Minds.of(live)[it].state is State.Combat }
-        while (live.tick < 100 || fighting() < 10) {
-            assertTrue(live.tick < 4_000, "This is no fight, only ${fighting()} are in it")
+        live.waitFor("A fight of ten men", within = 4_000, { live.tick >= 100 && fighting() >= 10 }) {
             rules.step(live, Input(mx = if (live.tick % 180 < 90) 1.0 else -1.0))
         }
         val records = Records(rules = 1, { Place(crowd()) }, codecsFor(live))
