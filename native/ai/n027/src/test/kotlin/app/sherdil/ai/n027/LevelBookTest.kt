@@ -2,26 +2,31 @@ package app.sherdil.ai.n027
 
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Words
+import app.sherdil.save.Best
 import app.sherdil.save.Language
+import app.sherdil.save.LevelBook
+import app.sherdil.save.Profile
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LevelBookTest {
     @Test
     fun `Director · the save remembers the level`() {
-        // A save from before the levels names none, so all of it reads as Jawan.
-        val old = LevelBook(best = mapOf("chowki7" to Best(ticks = 9_000, kills = 11)))
-        assertEquals(Difficulty.JAWAN, LevelBook().chosen)
-        assertEquals(Difficulty.JAWAN, old.chosen)
-        assertEquals(Difficulty.JAWAN, old.best.getValue("chowki7").level)
+        fun kept(book: LevelBook) = Profile.read(Profile(Language.HINDI, levels = book).write())?.levels
+        // No save without levels was ever released. A player who never chose one plays on Jawan.
+        assertEquals(LevelBook(Difficulty.JAWAN, emptyMap()), Profile.read(Profile(Language.HINDI).write())?.levels)
+        for (level in Difficulty.entries) assertEquals(level, kept(assertNotNull(LevelBook().choose(level, inMission = false)))?.chosen)
 
+        val old = LevelBook(best = mapOf("chowki7" to Best(ticks = 9_000, kills = 11)))
         val book = old.copy(chosen = Difficulty.COMMANDO)
         val easy = book.record("camp", Best(ticks = 3_000, kills = 6, Difficulty.RANGROOT))
         assertEquals(Difficulty.RANGROOT, easy.best.getValue("camp").level, "The level he played on, not the one he has chosen")
         assertEquals(Difficulty.COMMANDO, easy.chosen)
         assertEquals(old.best["chowki7"], easy.best["chowki7"], "The other missions keep theirs")
+        assertEquals(easy, kept(easy), "Every win keeps its level on disk")
 
         // A harder level counts first, however slow the win was. On the same level it is the time, and then the kills.
         val best = Best(ticks = 3_000, kills = 6, Difficulty.JAWAN)
