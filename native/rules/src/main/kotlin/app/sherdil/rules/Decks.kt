@@ -139,9 +139,10 @@ fun World.floorAt(at: Vec2, raised: Double): Double? {
 /**
  * The one answer to whether somebody at this height gets from one place to another close by, a tenth of a metre or so.
  * It gives his height there, or null. It knows nothing of cover and of other people. A roll passes no stair.
+ * Whoever something else has lifted off every floor, such as low cover he climbs over, moves as if there were no decks.
  */
 fun World.stepTo(from: Vec2, to: Vec2, raised: Double, stairs: Boolean = true): Double? {
-    if (decks.isEmpty()) return raised
+    if (decks.isEmpty() || floorAt(from, raised) == null) return raised
     val height = floorAt(to, raised) ?: return null
     if (onStair(to, raised)) return if (stairs) height else null
     return height.takeIf { roomBeside(to, raised) >= min(BODY_RADIUS, roomBeside(from, raised)) - HAIR }

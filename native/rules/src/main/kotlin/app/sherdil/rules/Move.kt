@@ -149,8 +149,7 @@ fun slide(world: World, from: Vec2, by: Vec2, raised: Double = 0.0, stairs: Bool
     var metres = 0.0
     var bumped = false
     var height = raised
-    // Whoever something else has put in the air moves as he did before there were decks, or he would hang there for ever.
-    val onDecks = world.decks.isNotEmpty() && world.floorAt(from, raised) != null
+    val onDecks = world.decks.isNotEmpty()
     // Every piece is measured from where the tick began, so small steps never add up to more than one tread.
     fun footing(start: Vec2, next: Vec2) = world.stepTo(start, next, raised, stairs)?.takeIf { !world.meets(from, start, next, it) }
     repeat(pieces) {
