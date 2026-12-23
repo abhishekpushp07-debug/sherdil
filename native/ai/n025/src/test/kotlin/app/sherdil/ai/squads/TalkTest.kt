@@ -2,7 +2,9 @@ package app.sherdil.ai.squads
 
 import app.sherdil.ai.minds.Changed
 import app.sherdil.ai.minds.Why
+import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.Sense
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
@@ -16,6 +18,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class TalkTest {
+    private fun pair() = Trial(field(man(1, 100.0, 100.0), man(2, 105.0, 100.0)), listOf(1, 2))
+
     private fun shouters(trial: Trial) = trial.all<Shout>().map { (tick, shout) -> tick to shout.who }
 
     @Test
@@ -278,5 +282,91 @@ class TalkTest {
         trial.step()
         assertEquals(listOf(3L to 1L), trial.all<Told>().map { it.second.receiver to it.second.contact.message })
         assertEquals(1, trial.member(3).contact?.message)
+    }
+
+    @Test
+    fun `Squad · a man who was told shouts once he is sure`() {
+        val trial = pair()
+        trial.notices(1, 150.0, 90.0)
+        trial.step(3)
+        trial.notices(2, 152.0, 90.0, why = Why.CONFIRMED)
+        trial.step()
+        assertEquals(listOf(1L, 2L), trial.all<Shout>().map { it.second.who })
+    }
+
+    @Test
+    fun `Squad · a shout tells what alarmed him and not an older place`() {
+        // He once saw the soldier elsewhere, and now hears him.
+        val ears = pair()
+        ears.step(10)
+        ears.saw(1, 2)
+        Sense::class.java.getDeclaredField("lastSeen").apply { isAccessible = true }.set(ears.sense(1), Vec2(50.0, 50.0))
+        ears.notices(1, 170.0, 60.0, Notice.ALERT, Why.HEARD)
+        ears.step()
+        assertEquals(Vec2(170.0, 60.0), ears.all<Shout>().single().second.contact.place)
+
+        // He once heard something vague, and now sees the soldier.
+        val eyes = pair()
+        eyes.step(10)
+        eyes.heard(1, 170.0, 60.0, tick = 2)
+        eyes.notices(1, 150.0, 90.0)
+        eyes.step()
+        assertEquals(Contact(Vec2(150.0, 90.0), seen = 10, message = 1), eyes.all<Shout>().single().second.contact)
+    }
+
+    @Test
+    fun `Squad · news waits in the second alarm as in the first`() {
+        val trial = Trial(field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 200.0, 100.0, FoeKind.RADIOWALA)), listOf(1), listOf(2))
+        trial.notices(1, 150.0, 90.0)
+        trial.step(63)
+        assertEquals(Alarm.ALERT, trial.alarm(2))
+        for (id in 1L..2L) trial.think(id, Alarm.ROUTINE)
+        trial.step(2)
+        assertEquals(null, trial.member(2).contact)
+
+        trial.notices(1, 160.0, 90.0)
+        trial.step(61)
+        trial.sense(2).far = true
+        trial.step(5)
+        assertEquals(160.0, trial.member(2).contact?.place?.x)
+    }
+
+    @Test
+    fun `Squad · newer news replaces older news even when it is vague`() {
+        val trial = pair()
+        trial.notices(1, 150.0, 90.0)
+        trial.step(20)
+        trial.think(2, Alarm.ROUTINE)
+        trial.step()
+        trial.notices(2, 170.0, 60.0, Notice.ALERT, Why.HEARD)
+        trial.step()
+        assertEquals(listOf(170.0, 170.0), trial.squads.all.single().members.map { it.contact?.place?.x })
+        assertEquals(170.0, trial.squads.all.single().lastKnown?.place?.x)
+    }
+
+    @Test
+    fun `Squad · vague news stays vague and old for everyone who is told`() {
+        val trial = Trial(
+            field(man(1, 100.0, 100.0), man(2, 105.0, 100.0, FoeKind.RADIOWALA), man(3, 100.0, 200.0, FoeKind.SARDAR)),
+            listOf(1, 2), listOf(3),
+        )
+        trial.step(10)
+        trial.notices(1, 170.0, 60.0, Notice.ALERT, Why.HEARD)
+        trial.step(70)
+        val news = Heard(Vec2(170.0, 60.0), tick = 10, radius = 25.0, blur = 15.0)
+        assertEquals(listOf<Heard?>(news, news), listOf(2L, 3L).map { trial.sense(it).heard })
+        assertEquals(listOf<Double?>(15.0, 15.0), listOf(2L, 3L).map { trial.member(it).contact?.blur })
+    }
+
+    @Test
+    fun `Squad · a far man keeps the news when the man who shouted dies`() {
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 105.0, 100.0)), listOf(1, 2))
+        trial.sense(2).far = true
+        trial.notices(1, 150.0, 90.0)
+        trial.step()
+        assertEquals(150.0, trial.member(2).contact?.place?.x)
+        trial.world.foe(1)!!.hp = 0.0
+        trial.step(5)
+        assertEquals(150.0, trial.member(2).contact?.place?.x)
     }
 }

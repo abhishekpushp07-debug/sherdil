@@ -106,6 +106,8 @@ class Trial(val world: World) {
             Alarm.COMBAT -> State.Combat(about)
             Alarm.LOST -> State.Lost(about)
         }
+        val from = mindOf(world, world.foe(foe)!!).state
+        if (alarm == Alarm.ROUTINE && from != State.Routine) changes += Changed(foe, from, state, Why.GAVE_UP)
         place(world, world.foe(foe)!!, state)
         if (alarm < Alarm.ALERT) sense(foe).aware = 0.0
     }

@@ -6,8 +6,10 @@ import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
 import app.sherdil.ai.senses.Senses
 import app.sherdil.ai.senses.raise
+import app.sherdil.rules.Cause
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Rules
@@ -16,12 +18,14 @@ import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Stage
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
 import app.sherdil.rules.run
 import app.sherdil.rules.script
-import app.sherdil.rules.headingOf
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -287,5 +291,40 @@ class ChainTest {
         assertEquals(ran.fingerprint, log.play(scenario, real).fingerprint())
         // What happened in one world did not reach the plan or the next world.
         assertNull(Squads.of(scenario.world(5)).all.first().lastKnown)
+    }
+
+    @Test
+    fun `Squad · a man who gave up the search has no order`() {
+        // Man 1 watches the soldier for a minute. Man 2 was only told, and man 3 heard nothing.
+        val world = walled("order", man(1, 50.0, 60.0), man(2, 74.0, 60.0), man(3, 80.0, 60.0))
+            .with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3))))).world(1)
+        val squad = Squads.of(world).all.single()
+        play(world, 60)
+        assertEquals(listOf(Order.FIRE, Order.MOVE, null), squad.members.map { it.order })
+        var ticks = 0
+        while (world.state(2) != State.Routine && ticks++ < 1_800) play(world, 1)
+        play(world, 1)
+        assertEquals(State.Routine, world.state(2))
+        assertEquals(listOf(Order.FIRE, null, null), squad.members.map { it.order })
+        assertNull(squad.members[1].contact)
+        // Man 1 still fights, so the squad remembers.
+        assertEquals(Mood.ENGAGED, squad.state)
+        assertNotNull(squad.lastKnown)
+    }
+
+    @Test
+    fun `Squad · a report wakes a man who has already looked into a newer sound`() {
+        val world = walled("late", man(1, 50.0, 60.0, FoeKind.RADIOWALA), man(4, 150.0, 60.0, FoeKind.RADIOWALA))
+            .with(SquadPlan(listOf(PlannedSquad(1, listOf(1)), PlannedSquad(2, listOf(4))))).world(1)
+        val rules = real.with(Stage.FIRE) {
+            if (it.tick == 30L) it.events += Event.Noise(it.soldier.id, Vec2(150.0, 59.0), radius = 14.0)
+            // Every hit makes him begin his report again.
+            if (it.tick in 31..450 && it.tick % 50 == 0L) applyHit(it, Hit(1, 1.0, Cause.BULLET, it.soldier.pos, by = 0, Weapon.INSAS))
+        }
+        play(world, 510, rules)
+        assertEquals(State.Routine, world.state(4))
+        assertEquals(listOf(4L), play(world, 1, rules).only<Told>().map { it.second.receiver })
+        play(world, 1, rules)
+        assertEquals(Vec2(50.0, 40.0), assertIs<State.Alert>(world.state(4)).lastKnown)
     }
 }

@@ -47,11 +47,8 @@ class Digest {
  */
 fun World.fingerprint(): String = print(parts.entries)
 
-/**
- * The world without the parts of other modules. A phase may already have made its own empty part before the first tick,
- * and that is not another start. So a part that an author fills, such as planned squads, is not checked here.
- */
-internal fun World.startFingerprint(): String = print(emptyList())
+/** The authored world with its setups. A phase may already have made its own empty part before the first tick, and that changes nothing. */
+internal fun World.startFingerprint(): String = print(parts.entries.filter { it.key in authored })
 
 private fun World.print(parts: Collection<Map.Entry<String, Part>>): String {
     val digest = Digest()
