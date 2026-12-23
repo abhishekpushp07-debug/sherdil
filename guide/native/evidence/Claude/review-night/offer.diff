@@ -1,0 +1,60 @@
+diff --git a/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt b/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt
+index 909b779ef..71c24de44 100644
+--- a/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt
++++ b/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt
+@@ -115,10 +115,10 @@ private val FULL = listOf("ENOSPC", "No space left on device", "EDQUOT", "Disk q
+  */
+ class CheckpointStore(private val files: Files, private val records: Records) {
+     /** What a player who starts on this level can go on with. Sherdil has no checkpoints, so it is not offered one of another level. */
+-    fun offer(difficulty: Difficulty): Found = if (difficulty == Difficulty.SHERDIL) Found.Nothing else open()
++    fun offer(difficulty: Difficulty, completed: Set<Long> = emptySet()): Found = if (difficulty == Difficulty.SHERDIL) Found.Nothing else open(completed)
+ 
+     /** The newest save that is whole. */
+-    fun open(): Found {
++    fun open(completed: Set<Long> = emptySet()): Found {
+         val silent = LinkedHashMap<String, IOException>()
+         var first: Reading? = null
+         for ((name, generation) in GENERATIONS) {
+@@ -131,6 +131,8 @@ class CheckpointStore(private val files: Files, private val records: Records) {
+             when {
+                 // The silent one may be newer, so nothing older is offered in its place.
+                 silent.isNotEmpty() -> {}
++                // He has won that one, and nobody goes on with a night that is over.
++                reading is Reading.Opened && reading.header.attempt in completed -> {}
+                 reading is Reading.Opened -> return Found.Game(reading.header, reading.world, generation, reading.sitting, (first as? Reading.MapChanged)?.header)
+                 reading is Reading.TooNew -> return Found.TooNew
+                 reading is Reading.CouldNotLook -> return Found.CouldNotRead(reading.reason)
+@@ -150,7 +152,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
+             files.writeWaiting(LATEST, records.write(capture))
+             val written = look(waiting(LATEST))
+             if (written !is Reading.Opened) throw IOException("The new save cannot be read again: $written")
+-            makeRoom(there, written.header)
++            makeRoom(there, written.header.attempt, written.header.scenario)
+             files.move(waiting(LATEST), LATEST)
+             Saved.Done
+         }
+@@ -159,9 +161,22 @@ class CheckpointStore(private val files: Files, private val records: Records) {
+         Saved.Failed(noticeOf(problem), problem.toString())
+     }
+ 
++    /** Call it before the first tick of a new attempt. What is there belongs to an earlier run from now on. */
++    fun begin(attempt: Long): Saved = try {
++        val (there, silent) = lookAtAll()
++        if (there.values.any { it is Reading.TooNew }) Saved.BlockedByNewer
++        else if (silent.isNotEmpty()) unanswered(silent)
++        else {
++            makeRoom(there, attempt)
++            Saved.Done
++        }
++    } catch (problem: Throwable) {
++        Saved.Failed(noticeOf(problem), problem.toString())
++    }
++
+     /** Moves the older saves one place back. After each move a whole save, or a file that says one was there, is still in some place. */
+-    private fun makeRoom(there: MutableMap<String, Reading>, new: Header) {
+-        fun Reading.isOther() = this is Reading.Opened && (header.attempt != new.attempt || header.scenario != new.scenario)
++    private fun makeRoom(there: MutableMap<String, Reading>, attempt: Long, scenario: String? = null) {
++        fun Reading.isOther() = this is Reading.Opened && (header.attempt != attempt || scenario != null && header.scenario != scenario)
+         fun move(from: String, to: String) {
+             // Only a whole save may be written over. A newer game or the player may still want the others.
+             if (there[to].let { it != null && it !is Reading.Opened }) files.setAside(to)

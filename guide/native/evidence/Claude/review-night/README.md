@@ -21,3 +21,20 @@ Disk part, made on `f955f898a` and rerun on `7c62ef067` of N034. Not a phone.
 | `ProbePlayer.kt.txt` | The whole enemy, as in the real night. |
 | `sync.diff` | an open during a save always gives the newest step |
 | `experiment-n034.diff` | what the tests above need in the checkpoint-adapter build |
+
+Profile part, made on `c3d1f3176` of N034.
+
+| File | What it is |
+|---|---|
+| `ProfileDiskTest.kt.txt` | both profile files: stopped, damaged, on a full disk and written by several threads |
+| `profile-clear.diff` | a way out when one profile file can never be read again |
+
+Order of actions (lose, retry, save, quit, load, change of level), made on `a7693ee19` with the save code of N034 at `7c62ef067`.
+
+| File | What it is |
+|---|---|
+| `offer.diff`, `OfferTest.kt.txt` | a won night is not offered again, and a new run makes the old one "another run" from its first tick |
+| `resume-stand-in.diff`, `NightCodec.kt.txt` | stand-ins for saving `Night`, the counts and resuming an `Attempt`; a start for the real ones |
+| `FlowTest.kt.txt`, `Host.kt.txt`, `Player.kt.txt`, `Cheats.kt.txt` | every order of the six actions, then random ones |
+| `EveryTickTest.kt.txt` | every tick of a night can be saved |
+| `RadioFlowTest.kt.txt` | the radio message after a load |
