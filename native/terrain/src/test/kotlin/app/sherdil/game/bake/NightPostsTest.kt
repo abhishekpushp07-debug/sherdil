@@ -64,6 +64,18 @@ class NightPostsTest {
         }
     }
 
+    @Test fun noDaylightOrSnowLeaksThroughTheJointsBetweenFloorboards() {
+        val floor = nightPosts(chowki7().withArmouryDoor().start(7L)).getValue(-1L).triangles()
+        for ((west, start, count) in listOf(Triple(49.79, 92.29, 29), Triple(81.29, 93.29, 21))) {
+            val planks = floor.filter { t ->
+                t.all { it.y in 0.014..0.016 } && kotlin.math.abs(t.minOf { it.x } - west) < .001
+            }.map { t -> t.minOf { it.z } to t.maxOf { it.z } }.distinct().sortedBy { it.first }
+            assertEquals(count, planks.size)
+            assertEquals(start, planks.first().first, .00001)
+            for ((a,b) in planks.zipWithNext()) assertEquals("Shared board edge", a.second, b.first, 0.0)
+        }
+    }
+
     @Test fun bothLintelsCarryAShieldedLampOverALowWornSill() {
         val posts = nightPosts(chowki7().withArmouryDoor().start(7L))
         val floor = posts.getValue(-1L).triangles().flatten()

@@ -562,7 +562,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
             val y = .015
             for (i in 0 until n) {
                 val a = Vec3(x, y, z + i * d / n)
-                val b = a + south * (d / n - .006)
+                val b = Vec3(x, y, z + (i + 1) * d / n)
                 quad(a, b, b + Vec3.RIGHT * w, a + Vec3.RIGHT * w, tone(0x735439, .91 + .13 * noise()))
             }
         }
