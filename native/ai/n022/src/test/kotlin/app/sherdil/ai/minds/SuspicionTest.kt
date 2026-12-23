@@ -1,6 +1,8 @@
 package app.sherdil.ai.minds
 
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
@@ -127,5 +129,40 @@ class SuspicionTest {
         assertEquals(emptyList(), world.play(200))
         world.watch(400)
         assertTrue(distance(world.foes[0].pos, spot) <= 1.6)
+    }
+
+    /** A man who hears someone run up and down behind a wall. */
+    private fun steps(begin: World.() -> Unit = {}, look: World.() -> Unit = {}): World {
+        val world = field(Vec2(30.0, 34.0), soldier = Vec2(26.0, 24.0))
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(10.0, 25.5, 40.0, 0.4))
+        val rules = Rules.BASE.withMinds()
+        world.begin()
+        repeat(600) { tick ->
+            rules.step(world, Input(mx = if (tick / 60 % 2 == 0) 1.0 else -1.0, holdFire = true))
+            world.look()
+        }
+        return world
+    }
+
+    @Test
+    fun `Suspicion · footsteps that do not stop cannot hold him in place`() {
+        val world = steps()
+        assertTrue(distance(world.foes[0].pos, Vec2(30.0, 34.0)) > 2.0, "He stands at ${world.foes[0].pos} in ${world.mind().state}")
+    }
+
+    @Test
+    fun `Search · footsteps that do not stop keep a searching man walking`() {
+        val start = Vec2(30.0, 34.0)
+        var lists = 0
+        var before: List<Vec2>? = null
+        var farthest = 0.0
+        steps(begin = { mind().enter(State.Alert(Vec2(30.0, 25.0))) }) {
+            val now = (mind().state as? State.Alert)?.points.orEmpty()
+            if (now.isNotEmpty() && now !== before) lists++
+            before = now
+            farthest = maxOf(farthest, distance(start, foes[0].pos))
+        }
+        assertTrue(farthest > 2.0)
+        assertTrue(lists <= 10, "He worked out $lists lists in 20 s")
     }
 }

@@ -48,4 +48,20 @@ class ItemNamesTest {
     fun `Loot · a calibre is written with a space`() {
         for (row in ITEM_ROWS) assertTrue(!Regex("[0-9]mm").containsMatchIn(checkNotNull(itemName(row.id)).toString()), row.id)
     }
+
+    @Test
+    fun `Loot · names carry the right number and calibre in every language`() {
+        val sizes = mapOf("12b" to "12", "40mm" to "40", "84mm" to "84", "9mm" to "9")
+        for (row in ITEM_ROWS) {
+            val words = checkNotNull(itemName(row.id))
+            val calibre = row.calibre ?: continue
+            for (text in listOf(words.hinglish, words.hindi, words.english)) assertEquals(sizes[calibre.id] ?: calibre.id, text.substringBefore(' ').trimEnd('m').substringBefore('-'), "${row.id}: $text")
+        }
+    }
+
+    @Test
+    fun `Loot · a refusal says what stopped him`() {
+        assertEquals("No room in the pack", refusalText(Refusal.HEAVY).english)
+        assertEquals("You can't carry any more of these", refusalText(Refusal.LIMIT).english)
+    }
 }

@@ -3,6 +3,7 @@ package app.sherdil.rules
 import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertFailsWith
@@ -400,11 +401,13 @@ class PackTest {
      */
     private fun tradeUnderfoot(world: World, wanted: Long): Int {
         val item = world.items.single { it.id == wanted }
+        // A take of a part would lower the count of the pile.
+        val count = item.count
         for (press in 1..20) {
-            val drops = assertNotNull(roomFor(world.soldier, item.itemId, item.count), "Nothing helps at press $press")
+            val drops = assertNotNull(roomFor(world.soldier, item.itemId, count), "Nothing helps at press $press")
             Rules.BASE.step(world, Input(dropPack = drops.firstOrNull(), take = wanted.takeIf { drops.size <= 1 }))
             if (drops.size <= 1) {
-                assertTrue(Event.Picked(item.itemId, item.count) in world.events || world.items.none { it.id == wanted }, "$drops made too little room")
+                assertTrue(Event.Picked(item.itemId, count) in world.events, "$drops made too little room")
                 return press
             }
             Rules.BASE.step(world, Input())
@@ -459,5 +462,67 @@ class PackTest {
             assertTrue(soldier.carriedWeight <= packCapacity(pack))
         }
         assertTrue(presses.count { it > 1 } > 30, "Too few runs needed more than one drop")
+    }
+
+    /** Nobody to fight and nothing on the ground. */
+    private fun bare() = SCENARIOS.getValue("range")().copy(items = emptyList(), foes = emptyList()).world(seed = 7)
+
+    @Test
+    fun `Pack · he is not told to give up the rounds a late belt keeps when something else will do`() {
+        val world = bare()
+        val soldier = world.soldier
+        for (calibre in Calibre.entries) soldier.ammo.take(calibre, calibre.carry)
+        soldier.ammo.add(Calibre.MM762, 5)
+        soldier.bag += listOf(Stack("medkit", 2), Stack("medkit", 2), Stack("medkit", 2))
+        val gun = world.newGun(Weapon.LMG, rounds = 0)
+        soldier[Slot.LONG0] = gun
+        soldier.action = Action.Reload(gun.serial, ReloadStage.MID, 20)
+        val drops = checkNotNull(roomFor(soldier, "cutter"))
+        Rules.BASE.step(world, Input(dropPack = drops.single(), holdFire = true))
+        assertEquals(listOf<Event>(Event.Dropped(drops[0].itemId, drops[0].count)), world.events.filterIsInstance<Event.Dropped>(), "$drops")
+    }
+
+    @Test
+    fun `Pack · room is asked for the wanted thing only`() {
+        val soldier = bare().soldier
+        soldier.bag += Stack("painkiller", 30)
+        assertEquals(emptyList(), roomFor(soldier, "key"), "Papers and keys fit though he carries too much")
+        assertNull(roomFor(soldier, "vest1"), "A vest is worn")
+        soldier.bag.clear()
+        for (calibre in Calibre.entries) soldier.ammo.take(calibre, calibre.carry)
+        soldier.bag += Stack("dhaal", 2)
+        soldier.bag += Stack("firstaid", 2)
+        assertEquals(listOf(DropPack("dhaal", 1)), roomFor(soldier, "medkit", 2), "21 points are missing")
+        assertNull(roomFor(soldier, "dhaal"), "Giving up his shields for shields is no exchange")
+        soldier.bag.clear()
+        soldier.ammo.add(Calibre.MM762, 120)
+        assertNull(roomFor(soldier, "ammo_7.62_ap", 30), "Rounds of one calibre are one reserve")
+        soldier.bag += Stack("medkit", 1)
+        soldier.pack = 3
+        assertNull(roomFor(soldier, "ammo_7.62_ball", 31), "The calibre holds 150")
+    }
+
+    @Test
+    fun `Pack · rounds he has only just reached do not come before the drop and the take`() {
+        val world = bare()
+        val soldier = world.soldier
+        for (calibre in Calibre.entries) soldier.ammo.take(calibre, calibre.carry)
+        soldier.bag += listOf(Stack("medkit", 2), Stack("medkit", 2), Stack("bandage", 5))
+        world.addItem("ammo_5.56_ball", soldier.pos, 80)
+        val claymores = world.addItem("claymore", soldier.pos, 2)
+        // 17 points are free, and the rounds would fill them all.
+        val drop = checkNotNull(roomFor(soldier, "claymore", 2)).single()
+        assertEquals(DropPack("bandage", 2), drop)
+        Rules.BASE.step(world, Input(dropPack = drop, take = claymores))
+        assertEquals(2, soldier.bag.filter { it.itemId == "claymore" }.sumOf { it.count })
+    }
+
+    @Test
+    fun `Pack · an absurd count never fits`() {
+        val soldier = bare().soldier
+        for (count in listOf(1_000, 100_000_000, Int.MAX_VALUE)) for (id in listOf("medkit", "dhaal", "ammo_5.56_ball", "ammo_7.62_ball")) {
+            assertNull(roomFor(soldier, id, count), "$count of $id")
+        }
+        for (count in listOf(0, -1, Int.MIN_VALUE)) assertFailsWith<IllegalArgumentException> { roomFor(soldier, "medkit", count) }
     }
 }

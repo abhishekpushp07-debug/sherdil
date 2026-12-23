@@ -1,0 +1,149 @@
+package app.sherdil.ai.pressure
+
+import app.sherdil.ai.fight.fighterOf
+import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Slot
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.distance
+import kotlin.math.PI
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** A man who runs round the soldier. */
+class FlankerTest {
+    private val place = Vec2(50.0, 50.0)
+    private val rules = Rules.BASE.withPressure()
+
+    /** The soldier faces north with a blade in his hand, so he turns to nobody. The men north of him look at him. */
+    private fun hunt(vararg at: Vec2, kind: FoeKind = FoeKind.DHAAVA) = field().also {
+        it.soldier.hand = Slot.KHUKRI
+        it.soldier.hp = 1e9
+        for (each in at) it.man(each.x, each.y, kind).heading = PI
+    }
+
+    /** What every tick brought. */
+    private fun World.run(ticks: Int, each: World.() -> Unit = {}): List<List<Event>> = List(ticks) {
+        rules.step(this, Input(holdFire = true))
+        each()
+        events.toList()
+    }
+
+    private fun World.isBeside(foe: Foe) = !inFrontArc(place, 0.0, foe.pos) && distance(foe.pos, place) in 9.0..11.0
+    private fun World.goalOf(foe: Foe) = Pressure.of(this).flanks[foe.id]?.goal
+
+    @Test
+    fun `Flank · a dhaava arrives from the side`() {
+        val start = Vec2(50.0, 25.0)
+        val world = hunt(start)
+        val man = world.foes[0]
+        var before = man.pos
+        var fastest = 0.0
+        var arrived: Long? = null
+        var nearest = 99.0
+        val shots = mutableListOf<Vec2>()
+        world.run(400) {
+            fastest = maxOf(fastest, distance(before, man.pos))
+            before = man.pos
+            if (inFrontArc(place, 0.0, man.pos)) nearest = minOf(nearest, distance(man.pos, place))
+            if (arrived == null && isBeside(man)) arrived = tick
+            if (events.any { it is Event.Shot }) shots += man.pos
+        }
+        assertTrue(checkNotNull(arrived) < 340, "He notices the soldier and then runs about 50 m. He arrives at tick $arrived")
+        assertEquals(5.2 / 30, fastest, 1e-9, "He runs at his own speed and never faster")
+        assertTrue(nearest > 20, "He keeps out of the soldier's front, but came to $nearest m")
+        assertTrue(shots.isNotEmpty() && shots.none { inFrontArc(place, 0.0, it) }, "He fires only from the side: $shots")
+
+        for (kind in FoeKind.entries - FoeKind.DHAAVA) {
+            val other = hunt(start, kind = kind).also { it.run(400) }
+            assertTrue(!other.isBeside(other.foes[0]), "A ${kind.id} does not flank")
+        }
+        val held = hunt(start).also {
+            Pressure.of(it).hold = true
+            it.run(400)
+        }
+        assertTrue(!held.isBeside(held.foes[0]), "Told to hold, he does not start")
+        val covering = hunt(start).also { it.run(400) { fighterOf(this, foes[0]).holds = true } }
+        assertTrue(!covering.isBeside(covering.foes[0]), "While he covers the others he does not start")
+        val late = hunt(start).also {
+            it.run(90)
+            Pressure.of(it).hold = true
+            it.run(310)
+        }
+        assertTrue(late.isBeside(late.foes[0]), "A run that has begun is finished")
+    }
+
+    @Test
+    fun `Flank · he chooses again only when the soldier moved or turned`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        val man = world.foes[0]
+        // By then he has come round far enough to see the soldier again.
+        world.run(100)
+        while (!Senses.of(world)[man].seesNow) world.run(1)
+        world.run(5)
+        val goal = checkNotNull(world.goalOf(man))
+        world.soldier.pos = Vec2(51.5, 50.0)
+        world.soldier.heading = if (goal.x > 50.0) -0.2 else 0.2
+        world.run(10)
+        assertEquals(goal, world.goalOf(man), "A step and a glance are not worth a new plan")
+        world.soldier.heading = if (goal.x > 50.0) PI / 2 else -PI / 2
+        world.run(10)
+        val other = world.goalOf(man)
+        assertTrue(other != null && other != goal, "He turned to that side")
+        world.soldier.pos = Vec2(56.0, 50.0)
+        world.run(1)
+        while (!Senses.of(world)[man].seesNow) world.run(1)
+        world.run(5)
+        assertTrue(world.goalOf(man) != other, "He is somewhere else")
+    }
+
+    @Test
+    fun `Flank · at the side he takes cover when the soldier turns to him, and runs again when he moves off`() {
+        for ((held, waits) in listOf(45 to 200, 60 to 200, 90 to 200, 150 to 200) + (10..80 step 10).map { 150 to it }) {
+            val world = hunt(Vec2(50.0, 25.0)).also {
+                // Each side has cover, and so has the place he comes from.
+                for (x in listOf(32.0, 65.0)) it.piece(CoverKind.ROCK, x, 46.0, x + 3, 48.0)
+                it.piece(CoverKind.ROCK, 48.0, 28.0, 52.0, 30.0)
+            }
+            val man = world.foes[0]
+            Pressure.of(world).hold = true
+            world.run(held)
+            assertTrue(fighterOf(world, man).spot != null, "First he has cover in front of the soldier")
+            Pressure.of(world).hold = false
+            while (Pressure.of(world).flanks[man.id]?.runs != false) world.run(1)
+            world.soldier.heading = if (man.pos.x > 50.0) PI / 2 else -PI / 2
+            var before = man.pos
+            fun World.walk(ticks: Int) = run(ticks) {
+                assertTrue(distance(before, man.pos) <= 5.2 / 30 + 1e-9, "He takes one step in each tick")
+                before = man.pos
+            }
+            world.walk(waits)
+            if (waits == 200) assertTrue(world.cover.any { it.shape.metresTo(man.pos) < 1.5 } && distance(man.pos, place) < 21, "Held for $held, he is in cover at that side: ${man.pos}")
+            world.soldier.pos = Vec2(50.0, 58.0)
+            world.walk(200)
+            assertEquals(world.soldier.pos, Pressure.of(world).flanks[man.id]?.front?.at)
+        }
+    }
+
+    @Test
+    fun `Flank · he drops the plan when he is out of the fight`() {
+        val ways = listOf<(World) -> Unit>({ it.foes[0].surrendered = true }, { it.foes[0].hp = 0.0 })
+        for (way in ways) {
+            val world = hunt(Vec2(50.0, 25.0))
+            world.run(60)
+            way(world)
+            world.run(2)
+            val at = world.foes.firstOrNull()?.pos
+            world.run(30)
+            assertEquals(at, world.foes.firstOrNull()?.pos)
+            assertTrue(Pressure.of(world).flanks.isEmpty())
+        }
+    }
+}
