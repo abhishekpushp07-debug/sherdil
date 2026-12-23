@@ -1,7 +1,13 @@
 package app.sherdil.ai.n026
 
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.pressure.Exploded
+import app.sherdil.ai.pressure.withPressure
 import app.sherdil.ai.squads.Arrived
+import app.sherdil.ai.squads.Squads
+import app.sherdil.ai.squads.withSquads
 import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.DT
 import app.sherdil.rules.Digest
@@ -170,20 +176,17 @@ class Morale : Part {
     operator fun get(squad: Long): SquadNerve? = squads[squad]
 
     /** Runs before anyone fires, so a man who falls on the first tick still counts in his squad's size. */
-    internal fun enrol(world: World, rosters: List<Roster>) {
-        rosters.forEach(::enrol)
+    internal fun enrol(world: World) {
         for (foe in world.foes) if (foe.kind == FoeKind.SARDAR) sardars += foe.id
-        // Someone no roster has ever listed stands alone.
-        for (foe in world.foes) if (foe.hostile && foe.id !in squadOf) enrol(Roster(-foe.id - 1, listOf(foe.id)))
-    }
-
-    private fun enrol(roster: Roster) {
-        if (roster.men.isNotEmpty()) squads.getOrPut(roster.id) { SquadNerve(roster.men.size) }
-        for (man in roster.men) squadOf[man] = roster.id
+        // The fallen stay in their squad, so its members are the men it started with.
+        for (squad in Squads.of(world).all) squads.getOrPut(squad.id) {
+            for (man in squad.members) squadOf[man.id] = squad.id
+            SquadNerve(squad.members.size)
+        }
     }
 
     /** What this tick did to every squad. */
-    internal fun weigh(world: World, below: Below) {
+    internal fun weigh(world: World) {
         // Sorted by squad once, because a crowd can hold as many squads as men.
         val menOf = world.foes.filter { it.hostile }.groupBy { squadOf[it.id] }
         // His squad already paid for a man when he gave up.
@@ -210,14 +213,17 @@ class Morale : Part {
 
             var gain = 0.0
             if (arrivals.any { (_, at) -> fighters.any { distance(it.pos, at) <= Nerve.HELP_RANGE } }) gain += Nerve.HELP
-            if (fighters.isNotEmpty() && fighters.none { below.engaged(world, it) }) gain += Nerve.RECOVER * DT
+            if (fighters.isNotEmpty() && fighters.none { engaged(world, it) }) gain += Nerve.RECOVER * DT
             squad.morale = min(Nerve.START, squad.morale + gain)
             squad.remember()
 
-            if (NerveLevel.BROKEN in lost) scatter(world, below, men)
-            else if (NerveLevel.SHAKEN in lost) shake(world, below, fighters)
+            if (NerveLevel.BROKEN in lost) scatter(world, men)
+            else if (NerveLevel.SHAKEN in lost) shake(world, fighters)
         }
     }
+
+    /** Whoever lost sight of the soldier a moment ago is still in the fight. */
+    private fun engaged(world: World, foe: Foe) = Minds.of(world)[foe].state.let { it is State.Combat || it is State.Lost }
 
     internal fun isBroken(man: Long) = squads.getValue(squadOf.getValue(man)).morale <= Nerve.BROKEN + ROUNDING
 
@@ -267,7 +273,7 @@ class Morale : Part {
         addAll(prisoners.entries) { (man, prisoner) ->
             add(man)
             add(prisoner.since)
-            addOptional(prisoner.dropped) { add(it) }
+            add(prisoner.dropped)
             add(prisoner.alone)
         }
         addOptional(tying) {
@@ -303,14 +309,20 @@ class Morale : Part {
     }
 }
 
+/**
+ * Not every phase contains the one below it yet, so they are put together here. N023's fight is left out until its men
+ * can walk. Once withSquads contains the rest, this has to become withSquads alone, because a rule added twice runs twice.
+ */
+private fun Rules.withPhasesBelow() = withMinds().withPressure().withSquads()
+
 /** The whole game up to here, with squads that can lose their nerve. */
-fun Rules.withMorale(below: Below): Rules = this
-    .with(Stage.AI) { world -> Morale.of(world).enrol(world, below.squads(world)) }
-    .with(Stage.AI) { world -> Morale.of(world).runAway(world, below) }
+fun Rules.withMorale(): Rules = withPhasesBelow()
+    .with(Stage.AI) { world -> Morale.of(world).enrol(world) }
+    .with(Stage.AI) { world -> Morale.of(world).runAway(world) }
     .with(Stage.AI, ::holdFire)
-    .with(Stage.AI) { world -> Morale.of(world).walkFreed(world, below) }
+    .with(Stage.AI) { world -> Morale.of(world).walkFreed(world) }
     // Late enough to see the hits of this tick and the reinforcements that the director brings in after them.
     .with(Stage.ITEMS) { world -> Morale.of(world).noticeHarm(world) }
-    .with(Stage.ITEMS) { world -> Morale.of(world).weigh(world, below) }
+    .with(Stage.ITEMS) { world -> Morale.of(world).weigh(world) }
     .with(Stage.ITEMS) { world -> Morale.of(world).tie(world) }
-    .with(Stage.ITEMS) { world -> Morale.of(world).watch(world, below) }
+    .with(Stage.ITEMS) { world -> Morale.of(world).watch(world) }
