@@ -144,4 +144,31 @@ class CompanyTest {
         assertEquals(near.poses(), far.poses())
         assertEquals(draw, far.rng.copy().next())
     }
+
+    @Test
+    fun `Talk · he does not talk to a man who is stuck somewhere else`() {
+        val world = pair()
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(5.0, 22.0, 30.0, 0.4))
+        world.play(600)
+        assertTrue(world.mind(world.foes[1]).there && world.foes[1].pos.y > 22.0)
+        assertEquals(Pose.STAND, world.mind().pose)
+        assertEquals(emptyList(), world.chatter(600))
+    }
+
+    @Test
+    fun `Talk · a far man says nothing to a near one`() {
+        for (gone in 0..1) {
+            val world = pair()
+            world.play(600)
+            world.sense(world.foes[gone]).far = true
+            world.play()
+            val chance = world.rng.copy().next()
+            repeat(700) {
+                assertEquals(emptyList(), world.play().filterIsInstance<Chatter>())
+                walkRoutine(world, world.foes[gone], 1)
+                assertEquals(emptyList(), world.events.filterIsInstance<Chatter>())
+            }
+            assertEquals(chance, world.rng.copy().next())
+        }
+    }
 }
