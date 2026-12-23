@@ -38,7 +38,6 @@ data class Profile(
             list(levels.best.entries) { (scenario, win) ->
                 text(scenario)
                 long(win.ticks)
-                int(win.kills)
                 choice(win.level)
             }
             done()
@@ -69,7 +68,7 @@ data class Profile(
 
         private fun SaveReader.levels(): LevelBook {
             val chosen = choice(Difficulty.entries)
-            val best = list { text() to Best(long(), int(), choice(Difficulty.entries)) }
+            val best = list { text() to Best(long(), choice(Difficulty.entries)) }
             return LevelBook(chosen, best.toMap()).also { require(it.best.size == best.size) { "A mission has two best wins" } }
         }
 

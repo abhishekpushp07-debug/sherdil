@@ -3,7 +3,6 @@ package app.sherdil.firstnight
 import app.sherdil.ai.n026.izzatAfter
 import app.sherdil.ai.fight.findPath
 import app.sherdil.ai.fight.gridOf
-import app.sherdil.ai.n026.izzatAfter
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind

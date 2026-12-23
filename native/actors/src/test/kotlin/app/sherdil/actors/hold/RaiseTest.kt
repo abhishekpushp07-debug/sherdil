@@ -168,6 +168,25 @@ class RaiseTest {
         }
     }
 
+    @Test
+    fun `a man who crouches keeps both hands on a low gun when his hips face elsewhere`() {
+        val world = duel().also { it.foes.clear() }
+        val walker = Walker(world.soldier.id).also { it.observe(world) }
+        repeat(30) {
+            Rules.BASE.step(world, Input(stance = if (it == 0) Stance.CROUCH else null))
+            walker.observe(world)
+            // On the way down too.
+            val legs = walker.sample(1.0).pose
+            for (weapon in SHOULDERED) for (raised in listOf(0.0, 0.1, 0.4)) {
+                val range = AIM_RANGES.getValue(weapon)
+                for (bearing in listOf(range.least, -70.0, -60.0, -50.0, 0.0, range.most)) {
+                    val gap = shoulder(weapon, legs, 1.0, 0.0, bearing, raised).palmGap
+                    assertTrue(gap < 0.001, "$weapon on tick $it, raised $raised, $bearing from his hips: a palm is $gap m off")
+                }
+            }
+        }
+    }
+
     /** Every shot of a fight on the legs of the real walk. His bow and his lean round an edge now reach the aim. */
     @Test
     fun `on the legs of the walk he fires with both palms on the gun and his eye on the sights`() {
