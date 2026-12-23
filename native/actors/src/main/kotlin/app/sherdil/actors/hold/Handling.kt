@@ -12,6 +12,7 @@ import app.sherdil.rules.Gun
 import app.sherdil.rules.ReloadStage
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Weapon
+import kotlin.math.pow
 
 /** Where both palms and the loose parts of the gun are, in the gun's own metres. A null part is out of sight. */
 data class Handling(
@@ -128,6 +129,14 @@ private fun boxDepth(weapon: Weapon) = if (weapon == Weapon.PISTOL) 0.13 else 0.
 /** The part of the middle stage that he spends on pulling the old box out. */
 private const val PULL_SHARE = 0.15
 
+/** The push home begins this much farther from the well than the box needs, in metres, so the hand keeps moving. */
+private const val RUN_UP = 0.04
+
+/** The parts by which he has changed boxes in the pouch, and has drawn the new one up and out of it. */
+private const val CHANGE_SHARE = 0.42
+private const val DRAWN_SHARE = 0.55
+private val DRAWN = Reach(Vec3(0.0, 0.05, -0.06), 1.0)
+
 /** The AK's box hangs on a catch at its front, so its foot swings ahead by this many degrees as it comes out. At the pouch it hangs straight again. */
 private const val ROCK = 25.0
 
@@ -184,6 +193,7 @@ private fun changeBox(gun: Gun, loading: Loading, from: Work): Work {
     val grip = boxGrip(gun.weapon)
     val seated = SOCKETS.getValue(gun.weapon).feed!! + grip
     val clear = Reach(seated + grip.unit() * boxDepth(gun.weapon))
+    val below = Reach(seated + grip.unit() * (boxDepth(gun.weapon) + RUN_UP))
     val share = loading.share
     val old = rest.copy(grasp = 1.0, carried = true)
     val new = old.copy(fresh = true, empty = false)
@@ -192,11 +202,13 @@ private fun changeBox(gun: Gun, loading: Loading, from: Work): Work {
         ReloadStage.MID -> when {
             // He stops for a moment where the box comes free, so it never turns inside the well.
             share < PULL_SHARE -> old.copy(left = mix(Reach(seated), clear, smooth(share / PULL_SHARE)))
-            share < 0.5 -> old.copy(left = mix(clear, POUCH_REACH, smooth((share - PULL_SHARE) / (0.5 - PULL_SHARE))))
-            else -> new.copy(left = mix(POUCH_REACH, clear, smooth(share * 2 - 1)))
+            share < CHANGE_SHARE -> old.copy(left = mix(clear, POUCH_REACH, smooth((share - PULL_SHARE) / (CHANGE_SHARE - PULL_SHARE))))
+            share < DRAWN_SHARE -> new.copy(left = mix(POUCH_REACH, DRAWN, smooth((share - CHANGE_SHARE) / (DRAWN_SHARE - CHANGE_SHARE))))
+            // A steady carry that is still moving when it reaches the well, so the hand never hangs below it.
+            else -> new.copy(left = mix(DRAWN, below, ((share - DRAWN_SHARE) / (1 - DRAWN_SHARE)).let { (it + smooth(it)) / 2 }))
         }
         // It goes in faster and faster, so it is plainly open until the tick that seats it.
-        ReloadStage.END -> new.copy(left = mix(clear, Reach(seated), share * share), carried = share < 1.0)
+        ReloadStage.END -> new.copy(left = mix(below, Reach(seated), share.pow(1.5)), carried = share < 1.0)
     }
 }
 

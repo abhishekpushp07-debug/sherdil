@@ -77,6 +77,17 @@ class LoadTest {
     }
 
     @Test
+    fun `his hand never hangs still during a reload`() {
+        for (weapon in boxed) {
+            val ticks = play(weapon).filterIndexed { i, _ -> i % 2 == 1 }.take(reloadTicks(weapon))
+            for (from in 0..ticks.size - 5) {
+                val way = (from until from + 4).sumOf { gap(ticks[it].palm, ticks[it + 1].palm) }
+                assertTrue(way > 0.006, "$weapon: the palm goes $way m from tick ${from + 1} to ${from + 5}")
+            }
+        }
+    }
+
+    @Test
     fun `his hand never goes through his jacket`() {
         for (weapon in boxed) for (moment in play(weapon).filterIndexed { i, _ -> i % 6 == 1 }) {
             val near = skinOf(moment.man.pose, setOf(Bone.WAIST, Bone.SPINE, Bone.CHEST)).minBy { gap(it.at, moment.palm) }
