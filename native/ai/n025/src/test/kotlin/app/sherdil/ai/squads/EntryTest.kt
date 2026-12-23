@@ -181,4 +181,12 @@ class EntryTest {
         val prints = listOf(print(), print(FoeKind.SARDAR), print(caller = there), print(entry = there), print(optional = false), print(late = true))
         assertEquals(prints.size, prints.toSet().size)
     }
+
+    @Test
+    fun `Squad · a roof shows him places that a wall hides from the ground`() {
+        val world = field(CoverKind.HUT_WALL to Shape.Box(170.0, 197.0, 60.0, 0.3))
+        assertTrue(fairPoint(world, north(40.0)))
+        world.soldier.raised = 3.0
+        assertFalse(fairPoint(world, north(40.0)))
+    }
 }

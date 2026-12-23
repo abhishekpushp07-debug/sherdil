@@ -9,10 +9,8 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.contains
 import app.sherdil.rules.distance
-import app.sherdil.rules.eyes
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
-import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
 import kotlin.math.max
 
@@ -30,7 +28,8 @@ private val PATIENCE = ticks(10)
 internal fun Night.attack(world: World) {
     val since = (world.tick - checkNotNull(pressure)).toInt()
     if (since == 0) {
-        flareBurning = true
+        // It goes up after everyone has looked, so the first tick they see by it is the next one.
+        world.addLight(Vec2(defend.flare.x, defend.flare.y), defend.flare.r, FLARE_TICKS + 1)
         world.events += NightEvent.FlareUp
     }
     if (since == FLARE_TICKS) burnOut(world)
@@ -44,28 +43,19 @@ internal fun Night.attack(world: World) {
 
 /** The light goes and the fence falls on the same tick. Someone may have broken the fence before. */
 private fun Night.burnOut(world: World) {
-    flareBurning = false
     if (world.cover.none { it.id == defend.fence }) return
     world.removeCover(defend.fence)
     world.events += Event.CoverBroken(defend.fence)
 }
 
-fun litByFlare(world: World, at: Vec2): Boolean {
-    val night = Night.of(world)
-    return night.flareBurning && at in night.defend.flare
-}
+/** What is left of the light, which everyone sees by. */
+internal fun Night.flareTicks(world: World) = if (pressure == null) 0 else world.ticksLeft(pressure, FLARE_TICKS)
 
-/** The armed men in the light. The map shows them even where he cannot see them himself. */
-fun shownByFlare(world: World) = world.foes.filter { it.hostile && litByFlare(world, it.pos) }.map { it.id }
-
-/** In the light he sees as far as his line is clear, whatever the night hides. */
-internal fun lookByFlare(world: World) {
-    val soldier = world.soldier
-    for (foe in world.foes) {
-        if (foe.id in world.visible || !litByFlare(world, foe.pos)) continue
-        if (lineOfSight(world, soldier.pos, soldier.eyes, foe.pos, foe.eyes)) world.visible += foe.id
-    }
-    world.visible.sort()
+/** The armed men of the west group in the flare. The map shows them even where he cannot see them himself. */
+fun shownByFlare(world: World): List<Long> = with(Night.of(world)) {
+    if (flareTicks(world) == 0) return emptyList()
+    val west = defend.probes.first { probe -> probe.men.any { it.id == collect.scout } }.men.map { it.id }
+    world.foes.filter { it.id in west && it.hostile && it.pos in defend.flare }.map { it.id }
 }
 
 private fun Night.send(world: World, probe: Probe, since: Int) {
