@@ -48,18 +48,18 @@ class AnnouncedTest {
         check(plan?.blind == false)
     }
 
-    /** The soldier stands for so many ticks of the warning, and crouches until the tick before it ends. */
-    private fun World.duckAfter(ticks: Int) = repeat(13) { play(if (it < ticks) Stance.STAND else Stance.CROUCH) }
+    /** A warning on Jawan takes 24 ticks. The soldier stands for so many of them, and crouches until the tick before it ends. */
+    private fun World.duckAfter(ticks: Int) = repeat(22) { play(if (it < ticks) Stance.STAND else Stance.CROUCH) }
 
     @Test
     fun `Combat · a man who saw the soldier for most of his warning fires at the place where he saw him`() {
         val counts = mutableMapOf<Boolean, Int>()
-        for (kind in listOf(FoeKind.BANDOOKCHI, FoeKind.MACHINEGUN)) for (seed in 1L..4L) for (ticks in 0..13) {
+        for (kind in listOf(FoeKind.BANDOOKCHI, FoeKind.MACHINEGUN)) for (seed in 1L..4L) for (ticks in 0..22) {
             val name = "$kind $seed, up for $ticks"
             val world = duel(seed, kind = kind)
             world.untilWarned()
             world.duckAfter(ticks)
-            val earned = ticks >= 8
+            val earned = ticks >= 13
             counts[earned] = (counts[earned] ?: 0) + 1
             var rounds = 0
             repeat(60) {
@@ -98,14 +98,14 @@ class AnnouncedTest {
     fun `Combat · a burst that has begun is finished even when he saw little of the soldier before it`() {
         val world = duel(2)
         world.untilWarned()
-        repeat(9) { world.play(Stance.CROUCH) }
+        repeat(14) { world.play(Stance.CROUCH) }
         var rounds = 0
         while (rounds == 0) {
             check(world.tick < 3000)
             world.play()
             rounds += world.events.count { it is Event.Shot }
         }
-        assertTrue(world.plan!!.seen < 8)
+        assertTrue(world.plan!!.seen < 13)
         repeat(20) {
             world.play(Stance.CROUCH)
             rounds += world.events.count { it is Event.Shot }
@@ -117,7 +117,7 @@ class AnnouncedTest {
     fun `Combat · a soldier who comes up again in time gets an ordinary burst`() {
         val world = duel(3)
         world.untilWarned()
-        repeat(9) { world.play() }
+        repeat(14) { world.play() }
         repeat(3) { world.play(Stance.CROUCH) }
         var rounds = 0
         repeat(20) {
@@ -137,7 +137,7 @@ class AnnouncedTest {
             for (seed in 1L..40L) {
                 val world = duel(seed, front)
                 world.untilWarned()
-                world.duckAfter(9)
+                world.duckAfter(14)
                 val hp = world.soldier.hp
                 world.soldier.pos = up + Vec2(aside, 0.0)
                 repeat(12) {
@@ -156,7 +156,7 @@ class AnnouncedTest {
     fun `Combat · nobody fires at a place where the soldier died, and copies do the same`() {
         val world = duel(4)
         world.untilWarned()
-        world.duckAfter(9)
+        world.duckAfter(14)
         val copy = world.copy()
         repeat(30) {
             world.play(Stance.CROUCH)
@@ -167,7 +167,7 @@ class AnnouncedTest {
         for (kind in listOf(FoeKind.BANDOOKCHI, FoeKind.MACHINEGUN)) {
             val fight = duel(4, kind = kind)
             fight.untilWarned()
-            fight.duckAfter(9)
+            fight.duckAfter(14)
             var rounds = 0
             repeat(40) {
                 val dead = fight.copy()
@@ -196,7 +196,7 @@ class AnnouncedTest {
     fun `Combat · what he saw before he had his hands full or lost the soldier for long does not count for the next warning`() {
         val full = duel(4)
         full.untilWarned()
-        repeat(9) { full.play() }
+        repeat(14) { full.play() }
         fighterOf(full, full.foes[0]).busy = true
         full.play()
         assertEquals(0, full.roundsAfter(3))
@@ -210,6 +210,6 @@ class AnnouncedTest {
         } while (lost.plan.let { it?.step != Step.TELL || !it.blind || it.unseen < 60 })
         val log = List(4) { lost.play(); lost.plan.let { "${it?.step} ${it?.blind} ${it?.unseen} ${it?.seen}" } }
         assertEquals("LOOK false 0 0", log.first { "LOOK" in it }, "$log")
-        assertEquals(0, lost.roundsAfter(7))
+        assertEquals(0, lost.roundsAfter(12))
     }
 }

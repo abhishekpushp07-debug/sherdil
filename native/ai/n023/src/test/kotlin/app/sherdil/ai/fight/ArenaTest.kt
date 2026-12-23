@@ -28,7 +28,9 @@ import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Two measured fights at 30 m. Both print what they found, whether or not it is good enough. */
@@ -46,7 +48,7 @@ class ArenaTest {
 
     @Test
     fun `Run · a duel at thirty metres on Jawan stays inside its bounds`() {
-        val seeds = 1L..40L
+        val seeds = 1L..120L
         var wins = 0
         var longestOpen = 0
         val fired = mutableMapOf<Guard, Int>()
@@ -79,9 +81,33 @@ class ArenaTest {
         println("arena duel: rounds $shots, blind $blind, aimed ${fired.toSortedMap()}, hits ${hit.toSortedMap()}, longest open %.2f s, won $wins of ${seeds.count()}".format(longestOpen / 30.0))
         val exposed = rate(hit[Guard.OPEN] ?: 0, fired[Guard.OPEN] ?: 0)
         println("arena duel: exposed %.3f, peeking %.3f".format(exposed, rate(hit[Guard.PEEKING] ?: 0, fired[Guard.PEEKING] ?: 0)))
-        val sound = longestOpen <= 60 && exposed in 0.33..0.43 && wins >= 24 && shots >= 200
+        val sound = longestOpen <= 60 && exposed in 0.33..0.43 && wins >= 72 && shots >= 200
         println("arena duel: ${if (sound) "OK" else "FAIL"} checked $shots")
         assertTrue(sound)
+    }
+
+    @Test
+    fun `Combat · the warning before an aimed burst is longer on an easier level`() {
+        for ((level, seconds) in Difficulty.entries.zip(listOf(1.1, 0.8, 0.65, 0.6))) {
+            val world = Scenario("warning", Size(60.0, 60.0), Vec2(30.0, 14.0), foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, Vec2(30.0, 44.0)))).world(1, Options(level))
+            world.foes[0].heading = headingOf(world.soldier.pos - world.foes[0].pos)
+            var told: Long? = null
+            var bursts = 0
+            while (world.tick < 60 * 30) {
+                world.soldier.hp = 1e6
+                rules.step(world, Input(holdFire = true))
+                if (told != null && world.events.any { it is Event.Shot }) {
+                    assertEquals((seconds * 30).roundToInt(), (world.tick - told).toInt(), "$level")
+                    told = null
+                    bursts++
+                }
+                world.events.filterIsInstance<Tell>().singleOrNull { it.act == Act.SHOT }?.let {
+                    assertEquals(seconds, it.seconds, "$level")
+                    told = world.tick
+                }
+            }
+            assertTrue(bursts > 10, "$level: $bursts bursts")
+        }
     }
 
     private class Level(val delay: Double, val hits: Double, val damage: Double)

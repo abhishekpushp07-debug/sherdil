@@ -1,0 +1,25 @@
+package app.sherdil.watch
+import app.sherdil.ai.fight.*
+import app.sherdil.ai.minds.*
+import app.sherdil.ai.senses.*
+import app.sherdil.firstnight.*
+import app.sherdil.rules.*
+import java.util.concurrent.*
+object RevFilm { @JvmStatic fun main(a: Array<String>) { val out = java.io.File("/tmp/claude-0/s/987906204020/scratchpad/reviewer/film.txt"); out.writeText("")
+    val pool = Executors.newFixedThreadPool(2); val jobs = listOf(true, false).flatMap { w -> (a[0].toLong()..a[1].toLong()).map { s -> pool.submit(Callable { one(s, w) }) } }; val all = jobs.map { it.get() }; pool.shutdown()
+    val c = sortedMapOf<String, Int>(); val e = HashMap<String, String>(); val n = sortedMapOf<String, MutableSet<String>>(); for ((name, m) in all) for ((k, v) in m) { c.merge(k, v.first, Int::plus); e.putIfAbsent(k, v.second); n.getOrPut(k) { mutableSetOf() } += name }
+    for ((k, v) in c) out.appendText("$k: $v in ${n[k]!!.size} of ${all.size} nights, e.g. ${e[k]}\n") }
+    fun who(w: World, f: Foe) = "busy fighter ${fighterOf(w, f).busy} avoid ${fighterOf(w, f).avoid != null}"
+    fun one(seed: Long, waits: Boolean): Pair<String, Map<String, Pair<Int, String>>> { val r = HashMap<String, Pair<Int, String>>(); val name = "waits $waits s$seed"; fun add(k: String, v: Int, eg: String) { val o = r[k]; r[k] = ((o?.first ?: 0) + v) to (o?.second ?: "$name $eg") }
+        val at = FirstNight.attempt(seed, Options(Difficulty.JAWAN)); val c = nightPlayer(at, seed, waits).iterator(); val lie = HashMap<Long, Int>(); val seen = HashMap<Long, Boolean>(); val cov = HashMap<Long, Int>(); val pos = HashMap<Long, Vec2>(); val mv = HashMap<Long, Int>(); val starts = HashMap<Long, Long>(); val halts = HashMap<Long, Long>(); val why = HashMap<Long, String>()
+        while (at.world.status == Status.PLAYING && at.world.tick < 13000) { at.step(if (c.hasNext()) c.next() else Input()); val w = at.world; val go = ArrayList<Long>(); val stop = ArrayList<Long>()
+            for (f in w.foes) { if (f.hp <= 0 || f.surrendered) { val l = lie.remove(f.id) ?: 0; if (l > 0) add("3 lie spells ended by death", 1, "t${w.tick} ${f.id}"); mv.remove(f.id); continue }
+                val m = Minds.of(w)[f]; val d = pos.put(f.id, f.pos)?.let { distance(it, f.pos) } ?: 0.0; val line = revLine(w, f); val far = Senses.of(w)[f].far
+                if (m.pose == Pose.LIE && d > .03) { add("1b ${who(w, f)}", 1, "t${w.tick} ${f.id}"); add("1 LIE pose while moving, ticks, ${if (f.stance == Stance.PRONE) "PRONE" else "upright"} $line far $far", 1, "t${w.tick} ${f.id} %.2f m".format(d)) }
+                if (f.stance == Stance.PRONE && !line.startsWith("Routine")) { val n = lie.merge(f.id, 1, Int::plus)!!; why[f.id] = line; val t = threatOf(w, f); val seenByHim = lineOfSight(w, w.soldier, f)
+                    add("3 lying ticks", 1, ""); if (!seenByHim) add("3 lying ticks without a line to him", 1, "t${w.tick} ${f.id}"); if (t != null && hiddenFrom(w, f, t)) add("3 lying ticks where a kneeling man is hidden from the place he heard", 1, "t${w.tick} ${f.id}"); add("3 lying ticks by $line far $far", 1, "t${w.tick} ${f.id}") }
+                else { val n = lie.remove(f.id); if (n != null) { add("2 lie spells", 1, ""); if (n <= 2) add("2 lie spells of 1-2 ticks, then $line, while ${why[f.id]}", 1, "t${w.tick} ${f.id}"); if (n in 3..9) add("2 lie spells of 3-9 ticks then $line", 1, "t${w.tick} ${f.id}"); if (n > 180) add("3 lie spells over 6 s", 1, "t${w.tick} ${f.id} $n") } }
+                val on = d > .02; val was = mv[f.id] ?: 0; if (on) { if (was < 0 || f.id !in mv) { if (-was >= 15) { go += f.id }; mv[f.id] = 1 } else mv[f.id] = was + 1 } else { if (was > 0) { if (was >= 30) stop += f.id; mv[f.id] = -1 } else mv[f.id] = was - 1 } }
+            for ((k, l) in listOf("start" to go, "halt" to stop)) if (l.size >= 3) java.io.File("/tmp/claude-0/s/987906204020/scratchpad/reviewer/groups.txt").appendText("$name $k t${w.tick} " + l.joinToString { id -> val f = w.foe(id)!!; val m = Minds.of(w)[f]; val o = Night.of(w).orders[id]; "$id ${m.state::class.simpleName} taken ${m.taken} age ${w.tick - (Senses.of(w)[f].heard?.tick ?: 0)} grenades ${app.sherdil.ai.pressure.grenadesLeft(w, f)} v %.2f order ${o != null} (%.0f,%.0f)".format(f.velocity.length, f.pos.x, f.pos.y) } + "\n")
+            for ((k, l) in listOf("start" to go, "halt" to stop)) { if (l.size >= 1) add("4 men who $k", l.size, ""); val age = l.map { w.tick - (Senses.of(w)[w.foe(it)!!].heard?.tick ?: -9999L) }; if (l.size >= 3) add("4b $k in one tick, ticks since the last sound ${if (age.max() <= 3) "0-3 for all" else if (age.min() <= 3) "0-3 for some" else "later"}", l.size, "t${w.tick} $l $age ${l.map { revLine(w, w.foe(it)!!) }}"); if (l.size >= 3) add("4 men who $k with two or more others in the same tick, ${l.map { revLine(w, w.foe(it)!!).substringBefore('/') }.toSet()}", l.size, "t${w.tick} $l ${l.map { revLine(w, w.foe(it)!!) }}") } }
+        return name to r } }
