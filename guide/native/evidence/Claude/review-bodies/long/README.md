@@ -27,4 +27,4 @@ Sound: no NaN and no exception. Two runs of the same input are equal to the last
 | His arms do not reach that far round | 6,663 | 2,647 |
 | A palm more than 1 cm off the gun | 3,670 | 1,352 |
 
-`Man.kt` in `native/watch` does not pass it either, so the films still show the old hips. `LongTest` passes it now, so it needs `e0a9547d3` or later.
+`Man.kt` in `native/watch` did not pass it at that commit; `claude/sherdil-next` does since `5629f93d7`. `LongTest` passes it now, so it needs `e0a9547d3` or later.
