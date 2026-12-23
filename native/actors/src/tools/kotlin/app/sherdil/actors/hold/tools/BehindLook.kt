@@ -38,10 +38,10 @@ private const val WALL_HIGH = 1.0
 private const val WALL_DEEP = 0.6
 private val WALL = Vec2(50.0, 49.7)
 
-/** He ducks behind sandbags, rises to fire, ducks again and loads, on the legs of the real walk. The camera looks along the wall. */
-fun behind(weapon: Weapon, shown: List<Int>): List<Cell> {
+/** [distance] is from the middle of him to the bags. He ducks behind sandbags, rises to fire, ducks again and loads, on the legs of the real walk. The camera looks along the wall. */
+fun behind(weapon: Weapon, shown: List<Int>, distance: Double = 0.5, from: Double = 90.0): List<Cell> {
     val world = Scenario(
-        "wall", Size(100.0, 100.0), Vec2(50.0, 50.5), cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(40.0, WALL.y - WALL_DEEP / 2, 20.0, WALL_DEEP))),
+        "wall", Size(100.0, 100.0), Vec2(50.0, 50.0 + distance), cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(40.0, WALL.y - WALL_DEEP / 2, 20.0, WALL_DEEP))),
         foes = listOf(ScenarioFoe(9, FoeKind.PEHREDAR, Vec2(50.0, 38.0))),
     ).world(7, Options(autoReload = false))
     world.foes[0].hp = 1e9
@@ -61,12 +61,12 @@ fun behind(weapon: Weapon, shown: List<Int>): List<Cell> {
         val (pose, placement) = walker.sample(1.0).let { it.pose to it.placement }
         val aim = recent.aim()!!
         val bearing = Math.IEEEremainder(aim.heading - Math.toDegrees(placement.heading) - pose.hips, 360.0)
-        val held = hold(weapon, pose, if (world.soldier.stance == Stance.STAND) 0.0 else 1.0, aim.pitch, bearing, recent.raised(), recent.dip(), recent.kick())
+        val held = hold(weapon, pose, if (world.soldier.stance == Stance.STAND) 0.0 else 1.0, aim.pitch, bearing, recent.raised(), recent.dip(), recent.kick(), recent.front(world, placement))
         val hands = recent.hands(held.pouch)!!
         val man = held.with(weapon, hands)
         val items = SOLDIER.posed(man.pose, placement) + blockGun(weapon, placement.frame * man.gun, hands) + wall
         val said = "$tick" + (if (recent.sinceShot == 0L) " shot" else "") + " raised %.2f".format(recent.raised())
-        cells += Cell(said, draw(items, Camera.around(Vec3(50.0, 0.85, 50.2), 90.0, 2.1), 340, 340))
+        cells += Cell(said, draw(items, Camera.around(Vec3(50.0, 0.85, 50.2), from, 2.1), 340, 340))
     }
     return cells
 }
