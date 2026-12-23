@@ -9,7 +9,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
-import app.sherdil.rules.turn
+import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.test.Test
@@ -23,13 +23,12 @@ class WalkTest {
     private fun World.walk(speed: Double, limit: Int = 900, to: (Int) -> Vec2): Pair<Walk, Int> {
         val foe = foes[0]
         repeat(limit) { index ->
-            val from = foe.pos
-            val heading = foe.heading
             var walk = Walk.WALKING
-            play(1, Rules.BASE.with(Stage.AI) { walk = walkTo(this, foe, to(index), speed) })
-            // Where a box meets a circle, slide can push a body up to 2 cm farther than its step.
-            assertTrue(distance(from, foe.pos) <= speed * DT + 0.02, "He jumped")
-            assertTrue(abs(turn(heading, foe.heading)) <= PI * DT + 1e-9, "He snapped round")
+            var from = foe.pos
+            watch(1, speed = speed, rules = Rules.BASE.with(Stage.AI) {
+                from = foe.pos
+                walk = walkTo(this, foe, to(index), speed)
+            })
             assertEquals((foe.pos.x - from.x) / DT, foe.velocity.x, 1e-6)
             assertEquals((foe.pos.y - from.y) / DT, foe.velocity.y, 1e-6)
             if (walk != Walk.WALKING) return walk to index + 1
@@ -51,7 +50,7 @@ class WalkTest {
     @Test
     fun `Walk · he turns round before he walks back`() {
         val world = field(start)
-        world.walk(2.0, limit = 20) { Vec2(20.0, 30.0) }
+        world.walk(2.0, limit = 19) { Vec2(20.0, 30.0) }
         assertEquals(start, world.foes[0].pos)
         assertEquals(Walk.ARRIVED, world.walk(2.0) { Vec2(20.0, 30.0) }.first)
         assertEquals(PI, abs(world.foes[0].heading), 1e-6)
@@ -135,6 +134,118 @@ class WalkTest {
                 assertEquals(world.play(1, rules), copy.play(1, rules))
                 assertEquals(world.fingerprint(), copy.fingerprint(), "Copied after $ticks ticks")
             }
+        }
+    }
+
+    @Test
+    fun `States · a foe walks past a crate to a point`() {
+        val to = Vec2(20.0, 10.0)
+        // The outer two only touch him with an edge. The others stand square in his way.
+        for (offset in listOf(-0.7, -0.4, 0.0, 0.4, 0.7)) {
+            val world = field(start)
+            world.addCover(CoverKind.CRATE, Shape.Box(20.0 + offset - 0.5, 14.5, 1.0, 1.0))
+            val (walk, ticks) = world.walk(2.0) { to }
+            assertEquals(Walk.ARRIVED, walk, "Crate $offset m to the side")
+            assertTrue(distance(world.foes[0].pos, to) <= 0.3)
+            assertTrue(ticks / 30.0 < 7.5, "Crate $offset m to the side: ${ticks / 30.0} s")
+        }
+    }
+
+    @Test
+    fun `Walk · he walks round a tree`() {
+        val world = field(start)
+        world.addCover(CoverKind.TREE, Shape.Circle(20.0, 15.0, 0.4))
+        assertEquals(Walk.ARRIVED, world.walk(2.0) { Vec2(20.0, 10.0) }.first)
+    }
+
+    @Test
+    fun `Walk · half a metre short of a blocked place is not arriving`() {
+        // His body stops 0.35 m before the wall, so this is how far the place stays from him.
+        fun shortBy(metres: Double): Walk {
+            val world = field(start)
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(10.0, 12.0, 20.0, 3.0))
+            return world.walk(2.0) { Vec2(20.0, 15.35 - metres) }.first
+        }
+        assertEquals(Walk.ARRIVED, shortBy(0.29))
+        for (metres in listOf(0.31, 0.5, 0.9)) assertEquals(Walk.STUCK, shortBy(metres), "$metres m")
+    }
+
+    @Test
+    fun `Walk · after a time far away he walks on from where he stands`() {
+        val to = Vec2(20.0, 5.0)
+        fun moved(at: Vec2) = field(start).also {
+            it.walk(1.4, limit = 60) { to }
+            it.foes[0].pos = at
+            it.play(300)
+        }
+        val away = moved(Vec2(35.0, 30.0))
+        assertEquals(Walk.WALKING to 1, away.walk(1.4, limit = 1) { to })
+        assertEquals(Walk.ARRIVED, away.walk(1.4) { to }.first)
+        assertEquals(Walk.ARRIVED, moved(Vec2(20.0, 5.2)).walk(1.4, limit = 40) { to }.first)
+    }
+
+    /** Every answer of a walk towards a wall that stands between him and the place. */
+    private fun World.answers(ticks: Int, base: Rules): Set<Walk> {
+        val answers = mutableSetOf<Walk>()
+        val rules = base.with(Stage.AI) { world ->
+            answers += walkTo(world, world.foes[0], Vec2(20.0, 10.0), 1.8)
+            world.mind().taken = true
+        }
+        play(ticks, rules)
+        return answers
+    }
+
+    private fun walled() = field(start).also { it.addCover(CoverKind.BRICK_WALL, Shape.Box(15.0, 18.0, 10.0, 0.4)) }
+
+    @Test
+    fun `Walk · a later phase that walks a man learns that he is stuck`() {
+        assertTrue(Walk.STUCK in walled().answers(150, RULES))
+    }
+
+    @Test
+    fun `Walk · a man who was moved to another place tries afresh from there`() {
+        val world = walled()
+        world.answers(90, Rules.BASE)
+        world.foes[0].pos = Vec2(21.0, 18.75)
+        assertTrue(Walk.STUCK !in world.answers(80, Rules.BASE))
+    }
+
+    @Test
+    fun `Walk · a later phase that walks a man gets him round a crate`() {
+        for (offset in listOf(-0.5, -0.3, -0.7)) {
+            val world = field(start)
+            world.addCover(CoverKind.CRATE, Shape.Box(20.0 + offset, 16.0, 1.0, 1.0))
+            world.answers(300, RULES)
+            assertEquals(Vec2(20.0, 10.0), world.foes[0].pos, "Crate at $offset")
+        }
+    }
+
+    @Test
+    fun `Walk · he goes round on the side that is really open`() {
+        val world = field(start)
+        world.addCover(CoverKind.CRATE, Shape.Box(19.4, 16.0, 1.0, 1.0))
+        world.addCover(CoverKind.FENCE, Shape.Box(20.5, 17.0, 0.03, 2.0))
+        world.answers(400, Rules.BASE)
+        assertEquals(Vec2(20.0, 10.0), world.foes[0].pos)
+    }
+
+    @Test
+    fun `Walk · in random yards every walk ends and looks like a man`() {
+        val chance = Random(5)
+        fun between(least: Double, most: Double) = least + (most - least) * chance.nextDouble()
+        repeat(200) { layout ->
+            val world = field(start)
+            world.foes[0].heading = between(-3.0, 3.0)
+            repeat(1 + chance.nextInt(6)) {
+                val at = Vec2(between(16.0, 24.0), between(11.0, 19.0))
+                if (chance.nextBoolean()) world.addCover(CoverKind.BOULDER, Shape.Circle(at.x, at.y, between(0.3, 1.3)))
+                else world.addCover(CoverKind.BRICK_WALL, Shape.Box(at.x, at.y, between(0.2, 3.2), between(0.2, 2.2)))
+            }
+            if (!fits(start, world.size, world.cover.asSequence().map { it.shape })) return@repeat
+            val to = Vec2(between(18.0, 22.0), 10.0)
+            val (walk, _) = world.walk(1.4, limit = 1200) { to }
+            assertTrue(walk != Walk.WALKING, "Layout $layout: he walks for ever, now at ${world.foes[0].pos}")
+            if (walk == Walk.ARRIVED) assertTrue(distance(world.foes[0].pos, to) <= 0.3)
         }
     }
 }

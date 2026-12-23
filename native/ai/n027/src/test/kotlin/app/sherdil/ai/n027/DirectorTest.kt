@@ -1,9 +1,23 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.minds.walkRoutine
+import app.sherdil.ai.minds.withMinds
+import app.sherdil.ai.pressure.Pressure
+import app.sherdil.ai.senses.Heard
+import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.senses.raise
 import app.sherdil.ai.squads.Arrived
 import app.sherdil.ai.squads.DueSquad
 import app.sherdil.ai.squads.Entry
+import app.sherdil.ai.squads.PlannedSquad
+import app.sherdil.ai.squads.SquadPlan
+import app.sherdil.ai.squads.SquadTable
 import app.sherdil.ai.squads.Squads
+import app.sherdil.ai.squads.Told
 import app.sherdil.ai.squads.fairEntry
 import app.sherdil.ai.squads.fairPoint
 import app.sherdil.rules.BODY_RADIUS
@@ -239,7 +253,7 @@ class DirectorTest {
         val farther = north(170.0)
         assertEquals(listOf(farther), fairEntry(field(), squad(north(160.0), farther, caller = north(200.0))), "Nearest the caller, not the soldier")
 
-        val rules = Rules.BASE.withDirector(FakeBelow)
+        val rules = Rules.BASE.withDirector()
         val world = field(wall)
         val due = world.expect(seen, listOf(seen, hidden))
         rules.step(world, Input())
@@ -266,7 +280,7 @@ class DirectorTest {
 
         val wide = field(CoverKind.BRICK_WALL to Shape.Box(150.0, 266.0, 100.0, 1.0))
         repeat(2) { wide.expect(entry, men = 5) }
-        Rules.BASE.withDirector(FakeBelow).step(wide, Input())
+        Rules.BASE.withDirector().step(wide, Input())
         assertEquals(10, wide.foes.size)
         for (man in wide.foes) {
             assertTrue(fairPoint(wide, man.pos))
@@ -279,21 +293,20 @@ class DirectorTest {
         val world = field(CoverKind.HUT_WALL to Shape.Box(150.0, 260.0, 100.0, 1.0))
         val entry = Vec2(200.0, 270.0)
         world.expect(entry)
-        val breaking = Rules.BASE.with(Stage.DAMAGE) { damageCover(it, it.cover[0].id, 1_000.0) }.withDirector(FakeBelow)
+        val breaking = Rules.BASE.with(Stage.DAMAGE) { damageCover(it, it.cover[0].id, 1_000.0) }.withDirector()
         breaking.step(world, Input())
         assertTrue(world.foes.isEmpty() && world.events.none { it is Arrived })
         assertEquals(1, Squads.of(world).due.size, "The squad waits")
 
         world.addCover(CoverKind.HUT_WALL, Shape.Box(150.0, 260.0, 100.0, 1.0))
-        Rules.BASE.withDirector(FakeBelow).step(world, Input())
+        Rules.BASE.withDirector().step(world, Input())
         assertEquals(listOf(entry), world.foes.map { it.pos })
     }
 
     private fun World.threaten(threat: Threat, count: Int = 1): List<Foe> = List(count) {
         val id = addFoe(FoeKind.BANDOOKCHI, Vec2(180.0 + it * 5.0, 180.0))
-        Fake.of(this).threats[id] = threat
         checkNotNull(foe(id))
-    }
+    }.also { men -> if (threat == Threat.FIGHTING) engage(men) else men.forEach { alarm(it, threat) } }
 
     private fun hit(target: Long, damage: Double) =
         Event.Hit(99, target, north(0.0), damage, Cause.BULLET, from = north(20.0), Weapon.AK, gun = null, head = false)
@@ -306,26 +319,26 @@ class DirectorTest {
         val fighters = world.threaten(Threat.FIGHTING, 3)
         world.threaten(Threat.ALERT, 4)
         world.threaten(Threat.OUT, 4)
-        feel(world, FakeBelow)
+        feel(world)
         assertEquals(20.0 / 30, world.heat, 1e-9, "It rises by 20 a second")
-        repeat(60) { feel(world, FakeBelow) }
+        repeat(60) { feel(world) }
         assertEquals(36.0, world.heat, 1e-9, "Twelve for each man who fights")
 
         world.events += listOf(hit(world.soldier.id, 20.0), hit(fighters[0].id, 34.0), Event.Kill(0, fighters[0].id, north(0.0), Cause.BULLET, from = north(20.0), Weapon.INSAS, gun = null, head = false))
-        feel(world, FakeBelow)
+        feel(world)
         assertEquals(56.0, world.heat, 1e-9, "Only harm to the soldier counts")
         world.events.clear()
-        repeat(30) { feel(world, FakeBelow) }
+        repeat(30) { feel(world) }
         assertEquals(56.0, world.heat, 1e-9, "Fewer fighters never cool a fight")
         world.events += hit(world.soldier.id, 90.0)
-        feel(world, FakeBelow)
+        feel(world)
         assertEquals(100.0, world.heat)
 
         val empty = field()
         val gone = empty.threaten(Threat.FIGHTING, 2)
         gone[0].hp = 0.0
         gone[1].surrendered = true
-        repeat(60) { feel(empty, FakeBelow) }
+        repeat(60) { feel(empty) }
         assertEquals(0.0, empty.heat, "The dead and those who gave up do not fight")
 
         val copy = world.copy()
@@ -337,8 +350,34 @@ class DirectorTest {
 
     /** Only the director's own feeling and the clock, one tick at a time. */
     private fun World.feelFor(seconds: Double) = repeat((seconds * 30).roundToInt()) {
-        feel(this, FakeBelow)
+        feel(this)
         Rules.EMPTY.step(this, Input())
+    }
+
+    /** His awareness drains in seconds, but he searches for half a minute. */
+    @Test
+    fun `Director · a man who still searches is not calm`() {
+        val minds = Rules.BASE.withMinds()
+        val world = field()
+        val man = world.threaten(Threat.FIGHTING)[0]
+        val sense = Senses.of(world)[man]
+        fun faded(): Pair<String?, Threat> {
+            sense.aware = 0.0
+            return Minds.of(world)[man].state::class.simpleName to threatOf(world, man)
+        }
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(150.0, 190.0, 100.0, 1.0))
+        repeat(60) { minds.step(world, Input(holdFire = true)) }
+        assertEquals("Lost" to Threat.ALERT, faded(), "He no longer fights")
+        repeat(300) { minds.step(world, Input(holdFire = true)) }
+        assertEquals("Alert" to Threat.ALERT, faded())
+
+        val doubting = field()
+        val other = doubting.stand(north(60.0))
+        Senses.of(doubting)[other].heard = Heard(north(30.0), tick = 0, radius = 12.0, blur = 0.0)
+        raise(doubting, other, Notice.SUSPICIOUS, north(30.0))
+        minds.step(doubting, Input(holdFire = true))
+        Senses.of(doubting)[other].aware = 0.0
+        assertEquals(Threat.SUSPICIOUS, threatOf(doubting, other))
     }
 
     @Test
@@ -347,7 +386,7 @@ class DirectorTest {
         val fighter = world.threaten(Threat.FIGHTING)[0]
         world.feelFor(1.0)
         Director.of(world).intensity = 100.0
-        Fake.of(world).threats[fighter.id] = Threat.ALERT
+        world.alarm(fighter, Threat.OUT)
         world.feelFor(4.9)
         assertEquals(100.0, world.heat)
         world.feelFor(1.1)
@@ -359,10 +398,11 @@ class DirectorTest {
         world.feelFor(20.0)
         assertEquals(0.0, world.heat)
 
-        Fake.of(copy).threats[fighter.id] = Threat.FIGHTING
+        val again = mindOf(copy, copy.foes[0])
+        again.out = false
         val before = copy.heat
         copy.feelFor(1.0)
-        Fake.of(copy).threats[fighter.id] = Threat.CALM
+        again.out = true
         copy.feelFor(4.9)
         assertEquals(before, copy.heat, "A new fight stops the drain and starts the five seconds again")
         copy.feelFor(1.0)
@@ -393,7 +433,7 @@ class DirectorTest {
     /** Plays the real rules while the heat stays where the test wants it. */
     private fun World.playAt(intensity: Double, seconds: Double) = repeat((seconds * 30).roundToInt()) {
         Director.of(this).intensity = intensity
-        Rules.BASE.withDirector(FakeBelow).step(this, Input())
+        Rules.BASE.withDirector().step(this, Input())
     }
 
     @Test
@@ -438,9 +478,9 @@ class DirectorTest {
         fun held(level: Difficulty, seconds: Int, health: (Int) -> Double): List<Int> {
             val world = field(level = level)
             return (0 until seconds * 30).filter { tick ->
-                val held = Fake.of(world).hold
+                val held = Pressure.of(world).hold
                 world.soldier.hp = health(tick)
-                ease(world, FakeBelow)
+                ease(world)
                 Rules.EMPTY.step(world, Input())
                 held
             }
@@ -456,19 +496,23 @@ class DirectorTest {
         for ((id, row) in Design.rows("difficulty")) {
             val level = Difficulty.valueOf(id.uppercase())
             assertEquals("eases off" in row.get("note").asString, level.row.eases, "$level against the note in the table")
+            assertEquals(row.get("numbers").asDouble, level.row.numbers, "$level against the numbers in the table")
         }
 
         // Afterwards only the memory of the ease tells the two worlds apart.
         val (eased, rested) = listOf(10.0, 100.0).map { health ->
             val world = field()
             world.soldier.hp = health
-            ease(world, FakeBelow)
+            ease(world)
             world.soldier.hp = 100.0
-            Fake.of(world).hold = false
+            Pressure.of(world).hold = false
             world.copy()
         }
         assertNotEquals(eased.fingerprint(), rested.fingerprint(), "A copy remembers the ease")
     }
+
+    /** Men who fight but never shoot, so that only the test decides what hurts the soldier. */
+    private fun Rules.withPeacefulMinds() = withMinds().direct(::walkRoutine)
 
     @Test
     fun `Director · the step feeds the director`() {
@@ -481,7 +525,7 @@ class DirectorTest {
                 it.soldier.hp -= harm
                 it.events += hit(it.soldier.id, harm)
             }
-        }.withDirector(FakeBelow)
+        }.withPeacefulMinds()
         fun play(seconds: Int) = repeat(seconds * 30) { rules.step(world, Input(holdFire = true)) }
 
         play(3)
@@ -491,18 +535,16 @@ class DirectorTest {
         rules.step(world, Input(holdFire = true))
         harm = 0.0
         assertEquals(100.0, world.heat, "It counts the harm of the same tick")
-        assertTrue(Fake.of(world).hold, "and eases off in that tick")
+        assertTrue(Pressure.of(world).hold, "and eases off in that tick")
         assertEquals(3, world.foes.size, "and holds optional help back in that tick")
 
         world.soldier.hp = 100.0
-        for (man in fighters) Fake.of(world).threats[man.id] = Threat.CALM
+        for (man in fighters) world.alarm(man, Threat.OUT)
         play(30)
         assertTrue(world.heat < 25.0, "Relief within thirty seconds, not ${world.heat}")
-        assertFalse(Fake.of(world).hold)
+        assertFalse(Pressure.of(world).hold)
         assertEquals(4, world.foes.size)
     }
-
-    private fun World.isFar(foe: Foe) = foe.id in Fake.of(this).far
 
     private fun World.stand(at: Vec2, kind: FoeKind = FoeKind.BANDOOKCHI): Foe = checkNotNull(foe(addFoe(kind, at)))
 
@@ -514,16 +556,16 @@ class DirectorTest {
             val world = field(wall, weather = weather)
             world.soldier[Slot.LONG0] = world.newGun(gun)
             val foe = world.stand(at, kind)
-            Fake.of(world).threats[foe.id] = threat
+            world.alarm(foe, threat)
             val answers = (0..3).map {
                 world.soldier.heading = it * PI / 2
-                sortFoes(world, FakeBelow)
+                sortFoes(world)
                 world.isFar(foe)
             }
             return answers.distinct().single()
         }
         assertTrue(far(south(90.0)))
-        for (threat in listOf(Threat.SUSPICIOUS, Threat.ALERT, Threat.FIGHTING)) assertFalse(far(south(90.0), threat = threat), "$threat")
+        for (threat in listOf(Threat.SUSPICIOUS, Threat.ALERT)) assertFalse(far(south(90.0), threat = threat), "$threat")
         assertFalse(far(south(70.0)))
         assertFalse(far(south(80.0)))
 
@@ -538,13 +580,13 @@ class DirectorTest {
         val foe = world.stand(south(81.0))
         fun farAt(metres: Double): Boolean {
             foe.pos = south(metres)
-            sortFoes(world, FakeBelow)
+            sortFoes(world)
             return world.isFar(foe)
         }
         assertEquals(listOf(true, true, true, false, false, false, true), listOf(81.0, 79.0, 75.0, 74.9, 76.0, 80.0, 80.1).map(::farAt))
         foe.pos = north(78.0)
-        Fake.of(world).far += foe.id
-        sortFoes(world, FakeBelow)
+        Senses.of(world)[foe].far = true
+        sortFoes(world)
         assertFalse(world.isFar(foe), "In sight inside the gun's limit")
     }
 
@@ -554,11 +596,11 @@ class DirectorTest {
         val sniper = world.stand(north(150.0), FoeKind.NISHANCHI)
         val behindWall = world.stand(Vec2(200.0, 350.0), FoeKind.NISHANCHI)
         sniper.heading = PI
-        sortFoes(world, FakeBelow)
+        sortFoes(world)
         assertFalse(world.isFar(sniper))
         assertTrue(world.isFar(behindWall))
         sniper.heading = 0.0
-        sortFoes(world, FakeBelow)
+        sortFoes(world)
         assertTrue(world.isFar(sniper), "He looks the other way")
     }
 
@@ -566,23 +608,22 @@ class DirectorTest {
     @Test
     fun `Director · whoever left the fight takes no place and is never far`() {
         val world = field()
-        val fighters = world.threaten(Threat.FIGHTING, 30)
+        val fighters = world.threaten(Threat.ALERT, 30)
         val fleeing = listOf(20.0, 120.0).map { world.stand(north(it)) }
-        val tied = world.stand(north(121.0))
         val surrendered = world.stand(north(122.0))
         val dead = world.stand(north(123.0))
-        val left = fleeing + tied + surrendered + dead
-        sortFoes(world, FakeBelow)
+        val left = fleeing + surrendered + dead
+        sortFoes(world)
         assertTrue(left.all { world.isFar(it) }, "Until they leave the fight they are far")
-        for (man in fleeing + tied) Fake.of(world).threats[man.id] = Threat.OUT
+        for (man in fleeing) world.alarm(man, Threat.OUT)
         surrendered.surrendered = true
         dead.hp = 0.0
-        sortFoes(world, FakeBelow)
+        sortFoes(world)
         assertEquals(emptyList(), left.filter { world.isFar(it) })
         assertEquals(24, fighters.count { !world.isFar(it) })
 
         surrendered.surrendered = false
-        sortFoes(world, FakeBelow)
+        sortFoes(world)
         assertTrue(world.isFar(surrendered), "Back in the fight he is sorted like anyone else")
     }
 
@@ -591,7 +632,7 @@ class DirectorTest {
         val world = field()
         val foe = world.stand(north(80.05))
         val asSensesFindIt = mutableListOf<Boolean>()
-        val rules = Rules.BASE.with(Stage.SENSES) { asSensesFindIt += it.isFar(foe) }.withDirector(FakeBelow)
+        val rules = Rules.BASE.with(Stage.SENSES) { asSensesFindIt += it.isFar(foe) }.withDirector()
         rules.step(world, Input())
         repeat(60) { rules.step(world, Input(mx = 0.0, my = -1.0)) }
         assertEquals(listOf(true, false), asSensesFindIt.distinct(), "Far at first, then near as the soldier comes closer")
@@ -602,28 +643,30 @@ class DirectorTest {
     @Test
     fun `Director · full minds are capped at twenty four`() {
         val world = field()
-        fun full() = world.foes.filter { !world.isFar(it) && Fake.of(world).threats[it.id] != Threat.OUT }.map { it.id }
+        fun full() = world.foes.filter { !world.isFar(it) && threatOf(world, it) != Threat.OUT }.map { it.id }
         // Sixty men on rays from the soldier, each a little farther off than the one before.
-        val men = List(60) { world.stand(Vec2(200.0, 200.0) + forward(it.toDouble()) * (10.0 + it)) }
-        fun threaten(threat: Threat, vararg places: Int) = places.forEach { Fake.of(world).threats[men[it].id] = threat }
+        val men = List(60) { world.stand(Vec2(200.0, 200.0) + forward(it.toDouble()) * (10.0 + it), if (it < 57) FoeKind.BANDOOKCHI else FoeKind.NISHANCHI) }
+        fun threaten(threat: Threat, vararg places: Int) = places.forEach { world.alarm(men[it], threat) }
         fun nearest(count: Int) = men.take(count).map { it.id }
 
-        sortFoes(world, FakeBelow)
+        sortFoes(world)
         assertEquals(nearest(24), full())
-        threaten(Threat.FIGHTING, 57, 58, 59)
+        world.engage(men.drop(57))
+        // His own choice comes first of all, and it has a test of its own.
+        world.soldier.aim.target = null
         threaten(Threat.ALERT, 50, 51)
         threaten(Threat.SUSPICIOUS, 40)
-        sortFoes(world, FakeBelow)
+        sortFoes(world)
         assertEquals(nearest(18) + listOf(40, 50, 51, 57, 58, 59).map { men[it].id }, full(), "Threat first, then distance")
         val chosen = full()
-        repeat(30) { sortFoes(world, FakeBelow) }
+        repeat(30) { sortFoes(world) }
         assertEquals(chosen, full(), "Nothing moved, so nobody changes")
 
-        threaten(Threat.FIGHTING, *(20..59).toList().toIntArray())
-        sortFoes(world, FakeBelow)
-        assertEquals((20..43).map { men[it].id }, full(), "The nearest of forty fighters")
+        threaten(Threat.ALERT, *(20..56).toList().toIntArray())
+        sortFoes(world)
+        assertEquals(((20..40) + (57..59)).map { men[it].id }, full(), "Whoever fights, then the nearest of the alarmed")
         threaten(Threat.OUT, *(20..39).toList().toIntArray())
-        sortFoes(world, FakeBelow)
+        sortFoes(world)
         assertEquals((0..3).map { men[it].id } + (40..59).map { men[it].id }, full(), "Those who gave up take no places")
     }
 
@@ -634,7 +677,7 @@ class DirectorTest {
         val rival = world.stand(north(40.0))
         fun rivalAt(metres: Double): Boolean {
             rival.pos = north(metres)
-            sortFoes(world, FakeBelow)
+            sortFoes(world)
             assertEquals(24, world.foes.count { !world.isFar(it) })
             return !world.isFar(rival)
         }
@@ -644,7 +687,7 @@ class DirectorTest {
         val turned = field()
         repeat(30) { turned.stand(north(30.0)) }
         turned.foes.reverse()
-        sortFoes(turned, FakeBelow)
+        sortFoes(turned)
         assertEquals(turned.foes.map { it.id }.sorted().take(24), turned.foes.filter { !turned.isFar(it) }.map { it.id }.sorted())
     }
 
@@ -654,9 +697,9 @@ class DirectorTest {
         val hidden = world.stand(Vec2(200.0, 350.0))
         val shown = world.stand(north(150.0))
         val thinks = mutableListOf<List<Long>>()
-        val rules = Rules.BASE.with(Stage.AI) { now -> thinks += now.foes.filter { !now.isFar(it) }.map { it.id } }.withDirector(FakeBelow)
+        val rules = Rules.BASE.with(Stage.AI) { now -> thinks += now.foes.filter { !now.isFar(it) }.map { it.id } }.withDirector()
         fun play(input: Input): List<Long> {
-            rules.step(world, input)
+            rules.step(world, input.copy(holdFire = true))
             return thinks.last()
         }
         assertEquals(emptyList(), play(Input()))
@@ -670,14 +713,14 @@ class DirectorTest {
         repeat(TAPPED_HIDDEN_TICKS + 1) { play(Input()) }
         assertEquals(emptyList(), play(Input()), "The choice ran out")
 
-        // The aim alone counts as well, and a target comes before any number of nearer fighters.
-        val fighters = world.threaten(Threat.FIGHTING, 30)
+        // The aim alone counts as well, and a target comes before any number of nearer men who know of him.
+        val fighters = world.threaten(Threat.ALERT, 30)
         world.soldier.aim.target = hidden.id
-        sortFoes(world, FakeBelow)
+        sortFoes(world)
         assertFalse(world.isFar(hidden))
         assertEquals(23, fighters.count { !world.isFar(it) })
         hidden.surrendered = true
-        sortFoes(world, FakeBelow)
+        sortFoes(world)
         assertEquals(24, fighters.count { !world.isFar(it) }, "A prisoner takes no place, even under a tap")
     }
 
@@ -690,8 +733,8 @@ class DirectorTest {
     }
 
     private val open = arrayOf(Vec2(200.0, 310.0), Vec2(208.0, 310.0), Vec2(208.0, 316.0), Vec2(201.0, 317.0))
-    private val near = Rules.BASE.withFakeMinds()
-    private val sorted = near.withDirector(FakeBelow)
+    private val near = Rules.BASE.withBeats()
+    private val sorted = near.direct(::walkBeat)
 
     @Test
     fun `Director · far foes step at five hertz`() {
@@ -706,16 +749,15 @@ class DirectorTest {
                 assertTrue(distance(man.pos, full.foes[0].pos) <= 0.3, "Tick $tick: ${man.pos}, a near man is at ${full.foes[0].pos}")
                 assertTrue(world.cover.none { man.pos in it.shape })
             }
-            assertEquals(150, Fake.of(world).walks[man.id], "Five steps a second for thirty seconds")
-            assertNull(Fake.of(world).looks[man.id], "He never looks")
+            assertEquals(150, Beats.of(world).walks[man.id], "Five steps a second for thirty seconds")
         }
         // They take turns, so the work spreads over the ticks.
         val world = beat(*open)
         repeat(5) { world.addFoe(FoeKind.PEHREDAR, open[1], Routine.Patrol(open.toList())) }
         repeat(6) {
-            val before = Fake.of(world).walks.values.sum()
+            val before = Beats.of(world).walks.values.sum()
             sorted.step(world, Input())
-            assertEquals(1, Fake.of(world).walks.values.sum() - before)
+            assertEquals(1, Beats.of(world).walks.values.sum() - before)
         }
     }
 
@@ -761,79 +803,102 @@ class DirectorTest {
             return man.pos != before
         }
         assertTrue(moved { _, _ -> })
-        assertFalse(moved { world, man -> Fake.of(world).threats[man.id] = Threat.OUT }, "Fleeing or tied")
+        assertFalse(moved { world, man -> world.alarm(man, Threat.OUT) }, "Fleeing")
         assertFalse(moved { _, man -> man.surrendered = true }, "Surrendered")
         assertFalse(moved { _, man -> man.hp = 0.0 }, "Dead")
 
         // Over the cap a man who knows of the soldier stays far, but he no longer follows his beat.
         val world = beat(*open)
         val man = world.foes[0]
-        world.threaten(Threat.FIGHTING, 24)
-        Fake.of(world).threats[man.id] = Threat.ALERT
+        world.threaten(Threat.ALERT, 24)
+        world.alarm(man, Threat.ALERT)
         repeat(200) { sorted.step(world, Input(holdFire = true)) }
         assertTrue(world.isFar(man))
         assertEquals(open[0], man.pos)
     }
 
-    /** N021 hears at the very end of a tick, whoever is far. Whoever hears a shot is alert. */
-    private fun Rules.withFakeEars() = with(Stage.END) { world ->
-        for (event in world.events) if (event is Event.Noise) {
-            for (foe in world.foes) if (distance(event.at, foe.pos) <= event.radius) {
-                Fake.of(world).heard[foe.id] = event.at
-                Fake.of(world).threats[foe.id] = Threat.ALERT
-            }
-        }
-    }
+    private val real = Rules.BASE.withDirector()
 
-    /** One tick in which someone does something loud or harmful in the fire stage. */
-    private fun World.play(act: (World) -> Unit = {}) =
-        Rules.BASE.with(Stage.FIRE) { act(it) }.withFakeMinds().withFakeEars().withDirector(FakeBelow).step(this, Input(holdFire = true))
+    /** The soldier fires his rifle at a man in front of him until the first round leaves. Every tick before it is quiet. */
+    private fun World.fireRifle() {
+        repeat(300) {
+            real.step(this, Input())
+            if (events.any { it is Event.Shot }) return
+        }
+        error("He never fired")
+    }
 
     @Test
     fun `Director · noise wakes a far foe`() {
-        val world = beat(*open)
-        val man = world.foes[0]
-        world.play()
+        // The INSAS carries 80 m. One man hides just inside that and one just outside it, both beyond the 75 m of the near.
+        val world = field(CoverKind.BRICK_WALL to Shape.Box(100.0, 260.0, 200.0, 1.0))
+        val inEarshot = world.stand(Vec2(200.0, 279.0))
+        val outside = world.stand(Vec2(200.0, 281.0))
+        world.stand(north(30.0))
+        for (man in listOf(inEarshot, outside)) Senses.of(world)[man].far = true
+        world.fireRifle()
+        assertFalse(world.isFar(inEarshot), "He is full in the world that the tick of the shot leaves behind")
+        assertEquals(world.tick - 1, Senses.of(world)[inEarshot].heard?.tick)
+        assertEquals(State.Routine, Minds.of(world)[inEarshot].state)
+        assertTrue(world.isFar(outside))
+        real.step(world, Input(holdFire = true))
+        assertTrue(Minds.of(world)[inEarshot].state is State.Alert, "He makes up his mind in the next tick")
+    }
+
+    @Test
+    fun `Director · a wound wakes a far foe for one tick`() {
+        val world = field(CoverKind.BRICK_WALL to Shape.Box(100.0, 260.0, 200.0, 1.0))
+        val man = world.stand(Vec2(200.0, 310.0))
+        fun step(damage: Double, world: World) = Rules.BASE.with(Stage.DAMAGE) {
+            if (damage > 0.0) applyHit(it, Hit(man.id, damage, Cause.BULLET, from = north(0.0), by = it.soldier.id, Weapon.INSAS))
+        }.withDirector().step(world, Input())
+        step(0.0, world)
         assertTrue(world.isFar(man))
-        val muzzle = Vec2(200.0, 240.0)
-        // He is full in the world that this tick leaves behind. His eyes and his mind work from the next tick on.
-        world.play { it.events += Event.Noise(it.soldier.id, muzzle, radius = 85.0) }
+        step(20.0, world)
         assertFalse(world.isFar(man))
-        assertEquals(muzzle, Fake.of(world).heard[man.id])
-        assertNull(Fake.of(world).looks[man.id])
-        world.play()
-        assertFalse(world.isFar(man))
-        assertEquals(1, Fake.of(world).looks[man.id])
-
-        // A wound alone wakes him too. He gets one full tick to make up his mind about it.
-        val shot = beat(*open)
-        val victim = shot.foes[0]
-        shot.play()
-        shot.play { it.events += hit(victim.id, 20.0) }
-        assertFalse(shot.isFar(victim))
-        val copy = shot.copy()
-        for (each in listOf(shot, copy)) {
-            each.play()
-            assertEquals(1, Fake.of(each).looks[victim.id])
-            each.play()
-            assertTrue(each.isFar(victim), "Still calm, he is far again")
+        for (each in listOf(world, world.copy())) {
+            step(0.0, each)
+            assertFalse(each.isFar(each.foes[0]), "He thinks in the tick after the hit")
+            step(0.0, each)
+            assertTrue(each.isFar(each.foes[0]), "Still calm, he is far again")
         }
+    }
 
-        // A shout reaches him through the phases below, in the stage in which they think.
-        val told = beat(*open)
-        Rules.BASE.with(Stage.AI) { Fake.of(it).threats[told.foes[0].id] = Threat.SUSPICIOUS }.withDirector(FakeBelow).step(told, Input())
-        assertFalse(told.isFar(told.foes[0]))
+    /** A man in the open sees the soldier. His squad stands behind a wall beyond the near, some within his shout. */
+    @Test
+    fun `Director · a shout wakes the far men who hear it`() {
+        val scout = ScenarioFoe(1, FoeKind.NISHANCHI, Vec2(200.0, 262.0))
+        val near = ScenarioFoe(2, FoeKind.BANDOOKCHI, Vec2(200.0, 262.0 + SquadTable.SHOUT_METRES - 1))
+        val beyond = ScenarioFoe(3, FoeKind.BANDOOKCHI, Vec2(200.0, 262.0 + SquadTable.SHOUT_METRES + 1))
+        val world = Scenario(
+            "shout", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0), foes = listOf(scout, near, beyond),
+            cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(100.0, 270.0, 200.0, 1.0))),
+            setups = listOf(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3))))),
+        ).world(seed = 7)
+        fun man(id: Long) = checkNotNull(world.foe(id))
+        var told = emptyList<Long>()
+        while (told.isEmpty()) {
+            check(world.tick < 300) { "Nobody ever shouted" }
+            real.step(world, Input(holdFire = true))
+            told = world.events.filterIsInstance<Told>().map { it.receiver }
+            if (told.isEmpty()) assertTrue(world.isFar(man(2)) && world.isFar(man(3)), "Tick ${world.tick}")
+        }
+        assertEquals(listOf(2L), told)
+        assertFalse(world.isFar(man(2)), "He is full by the end of the tick of the shout")
+        assertTrue(world.isFar(man(3)))
     }
 
     @Test
     fun `Director · a noise that wakes forty keeps the best twenty four`() {
-        val world = field(CoverKind.BRICK_WALL to Shape.Box(100.0, 260.0, 200.0, 1.0))
-        val men = List(40) { world.stand(Vec2(160.0 + it * 2, 290.0)) }
-        world.play()
-        assertTrue(men.all { world.isFar(it) })
-        world.play { it.events += Event.Noise(it.soldier.id, Vec2(200.0, 240.0), radius = 85.0) }
-        assertEquals(men.sortedBy { distance(it.pos, world.soldier.pos) }.take(24).toSet(), men.filter { !world.isFar(it) }.toSet())
-        assertEquals(40, Fake.of(world).heard.size, "The others remember what they heard")
+        val world = field(CoverKind.BRICK_WALL to Shape.Box(100.0, 250.0, 200.0, 1.0))
+        val men = List(40) { world.stand(Vec2(190.0 + it % 20, 277.0 + it / 20)) }
+        for (man in men) Senses.of(world)[man].far = true
+        world.stand(north(30.0))
+        world.fireRifle()
+        // The man he shoots at takes the first of the places.
+        val best = men.sortedWith(compareBy({ distance(it.pos, world.soldier.pos) }, { it.id })).take(23)
+        assertEquals(best.toSet(), men.filter { !world.isFar(it) }.toSet())
+        assertTrue(men.all { Senses.of(world)[it].heard != null }, "The others remember what they heard")
     }
 
     @Test
@@ -851,13 +916,13 @@ class DirectorTest {
         val world = field()
         world.threaten(Threat.FIGHTING, 3)
         world.threaten(Threat.OUT, 2)
-        val rules = Rules.BASE.withDirector(FakeBelow)
+        val rules = Rules.BASE.withPeacefulMinds()
         val samples = (0 until 90).mapNotNull {
             rules.step(world, Input(holdFire = true))
             if (it == 60) world.soldier.hp = 40.0
-            sample(world, FakeBelow)
+            sample(world)
         }
-        assertEquals(listOf(Sample(1, 20.0, 3, 100.0), Sample(2, 36.0, 3, 100.0), Sample(3, 36.0, 3, 40.0)), samples.map { it.copy(intensity = (it.intensity * 100).roundToInt() / 100.0) }, "One row for each second")
+        assertEquals(listOf(Sample(1, 18.0, 3, 100.0), Sample(2, 36.0, 3, 100.0), Sample(3, 36.0, 3, 40.0)), samples.map { it.copy(intensity = (it.intensity * 100).roundToInt() / 100.0) }, "One row for each second, and the fight began in the first three ticks")
     }
 
     private companion object {

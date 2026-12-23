@@ -23,7 +23,8 @@ internal fun scaledCount(men: Int, difficulty: Difficulty) =
 
 /**
  * The scenario with as many men as the level asks for. Radio men, leaders and whoever the author marked are always
- * there and never copied. Runs, logs and worlds use the answer like any other scenario, on that level only.
+ * there and never copied. Its setups follow: a copy joins the squad of his original. Runs, logs and worlds use the
+ * answer like any other scenario, on that level only.
  */
 fun Scenario.atLevel(seed: Long, difficulty: Difficulty): Scenario {
     require(level == null) { "Scenario $id is already scaled for $level" }
@@ -31,13 +32,20 @@ fun Scenario.atLevel(seed: Long, difficulty: Difficulty): Scenario {
     val extras = foes.filter { it.kind !in NAMED_KINDS && !it.always }.toMutableList()
     for (last in extras.indices.reversed()) extras += extras.removeAt(rng.below(last + 1))
     val wanted = scaledCount(extras.size, difficulty)
-    return copy(foes = foes - extras.drop(wanted).toSet() + copyMen(extras, wanted - extras.size, rng), level = difficulty)
+    val copies = copyMen(extras, wanted - extras.size, rng)
+    val gone = extras.drop(wanted)
+    val originals = copies.associate { (man, original) -> man.id to original }
+    return copy(
+        foes = foes - gone.toSet() + copies.map { it.first },
+        setups = setups.map { it.withMen(gone.mapTo(linkedSetOf()) { man -> man.id }, originals) },
+        level = difficulty,
+    )
 }
 
-/** Copies men in turn, each two metres from his original. A world shows where there is room. */
-private fun Scenario.copyMen(men: List<ScenarioFoe>, count: Int, rng: Rng): List<ScenarioFoe> {
+/** Copies men in turn, each two metres from his original, and names that original. A world shows where there is room. */
+private fun Scenario.copyMen(men: List<ScenarioFoe>, count: Int, rng: Rng): List<Pair<ScenarioFoe, Long>> {
     val world = world(seed = 0)
-    val copies = mutableListOf<ScenarioFoe>()
+    val copies = mutableListOf<Pair<ScenarioFoe, Long>>()
     while (copies.size < count) {
         val before = copies.size
         for (man in men) {
@@ -46,7 +54,7 @@ private fun Scenario.copyMen(men: List<ScenarioFoe>, count: Int, rng: Rng): List
             val spot = (first until first + DIRECTIONS).map { beside(man.pos, APART, it) }.find {
                 distance(it, soldier) >= distance(man.pos, soldier) && openGround(world, man.pos, it) && fits(world, it)
             } ?: continue
-            copies += man.copy(id = world.addFoe(man.kind, spot, man.routine), pos = spot)
+            copies += man.copy(id = world.addFoe(man.kind, spot, man.routine), pos = spot) to man.id
         }
         check(copies.size > before) { "Scenario $id has no room for ${count - copies.size} more men" }
     }

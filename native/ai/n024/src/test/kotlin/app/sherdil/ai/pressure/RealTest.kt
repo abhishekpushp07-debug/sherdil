@@ -1,8 +1,12 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.minds.Act
+import app.sherdil.ai.minds.Tell
+import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Pilot
 import app.sherdil.rules.Rules
@@ -11,45 +15,99 @@ import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
+import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** Whole runs of a plain scenario. Nothing is set by hand, so these hold only when every phase below works too. */
 class RealTest {
+    private val thrower = 10L
+
     /** He looks north, at a soldier behind sandbags. */
     private val sandbags = Scenario(
         id = "sandbags",
         size = Size(100.0, 100.0),
         soldier = Vec2(50.0, 40.0),
         cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(45.0, 40.7, 10.0, 0.6))),
-        foes = listOf(ScenarioFoe(id = 10, FoeKind.GOLABAAZ, Vec2(50.0, 64.0))),
+        foes = listOf(ScenarioFoe(thrower, FoeKind.GOLABAAZ, Vec2(50.0, 64.0))),
     )
 
     /** The soldier shows himself for two seconds and then holds the button. */
     private val ducks: Pilot = { Input(aad = it.tick >= 60, holdFire = true) }
 
     @Test
-    fun `Real · whoever stays behind his cover gets a grenade, and whoever leaves its circle is unhurt`() {
+    fun `Real · from the warning until the grenade leaves his hand he neither moves nor fires`() {
         for (seed in 1L..5L) {
-            fun play(pilot: Pilot): Pair<Double, List<Event>> {
+            val world = sandbags.world(seed)
+            val rules = Rules.BASE.withPressure()
+            // He stands up now and then, so there is somebody to shoot at as well.
+            val pilot: Pilot = { Input(aad = it.tick >= 60 && it.tick % 100 !in 0..13, holdFire = true) }
+            var start: Vec2? = null
+            var throws = 0
+            while (world.tick < 1000 && world.status == Status.PLAYING) {
+                rules.step(world, pilot(world))
+                val man = world.foes[0]
+                start?.let {
+                    assertEquals(it, man.pos, "Seed $seed, tick ${world.tick}")
+                    assertTrue(world.events.none { event -> event is Event.Shot && event.who == thrower }, "Seed $seed, tick ${world.tick}")
+                }
+                if (world.events.any { it is Tell && it.act == Act.THROW }) start = man.pos
+                if (world.events.any { it is Danger }) {
+                    start = null
+                    throws++
+                }
+            }
+            assertTrue(throws > 0, "Seed $seed")
+        }
+    }
+
+    @Test
+    fun `Real · whoever stays behind his cover gets a grenade, and whoever leaves its circle does not feel it`() {
+        for (seed in 1L..5L) {
+            /** All three grenades, or as many as he lives to see. */
+            fun play(pilot: Pilot): List<Event> {
                 val world = sandbags.world(seed)
                 val rules = Rules.BASE.withPressure()
-                val events = (1..400).flatMap {
-                    rules.step(world, pilot(world))
-                    world.events.toList()
+                return buildList {
+                    while (world.tick < 1000 && world.status == Status.PLAYING) {
+                        rules.step(world, pilot(world))
+                        addAll(world.events)
+                    }
                 }
-                return world.soldier.hp to events
             }
+            fun List<Event>.blasts() = count { it is Event.Hit && it.target != thrower && it.cause == Cause.BLAST }
 
-            val (hurt, events) = play(ducks)
-            val circle = events.filterIsInstance<Danger>().first()
-            assertEquals(10, circle.by)
+            val stays = play(ducks)
+            val circle = assertNotNull(stays.filterIsInstance<Danger>().firstOrNull(), "Seed $seed: nobody threw")
+            assertEquals(thrower, circle.by)
             assertTrue(distance(circle.at, sandbags.soldier) < circle.radius, "Seed $seed: the circle lies around him")
-            assertTrue(hurt < 100.0, "Seed $seed: he stayed")
-            assertEquals(100.0, play(careful(ducks)).first, "Seed $seed: he left the circle")
+            // One that lands beyond the sandbags does him no harm, but not all three do.
+            assertTrue(stays.blasts() > 0, "Seed $seed: he stayed")
+            val leaves = play(careful(ducks))
+            assertTrue(leaves.any { it is Exploded }, "Seed $seed: he lived to see it")
+            assertEquals(0, leaves.blasts(), "Seed $seed: he left the circle")
+        }
+    }
+
+    @Test
+    fun `Real · cover does not save him from a rusher, who comes from the side`() {
+        val rushed = sandbags.copy(id = "rushed", foes = listOf(ScenarioFoe(10, FoeKind.DHAAVA, Vec2(50.0, 64.0)), ScenarioFoe(11, FoeKind.DHAAVA, Vec2(48.0, 17.0))))
+        for (seed in 1L..5L) {
+            val world = rushed.world(seed)
+            // The second one comes from behind and looks his way.
+            world.foes[1].heading = PI
+            val rules = Rules.BASE.withPressure()
+            var hits = 0
+            while (world.tick < 960 && world.status == Status.PLAYING) {
+                rules.step(world, ducks(world))
+                if (world.tick > 60) hits += world.events.count { it is Event.Hit && it.target == world.soldier.id && it.cause == Cause.BULLET }
+            }
+            assertTrue(hits > 0, "Seed $seed")
         }
     }
 }

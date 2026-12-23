@@ -1,16 +1,15 @@
 package app.sherdil.ai.fight
 
 import app.sherdil.rules.BODY_RADIUS
-import app.sherdil.rules.Cover
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.bulletPath
 import app.sherdil.rules.distance
 import app.sherdil.rules.length
-import app.sherdil.rules.lets
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
@@ -40,14 +39,14 @@ private val OUTSIDE = doubleArrayOf(0.4, 0.7)
 private val UP = Stance.STAND.row.eyes
 private val DOWN = Stance.CROUCH.row.eyes
 
-private object Score {
+internal object Score {
     const val PROTECTED = 3.0
     const val BREAKABLE = 0.5
     const val CAN_FIRE = 2.0
     const val METRES_PER_POINT = 10.0
     const val LEAST_METRES = 6.0
 
-    /** No rifle goes through what this stops. */
+    /** The strongest rifle round. */
     const val RIFLE = 2
 }
 
@@ -64,8 +63,8 @@ private fun List<Vec2>.leave(at: Vec2) = none { distance(it, at) < 2 * BODY_RADI
 
 /** Whether a place that somebody else chose for him hides him, is free and can be reached. */
 internal fun isGood(world: World, foe: Foe, threat: Vec2, spot: Spot) = claimed(world, foe).run { leave(spot.at) && leave(spot.peek) } &&
-    hides(world, spot.at, threat) && gridOf(world).clear(spot.at, spot.peek) &&
-    coverScore(world, foe, threat, spot) > Double.NEGATIVE_INFINITY
+    isUsable(world, threat, spot) && hides(world, spot.at, threat) &&
+    gridOf(world).run { clear(spot.at, spot.peek) && joins(foe.pos, spot.at) }
 
 /** Free places near a foe where cover stands between him and the threat, at most two for each piece, in the order of the ids. */
 fun coverSpots(world: World, foe: Foe, threat: Vec2): List<Spot> {
@@ -139,38 +138,32 @@ private fun Shape.Circle.awayFrom(threat: Vec2): Vec2 {
     return if (away.length > 0.0) away * (1 / away.length) else Vec2(0.0, 1.0)
 }
 
-/** What the place is worth, before the walk there. */
+/** Its cover still stands, and it is not under the nose of the man he fights. */
+private fun isUsable(world: World, threat: Vec2, spot: Spot) =
+    distance(spot.at, threat) >= Score.LEAST_METRES && world.cover.any { it.id == spot.cover }
+
+/** What the place is worth, before the walk there. What stops a rifle round counts, whichever piece or ridge that is. */
 private fun worth(world: World, threat: Vec2, spot: Spot): Double {
-    val piece = world.cover.find { it.id == spot.cover } ?: return Double.NEGATIVE_INFINITY
-    if (distance(spot.at, threat) < Score.LEAST_METRES) return Double.NEGATIVE_INFINITY
-    val guard = if (hides(world, spot.at, threat)) Score.PROTECTED * piece.strength else 0.0
+    val guard = when {
+        !hides(world, spot.at, threat) -> 0.0
+        bulletPath(world, threat, UP, spot.at, DOWN, Score.RIFLE).blocked -> Score.PROTECTED
+        else -> Score.PROTECTED * Score.BREAKABLE
+    }
     return guard + if (sees(world, spot.peek, threat)) Score.CAN_FIRE else 0.0
 }
 
-private val Cover.strength get() =
-    if (kind.hp == 0.0 && !kind.material.lets(Score.RIFLE)) 1.0 else Score.BREAKABLE
+/** Each place with its score, without those that he cannot use or reach in the longest walk. */
+private fun scores(world: World, foe: Foe, threat: Vec2, spots: List<Spot>, spend: (Int) -> Unit = {}): List<Pair<Spot, Double>> {
+    val usable = spots.filter { isUsable(world, threat, it) }
+    val walks = Walks(gridOf(world), foe.pos, usable.map { it.at })
+    spend(walks.spent)
+    return usable.mapNotNull { spot -> walks.metres(spot.at)?.let { spot to worth(world, threat, spot) - it / Score.METRES_PER_POINT } }
+}
 
 /** How good a place is for this foe against this threat. Higher is better. It changes nothing in the world. */
-fun coverScore(world: World, foe: Foe, threat: Vec2, spot: Spot): Double {
-    val worth = worth(world, threat, spot)
-    if (worth == Double.NEGATIVE_INFINITY) return worth
-    val path = findPath(gridOf(world), foe.pos, spot.at) ?: return Double.NEGATIVE_INFINITY
-    return worth - path.metres / Score.METRES_PER_POINT
-}
+fun coverScore(world: World, foe: Foe, threat: Vec2, spot: Spot): Double =
+    scores(world, foe, threat, listOf(spot)).firstOrNull()?.second ?: Double.NEGATIVE_INFINITY
 
 /** The best place for him, or null when there is none that he can reach. Of equals he takes the one of the oldest piece. */
-internal fun bestSpot(world: World, foe: Foe, threat: Vec2): Spot? {
-    var best: Spot? = null
-    var most = Double.NEGATIVE_INFINITY
-    // The straight line is the shortest walk, so most places need no path.
-    val hopes = coverSpots(world, foe, threat).map { it to worth(world, threat, it) - distance(foe.pos, it.at) / Score.METRES_PER_POINT }
-    for ((spot, hope) in hopes.sortedByDescending { it.second }) {
-        if (hope < most) break
-        val score = coverScore(world, foe, threat, spot)
-        if (score > most) {
-            best = spot
-            most = score
-        }
-    }
-    return best
-}
+internal fun bestSpot(world: World, foe: Foe, threat: Vec2, spend: (Int) -> Unit = {}): Spot? =
+    scores(world, foe, threat, coverSpots(world, foe, threat), spend).maxByOrNull { it.second }?.first

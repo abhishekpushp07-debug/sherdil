@@ -159,8 +159,7 @@ internal fun dropFromPack(world: World) {
     if (row.calibre != null) {
         if (row != plainRounds(row.calibre)) return
         // The last rounds cannot leave a reload with nothing to load. A belt past its middle keeps them.
-        val loading = world.soldier.action is Action.Reload && world.soldier.gun?.weapon?.calibre == row.calibre
-        if (loading && count >= world.soldier.ammo[row.calibre] && !cancelReload(world)) return
+        if (world.soldier.isLoading(row.calibre) && count >= world.soldier.ammo[row.calibre] && !cancelReload(world)) return
     }
     val out = takeOut(world.soldier, row, count)
     if (out > 0) putDown(world, itemId, out)
@@ -206,7 +205,8 @@ private const val WALK_OVER = 1.0
 private const val LET_GO = 1.5
 
 /** Whether some of these rounds go into the reserve just by walking over them. Nothing else ever does. */
-private fun Soldier.takesByWalking(item: Item, row: ItemRow): Boolean {
+internal fun Soldier.takesByWalking(item: Item): Boolean {
+    val row = itemRow(item.itemId) ?: return false
     val calibre = row.calibre ?: return false
     return !item.held && Slot.entries.any { this[it]?.weapon?.accepts(calibre) == true } && room(row) > 0
 }
@@ -219,12 +219,14 @@ internal fun walkOver(world: World) {
     while (index < world.items.size) {
         val item = world.items[index]
         if (item.held && !soldier.near(item, LET_GO)) item.held = false
-        val row = if (soldier.near(item, WALK_OVER)) itemRow(item.itemId) else null
-        if (row != null && soldier.takesByWalking(item, row)) takeIntoPack(world, item)
+        if (soldier.near(item, WALK_OVER) && soldier.takesByWalking(item)) takeIntoPack(world, item)
         // An empty pile has left the list, and the next one stands in its place.
         if (world.items.getOrNull(index) === item) index++
     }
 }
+
+/** What goes in the hands or on the body needs no room in the pack. */
+private fun Soldier.fits(row: ItemRow) = row.kind == ItemKind.WEAPON || row.wear != null || room(row) > 0
 
 /** The nearest thing in reach that the take button should name, or null when nothing needs a choice. */
 fun offeredItem(world: World): Item? {
@@ -234,10 +236,16 @@ fun offeredItem(world: World): Item? {
     var bestSquared = REACH * REACH
     for (item in world.items) {
         val squared = soldier.squaredTo(item)
-        if (!(squared <= bestSquared) || best != null && squared == bestSquared && item.id > best.id) continue
+        if (!(squared <= bestSquared)) continue
         val row = itemRow(item.itemId) ?: continue
         // A blade on the ground is no gun he can take, and he always has his own.
-        if (row.kind == ItemKind.WEAPON && item.gun == null || soldier.takesByWalking(item, row)) continue
+        if (row.kind == ItemKind.WEAPON && item.gun == null || soldier.takesByWalking(item)) continue
+        // All he puts down lies on one spot, so there a thing that would be refused must not hide one that fits.
+        if (best != null && squared == bestSquared) {
+            val fits = soldier.fits(row)
+            val bestFits = soldier.fits(checkNotNull(itemRow(best.itemId)))
+            if (if (fits == bestFits) item.id > best.id else bestFits) continue
+        }
         best = item
         bestSquared = squared
     }
