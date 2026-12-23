@@ -103,7 +103,7 @@ private fun Attempt.win() {
 }
 
 /** Everything a retry must undo: his place, health, rounds and bag, the ground, the map, the men and the luck. */
-private fun Attempt.spoil() = with(world) {
+internal fun Attempt.spoil() = with(world) {
     pass(5)
     soldier.pos = Vec2(100.0, 60.0)
     soldier.hp = 31.0
@@ -118,7 +118,7 @@ private fun Attempt.spoil() = with(world) {
 }
 
 /** A blast ends his night, so the loss has something to record. */
-private fun Attempt.fall() {
+internal fun Attempt.fall() {
     applyHit(world, Hit(world.soldier.id, 1000.0, Cause.BLAST, world.soldier.pos, by = null))
     step(quiet)
     assertEquals(Status.LOST, world.status)
