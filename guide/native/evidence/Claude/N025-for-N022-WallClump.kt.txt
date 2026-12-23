@@ -1,0 +1,58 @@
+package app.sherdil.ai.squads
+
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.pressure.withPressure
+import app.sherdil.rules.CoverKind
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.Player
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.distance
+import app.sherdil.rules.hostile
+import kotlin.math.PI
+import kotlin.test.Test
+
+/**
+ * Eight men in a loose line, and one low wall between them and the soldier, who ducks behind it from tick 40 on. Everybody
+ * who looks for him comes round one of its two ends. Counts how often they are nearer than 2 m to another man. The soldier cannot fall. No limit.
+ */
+class WallClump {
+    @Test
+    fun `eight men look for a soldier behind the only wall`() {
+        val men = listOf(50 to 30, 44 to 30, 56 to 30, 38 to 30, 62 to 30, 68 to 30, 53 to 42, 50 to 20).mapIndexed { index, (x, y) ->
+            ScenarioFoe(index + 1L, if (index == 0) FoeKind.SARDAR else FoeKind.BANDOOKCHI, Vec2(x.toDouble(), y.toDouble()))
+        }
+        val scene = Scenario(
+            "one wall", Size(100.0, 100.0), soldier = Vec2(50.0, 60.0),
+            cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(46.0, 58.6, 8.0, 0.6))), foes = men,
+        )
+        for ((name, rules) in listOf("withSquads()" to real, "withPressure() alone" to Rules.BASE.withPressure().with(Stage.INPUT) { it.soldier.hp = Player.HP })) {
+            val near = mutableMapOf<String, Int>()
+            val all = mutableMapOf<String, Int>()
+            var least = Double.MAX_VALUE
+            for (seed in 1L..30L) {
+                val world = scene.world(seed)
+                world.foes.forEach { it.heading = PI }
+                repeat(900) {
+                    play(world, 1, rules, Input(holdFire = true, aad = world.tick > 40))
+                    val here = world.foes.filter { it.hostile }
+                    for (man in here) {
+                        val state = when (world.state(man.id)) { is State.Combat, is State.Lost -> "fight"; is State.Alert -> "search"; else -> continue }
+                        val gap = here.filter { it !== man }.minOfOrNull { distance(it.pos, man.pos) } ?: continue
+                        least = minOf(least, gap)
+                        all.merge(state, 1, Int::plus)
+                        if (gap < 2.0) near.merge(state, 1, Int::plus)
+                    }
+                }
+            }
+            println("$name: least $least m, nearer than 2 m " + all.map { (state, count) -> "$state %.1f %% of $count".format(100.0 * (near[state] ?: 0) / count) })
+        }
+    }
+}
