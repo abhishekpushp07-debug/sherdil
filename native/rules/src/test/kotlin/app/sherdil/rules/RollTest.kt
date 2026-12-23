@@ -102,6 +102,46 @@ class RollTest {
         assertTrue(tired.foes.all { it.aiming }, "Without a roll they keep him in their sights")
     }
 
+    @Test
+    fun `Roll · no fire or reload while rolling`() {
+        val roll = Input(roll = true, reload = true)
+        fun armed(weapon: Weapon, rounds: Int) =
+            world(CoverKind.SANDBAG_WALL to Shape.Box(28.0, 29.0, 4.0, 0.4), foe = Vec2(30.0, 10.0)).also {
+                it.soldier[Slot.LONG0] = it.newGun(weapon, rounds)
+                it.soldier.ammo.add(checkNotNull(weapon.calibre), 100)
+            }
+
+        val world = armed(Weapon.INSAS, rounds = 3).play(Input(aad = true, reload = true), ticks = 40)
+        assertTrue(world.soldier.action is Action.Reload && world.soldier.guard == Guard.DUCKED)
+        val seen = (1..24).flatMap { world.play(roll).events.toList().also { _ -> assertEquals(Guard.OPEN, world.soldier.guard) } }
+        assertEquals(listOf(Event.ReloadCancelled(Weapon.INSAS)), seen.filterIsInstance<Event.ReloadCancelled>())
+        assertEquals(1, seen.count { it == Event.LeftCover })
+        assertEquals(0, seen.count { it is Event.Shot || it is Event.ReloadStarted })
+        assertEquals(3, world.soldier.gun?.rounds)
+        assertNull(world.soldier.action)
+
+        val swapping = armed(Weapon.INSAS, rounds = 3).also { it.soldier[Slot.SIDE] = it.newGun(Weapon.PISTOL) }.play(Input(swap = Slot.SIDE), ticks = 2)
+        assertTrue(swapping.soldier.action is Action.Swap)
+        assertTrue(swapping.play(roll).soldier.action is Action.Roll)
+        assertEquals(Slot.LONG0, swapping.play(roll, ticks = 40).soldier.hand, "The roll dropped the swap")
+
+        // A belt past its middle must be finished first.
+        fun belt(seconds: Int) = armed(Weapon.LMG, rounds = 0).play(Input(reload = true, holdFire = true), ticks = seconds * 30)
+        val late = belt(4)
+        val before = late.soldier.stamina
+        late.play(Input(roll = true, holdFire = true))
+        assertTrue(late.soldier.action is Action.Reload)
+        assertEquals(before, late.soldier.stamina)
+        late.play(Input(roll = true, holdFire = true), ticks = 60)
+        assertEquals(100, late.soldier.gun?.rounds)
+        assertTrue(belt(2).play(roll).soldier.action is Action.Roll)
+
+        val tired = armed(Weapon.INSAS, rounds = 3).also { it.soldier.stamina = 10.0 }.play(Input(aad = true, reload = true), ticks = 10)
+        tired.soldier.stamina = 10.0
+        assertEquals(listOf<Event>(Event.Tired), tired.play(Input(roll = true, aad = true)).events)
+        assertTrue(tired.soldier.action is Action.Reload && tired.soldier.guard == Guard.DUCKED, "Too tired to roll, he loses nothing")
+    }
+
     private fun clear(world: World) = world.cover.all { piece -> (0 until 64).all { world.soldier.pos + forward(it * PI / 32) * 0.349 !in piece.shape } }
 
     @Test

@@ -7,15 +7,17 @@ val ROLL_TICKS = ceil(Player.ROLL_SECONDS * TICKS_PER_SECOND).toInt()
 /** After a roll he can neither fire nor roll again for this long. */
 val RECOVER_TICKS = ceil(0.3 * TICKS_PER_SECOND).toInt()
 
-/** Starts a roll that way, or refuses, spends nothing and answers false. */
+/** Starts a roll that way, or refuses, spends nothing and answers false. It drops a swap or a reload, but not a belt past its middle. */
 fun startRoll(world: World, heading: Double): Boolean {
     val soldier = world.soldier
     val action = soldier.action
     if (soldier.hp <= 0.0 || action is Action.Roll || action is Action.Recover || action is Action.Climb) return false
-    if (!payForRoll(world)) {
+    if (!soldier.canRoll) {
         world.events += Event.Tired
         return false
     }
+    if (action !is Action.Swap && !freeHands(world)) return false
+    payForRoll(world)
     soldier.shelter?.let { leaveCover(world, it) }
     soldier.action = Action.Roll(heading, ROLL_TICKS)
     breakLocks(world)
