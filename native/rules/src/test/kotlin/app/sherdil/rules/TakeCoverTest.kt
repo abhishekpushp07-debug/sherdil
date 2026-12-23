@@ -781,6 +781,16 @@ class TakeCoverTest {
         val up = hidden().play(Input(holdFire = true), ticks = 8).also { it.removeCover(1) }.play(Input(holdFire = true))
         assertEquals(Guard.OPEN to Stance.STAND, up.soldier.guard to up.soldier.stance)
 
+        // He leans out past the wall, and there is another right behind it.
+        val leaning = world(Vec2(29.7, 29.0), CoverKind.STONE_WALL_HIGH to Shape.Box(28.0, 28.4, 2.0, 0.2),
+            CoverKind.STONE_WALL_HIGH to Shape.Box(28.0, 28.2, 2.0, 0.2), foe = Vec2(29.7, 10.0))
+            .play(duck).play(Input(holdFire = true), ticks = 12)
+        assertEquals(30.3, leaning.soldier.pos.x, 1e-9)
+        leaning.removeCover(1)
+        assertFalse(Event.LeftCover in leaning.play(Input(holdFire = true)).events)
+        assertEquals(2L to Guard.PEEKING, leaning.soldier.shelter?.cover to leaning.soldier.guard)
+        assertEquals(29.7, leaning.play(duck, ticks = 10).soldier.pos.x, 1e-9, "His place is still the same")
+
         val low = hidden().also { it.soldier.shelter = it.soldier.shelter?.copy(before = Stance.CROUCH); it.removeCover(1) }.play(duck, ticks = 30)
         assertEquals(Guard.OPEN to Stance.CROUCH, low.soldier.guard to low.soldier.stance, "He had chosen to crouch")
 
