@@ -1,11 +1,15 @@
 package app.sherdil.firstnight
 
+import app.sherdil.rules.Event
 import app.sherdil.rules.Input
+import app.sherdil.rules.Item
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.addToBag
+import app.sherdil.rules.carriedWeight
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
+import app.sherdil.rules.packCapacity
 import app.sherdil.rules.times
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,5 +57,32 @@ class LastStepsTest {
         assertEquals(1, flares, "Placing late does not start a second attack")
         assertEquals("chowki7_defend", night.step?.id, "A late placement does not end the defence")
         assertTrue(night.ready)
+    }
+
+    @Test
+    fun `Radio · the scout's radio is his even with a full bag`() {
+        val at = Vec2(76.0, 107.0)
+        with(night) {
+            arrived = 0
+            pressure = 0
+            postHeld = true
+            radioAt = at
+        }
+        val soldier = world.soldier
+        soldier.pos = at
+        while (soldier.carriedWeight < packCapacity(soldier.pack)) addToBag(soldier, "bandage", 1)
+        val bag = soldier.bag.map { it.itemId to it.count }
+        world.items += Item(999, "smoke", Vec2(76.0, 108.0), 1)
+        hold(999, 1)
+        assertTrue(world.events.any { it is Event.PackRefused }, "The bag is full")
+        hold(null, 1)
+        val button = attempt.view().button
+        assertEquals(ChowkiId.RADIO, button)
+        hold(button, 1)
+        hold(null, 1)
+        assertTrue(night.radioHeld)
+        assertEquals("chowki7_mark", night.step?.id)
+        assertEquals(bag, soldier.bag.map { it.itemId to it.count }, "It has its own place")
+        assertFalse(world.events.any { it is Event.PackRefused })
     }
 }
