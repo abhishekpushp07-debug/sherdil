@@ -45,8 +45,9 @@ internal fun World.requirePlayable() {
     requireIds()
     val healthiest = maxOf(soldier.hp, foes.maxOfOrNull { it.hp } ?: 0.0, cover.maxOfOrNull { it.hp } ?: 0.0)
     require(healthiest <= MOST_POINTS) { "Somebody has a health of $healthiest" }
-    require((foes + soldier).all { it.raised <= HIGHEST_FLOOR }) { "Somebody stands higher than any floor" }
+    require(((foes + soldier).map { it.raised } + items.map { it.raised }).max() <= HIGHEST_FLOOR) { "Something is higher than any floor" }
     soldier.requirePlayable(tick)
+    require(soldier.way.let { it == null || it.from in size && it.to in size }) { "He climbs outside the map" }
     for (gun in guns) gun.requirePlayable()
     for (foe in foes) {
         require(foe.velocity.isFinite()) { "Foe ${foe.id} has an impossible speed" }
@@ -58,6 +59,8 @@ internal fun World.requirePlayable() {
     }
 }
 
+private val Soldier.way get() = (action as? Action.Climb)?.way
+
 /** Every gun, on him and on the ground. */
 internal val World.guns get() = Slot.entries.mapNotNull { soldier[it] } + items.mapNotNull { it.gun }
 
@@ -66,7 +69,7 @@ private fun World.requireIds() {
     val aim = soldier.aim
     val reload = soldier.action as? Action.Reload
     val used = foes.map { it.id } + civilians.map { it.id } + items.map { it.id } + cover.map { it.id } + guns.map { it.serial } + soldier.id + visible +
-        listOfNotNull(aim.target, aim.settledOn, aim.settledGun, aim.tapped, aim.watched, soldier.shelter?.cover, soldier.shelter?.mark, reload?.gun)
+        listOfNotNull(aim.target, aim.settledOn, aim.settledGun, aim.tapped, aim.watched, soldier.shelter?.cover, soldier.shelter?.mark, reload?.gun, soldier.way?.piece)
     require(used.max() < nextId) { "The next id is $nextId, but ${used.max()} is still in use" }
 }
 

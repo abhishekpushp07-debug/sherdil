@@ -2,8 +2,11 @@ package app.sherdil.save
 
 import app.sherdil.rules.Guard
 import app.sherdil.rules.Input
+import app.sherdil.rules.Stick
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.guard
+import app.sherdil.rules.length
 import app.sherdil.rules.moment
 import app.sherdil.rules.resumeAt
 
@@ -31,8 +34,8 @@ class Fingers internal constructor(world: World) {
 
     /** Give it Input() while no finger is on a control. */
     fun input(touch: Input): Input {
-        // A stick at rest may answer -0.0, which is not equal to 0.0 before the addition.
-        if (touch.copy(mx = touch.mx + 0.0, my = touch.my + 0.0, holdFire = false) != Input()) hiding = false
+        // A stick that is pushed too little to walk is at rest.
+        if (Vec2(touch.mx, touch.my).length >= Stick.WALK || touch.copy(mx = 0.0, my = 0.0, holdFire = false) != Input()) hiding = false
         return touch.copy(holdFire = holdFire, aad = touch.aad || hiding)
     }
 }
