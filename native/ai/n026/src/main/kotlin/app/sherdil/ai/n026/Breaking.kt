@@ -33,10 +33,10 @@ private const val EDGE = 0.35
 internal const val ARRIVED = 1.0
 
 /** A man gives up only to a soldier who is this near. */
-private const val CORNERED = 20.0
+internal const val CORNERED = 20.0
 
 /** The soldier watches a prisoner from this near. Left alone this long, a man finds his courage again. */
-private const val WATCHED = 15.0
+internal const val WATCHED = 15.0
 private const val ALONE_TICKS = 40 * TICKS_PER_SECOND
 
 private val STILL = Vec2(0.0, 0.0)
