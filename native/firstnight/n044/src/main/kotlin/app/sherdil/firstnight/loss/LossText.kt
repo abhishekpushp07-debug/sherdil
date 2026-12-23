@@ -63,6 +63,6 @@ private val FoeKind.words get() = when (this) {
     FoeKind.RADIOWALA -> Words("Radio wala", "रेडियो वाला", "Radio man")
     FoeKind.TOPWALA -> Words("Top wala", "तोप वाला", "Mortar man")
     FoeKind.DRONEWALA -> Words("Drone wala", "ड्रोन वाला", "Drone operator")
-    FoeKind.SARDAR -> Words("Sardar", "सरदार", "Leader")
+    FoeKind.SARDAR -> Words("Mukhiya", "मुखिया", "Leader")
     FoeKind.BHAARI -> Words("Bhaari", "भारी", "Heavy")
 }

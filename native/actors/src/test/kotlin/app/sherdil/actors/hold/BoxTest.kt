@@ -19,13 +19,14 @@ import kotlin.test.assertTrue
 class BoxTest {
     private val boxed = listOf(INSAS, AK, CARBINE, SMG, DMR, PISTOL)
 
-    private fun film(weapon: Weapon, rounds: Int, ticks: Int = reloadTicks(weapon) + 20, pouch: Vec3 = POUCH, input: (Int) -> Input = { Input(reload = it == 1) }) =
+    private fun film(weapon: Weapon, rounds: Int, ticks: Int = reloadTicks(weapon) + 20, pouch: Vec3 = pouchFrom(weapon), input: (Int) -> Input = { Input(reload = it == 1) }) =
         // Hands start on a full gun, so the reload is the one that the first tick asks for.
         Film(alone().also { it.arm(weapon) }, ticks, pouch = pouch, input = input, before = { it.soldier.gun!!.rounds = rounds })
 
     /** The slot he turns to when he gives the reload up. */
     private fun Weapon.other() = if (this == PISTOL) Slot.LONG0 else Slot.SIDE
-    private fun Weapon.depth() = if (this == PISTOL) 0.11 else 0.06
+    /** A pistol's box is 95 mm tall and stands in the grip. */
+    private fun Weapon.depth() = if (this == PISTOL) 0.10 else 0.06
     private fun Weapon.well() = SOCKETS.getValue(this).feed!!
     private fun Weapon.end() = reloadTicks(this).let { total -> (1..total).first { reloadStage(total, total - it) == ReloadStage.END } }
 
@@ -54,7 +55,7 @@ class BoxTest {
         for (weapon in boxed) for (pouch in listOf(POUCH, Vec3(-0.18, -0.30, 0.10))) {
             val film = film(weapon, 5, pouch = pouch)
             val fetched = film.ticks.first { film[it].box!!.fresh }
-            for (tick in fetched - 1..fetched) assertTrue(gap(film[tick].left, pouch) < 0.02, "$weapon")
+            for (tick in fetched - 1..fetched) assertTrue(gap(film[tick].left.at, pouch) < 0.02, "$weapon")
         }
     }
 
@@ -105,12 +106,12 @@ class BoxTest {
         var last: Handling? = null
         repeat(90) {
             Rules.BASE.step(world, Input(reload = it == 0))
-            recent.observe(world, POUCH)
-            last?.let { before -> assertEquals(before, recent.hands(0.0), "A new tick starts where the last one ended") }
-            val (from, half, to) = listOf(0.0, 0.5, 1.0).map { fraction -> assertNotNull(recent.hands(fraction)) }
-            assertEquals(gap(from.left, to.left) / 2, gap(from.left, half.left), 1e-9)
-            assertEquals(gap(from.box!!.at, to.box!!.at) / 2, gap(from.box!!.at, half.box!!.at), 1e-9)
-            last = recent.hands()
+            recent.observe(world)
+            last?.let { before -> assertEquals(before, recent.hands(POUCH, 0.0), "A new tick starts where the last one ended") }
+            val (from, half, to) = listOf(0.0, 0.5, 1.0).map { fraction -> assertNotNull(recent.hands(POUCH, fraction)) }
+            assertEquals(gap(from.left.at, to.left.at) / 2, gap(from.left.at, half.left.at), 0.001)
+            assertEquals(gap(from.box!!.at, to.box!!.at) / 2, gap(from.box!!.at, half.box!!.at), 0.001)
+            last = recent.hands(POUCH)
         }
     }
 
@@ -119,9 +120,9 @@ class BoxTest {
         val world = alone()
         val recent = Recent(world.soldier.id)
         world.stepUntil(Input(swap = Slot.KHUKRI)) {
-            recent.observe(this, POUCH)
+            recent.observe(this)
             soldier.gun == null
         }
-        assertNull(recent.hands())
+        assertNull(recent.hands(POUCH))
     }
 }

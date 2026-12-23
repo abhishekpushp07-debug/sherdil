@@ -6,7 +6,6 @@ import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
-import app.sherdil.rules.eyes
 import app.sherdil.rules.lineOfSight
 
 private const val REACH = 1.5
@@ -23,7 +22,7 @@ internal fun inReach(world: World): Foe? {
     val soldier = world.soldier
     return world.foes.filter {
         it.surrendered && it.hp > 0.0 && morale?.prisoners?.get(it.id)?.since != world.tick && distance(soldier.pos, it.pos) <= REACH &&
-            lineOfSight(world, soldier.pos, soldier.eyes, it.pos, it.eyes)
+            lineOfSight(world, soldier, it)
     }.minWithOrNull(compareBy({ it.id != morale?.tying?.who }, { distance(soldier.pos, it.pos) }, { it.id }))
 }
 

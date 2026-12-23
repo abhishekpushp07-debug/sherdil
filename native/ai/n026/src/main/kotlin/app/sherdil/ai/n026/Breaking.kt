@@ -15,7 +15,6 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
-import app.sherdil.rules.eyes
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
 import app.sherdil.rules.lineOfSight
@@ -96,7 +95,7 @@ internal fun Morale.scatter(world: World, men: List<Foe>) {
 private fun cornered(world: World, foe: Foe): Boolean {
     val soldier = world.soldier
     return foe.kind != FoeKind.BHAARI && foe.posture == Posture.OPEN && distance(foe.pos, soldier.pos) <= CORNERED &&
-        lineOfSight(world, foe.pos, foe.eyes, soldier.pos, soldier.eyes) && lineOfSight(world, soldier.pos, soldier.eyes, foe.pos, foe.eyes)
+        lineOfSight(world, foe, soldier) && lineOfSight(world, soldier, foe)
 }
 
 /** From now on his mind leaves him alone, until he takes up arms again. */
@@ -137,7 +136,7 @@ internal fun Morale.watch(world: World) {
     for ((man, prisoner) in prisoners.toList()) {
         val foe = world.foe(man)?.takeIf { it.surrendered && it.hp > 0.0 } ?: continue
         if (prisoner.since == world.tick) continue
-        val watched = distance(soldier.pos, foe.pos) <= WATCHED && lineOfSight(world, soldier.pos, soldier.eyes, foe.pos, foe.eyes)
+        val watched = distance(soldier.pos, foe.pos) <= WATCHED && lineOfSight(world, soldier, foe)
         val alone = if (watched) 0 else prisoner.alone + 1
         prisoners[man] = prisoner.copy(alone = alone)
         if (alone < ALONE_TICKS) continue

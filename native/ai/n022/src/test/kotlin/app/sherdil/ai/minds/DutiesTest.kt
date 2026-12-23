@@ -97,6 +97,8 @@ class DutiesTest {
         assertEquals(emptyList(), stand(30.0, 29.1))
         assertEquals(blocked, stand(0.3, 10.0), "Too close to the edge")
         assertEquals(emptyList(), stand(0.35, 10.0))
+        assertEquals(blocked, stand(39.7, 10.0), "Too close to the far edge")
+        assertEquals(blocked, stand(10.0, 39.7), "Too close to the lower edge")
         assertEquals(blocked, stand(21.0, 21.0) { Duty.Sleep(it) })
         assertEquals(blocked, stand(21.0, 21.0) { Duty.Patrol(listOf(it)) })
         assertEquals(emptyList(), stand(21.0, 21.0) { Duty.Fire(it) }, "He sits beside the fire")
@@ -118,6 +120,7 @@ class DutiesTest {
         assertEquals(listOf("Foe 3 patrols nowhere"), problems(3L to Duty.Patrol(emptyList())))
         assertEquals(listOf("Foe 3 has an impossible pause"), problems(3L to Duty.Patrol(listOf("gate"), pause = -1.0)))
         assertEquals(listOf("Foe 3 has an impossible pause"), problems(3L to Duty.Patrol(listOf("gate"), pause = Double.NaN)))
+        assertEquals(listOf("Foe 3 has an impossible pause"), problems(3L to Duty.Patrol(listOf("gate"), pause = Double.POSITIVE_INFINITY)))
         assertEquals(listOf("Foe 3 watches an impossible heading"), problems(3L to Duty.Post("gate", Double.NaN)))
     }
 

@@ -85,6 +85,7 @@ class ChainTest {
     @Test
     fun `Squad · a man who only heard the shot shouts once`() {
         // The shot carries 60 m, so only man 1 hears it. The wall hides the soldier from both.
+        // It also muffles the shot, so he knows only the 6 m square it came from (N021.25).
         val world = walled("shot", man(1, 100.0, 62.0), man(2, 124.0, 62.0)).with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2))))).world(1)
         val shot = real.with(Stage.FIRE) { if (it.tick == 9L) it.events += Event.Noise(it.soldier.id, it.soldier.pos, radius = 60.0) }
         val shouts = mutableListOf<Shout>()

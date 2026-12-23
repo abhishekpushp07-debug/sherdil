@@ -57,7 +57,19 @@ class StateGuardTest {
                 checked++
             }
         }
-        assertTrue(checked >= 51, "Only $checked fields were checked")
+        assertTrue(checked >= 53, "Only $checked fields were checked")
+    }
+
+    @Test
+    fun `State · a light is copied and fingerprinted`() {
+        val world = world()
+        val before = world.fingerprint()
+        world.addLight(Vec2(3.0, 4.0), radius = 5.0, ticks = 6)
+        assertNotEquals(before, world.fingerprint())
+        val copy = world.copy()
+        assertEquals(world.fingerprint(), copy.fingerprint())
+        world.lights.clear()
+        assertEquals(listOf(Light(Vec2(3.0, 4.0), radius = 5.0, until = 6)), copy.lights)
     }
 
     private fun world() = SCENARIOS.getValue("range")().world(seed = 7).also {
