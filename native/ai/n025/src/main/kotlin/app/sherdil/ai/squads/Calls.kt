@@ -18,7 +18,7 @@ import app.sherdil.rules.World
 enum class CallStage { START, SENT, CUT }
 
 /**
- * A radio man asks for help. The contact names the call, and it is the same in every stage. Pictures and sounds follow
+ * A radio man or a Sardar asks for help. The contact names the call, and it is the same in every stage. Pictures and sounds follow
  * this event and not `Acted`, which also comes after a call that was cut.
  */
 data class HelpCall(val stage: CallStage, val squad: Long, val caller: Long, val at: Vec2, val contact: Contact) : Event
@@ -87,21 +87,19 @@ private fun Squads.bringHelp(world: World) {
     waiting += here
 }
 
-/** The caller needs a radio, and has to know himself where the soldier is. */
+/** The caller needs a radio, and has to know himself where the soldier is. A radio man goes before a Sardar. */
 private fun Squads.begin(world: World, squad: Squad, active: Map<Long, Foe>) {
-    for (member in squad.members) {
-        val foe = active[member.id]?.takeIf { it.kind == FoeKind.RADIOWALA } ?: continue
-        val news = member.contact ?: continue
-        // He may be busy with something else he has announced. Then he calls a little later.
-        if (!startTell(world, foe, Act.CALL, SquadTable.KNEEL_TICKS * DT)) continue
-        val contact = news.copy(message = nextMessage++)
-        // From now on neither his search nor his fight moves him.
-        mindOf(world, foe).taken = true
-        fighterOf(world, foe).busy = true
-        squad.call = Call(foe.id, foe.pos, contact, due = world.tick + SquadTable.KNEEL_TICKS)
-        world.events += HelpCall(CallStage.START, squad.id, foe.id, foe.pos, contact)
-        return
-    }
+    val (foe, news) = squad.members.mapNotNull { member -> active[member.id]?.let { foe -> member.contact?.let { foe to it } } }
+        .filter { (foe) -> foe.kind.hasRadio }
+        .minByOrNull { (foe) -> if (foe.kind == FoeKind.RADIOWALA) 0 else 1 } ?: return
+    // He may be busy with something else he has announced. Then he calls a little later.
+    if (!startTell(world, foe, Act.CALL, SquadTable.KNEEL_TICKS * DT)) return
+    val contact = news.copy(message = nextMessage++)
+    // From now on neither his search nor his fight moves him.
+    mindOf(world, foe).taken = true
+    fighterOf(world, foe).busy = true
+    squad.call = Call(foe.id, foe.pos, contact, due = world.tick + SquadTable.KNEEL_TICKS)
+    world.events += HelpCall(CallStage.START, squad.id, foe.id, foe.pos, contact)
 }
 
 /** A caller kneels where he is, so the player can see him and stop him. He is up again in the tick in which his call ends. */

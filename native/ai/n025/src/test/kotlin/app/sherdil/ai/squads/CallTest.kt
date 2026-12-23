@@ -10,6 +10,7 @@ import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.minds.startTell
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Scenario
@@ -319,5 +320,40 @@ class CallTest {
         world = saved(world)
         checkAgain(null)
         assertEquals(0, play(world, 1_900, rules).only<Arrived>().size)
+    }
+
+    @Test
+    fun `Squad · the sardar can call too`() {
+        fun calls(world: World, stop: (Long) -> Unit = {}): List<Pair<Long, CallStage>> = buildList {
+            repeat(1_200) {
+                stop(world.tick)
+                addAll(play(world, 1).only<HelpCall>().map { it.second.caller to it.second.stage })
+            }
+        }
+        val radio = listOf(1L to CallStage.START, 1L to CallStage.SENT)
+        val sardar = listOf(2L to CallStage.START, 2L to CallStage.SENT)
+
+        // Both know where the soldier is. The Sardar calls only when the radio man is out of it, and once is enough.
+        assertEquals(radio, calls(fight(second = FoeKind.SARDAR)))
+        for (stop in listOf<(Foe) -> Unit>({ it.hp = 0.0 }, { it.surrendered = true })) {
+            val early = fight(second = FoeKind.SARDAR)
+            // The Sardar sees for himself, so the fight goes on without the first man.
+            early.foe(2)!!.pos = Vec2(46.0, 60.0)
+            assertEquals(sardar, calls(early) { if (it == 100L) stop(early.foe(1)!!) })
+            val late = fight(second = FoeKind.SARDAR)
+            late.foe(2)!!.pos = Vec2(46.0, 60.0)
+            var started = -1L
+            val log = calls(late) { tick ->
+                if (squad(late).call != null && started < 0) started = tick
+                if (started >= 0 && tick == started + 40) stop(late.foe(1)!!)
+            }
+            assertEquals(listOf(1L to CallStage.START, 1L to CallStage.CUT) + sardar, log)
+        }
+
+        // The radio man is out of earshot, but the Sardar reports to him by radio, and he calls. A Sardar whom nobody told does not.
+        fun apart(near: FoeKind, away: FoeKind) =
+            walled("apart", man(1, 50.0, 60.0), man(2, 46.0, 60.0, near), man(3, 90.0, 60.0, away)).with(plan(listOf(1, 2, 3))).world(1)
+        assertEquals(listOf(3L to CallStage.START, 3L to CallStage.SENT), calls(apart(FoeKind.SARDAR, FoeKind.RADIOWALA)))
+        assertEquals(emptyList(), calls(apart(FoeKind.BANDOOKCHI, FoeKind.SARDAR)))
     }
 }
