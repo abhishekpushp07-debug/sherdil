@@ -1,0 +1,143 @@
+package app.sherdil.watch
+
+import app.sherdil.actors.foe.*
+import app.sherdil.actors.rig.*
+import app.sherdil.actors.walk.*
+import app.sherdil.ai.n026.*
+import app.sherdil.rules.*
+import java.io.File
+import kotlin.math.*
+import kotlin.test.Test
+
+/** One man, one act at a time. Each line is the worst of one scene. */
+class ActsTest {
+    private val out = StringBuilder()
+    private val full = System.getenv("FULL")
+
+    private fun place(cover: List<ScenarioCover>, terrain: Terrain?, at: Vec2 = Vec2(60.0, 60.0)): World {
+        val world = Scenario("acts", Size(120.0, 120.0), at, cover = cover, foes = listOf(ScenarioFoe(1, FoeKind.entries[0], Vec2(3.0, 3.0), Routine.Stand))).world(1)
+        if (terrain != null) World::class.java.getDeclaredField("terrain").also { it.isAccessible = true }.set(world, terrain)
+        world.soldier[Slot.LONG0] = Gun(900_001, Weapon.INSAS)
+        return world
+    }
+
+    private inner class Worst {
+        var away = 0.0; var awayAt = ""; var fast = 0.0; var fastAt = ""; var sunk = 0.0; var sunkAt = ""; var float = 0.0; var floatAt = ""; var limit = 0.0; var limitAt = ""; var hipJump = 0.0; var hipAt = ""
+        var last: Array<Vec3>? = null
+        var lastPos = Vec2(0.0, 0.0)
+        val trace = StringBuilder()
+        fun see(world: World, walker: Walker, start: Long) {
+            val s = world.soldier
+            val moment = walker.sample(1.0)
+            val man = solve(moment.pose, moment.placement)
+            val at = Array(Bone.entries.size) { man[Bone.entries[it]].at }
+            val hip = at[Bone.PELVIS.ordinal]
+            val state = "t${world.tick - start} ${s.stance}${s.change?.let { ">" + it.to } ?: ""} ${s.action?.let { it::class.simpleName } ?: "-"}"
+            val body = distance(Vec2(hip.x, hip.z), s.pos)
+            if (body > away) { away = body; awayAt = state }
+            last?.let { was ->
+                val by = Vec3(s.pos.x - lastPos.x, 0.0, s.pos.y - lastPos.y)
+                for (bone in Bone.entries) if (bone.digit == null) ((at[bone.ordinal] - was[bone.ordinal]).length / DT).let { if (it > fast) { fast = it; fastAt = "$bone $state" } }
+                (hip - was[Bone.PELVIS.ordinal] - by).length.let { if (it > hipJump) { hipJump = it; hipAt = state } }
+            }
+            val floor = if (s.action is Action.Climb) 0.0 else s.raised
+            fun ground(p: Vec3) = world.terrain.height(Vec2(p.x, p.z)) + floor
+            var low = 1e9
+            for (socket in listOf(Socket.HEEL_R, Socket.HEEL_L, Socket.TOE_R, Socket.TOE_L)) man[socket].at.let { val d = ground(it) - it.y; low = min(low, -d); if (d > sunk) { sunk = d; sunkAt = "$socket $state" } }
+            for (bone in listOf(Bone.PELVIS, Bone.HEAD, Bone.SHIN_R, Bone.SHIN_L)) at[bone.ordinal].let { val d = ground(it) - it.y; low = min(low, -d); if (d > sunk) { sunk = d; sunkAt = "$bone $state" } }
+            if (low > float) { float = low; floatAt = state }
+            val held = moment.pose.copy().apply { clamp() }
+            for (bone in Bone.entries) if (bone.name.startsWith("THIGH") || bone.name.startsWith("SHIN") || bone.name.startsWith("FOOT")) moment.pose[bone].degreesTo(held[bone]).let { if (it > limit) { limit = it; limitAt = "$bone $state" } }
+            trace.appendLine("    %-34s pos %.2f %.2f raised %.2f hip off %.2f hip height %.2f head %.2f toes R %.2f,%.2f L %.2f,%.2f guard %s".format(state, s.pos.x, s.pos.y, s.raised, body, hip.y - ground(hip), at[Bone.HEAD.ordinal].let { it.y - ground(it) }, man[Socket.TOE_R].at.z, man[Socket.TOE_R].at.let { it.y - ground(it) }, man[Socket.TOE_L].at.z, man[Socket.TOE_L].at.let { it.y - ground(it) }, s.guard))
+            last = at; lastPos = s.pos
+        }
+        fun say(name: String) {
+            out.appendLine("%-46s away %.2f (%s) | hip jump %.2f (%s) | fast %.1f (%s) | under %.0f mm (%s) | above %.0f mm (%s) | limit %.0f (%s)".format(name, away, awayAt, hipJump, hipAt, fast, fastAt, sunk * 1000, sunkAt, float * 1000, floatAt, limit, limitAt))
+            if (full != null && full in name) out.append(trace)
+        }
+    }
+
+    private fun play(name: String, world: World, ready: Stance, wait: Int, ticks: Int = 70, during: (World, Int) -> Unit = { _, _ -> }, act: (Int) -> Input) {
+        val walker = Walker(0)
+        fun step(input: Input) { world.soldier.hp = 1e6; Rules.BASE.step(world, input); walker.observe(world) }
+        step(Input())
+        repeat(wait) { step(Input(holdFire = true, stance = if (it == 0 && ready != Stance.STAND) ready else null)) }
+        val worst = Worst()
+        val start = world.tick
+        var acted = 0
+        val from = world.soldier.pos
+        repeat(ticks) { step(act(it).copy(holdFire = true)); during(world, it); if (world.soldier.action is Action.Roll || world.soldier.action is Action.Climb) acted++; worst.see(world, walker, start) }
+        worst.say(name + " [$acted, %.1fm]".format(distance(from, world.soldier.pos)))
+    }
+
+    @Test
+    fun `One man`() {
+        val wall = { kind: CoverKind, y: Double -> listOf(ScenarioCover(kind, Shape.Box(55.0, y, 10.0, 0.5))) }
+        for (stance in Stance.entries) for ((ground, terrain) in listOf("flat" to null, "hill .2" to Hills(0.2), "hill .3" to Hills(0.3))) for (way in 0..3) {
+            if (terrain == null && way > 1) continue
+            val h = way * PI / 2
+            play("ROLL $stance $ground way $way", place(emptyList(), terrain), stance, 60) { Input(roll = it == 0, mx = if (it == 0) sin(h) else 0.0, my = if (it == 0) cos(h) else 0.0) }
+        }
+        for (stance in Stance.entries) for (gap in listOf(0.36, 1.0)) play("ROLL $stance at a wall $gap", place(wall(CoverKind.STONE_WALL_HIGH, 60.0 + gap), null), stance, 60) { Input(roll = it == 0, my = if (it == 0) 1.0 else 0.0) }
+        for (stance in Stance.entries) for (gap in listOf(0.36, 1.0)) play("ROLL $stance at a wall $gap other side", place(wall(CoverKind.STONE_WALL_HIGH, 59.5 - gap), null), stance, 60) { Input(roll = it == 0, my = if (it == 0) -1.0 else 0.0) }
+        // In the middle of going down and of getting up.
+        for (wait in listOf(3, 8, 14, 20)) {
+            play("ROLL while lying down $wait", place(emptyList(), null), Stance.PRONE, wait) { Input(roll = it == 0, mx = if (it == 0) 1.0 else 0.0) }
+            play("ROLL while getting up $wait", place(emptyList(), null), Stance.PRONE, 60) { Input(stance = if (it == 0) Stance.STAND else null, roll = it == wait, mx = if (it == wait) 1.0 else 0.0) }
+        }
+        play("ROLL then lie down", place(emptyList(), null), Stance.STAND, 5) { Input(roll = it == 0, mx = if (it == 0) 1.0 else 0.0, stance = if (it == 17) Stance.PRONE else null) }
+        val step = object : Terrain { override fun height(at: Vec2) = if (at.y > 61.5) -1.0 else 0.0; override fun surface(at: Vec2) = app.sherdil.rules.Surface.SNOW }
+        val up = object : Terrain { override fun height(at: Vec2) = if (at.y > 61.5) 0.4 else 0.0; override fun surface(at: Vec2) = app.sherdil.rules.Surface.SNOW }
+        for (stance in Stance.entries) { play("ROLL $stance off a ledge", place(emptyList(), step), stance, 60) { Input(roll = it == 0, my = if (it == 0) 1.0 else 0.0) }
+            play("ROLL $stance up a step", place(emptyList(), up), stance, 60) { Input(roll = it == 0, my = if (it == 0) 1.0 else 0.0) } }
+        for (kind in listOf(CoverKind.SANDBAG_WALL, CoverKind.CRATE, CoverKind.STONE_WALL_LOW)) for (stance in Stance.entries) for ((ground, terrain) in listOf("flat" to null, "hill .2" to Hills(0.2), "hill .3" to Hills(0.3))) for (gap in listOf(0.36, 0.9))
+            play("CLIMB $stance $kind $ground $gap", place(wall(kind, 60.0 + gap), terrain), stance, 60) { Input(climb = it == 0, my = if (it == 0) 1.0 else 0.0) }
+        for (thick in listOf(0.3, 1.0, 1.9)) play("CLIMB thick $thick", place(listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(55.0, 60.5, 10.0, thick))), null), Stance.STAND, 5) { Input(climb = it == 0, my = if (it == 0) 1.0 else 0.0) }
+        play("CLIMB on the run", place(wall(CoverKind.SANDBAG_WALL, 63.0), null), Stance.STAND, 5, 90) { Input(climb = it % 4 == 3, my = 1.0, sprint = true) }
+        // Something high comes down behind it, so he turns back.
+        for (when_ in listOf(4, 10, 16)) play("CLIMB turns back $when_", place(wall(CoverKind.SANDBAG_WALL, 60.5), null), Stance.STAND, 5, 80, { world, t -> if (t == when_) world.foe(1)!!.pos = Vec2(60.0, 61.36) }) { Input(climb = it == 0, my = if (it == 0) 1.0 else 0.0) }
+        for (rise in listOf(Stance.CROUCH, Stance.STAND)) for (kind in listOf(CoverKind.STONE_WALL_HIGH, CoverKind.SANDBAG_WALL)) for ((side, at) in listOf("ahead" to 60.36, "behind" to 59.14)) for (gap in listOf(0.0, 0.3))
+            play("UP to $rise wall $kind $side $gap", place(wall(kind, if (side == "ahead") at + gap else at - gap), null), Stance.PRONE, 60) { Input(stance = if (it == 0) rise else null) }
+        armed()
+        roofs()
+        File("build/acts.txt").writeText(out.toString())
+    }
+
+    /** Over a wall under fire, with everything that the app draws of him. */
+    private fun armed() {
+        for (seed in 1L..6L) {
+            val world = Scenario("over", Size(120.0, 120.0), Vec2(60.0, 60.0), cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(55.0, 60.36, 10.0, 0.5))),
+                foes = (1L..3L).map { ScenarioFoe(it, FoeKind.entries[(it + seed).toInt() % 6], Vec2(52.0 + 4 * it, 78.0), Routine.Stand) }).world(seed)
+            arm(world, seed)
+            val judge = Judge(seed * 3); val bodies = Bodies(judge)
+            var climbs = 0; var hits = 0; var shots = 0
+            while (world.tick < 900 && world.status == Status.PLAYING) {
+                care(world)
+                val up = world.tick % 45 == 20L
+                RULES.step(world, Input(climb = up, my = if (up) (if (world.soldier.pos.y < 60.6) 1.0 else -1.0) else 0.0, reload = world.tick % 90 == 15L))
+                if (world.soldier.action is Action.Climb) { climbs++; hits += world.events.count { it is Event.Hit && it.target == 0L }; if (climbs % 7 == 0) applyHit(world, Hit(0, 5.0, Cause.BULLET, Vec2(60.0, 78.0), 1, Weapon.AK)) }
+                shots += world.events.count { it is Event.Shot && it.who == 0L }
+                bodies.observe(world)
+                for (f in listOf(0.0, 0.5, 1.0)) bodies.look(world, f, if (f == 0.0) 0.0 else 1 / 60.0, null)
+            }
+            out.appendLine("OVER seed $seed climb ticks $climbs, hits on top $hits, his shots $shots, status ${world.status}")
+            for ((what, it) in judge.finds) if ("HIM" in what && "limit" !in what && "Climb" in what) out.appendLine("    %6d worst %8.1f %s | %s".format(it.count, it.worst, what, it.where))
+        }
+    }
+
+    /** A foe on a roof 3 m up. No map has a roof yet. */
+    private fun roofs() {
+        for (end in listOf("killed", "tied")) {
+            val world = Scenario("roof", Size(120.0, 120.0), Vec2(10.0, 10.0), foes = listOf(ScenarioFoe(1, FoeKind.entries[0], Vec2(60.0, 60.0), Routine.Stand)), decks = listOf(Deck.Floor(Shape.Box(55.0, 55.0, 10.0, 10.0), 3.0))).world(1)
+            val foe = world.foe(1)!!; foe.raised = 3.0
+            val cues = app.sherdil.actors.cues.Cues(); val body = FoeBody(1)
+            fun tick() { RULES.step(world, Input(holdFire = true, tie = end == "tied" && world.tick > 20)); cues.observe(world); body.observe(world, cues[1]) }
+            repeat(20) { tick() }
+            fun hip() = body.sample(1.0)!!.let { solve(it.pose, it.placement)[Bone.PELVIS].at.y - 3 }
+            val before = hip()
+            if (end == "killed") applyHit(world, Hit(1, 1e4, Cause.BULLET, Vec2(60.0, 50.0), 0, Weapon.INSAS)) else { giveUp(world, foe); world.soldier.pos = Vec2(60.0, 59.0); world.soldier.raised = 3.0 }
+            repeat(150) { tick() }
+            out.appendLine("ROOF $end: hips %.2f m above the roof before, %.2f m after, gun %s, foe raised %.1f, tied %d".format(before, hip(), body.sample(1.0)!!.gun?.let { "%.2f m above the roof".format(it.frame.at.y - 3) } ?: "none", foe.raised, world.tied.size))
+        }
+    }
+}

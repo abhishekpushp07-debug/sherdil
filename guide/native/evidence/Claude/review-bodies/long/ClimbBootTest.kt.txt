@@ -1,0 +1,28 @@
+package app.sherdil.actors.walk
+
+import app.sherdil.actors.walk.Joint.PELVIS
+import app.sherdil.rules.*
+import kotlin.math.*
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** A boot goes up on the cover in one swing. It is not thrown up, whichever way he faced before: he often gets over a wall with his back to it. */
+class ClimbBootTest {
+    @Test fun `a boot that goes up on the cover does not jump`() {
+        val broken = mutableListOf<String>()
+        for (from in listOf(0.36, 0.5, 0.65, 0.79)) for (faces in listOf(0, 45, 90, 135, 180, 225, 270, 315)) {
+            val bags = Shape.Box(26.0, 28.4, 8.0, 0.6)
+            val world = Scenario("climb", Size(60.0, 60.0), Vec2(30.0, 29.0 + from), cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, bags, id = 1)), foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(5.0, 5.0)))).world(seed = 7)
+            world.soldier.heading = Math.toRadians(faces.toDouble())
+            val take = film(world, 40, 1) { tick -> Input(climb = tick == 5, holdFire = true) }
+            if (System.getenv("DRAW") != null) sheet("climb-$from-$faces", (4..31).map { "$it" to take.atTick(it) }, columns = 14) { x, z -> if (Vec2(x, z) in bags) 1.0 else 0.0 }.let { println("drawn $it") }
+            for (t in 6..29) for (foot in BOOTS) {
+                val step = (take.atTick(t)[foot] - take.atTick(t - 1)[foot]).length
+                if (step > 0.45) broken += "from $from m, faces $faces, tick ${t - 5} $foot goes %.2f m in one tick (%.0f m/s)".format(step, step / DT)
+                val over = take.atTick(t)[foot].y - take.atTick(t)[PELVIS].y
+                if (over > 0.0) broken += "from $from m, faces $faces, tick ${t - 5} $foot is %.2f m above his hips".format(over)
+            }
+        }
+        assertTrue(broken.isEmpty(), broken.joinToString("\n", "\n"))
+    }
+}

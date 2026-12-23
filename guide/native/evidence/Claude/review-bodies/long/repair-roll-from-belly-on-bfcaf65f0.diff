@@ -1,0 +1,51 @@
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Prone.kt b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Prone.kt
+index 6a0aaae1b..3932be312 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Prone.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Prone.kt
+@@ -8,6 +8,7 @@ import app.sherdil.actors.rig.Vec3
+ import app.sherdil.actors.rig.mix
+ import app.sherdil.actors.rig.slerp
+ import app.sherdil.actors.rig.smooth
++import app.sherdil.rules.Action
+ import app.sherdil.rules.Body
+ import app.sherdil.rules.DT
+ import app.sherdil.rules.Gait
+@@ -74,7 +75,14 @@ internal class Prone : Floor() {
+         val root: Vec3, val step: Vec3, val axis: Double, val down: Double, val way: Way,
+         val high: Frame, val low: Frame, val mid: Frame = low, val body: Frame = high, val anchors: Map<ArmOrLeg, Frame> = LIMBS.associateWith { body },
+         val glides: Boolean = false,
+-    )
++    ) {
++        /** All of it somewhere else, with whatever holds on to the ground. */
++        fun carried(by: Vec3) = Tick(root + by, step, axis, down, way, high.by(by), low.by(by), mid.by(by), body.by(by), anchors.mapValues { it.value.by(by) }, glides)
++        private fun Frame.by(by: Vec3) = copy(at = at + by)
++    }
++
++    /** A roll takes him along, with his hands and knees. They are not on the ground then. */
++    private var rolls = false
+ 
+     private var last: Tick? = null
+     private var now: Tick? = null
+@@ -110,8 +118,11 @@ internal class Prone : Floor() {
+         isNew = false
+     }
+ 
+-    private fun follow(body: Body, root: Vec3, before: Tick, goal: Double): Tick {
+-        last = before
++    private fun follow(body: Body, root: Vec3, known: Tick, goal: Double): Tick {
++        last = known
++        val rolled = rolls
++        rolls = (body as? Soldier)?.action is Action.Roll
++        val before = if (rolls || rolled) known.carried(root - known.root) else known
+         val left = ticksLeft(body, abs(goal - before.down))
+         val axis = before.axis + turn(before.axis, body.heading).coerceIn(-FASTEST_TURN, FASTEST_TURN)
+         if (goal == DOWN && before.down == DOWN) return glide(body, root, before, axis)
+@@ -143,7 +154,7 @@ internal class Prone : Floor() {
+                 anchor.toward(place, if (limb.arm && !goesDown) max(share, HANDS_FOLLOW) else share)
+             }
+         }
+-        return Tick(root, root - before.root, axis, down, way, high, low, mid, trunk, anchors)
++        return Tick(root, root - known.root, axis, down, way, high, low, mid, trunk, anchors)
+     }
+ 
+     /** Until he can crawl he glides along on his belly, and then nothing that he lies on counts as a hold. */

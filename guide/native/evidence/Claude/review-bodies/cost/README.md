@@ -17,7 +17,7 @@ Part 3 needs part 1 (`Pose.turn`). Part 4 needs part 2 (`Walker.sample` with `ar
 
 ## The real night of Chowki 7
 
-`../NightCost.kt.txt` goes into the tests of `native/watch`. It plays the night with the player of the films, observes every man after each tick and draws one frame of every man, also the fallen. Milliseconds of processor time on a busy desktop, middle / 99th of 100, best of three passes, on `claude/sherdil-next` at `6d3c7301c` with the grid below. Of the four parts above only part 1 is in there. The most living foes in these nights were 8 to 10, because he shoots them as they come. For the crowd he never shoots and cannot die.
+`../NightCost.kt.txt` goes into the tests of `native/watch`, with `../night-cost-watch.diff`. That diff also mends the player of the films: he walks bent low, had 30 seconds for each stretch, and since the device spots moved he never placed the second one, so the defence never ended. It plays the night with the player of the films, observes every man after each tick and draws one frame of every man, also the fallen. Milliseconds of processor time on a busy desktop, middle / 99th of 100, best of three passes, on `claude/sherdil-next` at `6d3c7301c` with the grid below. Of the four parts above only part 1 is in there. The most living foes in these nights were 8 to 10, because he shoots them as they come. For the crowd he never shoots and cannot die.
 
 | Living foes | Rules | Observing a tick | One frame | Together |
 |---|---|---|---|---|
@@ -55,3 +55,5 @@ Measured on top of the four parts at `3680a3b73`, one tick and one frame. `choic
 With all 30 in the picture the last one costs 0.73, over the 0.4 to 0.5 that is the aim. "Outside the picture" was a guess of 45 degrees to each side, so the real camera decides. Every man is still observed in every tick.
 
 Several men who fall in one tick cost 0.3 ms each: five from one grenade take 2.0 ms, 12 to 18 ms on such a phone. Working out one fall in a tick would spread that, and is not tried.
+
+Joined so far: part 1 in N018 `580a110e1`, part 2 in N019 `76c5300a3`. Parts 3 and 4 wait for their owners. The joined result has not been timed.
