@@ -2,6 +2,8 @@ package app.sherdil.actors.walk
 
 import app.sherdil.actors.walk.Joint.*
 import app.sherdil.rules.Gait
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Input
 import app.sherdil.rules.Player
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Steps
@@ -9,6 +11,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.forward
 import app.sherdil.rules.length
 import app.sherdil.rules.times
+import kotlin.math.max
 import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.test.Test
@@ -167,5 +170,25 @@ class GaitTest {
         sheet("walk-front", (0..23).map { "%.2f".format(33 + it / 2.0) to walk.figures[32 * 8 + it * 4] }, listOf(View.FRONT))
         sheet("start-front", (0..11).map { "%.2f".format(1 + it / 2.0) to walk.figures[it * 4] }, View.entries)
         sheet("roll", (0..23).map { "%.2f".format(33 + it / 2.0) to walk.figures[32 * 8 + it * 4] })
+    }
+
+    @Test fun `foes walk and run at their own speeds as surely as he does`() {
+        for ((speed, most) in listOf(2.8 to 0.0, 3.4 to 145.0)) {
+            val world = field(Vec2(5.0, 50.0))
+            val walker = Walker(world.soldier.id).also { it.observe(world) }
+            val figures = mutableListOf<Figure>()
+            for (tick in 1..90) {
+                Rules.BASE.step(world, Input())
+                world.soldier.pos = Vec2(5 + speed * tick / 30, 50.0)
+                world.soldier.heading = Math.PI / 2
+                walker.observe(world)
+                for (i in 1..8) figures += figure(walker.sample(i / 8.0))
+            }
+            val take = Measure(figures, 1 / 240.0)
+            // At 2.8 m/s from rest in one tick there is still a gap of 29 ms. Once he walks there is none.
+            take.flight().let { assertTrue(it.value <= max(most, 30.0), "at $speed m/s he sets off through the air for $it") }
+            Measure(figures.drop(120), 1 / 240.0).flight().let { assertTrue(it.value <= most, "at $speed m/s he is in the air for $it") }
+            take.slide().let { assertTrue(it.value < 3, "at $speed m/s: $it") }
+        }
     }
 }
