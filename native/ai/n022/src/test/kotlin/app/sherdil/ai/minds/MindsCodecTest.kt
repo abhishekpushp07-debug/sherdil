@@ -31,6 +31,9 @@ class MindsCodecTest {
         it.rise = 12
         it.point = 2
         it.setOff = spots[2]
+        it.partner = 6
+        it.covers = true
+        it.guard = 2.25
         it.look = -1.25
         it.looked = 13
         it.ticksLeft = 77

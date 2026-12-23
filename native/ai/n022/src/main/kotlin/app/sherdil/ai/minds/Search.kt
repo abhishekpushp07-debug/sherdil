@@ -24,7 +24,7 @@ private const val SEARCH_METRES = 20.0
 private const val MOST_POINTS = 6
 
 /** Two points closer than this are one place to look. */
-private const val APART_METRES = 1.5
+internal const val APART_METRES = 1.5
 
 /** He stands this far behind the cover, so that he does not scrape along it. */
 private const val BEHIND_METRES = BODY_RADIUS + 0.15
@@ -87,12 +87,14 @@ internal fun goAndLook(world: World, foe: Foe, mind: Mind, state: State.Suspicio
 
 /** One tick of a search with the weapon up. The time in his state ends it, not the last place. */
 internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walker: Walker) {
+    val leader = if (mind.covers) mind.partner?.let { world.foe(it) } else null
+    if (leader != null) return cover(world, foe, mind, leader, walker)
     hold(foe, mind, Pose.AIM)
     val points = state.points
     val point = if (points.isEmpty()) state.lastKnown else points[mind.point]
     val setOff = mind.setOff ?: foe.pos.also { mind.setOff = it }
     if (!mind.there) {
-        val walk = walker(world, foe, point, SEARCH_SPEED)
+        val walk = if (inUse(world, foe, point)) Walk.STUCK else walker(world, foe, point, SEARCH_SPEED)
         if (walk == Walk.WALKING) return
         // Only now does he need the other places. On the way each new sound would change them all.
         if (points.isEmpty()) mind.state = state.copy(points = searchPoints(world, state.lastKnown, setOff))
@@ -111,10 +113,7 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
         mind.lookRound(turn(0.0, mind.look + PI / 2))
         return
     }
-    if (mind.point < points.lastIndex) {
-        mind.next(mind.point + 1)
-        return
-    }
+    nextPlace(world, foe, mind, points)?.let { return mind.next(it) }
     // From here he sees the cover from another side, so his next round does not repeat the last one.
     val next = searchPoints(world, state.lastKnown, foe.pos)
     if (points.size == 1 && next.size == 1) {

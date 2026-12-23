@@ -73,6 +73,13 @@ class Mind {
     /** Where he stood when he set off for the last known place. It decides which side of the cover he has not seen. */
     internal var setOff: Vec2? = null
 
+    /** The man he searches with, by id, and whether he covers that man's back or leads. */
+    internal var partner: Long? = null
+    internal var covers = false
+
+    /** Where he looks while he walks backwards, and null when he looks where he walks. */
+    internal var guard: Double? = null
+
     /** The direction he looks in, and for how many ticks he has looked. */
     internal var look = 0.0
     internal var looked = 0
@@ -99,6 +106,8 @@ class Mind {
         balked = false
         point = 0
         setOff = null
+        partner = null
+        covers = false
         looked = 0
     }
 
@@ -157,6 +166,9 @@ class Mind {
         it.rise = rise
         it.point = point
         it.setOff = setOff
+        it.partner = partner
+        it.covers = covers
+        it.guard = guard
         it.look = look
         it.looked = looked
         it.ticksLeft = ticksLeft
@@ -182,6 +194,9 @@ class Mind {
         add(rise)
         add(point)
         addOptional(setOff) { add(it) }
+        addOptional(partner) { add(it) }
+        add(covers)
+        addOptional(guard) { add(it) }
         add(look)
         add(looked)
         addOptional(ticksLeft) { add(it) }

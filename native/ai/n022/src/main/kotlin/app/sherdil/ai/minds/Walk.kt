@@ -116,8 +116,8 @@ fun walkTo(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
         val end = slide(world, from, way * (step / length)).end
         blocked = distance(from, end) < step * BLOCKED_SHARE
         val heading = headingOf(if (blocked) way else end - from)
-        face(world, foe, heading)
-        ready = abs(turn(foe.heading, heading)) <= SET_OFF_ANGLE
+        face(world, foe, mind.guard ?: heading)
+        ready = mind.guard != null || abs(turn(foe.heading, heading)) <= SET_OFF_ANGLE
         if (ready && !blocked) {
             foe.pos = end
             foe.velocity = (end - from) * TICKS_PER_SECOND.toDouble()
