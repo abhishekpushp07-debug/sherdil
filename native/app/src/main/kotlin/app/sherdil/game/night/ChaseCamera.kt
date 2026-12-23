@@ -34,6 +34,7 @@ internal class ChaseCamera {
     private var cx = 0.0
     private var cy = 0.0
     private var focal = 1.0
+    private var landscape = false
     var fov = 46.0
         private set
     val forwardX get() = sinYaw * cosPitch
@@ -42,9 +43,13 @@ internal class ChaseCamera {
 
     fun resize(width: Int, height: Int) {
         require(width > 0 && height > 0)
+        landscape = width >= height * 1.3
+        // The first wide view places the armoury left of the helmet and the summit
+        // clear of health. A later surface change must never steer an existing look.
+        if (cx == 0.0 && revision == 0L && landscape) yawDegrees = 335.0
         cx = width * 0.5
         cy = height * 0.5
-        fov = if (cx < cy * 1.3) 54.0 else 46.0
+        fov = if (landscape) 46.0 else 54.0
         focal = cy / tan(Math.toRadians(fov / 2))
     }
 
@@ -73,9 +78,10 @@ internal class ChaseCamera {
         // Pull back as the approach opens onto the yard. The hall and the entrance are then
         // visible together. The six metre approach keeps the player readable against the snow.
         val close = ((foot.y - 112.0) / 20.0).coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }
-        // At the foot of the climb give the skyline room above the hut. Ease down as the
-        // yard comes into view, without moving the player's horizontal aim.
-        val look = (pitchDegrees + 12.0 * close).coerceAtMost(8.0)
+        // The narrower landscape lens needs extra sky at the foot of the climb.
+        // Ease back to the common angle before the first cover, independent of frame rate.
+        val entry = if (landscape) ((foot.y - 132.0) / 6.0).coerceIn(0.0, 1.0) else 0.0
+        val look = (pitchDegrees + 12.0 * close + 4.0 * entry * entry * (3 - 2 * entry)).coerceAtMost(8.0)
         val down = Math.toRadians(10.0 - look)
         val delta = Math.toRadians(-180.0 / 19.0 - look)
         val reach = (1 - close) * (10.1 * cos(delta) - 3.75 * sin(delta)) + close * 6.7 * cos(down)

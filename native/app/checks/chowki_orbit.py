@@ -90,14 +90,15 @@ def upload(ctx, program, apk, stream, mission=False):
     return textures
 
 
-def camera(eye, bearing, pitch, aspect):
+def camera(eye, bearing, pitch, aspect, mission=True):
     yaw, tilt = map(math.radians, (bearing, pitch))
     f = np.array([math.sin(yaw)*math.cos(tilt), math.sin(tilt), -math.cos(yaw)*math.cos(tilt)])
     u = np.array([math.cos(yaw), 0, math.sin(yaw)])
     view = np.eye(4)
     view[:3, :3] = np.stack([u, np.cross(u, f), -f])
     view[:3, 3] = -view[:3, :3] @ eye
-    zoom = 1 / math.tan(math.radians(46 if aspect > 1.35 else 54) / 2)
+    wide = aspect >= 1.3 if mission else aspect > 1.35
+    zoom = 1 / math.tan(math.radians(46 if wide else 54) / 2)
     near, far = .15, 1450
     return np.array([[zoom/aspect, 0, 0, 0], [0, zoom, 0, 0],
                      [0, 0, (far+near)/(near-far), 2*near*far/(near-far)], [0, 0, -1, 0]]) @ view
@@ -152,7 +153,7 @@ def orbit(path, directory, width, height, mission=False):
     eye = np.array([79.1, se + .45*(sw-se) + .50*(ne-se) + 1.72, 53.0])
     bearing, pitch = 316, 7
     if mission:
-        bearing, pitch = 328, 12-180/19
+        bearing, pitch = (335, 16-180/19) if width/height >= 1.3 else (328, 12-180/19)
         angle = math.radians(10 - pitch)
         reach = 6.7 * math.cos(angle)
         eye = np.array([80.0 - math.sin(math.radians(bearing)) * reach,
@@ -166,7 +167,7 @@ def orbit(path, directory, width, height, mission=False):
     visits = []
     storage = sum(mip_bytes(texture) for texture in textures.values())
     for turn in range(0, 361, 45):
-        matrix = camera(eye, bearing+turn, pitch, width/height)
+        matrix = camera(eye, bearing+turn, pitch, width/height, mission=mission)
         program["m"].write(np.ascontiguousarray(matrix.T, dtype="f4").tobytes())
         planes = np.concatenate([matrix[3]+matrix[:3], matrix[3]-matrix[:3]])
         images = []

@@ -16,7 +16,8 @@ class NightVistaTest {
         val man = world.soldier
         assertTrue(world.visible.isEmpty())
         val pose = patrol.pose(man.id)
-        val views = listOf(328.0 to 0.0, 307.0 to 4.8, 357.0 to 3.8, 282.0 to 4.8)
+        // Let each layout choose the first view. Subsequent bearings are deliberate thumb turns.
+        val views = listOf(null, 307.0 to 4.8, 357.0 to 3.8, 282.0 to 4.8)
         for (width in listOf(1280,864)) {
             val file = File("build/reports/vista-$width.bin")
             requireNotNull(file.parentFile).mkdirs()
@@ -24,7 +25,7 @@ class NightVistaTest {
                 for ((index, direction) in views.withIndex()) {
                     val camera = ChaseCamera()
                     camera.resize(width,720)
-                    camera.turn(direction.first - camera.yawDegrees, direction.second)
+                    if (direction != null) camera.turn(direction.first - camera.yawDegrees, direction.second)
                     camera.follow(world)
                     val feet = camera.project(man.pos.x, snowHeight(man.pos.y), man.pos.y)
                     assertTrue(feet.depth > 0)

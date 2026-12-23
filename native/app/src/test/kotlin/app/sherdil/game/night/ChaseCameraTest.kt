@@ -1,11 +1,49 @@
 package app.sherdil.game.night
 
+import app.sherdil.firstnight.ARMOURY
 import app.sherdil.firstnight.chowki7
 import app.sherdil.rules.Vec2
 import org.junit.Assert.*
 import org.junit.Test
 
 class ChaseCameraTest {
+    @Test fun openingSeparatesTheSummitFromHealthAndTheArmouryFromTheSoldier() {
+        val world = chowki7().start(7L)
+        val start = world.soldier.pos
+        val camera = ChaseCamera()
+        camera.resize(1280, 720)
+        camera.follow(world)
+        // The north divide's highest visible vertex, measured in the packed Pehli Raat mesh.
+        val summit = camera.project(56.818, 158.350, -225.025)
+        val hut = camera.project(ARMOURY.x, snowHeight(ARMOURY.y) + 1.7, ARMOURY.y)
+        val boots = camera.project(start.x, snowHeight(start.y), start.y)
+        val track = camera.project(80.5, snowHeight(131.0), 131.0)
+        assertTrue("summit $summit", summit.depth > 0 && summit.y in 80f..140f && summit.x in 770f..1005f)
+        assertTrue("armoury $hut", hut.x in 350f..boots.x - 70f && hut.y in 300f..455f)
+        assertTrue("track $track", track.x in boots.x + 80f..1060f && track.y in 390f..545f)
+        assertEquals(640f, boots.x, .01f)
+        assertTrue("boots $boots", boots.y in 590f..650f)
+    }
+
+    @Test fun theOpeningDoesNotResetAimOnResizeOrChangeTheSquareView() {
+        val world = chowki7().start(7L)
+        val camera = ChaseCamera()
+        camera.resize(864, 720)
+        camera.follow(world)
+        assertEquals(328.0, camera.yawDegrees, .00001)
+        assertEquals(12.0 - 180 / 19.0, Math.toDegrees(kotlin.math.asin(camera.forwardY)), .00001)
+        camera.turn(55.0, 0.0)
+        camera.resize(1280, 720)
+        camera.follow(world)
+        assertEquals(23.0, camera.yawDegrees, .00001)
+        camera.face(90.0, 138.0)
+        camera.follow(world)
+        assertEquals(640f, camera.project(90.0, snowHeight(138.0), 138.0).x, .01f)
+        world.soldier.pos = Vec2(80.0, 132.0)
+        camera.follow(world)
+        assertEquals(12.0 - 180 / 19.0, Math.toDegrees(kotlin.math.asin(camera.forwardY)), .00001)
+    }
+
     @Test fun northEastSouthWestFrameTheSameBootsAndAxisOnBothScreens() {
         val world = chowki7().start(7L)
         world.soldier.pos = Vec2(73.0, 95.0)
