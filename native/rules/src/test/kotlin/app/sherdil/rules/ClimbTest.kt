@@ -143,6 +143,12 @@ class ClimbTest {
             }
             assertEquals(10, ticks)
         }
+        // A blast low on the ground reaches him from both sides of the wall. Only the length of the wall itself can stop one.
+        val high = world().play(climb).play(rest, ticks = 11)
+        for (degrees in -75..75 step 15) for (metres in listOf(3.0, -3.0, 5.0, -5.0)) {
+            val centre = high.soldier.pos + forward(degrees * PI / 180) * metres
+            assertEquals(1.0, bulletPath(high, centre, 0.2, high.soldier.pos, high.soldier.eyes, penetration = 0).scale, "$metres m at $degrees degrees")
+        }
         // The piece breaks under him.
         val falls = world().play(climb).play(rest, ticks = 11)
         assertEquals(1.0, falls.soldier.raised)
