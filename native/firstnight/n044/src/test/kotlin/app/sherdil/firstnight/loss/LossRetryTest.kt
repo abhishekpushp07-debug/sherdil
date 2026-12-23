@@ -247,19 +247,21 @@ class LossRetryTest {
         assertTrue(hut < 100.0, "The guard beside the hut has done his harm on the first tick")
         val began = attempt.night.pressure
         val men = attempt.world.foes.map { it.id }
+        val health = attempt.world.foes.map { it.hp }
+        assertTrue(attempt.world.foe(102)!!.let { it.hp > 0.0 && it.hp < it.kind.hp }, "The guard is wounded")
         assertTrue(101L !in men && 102L in men && men.size > 1)
 
         attempt.mustReturnHere {
             assertEquals(hut, attempt.night.hutHealth)
             assertEquals(began, attempt.night.pressure)
             assertEquals(men, attempt.world.foes.map { it.id })
-            assertTrue(attempt.world.foes.all { it.hp == it.kind.hp })
+            assertEquals(health, attempt.world.foes.map { it.hp })
         }
         attempt.pass(1)
         assertTrue(attempt.night.hutHealth < hut, "The harm goes on from what was saved")
     }
 
-    /** One guard is gone, the other stands beside the hut, and the minute runs out with one spot still open. */
+    /** One guard is gone, the other is wounded and stands beside the hut, and the minute runs out with one spot still open. */
     private fun lateToDefend() = night().apply {
         playTo("plant")
         DEVICES.forEach { pickUp(it) }
@@ -267,6 +269,7 @@ class LossRetryTest {
         world.foes.removeAll { it.id == 101L }
         world.soldier.pos = ARMOURY
         world.foe(102)!!.pos = Vec2(84.0, 91.0)
+        applyHit(world, Hit(102, 25.0, Cause.BULLET, world.soldier.pos, by = world.soldier.id))
         while (stepId == "plant") step(quiet)
         assertEquals("defend", stepId)
     }

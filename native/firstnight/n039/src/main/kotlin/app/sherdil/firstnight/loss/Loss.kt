@@ -88,8 +88,7 @@ val World.loss: Loss? get() = (parts[PART] as LossWatch?)?.loss
  * Add it last, after every rule of SENSES and every rule that can end the run. It explains a loss and never decides
  * one. A mission adds it itself, and a second one is refused, because it would count the time in the open twice.
  */
-fun Rules.withLossRecord(post: (World) -> Post?): Rules = Stage.entries
-    .fold(this) { rules, stage -> rules.with(stage) { it.watch.checkAlive(it) } }
+fun Rules.withLossRecord(post: (World) -> Post?): Rules = this
     .with(Stage.SENSES) { it.watch.look(it) }
     .with(Stage.END) { world ->
         val causes = if (world.status == Status.LOST) causesOf(world, post(world)) else emptyList()
@@ -111,18 +110,11 @@ private class LossWatch : Part {
     /** Ticks in a row that he was in the open. */
     var openTicks = 0
 
-    /** A deadly hit that did not end him, because he was alive after it. The world keeps it, so it must not be blamed later. */
-    var healedFrom: Event.Kill? = null
-
     // These three are taken again on every tick before anyone fires, because cover can break and men can fall or leave
     // later in it. Copies and fingerprints leave out everything that lasts one tick.
     var cover = emptyList<Cover>()
     var foes = emptyList<Foe>()
     var visible = emptyList<Long>()
-
-    fun checkAlive(world: World) {
-        if (world.soldier.hp > 0.0) healedFrom = world.death
-    }
 
     private var lookedAt = -1L
 
@@ -154,8 +146,7 @@ private fun causesOf(world: World, post: Post?) = listOfNotNull(
 
 private fun soldierFell(world: World): LossCause.SoldierFell {
     val watch = world.watch
-    val kill = world.death?.takeIf { it !== watch.healedFrom }
-        ?: return LossCause.SoldierFell(world.soldier.pos, hit = null, reason = null)
+    val kill = world.death ?: return LossCause.SoldierFell(world.soldier.pos, hit = null, reason = null)
     val hit = FatalHit(
         kill.who, watch.foes.find { it.id == kill.who }?.kind, kill.weapon, kill.cause,
         kill.from, kill.distance, seen = kill.who in watch.visible,

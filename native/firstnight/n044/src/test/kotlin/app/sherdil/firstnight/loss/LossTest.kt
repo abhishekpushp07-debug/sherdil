@@ -34,6 +34,7 @@ import app.sherdil.rules.fingerprint
 import app.sherdil.rules.forward
 import app.sherdil.rules.guard
 import app.sherdil.rules.plus
+import app.sherdil.rules.revive
 import app.sherdil.rules.shootAt
 import app.sherdil.rules.times
 import kotlin.math.PI
@@ -238,9 +239,9 @@ class LossTest {
     }
 
     @Test
-    fun `Loss · a man healed on the tick he was hit plays on`() {
+    fun `Loss · a man revived on the tick he was killed plays on`() {
         val world = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
-            .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = 40.0 }
+            .with(Stage.ITEMS) { if (it.tick == 3L) revive(it, 40.0) }
             .play(yard())
         assertEquals(Status.PLAYING, world.status)
         assertNull(world.loss)
@@ -554,9 +555,9 @@ class LossTest {
     }
 
     @Test
-    fun `Loss · a kill he was healed from does not explain how he fell later on the same tick`() {
+    fun `Loss · a kill he was revived from does not explain how he fell later on the same tick`() {
         val healed = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
-            .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = LAST_POINT }
+            .with(Stage.ITEMS) { if (it.tick == 3L) revive(it, LAST_POINT) }
 
         val noShot = healed.with(Stage.OBJECTIVES) { if (it.tick == 3L) it.soldier.hp = 0.0 }.play(yard())
         assertNull(noShot.fatalHit)
@@ -568,7 +569,7 @@ class LossTest {
     @Test
     fun `Loss · a kill on an earlier tick does not explain a later fall`() {
         val world = rules { it.soldier.hp = LAST_POINT; it.shootSoldier(WEST) }
-            .with(Stage.ITEMS) { if (it.tick == 3L) it.soldier.hp = LAST_POINT }
+            .with(Stage.ITEMS) { if (it.tick == 3L) revive(it, LAST_POINT) }
             .with(Stage.AI) { if (it.tick == 5L) it.soldier.hp = 0.0 }
             .play(yard())
         assertEquals(Loss(5, listOf(LossCause.SoldierFell(Vec2(30.0, 30.0), hit = null, reason = null))), world.loss)
