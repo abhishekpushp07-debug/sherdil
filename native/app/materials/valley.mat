@@ -170,7 +170,8 @@ fragment {
                         - 0.95 * (1.0 - smoothstep(102.0,115.0,pos.z));
                 }
                 float moss = variation(xz * 0.045);
-                float grit = variation(xz.yx * 0.45);
+                vec2 grainPair = texture(materialParams_grain, xz.yx * .45).rg - .5;
+                float grit = grainPair.r;
                 // Wind moves across the grade. Break the regular grid of the stone scans
                 // at a second scale, so the ground still has relief when grit mips away.
                 float wind = 0.0;
@@ -192,6 +193,8 @@ fragment {
                 // Fade the bias away beyond walking distance to keep distant stones stable.
                 float crisp = 1.0 - smoothstep(3.0, 14.0, dist);
                 highp vec2 cuts = night ? vec2(.739*xz.x + .674*xz.y,.739*xz.y - .674*xz.x) : xz;
+                // Displace the scan's repeat at two different landscape scales.
+                if (night) cuts += vec2(moss,wind) * 2.0;
                 vec3 trail = texture(materialParams_gravel, xz * (night ? 0.32 : 0.48), -0.92 * crisp).rgb;
                 vec3 outcrop = texture(materialParams_scree, cuts * (night ? 0.144 : 0.232), -0.64 * crisp).rgb;
                 vec3 grass = texture(materialParams_meadow, xz * 0.305, -0.73 * crisp).rgb;
@@ -210,10 +213,11 @@ fragment {
                 if (night) {
                     float drift = (col.b - col.r) + moss * 0.51 + grit * 0.19 + wind * 0.64;
                     snow = smoothstep(-0.043,0.226,drift + 0.20 * smoothstep(111.0,138.0,pos.z));
-                    float rubble = smoothstep(-.15,.16,wind + moss * .58 + .83*(outcrop.r-.32));
+                    float rubble = smoothstep(-.12,.18,wind + moss * .78 + .61*(outcrop.r-.32));
                     earth = trail * vec3(.84,.73,.62) + .12 * grit;
                     debris = outcrop * vec3(1.04,1.01,.97) + (outcrop.g - .33) * .39;
-                    field = mix(earth,debris,rubble) + .18 * moss;
+                    float bare = smoothstep(1.25,3.6,offset);
+                    field = mix(earth,debris,rubble * (1.0 - bare*.32)) + .18 * moss;
                     path = 1.0 - smoothstep(width - .24, width + .34,
                         offset + (outcrop.g - .35) * .85 + .36 * grit + .31 * wind);
                     // Fade into the north clearing, beyond the turn to the armoury.
@@ -266,6 +270,15 @@ fragment {
                     field *= vec3(1.02,.98,1.03);
                     float breakUp = smoothstep(.0,.21, .93*moss + .48*wind + .58*grit + (outcrop.g-.35)*.76);
                     field = mix(field, (earth + debris)*.55, breakUp * (.24 + .58*bank) * snow);
+                    // The second grain channel stores height. Shade the stones and
+                    // wheel lips from the west in metres, fading before distant mips.
+                    // Cross in eye-relative coordinates to keep the basis precise.
+                    highp float bed = .015*grainPair.g + .022*(outcrop.g-.35)*(1.0-path)
+                        + path*(.009*lip - .022*groove);
+                    highp vec3 surface = vec3(ray.x,bed,ray.z);
+                    highp vec3 n = cross(dFdx(surface),dFdy(surface));
+                    highp float reliefKey = -dot(n.xz,vec2(.88,.20))*sign(n.y)/max(abs(n.y),.000001);
+                    light *= 1.0 + clamp(reliefKey,-.14,.12)*(1.0 - smoothstep(7.0,20.0,dist));
                     light = min(1.15, light * (1.04 + .46*wind + .14*moss));
                 }
                 col = mix(field, trail, path) * light;
