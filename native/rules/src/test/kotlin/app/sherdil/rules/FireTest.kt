@@ -328,6 +328,33 @@ class FireTest {
     }
 
     @Test
+    fun `Fire · a shot makes noise`() {
+        for (row in Design.table("weapons").asJsonArray.map { it.asJsonObject }) {
+            val weapon = Weapon.entries.first { it.id == row["id"].asString }
+            for (chance in listOf(0.0, 1.0)) {
+                val world = lane()
+                shootAt(world, world.soldier, weapon, world.foes[0], chance)
+                val noise = world.events.filterIsInstance<Event.Noise>().single()
+                assertEquals(Event.Noise(0, Vec2(20.0, 300.0), row["noise"].asDouble), noise, "${weapon.id} at chance $chance")
+            }
+        }
+
+        // Tick by tick in play: walking, holding his fire, and pulling on an empty gun.
+        val world = lane().also { it.soldier.gun?.rounds = 7 }
+        world.soldier.ammo.take(Calibre.MM556, Calibre.MM556.carry)
+        var rounds = 0
+        for (tick in 1..200) {
+            Rules.BASE.step(world, Input(mx = 0.5, holdFire = tick in 20..40))
+            val shots = world.events.filterIsInstance<Event.Shot>()
+            assertEquals(shots.map { it.who to it.from }, world.events.filterIsInstance<Event.Noise>().map { it.who to it.at }, "Tick $tick")
+            assertTrue(shots.all { it.from == world.soldier.pos }, "From where he stands now")
+            rounds += shots.size
+        }
+        assertEquals(7, rounds)
+        assertEquals(0, world.soldier.gun?.rounds)
+    }
+
+    @Test
     fun `Fire · the ground stops a round`() {
         val ridge = Scenario(
             "ridge", Size(60.0, 60.0), soldier = Vec2(20.0, 50.0), foes = listOf(ScenarioFoe(5, FoeKind.BANDOOKCHI, Vec2(20.0, 20.0))),
