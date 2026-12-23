@@ -19,7 +19,7 @@
 | B7 | breaking, 0 to 5 s | Men are shot without a round back. 89 of 130 dead never fired | They walk upright under lamps towards a man they cannot see | M13 | Decision 49 |
 | B8 | breaking, 7.47 s, men 2 and 4 | One walks through the other, 0.00 m. In 12 of 24 seeds | Nobody's route looks at other men | M13, M15 | Decision 50 |
 | B9 | Chowki 7, Jawan, seed 8, 182.5 s, man 115 | He stands in the open 4.5 m from free cover | A man who finds no cover once never looks again | M13 | Built, not yet pushed |
-| B10 | Chowki 7 with the 40 m sight of decision 52, 4,028 dead attackers | 8 of 100 dead fired. 82 of 100 were never near enough to see him | He fires to 40 m, a rifleman sees 22.5 m, and no enemy code uses the flash of his shots | Lead to decide, M11 | Open |
+| B10 | Chowki 7 with the 40 m sight of decision 52, 4,028 dead attackers | 8 of 100 dead fired. 82 of 100 were never near enough to see him | He fires to 40 m, a rifleman sees 22.5 m. The flash of his shots gives nobody away, by decision 41 | M19, M03 | Squads first, then cover and light near the trench |
 | B11 | breaking at `518f138e`, all 24 seeds | Seven men lie down in the open for 13.7 s (median) and wait to be shot | `Combat.kt` 140: under fire without cover he lies flat, and nothing gets him up again | M13 | Reported |
 
 The nights can be played again: probe, patch and starts are in [WATCH-nights](WATCH-nights).
