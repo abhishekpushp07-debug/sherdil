@@ -215,9 +215,9 @@ class IzzatTest {
         val words = Word.entries.map { listOf(it.key, it.hinglish, it.hindi, it.english) }
         assertEquals(
             listOf(
-                listOf("tie.prompt", "Haath baandho", "हाथ बाँधो", "Tie his hands"),
-                listOf("izzat.lost", "Izzat ghati", "इज़्ज़त घटी", "Honour lost"),
-                listOf("izzat.gain", "Izzat badhi", "इज़्ज़त बढ़ी", "Honour gained"),
+                listOf("tie.prompt", "Haath baandho", "इसके हाथ बाँधो", "Tie his hands"),
+                listOf("izzat.lost", "Izzat ghati", "इज़्ज़त घटी", "Honour fell"),
+                listOf("izzat.gain", "Izzat badhi", "इज़्ज़त बढ़ी", "Honour rose"),
             ),
             words,
         )
@@ -259,5 +259,23 @@ class IzzatTest {
         assertEquals(1, deeds.size)
         assertEquals(75, izzatAfter(100, deeds))
         assertEquals(emptyList(), grenadeAt(alreadyPrisoner = false), "He gave up while it was in the air")
+    }
+
+    @Test
+    fun `Izzat · replaying one recorded deed changes the grade once`() {
+        val deeds = listOf(harm(1))
+        val replayed = List(5) { harm(1) }
+        assertEquals(Grade.B, gradeAfter(Grade.A, replayed))
+        assertEquals(izzatAfter(100, deeds), izzatAfter(100, replayed))
+        assertEquals(IzzatRecord(75, "run 1"), (1..5).fold(IzzatRecord()) { record, _ -> record.after("run 1", replayed) })
+
+        // The same in play: he is hurt, armed again, captured again and hurt again.
+        val man = man(20.0, 20.0)
+        explode(Vec2(20.0, 20.0))
+        world.foe(man)!!.surrendered = false
+        tick()
+        world.foe(man)!!.surrendered = true
+        explode(Vec2(20.0, 20.0))
+        assertEquals(listOf(harm(man)), Morale.of(world).deeds)
     }
 }

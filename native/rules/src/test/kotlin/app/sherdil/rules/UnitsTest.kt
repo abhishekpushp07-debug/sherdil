@@ -45,7 +45,8 @@ class UnitsTest {
                 val target = world.items.getOrNull((rng.next() * world.items.size).toInt())?.id
                 Rules.BASE.step(world, Input(
                     take = if (rng.next() < 0.3) null else if (rng.next() < 0.1) world.nextId else target,
-                    drop = rng.next() < 0.2, reload = rng.next() < 0.3, swap = if (rng.next() < 0.1) Slot.entries[(rng.next() * 4).toInt()] else null,
+                    dropPack = if (rng.next() < 0.7) null else DropPack(rng.pick(ids + "ammo_5.56_ball"), rng.below(40) - 3),
+                    mx = rng.between(-1.0, 1.0), drop = rng.next() < 0.2, reload = rng.next() < 0.3, swap = if (rng.next() < 0.1) Slot.entries[(rng.next() * 4).toInt()] else null,
                 ))
                 assertEquals(start, world.units(), "seed $seed tick ${world.tick}")
                 assertEquals(serials, world.serials().sorted())

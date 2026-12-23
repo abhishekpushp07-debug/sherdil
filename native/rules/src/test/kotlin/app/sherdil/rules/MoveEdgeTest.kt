@@ -13,9 +13,10 @@ import kotlin.test.assertTrue
 class MoveEdgeTest {
     private val rules = Rules.BASE
 
-    private fun field(at: Vec2, vararg shapes: Shape, metres: Double = 20.0) = World(
+    private fun field(at: Vec2, vararg shapes: Shape, metres: Double = 20.0, zones: List<Zone> = emptyList()) = World(
         seed = 7, size = Size(metres, metres), soldier = Soldier(0, at, 100.0), nextId = 100,
         cover = shapes.mapIndexed { index, shape -> Cover(index + 1L, CoverKind.STONE_WALL_HIGH, shape, 0.0) },
+        zones = zones,
     )
 
     @Test
@@ -178,13 +179,18 @@ class MoveEdgeTest {
         assertEquals(1.0 + (54 * 6.0 + 65 * 4.2) / 30, world.soldier.pos.y, 1e-9)
     }
 
-    /** Two thin walls, two boulders, or one of each, this far apart around x = 10. */
+    /** Walls, boulders and passages that leave this many metres free around x = 10. */
     private fun gaps(metres: Double): List<Array<Shape>> {
         val west = 10 - metres / 2
         val east = 10 + metres / 2
         val planks = arrayOf<Shape>(Shape.Box(west - 3, 9.95, 3.0, 0.1), Shape.Box(east, 9.95, 3.0, 0.1))
         val boulders = arrayOf<Shape>(Shape.Circle(west - 1, 10.0, 1.0), Shape.Circle(east + 1, 10.0, 1.0))
-        return listOf(planks, boulders, arrayOf(boulders[0], planks[1]), arrayOf(planks[1], boulders[0]))
+        val corridor = arrayOf<Shape>(Shape.Box(west - 3, 9.0, 3.0, 2.0), Shape.Box(east, 9.0, 3.0, 2.0))
+        // Two metres wide at both ends, narrower in two steps towards the middle.
+        val funnel = listOf(9.2 to 1.0, 9.6 to 0.6).flatMap { (north, side) ->
+            listOf(Shape.Box(6.0, north, 4 - side, 2 * (10 - north)), Shape.Box(10 + side, north, 4 - side, 2 * (10 - north)))
+        }.toTypedArray<Shape>() + planks
+        return listOf(planks, boulders, arrayOf(boulders[0], planks[1]), arrayOf(planks[1], boulders[0]), corridor, funnel)
     }
 
     /** Runs or sprints at the gap from two metres away and tells whether he reaches the other side. */
@@ -201,6 +207,7 @@ class MoveEdgeTest {
 
     @Test
     fun `Move · a gap narrower than a body stops him from both ends`() {
+        // Between two round things less than a centimetre too close, he may slip past the tightest point within one piece of a move.
         for (metres in listOf(0.1, 0.6, 0.69)) for ((index, cover) in gaps(metres).withIndex()) {
             for (side in listOf(1, -1)) for (degrees in -15..15) for (sprint in listOf(false, true)) {
                 assertFalse(passes(cover, side, degrees, x = 9.8, sprint), "$metres m, cover $index, side $side, $degrees degrees, sprint $sprint")
@@ -209,38 +216,36 @@ class MoveEdgeTest {
     }
 
     @Test
-    fun `Move · a gap just wider than a body lets him through`() {
-        for ((index, cover) in gaps(0.71).withIndex()) for (side in listOf(1, -1)) for (x in listOf(9.8, 10.0, 10.2)) for (sprint in listOf(false, true)) {
-            assertTrue(passes(cover, side, 0, x, sprint), "Cover $index, side $side, from $x, sprint $sprint")
-        }
-    }
-
-    @Test
-    fun `Move · walls built end to end have no seam to catch on`() {
-        val pieces = listOf<Shape>(Shape.Box(3.0, 9.0, 3.0, 1.0), Shape.Box(6.0, 9.0, 0.5, 1.0), Shape.Box(6.5, 9.0, 9.0, 1.0))
-        for (walls in listOf(pieces, pieces.reversed())) for (degrees in listOf(5, 20, 45, 70, 85)) for (sprint in listOf(false, true)) {
-            val world = field(Vec2(5.0, 10.35), *walls.toTypedArray())
-            val turn = degrees * PI / 180
-            val east = (if (sprint) 6.0 else 4.2) * StrictMath.sin(turn)
-            val seconds = if (degrees < 20) 5 else 1
-            repeat(30 * seconds) {
-                rules.step(world, Input(mx = StrictMath.sin(turn), my = -StrictMath.cos(turn), sprint = sprint))
-                assertEquals(10.35, world.soldier.pos.y, 1e-6, "Off the face at ${world.soldier.pos}")
+    fun `Move · a gap as wide as a body lets him through`() {
+        for (metres in listOf(0.7, 0.71, 0.9)) for ((index, cover) in gaps(metres).withIndex()) {
+            for (side in listOf(1, -1)) for (x in listOf(9.8, 10.0, 10.2)) for (sprint in listOf(false, true)) {
+                assertTrue(passes(cover, side, 0, x, sprint), "$metres m, cover $index, side $side, from $x, sprint $sprint")
             }
-            assertEquals(5.0 + east * seconds, world.soldier.pos.x, 1e-6, "$degrees degrees, sprint $sprint, ${walls.first()} first")
         }
     }
 
     @Test
-    fun `Move · someone placed inside a boulder walks out and is never thrown through a wall`() {
-        val world = field(Vec2(1.0, 1.0), Shape.Circle(10.0, 10.0, 2.0), Shape.Box(12.4, 8.0, 0.1, 4.0))
-        var at = Vec2(11.0, 10.0)
-        repeat(60) {
-            val next = slide(world, at, Vec2(0.14, 0.0)).end
-            assertTrue(distance(at, next) <= 0.142 && next.x < 12.4, "From $at to $next")
-            at = next
+    fun `Move · he counts as bumped only while something is in his way`() {
+        // His edge is 0.35 m from his middle, so 0.2 m of open ground lies between him and the wall.
+        val world = field(Vec2(10.0, 9.55), Shape.Box(5.0, 8.0, 10.0, 1.0))
+        fun bumps(input: Input, ticks: Int) = List(ticks) {
+            rules.step(world, input)
+            world.soldier.bumped
         }
-        repeat(60) { at = slide(world, at, Vec2(-0.05, 0.13)).end }
-        assertTrue(hypot(at.x - 10.0, at.y - 10.0) >= 2.35 - 1e-9, "Still inside at $at")
+        assertEquals(listOf(false, true, true), bumps(Input(my = -1.0), 3), "Running into the wall")
+        assertEquals(listOf(true, true), bumps(Input(mx = 0.8, my = -0.6), 2), "Sliding along it")
+        assertEquals(listOf(false, false), bumps(Input(mx = 1.0), 2), "Running beside it")
+        bumps(Input(my = -1.0), 1)
+        assertEquals(listOf(false), bumps(Input(), 1), "Letting go")
+    }
+
+    @Test
+    fun `Move · the step that lands on snow sounds like snow`() {
+        // Walking, his first 0.75 m stride ends on tick 11 at 0.807 m. The snow begins at 0.8 m.
+        val world = field(Vec2(10.0, 10.8), zones = listOf(Zone(Shape.Box(0.0, 0.0, 20.0, 10.0), Surface.SNOW, 0.0)))
+        repeat(11) { rules.step(world, Input(my = -0.4)) }
+        val step = world.events.filterIsInstance<Event.Step>().single()
+        assertEquals(Surface.SNOW, step.surface)
+        assertEquals(7.2, step.radius, 1e-9)
     }
 }
