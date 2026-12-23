@@ -8,6 +8,7 @@ import app.sherdil.ai.n026.Surrendered
 import app.sherdil.ai.n026.Tied
 import app.sherdil.ai.n026.TookUpArms
 import app.sherdil.ai.pressure.Exploded
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Cause
 import app.sherdil.rules.DT
 import app.sherdil.rules.Event
@@ -91,7 +92,10 @@ class BreakOrdersTest {
     /** He gives up in front of the soldier, on open ground on his way to the hut. */
     private fun prisoner() = Raid(only = setOf(104)).apply {
         play(ticks(10))
-        world.soldier.pos = man(104).pos + Vec2(0.0, 1.0)
+        // He walks north, and he gives up only to a soldier he sees.
+        world.soldier.pos = man(104).pos + Vec2(0.0, -1.0)
+        while (!Senses.of(world)[man(104)].seesNow && world.tick < ticks(12)) step()
+        world.soldier.pos = man(104).pos + Vec2(0.0, -1.0)
         scare(104)
         assertTrue(Surrendered(104) in log)
     }

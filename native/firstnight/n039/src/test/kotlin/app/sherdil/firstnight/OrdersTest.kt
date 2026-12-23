@@ -184,6 +184,17 @@ class OrdersTest {
     }
 
     @Test
+    fun `Orders · every man's post is the very place he was sent to`() {
+        val attempt = attack()
+        // N022 moves a man aside when a neighbour is too near. He would then get the same order in every tick and never settle.
+        // In the saddle, in hiding, and on the way to the hut.
+        for (seconds in listOf(19, 79, 142)) {
+            attempt.wait(ticks(seconds) - attempt.world.tick.toInt()) { attempt.night.hutLoss = 0 }
+            for (foe in attempt.world.foes) assertEquals(listOf(attempt.night.orders.getValue(foe.id)), mindOf(attempt.world, foe).route)
+        }
+    }
+
+    @Test
     fun `Orders · nobody who gave up or runs away harms the hut`() {
         fun loss(change: Attempt.(Foe) -> Unit): Int {
             val attempt = attack(Rules.BASE)
