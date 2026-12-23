@@ -1,0 +1,267 @@
+package app.sherdil.firstnight
+
+import app.sherdil.rules.Digest
+import app.sherdil.rules.Event
+import app.sherdil.rules.Part
+import app.sherdil.rules.Player
+import app.sherdil.rules.REACH
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Stage
+import app.sherdil.rules.Status
+import app.sherdil.rules.Stick
+import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.contains
+import app.sherdil.rules.distance
+import app.sherdil.rules.length
+import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
+import java.util.TreeMap
+
+/** How close to the marker he must come. */
+private const val ARRIVAL_METRES = 3.0
+private const val PLACE_TICKS = 60
+private const val LIGHT_TICKS = 90
+
+/** The map is flat, so the mission remembers which floor of the hut he is on. */
+enum class Floor { OUTSIDE, ROOM, ROOF }
+
+/** A spent device still fills its spot. */
+enum class SpotState { EMPTY, ARMED, SPENT }
+
+sealed interface NightEvent : Event {
+    data class StepDone(val step: String) : NightEvent
+
+    data class DevicePlaced(val spot: Long) : NightEvent
+    data class DeviceFired(val spot: Long) : NightEvent
+
+    /** The attack begins. */
+    data object FlareUp : NightEvent
+    data class Entered(val foe: Long) : NightEvent
+
+    /** The post is lost although the soldier still stands. */
+    data object HutBurnt : NightEvent
+
+    /** He saw the scout's radio before he could take it. */
+    data object ClueSeen : NightEvent
+}
+
+/** What has happened in the mission so far. These are facts only. The step, the clocks and the prompts follow from them. */
+class Night(val mission: Mission) : Part {
+    init {
+        require(mission.steps.map { it.kind } == PLAYED) { "Only a chain of ${PLAYED.joinToString { it.id }} can be played" }
+    }
+
+    val reach = mission.steps[0] as Step.Reach
+    val plant = mission.steps[1] as Step.Plant
+    val defend = mission.steps[2] as Step.Defend
+    val collect = mission.steps[3] as Step.Collect
+    val mark = mission.steps[4] as Step.Mark
+
+    /** The tick he reached the armoury, and the tick the attack began. */
+    var arrived: Long? = null
+        internal set
+    var pressure: Long? = null
+        internal set
+
+    /** In the order of the spots in the plant step. */
+    val spots: List<SpotState> get() = spotStates
+    internal val spotStates = MutableList(plant.spots.size) { SpotState.EMPTY }
+    val ready get() = SpotState.EMPTY !in spots
+
+    var flareBurning = false
+        internal set
+
+    /** Men beside the hut, summed over the ticks of the attack. */
+    internal var hutLoss = 0
+
+    /** Where each man who has come is sent. It says nothing about the soldier. A man who has fallen keeps his entry, so he never comes back. */
+    val orders: Map<Long, Vec2> get() = givenOrders
+    internal val givenOrders = TreeMap<Long, Vec2>()
+    var postHeld = false
+        internal set
+    var radioAt: Vec2? = null
+        internal set
+    var clueSeen = false
+        internal set
+    var radioHeld = false
+        internal set
+    var lit = false
+        internal set
+    var floor = Floor.OUTSIDE
+        internal set
+
+    /** What he holds the button for, and for how many ticks he has held it. */
+    var holding: Long? = null
+        internal set
+    var heldTicks = 0
+        internal set
+
+    /** His health at the end of the last tick, to notice a loss that no hit explains. */
+    internal var health = Player.HP
+
+    /** What he must do now, or null when the night is over. */
+    val step: Step? get() = when {
+        arrived == null -> reach
+        pressure == null -> plant
+        !postHeld -> defend
+        !radioHeld -> collect
+        !lit -> mark
+        else -> null
+    }
+
+    override fun copy() = Night(mission).also {
+        it.arrived = arrived
+        it.pressure = pressure
+        spots.forEachIndexed { index, spot -> it.spotStates[index] = spot }
+        it.flareBurning = flareBurning
+        it.hutLoss = hutLoss
+        it.givenOrders.putAll(orders)
+        it.postHeld = postHeld
+        it.radioAt = radioAt
+        it.clueSeen = clueSeen
+        it.radioHeld = radioHeld
+        it.lit = lit
+        it.floor = floor
+        it.holding = holding
+        it.heldTicks = heldTicks
+        it.health = health
+    }
+
+    override fun digest(into: Digest) = with(into) {
+        addOptional(arrived) { add(it) }
+        addOptional(pressure) { add(it) }
+        addAll(spots) { add(it) }
+        add(flareBurning)
+        add(hutLoss)
+        addAll(orders.entries) { (foe, goal) ->
+            add(foe)
+            add(goal)
+        }
+        add(postHeld)
+        addOptional(radioAt) { add(it) }
+        add(clueSeen)
+        add(radioHeld)
+        add(lit)
+        add(floor)
+        addOptional(holding) { add(it) }
+        add(heldTicks)
+        add(health)
+    }
+
+    companion object {
+        const val NAME = "n039"
+        fun of(world: World) = world.parts.getValue(NAME) as Night
+    }
+}
+
+/** The mission is judged last, when the health of the soldier and of everyone else is final for the tick. */
+fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor)
+    .with(Stage.SENSES, ::lookByFlare)
+    .with(Stage.DAMAGE, ::fireDevices)
+    .with(Stage.END, ::playMission)
+
+private fun playMission(world: World) {
+    // The rules have already ended a run in which he fell, so a loss always comes before a success.
+    if (world.status != Status.PLAYING) return
+    val night = Night.of(world)
+    val before = night.step
+    night.takeRadio(world)
+    if (before !== night.collect) night.finishHold(world)
+    if (before === night.reach && distance(world.soldier.pos, night.reach.at) <= ARRIVAL_METRES) night.arrived = world.tick
+    if (night.step === night.plant && (night.ready || world.tick - night.arrived!! >= ticks(night.plant.seconds))) night.pressure = world.tick
+    if (night.step === night.defend) night.attack(world)
+    if (world.status != Status.PLAYING) return
+    night.health = world.soldier.hp
+    if (night.step === before) return
+    world.events += NightEvent.StepDone(checkNotNull(before).id)
+    if (night.step == null) world.status = Status.WON
+}
+
+/** The ticks the button must be held for this place, or null when nothing can be done there now. */
+private fun Night.holdNeeded(world: World, id: Long): Int? = when {
+    id == mark.fire && step === mark && floor == Floor.ROOF && distance(world.soldier.pos, mark.at) <= REACH -> LIGHT_TICKS
+    (step === plant || step === defend) && isOpenSpot(world, id) && world.soldier.devices > 0 -> PLACE_TICKS
+    else -> null
+}
+
+private fun Night.isOpenSpot(world: World, id: Long): Boolean {
+    val index = plant.spots.indexOfFirst { it.id == id }
+    return index >= 0 && spots[index] == SpotState.EMPTY && distance(world.soldier.pos, plant.spots[index].at) <= REACH
+}
+
+private fun Night.finishHold(world: World) {
+    val wanted = world.controls.take
+    val needed = wanted?.let { holdNeeded(world, it) }
+    if (needed == null || disturbed(world)) {
+        holding = null
+        heldTicks = 0
+        return
+    }
+    if (holding != wanted) heldTicks = 0
+    holding = wanted
+    if (++heldTicks < needed) return
+    holding = null
+    heldTicks = 0
+    if (wanted == mark.fire) lit = true
+    else {
+        spotStates[plant.spots.indexOfFirst { it.id == wanted }] = SpotState.ARMED
+        world.soldier.spendDevice()
+        world.events += NightEvent.DevicePlaced(wanted)
+    }
+}
+
+/** A push on the stick counts even when a wall stops him. Lying down does not disturb the work. */
+private fun Night.disturbed(world: World): Boolean {
+    val soldier = world.soldier
+    return Vec2(world.controls.mx, world.controls.my).length >= Stick.WALK || soldier.velocity.length > 0.0 ||
+        soldier.hp < health || world.events.any { it is Event.Hit && it.target == soldier.id }
+}
+
+/**
+ * The radio lies where the scout fell, or where he stands when the post is safe.
+ * He takes it by pressing the button beside it and letting go there. Before the post is safe the button only shows him the clue.
+ */
+private fun Night.takeRadio(world: World) {
+    val scout = world.foe(collect.scout)
+    if (radioAt == null && scout != null && scout.hp <= 0.0) radioAt = scout.pos
+    if (radioAt == null && step === collect) radioAt = scout?.pos ?: mission.roster.first { it.id == collect.scout }.pos
+    val at = radioAt ?: return
+    val near = distance(world.soldier.pos, at) <= REACH
+    val pressed = near && world.controls.take == collect.radio
+    if (step === defend && pressed && !clueSeen) {
+        clueSeen = true
+        world.events += NightEvent.ClueSeen
+    }
+    if (step !== collect) return
+    if (near && !pressed && holding == collect.radio) radioHeld = true
+    // Only a fresh press counts. A finger that was already down for something else must let go first, also after a retry.
+    if (!pressed) holding = null else if (world.lastControls.take == null) holding = collect.radio
+}
+
+/**
+ * Room and roof share one place on the map. From outside the stair leads to the roof and the door to the room.
+ * Inside, he can leave each floor only the way he came.
+ */
+private fun keepToFloor(world: World) {
+    val night = Night.of(world)
+    val hut = night.defend.hut
+    val soldier = world.soldier
+    val at = soldier.pos
+    val way = when {
+        at !in hut.walls -> Floor.OUTSIDE
+        at in hut.floor -> if (night.floor == Floor.ROOF) Floor.ROOF else Floor.ROOM
+        at in hut.stair -> Floor.ROOF
+        else -> Floor.ROOM
+    }
+    if (way == night.floor) return
+    if (way == Floor.OUTSIDE || night.floor == Floor.OUTSIDE) {
+        night.floor = way
+        return
+    }
+    val floor = hut.floor
+    soldier.pos = Vec2(at.x.coerceIn(floor.x, floor.x + floor.w), at.y.coerceIn(floor.y, floor.y + floor.h))
+    soldier.velocity += (soldier.pos - at) * TICKS_PER_SECOND.toDouble()
+}

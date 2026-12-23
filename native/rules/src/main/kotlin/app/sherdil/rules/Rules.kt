@@ -28,10 +28,15 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
         val BASE = EMPTY
             .with(Stage.INPUT, ::readControls)
             .with(Stage.STANCE, ::changeStance)
+            .with(Stage.STANCE, ::rollWhenAsked)
+            .with(Stage.STANCE, ::takeCover)
             .with(Stage.MOVE, ::moveSoldier)
+            .with(Stage.MOVE, ::followCover)
+            .with(Stage.MOVE, ::moveRoll)
             .with(Stage.STAMINA, ::spendStamina)
             .with(Stage.SENSES, ::lookAround)
             .with(Stage.AIM, ::chooseTarget)
+            .with(Stage.AIM, ::faceTarget)
             .with(Stage.FIRE, ::dropWhenAsked)
             .with(Stage.FIRE, ::takeWhenAsked)
             .with(Stage.FIRE, ::startSwap)
@@ -41,6 +46,10 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
             .with(Stage.FIRE, ::advanceReload)
             .with(Stage.FIRE, ::advanceSwap)
             .with(Stage.FIRE, ::drawOnDry)
+            .with(Stage.FIRE, ::advanceRoll)
+            .with(Stage.ITEMS, ::dropFromPack)
+            .with(Stage.ITEMS, ::takeItem)
+            .with(Stage.ITEMS, ::walkOver)
             .with(Stage.END, ::endRun)
     }
 }
@@ -48,5 +57,5 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
 private fun endRun(world: World) {
     if (world.soldier.hp > 0.0) return
     world.status = Status.LOST
-    world.events += Event.Lost
+    world.events += Event.Lost(world.death)
 }

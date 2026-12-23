@@ -245,7 +245,7 @@ class SlotsTest {
     fun `Slots · a drop gives up a reload but never a swap or a locked belt`() {
         val reloading = duel().also { it.soldier.gun!!.rounds = 7 }
         repeat(40) { reloading.play(Input(holdFire = true, reload = true)) }
-        assertEquals(listOf<Event>(Event.ReloadCancelled(Weapon.INSAS)), reloading.play(drop))
+        assertEquals(listOf(Event.ReloadCancelled(Weapon.INSAS), Event.Dropped("insas", 1)), reloading.play(drop))
         assertEquals(7 to 90, reloading.items.single().gun!!.rounds to reloading.soldier.ammo[Calibre.MM556])
 
         val swapping = duel()
@@ -305,6 +305,7 @@ class SlotsTest {
         assertNull(soldier[Slot.LONG1])
 
         val near = world.lay(Weapon.AK, 11, away = 2.0)
+        world.play(calm)
         world.play(calm.copy(take = near.id))
         assertSame(near.gun, soldier[Slot.LONG1], "An empty place takes it and he gives nothing up")
         assertEquals(listOf(far), world.items)
@@ -345,5 +346,21 @@ class SlotsTest {
         val world = duel().also { it.soldier.hp = 0.0 }
         assertFalse(takeGun(world, world.lay(Weapon.AK, 11)))
         assertEquals(1, world.items.size)
+    }
+
+    @Test
+    fun `Slots · another man's dry gun draws no pistol`() {
+        // A foe with the same model fires his last round in every tick.
+        val rules = Rules.BASE.with(Stage.AI) {
+            it.events += Event.Shot(1, Weapon.INSAS, it.foes[0].pos, it.soldier.pos, it.soldier.id)
+            it.events += Event.Dry(Weapon.INSAS)
+        }
+        for (rounds in listOf(20, 0)) {
+            val world = duel(Options(autoReload = false, autoSidearm = true))
+            world.soldier.gun!!.rounds = rounds
+            repeat(20) { rules.step(world, Input()) }
+            assertNull(world.soldier.action, "With $rounds rounds in his own rifle")
+            assertEquals(Slot.LONG0, world.soldier.hand)
+        }
     }
 }

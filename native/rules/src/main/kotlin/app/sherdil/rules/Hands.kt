@@ -129,11 +129,11 @@ fun putGun(soldier: Soldier, gun: Gun): Boolean {
 /** With the option on, a long gun that has just run dry gives way to a loaded pistol while there is still someone to shoot. */
 internal fun drawOnDry(world: World) {
     val soldier = world.soldier
-    if (!world.options.autoSidearm || world.controls.holdFire || world.controls.reload) return
-    val gun = soldier.gun ?: return
-    if (soldier.hand == Slot.SIDE || soldier.action != null || Event.Dry(gun.weapon) !in world.events) return
+    if (!world.options.autoSidearm || world.controls.reload || soldier.gun?.rounds != 0) return
+    // His own shot in this tick was the last. Event.Dry does not say whose gun it was, and an empty gun he chose to hold stays in his hand.
+    if (world.events.none { it is Event.Shot && it.who == soldier.id }) return
     if ((soldier[Slot.SIDE]?.rounds ?: 0) == 0) return
-    // The last round may have killed his target, so look again.
+    // It may have killed his target, so look again.
     if (bestTarget(world) != null) startSwap(world, Slot.SIDE)
 }
 
@@ -147,7 +147,7 @@ fun dropGun(world: World): Boolean {
     val soldier = world.soldier
     val gun = soldier.gun ?: return false
     if (soldier.hp <= 0.0 || !freeHands(world)) return false
-    world.addItem(gun.weapon.id, soldier.pos, gun = gun)
+    putDown(world, gun.weapon.id, gun = gun)
     soldier[soldier.hand] = null
     soldier.hand = Slot.entries.first { it == Slot.KHUKRI || soldier[it] != null }
     soldier.aim.unsettle()
@@ -163,7 +163,7 @@ fun dropGun(world: World): Boolean {
 fun takeGun(world: World, item: Item): Boolean {
     val soldier = world.soldier
     val gun = item.gun ?: return false
-    if (soldier.hp <= 0.0 || item !in world.items || distance(item.pos, soldier.pos) > REACH) return false
+    if (soldier.hp <= 0.0 || item !in world.items || !soldier.near(item, REACH)) return false
     if (soldier.action != null && soldier.action !is Action.Reload) return false
 
     val places = Slot.entries.filter { it.fits(gun.weapon) }
@@ -171,8 +171,9 @@ fun takeGun(world: World, item: Item): Boolean {
     if (slot == soldier.hand && !freeHands(world)) return false
 
     world.items -= item
-    soldier[slot]?.let { world.addItem(it.weapon.id, soldier.pos, gun = it) }
+    soldier[slot]?.let { putDown(world, it.weapon.id, gun = it) }
     soldier[slot] = gun
+    world.events += Event.Picked(item.itemId, 1)
     if (slot == soldier.hand) soldier.aim.unsettle()
     return true
 }
@@ -184,7 +185,6 @@ internal fun dropWhenAsked(world: World) {
 
 /** One request takes the gun the player named. */
 internal fun takeWhenAsked(world: World) {
-    val wanted = world.controls.take
-    if (wanted == null || wanted == world.lastControls.take) return
+    val wanted = world.newTake ?: return
     world.items.find { it.id == wanted }?.let { takeGun(world, it) }
 }

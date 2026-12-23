@@ -68,8 +68,12 @@ class HandsAdverseTest {
 
     private fun World.allGuns() = Slot.entries.mapNotNull { soldier[it] } + items.mapNotNull { it.gun }
 
+    private fun calibreOf(itemId: String) = itemRow(itemId)?.calibre
+
+    /** Every round in the world by calibre: in guns, in the pouches and loose on the ground. */
     private fun World.rounds() = Calibre.entries.map { calibre ->
-        soldier.ammo[calibre] + allGuns().filter { it.weapon.calibre == calibre }.sumOf { it.rounds }
+        soldier.ammo[calibre] + items.sumOf { if (calibreOf(it.itemId) == calibre) it.count else 0 } +
+            allGuns().sumOf { if (it.weapon.calibre == calibre) it.rounds else 0 }
     }
 
     private fun World.illegalHands(): String? {
@@ -96,6 +100,8 @@ class HandsAdverseTest {
                 if (gun.rounds >= gun.weapon.magazine) return "He reloads a full ${gun.weapon}"
                 if (soldier.ammo[calibre] == 0) return "He reloads ${gun.weapon} from nothing"
             }
+            is Action.Roll -> if (action.ticksLeft !in 1..ROLL_TICKS) return "A roll has ${action.ticksLeft} ticks left"
+            is Action.Recover -> if (action.ticksLeft !in 1..RECOVER_TICKS) return "He gets up for ${action.ticksLeft} more ticks"
             null -> Unit
             else -> return "Nothing here starts $action"
         }
@@ -113,6 +119,12 @@ class HandsAdverseTest {
         val fired = mutableSetOf<Weapon>()
         val taken = mutableSetOf<Weapon>()
         val done = mutableMapOf<Weapon, Int>()
+
+        /** Loose rounds by the way they moved. */
+        var walkedOver = 0
+        var askedFor = 0
+        var putDown = 0
+        var overflowed = 0
     }
 
     /** Totals by calibre cannot see a round that moves between twins, so every gun must also explain its own change. */
@@ -134,11 +146,24 @@ class HandsAdverseTest {
         }
     }
 
+    /** Loose rounds move only as the events say, so the pouches cannot gain or lose one in silence either. */
+    private fun unannounced(world: World, before: Map<Calibre, Int>, inside: Map<Long, Int>): String? {
+        for (calibre in Calibre.entries) {
+            val picked = world.events.sumOf { if (it is Event.Picked && calibreOf(it.itemId) == calibre) it.count else 0 }
+            val dropped = world.events.sumOf { if (it is Event.Dropped && calibreOf(it.itemId) == calibre) it.count else 0 }
+            val loaded = world.allGuns().sumOf { if (it.weapon.calibre == calibre) maxOf(0, it.rounds - inside.getValue(it.serial)) else 0 }
+            val expected = before.getValue(calibre) + picked - dropped - loaded
+            if (world.soldier.ammo[calibre] != expected) return "The pouch holds ${world.soldier.ammo[calibre]} of ${calibre.id} instead of $expected"
+        }
+        return null
+    }
+
     private fun audit(world: World, pilot: Pilot, ticks: Int, tally: Tally, name: String) {
         val serials = world.allGuns().map { it.serial }.sorted()
         assertEquals(serials.distinct(), serials, "$name starts with a copied gun")
         repeat(ticks) {
             val before = world.rounds()
+            val pouch = Calibre.entries.associateWith { world.soldier.ammo[it] }
             val inside = world.allGuns().associate { it.serial to it.rounds }
             val carried = Slot.entries.mapNotNull { world.soldier[it]?.serial }.toSet()
             val hand = world.soldier.hand
@@ -154,6 +179,7 @@ class HandsAdverseTest {
             assertEquals(expected, world.rounds(), "Rounds by calibre in ${at()}")
             assertEquals(serials, world.allGuns().map { it.serial }.sorted(), "Gun serials in ${at()}")
             unexplained(world, inside, busy, spent)?.let { throw AssertionError("$it in ${at()}") }
+            unannounced(world, pouch, inside)?.let { throw AssertionError("$it in ${at()}") }
             world.illegalHands()?.let { throw AssertionError("$it in ${at()}") }
 
             val now = Slot.entries.mapNotNull { world.soldier[it]?.serial }.toSet()
@@ -169,11 +195,15 @@ class HandsAdverseTest {
             if (left.size > (if (dropped) 1 else 0)) tally.trades++
             if (busy is Action.Swap && busy.ticksLeft == 1 && world.soldier.hand == busy.to) tally.swaps++
             for (event in world.events) if (event is Event.ReloadDone) tally.done.merge(event.weapon, 1, Int::plus)
+            for (event in world.events) when {
+                event is Event.Picked && calibreOf(event.itemId) != null -> if (input.take == null) tally.walkedOver++ else tally.askedFor++
+                event is Event.Dropped && calibreOf(event.itemId) != null -> if (input.dropPack == null) tally.overflowed++ else tally.putDown++
+            }
             tally.cancelled += world.events.count { it is Event.ReloadCancelled }
         }
     }
 
-    /** Every kind of gun lies near him, with odd counts, and foes that take a long time to fall stand around. */
+    /** Every kind of gun, round and pack lies near him, with odd counts, and foes that take a long time to fall stand around. */
     private fun armoury(seed: Long, options: Options): World {
         val rng = Rng(seed * 31 + 5)
         val world = range.copy(cover = emptyList()).world(seed, options)
@@ -184,6 +214,12 @@ class HandsAdverseTest {
             val most = weapon.magazine + if (weapon.feed == Feed.CLOSED_BOLT) 1 else 0
             world.addItem(weapon.id, Vec2(rng.between(28.8, 31.2), rng.between(108.8, 111.2)), gun = world.newGun(weapon, (rng.next() * (most + 1)).toInt()))
         }
+        for (row in ITEM_ROWS) {
+            val at = Vec2(rng.between(28.0, 32.0), rng.between(108.0, 112.0))
+            if (row.calibre != null) world.addItem(row.id, at, count = 1 + (rng.next() * row.calibre.carry / 3).toInt())
+            if (row.wear == Wear.PACK) world.addItem(row.id, at)
+        }
+        world.soldier.pack = (seed % 4).toInt()
         return world
     }
 
@@ -194,15 +230,24 @@ class HandsAdverseTest {
         var input = Input()
         return { world ->
             if (world.tick >= until) {
-                until = world.tick + rng.pick(listOf(1L, 1L, 1L, 2L, 5L, 20L, 45L, 190L))
-                val near = world.items.filter { it.gun != null }.map { it.id }
+                until = world.tick + rng.pick(listOf(1L, 1L, 1L, 1L, 2L, 5L, 20L, 45L, 190L))
+                val near = world.items.filter { distance(it.pos, world.soldier.pos) <= REACH }.partition { it.gun != null }.toList().filter { it.isNotEmpty() }
+                // Small steps, and back towards the pile when he has strayed.
+                val home = Vec2(30.0, 110.0) - world.soldier.pos
+                val stray = home.length > 2.0
                 input = Input(
+                    mx = if (stray) home.x / home.length * 0.5 else rng.pick(listOf(0.0, 0.0, 0.0, 0.0, -0.4, 0.4)),
+                    my = if (stray) home.y / home.length * 0.5 else rng.pick(listOf(0.0, 0.0, 0.0, 0.0, -0.4, 0.4)),
                     holdFire = rng.next() < 0.2,
                     mode = rng.pick(listOf(null) + FireMode.entries),
                     swap = if (rng.next() < 0.35) rng.pick(Slot.entries) else null,
                     reload = rng.next() < 0.45,
                     drop = rng.next() < 0.12,
-                    take = if (near.isNotEmpty() && rng.next() < 0.35) rng.pick(near) else null,
+                    // He must let go of the button before the next request counts.
+                    take = if (near.isNotEmpty() && input.take == null && rng.next() < 0.8) rng.pick(rng.pick(near)).id else null,
+                    roll = rng.next() < 0.03,
+                    // Sometimes one round, sometimes more than he has.
+                    dropPack = if (rng.next() < 0.15) DropPack("ammo_${rng.pick(Calibre.entries).id}_ball", rng.pick(listOf(1, 7, 40, 999))) else null,
                 )
             }
             input
@@ -223,7 +268,7 @@ class HandsAdverseTest {
     @Test
     fun `Conservation · rough hands never make or lose a round or a gun`() {
         val tally = Tally()
-        for (seed in 1L..80L) {
+        for (seed in 1L..160L) {
             val options = Options(autoReload = seed % 2 == 0L, autoSidearm = seed % 4 < 2)
             audit(armoury(seed, options), roughPilot(seed), 1_500, tally, "Rough seed $seed")
         }
@@ -234,6 +279,10 @@ class HandsAdverseTest {
         assertTrue(tally.swaps >= 500, "Swaps: ${tally.swaps}")
         assertTrue(tally.done.values.sum() >= 200, "Finished reloads: ${tally.done}")
         assertTrue(tally.cancelled >= 500, "Cancelled reloads: ${tally.cancelled}")
+        assertTrue(tally.walkedOver >= 100, "Piles walked over: ${tally.walkedOver}")
+        assertTrue(tally.askedFor >= 50, "Piles asked for: ${tally.askedFor}")
+        assertTrue(tally.putDown >= 100, "Piles put down: ${tally.putDown}")
+        assertTrue(tally.overflowed >= 10, "Piles that a smaller pack let fall: ${tally.overflowed}")
         assertEquals(guns.toSet(), tally.done.keys.toSet(), "Every gun finished a reload")
         assertEquals(guns.toSet(), tally.taken, "Every gun was taken")
         assertEquals(guns.filter { it.rpm > 0.0 }.toSet(), tally.fired, "Every gun that can fire did")
@@ -455,7 +504,7 @@ class HandsAdverseTest {
             val left = assertNotNull(world.soldier.action).ticksLeft
             val events = world.play(1, Input(drop = true, take = world.itemOf(lying), swap = Slot.SIDE))
             assertEquals(left - 1, assertIs<Action.Reload>(world.soldier.action).ticksLeft)
-            assertTrue(events.isEmpty(), "$events")
+            assertEquals(if (hands == 3) emptyList() else listOf<Event>(Event.Picked("dmr", 1)), events)
             assertEquals(lmg.serial, world.soldier.gun?.serial)
             // With both long places full, the trade would take the busy gun, so the floor keeps its own.
             assertEquals(if (hands == 3) Weapon.AK else Weapon.DMR, world.soldier[Slot.LONG1]?.weapon)
@@ -581,15 +630,13 @@ class HandsAdverseTest {
     }
 
     @Test
-    fun `Slots · asking for a bandage, a missing item or himself takes nothing and keeps the reload`() {
+    fun `Slots · asking for a missing item or himself takes nothing and keeps the reload`() {
         val world = field()
         val gun = world.hold(Slot.LONG0, Weapon.INSAS, 3)
-        val bandage = world.addItem("bandage", world.soldier.pos)
         world.play(1, Input(reload = true))
-        for (id in listOf(bandage, 99_999L, -1L, world.soldier.id)) assertTrue(world.play(1, Input(take = id)).isEmpty())
+        for (id in listOf(99_999L, -1L, world.soldier.id)) assertTrue(world.play(1, Input(take = id)).isEmpty())
         assertIs<Action.Reload>(world.soldier.action)
         assertEquals(gun.serial, world.soldier.gun?.serial)
-        assertEquals(listOf(bandage), world.items.map { it.id })
     }
 
     // The sidearm
@@ -908,7 +955,8 @@ class HandsAdverseTest {
             }
 
             val events = world.play(1, Input(take = world.itemOf(new)))
-            assertEquals(if (reloading) listOf<Event>(Event.ReloadCancelled(held)) else emptyList(), events, name)
+            val given = listOfNotNull(Event.ReloadCancelled(held).takeIf { reloading }, Event.Dropped(held.id, 1), Event.Picked(found.id, 1))
+            assertEquals(given, events, name)
             assertEquals(new.serial, world.soldier.gun?.serial, name)
             assertEquals(listOf(old.serial), world.items.map { it.gun?.serial }, name)
             assertEquals(listOf(held.magazine / 2, found.magazine / 3, 8, 5), listOf(old, new, other, world.soldier[Slot.SIDE]!!).map { it.rounds }, name)

@@ -1,0 +1,304 @@
+package app.sherdil.ai.n026
+
+import app.sherdil.ai.pressure.Exploded
+import app.sherdil.ai.squads.Arrived
+import app.sherdil.rules.DT
+import app.sherdil.rules.Digest
+import app.sherdil.rules.Event
+import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Part
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Stage
+import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.World
+import app.sherdil.rules.distance
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.hostile
+import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
+import app.sherdil.rules.turn
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/** Every amount that moves morale. The Sardar's 40 and the two break points are authored, the rest are our choices. */
+object Nerve {
+    const val START = 100.0
+    const val DEATH = 80.0
+    const val CROSSFIRE = 10.0
+    const val SARDAR = 40.0
+    const val SARDAR_FLOOR = 31.0
+    const val GRENADE = 10.0
+    const val HELP = 25.0
+    /** Morale per second. */
+    const val RECOVER = 1.0
+    const val SHAKEN = 30.0
+    const val BROKEN = 15.0
+
+    /** Hits from this far apart, within this time, come from two sides. */
+    const val CROSSFIRE_ANGLE = PI / 3
+    const val CROSSFIRE_TICKS = 3 * TICKS_PER_SECOND
+
+    /** Reinforcements steady those who see them come, up to this many metres away. */
+    const val HELP_RANGE = 40.0
+}
+
+/** Far smaller than anything a player notices, so a limit that is met exactly still counts after rounding. */
+internal const val ROUNDING = 1e-9
+
+enum class NerveLevel(internal val at: Double) { SHAKEN(Nerve.SHAKEN), BROKEN(Nerve.BROKEN) }
+
+/** A squad's morale fell to a break point. */
+data class NerveLost(val squad: Long, val level: NerveLevel) : Event
+
+/** He reached a way out and left the world alive. */
+data class Escaped(val who: Long) : Event
+data class Surrendered(val who: Long) : Event
+data class Tied(val who: Long) : Event
+
+/** What a tied man tells. The id "remaining" goes with how many of his squad still fight. */
+data class Intel(val who: Long, val id: String, val remaining: Int) : Event
+
+/** Left alone too long, he took his weapon back. */
+data class TookUpArms(val who: Long) : Event
+
+/** The soldier hurt a man who had given himself up. It is said once for each man in a run. */
+data class Harmed(val who: Long) : Event
+
+/** Where the soldier stood when he hit someone. */
+private data class Stand(val tick: Long, val at: Vec2)
+
+/** How a squad holds up. Its size is the number of men it started with. */
+class SquadNerve(val size: Int) {
+    var morale = Nerve.START
+        internal set
+
+    /** Morale at the end of the last weighing, so a fall at any time since then is never missed. */
+    private var remembered = morale
+
+    /** Where the soldier's hits of the last three seconds came from, oldest first. */
+    private val stands = mutableListOf<Stand>()
+    private var lastCrossfire: Long? = null
+
+    /** The soldier hit one of them. True when he has now hit them from two sides, at most once in three seconds. */
+    internal fun crossfire(tick: Long, from: Vec2, centre: Vec2): Boolean {
+        stands.removeAll { tick - it.tick > Nerve.CROSSFIRE_TICKS }
+        val heading = headingOf(from - centre)
+        val twoSides = stands.any { abs(turn(headingOf(it.at - centre), heading)) >= Nerve.CROSSFIRE_ANGLE - ROUNDING }
+        stands += Stand(tick, from)
+        val last = lastCrossfire
+        if (!twoSides || last != null && tick - last < Nerve.CROSSFIRE_TICKS) return false
+        lastCrossfire = tick
+        return true
+    }
+
+    /** A living Sardar stops the fall at his floor. He never lifts a squad that is already lower. */
+    internal fun lower(cost: Double, led: Boolean) {
+        val floor = if (led) min(morale, Nerve.SARDAR_FLOOR) else 0.0
+        morale = max(floor, morale - cost)
+    }
+
+    /** The break points it has fallen to since the last weighing, the higher one first. */
+    internal fun lost() = NerveLevel.entries.filter { remembered > it.at + ROUNDING && morale <= it.at + ROUNDING }
+
+    internal fun remember() {
+        remembered = morale
+    }
+
+    internal fun copy() = SquadNerve(size).also {
+        it.morale = morale
+        it.remembered = remembered
+        it.stands += stands
+        it.lastCrossfire = lastCrossfire
+    }
+
+    internal fun digest(into: Digest) = with(into) {
+        add(size)
+        add(morale)
+        add(remembered)
+        addAll(stands) {
+            add(it.tick)
+            add(it.at)
+        }
+        addOptional(lastCrossfire) { add(it) }
+    }
+}
+
+/** Everything this phase remembers, in the world under "n026". */
+class Morale : Part {
+    private val squads = sortedMapOf<Long, SquadNerve>()
+
+    /** The squad of every man ever seen, because a man who is gone still belonged somewhere. */
+    private val squadOf = sortedMapOf<Long, Long>()
+
+    internal val fleeing = sortedMapOf<Long, Flight>()
+
+    /** Everyone who raised his hands and was not armed again, tied and fallen men too. Someone who was a prisoner from the start is not listed. */
+    internal val prisoners = sortedMapOf<Long, Prisoner>()
+    internal var tying: Tying? = null
+
+    /** Where every tied man was left. He is no foe any more, so nothing can aim at him. */
+    val tied = sortedMapOf<Long, TiedMan>()
+
+    /** Freed people on their way, and the shelter each of them walks to. They are nobody's foes and stand on no roster. */
+    internal val freed = sortedMapOf<Long, Vec2>()
+
+    private val done = linkedSetOf<Deed>()
+
+    /** What the soldier did to helpless men in this run, in order. */
+    val deeds get() = done.toList()
+
+    /** False when this deed is already written down. */
+    internal fun record(deed: Deed) = done.add(deed)
+
+    /** What the mission wants a man to tell, by his id. The mission fills this in when it builds the world. */
+    val intel = sortedMapOf<Long, String>()
+
+    operator fun get(squad: Long): SquadNerve? = squads[squad]
+
+    /** Runs before anyone fires, so a man who falls on the first tick still counts in his squad's size. */
+    internal fun enrol(world: World, rosters: List<Roster>) {
+        rosters.forEach(::enrol)
+        // Someone no roster has ever listed stands alone.
+        for (foe in world.foes) if (foe.hostile && foe.id !in squadOf) enrol(Roster(-foe.id - 1, listOf(foe.id)))
+    }
+
+    private fun enrol(roster: Roster) {
+        if (roster.men.isNotEmpty()) squads.getOrPut(roster.id) { SquadNerve(roster.men.size) }
+        for (man in roster.men) squadOf[man] = roster.id
+    }
+
+    /** What this tick did to every squad. */
+    internal fun weigh(world: World, below: Below) {
+        // Sorted by squad once, because a crowd can hold as many squads as men.
+        val menOf = world.foes.filter { it.hostile }.groupBy { squadOf[it.id] }
+        // His squad already paid for a man when he gave up.
+        fun fought(man: Long) = world.foe(man)?.surrendered != true
+        val fallenOf = world.events.filterIsInstance<Event.Kill>().filter { fought(it.target) }.groupBy { squadOf[it.target] }
+        val hitsOn = world.events.filterIsInstance<Event.Hit>().filter { it.who == world.soldier.id && fought(it.target) }.groupBy { squadOf[it.target] }
+        val blasts = world.events.filterIsInstance<Exploded>().filter { it.by == world.soldier.id }
+        val arrivals = world.events.filterIsInstance<Arrived>()
+        for ((id, squad) in squads) {
+            val men = menOf[id].orEmpty()
+            val fighters = men.filter { it.id !in fleeing }
+            val fallen = fallenOf[id].orEmpty()
+            var cost = fallen.sumOf { if (world.foe(it.target)?.kind == FoeKind.SARDAR) Nerve.SARDAR else Nerve.DEATH / squad.size }
+            val hit = hitsOn[id]?.first()
+            if (hit != null && squad.crossfire(world.tick, world.soldier.pos, centreOf(fighters) ?: hit.at)) cost += Nerve.CROSSFIRE
+            // The men a blast has just killed were in it too.
+            cost += Nerve.GRENADE * blasts.count { blast ->
+                fighters.any { distance(it.pos, blast.at) <= blast.radius } || fallen.any { distance(it.at, blast.at) <= blast.radius }
+            }
+            squad.lower(cost, led = men.any { it.kind == FoeKind.SARDAR })
+            // Help and calm come after the check, so they never hide a break.
+            val lost = squad.lost()
+            for (level in lost) world.events += NerveLost(id, level)
+
+            var gain = 0.0
+            if (arrivals.any { (_, at) -> fighters.any { distance(it.pos, at) <= Nerve.HELP_RANGE } }) gain += Nerve.HELP
+            if (fighters.isNotEmpty() && fighters.none { below.engaged(world, it) }) gain += Nerve.RECOVER * DT
+            squad.morale = min(Nerve.START, squad.morale + gain)
+            squad.remember()
+
+            if (NerveLevel.BROKEN in lost) scatter(world, below, men)
+            else if (NerveLevel.SHAKEN in lost) shake(world, below, fighters)
+        }
+    }
+
+    internal fun isBroken(man: Long) = squads.getValue(squadOf.getValue(man)).morale <= Nerve.BROKEN + ROUNDING
+
+    /** How many of his squad can still fight. */
+    internal fun comrades(world: World, man: Long): Int {
+        val squad = squadOf[man] ?: return 0
+        return world.foes.count { it.hostile && squadOf[it.id] == squad }
+    }
+
+    /** A man who gives up or gets away still lives, so his squad feels half a loss. A Sardar who gives up costs as much as one who falls. */
+    internal fun charge(world: World, foe: Foe) {
+        val id = squadOf.getValue(foe.id)
+        val squad = squads.getValue(id)
+        val cost = if (foe.surrendered && foe.kind == FoeKind.SARDAR) Nerve.SARDAR else Nerve.DEATH / squad.size / 2
+        squad.lower(cost, led = world.foes.any { it.hostile && it.kind == FoeKind.SARDAR && squadOf[it.id] == id })
+    }
+
+    private fun centreOf(men: List<Foe>) = if (men.isEmpty()) null else men.fold(Vec2(0.0, 0.0)) { sum, man -> sum + man.pos } * (1.0 / men.size)
+
+    override fun copy() = Morale().also {
+        for ((id, squad) in squads) it.squads[id] = squad.copy()
+        it.squadOf += squadOf
+        for ((man, flight) in fleeing) it.fleeing[man] = flight.copy()
+        it.prisoners += prisoners
+        it.tying = tying
+        it.tied += tied
+        it.freed += freed
+        it.done += done
+        it.intel += intel
+    }
+
+    override fun digest(into: Digest) = with(into) {
+        addAll(squads.entries) { (id, squad) ->
+            add(id)
+            squad.digest(this)
+        }
+        addAll(squadOf.entries) { (man, squad) ->
+            add(man)
+            add(squad)
+        }
+        addAll(fleeing.entries) { (man, flight) ->
+            add(man)
+            flight.digest(this)
+        }
+        addAll(prisoners.entries) { (man, prisoner) ->
+            add(man)
+            add(prisoner.since)
+            addOptional(prisoner.dropped) { add(it) }
+            add(prisoner.alone)
+        }
+        addOptional(tying) {
+            add(it.who)
+            add(it.ticks)
+        }
+        addAll(tied.entries) { (man, left) ->
+            add(man)
+            add(left.pos)
+            add(left.heading)
+        }
+        addAll(freed.entries) { (person, shelter) ->
+            add(person)
+            add(shelter)
+        }
+        addAll(done) {
+            add(it.who)
+            add(it.kind)
+        }
+        addAll(intel.entries) { (man, id) ->
+            add(man)
+            add(id)
+        }
+    }
+
+    companion object {
+        const val NAME = "n026"
+
+        /** For those who only look. It leaves the world as it is. */
+        internal fun peek(world: World) = world.parts[NAME] as Morale?
+
+        fun of(world: World): Morale = world.parts.getOrPut(NAME) { Morale() } as Morale
+    }
+}
+
+/** The whole game up to here, with squads that can lose their nerve. */
+fun Rules.withMorale(below: Below): Rules = this
+    .with(Stage.AI) { world -> Morale.of(world).enrol(world, below.squads(world)) }
+    .with(Stage.AI) { world -> Morale.of(world).runAway(world, below) }
+    .with(Stage.AI, ::holdFire)
+    .with(Stage.AI) { world -> Morale.of(world).walkFreed(world, below) }
+    // Late enough to see the hits of this tick and the reinforcements that the director brings in after them.
+    .with(Stage.ITEMS) { world -> Morale.of(world).noticeHarm(world) }
+    .with(Stage.ITEMS) { world -> Morale.of(world).weigh(world, below) }
+    .with(Stage.ITEMS) { world -> Morale.of(world).tie(world) }
+    .with(Stage.ITEMS) { world -> Morale.of(world).watch(world, below) }

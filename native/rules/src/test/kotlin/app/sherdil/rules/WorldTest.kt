@@ -4,6 +4,8 @@ import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WorldTest {
     private val range = SCENARIOS.getValue("range")()
@@ -25,6 +27,32 @@ class WorldTest {
         world.items.clear()
         assertEquals(SCENARIOS.getValue("range")(), range)
         assertEquals(250.0, range.world(seed = 7).cover[1].hp)
+    }
+
+    @Test
+    fun `World · every authored thing arrives and nothing is shared`() {
+        val route = mutableListOf(Vec2(1.0, 1.0), Vec2(2.0, 1.0))
+        val zones = mutableListOf(Zone(Shape.Box(1.0, 1.0, 3.0, 3.0), Surface.SNOW, ground = 12.0))
+        val lamps = mutableListOf(Vec2(4.0, 4.0))
+        val camp = Scenario(
+            "camp", Size(40.0, 40.0), Vec2(30.0, 30.0),
+            items = listOf(ScenarioItem(50, "bandage", Vec2(3.0, 5.0), count = 3)),
+            foes = FoeKind.entries.mapIndexed { index, kind -> ScenarioFoe(index + 1L, kind, Vec2(index + 1.0, 9.0), Routine.Patrol(route)) },
+            zones = zones,
+            weather = Weather.FOG,
+            lamps = lamps,
+        )
+        val world = camp.world(seed = 7)
+        val patrol = Routine.Patrol(route.toList())
+        assertEquals(FoeKind.entries.map { Triple(it, it.hp, patrol) }, world.foes.map { Triple(it.kind, it.hp, it.routine) })
+        assertEquals(listOf(listOf(50L, "bandage", Vec2(3.0, 5.0), 3)), world.items.map { listOf(it.id, it.itemId, it.pos, it.count) })
+        assertEquals("camp" to Weather.FOG, world.scenarioId to world.weather)
+
+        val authored = zones.toList() to lamps.toList()
+        listOf(route, zones, lamps).forEach { it.clear() }
+        assertEquals(authored, world.zones to world.lamps)
+        assertEquals(Surface.SNOW, world.terrain.surface(Vec2(2.0, 2.0)))
+        assertEquals(patrol, world.foes[0].routine)
     }
 
     @Test
@@ -63,5 +91,12 @@ class WorldTest {
 
         world.foes.removeAll { it.id == 12L }
         assertEquals(13, world.addItem("bandage", Vec2(6.0, 6.0)))
+        world.items.removeAll { it.id == 13L }
+        assertEquals(14, world.addFoe(FoeKind.SARDAR, Vec2(7.0, 7.0)))
+
+        val crowd = SCENARIOS.getValue("crowd")().world(seed = 7)
+        val highest = with(crowd) { foes.map { it.id } + items.map { it.id } + cover.map { it.id } }.max()
+        assertTrue(crowd.addFoe(FoeKind.SARDAR, Vec2(1.0, 1.0)) > highest)
+        assertNull(crowd.problem(), "Cover without an authored id gets a fresh one")
     }
 }

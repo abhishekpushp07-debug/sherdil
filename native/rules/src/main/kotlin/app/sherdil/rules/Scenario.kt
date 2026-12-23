@@ -10,7 +10,20 @@ data class ScenarioCover(val kindId: String, val shape: Shape, val id: Long? = n
 /** An itemId that names a weapon is a loaded gun. */
 data class ScenarioItem(val id: Long, val itemId: String, val pos: Vec2, val count: Int = 1)
 
-data class ScenarioFoe(val id: Long, val kind: FoeKind, val pos: Vec2, val routine: Routine = Routine.Stand)
+data class ScenarioFoe(
+    val id: Long,
+    val kind: FoeKind,
+    val pos: Vec2,
+    val routine: Routine = Routine.Stand,
+    /** He is there on every level and never copied, such as the man with the intel. */
+    val always: Boolean = false,
+)
+
+/** Someone who takes no part in the fight. Nothing can hurt him. */
+data class ScenarioCivilian(val id: Long, val pos: Vec2)
+
+/** What the soldier wears at the start. Each piece is new. */
+data class Kit(val vest: ArmourLevel? = null, val helmet: ArmourLevel? = null)
 
 /** One authored starting position. It is plain data, and a world built from it shares nothing mutable with it. */
 data class Scenario(
@@ -23,8 +36,12 @@ data class Scenario(
     val zones: List<Zone> = emptyList(),
     val weather: Weather = Weather.CLEAR,
     val lamps: List<Vec2> = emptyList(),
+    val kit: Kit = Kit(),
+    val civilians: List<ScenarioCivilian> = emptyList(),
+    /** The level that the number of foes was scaled for. Null as the author wrote it. */
+    val level: Difficulty? = null,
 ) {
-    private val placedIds get() = cover.mapNotNull { it.id } + items.map { it.id } + foes.map { it.id }
+    private val placedIds get() = cover.mapNotNull { it.id } + items.map { it.id } + foes.map { it.id } + civilians.map { it.id }
 
     /** Everything that stops this scenario from being played, in words an author can act on. */
     fun problems(): List<String> {
@@ -42,15 +59,24 @@ data class Scenario(
                     !piece.shape.fitsIn(map) -> add("Cover $label is outside the map")
                     soldier in piece.shape -> add("Soldier starts inside cover $label")
                 }
-                for (foe in foes) if (foe.pos in piece.shape) add("Foe ${foe.id} starts inside cover $label")
+                for (foe in foes) if (piece.shape.holds(foe.pos)) add("Foe ${foe.id} starts inside cover $label")
+                for (civilian in civilians) if (piece.shape.holds(civilian.pos)) add("Civilian ${civilian.id} starts inside cover $label")
             }
-            for (item in items) if (item.pos !in map) add("Item ${item.id} is outside the map")
+            for (item in items) {
+                if (item.pos !in map) add("Item ${item.id} is outside the map")
+                val row = itemRow(item.itemId)
+                if (row == null) add("Item ${item.id} has the unknown id ${item.itemId}")
+                // A gun keeps its own rounds and a vest its own wear, so a second one needs its own item.
+                if (item.count < 1) add("Item ${item.id} needs a count of 1 or more")
+                else if (item.count > 1 && (row?.kind == ItemKind.WEAPON || row?.wear != null)) add("Item ${item.id} is one piece, so its count must be 1")
+            }
             for (foe in foes) {
                 if (foe.pos !in map) add("Foe ${foe.id} is outside the map")
                 if (foe.routine is Routine.Patrol && foe.routine.points.any { it !in map }) {
                     add("Foe ${foe.id} patrols outside the map")
                 }
             }
+            for (civilian in civilians) if (civilian.pos !in map) add("Civilian ${civilian.id} is outside the map")
             lamps.forEachIndexed { index, lamp -> if (lamp !in map) add("Lamp #${index + 1} is outside the map") }
             zones.forEachIndexed { index, zone ->
                 if (!zone.shape.isSolid() || !zone.shape.fitsIn(map)) add("Zone #${index + 1} does not fit the map")
@@ -61,6 +87,7 @@ data class Scenario(
     fun world(seed: Long, options: Options = Options()): World {
         val problems = problems()
         require(problems.isEmpty()) { "Invalid scenario $id: ${problems.joinToString()}" }
+        require(level == null || level == options.difficulty) { "Scenario $id is scaled for $level, not ${options.difficulty}" }
         var nextId = maxOf(SOLDIER_ID, placedIds.maxOrNull() ?: SOLDIER_ID) + 1
         val cover = cover.map { checkNotNull(it.kind).let { kind -> Cover(it.id ?: nextId++, kind, it.shape, kind.hp) } }
         val items = items.map { item ->
@@ -72,12 +99,15 @@ data class Scenario(
         man[Slot.SIDE] = Gun(nextId++, Weapon.PISTOL)
         man.ammo.add(Calibre.MM556, 90)
         man.ammo.add(Calibre.MM9, 26)
+        man.vest = kit.vest?.newVest()
+        man.helmet = kit.helmet?.newHelmet()
         return World(
             seed = seed,
             size = size,
             soldier = man,
             nextId = nextId,
-            foes = foes.map { Foe(it.id, it.kind, it.pos, it.kind.hp, it.routine) },
+            foes = foes.map { Foe(it.id, it.kind, it.pos, it.kind.hp, it.routine.copy()) },
+            civilians = civilians.map { Civilian(it.id, it.pos) },
             items = items,
             cover = cover,
             zones = zones,
