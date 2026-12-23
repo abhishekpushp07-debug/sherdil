@@ -1,10 +1,13 @@
 package app.sherdil.firstnight
 
+import app.sherdil.rules.Action
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
+import app.sherdil.rules.Feed
 import app.sherdil.rules.Part
 import app.sherdil.rules.Remedy
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
@@ -15,6 +18,9 @@ import app.sherdil.save.SaveWriter
 
 private const val HURT_BELOW = 60.0
 private const val QUIET_TICKS = 2L * TICKS_PER_SECOND
+
+/** So long he must be able to heal without a break, or the button would blink whenever he slips out of cover and back. */
+private const val STEADY_TICKS = TICKS_PER_SECOND / 2L
 private const val ROUNDS = 2
 private const val ROUND_TICKS = 12 * TICKS_PER_SECOND
 private const val REST_TICKS = 30L * TICKS_PER_SECOND
@@ -32,6 +38,9 @@ class HealHint : Part {
     internal var ended: Long? = null
     internal var lastHit: Long? = null
 
+    /** The first tick of the time in which he could heal behind cover, up to now. */
+    internal var steadySince: Long? = null
+
     /** He has healed himself once, so there is nothing left to tell. */
     internal var learned = false
 
@@ -41,7 +50,10 @@ class HealHint : Part {
         if (world.events.any { it is Event.Hit && it.target == soldier.id }) lastHit = world.tick
         val quiet = lastHit?.let { world.tick - it >= QUIET_TICKS } ?: true
         val rested = ended?.let { world.tick - it > REST_TICKS } ?: true
-        shown = !learned && rounds < ROUNDS && rested && quiet && soldier.shelter != null && soldier.hp < HURT_BELOW && soldier.bag.any { it.itemId == Remedy.BANDAGE.id }
+        val could = soldier.shelter != null && soldier.handsCanHeal && soldier.hp < HURT_BELOW && soldier.bag.any { it.itemId == Remedy.BANDAGE.id }
+        steadySince = if (could) steadySince ?: world.tick else null
+        val steady = steadySince?.let { world.tick - it >= STEADY_TICKS } ?: false
+        shown = !learned && rounds < ROUNDS && rested && quiet && steady
         if (!shown || ++ticks < ROUND_TICKS) return
         rounds++
         ticks = 0
@@ -54,6 +66,7 @@ class HealHint : Part {
         it.ticks = ticks
         it.ended = ended
         it.lastHit = lastHit
+        it.steadySince = steadySince
         it.learned = learned
     }
 
@@ -63,6 +76,7 @@ class HealHint : Part {
         add(ticks)
         addOptional(ended) { add(it) }
         addOptional(lastHit) { add(it) }
+        addOptional(steadySince) { add(it) }
         add(learned)
     }
 
@@ -70,6 +84,9 @@ class HealHint : Part {
         const val NAME = "n041.heal"
     }
 }
+
+/** The rules let him give up a reload to heal, but nothing else, and not a belt past its middle. Belts are left out whole. */
+private val Soldier.handsCanHeal get() = action == null || action is Action.Reload && gun?.weapon?.feed != Feed.BELT
 
 /** While this is not null the heal button pulses, and the word stands beside it. */
 val World.healHint: Word? get() = Word.HEAL.takeIf { status == Status.PLAYING && (parts[HealHint.NAME] as HealHint?)?.shown == true }
@@ -87,6 +104,7 @@ object HealHintCodec : PartCodec<HealHint> {
         int(part.ticks)
         optional(part.ended) { long(it) }
         optional(part.lastHit) { long(it) }
+        optional(part.steadySince) { long(it) }
         flag(part.learned)
     }
 
@@ -97,6 +115,7 @@ object HealHintCodec : PartCodec<HealHint> {
             ticks = int()
             ended = optional { long() }
             lastHit = optional { long() }
+            steadySince = optional { long() }
             learned = flag()
         }
     }
