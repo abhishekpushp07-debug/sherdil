@@ -86,12 +86,15 @@ internal class ChaseCamera {
         val delta = Math.toRadians(-180.0 / 19.0 - look)
         val yardReach = (1 - close) * (10.1 * cos(delta) - 3.75 * sin(delta)) + close * 6.7 * cos(down)
         val yardLift = (1 - close) * (3.75 * cos(delta) + 10.1 * sin(delta)) + close * 6.7 * sin(down)
-        // Ease into the six-metre signal room from any side, including the east stair.
-        // The boom follows the soldier's position independently of look gestures and
-        // the room/roof switch. A shorter boom needs less tilt to keep both boots in view.
+        // Ease into the signal room from all sides, including the east stair.
+        // For the larger armoury, track the north entry aisle so the full gable
+        // remains in view along the bank and the lens clears the lintel at the door.
         val dx = max(0.0, abs(foot.x - 84.0) - 3.0)
         val dz = max(0.0, abs(foot.y - 96.0) - 3.0)
-        val u = max(0.0, 1.0 - sqrt(dx * dx + dz * dz) / 7.6)
+        val across = max(0.0, abs(foot.x - 54.3) - .35)
+        val along = max(0.0, abs(foot.y - 94.5) - 2.8)
+        val distance = min(sqrt(dx * dx + dz * dz) / 7.6, sqrt(across * across + along * along) / 5.6)
+        val u = max(0.0, 1.0 - distance)
         val room = u * u * (3.0 - 2.0 * u)
         val inside = Math.toRadians(7.0 - look)
         val reach = yardReach + room * (4.25 * cos(inside) - yardReach)
@@ -129,7 +132,7 @@ internal class ChaseCamera {
             // Looking down from above it still cuts away the complete overhead batch.
             return world.soldier.raised > 0 || eyeY < 6.25 || crossing(foot, eye, SIGNAL) == null
         }
-        if (id == -3L) return crossing(foot, eye, ARMOURY) == null
+        if (id == -3L) return eyeY < 6.25 || crossing(foot, eye, ARMOURY) == null
         if (id <= 0) return true
         val piece = world.cover.firstOrNull { it.id == id } ?: return false
         // Keep all extant bunker surfaces in the depth pass. Only the section

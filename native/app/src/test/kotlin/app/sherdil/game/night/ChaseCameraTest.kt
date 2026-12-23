@@ -82,6 +82,28 @@ class ChaseCameraTest {
         assertTrue(cam.project(.5, 4.0,40.0).y in 370f..510f)
     }
 
+    @Test fun enterUnderTheArmouryEavesWithoutLosingTheDoorFrameOrTheSoldier() {
+        for (width in listOf(864, 1280)) {
+            val world = NightSession().world
+            val cam = ChaseCamera().apply {
+                resize(width, 720)
+                turn(180.0 - yawDegrees, 0.0)
+            }
+            var last = 0.0
+            for (i in 0..89) {
+                val z = 84.0 + .14 * i
+                world.soldier.pos = Vec2(54.3, z)
+                cam.follow(world)
+                if (i > 0) assertTrue("Abrupt lens motion at $z", kotlin.math.abs(cam.eyeZ - last) < .51)
+                last = cam.eyeZ
+                val feet = cam.project(54.3, 4.0, z)
+                assertTrue(feet.depth > 0 && feet.y in 350f..700f)
+                if (z >= 91.5) assertTrue("Above lintel at $z", cam.eyeY < 6.25)
+                assertTrue("Lost roof at $z", cam.showPiece(-3L, world))
+            }
+        }
+    }
+
     @Test fun hidingCoverTracksTheRocksOwnTreadAndRestoresAfterTheTurn() {
         val world = chowki7().start(7L)
         val cam = ChaseCamera()
@@ -95,8 +117,11 @@ class ChaseCameraTest {
         assertFalse(cam.showPiece(9999L,world))
         world.soldier.pos = Vec2(54.0,96.0)
         cam.follow(world)
-        assertFalse(cam.showPiece(-3L,world))
+        assertTrue(cam.showPiece(-3L,world))
         assertTrue(cam.showPiece(-2L,world))
         assertFalse(cam.showPiece(237L,world))
+        cam.turn(0.0, -38.0)
+        cam.follow(world)
+        assertFalse("Keep the overhead cutaway for steep downward looks", cam.showPiece(-3L,world))
     }
 }

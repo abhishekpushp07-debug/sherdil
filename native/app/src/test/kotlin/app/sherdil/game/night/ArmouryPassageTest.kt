@@ -55,9 +55,13 @@ class ArmouryPassageTest {
                     val t = ((frame - start).toDouble() / (end - start)).coerceIn(0.0, 1.0)
                     return t * t * (3 - 2 * t)
                 }
-                val look = 310 + 76 * sweep(0, 80) + 120 * sweep(91, 189) + 24 * sweep(189, 224)
+                val look = 310 + 76 * sweep(0, 80) + 148 * sweep(91, 198)
                 camera.turn(Math.IEEEremainder(look - camera.yawDegrees, 360.0), 0.0)
                 camera.follow(world)
+                if (frame >= 199) {
+                    assertTrue("Camera above the entrance on $frame", camera.eyeY < 6.25)
+                    assertTrue("Missing gable on $frame", camera.showPiece(-3L, world))
+                }
                 checkNotNull(recorder).write(tape, camera, frame)
             }
         }
