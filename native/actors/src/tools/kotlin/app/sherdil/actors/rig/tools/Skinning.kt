@@ -15,7 +15,12 @@ fun skinAt(p: Vec3, follows: Follows): List<Pair<Int, Double>> {
     val skin = Weights()
     when (follows) {
         Follows.HEAD -> skin.add(Bone.HEAD.joint, 1.0)
-        Follows.NECK -> trunk(p, 1.0, skin, nods = true)
+        Follows.NECK -> {
+            // Where the gaiter lies on the collar it moves with the collar.
+            val lies = smooth(0.030, 0.013, JACKET.at(p))
+            trunk(p, 1 - lies, skin, nods = true)
+            if (lies > 0) for ((joint, share) in skinAt(p - JACKET.slope(p) * JACKET.at(p).coerceIn(-0.02, 0.02), Follows.JACKET)) skin.add(joint, share * lies)
+        }
         Follows.HANDS -> arm(p, sideOf(p), 1.0, skin)
         Follows.LEGS -> {
             // Trousers that reach under the jacket move with the cloth lying over them.

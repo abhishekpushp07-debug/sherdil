@@ -13,6 +13,8 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.shootAt
+import app.sherdil.save.SaveReader
+import app.sherdil.save.SaveWriter
 import app.sherdil.save.assertPartIsSaved
 import kotlin.math.PI
 import kotlin.test.Test
@@ -62,6 +64,7 @@ class FingerprintTest {
         "where he falls back to" to { hurt[8] = Hurt(there, quiet = 5) },
         "he is down" to { hurt[8] = Hurt(null, quiet = 5) },
         "how long it is quiet" to { hurt[8] = Hurt(here, quiet = 6) },
+        "who has healed" to { healed += 9 },
         "who is hurt" to { hurt[9] = checkNotNull(hurt.remove(8)) },
         "who winds up" to { windUp = windUp?.copy(by = 3) },
         "what he throws at" to { windUp = windUp?.copy(target = there) },
@@ -128,6 +131,15 @@ class FingerprintTest {
     }
 
     @Test
+    fun `Fingerprint · an older save can still be read`() {
+        val now = SaveWriter().also { PressureCodec.write(Pressure().also { it.lastPush = 6 }, it) }.done()
+        // The first version ended before the list of those who healed, which is empty here and takes four bytes.
+        val old = SaveReader(now.copyOf(now.size - 4))
+        assertEquals(6, PressureCodec.read(old, version = 1).lastPush)
+        old.finish("It")
+    }
+
+    @Test
     fun `Fingerprint · a save keeps every field`() = assertPartIsSaved(PressureCodec, Pressure().also {
         it.hold = true
         it.strains += mapOf(0L to Strain(0.4, since = 5), 7L to Strain(0.6, since = 8))
@@ -138,6 +150,7 @@ class FingerprintTest {
         it.pushes += mapOf(6L to Spot(1, here, there), 7L to Spot(2, there, here))
         it.lastTry = 5
         it.hurt += mapOf(8L to Hurt(here, quiet = 5), 9L to Hurt(null, quiet = 5))
+        it.healed += setOf(4L, 9L)
         it.windUp = WindUp(by = 2, here)
         it.used += mapOf(2L to 1, 3L to 2)
         it.flanks += mapOf(4L to Flank(Avoid(here, 0.5), there, ticks = 8, yelled = true), 5L to Flank(Avoid(there, 1.5), null))

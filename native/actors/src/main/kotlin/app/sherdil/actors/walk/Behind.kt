@@ -43,6 +43,10 @@ private const val HIND_HEEL = -0.55
 /** He bends his elbows this much more for each step down, in radians, so that his hands stay clear of the wall. */
 private const val HANDS_IN = 0.45
 
+/** So much further his back bends once he is down, in radians. It takes the end of the drop and brings the helmet below the edge. */
+private const val GIVES = 0.20
+private const val GIVE_SPEED = 2.6
+
 /** How far he leans out round the edge of high cover, in radians. */
 private const val ROUND_THE_EDGE = 0.26
 
@@ -79,6 +83,8 @@ internal class Behind : Floor() {
     private var leanY = Spring(0.0, 14.0)
     private var height = Spring(0.0, 14.0)
     private var sway = Spring(0.0, 16.0)
+    private var give = Spring(0.0, 14.0)
+    private var wasDown = false
     private lateinit var habits: Habits
 
     override fun observe(world: World, body: Body, from: Handover) {
@@ -145,6 +151,8 @@ internal class Behind : Floor() {
         leanY = Spring(lean.y, 14.0)
         height = Spring(0.0, 14.0)
         sway = Spring(plan.sway, 16.0)
+        give = Spring(0.0, 14.0)
+        wasDown = low.at >= 2
     }
 
     /** How far he still has to go to the side to look round the edge, or back again. */
@@ -246,7 +254,15 @@ internal class Behind : Floor() {
         val right = boots.first { it.side == Side.RIGHT }.foot
         val stride = strideAt(low.at, Gait.STILL)
         val ahead = forward(hips.at)
+        // The drop ends in his back: it goes on giving way for a moment when his hips are down already.
+        val down = low.at >= 2
+        val stoop = give.follow(if (down && wasDown) GIVES else 0.0)
+        // His hips have stopped, but his shoulders still have the speed of the fall.
+        if (down && !wasDown) give.speed = GIVE_SPEED
+        wasDown = down
         val bow = bowAt(low.at)
+        // It straightens as he rises.
+        val bent = stoop * (low.at - 1).coerceIn(0.0, 1.0)
         val carries = if (left.planted == right.planted) 0.0 else if (left.planted) -0.04 else 0.04
         sway.follow(carries)
         val drift = Vec2(driftX.follow(0.0), driftY.follow(0.0))
@@ -256,7 +272,7 @@ internal class Behind : Floor() {
         val ground = world.terrain.height(body.pos)
         var plan = Plan(
             body.pos, ground, drift - ahead * backAt(low.at), sway.at, ground + stride.hips, hips.at, hips.at, hips.at,
-            lean + ahead * bow, bow, habits.breath(world.tick) * 3.0, stride.arms, stride.elbow + HANDS_IN * min(low.at, 2.0), left, right,
+            lean + ahead * bow, bow, habits.breath(world.tick) * 3.0, stride.arms, stride.elbow + HANDS_IN * min(low.at, 2.0), left, right, bent,
         )
         // His hips come down to a leg that would be too short.
         val short = Side.entries.filter { plan.foot(it).planted }.maxOfOrNull { tooHigh(hips(plan).of(it), boot(plan.foot(it)).ankle) } ?: 0.0

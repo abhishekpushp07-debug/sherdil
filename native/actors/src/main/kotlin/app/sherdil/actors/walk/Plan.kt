@@ -77,6 +77,8 @@ internal data class Plan(
     val elbow: Double,
     val left: Foot,
     val right: Foot,
+    /** How much further his back bends than the lean, in radians. His pelvis takes no part in it, so his legs do not notice. */
+    val stoop: Double = 0.0,
 ) {
     fun foot(side: Side) = if (side == Side.LEFT) left else right
 }
@@ -97,7 +99,7 @@ internal fun blend(before: Plan, from: Plan, to: Plan, t: Double): Plan {
     return Plan(
         spot { it.root }, mix { it.ground }, spot { it.drift }, mix { it.sway }, mix { it.height }, mix { it.hips }, mix { it.chest }, mix { it.head },
         spot { it.lean }, mix { it.bow }, mix { it.breath }, mix { it.arms }, mix { it.elbow },
-        blend(from.left, to.left, t), blend(from.right, to.right, t),
+        blend(from.left, to.left, t), blend(from.right, to.right, t), mix { it.stoop },
     )
 }
 

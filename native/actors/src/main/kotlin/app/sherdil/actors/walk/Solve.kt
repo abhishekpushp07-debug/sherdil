@@ -202,7 +202,7 @@ private fun carries(foot: Foot): Set<Sole> = when {
 private fun Pose.trunk(plan: Plan, model: Quat, pelvis: Quat) {
     val stride = plan.stride()
     // The shoulders turn against the hips. The three joints of the back share the way evenly.
-    val chest = model * attitude(leaning(plan.lean, 1.0), right(plan.chest + 0.12 * stride * plan.arms).at(0.0))
+    val chest = model * attitude(leaning(plan.lean + forward(plan.chest) * plan.stoop, 1.0), right(plan.chest + 0.12 * stride * plan.arms).at(0.0))
     val back = slerp(Quat.IDENTITY, pelvis.inverse() * chest, 1.0 / 3)
     for (bone in listOf(Bone.WAIST, Bone.SPINE, Bone.CHEST)) this[bone] = back
     // He keeps his eyes level, so the head leans less than the trunk.

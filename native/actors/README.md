@@ -46,6 +46,8 @@ Start and blend from `AT_EASE`, never from a bare `Pose()`. That one is the skel
 
 ### Hold a gun
 
+`heldGun(weapon, gun, hands)` in the tools draws the real mesh, with box and bolt where `Handling` has them. `GUNS` holds each weapon's near mesh (about 1,500 triangles at most) and far mesh (about 300). `soldier.meshIn(slot)` names the mesh for a place on him, or null when it is empty.
+
 Do it in this order. **Any change to the trunk after a reach breaks the hold.** Turn the trunk before the left hand goes to the fore-end.
 
 1. Blend the walk and the upper body.
