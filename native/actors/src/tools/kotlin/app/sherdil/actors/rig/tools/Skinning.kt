@@ -21,10 +21,13 @@ fun skinAt(p: Vec3, follows: Follows): List<Pair<Int, Double>> {
         Follows.JACKET -> {
             val side = sideOf(p)
             val shoulder = local(p, upperArm(side))
-            val share = smooth(-0.055, 0.05, -shoulder.y) * (1 - smooth(0.075, 0.125, hypot(shoulder.x, shoulder.z)))
-            hips(p, (1 - share) * (1 - share), skin)
-            skin.add(Helper.SHOULDER_R, side, 2 * share * (1 - share))
-            arm(p, side, share * share, skin)
+            // The deltoid turns by halves and stays round. The armpit is drawn straight between ribs and sleeve and takes cloth from both.
+            val top = smooth(-0.045, 0.030, shoulder.x * side.sign)
+            val share = smooth(-0.060, mix(0.138, 0.095, top), -shoulder.y) * (1 - smooth(mix(0.055, 0.080, top), mix(0.162, 0.130, top), hypot(shoulder.x, shoulder.z)))
+            val round = share * (1 - share) * top
+            hips(p, 1 - share - round, skin)
+            skin.add(Helper.SHOULDER_R, side, 2 * round)
+            arm(p, side, share - round, skin)
         }
     }
     return skin.strongest()

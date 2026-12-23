@@ -25,10 +25,28 @@ private val LOOKS: Map<String, () -> File> = mapOf(
     "chest" to { turning("chest", SOLDIER, Vec3(0.0, 1.25, 0.0), 0.95, listOf(0, 45, 90, 180), 460, 600) },
     "legs" to { turning("legs", SOLDIER, Vec3(0.0, 0.48, 0.0), 1.05, listOf(0, 45, 90, 180), 420, 640) },
     "boots" to { turning("boots", SOLDIER, Vec3(0.0, 0.12, -0.03), 0.40, listOf(0, 45, 90, 180), 460, 460) },
+    "overhead" to {
+        watch("overhead", 2.0, 16, 8, 230, 330, camera = { Camera.around(Vec3(0.0, 1.45, 0.0), 0.0, 1.30) }) { time -> SOLDIER.posed(overhead(sin(PI * time / 2))) }
+    },
+    "overhead-back" to {
+        turning("overhead-back", SOLDIER, Vec3(0.0, 1.50, 0.0), 1.10, listOf(0, 60, 120, 180), 460, 560, overhead(1.0))
+    },
+    "thigh" to { turning("thigh", SOLDIER, Vec3(0.0, 0.85, -0.10), 0.90, listOf(0, 45, 90, 150), 460, 560, Pose().apply { bend(thigh(Side.RIGHT), flex = 90.0); bend(shin(Side.RIGHT), flex = 90.0) }) },
     "bends" to {
         watch("bends", 2.0, 12, camera = { Camera.around(MIDDLE, 60.0, 2.3) }) { time -> SOLDIER.posed(bends(sin(PI * time / 2))) }
     },
 )
+
+/** Both hands from the thighs to a high shelf. */
+fun overhead(share: Double) = Pose().apply {
+    for (side in Side.entries) {
+        val low = Vec3(0.26, 0.90, -0.04)
+        val ahead = Vec3(0.24, 1.42, -0.46)
+        val high = Vec3(0.17, 2.0, -0.10)
+        val at = mix(mix(low, ahead, share), mix(ahead, high, share), share)
+        reachWrist(side, if (side == Side.RIGHT) at else at.mirrored())
+    }
+}
 
 /** Every large joint from straight to folded. */
 private fun bends(share: Double) = Pose().apply {
