@@ -76,24 +76,24 @@ private fun targetFactor(world: World, shooter: Body, target: Body, peeking: Dou
 /** Reloading round by round leaves the gun ready between rounds. */
 internal val Soldier.actionAllowsAim get() = action == null || action is Action.Reload && gun?.weapon?.feed == Feed.PER_ROUND
 
-/** The rule of docs/v2/ACCURACY.md. A shot that can hit at all has between 2 and 95 in a hundred. */
+/** The rule of docs/v2/ACCURACY.md. Range is what the parts of the gun leave of its ranges. A shot that can hit at all has between 2 and 95 in a hundred. */
 fun hitChance(
     world: World, shooter: Body, target: Body, weapon: Weapon, bloom: Double = 0.0,
-    gait: Gait = (shooter as? Soldier)?.gait ?: Gait.STILL,
-) = chance(world, shooter, target, weapon, bloom, gait, peeking = Accuracy.PEEKING)
+    gait: Gait = (shooter as? Soldier)?.gait ?: Gait.STILL, range: Double = 1.0,
+) = chance(world, shooter, target, weapon, bloom, gait, range, peeking = Accuracy.PEEKING)
 
 /** What decides whether his aim is good enough to fire. A man who peeks is worth a shot although half of them miss. */
 fun aimChance(
     world: World, shooter: Body, target: Body, weapon: Weapon, bloom: Double = 0.0,
-    gait: Gait = (shooter as? Soldier)?.gait ?: Gait.STILL,
-) = chance(world, shooter, target, weapon, bloom, gait, peeking = null)
+    gait: Gait = (shooter as? Soldier)?.gait ?: Gait.STILL, range: Double = 1.0,
+) = chance(world, shooter, target, weapon, bloom, gait, range, peeking = null)
 
 private fun chance(
-    world: World, shooter: Body, target: Body, weapon: Weapon, bloom: Double, gait: Gait, peeking: Double?,
+    world: World, shooter: Body, target: Body, weapon: Weapon, bloom: Double, gait: Gait, range: Double, peeking: Double?,
 ): Double {
     if (shooter is Soldier && !shooter.actionAllowsAim) return 0.0
     val high = heightFactor(world, shooter, target)
-    val steady = reach(shooter, target, weapon, gait, high)
+    val steady = reach(shooter, target, weapon, gait, high, range)
     if (steady <= 0.0) return 0.0
     val seen = targetFactor(world, shooter, target, peeking)
     if (seen <= 0.0) return 0.0
@@ -102,8 +102,8 @@ private fun chance(
 }
 
 /** What movement and range leave of a shot. 0 when nobody can hit from there, whatever the target does. */
-private fun reach(shooter: Body, target: Body, weapon: Weapon, gait: Gait, high: Double) =
-    moveFactor(weapon, gait) * rangeFactor(weapon, distance(shooter.pos, target.pos), high)
+private fun reach(shooter: Body, target: Body, weapon: Weapon, gait: Gait, high: Double, range: Double) =
+    moveFactor(weapon, gait) * rangeFactor(weapon, distance(shooter.pos, target.pos) / range, high)
 
 /** Someone the soldier may shoot. */
 val Foe.hostile get() = hp > 0.0 && !surrendered
@@ -119,9 +119,9 @@ private fun urgency(a: Foe, bandA: Double, b: Foe, bandB: Double, current: Long?
  * First whoever aims at him, then the foe he already has, then the nearest, then the most exposed, then the lowest id.
  * It can also tell whom he would choose with another weapon in his hand.
  */
-fun bestTarget(world: World, weapon: Weapon? = world.soldier.gun?.weapon, current: Long? = world.soldier.aim.target): Long? {
+fun bestTarget(world: World, gun: Gun? = world.soldier.gun, current: Long? = world.soldier.aim.target): Long? {
     val soldier = world.soldier
-    if (weapon == null) return null
+    val weapon = gun?.weapon ?: return null
     if (soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
     var best: Foe? = null
     var bestBand = 0.0
@@ -133,7 +133,7 @@ fun bestTarget(world: World, weapon: Weapon? = world.soldier.gun?.weapon, curren
         val band = floor(metres / BAND)
         // Sight costs far more than the rest, so he looks only at a man who would come first or level.
         val order = if (best == null) 1 else urgency(foe, band, best, bestBand, current)
-        if (order < 0 || reach(soldier, foe, weapon, soldier.gait, heightFactor(world, soldier, foe)) <= 0.0) continue
+        if (order < 0 || reach(soldier, foe, weapon, soldier.gait, heightFactor(world, soldier, foe), gun.range) <= 0.0) continue
         val open = targetFactor(world, soldier, foe)
         if (open <= 0.0) continue
         if (order == 0 && best != null && (open < bestOpen || open == bestOpen && foe.id > best.id)) continue

@@ -303,7 +303,7 @@ internal fun blindFire(world: World, gun: Gun): Boolean {
     val risen = standing(world, shelter, bestSide(world, shelter))
     fun chance(foe: Foe) =
         if (!foe.hostile || distance(risen.pos, foe.pos) > gun.weapon.sight.limit || !canSee(world, risen, foe)) 0.0
-        else hitChance(world, risen, foe, gun.weapon, gun.bloom, soldier.gait)
+        else hitChance(world, risen, foe, gun.weapon, gun.bloom, soldier.gait, gun.range)
 
     var target = shelter.mark?.let(world::foe)?.takeIf { chance(it) > 0.0 }
     if (target == null) {
@@ -316,7 +316,7 @@ internal fun blindFire(world: World, gun: Gun): Boolean {
         }
     }
     // The gun asks for the same standing chance as ever. Only the rounds go wide.
-    if (target == null || aimChance(world, risen, target, gun.weapon, gun.bloom, soldier.gait) < gun.weapon.fireAt) return false
+    if (target == null || aimChance(world, risen, target, gun.weapon, gun.bloom, soldier.gait, gun.range) < gun.weapon.fireAt) return false
     if (civilianInLine(world, risen.pos, target.pos)) {
         soldier.holding = Holding.CIVILIAN
         return false

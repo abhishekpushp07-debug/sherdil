@@ -151,16 +151,16 @@ internal fun drawOnDry(world: World) {
     if (!world.options.autoSidearm || world.controls.reload || soldier.gun?.rounds != 0) return
     // His own shot in this tick was the last. Event.Dry does not say whose gun it was, and an empty gun he chose to hold stays in his hand.
     if (world.events.none { it is Event.Shot && it.who == soldier.id }) return
-    val pistol = soldier[Slot.SIDE]?.takeIf { it.rounds > 0 }?.weapon ?: return
+    val pistol = soldier[Slot.SIDE]?.takeIf { it.rounds > 0 } ?: return
     // A draw makes him forget his target, but not one the player tapped.
     val next = (soldier.aim.tapped ?: bestTarget(world, pistol, current = null))?.let(world::foe) ?: return
     if (inReach(world, next, pistol)) startSwap(world, Slot.SIDE)
 }
 
 /** Whether he would fire this gun at him from where he is, once he stands still. */
-private fun inReach(world: World, foe: Foe, weapon: Weapon) =
-    distance(world.soldier.pos, foe.pos) <= weapon.sight.limit &&
-        aimChance(world, world.soldier, foe, weapon, gait = Gait.STILL) >= weapon.fireAt
+private fun inReach(world: World, foe: Foe, gun: Gun) =
+    distance(world.soldier.pos, foe.pos) <= gun.weapon.sight.limit &&
+        aimChance(world, world.soldier, foe, gun.weapon, gait = Gait.STILL, range = gun.range) >= gun.weapon.fireAt
 
 // The ground
 
@@ -198,6 +198,7 @@ fun takeGun(world: World, item: Item): Boolean {
     world.items -= item
     soldier[slot]?.let { putDown(world, it.weapon.id, gun = it) }
     soldier[slot] = gun
+    if (gun.takes(SUPPRESSOR) && takeOut(soldier, checkNotNull(itemRow(SUPPRESSOR)), 1) == 1) gun.attachments += SUPPRESSOR
     world.events += Event.Picked(item.itemId, 1)
     if (slot == soldier.hand) soldier.aim.unsettle()
     return true

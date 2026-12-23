@@ -148,8 +148,19 @@ internal fun takeItem(world: World) {
     when {
         row.kind == ItemKind.WEAPON -> {}
         row.wear != null -> wear(world, item, row)
+        world.soldier.gunFor(row) != null -> fit(world, item, row)
         else -> takeIntoPack(world, item)
     }
+}
+
+/** The gun a part on the ground goes to: the one in his hand if it takes the part, or else the first that does. */
+private fun Soldier.gunFor(row: ItemRow) = if (row.kind != ItemKind.ATTACHMENT) null else (listOf(gun) + Slot.entries.map { this[it] }).find { it?.takes(row.id) == true }
+
+/** A part goes straight onto a gun he carries. With no such gun it goes into the pack, and onto the next gun he takes that it fits. */
+private fun fit(world: World, item: Item, row: ItemRow) {
+    checkNotNull(world.soldier.gunFor(row)).attachments += row.id
+    if (--item.count == 0) world.items -= item
+    world.events += Event.Picked(row.id, 1)
 }
 
 /** One press puts down units from the bag or the reserve. Rounds have no type in the reserve, so only the plain ones have a name here. */
@@ -227,7 +238,7 @@ internal fun walkOver(world: World) {
 }
 
 /** What goes in the hands or on the body needs no room in the pack. */
-private fun Soldier.fits(row: ItemRow) = row.kind == ItemKind.WEAPON || row.wear != null || room(row) > 0
+private fun Soldier.fits(row: ItemRow) = row.kind == ItemKind.WEAPON || row.wear != null || gunFor(row) != null || room(row) > 0
 
 /** The nearest thing in reach that the take button should name, or null when nothing needs a choice. */
 fun offeredItem(world: World): Item? {
