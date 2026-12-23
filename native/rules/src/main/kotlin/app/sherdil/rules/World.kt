@@ -39,6 +39,8 @@ class World(
     /** Change it only through breakCover and addCover, so sight never uses a piece that is gone. */
     val cover: List<Cover> get() = pieces
     private var coverGrid: CoverGrid? = null
+
+    /** Sight and slide() reuse the list this gives, so call neither while looping over it. */
     internal val grid get() = coverGrid ?: CoverGrid(pieces).also { coverGrid = it }
 
     /** The foes the soldier sees this tick, by id, lowest first. */
@@ -52,6 +54,9 @@ class World(
 
     /** Other modules' state by module name, in name order. */
     val parts = sortedMapOf<String, Part>()
+
+    /** The names of the parts that the scenario's setups made. They belong to the authored world. */
+    internal var authored = emptySet<String>()
 
     /** What the player asks for during this tick. */
     var controls = Input()
@@ -106,6 +111,7 @@ class World(
         it.visible += visible
         it.events += events
         for ((name, part) in parts) it.parts[name] = part.copy()
+        it.authored = authored
     }
 
     /** The first impossible fact about this world, or null when it is sound. */
@@ -124,6 +130,8 @@ class World(
         for (item in items) {
             if (item.pos !in size) return "Item ${item.id} is outside the map"
             if (item.count < 0) return "Item ${item.id} has a negative count"
+            // A gun under another name would be packed as that thing, and the gun lost.
+            if (item.gun != null && item.gun.weapon.id != item.itemId) return "Item ${item.id} is a ${item.itemId} and holds a gun of another kind"
             val new = itemRow(item.itemId)?.durability ?: 0.0
             if (item.left != null && !(item.left > 0.0 && item.left <= new)) return "Item ${item.id} has impossible durability"
         }

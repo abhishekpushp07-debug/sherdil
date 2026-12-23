@@ -43,7 +43,7 @@ class InputLog(
             "This log is for $scenario with seed $seed and $options, not ${world.scenarioId} with ${world.seed} and ${world.options}"
         }
         require(world.tick == 0L) { "A log starts at tick 0, not ${world.tick}" }
-        require(start == null || start == world.startFingerprint()) { "This log began in another start of $scenario, with other people, items or cover" }
+        require(start == null || start == world.startFingerprint()) { "This log began in another start of $scenario, with other people, items, cover or setups" }
         val pilot = script(*changes.toTypedArray())
         while (world.tick < end && world.status == Status.PLAYING) rules.step(world, pilot(world))
         return world

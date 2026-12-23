@@ -30,7 +30,8 @@ fun LossReport.viewAfter(seconds: Double, last: View, lessMotion: Boolean = fals
     val metres = away.x * ahead.x + away.y * ahead.y
     // His far side is the highest in the picture when the camera is above his head, and his near side when it is below.
     val highest = maxOf(atan2(TOP - last.height, metres - SIDE), atan2(TOP - last.height, metres + SIDE))
-    val clear = highest + last.angle / 2
+    // Straight up is the end. Only a camera closer than about a metre and below his head still sees him there.
+    val clear = minOf(highest + last.angle / 2, PI / 2)
     val turned = last.pitch + seconds * if (lessMotion) TURN / 2 else TURN
     return last.copy(pitch = maxOf(last.pitch, minOf(clear, turned)))
 }

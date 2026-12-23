@@ -67,7 +67,10 @@ private const val LOOP_RADIUS = 8.0
 private const val LOOP_POINTS = 24
 private const val POINT_REACH = 0.5
 
-/** Runs a circle to the west and one to the east of where the run began, then rests there. */
+/**
+ * Runs a circle to the west and one to the east of where the run began, then rests there.
+ * It needs about 16 m free to the west and east, and 8 m to the north and south.
+ */
 fun figureEight(): Pilot {
     var start = Vec2(0.0, 0.0)
     var point = 0
