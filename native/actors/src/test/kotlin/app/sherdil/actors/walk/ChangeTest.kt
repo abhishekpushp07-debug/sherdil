@@ -69,7 +69,7 @@ class ChangeTest {
     @Test fun `he does not float when he goes faster or slower`() {
         val steady = moving.associateWith { gait -> film(field(), 90) { stick(gait) }.ticks(40, 90).measure.flight().value }
         val long = mutableListOf<Pair<Double, String>>()
-        for (from in moving) for (to in moving) if (from != to) for (at in 38..60) {
+        for (from in moving) for (to in moving) if (from != to) for (at in 38..160) {
             val air = film(field(), at + 30) { stick(if (it < at) from else to) }.ticks(at - 3, at + 30).measure.flight()
             if (air.value > maxOf(steady.getValue(from), steady.getValue(to)) + 40) long += air.value to "$from to $to at $at: $air"
         }

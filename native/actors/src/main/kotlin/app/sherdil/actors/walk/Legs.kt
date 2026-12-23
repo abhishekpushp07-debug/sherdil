@@ -96,10 +96,13 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
         stepOn(terrain, other(first))
     }
 
-    /** Where a boot rests beside the root. */
+    /** Where a boot rests beside the root. While his hips still have far to turn, that is a place from which they can follow. */
     private fun home(terrain: Terrain, side: Side): Foot {
-        val at = course.root + right(course.aim) * (side.sign * course.stride.width) + forward(course.aim) * (side.sign * -0.03)
-        return print(terrain, at, course.aim + side.sign * 0.12)
+        val far = course.toTurn
+        val most = course.hipTurn - 0.2
+        val facing = course.aim - far + far.coerceIn(-most, most)
+        val at = course.root + right(facing) * (side.sign * course.stride.width) + forward(facing) * (side.sign * -0.03)
+        return print(terrain, at, facing + side.sign * 0.12)
     }
 
     /** Where a boot should meet the ground, so many steps from now. */
@@ -168,7 +171,7 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
 
     /** A boot that points too far from the hips could not carry him, so it turns before it comes down. */
     private fun ticksToTurn(foot: Foot): Double {
-        val over = abs(turn(foot.yaw, course.hips.at)) - HIP_TURN + 0.1
+        val over = abs(turn(foot.yaw, course.hips.at)) - course.hipTurn + 0.1
         return if (over > 0) sqrt(6 * over / TWIST_DRIVE) else 0.0
     }
 
@@ -366,7 +369,9 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
             var pulls = 0
             // An ankle that bends no further brings the heel up.
             var rocks = 0
-            while (course.gait != Gait.STILL && rocks++ < 6 && misses() && rock(leg)) Unit
+            // A man at rest steps home instead, but never takes away the only boot that carries him.
+            val most = if (course.gait != Gait.STILL) 6 else if (other(leg).planted) 0 else 14
+            while (rocks++ < most && misses() && rock(leg)) Unit
             while (alone && pulls++ < 12 && cling.length < 0.14 && misses()) cling += back * (0.01 / back.length)
             // On the way through the tick he can be out of reach too, when the heel comes up fast.
             if (misses() || now.foot(leg.side).planted && blend(last, now, plan(), 0.5).alone(leg.side).misses(0.006)) snatch(leg)
@@ -381,6 +386,7 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
         val ahead = forward(foot.yaw)
         val along = ahead dot course.travel
         val by = when {
+            course.gait == Gait.STILL -> -0.04
             (course.root - foot.at) dot ahead > (if (along > -0.5) -0.1 else 0.1) -> -0.04
             along < 0 -> 0.04
             else -> return false
