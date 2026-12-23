@@ -81,8 +81,9 @@ private val COVER = WALLS + listOf(
     // The way up from the south-east.
     ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(153.0, 170.0, 1.2, 15.0), 216),
     ScenarioCover(CoverKind.TREE, Shape.Circle(141.0, 157.0, 0.6), 217),
-    ScenarioCover(CoverKind.LOG_PILE, Shape.Box(131.5, 143.0, 3.5, 1.2), 218),
-    ScenarioCover(CoverKind.BOULDER, Shape.Circle(120.0, 131.0, 1.3), 219),
+    ScenarioCover(CoverKind.LOG_PILE, Shape.Box(127.5, 138.0, 3.5, 1.2), 218),
+    // It hides them until they are near the trench.
+    ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(115.0, 122.0, 1.2, 16.0), 219),
     ScenarioCover(CoverKind.ROCK, Shape.Box(102.0, 105.0, 2.0, 1.4), 220),
     // The way in from the west.
     ScenarioCover(CoverKind.BOULDER, Shape.Circle(19.0, 110.0, 1.3), 221),
