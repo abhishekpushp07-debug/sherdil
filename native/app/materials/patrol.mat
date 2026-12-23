@@ -176,6 +176,72 @@ fragment {
         return shell * grain;
     }
 
+    // Sample adjacent slices of the same dye. This avoids dragging the
+    // sleeve print across the elbow where a planar projection turns edge-on.
+    float fabric(highp vec3 p) {
+        highp vec2 offset = vec2(13.,31.);
+        highp vec2 base = p.xy + floor(p.z)*offset;
+        return mix(dye(base),dye(base+offset),smoothstep(.0,1.,fract(p.z)));
+    }
+
+    // Add a fine overprint to the near uniform.
+    // Work from the rest pose so wrinkles, seam tape and dye rotate with the sleeve.
+    vec3 fieldJacket(vec3 old, vec3 p, float pixel) {
+        float broad = fabric(p*vec3(21.,23.,19.));
+        float chips = fabric(p.yzx*vec3(59.,61.,64.)) - .5;
+        float nap = (fabric(p*212.) - .5)*(1.-smoothstep(.002,.005,pixel));
+        float printed = broad + .81*chips + .6*nap;
+        float softness = min(.18, .037 + 9.*pixel);
+        vec3 camo = mix(vec3(.083,.093,.080), vec3(.206,.215,.167),
+            smoothstep(.36-softness,.36+softness,printed));
+        camo = mix(camo,vec3(.309,.29,.194),smoothstep(.67-softness,.67+softness,printed));
+        camo = mix(camo,vec3(.421,.384,.268),smoothstep(.88-softness,.88+softness,printed));
+        float side = abs(p.x);
+        float under = 1.-smoothstep(.12,.205,side);
+        float shade = .61 + 1.63*old.g;
+        float seam = min(abs(p.y-.374)+max(.0,.175-side),abs(p.y-.35-.1*side)+max(.0,side-.17));
+        float rel = min(pixel,.007);
+        float rolled = abs(seam-.006);
+        float split = smoothstep(.0,.004+rel,seam);
+        float thread = (1.-smoothstep(.0,.0025+rel,rolled))*(.6+.4*chips);
+        float crease = dye(vec2((p.x-.43*p.z)*18.,(p.y+.31*abs(p.x)+.022*broad)*81.)) - .5;
+        vec3 dyeing = mix(camo, old*vec3(1.12,.99,.84), .30);
+        dyeing *= shade*(.59+.41*split)*(1.02+.51*nap+.14*chips+.35*crease);
+        // Contact darkening along the collar, under the yoke and the webbing.
+        float strap = abs(side-.12);
+        dyeing *= .55+.45*smoothstep(.016,.039,strap);
+        dyeing *= 1.-.47*under*smoothstep(.344,.446,p.y);
+        dyeing += vec3(.12,.11,.08)*thread;
+        // A twin-peak patrol patch, sewn into the outer deltoid.
+        if (side > .194 && p.y > .17 && p.y < .38) {
+            vec2 badge = vec2(p.z-.041, p.y-.265);
+            float h = abs(badge.x)*1.25;
+            float shield = max(h-.042, max(badge.y-.044,-badge.y-.047+.44*h));
+            float rim = 1.-smoothstep(.001,.003+rel,abs(shield+.006));
+            float peaks = abs(abs(badge.y+.69*h-.019)-.010);
+            float mark = (1.-smoothstep(.002,.004+rel,peaks))*(1.-smoothstep(.022,.027,h));
+            vec3 patchDye = vec3(.087,.102,.080) + vec3(.449,.376,.231)*(.54*rim+mark);
+            patchDye *= (.86+.52*nap+.27*chips)*shade;
+            dyeing = mix(dyeing,patchDye,(1.-smoothstep(-rel,rel,shield))*smoothstep(.194,.208,side));
+        }
+        return dyeing;
+    }
+
+    // Cold edge reflection on the steel, interrupted grain on the stock.
+    // Both are tied to the grip frame even while the weapon recoils.
+    vec3 gunFinish(vec3 base, vec3 p, vec3 normal, vec3 view, float pixel) {
+        float wood = smoothstep(.042,.088,base.r-base.g);
+        float scuff = dye(p.zy * vec2(99.,209.)) - .5;
+        float wear = dye((p.zy + p.x*.37)*vec2(21.,67.)) - .5;
+        float detail = 1.-smoothstep(.002,.006,pixel);
+        float fibres = dye(vec2(p.z*12.,(p.y + .032*p.z+.007*wear)*218.)) - .5;
+        vec3 stain = base * vec3(.84,.94,.96) * (1. + .31*wear + (.57*fibres+.33*scuff)*detail);
+        float sheen = smoothstep(-.32,.86,reflect(-view,normal).y);
+        vec3 steel = base * vec3(.98,.97,.90) * (.76 + .25*wear + .33*scuff*detail);
+        steel += vec3(.173,.196,.213)*sheen*(1. + .39*wear);
+        return mix(steel,stain,wood);
+    }
+
     // Cast to the first face of west walls 204 and 205. Match their
     // 2.2 m height on the descending shelf and leave the saddle open.
     float ridgeLight(highp vec3 p, highp vec3 source) {
@@ -216,6 +282,60 @@ fragment {
         if (getColor().a > .8 && cut.y > .55 && cut.w > .0 && dot(ray,ray) < 20.25) {
             float nearby = (1. - smoothstep(2.4,4.5,length(ray))) * (1.-smoothstep(.012,.024,pitchM));
             albedo = mix(albedo,helmetCover(cut, pitchM),nearby);
+        }
+        if (getColor().a > .92 && getColor().a < .96 && cut.y > .031 && cut.y < .455
+                && pitchM < .029 && abs(cut.x) < .55 && dot(ray,ray) < 20.25) {
+            float scale = (1.-smoothstep(2.4,4.5,length(ray))) * (1.-smoothstep(.014,.029,pitchM));
+            float fade = smoothstep(.031,.052,cut.y) * (1.-smoothstep(.415,.455,cut.y));
+            albedo = mix(albedo,fieldJacket(albedo,cut.xyz,pitchM),scale*fade);
+            // Low sunset across the shoulder. The folds facing the sky catch
+            // the warm light while the elbow and underarm hold their shadow.
+            float sleeve = scale*fade*smoothstep(.137,.201,abs(cut.x));
+            float sky = smoothstep(-.32,.94,face.y);
+            float fold = (.15+.85*sky)*(.7*rim+.3*key);
+            light += sleeve*(vec3(.50,.39,.27)*sky - vec3(.17,.15,.12));
+            albedo += sleeve*(vec3(.186,.091,.036)*fold + vec3(.051,.032,.018)*sky);
+        }
+        if (getColor().a > .80 && getColor().a < .84 && dot(ray,ray) < 20.25) {
+            float side = abs(cut.x);
+            float loop = abs(side - .12);
+            float gauge = min(.006,pitchM);
+            float edge = abs(loop - .016);
+            float seam = (1.-smoothstep(.0,.0025+gauge,edge))*smoothstep(.098,.105,side);
+            float row = cut.y + cut.z * .75;
+            float grain = (dye(vec2(cut.x*174., row*189.)) - .5)*(1.-smoothstep(.002,.006,pitchM));
+            float buckle = max(loop - .022,abs(cut.y-.191)-.026);
+            float bound = 1.-smoothstep(.002,.005+gauge,abs(buckle));
+            vec3 tape = albedo * vec3(1.12,1.05,.90) * (.96 + .47*grain);
+            tape += vec3(.153,.141,.092)*seam;
+            vec3 metal = vec3(.084,.089,.087) + vec3(.262,.24,.20)*smoothstep(.016,.023,cut.y-.191);
+            albedo = mix(albedo,mix(tape,metal,bound),1.-smoothstep(2.4,4.5,length(ray)));
+        }
+        // Knitted neck tube. Follow the original cut below the helmet and
+        // fade into the jacket seam, leaving the exposed face alone.
+        if (abs(getColor().a - 240.0/255.0) < .002 && cut.y > .44 && cut.w < .0
+                && cut.z > -.062 && abs(cut.x) < .115 && dot(ray,ray) < 18.49) {
+            float crown = .5915 - .022*smoothstep(-.085,-.02,cut.z) - .020*smoothstep(.0,.08,cut.z);
+            float hood = smoothstep(.448,.467,cut.y) * (1. - smoothstep(crown-.014,crown+.002,cut.y));
+            hood *= smoothstep(-.062,-.036,cut.z) * (1. - smoothstep(.091,.115,abs(cut.x)));
+            float near = (1. - smoothstep(2.25,4.30,length(ray))) * hood;
+            highp float angle = atan(cut.x,cut.z-.010);
+            highp vec2 yarn = vec2(angle*8.9126768, (cut.y+.045*cut.z)*136.);
+            vec2 loop = fract(yarn) - .5;
+            float knit = 1. - smoothstep(.076,.238,abs(loop.y - .69*abs(loop.x) + .13));
+            float rib = 1. - smoothstep(.12,.43,abs(loop.x));
+            float strands = (1. - smoothstep(.9,2.8,136.*pitchM)) * (.28*knit + .20*rib);
+            float seam = cut.y - .495 - .12*abs(cut.x) - .19*cut.z;
+            float pocket = 1. - smoothstep(.002,.010,abs(seam));
+            float rolled = 1. - smoothstep(.001,.006,abs(seam-.009));
+            float compressed = 1. - .34*pocket + .23*rolled;
+            vec3 wool = albedo * vec3(.76,.79,.68) * compressed + vec3(.14,.149,.112)*strands;
+            albedo = mix(albedo,wool,near);
+        }
+        if (getColor().a < .54 && dot(ray,ray) < 20.25 && cut.y < -.76) {
+            float focus = 1.-smoothstep(2.4,4.5,length(ray));
+            vec3 finish = gunFinish(albedo,cut.xyz,face,normalize(ray),pitchM);
+            albedo = mix(albedo,finish,focus);
         }
         vec3 cloth = albedo * light + vec3(0.12,0.15,0.18) * rim;
         if (materialParams.flare.w > .0) {
