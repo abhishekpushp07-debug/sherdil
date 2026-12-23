@@ -64,7 +64,7 @@ class Mind {
     /** Which of the places he searches comes next. */
     internal var point = 0
 
-    /** The direction he looks in at such a place, and for how many ticks he has looked. */
+    /** The direction he looks in, and for how many ticks he has looked. */
     internal var look = 0.0
     internal var looked = 0
 
@@ -96,6 +96,13 @@ class Mind {
     internal fun leave() {
         there = false
         progress = null
+    }
+
+    /** He begins to look round from where he stands. */
+    internal fun lookRound(heading: Double) {
+        there = true
+        look = heading
+        looked = 0
     }
 
     /** Lets one tick of a wait pass. The length is asked for only when the wait begins. */
@@ -251,7 +258,7 @@ internal fun hold(foe: Foe, mind: Mind, pose: Pose) {
 private fun act(world: World, foe: Foe, mind: Mind, walker: Walker) {
     when (val state = mind.state) {
         State.Routine -> work(world, foe, mind, walker)
-        is State.Suspicious -> hold(foe, mind, Pose.STAND)
+        is State.Suspicious -> goAndLook(world, foe, mind, state, walker)
         is State.Alert -> search(world, foe, mind, state, walker)
         is State.Combat -> {
             hold(foe, mind, Pose.AIM)
