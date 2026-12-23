@@ -69,6 +69,9 @@ class KillTimeTest {
         assertEquals(listOf("dmr at 90 m, vest 0: 2 reload events"), problems(said.copy(reloads = 2)))
         val once = dmr.distances.map { KillTimeRow("dmr", it, vest = 0, said, said) }
         assertEquals(listOf("dmr at 145 m: 2 rows, expected 1"), killTimeProblems(listOf(dmr), once + once.last()))
+        val stray = KillTimeRow("dmr", 50.0, vest = 0, said.copy(seconds = 99.0), said)
+        assertEquals(listOf("dmr at 50 m: not asked for"), killTimeProblems(listOf(dmr), once + stray))
+        assertEquals(listOf("ak at 45 m: not asked for"), killTimeProblems(listOf(dmr), once + once[0].copy(weapon = "ak")))
         assertEquals(3, killTimeProblems(listOf(dmr), emptyList()).size)
         assertEquals("dmr at 45 m: 0 rows, expected 1", killTimeProblems(listOf(dmr), emptyList()).first())
 

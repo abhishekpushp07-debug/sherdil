@@ -37,6 +37,7 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
             .with(Stage.MOVE, ::moveRoll)
             .with(Stage.MOVE, ::moveClimb)
             .with(Stage.STAMINA, ::spendStamina)
+            .with(Stage.STAMINA, ::standOnTop)
             .with(Stage.SENSES, ::lookAround)
             .with(Stage.AIM, ::chooseTarget)
             .with(Stage.AIM, ::faceTarget)

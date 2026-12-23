@@ -10,13 +10,13 @@ data class Best(val ticks: Long, val kills: Int, val level: Difficulty = Difficu
  * run. A save from before the levels says nothing about them, and then everything is Jawan.
  */
 data class LevelBook(val chosen: Difficulty = Difficulty.JAWAN, val best: Map<String, Best> = emptyMap()) {
-    /** Call it after a win. A shorter time is better, then more kills, then the harder level. */
+    /** Call it after a win. A harder level counts first, then the shorter time, then more kills. */
     fun record(scenario: String, win: Best): LevelBook {
         val before = best[scenario]
         return if (before != null && ORDER.compare(win, before) >= 0) this else copy(best = best + (scenario to win))
     }
 
     private companion object {
-        val ORDER = compareBy<Best> { it.ticks }.thenByDescending { it.kills }.thenByDescending { it.level }
+        val ORDER = compareByDescending<Best> { it.level }.thenBy { it.ticks }.thenByDescending { it.kills }
     }
 }
