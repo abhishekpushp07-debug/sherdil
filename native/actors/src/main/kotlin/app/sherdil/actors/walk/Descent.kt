@@ -75,7 +75,7 @@ private val ON_ELBOW = FAR_PALM.copy(elbow = FAR_PALM.wrist + Vec3(0.15, ELBOW -
 private fun reaching(wrist: Vec3, elbow: Vec3) = LowArm(wrist, turnY(10.0) * turnX(50.0), elbow, 0.0, 0.0)
 private val HANGING = reaching(Vec3(0.24, 0.50, 0.02), Vec3(0.32, 0.64, 0.22))
 private val REACHING = reaching(Vec3(0.21, 0.30, -0.26), Vec3(0.35, 0.46, -0.08))
-private val STEPPING = reaching(Vec3(0.24, 0.13, -0.58), Vec3(0.39, 0.21, -0.45))
+private val STEPPING = reaching(Vec3(0.24, 0.13, -0.61), Vec3(0.39, 0.21, -0.46))
 
 /** A boot in the air on its way back. */
 private fun swinging(ankle: Vec3, heelUp: Double, knee: Vec3) = LowLeg(Vec3.ZERO, turnY(3.0), heelUp, knee, 0.0, 0.0).ankleAt(ankle)
@@ -88,7 +88,7 @@ private val SECOND_SWING = swinging(Vec3(0.17, 0.25, 0.535), 60.0, Vec3(0.15, 0.
 internal const val KNEELS = 2.4
 
 /** Until then one boot stands where it stood. */
-internal const val STANDS = 3.5
+internal const val STANDS = 3.45
 
 /** The way down takes so many ticks. */
 internal const val DOWN = 18.0
@@ -124,21 +124,21 @@ internal fun descent(top: Low, first: Side): List<Pair<Double, Low>> {
         0.0 to top,
         1.2 to sinking,
         KNEELS to low(0.19, 0.52 + 0.06 * tall, 26.0 - 6 * tall, 44.0 - 20 * tall, STEPPED, standing, hanging(0.52 + 0.06 * tall)),
-        3.2 to low(0.26, 0.466, 24.0 - 6 * tall, 50.0 - 22 * tall, KNEELING, standing, HANGING, over = 0.03),
+        3.15 to low(0.26, 0.466, 24.0 - 6 * tall, 50.0 - 22 * tall, KNEELING, standing, HANGING, over = 0.03),
         STANDS to low(0.30, 0.476, 24.0, 54.0 - 16 * tall, KNEELING, standing, HANGING, over = 0.05),
-        4.3 to low(0.35, 0.480, 26.0, 52.0, KNEELING, LIFTED, between, over = 0.09),
-        5.3 to low(0.38, 0.479, 40.0, 38.0, KNEELING, SECOND_SWING, REACHING.copy(wrist = Vec3(0.21, 0.36, -0.14)), over = 0.09),
-        6.4 to low(0.38, 0.479, 54.0, 22.0, KNEELING, KNEELING, REACHING, over = 0.03),
+        4.4 to low(0.35, 0.480, 26.0, 52.0, KNEELING, LIFTED, between, over = 0.09),
+        5.5 to low(0.38, 0.479, 40.0, 38.0, KNEELING, SECOND_SWING, REACHING.copy(wrist = Vec3(0.21, 0.36, -0.14)), over = 0.09),
+        6.6 to low(0.38, 0.479, 54.0, 22.0, KNEELING, KNEELING, REACHING, over = 0.03),
         7.8 to low(0.33, 0.480, 87.0, -7.0, KNEELING, KNEELING, NEAR_PALM, REACHING.copy(wrist = Vec3(0.20, 0.14, -0.34))),
         8.5 to low(0.30, 0.477, 90.0, -12.0, KNEELING, KNEELING, NEAR_PALM),
-        9.0 to low(0.265, 0.470, 92.0, -15.0, KNEELING, KNEELING, NEAR_PALM),
-        10.1 to low(0.155, 0.432, 96.0, -18.0, KNEELING, KNEELING, STEPPING, NEAR_PALM),
-        11.1 to low(0.04, 0.340, 99.0, -18.0, KNEELING, KNEELING, FAR_PALM, NEAR_PALM),
-        12.05 to low(-0.01, 0.262, 100.0, -18.0, KNEELING, KNEELING, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.08, 0.02)), STEPPING),
-        13.1 to low(-0.045, 0.192, 99.5, -19.5, KNEELING, KNEELING, ON_ELBOW, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.06, 0.0))),
-        13.9 to low(-0.048, 0.172, 99.0, -20.0, KNEELING, KNEELING, ON_ELBOW),
-        14.7 to low(-0.048, 0.168, 99.0, -20.0, FALLING[1], KNEELING, ON_ELBOW),
-        15.5 to low(-0.049, 0.163, 99.0, -20.0, FALLING[2], FALLING[1], ON_ELBOW),
+        8.8 to low(0.265, 0.470, 92.0, -15.0, KNEELING, KNEELING, NEAR_PALM),
+        10.0 to low(0.155, 0.432, 96.0, -18.0, KNEELING, KNEELING, STEPPING, NEAR_PALM),
+        11.03 to low(0.04, 0.340, 99.0, -18.0, KNEELING, KNEELING, FAR_PALM, NEAR_PALM),
+        12.1 to low(-0.01, 0.262, 100.0, -18.0, KNEELING, KNEELING, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.08, 0.02)), STEPPING),
+        13.3 to low(-0.045, 0.192, 99.5, -19.5, KNEELING, KNEELING, ON_ELBOW, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.06, 0.0))),
+        14.0 to low(-0.048, 0.172, 99.0, -20.0, KNEELING, KNEELING, ON_ELBOW),
+        14.85 to low(-0.048, 0.168, 99.0, -20.0, FALLING[1], KNEELING, ON_ELBOW),
+        15.6 to low(-0.049, 0.163, 99.0, -20.0, FALLING[2], FALLING[1], ON_ELBOW),
         16.3 to low(-0.049, 0.158, 99.0, -20.0, FALLING[3], FALLING[2], ON_ELBOW),
         17.1 to low(-0.050, 0.153, 99.0, -20.0, LYING, FALLING[3], ON_ELBOW),
         DOWN to low(-0.050, 0.148, 99.0, -20.0, LYING, LYING, ON_ELBOW),
