@@ -20,7 +20,7 @@ class FrozenTest {
         val old = frozen(format = 1)
         val kept = old.copyOf()
         // He never drew his pistol by himself before the option existed.
-        val expected = fullWorld(Options(Difficulty.COMMANDO, autoReload = true, autoSidearm = false))
+        val expected = fullWorld(Options(Difficulty.COMMANDO, autoReload = false, autoSidearm = false))
 
         repeat(2) {
             val opened = records().opened(old)

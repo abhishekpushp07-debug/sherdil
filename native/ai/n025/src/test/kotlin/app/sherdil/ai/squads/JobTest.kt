@@ -67,4 +67,24 @@ class JobTest {
         calm.think(1, Alarm.ALERT)
         assertEquals(listOf<SquadRole?>(SquadRole.FLANK, SquadRole.FLANK), jobs(calm))
     }
+
+    @Test
+    fun `Squad · each squad keeps its own line and flankers go back after the fight`() {
+        val trial = Trial(
+            field(
+                man(1, 50.0, 50.0, FoeKind.DHAAVA), man(2, 60.0, 50.0, FoeKind.DHAAVA),
+                man(3, 200.0, 50.0, FoeKind.DHAAVA), man(4, 210.0, 50.0, FoeKind.DHAAVA),
+            ),
+            listOf(1, 2), listOf(3, 4),
+        )
+        trial.world.foe(3)!!.hp = 60.0
+        trial.world.foe(4)!!.hp = 50.0
+        fun jobs() = (1L..4L).map { trial.member(it).job }
+        for (id in listOf(1L, 3L)) trial.think(id, Alarm.COMBAT)
+        trial.step(2)
+        assertEquals(listOf<SquadRole?>(SquadRole.LINE, SquadRole.FLANK, SquadRole.LINE, SquadRole.FLANK), jobs())
+        for (id in listOf(1L, 3L)) trial.think(id, Alarm.ROUTINE)
+        trial.step(2)
+        assertEquals(List<SquadRole?>(4) { SquadRole.FLANK }, jobs())
+    }
 }

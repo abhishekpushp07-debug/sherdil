@@ -1,5 +1,6 @@
 package app.sherdil.save
 
+import app.sherdil.rules.Part
 import app.sherdil.rules.World
 import java.lang.reflect.InvocationTargetException
 import kotlin.reflect.KClass
@@ -12,42 +13,41 @@ import kotlin.test.fail
 
 /** The record takes these from the scenario or the run itself, and capture refuses a world where they differ. */
 private val FIXED = setOf(
-    "World.scenarioId", "World.size", "World.zones", "World.lamps", "World.weather", "World.terrain", "World.status",
+    "World.scenarioId", "World.size", "World.zones", "World.lamps", "World.weather", "World.terrain", "World.status", "World.death",
     // Always the same object as lastControls between two ticks, so the guard changes both together.
     "World.controls",
 )
 
 /**
- * Changes everything in the world, one thing at a time, and fails by name when the change is missing from the copy or from the save.
+ * The one call for a module that keeps a part in the world. It puts the part into the sample world, changes everything
+ * the part reaches, one thing at a time, and fails by name when a change is missing from the copy or from the save.
  *
- * One call is enough for a module: hand it records with the module's codec, and a world that holds the module's part.
- * Give every value in that part something other than its starting value, and every list two different entries.
- *
+ * Give every value in the part something other than its starting value, and every list two different entries.
  * Name in rebuilt, as "Class.field", what the part works out again after loading. Add to samples an example of any type
  * that the guard says it cannot build.
  */
-fun assertEveryFieldIsSaved(records: Records, world: World, rebuilt: Set<String> = emptySet(), samples: List<Any> = emptyList()) =
-    assertEveryFieldIsSaved(world, rebuilt, samples, records::saveAndOpen)
+fun assertPartIsSaved(codec: PartCodec<*>, part: Part, rebuilt: Set<String> = emptySet(), samples: List<Any> = emptyList()) {
+    val world = sampleWorld().also { it.parts[codec.name] = part }
+    val records = Records(rules = 1, { Place(SAMPLE) }, listOf(codec))
+    Guard(world, rebuilt, Examples(samples), records::saveAndOpen).run(part)
+}
+
+/** The same for the whole world. It is the test of State.kt, and other modules do not need it. */
+fun assertEveryFieldIsSaved(world: World, saveAndOpen: (World) -> World) =
+    // A bag holds only what the game knows by name.
+    Guard(world, emptySet(), Examples(samples = listOf("medkit")), saveAndOpen).run(world)
 
 /** The world that comes back from the bytes of a save. */
 fun Records.saveAndOpen(world: World): World = when (val captured = capture(world, attempt = 1, step = 1)) {
     is Captured.Refused -> throw NotPlayable(captured.reason)
     is Capture -> when (val reading = read(write(captured))) {
         is Reading.Opened -> reading.world
-        else -> fail("The save does not open: $reading")
+        else -> error("The save does not open: $reading")
     }
 }
 
 /** The changed world could never be saved, so the change proves nothing. */
 class NotPlayable(reason: String) : Exception(reason)
-
-/** For the guard's own tests, which hand it a save that forgets something. */
-fun assertEveryFieldIsSaved(world: World, rebuilt: Set<String> = emptySet(), samples: List<Any> = emptyList(), saveAndOpen: (World) -> World) {
-    assertSameWorld(world, world.copy(), rebuilt)
-    assertNothingShared(world, world.copy(), rebuilt)
-    assertSameWorld(world, saveAndOpen(world), rebuilt)
-    Guard(world, rebuilt, Examples(samples), saveAndOpen).run()
-}
 
 private class Guard(private val world: World, private val rebuilt: Set<String>, private val examples: Examples, private val saveAndOpen: (World) -> World) {
     private val start = describe(world, rebuilt)
@@ -55,11 +55,26 @@ private class Guard(private val world: World, private val rebuilt: Set<String>, 
 
     /** Why nothing has been proved about a name yet. */
     private val doubts = LinkedHashMap<String, String>()
+    private val lost = LinkedHashMap<String, String>()
 
-    fun run() {
-        visit(world, null, "World") {}
+    /** Reports every name at once, so that one run is enough to mend them all. */
+    fun run(root: Any) {
+        missing(start, "Something")?.let(::fail)
+        assertNothingShared(world, world.copy(), rebuilt)
+        visitObject(root)
         difference(start, describe(world, rebuilt))?.let { fail("The guard did not put everything back: $it") }
-        (doubts - proved).entries.firstOrNull()?.let { (name, why) -> fail("Nothing proves that $name is saved: $why") }
+        val unproved = (doubts - proved - lost.keys).map { (name, why) ->
+            "Nothing proves that $name is saved: $why. Put two different values of it into the ${root.javaClass.simpleName} you passed"
+        }
+        if (lost.isNotEmpty() || unproved.isNotEmpty()) fail((lost.values + unproved).joinToString("\n"))
+    }
+
+    /** Both the copy and the save must have what the world has now. */
+    private fun missing(now: List<String>, name: String): String? {
+        difference(now, describe(copyOf(world), rebuilt))?.let { return "$name is missing from the copy, so add it to copy(). $it" }
+        val difference = difference(now, describe(saveAndOpen(world), rebuilt)) ?: return null
+        val place = if ("world.parts[" in difference) "the part's codec" else "State.kt"
+        return "$name is not saved, so write and read it in $place. $difference"
     }
 
     /** Set puts another value in the place where this one was found. */
@@ -109,13 +124,12 @@ private class Guard(private val world: World, private val rebuilt: Set<String>, 
             try {
                 val changed = describe(world, rebuilt)
                 if (changed == start) continue
-                difference(changed, describe(copyOf(world), rebuilt))?.let { fail("$name is missing from the copy. $it") }
-                difference(changed, describe(saveAndOpen(world), rebuilt))?.let { fail("$name is not saved. $it") }
+                missing(changed, name)?.let { lost.putIfAbsent(name, it) }
                 proved += name
             } catch (refused: NotPlayable) {
                 doubts[name] = "every other value was refused, the last one because: ${refused.message}"
             } catch (broken: RuntimeException) {
-                fail("$name cannot be saved as ${if (isPlain(change)) change else change!!.javaClass.simpleName}: $broken", broken)
+                lost.putIfAbsent(name, "$name cannot be saved as ${if (isPlain(change)) change else change!!.javaClass.simpleName}: $broken")
             } finally {
                 undo()
             }
@@ -162,7 +176,7 @@ private class Examples(private val samples: List<Any>) {
         is Long -> listOf(value + 1, value - 1, value - 3)
         is Double -> listOf(value + 0.125, value - 0.125)
         is Float -> listOf(value + 0.125f, value - 0.125f)
-        is String -> listOf(value + "x")
+        is String -> samples.filterIsInstance<String>() + (value + "x")
         is Enum<*> -> value.declaringJavaClass.enumConstants.filter { it != value }
         else -> {
             val entries = entriesOf(value)

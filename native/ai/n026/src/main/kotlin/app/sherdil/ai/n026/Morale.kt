@@ -2,9 +2,7 @@ package app.sherdil.ai.n026
 
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
-import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.pressure.Exploded
-import app.sherdil.ai.pressure.withPressure
 import app.sherdil.ai.squads.Arrived
 import app.sherdil.ai.squads.Squads
 import app.sherdil.ai.squads.withSquads
@@ -309,14 +307,8 @@ class Morale : Part {
     }
 }
 
-/**
- * Not every phase contains the one below it yet, so they are put together here. N023's fight is left out until its men
- * can walk. Once withSquads contains the rest, this has to become withSquads alone, because a rule added twice runs twice.
- */
-private fun Rules.withPhasesBelow() = withMinds().withPressure().withSquads()
-
-/** The whole game up to here, with squads that can lose their nerve. */
-fun Rules.withMorale(): Rules = withPhasesBelow()
+/** The senses, minds, pressure and squads, whose men can now lose their nerve. */
+fun Rules.withMorale(): Rules = withSquads()
     .with(Stage.AI) { world -> Morale.of(world).enrol(world) }
     .with(Stage.AI) { world -> Morale.of(world).runAway(world) }
     .with(Stage.AI, ::holdFire)

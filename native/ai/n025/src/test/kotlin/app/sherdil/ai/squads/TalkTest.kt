@@ -243,4 +243,40 @@ class TalkTest {
         assertEquals(told, trial.member(2).contact)
         assertEquals(Alarm.ROUTINE, trial.alarm(2))
     }
+
+    @Test
+    fun `Squad · a man who calmed down only to suspicion shouts at the next alarm`() {
+        // He is squad 2, so a shout that names the foe or a fixed squad shows.
+        val trial = Trial(field(man(1, 250.0, 100.0), man(5, 100.0, 100.0)), listOf(1), listOf(5))
+        trial.notices(5, 150.0, 90.0)
+        trial.step()
+        trial.think(5, Alarm.SUSPICIOUS)
+        trial.step()
+        trial.notices(5, 160.0, 90.0)
+        trial.step()
+        assertEquals(listOf(2L, 2L), trial.all<Shout>().map { it.second.squad })
+    }
+
+    @Test
+    fun `Squad · a man who has shouted stays quiet when he is told`() {
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 110.0, 100.0)), listOf(1, 2))
+        trial.notices(1, 150.0, 90.0)
+        trial.step()
+        trial.notices(2, 151.0, 90.0)
+        trial.step()
+        assertEquals(Contact(Vec2(151.0, 90.0), seen = 1, message = 2), trial.member(1).contact)
+        trial.notices(1, 152.0, 90.0)
+        trial.step()
+        assertEquals(listOf(1L, 2L), trial.all<Shout>().map { it.second.who })
+    }
+
+    @Test
+    fun `Squad · two shouts at once tell a mate once`() {
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 110.0, 100.0), man(3, 105.0, 105.0)), listOf(1, 2, 3))
+        trial.notices(1, 150.0, 90.0)
+        trial.notices(2, 151.0, 90.0)
+        trial.step()
+        assertEquals(listOf(3L to 1L), trial.all<Told>().map { it.second.receiver to it.second.contact.message })
+        assertEquals(1, trial.member(3).contact?.message)
+    }
 }
