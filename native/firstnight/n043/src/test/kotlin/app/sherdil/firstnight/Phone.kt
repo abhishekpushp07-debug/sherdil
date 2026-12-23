@@ -66,7 +66,7 @@ internal class Phone(val folder: File) {
     fun win(night: Attempt, number: Long = ATTEMPT): Won {
         told++
         val result = night.result()!!
-        val best = Best(result.ticks.toLong(), result.kills.values.sum(), night.world.options.difficulty)
+        val best = Best(result.ticks.toLong(), night.world.options.difficulty)
         return profiles.win(number, mission.scenario.id, best) { izzatAfter(it, night.deeds) }.also { paid += it.pay }
     }
 

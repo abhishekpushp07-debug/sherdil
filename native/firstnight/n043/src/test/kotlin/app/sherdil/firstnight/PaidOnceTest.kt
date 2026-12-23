@@ -55,7 +55,7 @@ class PaidOnceTest {
         /** What the profile holds after the harsh night, however often it ended. */
         val ONCE by lazy {
             val night = harsh.twin().also { it.hold(ChowkiId.FIRE, 90) }.attempt
-            val best = night.result()!!.let { Best(it.ticks.toLong(), it.kills.values.sum(), night.world.options.difficulty) }
+            val best = night.result()!!.let { Best(it.ticks.toLong(), night.world.options.difficulty) }
             Profile(
                 claimed = setOf(REWARD), attempts = setOf(ATTEMPT), izzat = 100 - Izzat.HARM, counted = setOf(ATTEMPT),
                 levels = LevelBook(best = mapOf("chowki7" to best)),
