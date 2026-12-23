@@ -18,8 +18,10 @@ import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -92,7 +94,8 @@ class RoundLedgerTest {
                     giveGun(world, man, checkNotNull(item.gun))
                     world.items -= item
                 }
-                6L -> assertNotNull(takeGun(world, man)).let { gun -> world.addItem(gun.weapon.id, world.soldier.pos, gun = gun) }
+                // Some guns become another one when they fall.
+                6L -> assertNotNull(takeGun(world, man)).let { gun -> world.addItem(gun.weapon.id, world.soldier.pos, gun = world.newGun(gun.weapon, rounds = 5)) }
             }
         })
         val calibre = assertNotNull(FoeKind.BANDOOKCHI.weapon.calibre)
@@ -102,9 +105,9 @@ class RoundLedgerTest {
         repeat(2) { fight.step(quiet) }
         assertEquals(listOf(13, 13, 0, 0), men())
         repeat(2) { fight.step(quiet) }
-        assertEquals(listOf(26, 13, 0, 13), men())
+        assertEquals(listOf(18, 13, 0, 5), men())
         fight.press(quiet.copy(take = fight.world.items.last().id))
-        assertEquals(listOf(26, 13, 13, 0), men())
+        assertEquals(listOf(18, 13, 5, 0), men())
     }
 
     @Test
@@ -116,6 +119,34 @@ class RoundLedgerTest {
         val problems = ledger.problems()
         assertEquals(2, problems.size, "$problems")
         assertTrue(problems[0].startsWith("He has") && problems[0].contains(" 9mm") && problems[1].contains("7.62"), "$problems")
+    }
+
+    /** What the ledger says after a tick on which this happens. */
+    private fun after(happens: (World) -> Unit): List<String> {
+        val world = YARD.world(seed = 3)
+        val ledger = RoundLedger(world)
+        val rules = Rules.BASE.with(Stage.ITEMS) { if (it.tick == 2L) happens(it) }
+        repeat(3) {
+            rules.step(world, quiet)
+            ledger.afterTick()
+        }
+        return ledger.problems()
+    }
+
+    @Test
+    fun `Rounds · a gun that vanishes, comes from nowhere or is there twice is told, loaded or empty`() {
+        assertEquals(emptyList(), after { })
+        for (rounds in listOf(30, 0)) {
+            assertContains(after { world -> world.items.first { it.itemId == "ak" }.gun!!.rounds = rounds; world.items.removeAll { it.itemId == "ak" } }.first(), "vanished from the ground")
+            assertContains(after { it.addItem("ak", it.soldier.pos, gun = it.newGun(Weapon.AK, rounds)) }.first(), "lies there from nowhere")
+            assertContains(after { it.soldier[Slot.LONG1] = it.newGun(Weapon.AK, rounds) }.first(), "in his hands from nowhere")
+            assertContains(after { it.soldier.gun!!.rounds = rounds; it.soldier[Slot.LONG0] = null }.first(), "vanished from his hands")
+            val twice = after { world -> world.items.first { it.itemId == "ak" }.gun!!.let { gun -> gun.rounds = rounds; world.addItem("ak", world.soldier.pos, gun = gun.copy()) } }
+            assertTrue(twice.any { "is there 2 times" in it }, "$twice")
+        }
+        // A man keeps the gun that lies there too.
+        val both = after { world -> takeGun(world, world.foes.single())!!.let { gun -> world.addItem(gun.weapon.id, world.soldier.pos, gun = gun); giveGun(world, world.foes.single(), gun) } }
+        assertTrue(both.any { "is there 2 times" in it }, "$both")
     }
 
     @Test
