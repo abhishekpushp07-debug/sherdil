@@ -1219,3 +1219,26 @@ western soldier against the background and requires three distinct
 silhouettes over consecutive frames. The Kotlin test also follows the
 automatic return and the remaining duration of the light. The armoury
 start is a fixture. It skips the initial mission approach.
+
+### A visible hit and landing
+
+Use the APK above and record the mission with the same checkout. Keep
+`landing.bin`, `landing-guards.bin` and `landing-marks.bin` together.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*GuardLandingTest' --tests '*GuardFallTest' --tests '*GuardContactTest' --tests '*GuardFallFootprintTest' --tests '*OpaqueWallKillTest' --tests '*FallenGuardPoseTest' --tests '*GuardZoneRecoilTest'
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/landing.bin yard.mp4 --engagement
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/landing.bin fall.mp4 --engagement --inspect-landing
+```
+
+Check frame 124 (4.10 s) for the hit on guard 102. Follow the weapon and
+shoulder through frame 156. The ordinary chase camera loses much of the
+landing behind a snowbank. The inspection render changes only the view
+on frames 119–173. Both are silent desktop renders of the Kotlin trace.
+
+The simulation supplies the hit bearing and head/body result. The renderer
+estimates the limb contact on the current pose. Nearby brick and sandbag
+walls constrain the head, chest and pelvis. Hands and boots can still
+intersect cover. On the title screen, switching off **Enemy blood** should
+remove both the impact puff and the landing mark while retaining the fall.
+The preference is on by default and survives a restart.
