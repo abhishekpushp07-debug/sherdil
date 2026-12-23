@@ -502,7 +502,7 @@ class TakeCoverTest {
 
         // The line starts at the gun he holds out at 30.3, not at him.
         assertTrue(shots(blind) { it.civilians += Civilian(90, Vec2(28.9, 29.0)) } > 0, "Beside him, but clear of the gun")
-        assertEquals(0, shots(blind) { it.civilians += Civilian(90, Vec2(31.2, 29.0)) }, "Beside the gun")
+        assertEquals(0, shots(blind) { it.civilians += Civilian(90, Vec2(31.2, 28.9)) }, "Beside the gun, and just ahead of it")
 
         // While he stays down the reason goes as soon as he stops trying, and the gun steadies at its usual pace.
         shots(blind, before = beside)

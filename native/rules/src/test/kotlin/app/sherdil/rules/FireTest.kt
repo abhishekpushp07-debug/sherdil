@@ -544,6 +544,46 @@ class FireTest {
     }
 
     @Test
+    fun `Fire · somebody behind his back does not hold his fire`() {
+        // The soldier stands at (20, 300) and fires north, so a greater y is behind him.
+        val holds = listOf(
+            Vec2(20.0, 300.9) to false, Vec2(20.0, 299.1) to true,
+            Vec2(20.9, 300.001) to false, Vec2(20.9, 300.0) to true, Vec2(20.9, 299.999) to true, Vec2(20.9, 290.0) to true,
+        )
+        val people = listOf<(World, Vec2) -> Unit>(
+            { world, at -> world.civilians += Civilian(90, at) },
+            { world, at -> world.foes += Foe(90, FoeKind.BANDOOKCHI, at, 100.0, Routine.Stand).apply { surrendered = true } },
+            { world, at -> world.tied += at },
+        )
+        for (add in people) for ((at, held) in holds) {
+            val world = lane(metres = 20.0)
+            add(world, at)
+            assertEquals(held, world.shots(20).isEmpty(), "At $at")
+            assertEquals(held, world.soldier.holding != null, "At $at")
+        }
+    }
+
+    @Test
+    fun `Fire · a wide round at a near man reaches nobody behind him`() {
+        for (metres in listOf(0.0, 0.3, 0.5, 0.7, 1.0, 2.0, 20.0)) for (degrees in 0 until 360 step 15) for (away in listOf(0.6, 0.75, 0.9, 1.3)) {
+            val world = lane(metres)
+            val soldier = world.soldier.pos
+            val at = soldier + forward(degrees * PI / 180) * away
+            world.civilians += Civilian(90, at)
+            world.controls = Input()
+            val gun = world.soldier.gun!!
+            repeat(40) {
+                world.events.clear()
+                gun.cooldown = 0.0
+                fireOn(world, gun, world.soldier, world.foes[0], chance = 0.0)
+                for (miss in world.events.filterIsInstance<Event.Miss>()) {
+                    assertTrue(distanceToLine(at, soldier, miss.at) >= 0.5, "Man at $metres m, civilian $away m away at $degrees degrees, round to ${miss.at}")
+                }
+            }
+        }
+    }
+
+    @Test
     fun `Fire · a launcher round is a blast and every other round a bullet`() {
         for (weapon in Weapon.entries.filter { it != Weapon.KHUKRI }) {
             val world = lane()
