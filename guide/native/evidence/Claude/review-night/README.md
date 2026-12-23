@@ -21,3 +21,10 @@ Disk part, made on `f955f898a` and rerun on `7c62ef067` of N034. Not a phone.
 | `ProbePlayer.kt.txt` | The whole enemy, as in the real night. |
 | `sync.diff` | an open during a save always gives the newest step |
 | `experiment-n034.diff` | what the tests above need in the checkpoint-adapter build |
+
+Profile part, made on `c3d1f3176` of N034.
+
+| File | What it is |
+|---|---|
+| `ProfileDiskTest.kt.txt` | both profile files: stopped, damaged, on a full disk and written by several threads |
+| `profile-clear.diff` | a way out when one profile file can never be read again |
