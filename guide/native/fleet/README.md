@@ -144,6 +144,9 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 58. **A gunshot is heard from where the round starts**, at the muzzle and not 0.3 m above the ground. A foe with a clear line to the muzzle knows the place exactly, also over a sandbag. (N021, N008)
 59. **A man who is shot at stops walking**, also before he has seen the shooter. He runs from cover to cover towards the place he heard, 2 to 4 s at a time, while others stay down or fire. Without cover he goes back out of the light. Measured before: none of 259 men got from 40 m to 22 m alive. (N023, N022)
 60. **A flanker who gets the line job stops running round.** N024 puts the flag on the fighter and obeys it, N025 writes it.
+61. **A gun that settles keeps its man.** Nobody who only comes first in the order takes the target while the gun is still settling on a man he may shoot. A tap, a death, hands up, hiding, or a man very near change it at once. (N008)
+62. **When the post is safe, attackers who are not fighting break off and leave.** Those in a fight go on. (N039)
+63. **The first duck protects at once**, though his body needs four ticks: doubt goes to the player. Coming back from a peek he waits the five ticks, and from the tick he goes down he starts no new shot. (N012)
 
 ## From stand-ins to one real enemy
 
