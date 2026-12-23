@@ -66,8 +66,10 @@ private fun settled(world: World, foe: Foe, mind: Mind, walker: Walker): Boolean
 /** He stays at his place and looks one way. The pose is for a man who could get there. */
 private fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose) {
     if (!settled(world, foe, mind, walker)) return
-    hold(foe, mind, if (distance(foe.pos, mind.route[mind.leg]) <= ARRIVAL_METRES) pose else Pose.STAND)
     face(world, foe, mind.facing)
+    // He turns on his feet and only then sits down.
+    val ready = foe.heading == mind.facing && distance(foe.pos, mind.route[mind.leg]) <= ARRIVAL_METRES
+    hold(foe, mind, if (ready) pose else Pose.STAND)
 }
 
 private fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
