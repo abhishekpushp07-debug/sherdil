@@ -1,5 +1,10 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.ai.fight.FightingCodec
+import app.sherdil.ai.n026.MoraleCodec
+import app.sherdil.ai.pressure.PressureCodec
+import app.sherdil.ai.senses.SensesCodec
+import app.sherdil.ai.squads.SquadsCodec
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
@@ -33,12 +38,14 @@ val Found.rounds get() = assertIs<Found.Game>(this).world.soldier.gun!!.rounds
 /** The real disk, with the way a desktop has to sync a folder. */
 fun disk(folder: File): Files = DiskFiles(folder) { FileChannel.open(it.toPath(), StandardOpenOption.READ).use { open -> open.force(true) } }
 
+private val OWNERS = listOf(SensesCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec)
+
 /**
  * Through the bytes and back. The opened world is compared at once, so a lost field shows even when no later tick needs it.
- * Give it the codec of every owner who has one. For the other parts one stands in.
+ * Parts are saved with the codec of their owner. One stands in for those that have none yet.
  * The owner's own assertPartIsSaved is needed as well, because a run does not notice every lost field.
  */
-fun savedAndOpened(scenario: Scenario, world: World, codecs: List<PartCodec<*>> = emptyList()): World {
+fun savedAndOpened(scenario: Scenario, world: World, codecs: List<PartCodec<*>> = OWNERS): World {
     val standIns = (world.parts.keys - codecs.map { it.name }.toSet()).map(::StandInCodec)
     val records = Records(rules = 1, { Place(scenario) }, codecs + standIns)
     val captured = records.capture(world, attempt = 1, step = 1)
@@ -47,5 +54,7 @@ fun savedAndOpened(scenario: Scenario, world: World, codecs: List<PartCodec<*>> 
     return assertIs<Reading.Opened>(reading, "The save did not open: $reading").world.also { assertSamePlay(world, it) }
 }
 
-/** Compares copies, because a part may hold work that it does again after a copy, such as a search for a way that is half done. */
-fun assertSamePlay(expected: World, actual: World) = assertSameWorld(expected.copy(), actual.copy())
+/** What N023 works out again after loading: the grid of ways, and a search for a way that was half done. Its own guard names the same. */
+private val REBUILT = setOf("Fighting.grid", "Fighting.loaded", "Fighting.seeker", "Fighting.seeking", "Fighting.spentLastTick")
+
+fun assertSamePlay(expected: World, actual: World) = assertSameWorld(expected, actual, REBUILT)

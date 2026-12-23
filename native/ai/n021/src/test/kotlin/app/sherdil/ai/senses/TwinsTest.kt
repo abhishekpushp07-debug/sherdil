@@ -16,17 +16,17 @@ class TwinsTest {
     }
 
     private fun assertCaught(what: String, stage: Stage, cheat: (World) -> Unit) {
-        val message = assertFailsWith<AssertionError> { assertNoCheating(honest.with(stage, cheat), worlds = 20) }.message.orEmpty()
+        val message = assertFailsWith<AssertionError> { assertNoCheating(honest.with(stage, cheat), worlds = 60) }.message.orEmpty()
         assertContains(message, "Enemies know where the hidden soldier is")
         assertContains(message, what)
     }
 
-    /** Shoots at the place where he believes the soldier is, and learns something when a round passes close to him. */
-    private fun fireAtMemory(world: World) {
+    /** Shoots at the place where he believes the soldier is. What a round does that passes close to the soldier is up to the test. */
+    private fun fireAtMemory(world: World, near: (Foe) -> Unit) {
         for (foe in world.foes.filter { it.hostile && (world.tick + it.id) % 10 == 0L }) {
             val at = Senses.of(world)[foe].clue ?: continue
             world.events += Event.Shot(foe.id, foe.kind.weapon, foe.pos, at, world.soldier.id)
-            if (distanceToLine(world.soldier.pos, foe.pos, at) < 1.5) Senses.of(world)[foe].base = 1.0
+            if (distanceToLine(world.soldier.pos, foe.pos, at) < 1.5) near(foe)
         }
     }
 
@@ -38,8 +38,35 @@ class TwinsTest {
 
     @Test
     fun `Twins · a round fired at an old place may touch him`() {
-        val report = assertNoCheating(honest.with(Stage.FIRE, ::fireAtMemory))
+        val report = assertNoCheating(honest.with(Stage.FIRE) { world -> fireAtMemory(world) { world.rng.next() } })
         assertTrue(report.shots > 1000 && report.touched > 0, "$report")
+    }
+
+    @Test
+    fun `Twins · a round that passes him does not tell where he is`() = assertCaught("part n021", Stage.FIRE) { world ->
+        fireAtMemory(world) { Senses.of(world)[it].heard = Heard(world.soldier.pos, world.tick, 60.0, 0.0) }
+    }
+
+    @Test
+    fun `Twins · eyes in the back of the head are caught`() = assertCaught("foe", Stage.AI) { world ->
+        for (foe in world.foes.filter { it.hostile }) {
+            val at = Senses.of(world)[foe].clue ?: continue
+            if (distance(foe.pos, at) > 1.0) {
+                foe.heading = headingOf(at - foe.pos)
+                foe.pos = slide(world, foe.pos, forward(foe.heading) * 0.1).end
+            }
+            val front = foe.heading
+            foe.heading = headingOf(world.soldier.pos - foe.pos)
+            if (!canSee(world, foe, world.soldier)) foe.heading = front
+        }
+    }
+
+    @Test
+    fun `Twins · being told after half a minute is caught`() = assertCaught("foe", Stage.AI) { world ->
+        for (foe in world.foes.filter { it.hostile }) {
+            val seen = Senses.of(world)[foe].lastSeenTick ?: continue
+            if (world.tick - seen > 900) foe.heading = headingOf(world.soldier.pos - foe.pos)
+        }
     }
 
     @Test

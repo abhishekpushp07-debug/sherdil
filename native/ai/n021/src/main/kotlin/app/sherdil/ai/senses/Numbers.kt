@@ -3,6 +3,7 @@ package app.sherdil.ai.senses
 import app.sherdil.rules.DT
 import app.sherdil.rules.Gait
 import app.sherdil.rules.TICKS_PER_SECOND
+import kotlin.math.PI
 
 /** Metres and seconds from docs/v2/SENSES.md: how long a foe needs to notice a man who stands still in the open. */
 object Detect {
@@ -46,6 +47,18 @@ object Hearing {
 
     /** Through a wall he can tell only which square of the map a noise came from. Its sides are this many metres. */
     const val SQUARE = 6.0
+}
+
+object Feeling {
+    /** A round that passes this close is felt. One that misses its man lands no farther from him than this. */
+    const val NEAR = 2.0
+
+    /** He tells only 24 directions apart. */
+    const val STEP = PI / 12
+
+    /** He looks for the shooter this many metres away, however far away he really is, and he may be this far off. */
+    const val METRES = 30
+    const val BLUR = 15.0
 }
 
 /** Movement catches the eye: it scales the time a foe needs. */
