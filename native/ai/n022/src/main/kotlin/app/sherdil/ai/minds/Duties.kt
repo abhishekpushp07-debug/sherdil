@@ -92,7 +92,7 @@ private fun Duty.footing(at: Vec2) = when (this) {
     Duty.Stand, is Duty.Fire, is Duty.Work -> emptyList()
 }
 
-private fun metres(at: Vec2, shape: Shape) = when (shape) {
+internal fun metres(at: Vec2, shape: Shape) = when (shape) {
     is Shape.Circle -> distance(at, Vec2(shape.x, shape.y)) - shape.r
     is Shape.Box -> distance(at, Vec2(at.x.coerceIn(shape.x, shape.x + shape.w), at.y.coerceIn(shape.y, shape.y + shape.h)))
 }
