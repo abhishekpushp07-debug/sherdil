@@ -11,6 +11,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import kotlin.math.PI
@@ -101,13 +102,11 @@ class HonestyTest {
 
     @Test
     fun `Izzat · a squad that breaks does not know where a hidden soldier is`() {
-        // The part counts how long nobody has watched a prisoner. Whatever a man does because of it is still a cheat.
-        // N024 still throws grenades at a soldier who hides, so nobody here is a grenadier. Once it does not, that line can go.
+        // Whether the soldier watches a prisoner is the one thing about a hidden soldier that may change what a man does
+        // (decision 38). So nobody is alone for long here, and everything else must be the same.
+        val watched = rules.with(Stage.END) { world -> with(Morale.of(world).prisoners) { replaceAll { _, prisoner -> prisoner.copy(alone = 0) } } }
         val plan = SquadPlan(listOf(PlannedSquad(1, (1L..8L).toList())))
-        val report = assertNoCheating(rules, notesOnHim = setOf("n024", "n026")) { scenario ->
-            val foes = scenario.foes.map { if (it.kind == FoeKind.GOLABAAZ) it.copy(kind = FoeKind.BANDOOKCHI) else it }
-            scenario.copy(foes = foes, setups = listOf(plan))
-        }
+        val report = assertNoCheating(watched, notesOnHim = setOf("n024")) { it.copy(setups = listOf(plan)) }
         assertEquals(true, report.gaveUp > 10, "Some of them must break, or this proves nothing: $report")
     }
 }
