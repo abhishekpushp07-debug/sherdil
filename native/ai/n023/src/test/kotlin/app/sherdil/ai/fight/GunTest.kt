@@ -119,7 +119,7 @@ class GunTest {
 
     @Test
     fun `Combat · his chance is the rule times his skill`() {
-        for (difficulty in Difficulty.entries) for (kind in FoeKind.entries) for (metres in listOf(3.0, 25.0, 34.0)) {
+        for (difficulty in Difficulty.entries) for (kind in FoeKind.entries) for (metres in listOf(3.0, 25.0, 34.8)) {
             val world = duel(cover = null, kind = kind, options = Options(difficulty), metres = metres)
             val foe = world.foes[0]
             val gun = world.gun(foe)
