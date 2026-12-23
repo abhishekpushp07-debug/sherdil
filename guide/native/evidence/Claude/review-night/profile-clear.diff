@@ -1,0 +1,20 @@
+diff --git a/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt b/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt
+index 909b779ef..cbda507eb 100644
+--- a/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt
++++ b/native/checkpoint-adapter/src/main/kotlin/app/sherdil/checkpoint/CheckpointStore.kt
+@@ -298,6 +298,15 @@ class ProfileStore(private val files: Files) {
+         return Counted(izzat, pay)
+     }
+ 
++    /**
++     * The player has chosen to go on without a file that does not answer. It is kept aside, and the other one is enough. Without
++     * the other one he begins with a new profile.
++     */
++    @Synchronized
++    fun clearTheWay() {
++        for (name in NAMES) try { read(name) } catch (_: IOException) { files.setAside(name) }
++    }
++
+     /**
+      * Answers with the results to pay now, because only now both files have them.
+      * One that a broken save left in a single file is among them, whichever function completes it.
