@@ -55,18 +55,21 @@ class PistolTurnTest {
             fun gap(palm: Socket, grip: Frame) = (on(palm.bone, palm.local.at) - part(grip.at)).length
             val miss = maxOf(gap(Socket.PALM_R, gun.grip), gap(Socket.PALM_L, requireNotNull(gun.support)))
             assertTrue("Turn $turn palm gap $miss on tick $t", miss < .001)
+            val head = on(Bone.HEAD, Vec3.ZERO)
+            val height = head.y - snowHeight(head.z)
+            assertTrue("Prone head rose to $height on tick $t", height in .25.. .50)
             if (t > 1) for (joint in arms) {
                 var trace = .0
                 for (column in 0..2) for (row in 0..2) {
                     val i = joint.joint * JOINT_FLOATS + 4 * column + row
                     trace += previous[i] * draw.get(i)
                 }
-                assertTrue("$joint jumped on tick $t", (trace - 1) * .5 > cos(Math.toRadians(80.0)))
+                assertTrue("$joint jumped on tick $t", (trace - 1) * .5 > cos(Math.toRadians(62.0)))
             }
             draw.duplicate().get(previous)
             val rear = part(sights.rear)
             val ray = (part(sights.front) - rear).unit()
-            last?.let { assertTrue("Barrel jumped", (ray dot it) > cos(Math.toRadians(62.0))) }
+            last?.let { assertTrue("Barrel jumped", (ray dot it) > cos(Math.toRadians(47.0))) }
             last = ray
             val shot = world.events.filterIsInstance<Event.Shot>().firstOrNull { it.who == man.id } ?: continue
             shots++
@@ -93,5 +96,11 @@ class PistolTurnTest {
         for (heading in listOf(.0, -PI / 4, -PI / 2, PI / 2, PI)) {
             for (turn in listOf(155.0, -155.0, 180.0, -180.0)) checkHold(heading, turn, 3.0)
         }
+    }
+
+    @Test fun aSwingAcrossTheSlopeKeepsBothArmsWithThePistol() {
+        checkHold(.0, -175.0, 3.0)
+        checkHold(PI / 4, 175.0, 3.0)
+        checkHold(-3 * PI / 4, -180.0, 12.0)
     }
 }

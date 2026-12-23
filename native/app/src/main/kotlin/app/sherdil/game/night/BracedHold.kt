@@ -18,7 +18,9 @@ internal fun bracedHold(legs: Pose, weapon: Weapon, amount: Double, heading: Dou
     // Rotate into the planted forearm as the opposite knee comes forward.
     val weight = crawl * (1 - up)
     val across = p[PELVIS].inverse() * (ground * turnX(-69.0 + 2 * weight) * turnZ(-22.0 + 5 * weight))
-    val joint = slerp(Quat.IDENTITY, across, 1.0/3)
+    val pistol = weapon == Weapon.PISTOL
+    val twist = slerp(Quat.IDENTITY, across, 1.0/3)
+    val joint = if (pistol) BRACED_SPINE.clamp(twist) else twist
     fun blend(bone: Bone, turn: Quat) {
         p[bone] = if (upright == null) turn else slerp(upright.pose[bone], turn, amount)
         p.clamp(bone)
@@ -41,14 +43,13 @@ internal fun bracedHold(legs: Pose, weapon: Weapon, amount: Double, heading: Dou
         val yaw = Math.IEEEremainder(heading, 360.0)
         smooth(24.0, 56.0, yaw) * smooth(96.0, 72.0, yaw) * amount * smooth(.0, .4, raised)
     } else .0
-    val pistol = weapon == Weapon.PISTOL
     // Pass the sidearm close to the chest while turning. Both offsets fade
     // out before firing. Use turn magnitude so neither side wraps at 180°.
     val turnAngle = if (pistol) abs(Math.IEEEremainder(heading, 360.0)) else .0
-    val tuck = if (pistol) amount * smooth(1.0, .66, raised) else .0
+    val tuck = if (pistol) amount * smooth(1.0, .72, raised) else .0
     val distance = when (weapon) {
         Weapon.INSAS -> .125 - .058 * reaching * smooth(1.0, .86, raised)
-        Weapon.PISTOL -> .236 - .105 * tuck * smooth(110.0, 155.0, turnAngle)
+        Weapon.PISTOL -> .236 - .105 * tuck * smooth(60.0, 155.0, turnAngle)
         Weapon.ROCKET -> .115
         Weapon.KHUKRI -> .165
         else -> .125
@@ -67,7 +68,6 @@ internal fun bracedHold(legs: Pose, weapon: Weapon, amount: Double, heading: Dou
         val stretch = smooth(62.0, 95.0, turnAngle) * amount
         rightPole = mix(rightPole, chest.turn * Vec3(1.4, -1.0, -1.0), stretch * smooth(.10, .0, lateral))
         holdLeft = stretch * smooth(-.10, .0, lateral)
-        rightPole -= ground * Vec3.RIGHT * (.35 * holdLeft * smooth(90.0, 125.0, turnAngle))
     }
     val grip = gun * sockets.grip
     val right = p.reachHand(Side.RIGHT, grip, rightPole)
@@ -91,6 +91,10 @@ internal fun bracedHold(legs: Pose, weapon: Weapon, amount: Double, heading: Dou
     if (pistol) return Hold(p, gun, p.seat(Side.RIGHT, grip, right), p.seat(Side.LEFT, fore, left))
     return Hold(p, gun, right, left)
 }
+
+// With the elbows down a fast half turn can twist the back but cannot
+// arch the three spine joints far enough to lift the head out of prone.
+private val BRACED_SPINE = Swing(Span(-35.0, 1.5), Span(-18.0, 18.0), Span(-15.0, 15.0))
 
 private val ARM_CHAIN = Side.entries.associateWith { arrayOf(clavicle(it), upperArm(it), forearm(it), hand(it)) }
 

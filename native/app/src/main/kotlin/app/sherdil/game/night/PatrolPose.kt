@@ -94,19 +94,23 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         // last bearing while the flash is visible, then lower over seven ticks.
         val release = if (upper == UpperPose.IDLE && body.action == null && sinceShot != null)
             (1 - (sinceShot + 1 - FLASH_TICKS) / 7.0).coerceIn(0.0, 1.0) else 0.0
-        val aim = history.aim(1.0 - release)
-        val heading = aim?.heading ?: Math.toDegrees(body.heading)
         val raised = when (upper) {
             UpperPose.IDLE -> release
             UpperPose.ROLLING, UpperPose.CLIMBING, UpperPose.DOWN -> 0.0
             UpperPose.SETTLING -> (1 - body.aim.settle / ceil(weapon.settle / DT).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
             else -> 1.0
         }
+        val low = if (body.hp <= 0 || upper == UpperPose.ROLLING || upper == UpperPose.CLIMBING) .0 else posture.prone
+        // Share a prone pistol turn over four of its six settling ticks.
+        // Both hands can then follow the sights with two ticks left to aim.
+        val trail = if (weapon == Weapon.PISTOL && upper == UpperPose.SETTLING)
+            low * minOf(.75, 1.5 * raised) else release
+        val aim = history.aim(1.0 - trail)
+        val heading = aim?.heading ?: Math.toDegrees(body.heading)
         val stance = if (body.stance == Stance.STAND) 0.0 else 1.0
         val pitch = aim?.pitch ?: .0
         val direction = heading - Math.toDegrees(place.heading)
         val dip = history.dip()
-        val low = if (body.hp <= 0 || upper == UpperPose.ROLLING || upper == UpperPose.CLIMBING) .0 else posture.prone
         val upright = if (low >= 1.0) null else hold(weapon, pose, stance, pitch = pitch,
             bearing = Math.IEEEremainder(direction - moment.pose.hips, 360.0), raised = raised, dip = dip)
         val hold = if (low == .0) checkNotNull(upright)
