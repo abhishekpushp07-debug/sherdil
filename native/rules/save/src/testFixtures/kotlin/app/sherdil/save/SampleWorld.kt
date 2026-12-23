@@ -96,6 +96,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
         it.velocity = Vec2(-1.5, 1.25)
         it.posture = Posture.PEEK
         it.aiming = true
+        it.leaving = true
         it.vest = Armour(ArmourLevel.ONE, left = 50.5)
         it.helmet = Armour(ArmourLevel.TWO, left = 60.25)
     }

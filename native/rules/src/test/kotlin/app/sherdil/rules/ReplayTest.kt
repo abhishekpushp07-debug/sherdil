@@ -70,6 +70,7 @@ class ReplayTest {
             "foe posture" to { it.foes[1].posture = Posture.PEEK },
             "foe aim" to { it.foes[1].aiming = true },
             "foe surrender" to { it.foes[1].surrendered = true },
+            "foe leaving" to { it.foes[1].leaving = true },
             "foe order" to { it.foes.reverse() },
             "item count" to { it.items[0].count = 9 },
             "item on a roof" to { it.items[0].raised = 3.0 },
