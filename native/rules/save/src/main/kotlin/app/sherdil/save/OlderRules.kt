@@ -22,7 +22,10 @@ internal fun World.fitToday() {
     items.replaceAll { item ->
         val left = item.left ?: return@replaceAll item
         val fits = itemRow(item.itemId)?.durability?.let { minOf(left, it) }
-        Item(item.id, item.itemId, item.pos, item.count, item.gun, fits).also { it.held = item.held }
+        Item(item.id, item.itemId, item.pos, item.count, item.gun, fits).also {
+            it.held = item.held
+            it.raised = item.raised
+        }
     }
     soldier.bag.removeAll { !fitsInBag(it) }
     for (stack in soldier.bag) stack.count = minOf(stack.count, itemRow(stack.itemId)!!.stack)
