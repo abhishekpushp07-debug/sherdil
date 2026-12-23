@@ -19,9 +19,10 @@ val WALK = listOf(
     Leg(Vec2(78.7, 119.0), sprint = true), Leg(Vec2(78.7, 113.8)), Leg(Vec2(75.5, 113.8), take = 300),
     Leg(Vec2(77.5, 105.0), stance = Stance.CROUCH, holdFire = true), Leg(Vec2(77.5, 102.0)),
     Leg(Vec2(59.5, 101.5)), Leg(Vec2(59.5, 91.0)), Leg(Vec2(54.3, 91.0)), Leg(Vec2(54.3, 97.5), take = 303), Leg(Vec2(55.5, 97.5), take = 304),
-    Leg(Vec2(54.3, 96.0)), Leg(Vec2(54.3, 91.0)), Leg(Vec2(59.5, 91.0)), Leg(Vec2(59.5, 101.5)), Leg(Vec2(78.7, 102.0)),
-    Leg(Vec2(78.7, 117.5), take = ChowkiId.SOUTH_SPOT, ticks = 62), Leg(Vec2(89.2, 117.5)), Leg(Vec2(89.2, 113.0)),
-    Leg(Vec2(97.0, 107.0), take = ChowkiId.EAST_SPOT, ticks = 62), Leg(Vec2(89.2, 113.5)),
+    Leg(Vec2(54.3, 96.0)), Leg(Vec2(54.3, 91.0)), Leg(Vec2(47.0, 91.0)), Leg(Vec2(47.0, 106.0)),
+    Leg(Vec2(38.0, 108.0), take = ChowkiId.WEST_SPOT, ticks = 62), Leg(Vec2(47.0, 107.0)), Leg(Vec2(105.0, 107.0)),
+    Leg(Vec2(114.0, 114.0)), Leg(Vec2(119.0, 119.0)), Leg(Vec2(119.0, 126.0), take = ChowkiId.EAST_SPOT, ticks = 62),
+    Leg(Vec2(119.0, 119.0)), Leg(Vec2(114.0, 114.0)), Leg(Vec2(89.2, 113.5)),
 )
 
 /** Walks the legs one after another and looks at nothing but his own place. */

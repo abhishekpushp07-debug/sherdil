@@ -17,6 +17,7 @@ Collected by the Claude lead from all machines. Every line comes from a test, a 
 - The data for that marker is there. `Tell(who, act, at, seconds)` comes for every warning, on screen or not: start the sound from it. `Minds.of(world)[foe].pending` is `Pending(act, ticksLeft)?` and survives a save: draw the mark while it is there and the man is hostile, at his present place and not at `Tell.at`. `Acted` says that the act happens; a mark that ends without it was taken back.
 - **A man the soldier cannot see must never be drawn (N029.21).** Fair entries depend on it: from the camera's height 52 % of the places where men enter random maps would be visible.
 - `soldier.holding` says why his gun is silent: a civilian or a prisoner in the line, and soon darkness. Without a sign for it the silence looks like a fault.
+- **He must be told once that he can bandage himself.** `World.healHint` is a `Word` or null, on every tick. While it is there the heal button pulses and the word stands beside it in the player's language ("Patti baandho. Aad mein raho."). The host adds no timer: the night decides when it comes and goes, and a save keeps it. The button sends `Input.heal` for one tick.
 - When help is called, `HelpCall.eta` gives the seconds until it comes.
 
 ## A full bag (N011.25)
