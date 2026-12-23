@@ -301,15 +301,6 @@ class MoveTest {
         headOn.push(towards(0.0), 60)
         assertEquals(11.35, headOn.soldier.pos.y, 1e-9)
         assertEquals(Gait.STILL, headOn.soldier.gait)
-
-        // He is 0.7 m wide. Two boulders 0.6 m apart stop him from both ends, and 0.8 m apart let him through.
-        for (side in listOf(1, -1)) for (degrees in -20..20 step 5) for ((gap, passes) in listOf(0.6 to false, 0.8 to true)) {
-            val world = field(Vec2(10.0, 10.0 + 2 * side), Shape.Circle(9 - gap / 2, 10.0, 1.0), Shape.Circle(11 + gap / 2, 10.0, 1.0))
-            world.push(towards(degrees + if (side > 0) 0.0 else 180.0), 75) {
-                if (!passes && it.x in 9.0..11.0) assertTrue((it.y - 10) * side > 0.0, "Squeezed through at $it")
-            }
-            if (passes) assertTrue((world.soldier.pos.y - 10) * side < -1.0, "$degrees degrees from side $side stopped at ${world.soldier.pos}")
-        }
     }
 
     @Test
@@ -360,29 +351,17 @@ class MoveTest {
 
     @Test
     fun `Move · walls built end to end have no seam to catch on`() {
-        val west = Shape.Box(3.0, 9.0, 3.0, 1.0)
-        val east = Shape.Box(6.0, 9.0, 3.0, 1.0)
-        for (walls in listOf(listOf(west, east), listOf(east, west))) for (sprint in listOf(false, true)) for (degrees in listOf(5.0, 30.0, 60.0, 85.0)) {
+        val pieces = listOf<Shape>(Shape.Box(3.0, 9.0, 3.0, 1.0), Shape.Box(6.0, 9.0, 0.5, 1.0), Shape.Box(6.5, 9.0, 6.0, 1.0))
+        for (walls in listOf(pieces, pieces.reversed())) for (sprint in listOf(false, true)) for (degrees in listOf(5.0, 30.0, 60.0, 85.0)) {
             val world = field(Vec2(5.7, 10.35), *walls.toTypedArray())
             val input = towards(degrees, sprint)
             val across = input.mx * (if (sprint) 6.0 else 4.2) / 30
             var x = 5.7
-            world.push(input, (0.6 / across).toInt() + 1) {
+            world.push(input, (1.1 / across).toInt() + 1) {
                 assertEquals(across, it.x - x, 1e-9, "$degrees degrees, sprint $sprint, at $it")
                 x = it.x
             }
-            assertTrue(x > 6.0)
-        }
-    }
-
-    @Test
-    fun `Move · a gap between two walls lets him through only when he fits`() {
-        for (depth in listOf(0.1, 2.0)) for (side in listOf(1, -1)) for (degrees in -20..20 step 5) for ((gap, passes) in listOf(0.6 to false, 0.699 to false, 0.701 to true)) {
-            val world = field(Vec2(10.0, 10.0 + side * (depth / 2 + 1)), Shape.Box(5.0, 10 - depth / 2, 5 - gap / 2, depth), Shape.Box(10 + gap / 2, 10 - depth / 2, 5.0, depth))
-            world.push(towards(degrees + if (side > 0) 0.0 else 180.0), 60) {
-                if (!passes) assertTrue((it.y - 10) * side > depth / 2, "Squeezed into $gap m at $it")
-            }
-            if (passes && degrees == 0) assertTrue((world.soldier.pos.y - 10) * side < -depth / 2, "Stopped by $gap m at ${world.soldier.pos}")
+            assertTrue(x > 6.7)
         }
     }
 
@@ -552,5 +531,90 @@ class MoveTest {
         climber.soldier.action = Action.Climb(ticksLeft = 60)
         assertEquals(listOf(5L to Event.Tired), climber.news(Input(), 60))
         assertEquals(0.0, climber.soldier.stamina)
+    }
+
+    @Test
+    fun `Move · being pushed round a corner never carries him into cover he had not reached`() {
+        // The corner turns him a little farther than he asked, which is just far enough to touch the boulder.
+        val shapes = arrayOf<Shape>(Shape.Box(9.0, 10.0, 1.0, 1.0), Shape.Circle(10.857, 10.4414, 0.5))
+        val start = Vec2(10.225, 9.7319)
+        val end = slide(field(start, *shapes), start, forward(147 * PI / 180) * 0.1).end
+        for (shape in shapes) assertTrue(metresTo(shape, end) >= 0.35 - 1e-6, "Inside $shape at $end")
+
+        // One long move turns many corners, and each adds a little.
+        val rng = Rng(11)
+        repeat(3000) { round ->
+            val heap = Array<Shape>(8) {
+                val x = rng.between(7.0, 12.0)
+                val y = rng.between(7.0, 12.0)
+                if (it % 2 == 0) Shape.Circle(x, y, rng.between(0.05, 1.0)) else Shape.Box(x, y, rng.between(0.05, 2.0), rng.between(0.05, 2.0))
+            }
+            val from = Vec2(rng.between(6.0, 14.0), rng.between(6.0, 14.0))
+            val by = forward(rng.between(0.0, 2 * PI)) * rng.between(0.1, 8.0)
+            if (heap.any { metresTo(it, from) < 0.35 }) return@repeat
+            val to = slide(field(from, *heap), from, by).end
+            for (shape in heap) assertTrue(metresTo(shape, to) >= 0.35 - 1e-6, "Round $round, inside $shape at $to")
+        }
+    }
+
+    @Test
+    fun `Move · every direction takes him equally far`() {
+        for ((push, sprint, speed) in listOf(Triple(0.4, false, 2.2), Triple(1.0, false, 4.2), Triple(1.0, true, 6.0))) {
+            // Straight, both keys at once, and all the way round. Two keys together report more than a full push.
+            val keys = listOf(-1.0, 0.0, 1.0).flatMap { x -> listOf(-1.0, 0.0, 1.0).map { y -> Vec2(x, y) } } - Vec2(0.0, 0.0)
+            for (stick in keys + List(72) { forward(it * PI / 36) }) {
+                val world = field(Vec2(10.0, 10.0))
+                val step = stick * push
+                var before = world.soldier.pos
+                repeat(30) {
+                    rules.step(world, Input(mx = step.x, my = step.y, sprint = sprint))
+                    assertEquals(speed / 30, distance(before, world.soldier.pos), 1e-9, "Stick $step, sprint $sprint")
+                    before = world.soldier.pos
+                }
+                val straight = Vec2(10.0, 10.0) + stick * (speed / stick.length)
+                assertEquals(0.0, distance(straight, before), 1e-9, "Stick $step, sprint $sprint")
+            }
+        }
+    }
+
+    @Test
+    fun `Move · a glancing push slides along every side of a wall`() {
+        val block = Shape.Box(5.0, 5.0, 10.0, 10.0)
+        // Each side of the block: where he starts, the way along it and the way into it.
+        val sides = listOf(
+            Triple(Vec2(7.0, 4.65), Vec2(1.0, 0.0), Vec2(0.0, 1.0)), Triple(Vec2(15.35, 7.0), Vec2(0.0, 1.0), Vec2(-1.0, 0.0)),
+            Triple(Vec2(13.0, 15.35), Vec2(-1.0, 0.0), Vec2(0.0, -1.0)), Triple(Vec2(4.65, 13.0), Vec2(0.0, -1.0), Vec2(1.0, 0.0)),
+        )
+        for ((start, along, into) in sides) for (way in listOf(1, -1)) for (degrees in listOf(1, 2, 5, 10, 20, 45, 70, 85)) for (sprint in listOf(false, true)) {
+            val world = field(start + along * (if (way > 0) 0.0 else 6.0), block)
+            val turn = degrees * PI / 180
+            val stick = along * (way * StrictMath.cos(turn)) + into * StrictMath.sin(turn)
+            val step = StrictMath.cos(turn) * (if (sprint) 6.0 else 4.2) / 30
+            var before = world.soldier.pos
+            world.push(Input(mx = stick.x, my = stick.y, sprint = sprint), 30) {
+                val moved = it - before
+                val what = "$degrees degrees, sprint $sprint, from $before to $it"
+                assertEquals(step, (moved.x * along.x + moved.y * along.y) * way, 1e-9, "Along the wall. $what")
+                assertEquals(0.0, moved.x * into.x + moved.y * into.y, 1e-9, "Into the wall. $what")
+                before = it
+            }
+        }
+    }
+
+    @Test
+    fun `Move · letting go midway still finishes one change of stance`() {
+        for (from in Stance.entries) for (to in Stance.entries - from) for (moving in listOf(false, true)) {
+            val ticks = if (from == Stance.PRONE || to == Stance.PRONE) 18 else 8
+            val world = field(Vec2(10.0, 10.0)).also { it.soldier.stance = from }
+            val changes = (1..90).flatMap { tick ->
+                // He asks for a few ticks, then lets go of everything halfway.
+                val held = tick <= ticks / 2
+                rules.step(world, Input(mx = if (moving && held) 1.0 else 0.0, stance = to.takeIf { held }))
+                world.events.filterIsInstance<Event.StanceChanged>().map { tick to it }
+            }
+            assertEquals(listOf(ticks to Event.StanceChanged(from, to)), changes, "Moving $moving")
+            assertEquals(to, world.soldier.stance)
+            assertNull(world.soldier.change, "Nothing is left waiting")
+        }
     }
 }

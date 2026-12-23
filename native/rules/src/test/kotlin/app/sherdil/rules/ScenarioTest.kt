@@ -31,6 +31,10 @@ class ScenarioTest {
         oneProblem("Soldier starts inside cover 1", fine.copy(soldier = Vec2(6.0, 5.3)))
         oneProblem("Soldier starts inside cover 1", fine.copy(cover = listOf(wall.copy(shape = Shape.Circle(10.0, 11.5, 2.0)))))
         oneProblem("Foe 3 starts inside cover 1", fine.copy(foes = listOf(foe.copy(pos = Vec2(6.0, 5.3)))))
+        // A man may lean on a wall or stand right against a boulder.
+        assertEquals(emptyList(), fine.copy(foes = listOf(foe.copy(pos = Vec2(5.0, 5.3)))).problems())
+        assertEquals(emptyList(), fine.copy(foes = listOf(foe.copy(pos = Vec2(16.0, 15.0))), cover = listOf(wall.copy(shape = Shape.Circle(15.0, 15.0, 1.0)))).problems())
+        oneProblem("Foe 3 starts inside cover 1", fine.copy(foes = listOf(foe.copy(pos = Vec2(5.001, 5.3)))))
         oneProblem("Soldier starts inside cover #1", fine.copy(soldier = Vec2(6.0, 5.3), cover = listOf(wall.copy(id = null))))
     }
 
