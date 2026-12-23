@@ -172,8 +172,11 @@ private fun Shape.metresFrom(at: Vec2) = when (this) {
     is Shape.Box -> distance(at, Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h)))
 }
 
-/** With any cover this near, on whatever side and however low, nothing is said about open ground. */
-private const val OPEN_METRES = 3.0
+/**
+ * With any cover this near, on whatever side and however low, nothing is said about open ground. The marker in the
+ * armoury is 3.7 m from its nearest wall, and nobody there is in the open.
+ */
+private const val OPEN_METRES = 4.0
 
 private fun isOpen(at: Vec2, cover: List<Cover>) = cover.none { it.shape.metresFrom(at) <= OPEN_METRES + ROUNDING }
 

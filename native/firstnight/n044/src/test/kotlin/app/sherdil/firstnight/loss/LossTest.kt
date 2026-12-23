@@ -1,5 +1,7 @@
 package app.sherdil.firstnight.loss
 
+import app.sherdil.firstnight.ARMOURY
+import app.sherdil.firstnight.chowki7
 import app.sherdil.rules.Action
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Cause
@@ -459,13 +461,13 @@ class LossTest {
 
     @Test
     fun `Loss · a long crossing between two covers is open ground`() {
-        // He leaves the sandbags and runs east towards a second wall 20 m away.
+        // He leaves the sandbags and runs east towards a second wall 25 m away.
         fun crossing() = yard().also {
             it.addCover(CoverKind.SANDBAG_WALL, sandbags)
-            it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(50.0, 28.0, 0.6, 4.0))
+            it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(55.0, 28.0, 0.6, 4.0))
         }
         val run = Input(mx = 1.0)
-        assertEquals(Reason.OPEN_GROUND, shotOn(120, crossing(), run).fall.reason)
+        assertEquals(Reason.OPEN_GROUND, shotOn(140, crossing(), run).fall.reason)
         assertNull(shotOn(60, crossing(), run).fall.reason, "He had only just left cover")
         assertNull(shotOn(200, crossing(), run).fall.reason, "He had reached the second wall")
     }
@@ -732,7 +734,7 @@ class LossTest {
     @Test
     fun `Loss · in the middle of a wide hut a round through the wall still blames no open ground`() {
         for (reloading in listOf(false, true)) {
-            val world = yard().also { it.addCover(CoverKind.HUT_WALL, Shape.Box(26.0, 25.0, 0.3, 10.0)) }
+            val world = yard().also { it.addCover(CoverKind.HUT_WALL, Shape.Box(24.0, 25.0, 0.3, 10.0)) }
             if (reloading) world.soldier.action = world.soldier.reload(200)
             assertNull(shotOn(100, world).fall.reason)
         }
@@ -748,7 +750,7 @@ class LossTest {
     }
 
     @Test
-    fun `Loss · cover three metres away is near him and a little farther is not, whichever way it lies`() {
+    fun `Loss · cover four metres away is near him and a little farther is not, whichever way it lies`() {
         for (side in listOf(Vec2(0.0, 1.0), Vec2(1.0, 0.0), Vec2(-1.0, 0.0))) for (kind in listOf(CoverKind.SANDBAG_WALL, CoverKind.BOULDER)) {
             fun reason(gap: Double, reloading: Boolean): Reason? {
                 val middle = Vec2(30.0, 30.0) + side * (gap + 0.5)
@@ -757,9 +759,27 @@ class LossTest {
                 return shotOn(100, world).fall.reason
             }
             if (side.x < 0 && kind == CoverKind.BOULDER) continue // The boulder stops that round.
-            for (reloading in listOf(false, true)) assertNull(reason(3.0, reloading), "$kind to $side")
-            assertEquals(Reason.OPEN_GROUND, reason(3.1, reloading = false), "$kind to $side")
-            assertEquals(Reason.RELOADING_IN_THE_OPEN, reason(3.1, reloading = true), "$kind to $side")
+            for (reloading in listOf(false, true)) assertNull(reason(4.0, reloading), "$kind to $side")
+            assertEquals(Reason.OPEN_GROUND, reason(4.1, reloading = false), "$kind to $side")
+            assertEquals(Reason.RELOADING_IN_THE_OPEN, reason(4.1, reloading = true), "$kind to $side")
         }
+    }
+
+    /** A guard of the real night stands here and shoots him after more than three seconds at this place. */
+    private fun nightShot(at: Vec2, guard: Vec2) = chowki7().start(seed = 7).let {
+        it.soldier.pos = at
+        it.foe(101)!!.pos = guard
+        val rules = Rules.BASE.with(Stage.AI) { world ->
+            if (world.tick == 100L) { world.soldier.hp = LAST_POINT; shootAt(world, world.foe(101)!!, Weapon.AK, world.soldier, chance = 1.0) }
+        }.withLossRecord { null }
+        while (it.status == Status.PLAYING) rules.step(it, Input(holdFire = true))
+        it.fall.reason
+    }
+
+    @Test
+    fun `Loss · at the marker in the armoury he is not in the open, and where the night begins he is`() {
+        assertNull(nightShot(ARMOURY, guard = Vec2(61.0, 91.0)), "The guard shoots through the door")
+        val start = chowki7().scenario.soldier
+        assertEquals(Reason.OPEN_GROUND, nightShot(start, guard = start + Vec2(10.0, 0.0)))
     }
 }
