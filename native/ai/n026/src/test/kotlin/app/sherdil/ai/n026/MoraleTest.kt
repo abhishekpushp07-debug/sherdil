@@ -1269,8 +1269,8 @@ class MoraleTest {
         fun fate(listed: (List<Long>) -> List<Long>, standing: (World) -> Unit = {}): Fate {
             // Every second man is near the soldier, the first one in arm's length.
             val men = List(6) { ScenarioFoe(it + 1L, FoeKind.BANDOOKCHI, Vec2(50.0 + it, if (it % 2 == 0) 49.0 else 20.0)) }
-            val plan = SquadPlan(listOf(PlannedSquad(1, listed(men.map { it.id }))))
-            val world = Scenario("rows", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = men, setups = listOf(plan)).world(7)
+            val world = Scenario("rows", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = men, setups = listOf(SquadPlan(listOf(PlannedSquad(1, listed(men.map { it.id }))))))
+                .world(7)
             val rules = Rules.BASE.withMorale()
             standing(world)
             // Nobody shoots, so only their nerve decides.

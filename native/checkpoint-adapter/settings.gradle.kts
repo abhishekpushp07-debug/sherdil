@@ -15,3 +15,6 @@ dependencyResolutionManagement {
 rootProject.name = "checkpoint-adapter"
 includeBuild("../rules")
 includeBuild("../rules/save")
+// Only the tests use these two. They save what the enemy and the mission really remember.
+includeBuild("../ai")
+includeBuild("../firstnight")
