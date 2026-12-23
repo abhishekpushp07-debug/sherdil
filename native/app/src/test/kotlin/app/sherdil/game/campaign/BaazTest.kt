@@ -30,6 +30,26 @@ class BaazTest {
         fail("No shot at step $step, $x, $y: $cue")
     }
 
+    @Test fun anEmptySmokePouchCannotSwallowTheDisplayedCrouchedAction() {
+        val game = Baaz()
+        val low = Orders(low = true)
+        val press = low.copy(act = true)
+        game.tick(press)
+        repeat(129) { game.tick(low) }
+        game.tick(press)
+        repeat(129) { game.tick(low) }
+        assertTrue(game.status.contains("Smoke 0"))
+        for ((x, y) in listOf(-8.0 to 10.0, 7.0 to 19.0, -7.0 to 28.0, 0.0 to 38.0)) {
+            game.waitForShot("The shot passed. Move now.")
+            game.walk(x, y)
+        }
+        game.walkToGoal()
+        game.tick(low)
+        assertEquals("Collect", game.action)
+        game.tick(press)
+        assertEquals(2, game.step)
+    }
+
     @Test fun `Baaz can be counter sniped and the logbook must leave with you`() {
         val game = Baaz()
         val passed = "The shot passed. Move now."

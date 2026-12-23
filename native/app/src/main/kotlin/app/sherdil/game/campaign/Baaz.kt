@@ -80,7 +80,7 @@ internal class Baaz : Chapter {
         else -> if (hasLogbook) "Take the ridge path out" else "Recover the logbook at the nest"
     }
     override val action get() = when {
-        crouched && smokes > 0 && step < 4 -> "Smoke"
+        crouched && smokes > 0 && smokeTicks == 0 && step < 4 -> "Smoke"
         step == 1 || step == 4 && !hasLogbook -> "Collect"
         step == 2 -> "Scan"
         step == 3 -> "Fire"
@@ -114,8 +114,11 @@ internal class Baaz : Chapter {
         if (smokeTicks > 0 && --smokeTicks == 0) smokeAt = null
         if (decoyTicks > 0 && --decoyTicks == 0) decoyNest = null
 
-        val smokeOrder = crouched && input.act && step < 4
-        if (smokeOrder && !smokeHeld && smokes > 0 && smokeTicks == 0) {
+        // A held smoke press owns its finger until release. A fresh crouched press with
+        // an empty pouch or an existing cloud must perform the displayed interaction.
+        val smokeOrder = crouched && input.act && step < 4 &&
+            (smokeHeld || (smokes > 0 && smokeTicks == 0))
+        if (smokeOrder && !smokeHeld) {
             smokes--
             smokeAt = Point(x, y)
             smokeTicks = 125
