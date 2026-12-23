@@ -83,3 +83,7 @@ A device kills through `applyHit`, so the rules send `Event.Kill` with the soldi
 | Terrain that answers `height` and `surface` for the ids and places in `Chowki7.kt`, within 1 cm | feet, eyes and bullets share one ground | a mesh stair that ends beside `STAIR_FOOT` leaves the soldier on the ground floor, so the fire never offers itself |
 | The west fence section drawn from cover `WEST_FENCE` | it must vanish on the tick that opens the path | drawing it from a timer keeps a fence on screen that men walk through |
 | Playing `Uthao` as a held button | one held finger places a device | sending `take` for a single tick never finishes a 60 tick hold |
+
+## Golden
+
+`:n039:goldenRecord` writes `native/firstnight/golden.txt` and `:n039:golden` compares it. Without the file the check is skipped. The night and its walk are in `n039/src/tools`.
