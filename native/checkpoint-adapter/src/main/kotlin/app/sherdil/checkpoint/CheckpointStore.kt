@@ -9,6 +9,9 @@ import app.sherdil.save.Profile
 import app.sherdil.save.Reading
 import app.sherdil.save.Records
 import java.io.IOException
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.thread
+import kotlin.concurrent.withLock
 
 /** What a fresh start finds on the disk. Finding never changes a file. */
 sealed interface Found {
@@ -182,11 +185,42 @@ class ProfileStore(private val files: Files) {
     }
 }
 
-/** Writes on one thread of its own. A newer capture replaces one that still waits, and an older one never lands after it. */
+/**
+ * Writes on one thread of its own, in the order of the offers. A newer capture replaces one that still waits, and an older
+ * one never lands after it. While it runs, nobody else may use the store, so close it before a save is opened.
+ */
 class SaveWorker(private val store: CheckpointStore, private val onSaved: (Capture, Saved) -> Unit) {
-    /** Returns at once. */
-    fun offer(capture: Capture): Unit = TODO("N034.23")
+    private val lock = ReentrantLock()
+    private val changed = lock.newCondition()
+    private var waiting: Capture? = null
+    private var closed = false
 
-    /** Finishes the capture that waits, then stops. */
-    fun close(): Unit = TODO("N034.23")
+    private val writer = thread(name = "checkpoint writer", isDaemon = true) {
+        while (true) {
+            val capture = next() ?: break
+            onSaved(capture, store.save(capture))
+        }
+    }
+
+    /** Returns at once. The answer comes to onSaved on the worker's thread, and not at all for a capture that was replaced. */
+    fun offer(capture: Capture) = lock.withLock {
+        check(!closed) { "The worker is closed" }
+        waiting = capture
+        changed.signal()
+    }
+
+    /** Finishes the capture that waits, then stops. This may take as long as a slow disk does. Do not call it from onSaved. */
+    fun close() {
+        lock.withLock {
+            closed = true
+            changed.signal()
+        }
+        writer.join()
+    }
+
+    /** The next capture to write, or null once it is closed and nothing waits. */
+    private fun next(): Capture? = lock.withLock {
+        while (waiting == null && !closed) changed.await()
+        waiting.also { waiting = null }
+    }
 }

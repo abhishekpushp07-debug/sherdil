@@ -24,6 +24,8 @@ game around it, so these rules are the host's.
 ## Saving and going on
 
 - Save only through `StepSaves`, in the clock's `onTick`. It knows which modes and levels have checkpoints.
+- Give each capture to one `SaveWorker`, which writes away from the play thread. Before you open a save or use the store in
+  any other way, close the worker. Otherwise a save that still waits may land afterwards.
 - After opening a game for the player, call `world.forgetFingers()` before the first tick. Give every play session its own
   number, and pass all touch input through `SessionInput.during`.
 - Opening never changes a file. `Found` says what there is, and only the player decides about saves that cannot be opened.
