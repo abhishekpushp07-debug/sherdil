@@ -114,6 +114,30 @@ class RealTest {
     }
 
     @Test
+    fun `Real · a soldier who stays is flanked, and one who moves on is not`() {
+        val long = sandbags.copy(
+            id = "long sandbags", foes = listOf(ScenarioFoe(10, FoeKind.DHAAVA, Vec2(50.0, 64.0))),
+            cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(45.0, 40.7, 45.0, 0.6))),
+        )
+        // He ducks as before, and creeps on behind his cover from the third second until the 16th.
+        val moves: Pilot = { ducks(it).copy(mx = if (it.tick in 90..480) 1.0 else 0.0) }
+        for (seed in 1L..20L) {
+            fun hits(pilot: Pilot): Int {
+                val world = long.world(seed)
+                val rules = Rules.BASE.withPressure()
+                var hits = 0
+                while (world.tick < 600 && world.status == Status.PLAYING) {
+                    rules.step(world, pilot(world))
+                    if (world.tick > 60) hits += world.events.count { it is Event.Hit && it.target == world.soldier.id }
+                }
+                return hits
+            }
+            assertTrue(hits(ducks) > 0, "Seed $seed: who stays is hit")
+            assertEquals(0, hits(moves), "Seed $seed: who moves on is not")
+        }
+    }
+
+    @Test
     fun `Real · a rusher who comes round a long wall fires soon after his yell`() {
         for (seed in 1L..5L) {
             val world = longWall.world(seed)

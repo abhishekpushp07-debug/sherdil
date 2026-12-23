@@ -19,8 +19,8 @@ private fun P3.squareTo(way: P3) = this - way * (this dot way)
 /** Which way the hips face, level or not. */
 fun Figure.front() = ((this[CHEST] - this[PELVIS]) cross (this[RIGHT_HIP] - this[LEFT_HIP])).unit()
 
-private val LEFT_FOOT = listOf(LEFT_HEEL, LEFT_BALL, LEFT_TOE)
-private val RIGHT_FOOT = listOf(RIGHT_HEEL, RIGHT_BALL, RIGHT_TOE)
+val LEFT_FOOT = listOf(LEFT_HEEL, LEFT_BALL, LEFT_TOE)
+val RIGHT_FOOT = listOf(RIGHT_HEEL, RIGHT_BALL, RIGHT_TOE)
 
 /** The joints of both boots. */
 val BOOTS = LEFT_FOOT + RIGHT_FOOT
