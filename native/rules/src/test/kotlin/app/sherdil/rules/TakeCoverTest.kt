@@ -1,6 +1,7 @@
 package app.sherdil.rules
 
 import app.sherdil.rules.scenarios.SCENARIOS
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.test.Test
@@ -1011,6 +1012,43 @@ class TakeCoverTest {
             assertEquals(0.0, distance(at, rocky.soldier.pos), 1e-9, "He drifts past $rock")
         }
         assertTrue(turned > 20, "Only $turned steps were turned aside")
+    }
+
+    @Test
+    fun `Cover · a lean can be broken off at any point`() {
+        val duck = Input(aad = true, holdFire = true)
+        val peek = Input(holdFire = true)
+        val at = Vec2(29.7, 29.0)
+        val front = CoverKind.STONE_WALL_HIGH to Shape.Box(28.0, 28.4, 2.0, 0.2)
+        val behind = CoverKind.STONE_WALL_HIGH to Shape.Box(28.0, 28.2, 2.0, 0.2)
+        fun leaning(ticks: Int) = world(at, front, behind, foe = Vec2(29.7, 10.0)).play(duck).play(peek, ticks = ticks)
+        assertTrue(leaning(12).chanceOnSoldier() > 0.0)
+        fun assertHome(world: World, what: String) {
+            assertEquals(0.0, distance(at, world.soldier.pos), 1e-9, what)
+            assertEquals(Guard.DUCKED to 0.0, world.soldier.guard to world.chanceOnSoldier(), what)
+        }
+        for (ticks in 1..12) {
+            assertHome(leaning(ticks).play(duck, ticks = 5), "The button after $ticks ticks")
+            assertHome(leaning(ticks).also { it.removeCover(1) }.play(duck, ticks = 5), "The front wall breaks after $ticks ticks")
+            // He changes his mind twice.
+            assertHome(leaning(ticks).play(duck, ticks = 2).play(peek, ticks = 2).play(duck, ticks = 5), "Again after $ticks ticks")
+
+            val exposed = leaning(ticks).also { it.removeCover(1); it.removeCover(2) }.play(duck)
+            assertNull(exposed.soldier.shelter, "Nothing is left to come back to")
+            assertEquals(exposed.soldier.pos, exposed.play(peek, ticks = 20).soldier.pos, "So the lean is over")
+
+            val rolls = leaning(ticks).also { startRoll(it, -PI / 2) }
+            assertNull(rolls.soldier.shelter)
+            rolls.play(duck, ticks = 15)
+            assertEquals(Action.Recover(RECOVER_TICKS), rolls.soldier.action)
+            assertEquals(Vec2(0.0, 0.0), rolls.soldier.shelter?.lean ?: Vec2(0.0, 0.0), "The roll makes a new place")
+
+            for (input in listOf(duck, peek)) {
+                val world = leaning(ticks)
+                val copy = world.copy()
+                repeat(15) { assertEquals(world.play(input).fingerprint(), copy.play(input).fingerprint(), "Tick $it after $ticks") }
+            }
+        }
     }
 
     @Test
