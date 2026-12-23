@@ -195,6 +195,13 @@ internal class NightHud(
         drawText(text, x, y, lettering)
     }
 
+    private fun Canvas.ammoLine(text: String, x: Float, y: Float, size: Float, color: Int) {
+        lettering.textSize = size
+        lettering.textScaleX = AmmoText.fit(lettering.measureText(text))
+        label(text, x, y, size, color)
+        lettering.textScaleX = 1f
+    }
+
     private fun Canvas.fieldLabel(text: String, x: Float, baseline: Float, size: Float) {
         lettering.textSize = size
         val half = FieldLabel.halfWidth(lettering.measureText(text))
@@ -609,31 +616,30 @@ internal class NightHud(
             val accent = if (gun?.rounds == 0 && other.rounds > 0) gold else cream
             drawRoundRect(swap, 14f, 14f, ink(panel))
             drawRoundRect(swap, 14f, 14f, ink(if (changing != null) gold else rim, 1.5f))
-            label(if (changing != null) "Drawing" else "Switch", swap.centerX(), swap.top + 25f, 20f, accent)
-            label(other.weapon.title, swap.centerX(), swap.top + 54f, 22f, accent)
+            label(if (changing != null) "Drawing" else "Switch", swap.centerX(), swap.top + 25f,
+                AmmoText.swapSize, accent)
+            ammoLine(other.weapon.fieldName, swap.centerX(), swap.top + 54f, AmmoText.swapSize, accent)
         }
-        val cx = fire.left + 76f
+        val divider = fire.left + AmmoText.divider
+        val cx = fire.left + AmmoText.divider / 2
         if (gun == null) {
             label(supply.title, cx, fire.top + 49f, 25f)
         } else {
-            val name = supply.title.removeSuffix(" " + supply.calibre)
-            lettering.textSize = 20f
-            val fit = (20f * 138f / lettering.measureText(name)).coerceAtMost(20f)
-            label(name, cx, fire.top + 21f, fit)
-            label("${supply.rounds}  /  ${supply.spare}", cx, fire.top + 50f, 28f, when {
-                supply.pulse -> danger
+            val name = gun.weapon.fieldName.removeSuffix(" " + supply.calibre)
+            ammoLine(name, cx, fire.top + AmmoText.titleY, AmmoText.titleSize, cream)
+            label("${supply.rounds} / ${supply.spare}", cx, fire.top + AmmoText.roundsY, AmmoText.roundsSize, when {
+                supply.pulse -> EdgeWarnings.rangeInk
                 supply.low -> gold
                 else -> cream
             })
-            val type = "${supply.calibre}   ${supply.kind}"
-            lettering.textSize = 18f
-            label(type, cx, fire.top + 72f, (18f * 138f / lettering.measureText(type)).coerceAtMost(18f), ammoDetail)
+            ammoLine(supply.detail, cx, fire.top + AmmoText.detailY, AmmoText.detailSize, ammoDetail)
         }
-        drawLine(fire.right - 103f, fire.top + 14f, fire.right - 103f, fire.bottom - 14f, ink(rim, 1.5f))
+        drawLine(divider, fire.top + 14f, divider, fire.bottom - 14f, ink(rim, 1.5f))
         val enabled = session.autoFire
         val color = if (enabled) green else gold
-        label(if (enabled) "AUTO" else "HOLD", fire.right - 51f, fire.top + 37f, 23f, color)
-        label("FIRE", fire.right - 51f, fire.top + 62f, 20f)
+        val modeX = (fire.right + divider) / 2
+        label(if (enabled) "AUTO" else "HOLD", modeX, fire.top + 37f, AmmoText.modeSize, color)
+        label("FIRE", modeX, fire.top + 62f, AmmoText.modeSize)
         val prompt = session.fieldPrompt()
         if (prompt != null) {
             drawRoundRect(use, 16f, 16f, ink(gold))
