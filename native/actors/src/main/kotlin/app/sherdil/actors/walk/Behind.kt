@@ -64,11 +64,15 @@ private const val RIGHT_BEHIND = 0.20
 private const val HIND_HEEL = -0.55
 
 /** He bends his elbows this much more for each step down, in radians, so that his hands stay clear of the wall. */
-private const val HANDS_IN = 0.45
+internal const val HANDS_IN = 0.45
+
+/** How he sets that boot, seen from a place where he looks north. */
+internal fun tucked(side: Side) =
+    if (side == Side.LEFT) Foot(Vec2(-WIDE, -LEFT_AHEAD), -0.10, 0.0, 0.0) else Foot(Vec2(WIDE, RIGHT_BEHIND), 0.30, 0.0, 0.0, HIND_HEEL)
 
 /** So much further his back bends once he is down, in radians. It takes the end of the drop and brings the helmet below the edge. */
-private const val GIVES = 0.20
-private const val GIVE_SPEED = 2.6
+internal const val GIVES = 0.31
+private const val GIVE_SPEED = 4.2
 
 /** How far he leans out round the edge of high cover, in radians. */
 private const val ROUND_THE_EDGE = 0.26
@@ -192,7 +196,7 @@ internal class Behind : Floor() {
         leanY = Spring(lean.y, 14.0)
         height = Spring(0.0, 14.0)
         sway = Spring(plan.sway, 16.0)
-        give = Spring(0.0, 14.0)
+        give = Spring(plan.stoop, 14.0)
         along = Spring(0.0, 20.0)
         bob = Spring(0.0, 14.0)
         chest = Spring(plan.chest, 16.0)
@@ -221,7 +225,7 @@ internal class Behind : Floor() {
     }
 
     private fun step(world: World, body: Body, toGo: Vec2?, wish: Double) {
-        val terrain = world.terrain
+        val terrain = world.ground(body)
         // His feet go ahead of his hips when he turns, but not so far between his walk along the wall and his rest.
         val turns = abs(turn(hips.at, body.heading)) > 0.1 && abs(along.at) > 0.01
         val most = if (turns) 0.35 else 0.6
@@ -247,7 +251,7 @@ internal class Behind : Floor() {
             return if (abs(by) + abs(on) < 1e-9) ideal else print(terrain, ideal.at + across * by + ahead * on, ideal.yaw)
         }
         for (boot in boots) boot.landed = false
-        for (boot in boots) if (!boot.foot.planted) swing(world, boot, goal(boot, boot.left - 1))
+        for (boot in boots) if (!boot.foot.planted) swing(world, body, boot, goal(boot, boot.left - 1))
         if (boots.all { it.foot.planted && !it.landed }) {
             val moves = moved.length > 0.005
             fun error(boot: Boot) = home(terrain, boot.side, body.pos + (toGo ?: moved), facing, walk).let { distance(it.at, boot.foot.at) + 0.2 * abs(turn(boot.foot.yaw, it.yaw)) }
@@ -260,7 +264,7 @@ internal class Behind : Floor() {
                 next.left = pace
                 next.whole = pace
                 next.foot = next.foot.copy(planted = false, roll = 0.0, since = 0.0, speed = Vec2(0.0, 0.0), spin = 0.0, climb = 0.0)
-                swing(world, next, goal(next, pace - 1))
+                swing(world, body, next, goal(next, pace - 1))
             }
         }
         val hind = boots.first { it.side == Side.RIGHT }
@@ -274,19 +278,19 @@ internal class Behind : Floor() {
     }
 
     /** One tick on the smooth way that comes to rest on the goal in time. */
-    private fun swing(world: World, boot: Boot, wish: Foot) {
+    private fun swing(world: World, body: Body, boot: Boot, wish: Foot) {
         val n = boot.left.toDouble()
         val foot = boot.foot
         // When he stops in the middle of a step, the boot comes down near where it is and does not fly back.
         val way = wish.at - foot.at
-        val goal = if (rests > 0 && abs(along.at) > 0.02 && (way dot foot.speed) < 0 && way.length > n * TURNS_BACK) print(world.terrain, foot.at + way * (n * TURNS_BACK / way.length), wish.yaw) else wish
+        val goal = if (rests > 0 && abs(along.at) > 0.02 && (way dot foot.speed) < 0 && way.length > n * TURNS_BACK) print(world.ground(body), foot.at + way * (n * TURNS_BACK / way.length), wish.yaw) else wish
         boot.left--
         val tucked = (low.at - 1).coerceIn(0.0, 1.0)
         val pitch = if (boot.side == Side.RIGHT) HIND_HEEL * tucked * (1 - abs(along.at).coerceAtMost(1.0)) else 0.0
         if (boot.left == 0) {
             boot.landed = true
             boot.foot = goal.copy(pitch = pitch, roll = 0.0, since = 1.0, climb = -4 * STEP_LIFT / boot.whole)
-            contacts = contacts + Contact(boot.side, goal.at.at(goal.ballY), world.terrain.surface(goal.at), world.tick)
+            contacts = contacts + Contact(boot.side, goal.at.at(goal.ballY), world.ground(body).surface(goal.at), world.tick)
             return
         }
         val share = 1 / n
@@ -311,7 +315,7 @@ internal class Behind : Floor() {
         val stride = strideAt(low.at, Gait.STILL)
         val ahead = forward(hips.at)
         // The drop ends in his back: it goes on giving way for a moment when his hips are down already.
-        val down = low.at >= if (wasDown) HIDDEN else 2.0
+        val down = low.at >= if (wasDown) HIDDEN else 1.6
         val stoop = give.follow(if (down && wasDown) GIVES else 0.0)
         // His hips have stopped, but his shoulders still have the speed of the fall.
         if (down && !wasDown) give.speed = GIVE_SPEED
@@ -325,7 +329,7 @@ internal class Behind : Floor() {
         val up = (2 - low.at).coerceIn(0.0, 1.0)
         val edge = out * (ROUND_THE_EDGE / OUT * up)
         val lean = Vec2(leanX.follow(edge.x), leanY.follow(edge.y))
-        val ground = world.terrain.height(body.pos)
+        val ground = world.ground(body).height(body.pos)
         // Only when his hips have turned into the walk does it lift him.
         val walk = (abs(turn(body.heading, hips.at)) / HIPS_ALONG * abs(along.at)).coerceAtMost(1.0)
         // He rises while the other boot passes the one that carries him.
@@ -350,10 +354,10 @@ internal class Behind : Floor() {
                 val under = plan.root + plan.drift + right(plan.hips) * (boot.side.sign * APART) + forward(plan.hips) * EASY
                 val way = under - boot.foot.at
                 if (way.length < 0.02) break
-                boot.foot = print(world.terrain, boot.foot.at + way * (0.02 / way.length), boot.foot.yaw).copy(pitch = boot.foot.pitch, roll = boot.foot.roll, since = 1.0, climb = boot.foot.climb)
+                boot.foot = print(world.ground(body), boot.foot.at + way * (0.02 / way.length), boot.foot.yaw).copy(pitch = boot.foot.pitch, roll = boot.foot.roll, since = 1.0, climb = boot.foot.climb)
                 plan = settle(plan, boot)
             }
-            if (boot.landed && missed > HELD) plan = around(world.terrain, plan, boot)
+            if (boot.landed && missed > HELD) plan = around(world.ground(body), plan, boot)
             if (boot.foot.planted && missed > HELD && boots.none { it !== boot && it.foot.planted }) plan = yields(plan, boot)
             missed
         }

@@ -85,15 +85,13 @@ class KnowledgeTest {
 
     @Test
     fun `Morale · no level may take a man away with what he knows`() {
-        fun problems(kind: FoeKind, always: Boolean) = Scenario(
-            "knowledge", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0),
-            foes = listOf(ScenarioFoe(1, kind, Vec2(50.0, 40.0), always = always)), setups = listOf(Knowledge(mapOf(1L to "bridge"))),
-        ).problems()
-        for (kind in FoeKind.entries) {
-            val stays = kind == FoeKind.RADIOWALA || kind == FoeKind.SARDAR
-            val expected = if (stays) emptyList() else listOf("Foe 1 knows bridge, but an easier level may take him out, so mark him always")
-            assertEquals(expected, problems(kind, always = false), "$kind")
-            assertEquals(emptyList(), problems(kind, always = true), "$kind")
+        for (kind in FoeKind.entries) for (always in listOf(false, true)) {
+            val foe = ScenarioFoe(1, kind, Vec2(50.0, 40.0), always = always)
+            val problems = Scenario(
+                "knowledge", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = listOf(foe), setups = listOf(Knowledge(mapOf(1L to "bridge"))),
+            ).problems()
+            val expected = if (foe.onEveryLevel) emptyList() else listOf("Foe 1 knows bridge, but an easier level may take him out, so mark him always")
+            assertEquals(expected, problems, "$kind, always $always")
         }
     }
 

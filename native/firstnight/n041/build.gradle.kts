@@ -1,5 +1,6 @@
 dependencies {
     api(project(":n039"))
+    testImplementation(testFixtures("app.sherdil:save:0.1.0"))
 }
 
 // The players that n039 tests its nights with. The file stays there.

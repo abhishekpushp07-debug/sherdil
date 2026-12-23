@@ -17,8 +17,8 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
+import app.sherdil.rules.heal
 import app.sherdil.rules.minus
-import kotlin.math.min
 
 /** Below this part of his full health a man falls back. */
 private const val HURT = 0.35
@@ -42,7 +42,8 @@ internal fun fallBack(world: World) {
     val hurt = Pressure.of(world).hurt
     hurt -= hurt.keys - world.foes.filter { canFight(world, it) }.map { it.id }.toSet()
     for (foe in world.foes) {
-        val known = quarry(world, foe)
+        // Only his eyes tell him where to flee from.
+        val known = Senses.of(world)[foe].lastSeen?.takeIf { huntsWhereHeSaw(world, foe, it) }
         // First the shot he has warned of. The fight has moved him already in the tick in which he decides.
         if (known != null && foe.id !in Pressure.of(world).healed && foe.hp < HURT * foe.kind.hp && foe.kind.squad != SquadRole.PUSH && !mindOf(world, foe).telling) {
             hurt[foe.id] = Hurt(coverBehind(world, foe, known), quiet = 0)
@@ -55,36 +56,41 @@ internal fun fallBack(world: World) {
             if (followPath(world, foe, goal, foe.kind.speed) != Walk.WALKING) hurt[foe.id] = Hurt(goal = null, quiet = 0)
             continue
         }
-        val threat = Senses.of(world)[foe].clue
-        if (threat == null || !isHidden(world, foe.pos, threat)) continue
+        val threat = hiddenFrom(world, foe) ?: continue
         stayDown(world, foe, threat)
-        patchUp(world, foe)
+        val quiet = hurt.getValue(foe.id).quiet + 1
+        hurt[foe.id] = Hurt(goal = null, quiet)
+        if (quiet == QUIET_TICKS) world.events += PatchesUp(foe.id)
     }
 }
 
-/** After a while without trouble he gets some of his health back, and then returns to the fight. */
-private fun patchUp(world: World, foe: Foe) {
+/** The place he hides from, or null while his cover does not hide him from it. */
+private fun hiddenFrom(world: World, foe: Foe) = Senses.of(world)[foe].clue?.takeIf { isHidden(world, foe.pos, it) }
+
+/** After a while without trouble he gets some of his health back, and then returns to the fight. The hits come first, so a deadly one stays deadly. */
+internal fun patchUp(world: World) {
     val pressure = Pressure.of(world)
-    val hurt = pressure.hurt
-    val quiet = hurt.getValue(foe.id).quiet + 1
-    hurt[foe.id] = Hurt(goal = null, quiet)
-    if (quiet < QUIET_TICKS || quiet % POINT_TICKS != 0) return
-    if (quiet == QUIET_TICKS) world.events += PatchesUp(foe.id)
-    foe.hp = min(foe.hp + 1, HEALED * foe.kind.hp)
-    if (foe.hp < HEALED * foe.kind.hp) return
-    hurt -= foe.id
-    pressure.healed += foe.id
+    for ((who, hurt) in pressure.hurt.toList()) {
+        val foe = world.foe(who) ?: continue
+        // His count stands still while he is not hidden, and then he gets nothing.
+        if (hurt.quiet < QUIET_TICKS || hurt.quiet % POINT_TICKS != 0 || hiddenFrom(world, foe) == null) continue
+        val limit = HEALED * foe.kind.hp
+        heal(foe, 1.0, limit)
+        if (foe.hp < limit) continue
+        pressure.hurt -= who
+        pressure.healed += who
+    }
 }
 
 /** A hit or a round close by, and a hurt man begins his wait again. */
 internal fun startle(world: World) {
     val pressure = Pressure.of(world)
-    for ((who, hurt) in pressure.hurt.toList()) {
-        // His strain starts with the next tick when a round has just passed.
-        val near = pressure.strains[who]?.since == world.tick + 1
-        if (near || world.events.any { it is Event.Hit && it.target == who }) pressure.hurt[who] = hurt.copy(quiet = 0)
-    }
+    for ((who, hurt) in pressure.hurt.toList()) if (isStartled(world, who)) pressure.hurt[who] = hurt.copy(quiet = 0)
 }
+
+/** Whether he was hit in this tick or a round passed close to him. His strain then starts with the next tick. */
+internal fun isStartled(world: World, who: Long) =
+    Pressure.of(world).strains[who]?.since == world.tick + 1 || world.events.any { it is Event.Hit && it.target == who }
 
 /** The best cover that is far enough from the soldier. The fight then takes it as his own. */
 private fun coverBehind(world: World, foe: Foe, known: Vec2): Vec2? {

@@ -4,18 +4,25 @@ import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Cover
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.bulletPath
 import app.sherdil.rules.distance
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.length
 import app.sherdil.rules.lineOfSight
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
 import app.sherdil.rules.row
 import app.sherdil.rules.times
+import app.sherdil.rules.turn
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /** A place to hide behind one piece of cover, and the place to shoot from. Behind low cover they are the same. */
@@ -32,6 +39,10 @@ private const val REACH = 15.0
 /** A run to cover takes longer than this only when no other cover is nearer. */
 private const val SHORT_RUN_SECONDS = 2.0
 private const val SPOTS_PER_PIECE = 2
+
+/** How far a man turns in a second. N022 keeps the same two numbers to itself. */
+private const val TURN = 4 * PI / 3
+private const val MACHINEGUN_TURN = PI / 3
 
 /** From the middle of the man to the face of the cover. */
 private const val GAP = 0.45
@@ -205,6 +216,23 @@ internal fun nextSpot(world: World, foe: Foe, threat: Vec2, seconds: Double, nea
 internal fun bestSpot(world: World, foe: Foe, threat: Vec2, avoid: Avoid? = null, spend: (Int) -> Unit = {}): Spot? {
     val front = avoid?.takeIf { !it.isAhead(foe.pos) }
     val spots = coverSpots(world, foe, threat).filter { front == null || !front.isAhead(it.at) && !front.isAhead(it.peek) }
-    val offers = offers(world, foe, threat, spots, spend)
-    return offers.filter { it.metres <= foe.kind.speed * SHORT_RUN_SECONDS }.ifEmpty { offers }.maxByOrNull { it.score }?.spot
+    return offers(world, foe, threat, spots, spend).best(foe)
+}
+
+/** First what he reaches in a short run with his turn, then what is that near, then the rest. */
+private fun List<Offer>.best(foe: Foe) = filter { runSeconds(foe, it.spot.at, it.metres) <= SHORT_RUN_SECONDS }
+    .ifEmpty { filter { it.metres <= foe.kind.speed * SHORT_RUN_SECONDS } }.ifEmpty { this }.maxByOrNull { it.score }?.spot
+
+/** A place that hides him sooner than the one he runs to by at least so many seconds, or null. */
+internal fun soonerSpot(world: World, foe: Foe, threat: Vec2, now: Spot, seconds: Double, spend: (Int) -> Unit): Spot? {
+    val offers = offers(world, foe, threat, coverSpots(world, foe, threat) + now, spend)
+    val left = offers.find { it.spot == now }?.let { runSeconds(foe, now.at, it.metres) } ?: return null
+    return offers.filter { runSeconds(foe, it.spot.at, it.metres) <= left - seconds }.best(foe)
+}
+
+/** How long he needs for a run of so many metres. He turns first, and backs along his way at half his speed meanwhile. */
+internal fun runSeconds(foe: Foe, to: Vec2, metres: Double): Double {
+    val run = metres / foe.kind.speed
+    val turning = max(0.0, abs(turn(foe.heading, headingOf(to - foe.pos))) - SET_OFF_ANGLE) / if (foe.kind == FoeKind.MACHINEGUN) MACHINEGUN_TURN else TURN
+    return min(run / BACKING, run + turning * (1 - BACKING))
 }

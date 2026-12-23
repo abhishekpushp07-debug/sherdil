@@ -1,0 +1,168 @@
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Legs.kt b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Legs.kt
+index e7efc0020..ca3d61db7 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Legs.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Legs.kt
+@@ -375,8 +375,17 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
+         }
+         sink = max(most, sink - 0.010)
+         for (leg in both) if (leg.planted) {
+-            fun misses() = plan().alone(leg.side).misses()
+-            fun strains() = now.foot(leg.side).planted && blend(last, now, plan(), 0.5).alone(leg.side).misses()
++            // Only his own boot and the cling change in here, so the same question need not be asked twice.
++            var asked: Foot? = null
++            var clung = cling
++            var answer = false
++            fun misses(): Boolean {
++                if (asked !== leg.foot || clung !== cling) answer = plan().misses(leg.side)
++                asked = leg.foot
++                clung = cling
++                return answer
++            }
++            fun strains() = now.foot(leg.side).planted && blend(last, now, plan(), 0.5).misses(leg.side)
+             // His weight stays with a walker's only standing foot until the other one is down.
+             val alone = course.goal.stand > 1 && course.gait != Gait.STILL && !other(leg).planted
+             val back = leg.foot.at - course.root
+@@ -391,7 +400,7 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
+             while (bends && rocks++ < 13 && (misses() || strains()) && rock(leg, course.gait == Gait.STILL)) Unit
+             while (alone && pulls++ < 12 && cling.length < 0.14 && misses()) cling += back * (0.01 / back.length)
+             // On the way through the tick he can be out of reach too, when the heel comes up fast.
+-            if (misses() || now.foot(leg.side).planted && blend(last, now, plan(), 0.5).alone(leg.side).misses(0.006)) snatch(leg)
++            if (misses() || now.foot(leg.side).planted && blend(last, now, plan(), 0.5).misses(leg.side, 0.006)) snatch(leg)
+         }
+         val next = plan()
+         return meet(right, now, next, last).let { meet(left, now, it, last) }
+@@ -414,10 +423,7 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
+         return true
+     }
+ 
+-    /** This plan with the other boot off the ground, so that only one can miss its place. */
+-    private fun Plan.alone(side: Side) = if (side == Side.LEFT) copy(right = right.copy(planted = false)) else copy(left = left.copy(planted = false))
+-
+-    private fun Plan.misses(most: Double = 0.002) = solve(this).miss > most
++    private fun Plan.misses(side: Side, most: Double = 0.002) = missOf(this, side) > most
+ 
+     /** A boot meets the ground no sooner, and leaves it no later, than its leg can reach. */
+     private fun meet(leg: Leg, now: Plan, next: Plan, last: Plan): Plan {
+@@ -426,7 +432,7 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
+         val held = if (lands) leg.foot else now.foot(leg.side)
+         fun reaches(at: Double): Boolean {
+             val moment = blend(last, now, next, at)
+-            return !moment.with(leg.side, held.copy(pitch = moment.foot(leg.side).pitch)).alone(leg.side).misses()
++            return !moment.with(leg.side, held.copy(pitch = moment.foot(leg.side).pitch)).misses(leg.side)
+         }
+         var since = leg.foot.since
+         while ((if (lands) since < 1.0 else since > 0.0) && !reaches(since)) since = (since + if (lands) 0.125 else -0.125).coerceIn(0.0, 1.0)
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Plan.kt b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Plan.kt
+index e18f9ebf7..dc7e466ad 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Plan.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Plan.kt
+@@ -94,15 +94,25 @@ internal fun bend(from: Double, to: Double, leaving: Double, arriving: Double, t
+ internal fun blend(before: Plan, from: Plan, to: Plan, t: Double): Plan {
+     if (t <= 0.0) return from
+     if (t >= 1.0) return to
+-    fun mix(of: (Plan) -> Double) = curve(of(before), of(from), of(to), t)
+-    fun spot(of: (Plan) -> Vec2) = Vec2(mix { of(it).x }, mix { of(it).y })
++    // Inline, because each call would make three objects for its numbers otherwise.
++    val way = Ticks(before, from, to, t)
+     return Plan(
+-        spot { it.root }, mix { it.ground }, spot { it.drift }, mix { it.sway }, mix { it.height }, mix { it.hips }, mix { it.chest }, mix { it.head },
+-        spot { it.lean }, mix { it.bow }, mix { it.breath }, mix { it.arms }, mix { it.elbow },
+-        blend(from.left, to.left, t), blend(from.right, to.right, t), mix { it.stoop },
++        way.spot { it.root }, way.mix { it.ground }, way.spot { it.drift }, way.mix { it.sway }, way.mix { it.height }, way.mix { it.hips }, way.mix { it.chest }, way.mix { it.head },
++        way.spot { it.lean }, way.mix { it.bow }, way.mix { it.breath }, way.mix { it.arms }, way.mix { it.elbow },
++        blend(from.left, to.left, t), blend(from.right, to.right, t), way.mix { it.stoop },
+     )
+ }
+ 
++private class Ticks(val before: Plan, val from: Plan, val to: Plan, val t: Double) {
++    inline fun mix(of: (Plan) -> Double) = curve(of(before), of(from), of(to), t)
++    inline fun spot(of: (Plan) -> Vec2): Vec2 {
++        val a = of(before)
++        val b = of(from)
++        val c = of(to)
++        return Vec2(curve(a.x, b.x, c.x, t), curve(a.y, b.y, c.y, t))
++    }
++}
++
+ private fun blend(from: Foot, to: Foot, t: Double): Foot {
+     val down = if (from.planted) to.planted || t <= to.since else to.planted && t >= to.since
+     if (down) {
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Solve.kt b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Solve.kt
+index cc19298b4..bb5b72a95 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Solve.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Solve.kt
+@@ -134,7 +134,7 @@ private fun leaning(lean: Vec2, share: Double): Vec3 {
+ }
+ 
+ /** Poses the whole body so that the loaded parts of the boots stay where they are. */
+-internal fun solve(plan: Plan): Moment {
++internal fun solve(plan: Plan, arms: Boolean = true): Moment {
+     val boots = Side.entries.map { boot(plan.foot(it)) }
+     var hips = hips(plan)
+     val drop = Side.entries.filter { plan.foot(it).planted }.maxOfOrNull { tooHigh(hips.of(it), boots[it.ordinal].ankle) } ?: 0.0
+@@ -170,10 +170,27 @@ internal fun solve(plan: Plan): Moment {
+         }
+         pose.bend(toe(side), flex = Math.toDegrees(boot.bend))
+     }
+-    pose.trunk(plan, model.turn, pelvis.turn)
++    pose.trunk(plan, model.turn, pelvis.turn, arms)
+     return Moment(pose, placement, carries(plan.left), carries(plan.right), miss)
+ }
+ 
++/** What [solve] answers as the miss if the other boot is off the ground: only this one can miss its place then. */
++internal fun missOf(plan: Plan, side: Side): Double {
++    val foot = plan.foot(side)
++    if (!foot.planted) return 0.0
++    val boot = boot(foot)
++    val hips = hips(plan)
++    val drop = max(0.0, tooHigh(hips.of(side), boot.ankle))
++    val at = if (drop > 0) hips.pelvis.at - Vec3.UP * drop else hips.pelvis.at
++    val model = Placement(plan.root.at(plan.ground), plan.hips).frame.inverse()
++    val pose = AT_EASE.copy()
++    pose.pelvis = model * at - Bone.PELVIS.rest
++    pose[Bone.PELVIS] = model.turn * hips.pelvis.turn
++    val sole = Frame(boot.ankle - boot.turn * Vec3(0.0, ANKLE.y, 0.0), boot.turn)
++    val knee = forward(plan.hips + 0.72 * turn(plan.hips, foot.yaw)).at(0.0)
++    return max(drop, pose.plantFoot(side, model * sole, pole = model.turn * knee).metres)
++}
++
+ /** How far the hip must come down for the leg to reach. */
+ internal fun tooHigh(hip: Vec3, ankle: Vec3): Double {
+     val gap = hip - ankle
+@@ -199,7 +216,7 @@ private fun carries(foot: Foot): Set<Sole> = when {
+     else -> setOf(Sole.TOE)
+ }
+ 
+-private fun Pose.trunk(plan: Plan, model: Quat, pelvis: Quat) {
++private fun Pose.trunk(plan: Plan, model: Quat, pelvis: Quat, arms: Boolean) {
+     val stride = plan.stride()
+     // The shoulders turn against the hips. The three joints of the back share the way evenly.
+     val chest = model * attitude(leaning(plan.lean + forward(plan.chest) * plan.stoop, 1.0), right(plan.chest + 0.12 * stride * plan.arms).at(0.0))
+@@ -211,7 +228,7 @@ private fun Pose.trunk(plan: Plan, model: Quat, pelvis: Quat) {
+     this[Bone.NECK] = neck
+     this[Bone.HEAD] = neck
+ 
+-    for (side in Side.entries) {
++    if (arms) for (side in Side.entries) {
+         // Each arm goes forward with the opposite leg.
+         val free = -side.sign * plan.arms * stride + 0.06
+         val swing = free + 0.9 * plan.bow
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Walker.kt b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Walker.kt
+index f8c814455..9421df161 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/walk/Walker.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/walk/Walker.kt
+@@ -91,9 +91,12 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
+     }
+ 
+     /** The body a share of the way from the tick before to the last one. */
+-    fun sample(fraction: Double): Moment {
++    fun sample(fraction: Double) = sample(fraction, arms = true)
++
++    /** Without the [arms] they hang as at rest. That is enough under a hold, which sets both of them. */
++    internal fun sample(fraction: Double, arms: Boolean): Moment {
+         val known = checkNotNull(man) { "Observe a tick first" }
+-        return if (floor.owns) floor.sample(fraction) else solve(known.plan(fraction))
++        return if (floor.owns) floor.sample(fraction) else solve(known.plan(fraction), arms)
+     }
+ 
+     /** Everything that carries on from tick to tick. */

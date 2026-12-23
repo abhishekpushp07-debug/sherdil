@@ -1,0 +1,183 @@
+package app.sherdil.actors.cues.tools
+
+import app.sherdil.actors.cues.Cues
+import app.sherdil.actors.foe.FoeBody
+import app.sherdil.actors.hold.Recent
+import app.sherdil.actors.hold.UpperPose
+import app.sherdil.actors.hold.hips
+import app.sherdil.actors.hold.hold
+import app.sherdil.actors.hold.pouch
+import app.sherdil.actors.hold.upperPose
+import app.sherdil.actors.hold.with
+import app.sherdil.actors.rig.*
+import app.sherdil.actors.walk.Walker
+import app.sherdil.ai.n026.withMorale
+import app.sherdil.rules.*
+import com.sun.management.ThreadMXBean
+import java.io.DataOutputStream
+import java.io.File
+import java.lang.management.ManagementFactory
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
+
+private val CLOCK = ManagementFactory.getThreadMXBean() as ThreadMXBean
+
+/** He cannot die and never runs dry. His foes are hit, fall and give up as in the game. */
+private val KEEP = Rule { w -> w.soldier.hp = 10_000.0; w.soldier.ammo.add(Calibre.MM556, Calibre.MM556.carry) }
+private val RULES = Rules.BASE.withMorale().with(Stage.END, KEEP)
+
+private fun yard(men: Int): Scenario {
+    val side = 40.0 + men
+    val rng = Rng(3L)
+    fun spot() = Vec2(rng.between(3.0, side - 5.0), rng.between(3.0, side - 5.0))
+    val kinds = listOf(CoverKind.SANDBAG_WALL, CoverKind.BRICK_WALL, CoverKind.CRATE, CoverKind.STONE_WALL_HIGH, CoverKind.LOG_PILE, CoverKind.TIN_SHEET)
+    val cover = List(20 + men / 2) { ScenarioCover(kinds[it % kinds.size], spot().let { at -> if (it % 3 == 0) Shape.Box(at.x, at.y, 0.6, 3.0) else Shape.Box(at.x, at.y, 3.0, 0.6) }) }
+    fun free(at: Vec2) = cover.none { val b = it.shape as Shape.Box; at.x in b.x - 1..b.x + b.w + 1 && at.y in b.y - 1..b.y + b.h + 1 }
+    fun open() = generateSequence { spot() }.first(::free)
+    val foes = List(men) { i -> val at = open(); ScenarioFoe(1_000L + i, FoeKind.entries[i % FoeKind.entries.size], at, if (i % 2 == 0) Routine.Stand else Routine.Patrol(listOf(at, open()))) }
+    return Scenario("bodies$men", Size(side, side), soldier = generateSequence { Vec2(side / 2 + rng.between(-5.0, 5.0), side / 2 + rng.between(-5.0, 5.0)) }.first(::free), cover = cover, foes = foes, zones = if (System.getenv("HILLS") == null) emptyList() else hills(side))
+}
+
+/** Waves of low steps, 2.4 m from the foot to the top, for boots that do not stand level. */
+private fun hills(side: Double) = List((side / 0.3).toInt()) { Zone(Shape.Box(0.0, it * 0.3, side, 0.3), app.sherdil.rules.Surface.entries[0], ground = 1.2 - 1.2 * kotlin.math.cos(it * 0.12)) }
+
+/** Only so many men nearest to the soldier are drawn in every frame, the others in every second one. */
+private val NEAR = System.getenv("NEAR")?.toInt()
+
+/** Walks, runs, stops and shoots, crouches, takes cover, rolls. The same for the same tick. */
+private class Hand(seed: Long) {
+    private val rng = Rng(seed)
+    private var way = Vec2(0.0, 0.0)
+    fun input(w: World): Input {
+        val t = w.tick % 300
+        if (t % 45 == 0L) way = forward(rng.between(0.0, 2 * PI))
+        return when {
+            t < 100 -> Input(mx = way.x, my = way.y, sprint = t in 60..90, stance = if (t == 0L) Stance.STAND else null)
+            t < 170 -> Input(reload = t == 150L)
+            t < 230 -> Input(mx = way.x, my = way.y, stance = if (t == 171L) Stance.CROUCH else null, aad = t > 200)
+            t == 240L -> Input(roll = true)
+            else -> Input(mx = way.x, my = way.y, tie = true)
+        }
+    }
+}
+
+/** What a host does for one man: the drawn part, his bones and his skin. */
+private class Drawn(val id: Long) {
+    val solved = Solved()
+    val palette = FloatArray(PALETTE_FLOATS)
+    val foe = FoeBody(id)
+    val walker = Walker(id)
+    val recent = Recent(id)
+}
+
+private class Stat(val name: String, n: Int) {
+    val time = LongArray(n) { Long.MAX_VALUE }
+    val bytes = LongArray(n) { Long.MAX_VALUE }
+    var time0 = 0L; var bytes0 = 0L
+    fun start() { bytes0 = CLOCK.currentThreadAllocatedBytes; time0 = CLOCK.currentThreadCpuTime }
+    fun stop(i: Int) { val t = CLOCK.currentThreadCpuTime - time0; val b = CLOCK.currentThreadAllocatedBytes - bytes0; time[i] = minOf(time[i], t); bytes[i] = minOf(bytes[i], b) }
+    private fun LongArray.at(p: Double) = sorted()[ceil(size * p).toInt().coerceAtLeast(1) - 1]
+    override fun toString() = "%-22s ms p50 %.3f p99 %.3f max %.3f | KB p50 %.1f p99 %.1f".format(name, time.at(.5) / 1e6, time.at(.99) / 1e6, time.at(1.0) / 1e6, bytes.at(.5) / 1e3, bytes.at(.99) / 1e3)
+}
+
+private const val TICKS = 600
+private var kept = 0.0
+private val DROP = System.getenv("DROP")?.toInt()
+private val BLAST = System.getenv("BLAST")?.toInt() ?: 1
+private val FELL = sortedSetOf<Int>()
+
+private fun soldier(d: Drawn, w: World, f: Double) {
+    val body = w.soldier
+    val m = d.walker.sample(f)
+    val weapon = body.gun?.weapon
+    if (weapon == null) { solve(m.pose, m.placement, d.solved); return }
+    val aim = d.recent.aim(f)!!
+    val raised = when (upperPose(body, d.recent.sinceShot, d.recent.sinceHurt)) {
+        UpperPose.IDLE, UpperPose.ROLLING, UpperPose.CLIMBING, UpperPose.DOWN -> 0.0
+        UpperPose.SETTLING -> 1 - body.aim.settle / ceil(weapon.settle / DT)
+        else -> 1.0
+    }
+    val held = hold(weapon, m.pose, if (body.stance == Stance.STAND) 0.0 else 1.0, aim.pitch,
+        Math.IEEEremainder(aim.heading - Math.toDegrees(m.placement.heading) - m.pose.hips, 360.0), raised, d.recent.dip(f))
+    val hands = d.recent.hands(held.pouch, f)
+    val man = if (hands == null) held else held.with(weapon, hands)
+    solve(man.pose, m.placement, d.solved)
+    kept += man.gun.at.x
+}
+
+/** One run. With stats it measures, with a file it writes every bone and the gun. Answers with a number made of every bit. */
+private fun run(men: Int, seed: Long, stats: List<Stat>?, base: Int, kinds: Map<String, MutableList<Double>>?, out: DataOutputStream?): Long {
+    val world = yard(men).world(seed)
+    val hand = Hand(seed)
+    val cues = Cues()
+    val drawn = (listOf(world.soldier.id) + world.foes.map { it.id }).map(::Drawn)
+    val hero = drawn[0]
+    var hash = 17L
+    val died = HashMap<Long, Int>()
+    for (tick in 0 until TICKS) {
+        RULES.step(world, hand.input(world))
+        val i = base + tick
+        // DROP=20 lets a man fall in every twentieth tick, and with BLAST=5 so many at once.
+        if (DROP != null && tick % DROP == DROP - 1) world.foes.filter { it.hp > 0 }.take(BLAST).forEach { it.hp = 0.0 }.also { FELL += i }
+        stats?.get(0)?.start()
+        cues.observe(world)
+        stats?.get(0)?.stop(i)
+        stats?.get(1)?.start()
+        hero.walker.observe(world); hero.recent.observe(world)
+        for (k in 1 until drawn.size) drawn[k].foe.observe(world, cues[drawn[k].id])
+        stats?.get(1)?.stop(i)
+        if (stats != null && System.getenv("DEATHS") != null && world.events.any { it is Event.Kill }) FELL += i
+        // In the comparison every part of a tick gets its turn.
+        val f = if (stats == null) tick % 5 / 4.0 else 0.5
+        val rest = if (NEAR == null) emptySet() else drawn.drop(1).sortedBy { d -> world.foe(d.id)?.let { distance(it.pos, world.soldier.pos) } ?: 1e9 }.drop(NEAR).filterIndexed { k, _ -> (k + tick) % 2 == 0 }.toSet()
+        stats?.get(2)?.start()
+        soldier(hero, world, f)
+        stats?.get(2)?.stop(i)
+        stats?.get(3)?.start()
+        for (k in 1 until drawn.size) {
+            val d = drawn[k]
+            if (d in rest) continue
+            val at = if (kinds != null) CLOCK.currentThreadCpuTime else 0L
+            val m = d.foe.sample(f)!!
+            solve(m.pose, m.placement, d.solved)
+            if (kinds != null) {
+                val took = (CLOCK.currentThreadCpuTime - at) / 1e3
+                val body = world.foe(d.id)
+                val state = if (body == null) "gone" else if (body.hp <= 0) (if (tick - died.getOrPut(d.id) { tick } < 45) "falls" else "lies") else if (body.surrendered) "given up" else (if (body.aiming) "aiming" else "low") + " " + body.kind.weapon
+                (kinds as MutableMap).getOrPut(state) { mutableListOf() }.add(took)
+            }
+            m.gun?.let { kept += it.frame.at.x }
+            if (stats == null && kinds == null) m.gun?.let { g -> for (v in listOf(g.frame.at.x, g.frame.at.y, g.frame.at.z, g.frame.turn.x, g.frame.turn.w)) hash = hash * 31 + v.toRawBits() }
+        }
+        stats?.get(3)?.stop(i)
+        stats?.get(4)?.start()
+        for (d in drawn) if (d !in rest) palette(d.solved, d.palette)
+        stats?.get(4)?.stop(i)
+        if (stats == null && kinds == null) for (d in drawn) {
+            for (b in Bone.entries) d.solved[b].let { fr -> for (v in doubleArrayOf(fr.at.x, fr.at.y, fr.at.z, fr.turn.x, fr.turn.y, fr.turn.z, fr.turn.w)) { hash = hash * 31 + v.toRawBits(); out?.writeDouble(v) } }
+            for (v in d.palette) hash = hash * 31 + v.toRawBits()
+        }
+    }
+    return hash
+}
+
+fun main(args: Array<String>) {
+    val sizes = args.drop(1).map { it.toInt() }
+    when (args[0]) {
+        "time" -> for (men in sizes) {
+            val seeds = 1L..3L
+            val stats = listOf("cues, a tick", "observe, a tick", "soldier, a frame", "foes, a frame", "palettes, a frame").map { Stat(it, TICKS * 3) }
+            repeat(System.getenv("PASSES")?.toInt() ?: 7) { for (s in seeds) run(men, s, stats, ((s - 1) * TICKS).toInt(), null, null) }
+            println("== 1 + $men men, load ${ManagementFactory.getOperatingSystemMXBean().systemLoadAverage}")
+            stats.forEach { println("  $it") }
+            if (FELL.isNotEmpty()) FELL.map { stats[1].time[it] / 1e6 }.sorted().let { t -> println("  observe in the ${t.size} ticks with a kill: ms p50 %.3f max %.3f; all other ticks max %.3f".format(t[t.size / 2], t.last(), stats[1].time.filterIndexed { i, _ -> i !in FELL && i % TICKS > 0 }.max() / 1e6)); FELL.clear() }
+            println("  " + Stat("all at 30 a second", TICKS * 3).also { all -> for (i in all.time.indices) { all.time[i] = stats.sumOf { it.time[i] }; all.bytes[i] = stats.sumOf { it.bytes[i] } } })
+        }
+        "kinds" -> { val kinds = sortedMapOf<String, MutableList<Double>>(); repeat(4) { kinds.clear(); for (s in 1L..3L) run(sizes[0], s, null, 0, kinds, null) }
+            for ((k, v) in kinds) v.sorted().let { println("  %-22s %6d frames, us p50 %.1f p99 %.1f".format(k, it.size, it[it.size / 2], it[(it.size * .99).toInt()])) } }
+        "hash" -> for (men in sizes) for (s in 1L..3L) println("$men $s %016x".format(run(men, s, null, 0, null, null)))
+        "write" -> DataOutputStream(File(System.getenv("OUT")).outputStream().buffered(1 shl 20)).use { run(sizes[0], 1, null, 0, null, it) }
+    }
+    check(kept.isFinite())
+}

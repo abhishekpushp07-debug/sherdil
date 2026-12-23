@@ -36,7 +36,7 @@ object FirstNight {
 
     /** For every part of the night. */
     val codecs: List<PartCodec<*>> =
-        listOf(SensesCodec, MindsCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec, DirectorCodec, LossCodec, NightCodec(mission))
+        listOf(SensesCodec, MindsCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec, DirectorCodec, LossCodec, HealHintCodec, NightCodec(mission))
 
     private val place = mission.place()
 

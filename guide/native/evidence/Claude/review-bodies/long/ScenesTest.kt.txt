@@ -1,0 +1,32 @@
+package app.sherdil.watch
+
+import app.sherdil.rules.*
+import java.io.File
+import java.util.TreeMap
+import kotlin.test.*
+
+/** The scenes of native/watch, with the real rules, enemies and players, judged as in [LongTest]. */
+class ScenesTest {
+    @Test
+    fun `Scenes`() {
+        val said = StringBuilder()
+        for (name in listOf("breaking", "slope", "shuffle", "camp", "chowki7-waits", "chowki7-waits8", "chowki7-varies")) {
+            val take = TAKES.getValue(name)()
+            val world = take.world
+            val judge = Judge(take.seed); val bodies = Bodies(judge)
+            var gave = 0; var idle = 0
+            while (world.tick < 5400 && idle < 120) {
+                take.step()
+                if (world.status != Status.PLAYING) idle++
+                if (idle > 1) break
+                bodies.observe(world)
+                bodies.look(world, 0.0, 0.0, null); bodies.look(world, 0.5, 1 / 60.0, null); bodies.look(world, 1.0, 1 / 60.0, null)
+                gave = maxOf(gave, world.foes.count { it.surrendered })
+            }
+            said.appendLine("== $name ticks ${world.tick} ${world.status} foes ${world.foes.size} dead ${world.foes.count { it.hp <= 0 }} gave up $gave tied ${world.tied.size} soldier frames ${judge.all} gun up ${judge.ups}")
+            for ((what, it) in judge.finds.entries.sortedByDescending { it.value.count }.take(TOP)) said.appendLine("%8d  worst %9.1f  %s  | %s".format(it.count, it.worst, what, it.where))
+        }
+        File("build/scenes.txt").writeText(said.toString())
+    }
+    private val TOP = 60
+}
