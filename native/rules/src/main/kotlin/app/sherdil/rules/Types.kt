@@ -88,7 +88,26 @@ sealed interface Action {
 
     /** Getting up after a roll. He can walk, and nothing else. */
     data class Recover(override val ticksLeft: Int) : Action
-    data class Climb(override val ticksLeft: Int) : Action
+
+    /** Without a way he stays where he is until someone ends the climb. */
+    data class Climb(override val ticksLeft: Int, val way: Way? = null) : Action
+}
+
+/** A climb over one piece, from the place it started to the place it ends. */
+data class Way(
+    val piece: Long, val from: Vec2, val to: Vec2,
+    /** He gets up into this stance. */
+    val then: Stance,
+    /** The far side was taken, so he is on his way back. */
+    val back: Boolean = false,
+) {
+    internal fun digest(into: Digest) = with(into) {
+        add(piece)
+        add(from)
+        add(to)
+        add(then)
+        add(back)
+    }
 }
 
 /** Whom the soldier aims at, and how steady he is. */
@@ -231,7 +250,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
                 is Action.Swap -> { add(0); add(it.to) }
                 is Action.Reload -> { add(1); add(it.gun); add(it.stage) }
                 is Action.Roll -> { add(2); add(it.heading); add(it.then) }
-                is Action.Climb -> add(3)
+                is Action.Climb -> { add(3); addOptional(it.way) { way -> way.digest(this) } }
                 is Action.Recover -> add(4)
             }
             add(it.ticksLeft)
@@ -333,12 +352,13 @@ class Cover(val id: Long, val kind: CoverKind, val shape: Shape, var hp: Double)
 
 enum class Surface { GROUND, SNOW, WOOD, GRASS }
 
-/** A patch of map with its surface and its height above sea level in metres. */
-data class Zone(val shape: Shape, val surface: Surface, val ground: Double) {
+/** A patch of map with its surface, its height above sea level in metres, and how high its ceiling is above that. */
+data class Zone(val shape: Shape, val surface: Surface, val ground: Double, val ceiling: Double? = null) {
     internal fun digest(into: Digest) = with(into) {
         shape.digest(this)
         add(surface)
         add(ground)
+        addOptional(ceiling) { add(it) }
     }
 }
 
