@@ -576,3 +576,25 @@ After the rail change all 31 assets matched, and the five recordings for
 the bank, entry, supplies, bunker and roof remained byte-identical.
 The 360-frame entry replay decoded in full. Its largest mean luma change
 was 4.04 levels out of 255 at frame 225.
+
+**Android launch and final footage.** The APK at `3fc342152` installed
+on the API 26 x86_64 software emulator. The same application process
+opened Pehli Raat and submitted three frames at 960 × 540. The captured
+Android view showed the objective, character, controls, path and ridge.
+The virtual device had an active network. This was a launch check only.
+Neither an airplane-mode phone test nor a frame-rate result was recorded.
+
+The latest host retreat decoded all 420 frames and the stair take all
+135. The largest frame mean changes were 3.45 levels at retreat frame
+326 and 1.14 at stair frame 80. Across the 168 retreat depth samples,
+peak body obstruction was 0.98% at 282. All 12 treads passed the
+approach probe. The ascent reached the landing on frame 75 after 60
+intermediate poses, with the signal basket visible in all 61 roof views.
+
+The 38.9-second silent review cuts between these recordings. It uses
+bank frames 221–472 at 640 × 360 scaled to 960 × 540, followed by the
+native-size entry, retreat and ascent takes. Bank frame 473 has the
+same foot position as entry frame 1. The camera angle changes at the cut.
+The film has 1167 frames at 30 frames per second. Encoding cadence
+does not measure game performance. There are no touch overlays in the
+host render. The only HUD capture is the separate emulator screenshot.
