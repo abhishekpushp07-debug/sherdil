@@ -42,7 +42,8 @@ internal fun fallBack(world: World) {
     val hurt = Pressure.of(world).hurt
     hurt -= hurt.keys - world.foes.filter { canFight(world, it) }.map { it.id }.toSet()
     for (foe in world.foes) {
-        val known = quarry(world, foe)
+        // Only his eyes tell him where to flee from.
+        val known = Senses.of(world)[foe].lastSeen?.takeIf { hunts(world, foe, it) }
         // First the shot he has warned of. The fight has moved him already in the tick in which he decides.
         if (known != null && foe.id !in Pressure.of(world).healed && foe.hp < HURT * foe.kind.hp && foe.kind.squad != SquadRole.PUSH && !mindOf(world, foe).telling) {
             hurt[foe.id] = Hurt(coverBehind(world, foe, known), quiet = 0)
