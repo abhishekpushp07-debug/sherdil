@@ -3,6 +3,7 @@ package app.sherdil.actors.walk
 import app.sherdil.actors.walk.Joint.*
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
+import app.sherdil.rules.Input
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Vec2
 import kotlin.math.PI
@@ -57,5 +58,25 @@ class ChangeTest {
             take.contacts.zipWithNext { a, b -> if (a.foot == b.foot) hops += "$from, $to at $at, $then $more later: ${a.foot} at ${a.tick} and ${b.tick}" }
         }
         assertTrue(hops.isEmpty(), "${hops.size} hops: ${hops.take(4)}")
+    }
+
+    // N019.09
+
+    @Test fun `after a sprint his last steps get shorter and both feet end under his hips`() {
+        for (at in 40..50) {
+            val take = film(field(), at + 60) { if (it < at) stick(Gait.SPRINT) else Input() }
+            val prints = take.contacts.filter { it.tick >= at - 20 }
+            val steps = prints.zipWithNext { a, b -> b.tick to abs(b.at.x - a.at.x) }
+            val after = steps.filter { it.first >= at }
+            assertTrue(after.isNotEmpty(), "at $at: no step after the release")
+            (listOf(steps.last { it.first < at }) + after).zipWithNext { a, b ->
+                assertTrue(b.second < a.second + 0.01, "at $at: a step of ${b.second} m follows one of ${a.second} m")
+            }
+            val man = take.atTick(at + 15)
+            for (side in listOf("LEFT", "RIGHT")) {
+                val ankle = man[Joint.valueOf("${side}_ANKLE")]
+                hypot(ankle.x - man[PELVIS].x, ankle.z - man[PELVIS].z).let { assertTrue(it < 0.22 && man.down(side), "at $at: the $side ankle is $it m from under his hips") }
+            }
+        }
     }
 }
