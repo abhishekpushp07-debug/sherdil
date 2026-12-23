@@ -64,6 +64,9 @@ class Mind {
     /** Which of the places he searches comes next. */
     internal var point = 0
 
+    /** Where he stood when he set off for the last known place. It decides which side of the cover he has not seen. */
+    internal var setOff: Vec2? = null
+
     /** The direction he looks in, and for how many ticks he has looked. */
     internal var look = 0.0
     internal var looked = 0
@@ -89,7 +92,21 @@ class Mind {
         leave()
         balked = false
         point = 0
+        setOff = null
         looked = 0
+    }
+
+    /**
+     * The same state with a newer place. Someone who runs is heard every third of a second, so this must not stop him
+     * again: he goes on walking, and his start of surprise is not repeated.
+     */
+    internal fun follow(next: State) {
+        state = next
+        ticksLeft = null
+        point = 0
+        setOff = null
+        if (there) looked = 0
+        there = false
     }
 
     /** He is not at his place any more, so he has to walk there and begins that walk anew. */
@@ -98,10 +115,10 @@ class Mind {
         progress = null
     }
 
-    /** He begins to look round from where he stands. */
-    internal fun lookRound(heading: Double) {
+    /** He begins to look round from where he stands, to both sides of a heading. */
+    internal fun lookRound(middle: Double) {
         there = true
-        look = heading
+        look = middle
         looked = 0
     }
 
@@ -125,6 +142,7 @@ class Mind {
         it.facing = facing
         it.balked = balked
         it.point = point
+        it.setOff = setOff
         it.look = look
         it.looked = looked
         it.ticksLeft = ticksLeft
@@ -148,6 +166,7 @@ class Mind {
         add(facing)
         add(balked)
         add(point)
+        addOptional(setOff) { add(it) }
         add(look)
         add(looked)
         addOptional(ticksLeft) { add(it) }

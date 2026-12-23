@@ -22,10 +22,10 @@ class FlashTest {
         val fired = mutableListOf<EventKey>()
         world.stepUntil {
             fired += keyedEvents().filter { it.event is Event.Shot }.map { it.key }
-            recent.observe(this, POUCH)
+            recent.observe(this)
             val drawn = recent.flashes.toList()
             repeat(5) {
-                recent.observe(this, POUCH)
+                recent.observe(this)
                 assertEquals(drawn, recent.flashes, "A paused redraw at tick $tick")
             }
             lit += drawn.map { it.id }
@@ -34,7 +34,7 @@ class FlashTest {
         assertEquals(3, fired.size)
         assertEquals(fired.toSet(), lit)
         world.stepUntil(Input(holdFire = true)) {
-            recent.observe(this, POUCH)
+            recent.observe(this)
             recent.flashes.isEmpty()
         }
     }
@@ -46,7 +46,7 @@ class FlashTest {
         val seen = mutableMapOf<EventKey, Int>()
         repeat(60) {
             Rules.BASE.step(world, Input())
-            recent.observe(world, POUCH)
+            recent.observe(world)
             for (flash in recent.flashes) seen.merge(flash.id, 1, Int::plus)
         }
         assertTrue(seen.size >= 6, "Two bursts at least")
@@ -61,7 +61,7 @@ class FlashTest {
         val drawn = mutableSetOf<EventKey>()
         repeat(60) {
             Rules.BASE.step(world, Input())
-            recent.observe(world, POUCH)
+            recent.observe(world)
             fired += world.keyedEvents().filter { it.event is Event.Shot }.map { it.key }
             if (world.tick % 2 == 0L) drawn += recent.flashes.map { it.id }
         }
@@ -74,11 +74,11 @@ class FlashTest {
         val world = duel()
         val recent = Recent(world.soldier.id)
         world.stepUntil {
-            recent.observe(this, POUCH)
+            recent.observe(this)
             recent.flashes.isNotEmpty()
         }
         Rules.BASE.step(world, Input(drop = true))
-        recent.observe(world, POUCH)
+        recent.observe(world)
         assertEquals(1, recent.sinceShot)
         assertEquals(emptyList(), recent.flashes)
     }
@@ -91,7 +91,7 @@ class FlashTest {
         }
         val recent = Recent(world.soldier.id)
         twice.step(world, Input(holdFire = true))
-        repeat(2) { recent.observe(world, POUCH) }
+        repeat(2) { recent.observe(world) }
         assertEquals(2, recent.flashes.map { it.id }.toSet().size)
         assertEquals(listOf(0L, 0L), recent.flashes.map { it.id.tick })
     }
@@ -104,7 +104,7 @@ class FlashTest {
         val his = Recent(world.soldier.id)
         val foes = Recent(world.foes[0].id)
         world.stepUntil(rules = rules) { tick > shotTick }
-        for (recent in listOf(his, foes, his, foes)) recent.observe(world, POUCH)
+        for (recent in listOf(his, foes, his, foes)) recent.observe(world)
         assertEquals(listOf(world.soldier.id to Weapon.INSAS), his.flashes.map { it.shot.who to it.shot.weapon })
         assertEquals(listOf(world.foes[0].id to Weapon.PISTOL), foes.flashes.map { it.shot.who to it.shot.weapon })
         assertEquals(2, (his.flashes + foes.flashes).map { it.id }.toSet().size)
@@ -121,14 +121,14 @@ class FlashTest {
         }
         val recent = Recent(world.soldier.id)
         world.stepUntil(rules = rules) {
-            recent.observe(this, POUCH)
+            recent.observe(this)
             status == Status.LOST
         }
         val last = recent.flashes.toList()
         assertEquals(1, last.size)
         repeat(30) {
             rules.step(world, Input())
-            recent.observe(world, POUCH)
+            recent.observe(world)
             assertTrue(world.events.any { it is Event.Shot })
             assertEquals(last, recent.flashes)
         }

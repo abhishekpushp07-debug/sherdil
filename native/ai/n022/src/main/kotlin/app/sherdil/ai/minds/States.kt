@@ -23,7 +23,7 @@ sealed interface State {
     /** Something was not right at this spot, or within blur metres of it, so he goes to look. */
     data class Suspicious(val spot: Vec2, val blur: Double = 0.0) : State
 
-    /** Someone is here. He searches these points, weapon up. */
+    /** Someone is here. He searches with the weapon up. The points are empty until he has reached the last known place. */
     data class Alert(val lastKnown: Vec2, val points: List<Vec2> = emptyList()) : State
 
     /** He knows exactly whom he fights. */
@@ -126,7 +126,7 @@ private fun suspicion(sense: Sense, spot: Vec2) = State.Suspicious(spot, if (sen
 private fun suspect(world: World, foe: Foe, mind: Mind, state: State.Suspicious, sense: Sense, news: Boolean): Changed? {
     val spot = sense.clue
     if (news && spot != null) {
-        mind.enter(suspicion(sense, spot))
+        mind.follow(suspicion(sense, spot))
         return null
     }
     if (!mind.there && distance(foe.pos, state.spot) <= max(LOOK_METRES, state.blur)) mind.lookRound(towards(foe, state.spot))
@@ -149,7 +149,7 @@ private fun fight(foe: Foe, mind: Mind, state: State.Combat, sense: Sense): Chan
 private fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, sense: Sense, news: Boolean): Changed? {
     val spot = sense.clue
     if (news && spot != null) {
-        mind.enter(State.Alert(spot))
+        mind.follow(State.Alert(spot))
         return null
     }
     if (mind.waits { world.ticks(SEARCH_LEAST, SEARCH_MOST) }) return null
