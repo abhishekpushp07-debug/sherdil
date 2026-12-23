@@ -102,10 +102,10 @@ internal class Course(body: Body, place: Vec2 = body.pos, facing: Double = body.
     /** How far the hips still have to turn. */
     val toTurn get() = reach?.let { face - aim - it.turned(hips.at, aim) } ?: turn(hips.at, face).let { if (it * about < 0 && abs(it) > ABOUT) it + about * 2 * PI else it }
 
-    /** Takes in one tick. Answers whether he has just set off. */
-    fun follow(body: Body, gun: Reach?): Boolean {
-        moved = body.pos - root
-        root = body.pos
+    /** Takes in one tick, after which he is [at] this place. Answers whether he has just set off. */
+    fun follow(body: Body, at: Vec2, gun: Reach?): Boolean {
+        moved = at - root
+        root = at
         val metres = moved.length
         val was = gait
         // A little slack, so that a speed on the border does not flicker.

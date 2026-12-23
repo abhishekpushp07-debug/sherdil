@@ -51,6 +51,11 @@ internal const val APART = 0.3
 private const val CROUCH_UPHILL = 1.0
 private const val CROUCH_BACK = 2.0
 
+/** The floor may leave him this far behind, in metres. From further away he makes it up by his own steps, faster by this share, and at most at this many metres per second. */
+private const val FAR_BEHIND = 0.45
+private const val HURRIES = 1.0
+private const val FASTEST = 7.6
+
 /** Moves one body's limbs by what the finished ticks of the world show. It only reads the world. */
 class Walker internal constructor(val id: Long, seed: Long, private val newFloor: () -> Floor) {
     constructor(id: Long, seed: Long = 0) : this(id, seed, { Over(Grounded()) })
@@ -124,7 +129,11 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
     /** Everything that carries on from tick to tick. */
     private inner class Man(world: World, body: Body, place: Vec2, from: Handover?) {
         private val facing = from?.heading ?: body.heading
-        private val course = Course(body, place, facing)
+
+        /** Where the floor left him, seen from where he should be. He runs after himself until he has made it up. */
+        private var behind = from?.let { Vec2(it.hips.x, it.hips.z) - place }?.takeIf { it.length > FAR_BEHIND } ?: Vec2(0.0, 0.0)
+        private var hurry = 0.0
+        private val course = Course(body, place + behind, facing)
         private val feet = if (body is Soldier) Feet() else habits.feet
         private val legs = Legs(course, feet, world.ground(body), from)
         private val driftX = Spring(0.0, 12.0)
@@ -165,7 +174,10 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         /** Follows the body through one tick and answers with the steps it covered. */
         fun move(world: World, body: Body, gun: Reach?): Double {
             val speed = course.moved
-            val setsOff = course.follow(body, gun)
+            val goes = distance(body.pos, place)
+            hurry = min(hurry + 0.015, minOf(max(0.04, HURRIES * goes), max(0.0, FASTEST * DT - goes), behind.length / 4))
+            if (behind.length < 0.01) behind = Vec2(0.0, 0.0) else behind *= 1 - hurry / behind.length
+            val setsOff = course.follow(body, body.pos + behind, gun)
             // The hips keep some of their old speed for a moment. That is his weight.
             val change = (course.moved - speed) * (0.8 / DT)
             val push = Vec2(driftX.speed, driftY.speed) - change
