@@ -13,6 +13,7 @@ import app.sherdil.actors.rig.knuckle
 import app.sherdil.actors.rig.solve
 import app.sherdil.actors.rig.tools.BODY
 import app.sherdil.actors.rig.tools.posed
+import kotlin.math.abs
 
 /** One point of the drawn man's surface and the way it faces. */
 class SkinPoint(val at: Vec3, val out: Vec3)
@@ -36,6 +37,16 @@ class SkinFace(val corners: List<SkinPoint>) {
             val along = (((p - corners[i].at) dot edge) / (edge dot edge)).coerceIn(0.0, 1.0)
             at((0..2).map { if (it == i) 1 - along else if (it == j) along else 0.0 })
         }.minBy { (it.at - p).length }
+    }
+
+    /** How far away the triangle is along a line, or null when the line misses it. */
+    fun along(from: Vec3, way: Vec3): Double? {
+        val slope = across dot way
+        if (abs(slope) < 1e-12) return null
+        val far = (across dot (corners[0].at - from)) / slope
+        val hit = from + way * far
+        val inside = (0..2).all { ((corners[(it + 1) % 3].at - corners[it].at) cross (hit - corners[it].at)) dot across >= 0 }
+        return far.takeIf { it >= 0 && inside }
     }
 
     private fun at(shares: List<Double>): SkinPoint {
@@ -75,8 +86,8 @@ class Gloves(hold: Hold) {
     private val right = facesOf(hold.pose, gloveOf(Side.RIGHT))
 
     /** From each piece of the left palm to the right glove, with its area. Below 0 it is inside. */
-    private val palm = facesOf(hold.pose, setOf(Bone.HAND_L)).filter { it.middle.out dot palmOut(hold.pose) > 0.5 }.map { depth(it.middle.at) to it.area }
-    private val fingers = facesOf(hold.pose, gloveOf(Side.LEFT) - Bone.HAND_L).map { depth(it.middle.at) to it.area }
+    private val palm = facesOf(hold.pose, setOf(Bone.HAND_L)).filter { it.middle.out dot palmOut(hold.pose) > 0.5 }.map { backOut(it.middle) to it.area }
+    private val fingers = facesOf(hold.pose, gloveOf(Side.LEFT) - Bone.HAND_L).map { gap(it.middle) to it.area }
 
     /** The share of the left palm that lies within 5 mm of the right glove. */
     val touching = palm.near()
@@ -86,10 +97,16 @@ class Gloves(hold: Hold) {
 
     private fun List<Pair<Double, Double>>.near() = filter { it.first < 5.0 }.sumOf { it.second } / sumOf { it.second }
 
-    private fun depth(at: Vec3): Double {
-        val near = right.map { it.nearest(at) }.minBy { (it.at - at).length }
-        val gap = (at - near.at).length * 1000
-        return if ((at - near.at) dot near.out < 0) -gap else gap
+    /** The distance to the nearest piece of the right glove. It suits fingers, which lie along the glove. */
+    private fun gap(skin: SkinPoint): Double {
+        val near = right.map { it.nearest(skin.at) }.minBy { (it.at - skin.at).length }
+        return (skin.at - near.at).length * if ((skin.at - near.at) dot near.out < 0) -1000 else 1000
+    }
+
+    /** Inside, how far the palm has to back off to be out again. The nearest way out of a finger is never more than half a finger. */
+    private fun backOut(skin: SkinPoint): Double {
+        val gap = gap(skin)
+        return if (gap >= 0) gap else -(right.mapNotNull { it.along(skin.at, -skin.out) }.minOrNull() ?: 0.0) * 1000
     }
 
     override fun toString() = "%.0f%% of the palm and %.0f%% of the fingers touch, at most %.1f and %.1f mm deep".format(touching * 100, fingersTouching * 100, palmDeep, fingersDeep)
