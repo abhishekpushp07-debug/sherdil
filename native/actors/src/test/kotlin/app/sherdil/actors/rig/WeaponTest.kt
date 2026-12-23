@@ -1,6 +1,10 @@
 package app.sherdil.actors.rig
 
+import app.sherdil.actors.hold.Box
+import app.sherdil.actors.hold.Handling
 import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.hold.tools.heldGun
+import app.sherdil.actors.rig.tools.FAR
 import app.sherdil.actors.rig.tools.FAR_GUNS
 import app.sherdil.actors.rig.tools.GUNS
 import app.sherdil.actors.rig.tools.Mesh
@@ -51,6 +55,9 @@ class WeaponTest {
     @Test
     fun `near meshes keep to about 1500 triangles and far ones to about 300`() {
         println(Weapon.entries.joinToString(prefix = "Weapon triangles: ") { "${it.id} ${GUNS.getValue(it).whole.triangles}/${FAR_GUNS.getValue(it).whole.triangles}" })
+        val belt = GUNS.getValue(Weapon.LMG).let { it.loose!!.triangles to FAR_GUNS.getValue(Weapon.LMG).loose!!.triangles }
+        println("The belt in his hand: $belt")
+        assertTrue(belt.first <= 400 && belt.second <= 300, "$belt")
         for ((weapon, gun) in GUNS) assertTrue(gun.whole.triangles <= 1550 && FAR_GUNS.getValue(weapon).whole.triangles <= 330, "$weapon")
     }
 
@@ -85,8 +92,26 @@ class WeaponTest {
     }
 
     @Test
+    fun `the plain mesh takes over beyond 15 metres and a loose round is drawn in the hand`() {
+        val hand = Box(Frame(Vec3(0.1, -0.2, 0.1)), fresh = true, empty = false)
+        for (weapon in Weapon.entries) for ((away, models) in listOf(FAR - 0.1 to GUNS, FAR + 0.1 to FAR_GUNS)) {
+            val model = models.getValue(weapon)
+            assertTrue(heldGun(weapon, Frame(Vec3.ZERO), away = away).any { it.mesh === model.whole }, "$weapon at $away m")
+            val drawn = heldGun(weapon, Frame(Vec3.ZERO), Handling(Frame(Vec3.ZERO), Vec3.ZERO, box = hand), away)
+            assertTrue(drawn.any { it.mesh === model.body }, "$weapon while he loads at $away m")
+            (model.box ?: model.loose)?.let { part ->
+                val item = drawn.single { it.mesh === part }
+                assertTrue(part.triangles > 0 && abs(item.palette[13] + 0.2f) < 1e-6, "$weapon: the round is not in his hand")
+            }
+        }
+        // The rocket tube is loaded whole.
+        val fed = (Weapon.entries - Weapon.ROCKET).filter { it.type != WeaponClass.MELEE && GUNS.getValue(it).box == null }
+        assertTrue(fed.isNotEmpty() && fed.all { GUNS.getValue(it).loose != null }, "$fed are fed by nothing")
+    }
+
+    @Test
     fun `from afar nothing floats beside the gun`() {
-        /** Metres between a connected piece and the nearest other one, for the piece that is farthest off. */
+        /** The widest gap that has to be bridged before all pieces hang together as one gun. */
         fun loose(mesh: Mesh): Double {
             val pieces = Measure.shells(mesh.places, mesh.corners)
             // Points along all edges, since two parts may cross without a corner of one inside the other.
@@ -98,15 +123,23 @@ class WeaponTest {
                 }
             }
             fun inside(points: List<DoubleArray>, piece: IntArray) = points.any { Measure.winding(mesh.places, piece, it) > 0.5 }
-            return pieces.indices.maxOf { one ->
-                (pieces.indices - one).minOfOrNull { two ->
-                    if (inside(edges[one], pieces[two]) || inside(edges[two], pieces[one])) 0.0 else edges[one].minOf { Measure.distance(mesh.places, pieces[two], it) }
-                } ?: 0.0
+            fun gap(one: Int, two: Int) = if (inside(edges[one], pieces[two]) || inside(edges[two], pieces[one])) 0.0
+            else minOf(edges[one].minOf { Measure.distance(mesh.places, pieces[two], it) }, edges[two].minOf { Measure.distance(mesh.places, pieces[one], it) })
+            // Start from one piece and take in the nearest of the rest until all belong to it.
+            val away = DoubleArray(pieces.size) { if (it == 0) 0.0 else Double.MAX_VALUE }
+            val rest = pieces.indices.toMutableSet()
+            var widest = 0.0
+            while (rest.isNotEmpty()) {
+                val next = rest.minBy { away[it] }
+                rest -= next
+                widest = maxOf(widest, away[next])
+                for (other in rest) if (away[other] > 0) away[other] = minOf(away[other], gap(next, other))
             }
+            return widest
         }
         val gaps = FAR_GUNS.mapValues { loose(it.value.whole) * 1000 }
         println("Widest gap from afar in mm: " + gaps.entries.joinToString { "%s %.1f".format(it.key.id, it.value) })
-        for ((weapon, gap) in gaps) assertTrue(gap < 4, "$weapon: a part floats $gap mm off")
+        for ((weapon, gap) in gaps) assertTrue(gap < 4, "$weapon: a part or a group of parts floats $gap mm off")
     }
 
     @Test

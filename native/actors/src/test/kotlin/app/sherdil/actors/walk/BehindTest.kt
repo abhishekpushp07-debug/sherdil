@@ -212,6 +212,27 @@ class BehindTest {
         assertTrue(heads[4] - heads[5] > 0.007, "He stops dead: $heads")
     }
 
+    @Test fun `Cover · on a roof he does all of it as on the ground, only higher`() {
+        fun take(up: Double): List<Figure> {
+            val world = wall(CoverKind.SANDBAG_WALL, 40.0, 60.0)
+            val walker = Walker(world.soldier.id)
+            // The rules give no cover on a roof yet, so they see him on the ground and only the picture sees him up there.
+            fun observe() { world.soldier.raised = up; walker.observe(world); world.soldier.raised = 0.0 }
+            observe()
+            var behind = 0
+            return (1..70).map { tick ->
+                Rules.BASE.step(world, Input(aad = tick !in 25..35, mx = if (tick in 45..60) 1.0 else 0.0))
+                observe()
+                if (world.soldier.shelter != null) behind++
+                figure(walker.sample(1.0))
+            }.also { assertTrue(behind > 50, "Only $behind ticks behind cover") }
+        }
+        for ((low, high) in take(0.0).zip(take(3.0))) for (joint in Joint.entries) {
+            val off = high[joint] - low[joint]
+            assertTrue(abs(off.x) + abs(off.y - 3.0) + abs(off.z) < 1e-6, "$joint is off by $off")
+        }
+    }
+
     private data class Edge(val name: String, val from: Double, val to: Double, val foe: Double)
 
     private companion object {
