@@ -34,6 +34,28 @@ class FacingTest {
     }
 
     @Test
+    fun `Aim · whoever looks at him sees him face his target while he walks`() {
+        var seen = 0.0
+        val watched = Rules.BASE.with(Stage.SENSES) { seen = it.soldier.heading }
+        val world = world()
+        fun step(input: Input) = watched.step(world, input)
+        step(Input(holdFire = true))
+        for (tick in 1..20) {
+            // What a foe sees is never older than one tick, also when the target moves.
+            val before = world.soldier.heading
+            world.foes[0].pos = Vec2(50.0, 30.0 + tick * 0.1)
+            step(Input(mx = -0.5, my = if (tick > 10) 0.5 else 0.0, holdFire = true))
+            assertEquals(before, seen, "Tick $tick")
+            assertEquals(headingOf(world.foes[0].pos - world.soldier.pos), world.soldier.heading, 1e-12)
+        }
+        step(Input(mx = -1.0, sprint = true))
+        assertEquals(west, seen, 1e-12, "A sprint turns him at once")
+        assertEquals(null, world.soldier.aim.target)
+        step(Input(my = -0.5))
+        assertEquals(north, seen, 1e-12, "and so does the stick when he had no target")
+    }
+
+    @Test
     fun `Aim · without a target he faces where he walks`() {
         val walk = Input(mx = -0.5)
         val losses: Map<String, (World) -> Unit> = mapOf(

@@ -53,4 +53,30 @@ class HideTest {
         val shut = yard(Vec2(27.0, 20.0), ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(20.0, 0.0, 1.0, 50.0)))
         assertEquals(Input(holdFire = true), hider(shut))
     }
+
+    private fun corner(soldier: Vec2, foes: List<Vec2>, kind: CoverKind, shape: Shape) = Scenario(
+        "corner", Size(60.0, 50.0), soldier, cover = listOf(ScenarioCover(kind, shape)),
+        foes = foes.mapIndexed { index, at -> ScenarioFoe(index + 1L, FoeKind.BANDOOKCHI, at) },
+    ).world(seed = 7)
+
+    @Test
+    fun `Bot · does not stop a step short of his hiding place`() {
+        val world = corner(Vec2(23.2, 9.7), listOf(Vec2(14.7, 16.0)), CoverKind.STONE_WALL_LOW, Shape.Box(17.2, 7.9, 3.1, 2.2))
+        repeat(450) { Rules.BASE.step(world, hider(world)) }
+        assertEquals(Stance.CROUCH, world.soldier.stance)
+        assertEquals(0, world.inView(), "He stopped at ${world.soldier.pos}")
+    }
+
+    @Test
+    fun `Bot · walks quietly and does not hide from the dead`() {
+        val boulder = Shape.Circle(20.0, 20.0, 2.0)
+        val world = corner(Vec2(27.0, 20.0), listOf(Vec2(37.0, 20.0), Vec2(5.0, 20.0)), CoverKind.BOULDER, boulder)
+        world.foes[1].hp = 0.0
+        repeat(450) {
+            Rules.BASE.step(world, hider(world))
+            assertTrue(world.soldier.gait <= Gait.WALK, "${world.soldier.gait} at tick ${world.tick}")
+        }
+        assertEquals(Stance.CROUCH, world.soldier.stance)
+        assertTrue(world.soldier.pos.x < 19.0, "He stopped at ${world.soldier.pos}")
+    }
 }

@@ -78,7 +78,8 @@ sealed interface Action {
     /** The serial names the gun he is loading, so a reload never carries over to another one. */
     data class Reload(val gun: Long, val stage: ReloadStage, override val ticksLeft: Int) : Action
 
-    data class Roll(val heading: Double, override val ticksLeft: Int) : Action
+    /** He gets up into the last stance. */
+    data class Roll(val heading: Double, override val ticksLeft: Int, val then: Stance = Stance.STAND) : Action
 
     /** Getting up after a roll. He can walk, and nothing else. */
     data class Recover(override val ticksLeft: Int) : Action
@@ -224,7 +225,7 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
             when (it) {
                 is Action.Swap -> { add(0); add(it.to) }
                 is Action.Reload -> { add(1); add(it.gun); add(it.stage) }
-                is Action.Roll -> { add(2); add(it.heading) }
+                is Action.Roll -> { add(2); add(it.heading); add(it.then) }
                 is Action.Climb -> add(3)
                 is Action.Recover -> add(4)
             }
@@ -395,6 +396,9 @@ interface Event {
     data object Ducked : Event
     data object Peeked : Event
     data object LeftCover : Event
+
+    /** Someone was aiming at the soldier and lost him when he rolled. */
+    data object LockBroken : Event
     data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double) : Event
 
     data class Noise(val who: Long, val at: Vec2, val radius: Double) : Event
@@ -451,8 +455,26 @@ enum class Weather(val sight: Double) {
     CLEAR(1.0), DUSK(0.8), NIGHT(0.5), FOG(0.6), BLIZZARD(0.4), STORM(0.4)
 }
 
-/** How hard the enemy is. Damage scales whatever a foe does to the soldier. From design2/difficulty.json. */
-enum class Difficulty(val damage: Double) { RANGROOT(0.35), JAWAN(0.5), COMMANDO(0.7), SHERDIL(0.9) }
+/**
+ * How hard the enemy is. Damage scales whatever a foe does to the soldier, reaction the seconds before a foe's first shot,
+ * and skill how well he shoots. From design2/difficulty.json.
+ */
+enum class Difficulty(val damage: Double, val reaction: Double, val skill: Double) {
+    RANGROOT(0.35, 1.4, 0.8),
+    JAWAN(0.5, 1.0, 1.0),
+    COMMANDO(0.7, 0.8, 1.15),
+    SHERDIL(0.9, 0.65, 1.25),
+}
+
+/** Seconds before a foe's first shot, and his skill. */
+data class Tuned(val react: Double, val skill: Double)
+
+private val TUNED = FoeKind.entries.map { kind ->
+    Difficulty.entries.map { level -> Tuned(kind.react * level.reaction, kind.skill * level.skill) }
+}
+
+/** The only place where the level changes how a foe fights. */
+fun tuned(kind: FoeKind, difficulty: Difficulty): Tuned = TUNED[kind.ordinal][difficulty.ordinal]
 
 /** What the player chose before the run. The two easier levels reload an empty gun by themselves. */
 data class Options(

@@ -1,5 +1,6 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Feed
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.WeaponClass
@@ -8,7 +9,7 @@ import app.sherdil.rules.WeaponClass
 enum class ContactName { BOX_SEAT, SHELL_FEED, BOLT_CLOSE, LID_CLOSE }
 
 /** The tick is the one its events carry. An actor makes at most one contact in a tick, so the tick tells them apart. */
-data class Contact(val name: ContactName, val tick: Long, val at: Point)
+data class Contact(val name: ContactName, val tick: Long, val at: Vec3)
 
 internal fun contactOf(weapon: Weapon) = when (weapon.feed) {
     Feed.CLOSED_BOLT -> ContactName.BOX_SEAT

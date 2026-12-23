@@ -24,6 +24,14 @@ internal fun World.man(x: Double, y: Double, kind: FoeKind = FoeKind.BANDOOKCHI)
 internal fun row(table: String, id: String): JsonObject =
     JsonParser.parseString(File(System.getProperty("repo"), "design2/$table.json").readText()).asJsonArray.map { it.asJsonObject }.single { it["id"].asString == id }
 
+/** Low walls all round a place, so a man there sees everything but cannot walk away. */
+internal fun World.pen(at: Vec2) {
+    for (side in listOf(-1.4, 0.8)) {
+        piece(CoverKind.SANDBAG_WALL, at.x - 1.4, at.y + side, at.x + 1.4, at.y + side + 0.6)
+        piece(CoverKind.SANDBAG_WALL, at.x + side, at.y - 1.4, at.x + side + 0.6, at.y + 1.4)
+    }
+}
+
 /** A piece from its west, north, east and south edges. */
 internal fun World.piece(kind: CoverKind, west: Double, north: Double, east: Double, south: Double) =
     addCover(kind, Shape.Box(west, north, east - west, south - north))

@@ -39,6 +39,9 @@ private inline fun <R> contact(from: Vec2, to: Vec2, shape: Shape, found: (near:
 
 private fun towers(ground: Double, farGround: Double) = ground - farGround >= HIGH_GROUND - HAIR
 
+/** Whether someone there stands so much higher that low cover does not hide a man here. */
+internal fun highGround(world: World, from: Vec2, to: Vec2) = towers(world.terrain.height(from), world.terrain.height(to))
+
 private class Contact(val t: Double, val piece: Cover)
 
 /** Stops at the first piece in the way, or collects them all for a bullet. Heights are above the ground at each end. */
@@ -93,7 +96,7 @@ private fun World.groundStop(from: Vec2, fromHeight: Double, to: Vec2, toHeight:
 }
 
 fun lineOfSight(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
-    !obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), null) && world.groundStop(from, fromHeight, to, toHeight) == null
+    world.groundStop(from, fromHeight, to, toHeight) == null && !obstructed(world, from, fromHeight, to, toHeight, world.grid.along(from, to), null)
 
 /** The same answer without the grid, for checking it. */
 internal fun lineOfSightByHand(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight: Double) =
@@ -128,7 +131,7 @@ fun bulletPath(world: World, from: Vec2, fromHeight: Double, to: Vec2, toHeight:
 val Body.eyes get() = stance.row.eyes
 
 fun heightFactor(world: World, from: Vec2, to: Vec2) =
-    if (towers(world.terrain.height(from), world.terrain.height(to))) HIGH_GROUND_FACTOR else 1.0
+    if (highGround(world, from, to)) HIGH_GROUND_FACTOR else 1.0
 
 /** Metres at which this viewer can see something at a place. A lamp beside it makes night as good as day. */
 fun visionRange(world: World, viewer: Body, at: Vec2): Double {
@@ -151,6 +154,6 @@ fun canSee(world: World, viewer: Body, target: Body): Boolean {
 
 internal fun lookAround(world: World) {
     world.visible.clear()
-    world.foes.filter { canSee(world, world.soldier, it) }.mapTo(world.visible) { it.id }
+    for (foe in world.foes) if (canSee(world, world.soldier, foe)) world.visible += foe.id
     world.visible.sort()
 }
