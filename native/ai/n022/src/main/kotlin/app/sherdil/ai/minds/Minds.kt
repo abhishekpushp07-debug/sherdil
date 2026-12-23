@@ -111,7 +111,7 @@ class Mind {
         ticksLeft = null
         point = 0
         setOff = null
-        if (there) looked = 0
+        if (there || next is State.Alert) looked = 0
         there = false
     }
 
@@ -119,6 +119,13 @@ class Mind {
     internal fun leave() {
         there = false
         progress = null
+    }
+
+    /** He sets off for another place of his search. */
+    internal fun next(place: Int) {
+        point = place
+        looked = 0
+        there = false
     }
 
     /** He begins to look round from where he stands, to both sides of a heading. */

@@ -96,8 +96,10 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
         if (walk == Walk.WALKING) return
         // Only now does he need the other places. On the way each new sound would change them all.
         if (points.isEmpty()) mind.state = state.copy(points = searchPoints(world, state.lastKnown, setOff))
+        // A man who was only interrupted goes on with the look he had begun.
+        if (walk == Walk.ARRIVED && mind.looked > 0) mind.there = true
         // Where he cannot get to he at least looks.
-        mind.lookRound(if (walk == Walk.STUCK) towards(foe, point) else backOfCover(world, foe))
+        else mind.lookRound(if (walk == Walk.STUCK) towards(foe, point) else backOfCover(world, foe))
         return
     }
     // As long as it is loud here he stays and looks all round. When it is quiet he looks behind the cover.
@@ -110,8 +112,7 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
         return
     }
     if (mind.point < points.lastIndex) {
-        mind.point++
-        mind.there = false
+        mind.next(mind.point + 1)
         return
     }
     // From here he sees the cover from another side, so his next round does not repeat the last one.
@@ -122,8 +123,7 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
         return
     }
     mind.state = state.copy(points = next)
-    mind.point = 0
-    mind.there = false
+    mind.next(0)
 }
 
 /** One tick of a look to both sides, which takes so many ticks and then begins again. His time starts when he faces the middle. */
