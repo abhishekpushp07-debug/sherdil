@@ -167,7 +167,7 @@ internal fun wayTo(world: World, goal: Vec2, from: Vec2): List<Vec2>? {
     if (isThere(world, from, goal)) return listOf(from)
     val grid = gridOf(world)
     val near = inside(world, goal)
-    val around = AROUND.flatMap { metres -> (0 until 8).map { near + forward(it * PI / 4) * metres } }
+    val around = AROUND.flatMap { metres -> (0 until 16).map { near + forward(it * PI / 8) * metres } }
     // A place he cannot walk to costs no search, because the grid knows that at once.
     return (listOf(near) + around.sortedBy { distance(from, it) })
         .firstNotNullOfOrNull { at -> if (grid.clear(at, at) && isThere(world, at, goal)) findPath(grid, from, at)?.points else null }
