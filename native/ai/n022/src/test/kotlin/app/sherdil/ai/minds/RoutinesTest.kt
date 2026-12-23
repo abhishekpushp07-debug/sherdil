@@ -248,6 +248,19 @@ class RoutinesTest {
     }
 
     @Test
+    fun `Routines · a man turns to the fire before he sits down at it`() {
+        val men = Array(4) { Vec2(16.0, 8.5 + it) to Duty.Fire("a") }
+        val world = camp(*men, cover = listOf(Shape.Circle(10.0, 10.0, 0.4)))
+        repeat(450) {
+            world.play()
+            for (foe in world.foes) if (world.mind(foe).pose == Pose.WARM) {
+                assertTrue(abs(turn(foe.heading, headingOf(a.pos - foe.pos))) < PI / 18, "Foe ${foe.id} spins on his heels")
+            }
+        }
+        assertEquals(List(4) { Pose.WARM }, world.foes.map { world.mind(it).pose })
+    }
+
+    @Test
     fun `Routines · a man who cannot get to the fire does not warm himself at the wall`() {
         val room = listOf(Shape.Box(5.0, 5.0, 10.0, 0.4), Shape.Box(5.0, 15.0, 10.4, 0.4), Shape.Box(5.0, 5.0, 0.4, 10.0), Shape.Box(15.0, 5.0, 0.4, 10.0))
         val world = camp(Vec2(20.0, 10.0) to Duty.Fire("a"), cover = room)

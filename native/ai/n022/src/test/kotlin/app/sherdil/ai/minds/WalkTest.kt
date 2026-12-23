@@ -182,4 +182,30 @@ class WalkTest {
         assertEquals(Walk.ARRIVED, away.walk(1.4) { to }.first)
         assertEquals(Walk.ARRIVED, moved(Vec2(20.0, 5.2)).walk(1.4, limit = 40) { to }.first)
     }
+
+    /** Every answer of a walk towards a wall that stands between him and the place. */
+    private fun World.answers(ticks: Int, base: Rules): Set<Walk> {
+        val answers = mutableSetOf<Walk>()
+        val rules = base.with(Stage.AI) { world ->
+            answers += walkTo(world, world.foes[0], Vec2(20.0, 10.0), 1.8)
+            world.mind().taken = true
+        }
+        play(ticks, rules)
+        return answers
+    }
+
+    private fun walled() = field(start).also { it.addCover(CoverKind.BRICK_WALL, Shape.Box(15.0, 18.0, 10.0, 0.4)) }
+
+    @Test
+    fun `Walk · a later phase that walks a man learns that he is stuck`() {
+        assertTrue(Walk.STUCK in walled().answers(150, RULES))
+    }
+
+    @Test
+    fun `Walk · a man who was moved to another place tries afresh from there`() {
+        val world = walled()
+        world.answers(90, Rules.BASE)
+        world.foes[0].pos = Vec2(21.0, 18.75)
+        assertTrue(Walk.STUCK !in world.answers(80, Rules.BASE))
+    }
 }

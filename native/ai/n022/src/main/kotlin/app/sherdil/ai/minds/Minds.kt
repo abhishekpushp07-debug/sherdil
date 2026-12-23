@@ -61,6 +61,13 @@ class Mind {
     /** He could not reach the last point of his route either. */
     internal var balked = false
 
+    /** Which of the places he searches comes next. */
+    internal var point = 0
+
+    /** The direction he looks in, and for how many ticks he has looked. */
+    internal var look = 0.0
+    internal var looked = 0
+
     /** Ticks left of the wait he is in, or null when it has not begun. It moves only while he is near. */
     internal var ticksLeft: Int? = null
 
@@ -81,12 +88,21 @@ class Mind {
         ticksLeft = null
         leave()
         balked = false
+        point = 0
+        looked = 0
     }
 
-    /** He is not at his place any more, or someone else moved him, so he has to walk there. */
+    /** He is not at his place any more, so he has to walk there and begins that walk anew. */
     internal fun leave() {
         there = false
         progress = null
+    }
+
+    /** He begins to look round from where he stands. */
+    internal fun lookRound(heading: Double) {
+        there = true
+        look = heading
+        looked = 0
     }
 
     /** Lets one tick of a wait pass. The length is asked for only when the wait begins. */
@@ -108,6 +124,9 @@ class Mind {
         it.leg = leg
         it.facing = facing
         it.balked = balked
+        it.point = point
+        it.look = look
+        it.looked = looked
         it.ticksLeft = ticksLeft
         it.there = there
         it.pending = pending
@@ -128,6 +147,9 @@ class Mind {
         add(leg)
         add(facing)
         add(balked)
+        add(point)
+        add(look)
+        add(looked)
         addOptional(ticksLeft) { add(it) }
         add(there)
         addOptional(pending) { it.digest(this) }
@@ -201,7 +223,8 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
     // Men can pass on old sounds by turns, and only something newer than all of them is news.
     val noise = sense.heard?.takeIf { it.tick > mind.noiseTick }
     val sight = (sense.lastSeenTick ?: -1) > mind.thoughtTick
-    if (back || mind.taken) mind.leave()
+    // Whoever moves him may use walkTo too, and then the memory of that walk is still needed.
+    if (back) mind.leave() else if (mind.taken) mind.there = false
     mind.taken = false
     mind.thoughtTick = world.tick
     mind.noiseTick = noise?.tick ?: mind.noiseTick
@@ -219,7 +242,7 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
 }
 
 /** Metres per second with the weapon up. */
-private const val SEARCH_SPEED = 1.8
+internal const val SEARCH_SPEED = 1.8
 
 /** Shows a pose, and brings his body to the height that goes with it, so sight and shots find him where he is drawn. */
 internal fun hold(foe: Foe, mind: Mind, pose: Pose) {
@@ -235,8 +258,8 @@ internal fun hold(foe: Foe, mind: Mind, pose: Pose) {
 private fun act(world: World, foe: Foe, mind: Mind, walker: Walker) {
     when (val state = mind.state) {
         State.Routine -> work(world, foe, mind, walker)
-        is State.Suspicious -> hold(foe, mind, Pose.STAND)
-        is State.Alert -> hold(foe, mind, Pose.AIM)
+        is State.Suspicious -> goAndLook(world, foe, mind, state, walker)
+        is State.Alert -> search(world, foe, mind, state, walker)
         is State.Combat -> {
             hold(foe, mind, Pose.AIM)
             if (state.lastKnown != foe.pos) face(world, foe, headingOf(state.lastKnown - foe.pos))
