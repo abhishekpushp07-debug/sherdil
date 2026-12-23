@@ -40,6 +40,7 @@ class Recent(private val who: Long) {
     private var roundsBefore = 0
     private var contact: ContactName? = null
     private val work = HandWork()
+    private val aim = DrawnAim()
 
     /**
      * Both hands on the soldier's gun, or null without one. A fraction of 1 means the last completed tick and 0 the one
@@ -49,6 +50,9 @@ class Recent(private val who: Long) {
 
     /** How far the gun has come down from his eye to be loaded, from 0 to 1. */
     fun dip(fraction: Double = 1.0) = work.dip(fraction)
+
+    /** Where the soldier's drawn gun points. The rules turn him at once, and this follows in time for his shot. */
+    fun aim(fraction: Double = 1.0): Aimed? = aim.at(fraction)
 
     /** The gun part the hands closed during the last completed tick. The caller says where that part is. */
     fun contact(at: (ContactName) -> Vec3): Contact? = contact?.let { Contact(it, tick - 1, at(it)) }
@@ -70,7 +74,10 @@ class Recent(private val who: Long) {
             }
             if (event is Event.Hit && event.target == who) hurtTick = id.tick
         }
-        if (world.soldier.id == who) feel(world.soldier)
+        if (world.soldier.id == who) {
+            feel(world.soldier)
+            aim.advance(world, shot = sinceShot == 0L)
+        }
     }
 
     /** ReloadDone comes only with the last shell, so every rise in the rounds of the gun he is reloading counts. */
