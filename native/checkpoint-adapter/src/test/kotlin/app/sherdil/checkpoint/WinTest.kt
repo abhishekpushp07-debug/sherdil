@@ -18,8 +18,9 @@ class WinTest {
     private val reward = Claim(5, "camp_won")
 
     /** Run 5 has a checkpoint and has just been won. */
-    private fun played(begun: Boolean = true) = MemoryFiles().also { disk ->
+    private fun played(lost: String? = null, begun: Boolean = true) = MemoryFiles().also { disk ->
         if (begun) ProfileStore(disk).begin(5)
+        lost?.let(disk.content::remove)
         assertEquals(Saved.Done, CheckpointStore(disk, RECORDS).save(capture(rounds = 5, attempt = 5)))
     }
 
@@ -37,17 +38,22 @@ class WinTest {
 
     @Test
     fun `Win · wherever the disk stops, the night is still offered or all of it is there, and asking again pays it once`() {
-        val steps = FaultyFiles(played(), at = Int.MAX_VALUE, Fault.DIES).also { ProfileStore(it).win() }.steps
-        for (fault in Fault.entries) for (at in 0 until steps) {
-            val disk = played()
-            val case = "$fault at $at of $steps"
-            val said = try { ProfileStore(FaultyFiles(disk, at, fault)).win().pay } catch (_: IOException) { null }
-            assertHonest(disk, case)
-            // When the disk fails after both files have the reward, no call can tell the host. It is in claimed all the same.
-            val untold = said == null && disk.content["profile.save"].contentEquals(disk.content["profile.copy"]) && reward in ProfileStore(disk).open().claimed
-            val paid = said.orEmpty().toList() + ProfileStore(disk).win().pay + ProfileStore(disk).win().pay
-            assertWon(disk, if (untold) paid + reward else paid, case)
+        // One of the two files may have been lost before.
+        for (lost in listOf(null, "profile.save", "profile.copy")) {
+            val steps = FaultyFiles(played(lost), at = Int.MAX_VALUE, Fault.DIES).also { ProfileStore(it).win() }.steps
+            for (fault in Fault.entries) for (at in 0 until steps) assertWonAfter(fault, at, lost)
         }
+    }
+
+    private fun assertWonAfter(fault: Fault, at: Int, lost: String?) {
+        val disk = played(lost)
+        val case = "$fault at $at without $lost"
+        val said = try { ProfileStore(FaultyFiles(disk, at, fault)).win().pay } catch (_: IOException) { null }
+        assertHonest(disk, case)
+        // When the disk fails after both files have the reward, no call can tell the host. It is in claimed all the same.
+        val untold = said == null && disk.content["profile.save"].contentEquals(disk.content["profile.copy"]) && reward in ProfileStore(disk).open().claimed
+        val paid = said.orEmpty().toList() + ProfileStore(disk).win().pay + ProfileStore(disk).win().pay
+        assertWon(disk, if (untold) paid + reward else paid, case)
     }
 
     private fun assertHonest(disk: Files, case: String) {
