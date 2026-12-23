@@ -1,5 +1,6 @@
 package app.sherdil.firstnight
 
+import app.sherdil.firstnight.loss.LossCause
 import app.sherdil.firstnight.loss.LossReport
 import app.sherdil.firstnight.loss.lossReport
 import app.sherdil.rules.Cause
@@ -15,9 +16,11 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
 import app.sherdil.rules.shootAt
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /** N044 finds the cause of a loss. These cases show that the night gives it what it needs. */
 class LossesTest {
@@ -80,5 +83,58 @@ class LossesTest {
         duel(open, north)
         play(100)
         assertEquals(Word.OPEN_GROUND, shot().word)
+    }
+
+    @Test
+    fun `Loss · weapon, range and direction are told from where he looked`() {
+        duel(open, north)
+        play(5)
+        val report = shot(view = PI / 2)
+        val fell = report.loss.primary as LossCause.SoldierFell
+        assertEquals(Weapon.AK, fell.hit?.weapon)
+        val shooter = assertNotNull(report.shooter)
+        assertEquals(FoeKind.BANDOOKCHI, shooter.kind)
+        assertEquals(20.0, shooter.distance)
+        assertEquals(-PI / 2, assertNotNull(shooter.bearing), 1e-9, "He looked east, so the shot came from his left")
+    }
+
+    @Test
+    fun `Loss · a burnt hut has its own cause and no attacker`() {
+        duel(open, north)
+        world.soldier.hp = 100.0
+        with(Night.of(world)) {
+            arrived = 0
+            pressure = 0
+            hutLoss = 749
+        }
+        world.foes[0].pos = Vec2(50.0, 57.0)
+        attempt.step(quiet)
+        val report = assertNotNull(world.lossReport(0.0))
+        assertEquals(Word.HUT_BURNT, report.word)
+        assertNull(report.shooter)
+        val post = (report.loss.causes.single() as LossCause.PostFell).post
+        assertEquals(listOf(0.0, 100.0), listOf(post.hp, post.maxHp))
+        assertEquals("Signal jhopdi", post.name)
+    }
+
+    @Test
+    fun `Loss · when both fall on one tick the soldier's own death comes first`() {
+        duel(open, north)
+        with(Night.of(world)) {
+            arrived = 0
+            pressure = 0
+            hutLoss = 750
+        }
+        val causes = shot().loss.causes
+        assertEquals(listOf(true, false), causes.map { it is LossCause.SoldierFell })
+    }
+
+    @Test
+    fun `Loss · a retry forgets the loss`() {
+        duel(open, north)
+        shot()
+        attempt.retry()
+        play(1)
+        assertNull(world.lossReport(0.0))
     }
 }
