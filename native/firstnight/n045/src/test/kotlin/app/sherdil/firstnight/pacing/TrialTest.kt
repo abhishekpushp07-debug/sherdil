@@ -16,9 +16,11 @@ import app.sherdil.firstnight.Mission
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.Shelf
 import app.sherdil.firstnight.Step
+import app.sherdil.firstnight.nightWithDoor
 import app.sherdil.firstnight.withMission
 import app.sherdil.rules.ArmourLevel
 import app.sherdil.rules.Calibre
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
@@ -29,9 +31,11 @@ import app.sherdil.rules.Input
 import app.sherdil.rules.Kit
 import app.sherdil.rules.Options
 import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.ScenarioItem
 import app.sherdil.rules.Setup
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
@@ -273,4 +277,56 @@ class TrialTest {
         }
         assertTrue(seen.any { it is HelpCall && it.stage == CallStage.SENT } && seen.any { it is Arrived }, "${seen.filterIsInstance<HelpCall>()}")
     }
+
+    @Test
+    fun `Trial · a missing device, a goal nobody can reach and a group that comes twice are each refused`() {
+        assertTrue(DEVICES.all { id -> night.scenario.items.count { it.id == id } == 1 })
+        for (gone in DEVICES.map { setOf(it) } + setOf(DEVICES.toSet())) assertRefused(night.map { copy(items = items.filter { it.id !in gone }) }, "Without $gone", "its things")
+        assertRefused(night.item(DEVICES[0]) { it.copy(pos = Vec2(1.0, 219.0)) }, "A device at the far end", "its things")
+
+        // The rock in the yard. Whoever goes for its middle never gets there, and nobody gets out of it.
+        val rock = night.scenario.cover.first { it.kind == CoverKind.ROCK && it.shape is Shape.Circle }.shape as Shape.Circle
+        assertRefused(night.attack { copy(probes = probes.map { it.copy(goal = Vec2(rock.x, rock.y)) }) }, "A goal in a rock", "more than its times and men")
+        assertRefused(night.copy(steps = night.steps.map { if (it is Step.Mark) it.copy(at = Vec2(rock.x, rock.y)) else it }), "The fire in a rock", "more than its times and men")
+        // Four walls around one new man, on an authored map that has them.
+        val at = Vec2(20.0, 190.0)
+        val pen = listOf(Shape.Box(17.0, 187.0, 6.0, 0.5), Shape.Box(17.0, 192.5, 6.0, 0.5), Shape.Box(17.0, 187.0, 0.5, 6.0), Shape.Box(22.5, 187.0, 0.5, 6.0))
+        val penned = night.map { copy(cover = cover + pen.mapIndexed { index, wall -> ScenarioCover(CoverKind.HUT_WALL, wall, 900L + index) }) }
+        fun Mission.joined(pos: Vec2) = attack { copy(probes = probes.mapIndexed { index, probe -> if (index == 1) probe.copy(men = probe.men + probe.men.last().copy(id = 400, pos = pos)) else probe }) }
+        assertEquals(listOf("Man 400 cannot reach the goal of his group"), penned.trialProblems(penned.joined(at)))
+        assertEquals(emptyList(), penned.trialProblems(penned.joined(at + Vec2(6.0, 0.0))))
+
+        val second = attack.probes[1]
+        assertTrue(night.trialProblems(night.attack { copy(probes = probes + second) }).any { "changes more" in it }, "The same men twice")
+        val copies = second.copy(men = second.men.mapIndexed { index, man -> man.copy(id = 500L + index) })
+        assertTrue(night.trialProblems(night.attack { copy(probes = probes + copies) }).any { "changes more" in it }, "The same group with other men")
+    }
+
+    @Test
+    fun `Trial · the manifest names every accepted difference and no other, and counts what may not be shipped`() {
+        assertEquals("Accepted differences: 0\nActive overrides: 0", "${night.manifest(night)}")
+        fun changed(trial: Mission): List<String> {
+            val manifest = night.manifest(trial)
+            assertEquals(emptyList(), manifest.overrides)
+            return manifest.accepted.map { "$it" }
+        }
+        val side = night.scenario.items.single { it.id == 313L }
+        assertEquals(listOf("Step chowki7_plant: 60 -> 50"), changed(night.copy(steps = night.steps.map { if (it is Step.Plant) it.copy(seconds = 50) else it })))
+        assertEquals(listOf("Step chowki7_defend: 210 -> 200"), changed(night.attack { copy(seconds = 200) }))
+        assertEquals(listOf("Group 3 advances: 4200 -> 4300"), changed(night.attack { copy(probes = probes.map { if (it == attack.probes.last()) it.copy(advances = 4300) else it }) }))
+        assertEquals(listOf("Rounds in item 313: ${side.count} -> ${side.count + 1}"), changed(night.item(313) { it.copy(count = it.count + 1) }))
+        val (gone) = changed(night.with(PEHREDAR, 3)).also { assertEquals(1, it.size, "$it") }
+        assertTrue(gone.startsWith("Man ") && gone.endsWith("-> none"), gone)
+        val (come) = changed(night.with(DHAAVA, 4)).also { assertEquals(1, it.size, "$it") }
+        assertTrue(come.contains(" of group 3: none -> dhaava at "), come)
+        assertEquals(listOf("Entrances", "Help"), changed(night.help(2)).map { it.substringBefore(':') })
+
+        // An experiment may change anything, but its manifest says that it cannot be shipped.
+        val cheat = night.map { copy(kit = Kit(vest = ArmourLevel.entries.last()), setups = setups + BetterShots) }
+        assertEquals(2, night.manifest(cheat).overrides.size, "${night.manifest(cheat)}")
+        // The night that everybody starts is still the authored one, whatever was tried above.
+        assertEquals(nightWithDoor().first, FirstNight.mission)
+    }
 }
+
+private val DEVICES = listOf(303L, 304L)

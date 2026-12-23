@@ -1,5 +1,7 @@
 package app.sherdil.firstnight.pacing
 
+import app.sherdil.ai.fight.findPath
+import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.firstnight.Mission
 import app.sherdil.firstnight.Step
@@ -66,6 +68,7 @@ fun Mission.trialProblems(trial: Mission): List<String> = trial.problems() + bui
     if (groups().map { men -> men.filter { it.id in there } } != trial.groups().map { men -> men.filter { it.id in here } }) {
         add("A man is not as authored, or not in his authored group")
     }
+    if (trial.problems().isEmpty()) addAll(trial.lost(there - here))
     val changed = (here + there) - (here intersect there)
     val entries = plan()?.entries.orEmpty()
     if (setupsWithout(changed, entries.isEmpty()) != trial.setupsWithout(changed, entries.isEmpty())) {
@@ -76,10 +79,19 @@ fun Mission.trialProblems(trial: Mission): List<String> = trial.problems() + bui
     for (kind in help.squads.flatten().distinct() - MEN.keys) add("${kind.id}: no such man may come as help")
 }
 
+/** The new men who cannot walk from where they come in to where their group waits, and on to its goal. Walls are as authored, so all others can. */
+private fun Mission.lost(new: Set<Long>): List<String> {
+    val grid by lazy { gridOf(start(seed = 1)) }
+    return steps.filterIsInstance<Step.Defend>().flatMap { it.probes }.flatMap { probe ->
+        probe.men.filter { it.id in new && (findPath(grid, it.pos, probe.wait) == null || findPath(grid, probe.wait, probe.goal) == null) }
+            .map { "Man ${it.id} cannot reach the goal of his group" }
+    }
+}
+
 private fun within(tenths: IntRange, authored: Int, tried: Int) = tried * 10L in authored.toLong() * tenths.first..authored.toLong() * tenths.last
 
 /** By the name an author reads. The attack counts in seconds and its groups in ticks, as in the mission. */
-private fun Step.times(): Map<String, Int> = when (this) {
+internal fun Step.times(): Map<String, Int> = when (this) {
     is Step.Plant -> mapOf("Step $id" to seconds)
     is Step.Defend -> mapOf("Step $id" to seconds) + probes.flatMapIndexed { index, probe ->
         listOf("Group ${index + 1} enters" to probe.enters, "Group ${index + 1} advances" to probe.advances)
@@ -97,17 +109,17 @@ private fun Step.withTimesAndMenOf(other: Step): Step = when {
 }
 
 /** The rounds he can do without, by the id of the item. */
-private fun Mission.sideRounds(): Map<Long, Int> {
+internal fun Mission.sideRounds(): Map<Long, Int> {
     val fetched = steps.filterIsInstance<Step.Reach>().map { it.at }
     fun ScenarioItem.isSide() = itemRow(itemId)?.calibre != null && fetched.none { distance(it, pos) <= FETCHED }
     return scenario.items.filter { it.isSide() }.associate { it.id to it.count }
 }
 
 /** The guards, and then each group of the attack. */
-private fun Mission.groups(): List<List<ScenarioFoe>> =
+internal fun Mission.groups(): List<List<ScenarioFoe>> =
     listOf(scenario.foes) + steps.filterIsInstance<Step.Defend>().flatMap { it.probes }.map { it.men }
 
-private fun Mission.plan() = scenario.setups.filterIsInstance<SquadPlan>().firstOrNull()
+internal fun Mission.plan() = scenario.setups.filterIsInstance<SquadPlan>().firstOrNull()
 
 /** Without these men and without help. Where the author named no place for help to come in, a trial has to. */
 private fun Mission.setupsWithout(men: Set<Long>, noEntries: Boolean): List<Setup> = scenario.setups
