@@ -38,7 +38,11 @@ fun main(args: Array<String>) {
 /** An empty body selects just the weapon. All variants share one palette and vertex format. */
 internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean = true, kit: Boolean = false, webbing: Mesh? = null): ByteArray {
     require((body.isNotEmpty() || includeWeapon) && JOINTS < 256)
-    val rifle = if (includeWeapon) blockGun(weapon, Frame(Vec3.ZERO)) else emptyList()
+    val rifle = when {
+        !includeWeapon -> emptyList()
+        weapon == Weapon.INSAS -> patrolRifle()
+        else -> blockGun(weapon, Frame(Vec3.ZERO))
+    }
     val triangles = body.sumOf { it.triangles } + rifle.sumOf { it.mesh.triangles } + (webbing?.triangles ?: 0)
     val vertices = ByteBuffer.allocate(STRIDE * minOf(65535, triangles * 3)).order(ByteOrder.LITTLE_ENDIAN)
     val indices = ByteBuffer.allocate(triangles * 6).order(ByteOrder.LITTLE_ENDIAN)
