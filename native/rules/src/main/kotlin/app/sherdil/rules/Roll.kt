@@ -37,10 +37,10 @@ internal val Soldier.stanceAfter: Stance get() {
 /** A roll or a climb carries him, so neither the stick nor cover moves him. */
 internal val Soldier.carried get() = action is Action.Roll || action is Action.Climb
 
-/** The way he pushes the stick, or the way he faces when it rests. */
-internal fun pushedHeading(world: World): Double {
-    val stick = Vec2(world.controls.mx, world.controls.my)
-    return if (stick.length < Stick.WALK) world.soldier.heading else headingOf(stick)
+/** The way he pushes the stick, or null when it rests. */
+internal val World.stickHeading: Double? get() {
+    val stick = Vec2(controls.mx, controls.my)
+    return if (stick.length < Stick.WALK) null else headingOf(stick)
 }
 
 private fun breakLocks(world: World) {
@@ -51,7 +51,7 @@ private fun breakLocks(world: World) {
 
 /** One press gives one roll, along the stick or the way he faces. */
 internal fun rollWhenAsked(world: World) {
-    if (world.controls.roll && !world.lastControls.roll) startRoll(world, pushedHeading(world))
+    if (world.controls.roll && !world.lastControls.roll) startRoll(world, world.stickHeading ?: world.soldier.heading)
 }
 
 /** He cannot stand up or lie down before a roll or a climb is over. */

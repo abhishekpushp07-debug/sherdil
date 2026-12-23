@@ -18,7 +18,10 @@ private val BODY = listOf(Vec2(0.0, 0.0), Vec2(BODY_RADIUS, 0.0), Vec2(-BODY_RAD
 /** The search for room behind the wall goes on in steps of this many metres. */
 private const val FARTHER = 0.01
 
-/** One press climbs over the low cover before him, when there is room for him behind it. A refusal costs nothing. */
+/**
+ * One press climbs over low cover when there is room for him behind it. A refusal costs nothing. The stick says which piece,
+ * then the cover he hides behind, and otherwise it is the nearest.
+ */
 internal fun climbWhenAsked(world: World) {
     if (!world.controls.climb || world.lastControls.climb) return
     val soldier = world.soldier
@@ -37,9 +40,10 @@ internal fun climbWhenAsked(world: World) {
 private fun wayOver(world: World): Way? {
     val soldier = world.soldier
     val from = soldier.pos
-    val wish = pushedHeading(world)
+    // The way he faces does not count, because he turns towards his target.
+    val wish = world.stickHeading ?: soldier.shelter?.heading
     val piece = nearestInReach(world, from, soldier.raised) {
-        it.kind.height == CoverHeight.LOW && abs(turn(wish, headingOf(it.frontFrom(from)))) <= HALF_ARC + HAIR
+        it.kind.height == CoverHeight.LOW && (wish == null || abs(turn(wish, headingOf(it.frontFrom(from)))) <= HALF_ARC + HAIR)
     } ?: return null
     val front = piece.frontFrom(from)
     val wall = joined(world, piece)

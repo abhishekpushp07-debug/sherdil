@@ -1,6 +1,7 @@
 package app.sherdil.rules
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -60,7 +61,13 @@ class ClimbTest {
 
     @Test
     fun `Climb · refused without a free place on the other side`() {
-        assertRefused(world().also { it.soldier.heading = PI }, "He looks away from it")
+        for (stick in listOf(Vec2(0.0, 1.0), Vec2(1.0, 0.0), Vec2(0.9, -0.5), Vec2(0.0, 0.5))) {
+            val at = world().play(climb.copy(mx = stick.x, my = stick.y))
+            assertFalse(at.soldier.action is Action.Climb, "He pushes away from it with $stick")
+        }
+        val high = CoverKind.STONE_WALL_HIGH to Shape.Box(26.0, 28.4, 8.0, 0.6)
+        val low = CoverKind.CRATE to Shape.Box(29.5, 30.2, 1.0, 0.8)
+        assertRefused(world(high, low).play(Input(aad = true, holdFire = true)), "He hides behind the high wall, not behind the crate at his back")
         assertRefused(world(CoverKind.BRICK_WALL to bags.second), "Too high")
         assertRefused(world(at = Vec2(30.0, 29.9)), "Out of reach")
         assertRefused(world(CoverKind.SANDBAG_WALL to Shape.Box(26.0, 26.9, 8.0, 2.1)), "Too wide")
@@ -141,6 +148,24 @@ class ClimbTest {
         assertEquals(1.0, falls.soldier.raised)
         falls.removeCover(1)
         assertEquals(0.0, falls.play(rest).soldier.raised)
+    }
+
+    @Test
+    fun `Climb · whatever he looks at, he climbs what is before him`() {
+        for (heading in listOf(0.0, PI / 2, PI, -PI / 2)) {
+            val open = world().also { it.soldier.heading = heading }
+            assertNear(Vec2(30.0, 28.05), open.play(climb).play(rest, ticks = 23).soldier.pos, "Facing $heading")
+        }
+        // A foe behind him turns him round, in the open and behind his cover.
+        for (aad in listOf(false, true)) {
+            val world = world().also { it.addFoe(FoeKind.BANDOOKCHI, Vec2(30.0, 45.0)) }.play(Input(aad = aad, holdFire = true), ticks = 5).play(rest, ticks = 20)
+            assertEquals(PI, abs(world.soldier.heading), 0.01)
+            assertNear(Vec2(30.0, 28.05), world.play(climb).play(rest, ticks = 23).soldier.pos, "In cover: $aad")
+        }
+        // Behind his wall there is also a crate, nearer to him than the wall.
+        val between = world(bags, CoverKind.CRATE to Shape.Box(29.5, 29.86, 1.0, 0.8))
+        between.soldier.shelter = Shelter(cover = 1, heading = 0.0, Guard.DUCKED)
+        assertNear(Vec2(30.0, 28.05), between.play(climb).play(rest, ticks = 23).soldier.pos, "The wall he hides behind comes first")
     }
 
     @Test
