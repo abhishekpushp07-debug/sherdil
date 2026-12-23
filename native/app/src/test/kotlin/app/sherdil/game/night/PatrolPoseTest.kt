@@ -1,5 +1,6 @@
 package app.sherdil.game.night
 
+import app.sherdil.actors.hold.SOCKETS
 import app.sherdil.actors.rig.JOINTS
 import app.sherdil.actors.rig.PALETTE_FLOATS
 import app.sherdil.firstnight.chowki7
@@ -9,6 +10,45 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PatrolPoseTest {
+    @Test fun firingPointMatchesTheDrawnGunJointBeforeAndAfterPaletteUpload() {
+        val session = NightSession()
+        val world = session.world
+        val man = world.soldier
+        val foe = world.foes.first()
+        val hero = PatrolPose(man.id, true)
+        val guard = PatrolPose(foe.id, false)
+        session.afterTick = { hero.observe(it); guard.observe(it) }
+        session.afterTick!!.invoke(world)
+        session.frame(0L)
+        session.toggleCrouch()
+        session.move(0.8, 0.2, 33.0)
+        for (tick in 0..16) {
+            session.frame(tick * 33_333_334L)
+            val before = world.fingerprint()
+            for (actor in listOf(hero, guard)) {
+                val weapon = if (actor === hero) man.gun!!.weapon else foe.kind.weapon
+                val socket = SOCKETS.getValue(weapon).muzzle
+                val tip = requireNotNull(actor.muzzle(world))
+                val data = FloatArray((JOINTS + 1) * 16)
+                actor.matrices(world).get(data)
+                fun axis(i: Int): Double {
+                    val base = PALETTE_FLOATS + i
+                    return data[base] * socket.x + data[base + 4] * socket.y +
+                        data[base + 8] * socket.z + data[base + 12]
+                }
+                assertEquals(axis(0), tip.x, .00002)
+                assertEquals(axis(1), tip.y, .00002)
+                assertEquals(axis(2), tip.z, .00002)
+                assertEquals(tip, actor.muzzle(world))
+                assertEquals(data.size, actor.matrices(world).remaining())
+            }
+            assertEquals(before, world.fingerprint())
+        }
+        man[man.hand] = null
+        hero.observe(world)
+        assertNull(hero.muzzle(world))
+    }
+
     @Test fun onlyThePresentationMovesAndRepeatingATickIsIdempotent() {
         val session = NightSession()
         val world = session.world

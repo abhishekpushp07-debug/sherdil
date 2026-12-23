@@ -21,14 +21,29 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
     private val skin = FloatArray(PALETTE_FLOATS)
     private val bones = ByteBuffer.allocateDirect(64 * (JOINTS + 1))
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private var packed = false
+    private var weaponFrame: Frame? = null
 
     fun observe(world: World) {
+        packed = false
         walker?.observe(world)
         recent?.observe(world)
         sentry?.observe(world)
     }
 
+    /** The flash and the renderer share one solve, even when a frame covers several ticks. */
+    fun muzzle(world: World): Vec3? {
+        val weapon = if (player) world.soldier.gun?.weapon else world.foe(id)?.kind?.weapon
+        if (weapon == null) return null
+        if (!packed) matrices(world)
+        return weaponFrame?.times(SOCKETS.getValue(weapon).muzzle)
+    }
+
     fun matrices(world: World): FloatBuffer {
+        if (packed) {
+            bones.rewind()
+            return bones
+        }
         if (!player) {
             val moment = checkNotNull(sentry!!.sample(1.0))
             val feet = moment.placement.feet
@@ -69,6 +84,8 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         column(gun?.turn?.times(-Vec3.FORWARD) ?: Vec3.ZERO)
         column(gun?.at ?: place.feet, 1f)
         bones.flip()
+        weaponFrame = gun
+        packed = true
         return bones
     }
 

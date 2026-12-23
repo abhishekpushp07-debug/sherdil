@@ -217,6 +217,11 @@ internal class ValleyRenderer(data: ValleyData, session: NightSession? = null) {
             }
         }
 
+        // A sentry removed from sight on this tick has no current pose to sample.
+        fun muzzle(id: Long, world: World) =
+            if (id == world.soldier.id || id in world.visible && world.foe(id)?.let { it.hp > 0 } == true)
+                bodies[id]?.muzzle(world) else null
+
         fun update(world: World) {
             if (world === current && world.tick == lastTick) return
             if (world !== current || world.tick < lastTick) observe(world)
@@ -256,6 +261,7 @@ internal class ValleyRenderer(data: ValleyData, session: NightSession? = null) {
         actors.observe(session.world)
         actors.update(session.world)
         session.afterTick = actors::observe
+        session.muzzle = { id -> actors.muzzle(id, session.world) }
     }
 
     fun draw(session: NightSession, chase: ChaseCamera, frameTime: Long): Boolean {

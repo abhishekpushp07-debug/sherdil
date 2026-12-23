@@ -1,5 +1,6 @@
 package app.sherdil.game.night
 
+import app.sherdil.actors.rig.Vec3
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.senses.Senses
 import app.sherdil.firstnight.Attempt
@@ -42,6 +43,8 @@ internal class NightSession(private val attempt: Attempt) {
 
     /** Observe each resolved tick before the rules recycle its events. Copy any data kept past this call. */
     var afterTick: ((World) -> Unit)? = null
+    var muzzle: ((Long) -> Vec3?)? = null
+    val bursts = NightBursts { id -> muzzle?.invoke(id) }
     var autoFire = true
         private set
     var sprinting = false
@@ -177,6 +180,7 @@ internal class NightSession(private val attempt: Attempt) {
             observe()
             if (world.status != Status.PLAYING) result = attempt.result()
             afterTick?.invoke(world)
+            bursts.observe(world)
         }
         owed %= SECOND
         return steps
@@ -236,6 +240,7 @@ internal class NightSession(private val attempt: Attempt) {
         lastShotTick = -1L
         warnings = emptySet()
         firedUntil.clear()
+        bursts.clear()
         // Shot totals, like NightResult, span the entire sitting.
     }
 

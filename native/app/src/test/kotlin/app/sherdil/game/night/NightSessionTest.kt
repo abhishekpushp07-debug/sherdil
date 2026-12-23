@@ -1,5 +1,6 @@
 package app.sherdil.game.night
 
+import app.sherdil.actors.rig.Vec3
 import app.sherdil.firstnight.ARMOURY
 import app.sherdil.firstnight.ARMOURY_DOOR
 import app.sherdil.firstnight.Attempt
@@ -266,11 +267,20 @@ class NightSessionTest {
         val before = game.world
         val marks = mutableListOf<Set<Long>>()
         game.afterTick = { marks += game.warnings.toSet() }
+        val tip = Vec3(80.12,2.15,137.1)
+        game.muzzle = { id ->
+            // A slow display frame must still sample the pose of the actual firing tick.
+            assertEquals(game.world.tick.toInt(), marks.size)
+            if (id == game.world.soldier.id) tip else null
+        }
         game.frame(0L)
         assertEquals(3, game.frame(5 * tick))
         assertTrue(101L in marks[0] && 101L in marks[1])
         assertEquals(1, game.playerShots)
         assertEquals(1, game.enemyShots)
+        val glint = game.bursts.effects.single { it.kind == BurstKind.FLASH && it.tick == 1L }
+        assertEquals(1, glint.age)
+        assertEquals(tip, glint.from)
         assertEquals(Status.LOST, game.result?.status)
         assertEquals(0, game.frame(9 * tick))
         game.retry()
@@ -279,6 +289,7 @@ class NightSessionTest {
         assertEquals(0L, game.world.tick)
         assertNull(game.result)
         assertTrue(game.warnings.isEmpty())
+        assertTrue(game.bursts.effects.isEmpty())
         assertNull(game.lastShot)
         assertEquals(0, game.frame(500 * tick))
         game.retry()
