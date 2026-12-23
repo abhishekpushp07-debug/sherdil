@@ -45,7 +45,7 @@ class HurryTest {
                 Case("$gait to $bearing", gaps.max() / gaps.min(), "${gaps.min()} to ${gaps.max()} ticks")
             }
         }
-        // One walk is not even yet: its first steps after he turns away. This keeps it from getting worse.
+        // The first steps after he turns away are not even yet. A finer grid finds this to 183, 192 and 213 degrees too. This keeps it from getting worse.
         val (known, others) = cases.partition { it.name == "WALK to 195" }
         hold(1.15, others)
         hold(1.29, known)
