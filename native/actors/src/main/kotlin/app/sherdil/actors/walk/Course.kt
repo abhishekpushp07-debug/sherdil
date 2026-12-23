@@ -15,6 +15,7 @@ import app.sherdil.rules.times
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.min
 
 /** Below this many metres per second he shuffles, because a full stride would leave a foot in the air for seconds. */
 private const val SHUFFLE = 0.4
@@ -23,8 +24,8 @@ private const val SHUFFLE = 0.4
 private const val RUN_FROM = 3.1
 
 /** Where the body goes and where it faces, read from its places and its heading. */
-internal class Course(body: Body) {
-    var root = body.pos
+internal class Course(body: Body, place: Vec2 = body.pos, facing: Double = body.heading) {
+    var root = place
         private set
 
     /** The ground covered in the last tick, and its direction the last time he really went somewhere. */
@@ -44,7 +45,11 @@ internal class Course(body: Body) {
         private set
 
     /** The stride of this gait, and the one he has while he changes into it. */
-    var goal = strideOf(body.stance, Gait.STILL)
+    /** How far he is down. */
+    val low = Lowering().also { it.observe(body) }
+    /** His stride standing, crouched and tucked. A change of gait comes on slowly in each. */
+    private val kinds = Array(3) { strideAt(it.toDouble(), Gait.STILL) }
+    var goal = strideAt(low.at, Gait.STILL)
         private set
     var stride = goal
         private set
@@ -53,7 +58,7 @@ internal class Course(body: Body) {
     val steps get() = if (gait == Gait.STILL) 0.0 else moved.length / stepMetres
 
     /** The way the hips face. The boots lead them. */
-    val hips = Spring(aim, 13.0)
+    val hips = Spring(facing, 13.0)
 
     /** 1 while he turns about to the right, -1 to the left. */
     private var about = 0.0
@@ -76,9 +81,13 @@ internal class Course(body: Body) {
             else -> Gait.WALK
         }
         if (gait != Gait.STILL) travel = moved * (1 / metres)
-        stepMetres = Steps.length(body.stance, gait)
-        goal = strideOf(body.stance, gait)
-        stride = stride.toward(goal, 0.3)
+        low.observe(body)
+        val standing = Steps.length(Stance.STAND, gait)
+        stepMetres = standing + (Steps.length(Stance.CROUCH, gait) - standing) * min(low.at, 1.0)
+        goal = strideAt(low.at, gait)
+        for (k in kinds.indices) kinds[k] = kinds[k].toward(strideAt(k.toDouble(), gait), 0.3)
+        // His height follows the lowering with nothing in between, or he would be down too late.
+        stride = if (low.at <= 1) kinds[0].toward(kinds[1], low.at) else kinds[1].toward(kinds[2], low.at - 1)
 
         aim = body.heading
         val off = turn(aim, headingOf(travel))

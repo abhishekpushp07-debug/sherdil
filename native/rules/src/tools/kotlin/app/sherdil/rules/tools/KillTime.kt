@@ -6,6 +6,7 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gun
+import app.sherdil.rules.Options
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Size
@@ -13,12 +14,8 @@ import app.sherdil.rules.Slot
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
-import app.sherdil.rules.World
-import app.sherdil.rules.fireOn
-import app.sherdil.rules.hitChance
-import app.sherdil.rules.ready
-import app.sherdil.rules.settle
-import app.sherdil.rules.trigger
+import app.sherdil.rules.fireWhen
+import app.sherdil.rules.lookAround
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -35,9 +32,11 @@ private val GUNS = Weapon.entries.filter { it.rpm > 0.0 }.associateBy { it.id }
 
 /** What many duels came to. The seconds are the mean time to kill, from the moment the gun comes up. */
 data class Measured(
-    val shots: Long, val hits: Long, val seconds: Double,
+    val shots: Long, val hits: Long, val seconds: Double, val kills: Int = 0,
     /** Duels that ran out of time, so the seconds would be too few. */
-    val capped: Int = 0,
+    val timeouts: Int = 0,
+    /** Rounds that left the magazine. */
+    val spent: Long = 0, val dry: Int = 0, val reloads: Int = 0,
 ) {
     val hitRate get() = hits.toDouble() / shots
 }
@@ -54,16 +53,9 @@ private const val EXPECTED_TRIALS = 20_000
 private const val ALLOWED = 0.1
 
 /**
- * One tick of the real trigger. It is held for the soldier, because at some of these distances he would not choose to
- * fire: beyond his sight, or with a chance too low.
+ * Shoots one man with 100 health in the open with the real rules of settling, firing and damage. He fires at any chance
+ * and beyond the sight of his gun, because at some of these distances he would not choose to fire.
  */
-private fun pull(world: World, gun: Gun, foe: Foe) {
-    val soldier = world.soldier
-    settle(world)
-    if (soldier.ready) fireOn(world, gun, soldier, foe, hitChance(world, soldier, foe, gun.weapon, gun.bloom)) else trigger(gun, held = false)
-}
-
-/** Shoots one man with 100 health in the open with the real rules of settling, firing and damage. */
 fun measure(weapon: Weapon, metres: Double, trials: Int, vest: ArmourLevel? = null): Measured {
     require(weapon.rpm > 0.0) { "The ${weapon.id} does not fire by itself" }
     require(metres > 0.0 && metres.isFinite() && trials > 0) { "Cannot measure $trials trials at $metres metres" }
@@ -74,9 +66,12 @@ fun measure(weapon: Weapon, metres: Double, trials: Int, vest: ArmourLevel? = nu
     var shots = 0L
     var hits = 0L
     var ticks = 0L
-    var capped = 0
+    var kills = 0
+    var spent = 0L
+    var dry = 0
+    var reloads = 0
     for (seed in 1L..trials) {
-        val world = lane.world(seed)
+        val world = lane.world(seed, Options(autoReload = false))
         val soldier = world.soldier
         val foe = world.foes.single()
         foe.hp = 100.0
@@ -85,17 +80,25 @@ fun measure(weapon: Weapon, metres: Double, trials: Int, vest: ArmourLevel? = nu
         soldier.hand = Slot.entries.first { it.fits(weapon) }
         soldier[soldier.hand] = gun
         soldier.aim.target = foe.id
+        lookAround(world)
         var tick = 0
         while (foe.hp > 0.0 && tick < LONGEST) {
             tick++
-            pull(world, gun, foe)
+            world.events.clear()
+            fireWhen(world, fireAt = 0.0, limit = Double.MAX_VALUE)
+            for (event in world.events) when (event) {
+                is Event.Shot -> shots++
+                is Event.Hit -> hits++
+                is Event.Kill -> kills++
+                is Event.Dry -> dry++
+                is Event.ReloadStarted, is Event.ReloadMid, is Event.ReloadDone, is Event.ReloadCancelled -> reloads++
+                else -> Unit
+            }
         }
-        shots += world.events.count { it is Event.Shot }
-        hits += world.events.count { it is Event.Hit }
+        spent += ROUNDS - gun.rounds
         ticks += tick
-        if (foe.hp > 0.0) capped++
     }
-    return Measured(shots, hits, ticks * DT / trials, capped)
+    return Measured(shots, hits, ticks * DT / trials, kills, timeouts = trials - kills, spent, dry, reloads)
 }
 
 /** One gun as its author wrote it. */
@@ -192,7 +195,10 @@ data class KillTimeRow(val weapon: String, val metres: Double, val vest: Int, va
     val problems get() = listOfNotNull(
         problem("hit rate", real.hitRate, expected.hitRate),
         problem("seconds", real.seconds, expected.seconds, least = DT),
-        if (real.capped == 0) null else "$label: ${real.capped} duels never ended",
+        if (real.timeouts == 0) null else "$label: ${real.timeouts} duels never ended",
+        if (real.spent == real.shots) null else "$label: spent ${real.spent} rounds on ${real.shots} shots",
+        if (real.dry == 0) null else "$label: ${real.dry} dry events",
+        if (real.reloads == 0) null else "$label: ${real.reloads} reload events",
     )
 
     private val label get() = "$weapon at ${tidy(metres)} m, vest $vest"
@@ -204,7 +210,7 @@ data class KillTimeRow(val weapon: String, val metres: Double, val vest: Int, va
     override fun toString() = "%-8s %6.1f m  vest %d  hits %5.1f%% of %5.1f%%  kills in %6.3f s of %6.3f s  %s".format(
         java.util.Locale.ROOT, weapon, metres, vest, 100 * real.hitRate, 100 * expected.hitRate, real.seconds, expected.seconds,
         if (problems.isEmpty()) "OK" else "WRONG",
-    )
+    ) + with(real) { "  shots: $shots, hits: $hits, kills: $kills, timeouts: $timeouts, spent: $spent, dry: $dry, reloads: $reloads" }
 }
 
 /** The rules and the table must hold the same guns, or a gun left out of the table would never be checked. */
@@ -246,6 +252,7 @@ fun main(args: Array<String>) {
         val tables = Tables(File(System.getProperty("repo"), "design2"))
         val rows = killTimes(tables, vest, words.firstOrNull())
         rows.forEach(::println)
+        println("Guns: ${rows.map { it.weapon }.toSet().size}, rows: ${rows.size}, passed: ${rows.count { it.problems.isEmpty() }}")
         val problems = tableProblems(tables.guns) + killTimeProblems(tables.choose(words.firstOrNull()), rows)
         problems.forEach(System.err::println)
         if (check && problems.isNotEmpty()) exitProcess(1)
