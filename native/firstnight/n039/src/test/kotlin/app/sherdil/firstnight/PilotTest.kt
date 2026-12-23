@@ -130,7 +130,8 @@ class PilotTest {
             "shelf" to shelf, "tank" to tank, "shelf, rounds left behind" to shelfWithoutRounds,
             "in the open" to inTheOpen, "ignores the hut" to ignoresTheHut, "no devices" to noDevices, "charges" to charges,
             "sits in the signal room" to signalRoom, "stands in its doorway" to doorway,
-            "new player" to newPlayer,
+            "knows the map" to knowsTheMap,
+            "beginner by the marks" to beginnerByTheMarks, "beginner by the hut" to beginnerByTheHut,
         )
         val knobs = if (System.getenv("PILOT_KNOBS") == null) listOf(AS_BUILT) else KNOBS
         val seeds = if (System.getenv("PILOT_FRESH") == null) 1L..10L else 11L..30L

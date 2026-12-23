@@ -1,5 +1,6 @@
 package app.sherdil.save
 
+import app.sherdil.rules.Deck
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Event
 import app.sherdil.rules.FireMode
@@ -49,7 +50,7 @@ class AdverseTest {
 
     @Test
     fun `Header · any difference between the map and its scenario stops a capture`() {
-        val edits = listOf(range().copy(size = Size(60.0, 121.0)), range().copy(zones = listOf(patch)), range().copy(weather = Weather.FOG))
+        val edits = listOf(range().copy(size = Size(60.0, 121.0)), range().copy(zones = listOf(patch)), range().copy(weather = Weather.FOG), range().copy(decks = listOf(Deck.Floor(Shape.Box(1.0, 1.0, 2.0, 2.0), 3.0))))
         for (edit in edits) assertIs<Captured.Refused>(records(scenario = edit).capture(played(ticks = 1), attempt = 1, step = 1))
     }
 

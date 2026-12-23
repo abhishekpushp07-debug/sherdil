@@ -43,6 +43,7 @@ internal fun climbWhenAsked(world: World) {
 private fun wayOver(world: World): Way? {
     val soldier = world.soldier
     val from = soldier.pos
+    if (world.onStair(from, soldier.raised)) return null
     // The way he faces does not count, because he turns towards his target.
     val wish = world.stickHeading ?: soldier.shelter?.heading
     val piece = nearestInReach(world, from, soldier.raised) {
@@ -58,7 +59,9 @@ private fun wayOver(world: World): Way? {
     val way = Way(piece.id, from, spot(), soldier.stanceAfter)
     // Ground as high as the piece itself is another floor, and he only climbs over things, not up or down.
     val level = (1..CLIMB_TICKS).all { abs(world.terrain.height(way.at(it)) - world.terrain.height(from)) < CoverHeight.LOW.metres - HAIR }
-    return way.takeIf { level && it.free(world, 1) && it.ends(world) }
+    // Nor does he climb on or off a deck, or past the side of a stair.
+    val even = (1..CLIMB_TICKS).all { world.stepTo(from, way.at(it), soldier.raised, stairs = false) == soldier.raised }
+    return way.takeIf { level && even && it.free(world, 1) && it.ends(world) }
 }
 
 /** The low pieces near him that join this one, directly or through each other. To him they are one wall. */
@@ -103,7 +106,7 @@ internal fun moveClimb(world: World) {
     val soldier = world.soldier
     val climb = soldier.action as? Action.Climb ?: return
     // Takes away what standOnTop gave him, before the mission says which floor he is on.
-    if (soldier.raised == CoverHeight.LOW.metres) soldier.raised = 0.0
+    if (soldier.raised == CoverHeight.LOW.metres && world.deckAt(soldier.pos, soldier.raised) == null) soldier.raised = 0.0
     climb.way?.let { follow(world, it, climb) }
     // Turning back or stopping has changed how long he still needs.
     val left = soldier.action?.ticksLeft ?: return
@@ -135,6 +138,9 @@ private fun follow(world: World, planned: Way, begun: Action.Climb) {
  * On top of a piece his feet are as high as it is, so everyone sees him and can hit him. This comes after he and the mission
  * have moved him, because a mission may say every tick which floor he is on. That floor stays as it is. On the last tick he
  * gets down, wherever he is.
+ *
+ * Nothing may put cover where it shuts him in on top of a wall: panels before and behind him on joined pieces leave no way out.
+ * Whoever builds the first drop of cover must keep a way out for him and test it.
  */
 internal fun standOnTop(world: World) {
     val soldier = world.soldier
