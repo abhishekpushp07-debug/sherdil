@@ -53,13 +53,16 @@ class StairTest {
             val night = Attempt(chowki7(), Rules.BASE.withFighting(), seed = 7, Options(difficulty))
             val world = night.world
             val beats = world.foes.associate { it.id to (it.routine as Routine.Patrol).points }
+            // A man whom the hardest level adds shares a beat, and stops beside the man who has it already.
+            val authored = chowki7().scenario.foes.map { it.id }.toSet()
             val turns = hashSetOf<Pair<Long, Vec2>>()
             repeat(ticks(120)) {
                 night.step(Input(holdFire = true))
                 for (guard in world.foes) {
                     assertEquals(0.0, guard.raised)
                     assertTrue(distance(guard.pos, STAIR_FOOT) > 2.0, "Guard ${guard.id} stands at ${guard.pos}")
-                    beats.getValue(guard.id).filter { distance(it, guard.pos) < 0.5 }.forEach { turns += guard.id to it }
+                    val near = if (guard.id in authored) 0.5 else 1.5
+                    beats.getValue(guard.id).filter { distance(it, guard.pos) < near }.forEach { turns += guard.id to it }
                 }
             }
             assertEquals(beats.values.sumOf { it.size }, turns.size, "Not every guard came to both ends of his beat on $difficulty")
