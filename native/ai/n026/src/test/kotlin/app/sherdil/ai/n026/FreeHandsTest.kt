@@ -4,6 +4,7 @@ import app.sherdil.rules.Action
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
+import app.sherdil.rules.NoHealing
 import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
@@ -12,11 +13,12 @@ import app.sherdil.rules.Slot
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.addToBag
 import app.sherdil.rules.reloadTicks
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** He has two hands: he ties, or he loads, or he changes guns. */
+/** He has two hands: he ties, or he loads, or he heals, or he changes guns. */
 class FreeHandsTest {
     private val rules = Rules.BASE.withMorale()
 
@@ -93,5 +95,51 @@ class FreeHandsTest {
         assertEquals(true, Event.ReloadDone(Weapon.INSAS) in world.hold(reloadTicks(Weapon.INSAS)))
         world.soldier.gun!!.rounds = 0
         assertEquals(listOf<Event>(Event.ReloadStarted(Weapon.INSAS)), world.hold(1))
+    }
+
+    /** Everything that was said of his healing and his reloads in this many ticks. */
+    private fun World.hands(ticks: Int, input: Input) = (1..ticks).flatMap {
+        rules.step(this, input)
+        events.filter {
+            it is Event.HealStarted || it is Event.HealEnded || it is Event.HealRefused ||
+                it is Event.ReloadStarted || it is Event.ReloadCancelled
+        }
+    }
+
+    private fun World.hurtWithBandages(count: Int) = apply {
+        soldier.hp = 50.0
+        addToBag(soldier, "bandage", count)
+    }
+
+    private val World.bandages get() = soldier.bag.filter { it.itemId == "bandage" }.sumOf { it.count }
+
+    @Test
+    fun `Morale · healing ends when he begins to tie, and he keeps the health he gained`() {
+        val world = scene(Weapon.INSAS, rounds = 5).hurtWithBandages(2)
+        assertEquals(listOf<Event>(Event.HealStarted("bandage", 120)), world.hands(60, Input(heal = true)))
+        val gained = world.soldier.hp
+        assertEquals(57.5, gained, 1e-9)
+        assertEquals(60, world.tiedAfter(60), "The tie counts from its first tick")
+        assertEquals(null, world.soldier.action)
+        // Healing gives its share before he ties, so the first tick still counts.
+        assertEquals(gained + 0.125, world.soldier.hp, 1e-9)
+        assertEquals(1, world.bandages, "The one he had begun is gone")
+    }
+
+    @Test
+    fun `Morale · a press of heal while he ties is refused and costs him nothing`() {
+        for (rounds in listOf(5, 0)) for (first in listOf(true, false)) {
+            val world = scene(Weapon.INSAS, rounds).hurtWithBandages(1)
+            if (!first) assertEquals(emptyList(), world.hands(20, Input(tie = true)))
+            val name = "Rounds: $rounds, pressed in the first tick: $first"
+            val refused = listOf<Event>(Event.HealRefused(NoHealing.BUSY))
+            assertEquals(refused, world.hands(if (first) 60 else 40, Input(tie = true, heal = true)), name)
+            assertEquals(0, world.foes.size, name)
+            assertEquals(50.0 to 1, world.soldier.hp to world.bandages, name)
+            // Held on after the knot it is still the same press.
+            assertEquals(emptyList(), world.hands(1, Input(tie = true, heal = true)).filter { it is Event.HealStarted }, name)
+            world.hands(1, Input())
+            assertEquals(true, Event.HealStarted("bandage", 120) in world.hands(1, Input(heal = true)), name)
+        }
     }
 }
