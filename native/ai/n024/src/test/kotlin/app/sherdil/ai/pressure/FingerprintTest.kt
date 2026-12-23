@@ -57,6 +57,8 @@ class FingerprintTest {
         "flank round a front" to { flanks[4] = Flank(Avoid(here, 0.1), here) },
         "where he flanks to" to { flanks[4] = Flank(Avoid(here, 0.0), there) },
         "he got there" to { flanks[4] = Flank(Avoid(here, 0.0), here, runs = false) },
+        "how far he ran" to { flanks[4] = Flank(Avoid(here, 0.0), here, ticks = 1) },
+        "he yelled" to { flanks[4] = Flank(Avoid(here, 0.0), here, yelled = true) },
         "he found no way" to { flanks[4] = Flank(Avoid(here, 0.0), null) },
         "who flanks" to { flanks[5] = checkNotNull(flanks.remove(4)) },
         "who used them" to { used[3] = checkNotNull(used.remove(2)) },
@@ -122,6 +124,6 @@ class FingerprintTest {
         it.lastThrow = 5
         it.windUp = WindUp(by = 2, here)
         it.used += mapOf(2L to 1, 3L to 2)
-        it.flanks += mapOf(4L to Flank(Avoid(here, 0.5), there), 5L to Flank(Avoid(there, 1.5), null))
+        it.flanks += mapOf(4L to Flank(Avoid(here, 0.5), there, ticks = 8, yelled = true), 5L to Flank(Avoid(there, 1.5), null))
     })
 }

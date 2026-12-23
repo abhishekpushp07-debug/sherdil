@@ -43,6 +43,8 @@ object PressureCodec : PartCodec<Pressure> {
             double(flank.front.heading)
             optional(flank.goal) { point(it) }
             flag(flank.runs)
+            int(flank.ticks)
+            flag(flank.yelled)
         }
     }
 
@@ -55,7 +57,7 @@ object PressureCodec : PartCodec<Pressure> {
             it.lastThrow = optional { long() }
             it.windUp = optional { WindUp(long(), point()) }
             it.used += list { long() to int() }
-            it.flanks += list { long() to Flank(Avoid(point(), double()), optional { point() }, flag()) }
+            it.flanks += list { long() to Flank(Avoid(point(), double()), optional { point() }, flag(), int(), flag()) }
         }
     }
 }
