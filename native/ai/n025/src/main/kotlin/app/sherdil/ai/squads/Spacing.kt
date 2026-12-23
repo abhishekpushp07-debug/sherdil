@@ -48,7 +48,10 @@ internal fun foughtPlace(world: World, foe: Foe) = when (val state = mindOf(worl
 /** Where he is, or where he will be once he has reached the cover he runs to. */
 internal fun placeOf(world: World, foe: Foe) = fighterOf(world, foe).spot?.at ?: foe.pos
 
-/** Men who fight take cover four to eight metres from the nearest of their mates. One man of a squad chooses in a tick. */
+/**
+ * Men who fight take cover four to eight metres from the nearest of their mates. One man of a squad chooses in a tick.
+ * Only whoever is too near to a mate has to go. A man who is far from the others keeps his cover and goes on firing.
+ */
 internal fun Squads.spread(world: World) {
     val present = presentFoes(world)
     val active = activeFoes(world)
@@ -63,7 +66,10 @@ internal fun Squads.spread(world: World) {
             val mates = others.map { placeOf(world, it) }
             val behind = if (member.job == SquadRole.COMMAND) behindTheLine(world, squad, active, foe, threat) else null
             fun fault(at: Vec2) = wrong(at, mates, member.job) + (behind?.wrong(distance(at, threat)) ?: 0.0)
-            if (mates.isEmpty() || fault(placeOf(world, foe)) == 0.0) continue
+            val here = placeOf(world, foe)
+            val crowded = mates.any { distance(it, here) < SquadTable.LEAST_APART }
+            val ahead = behind != null && distance(here, threat) < behind.least
+            if (!crowded && !ahead) continue
             move(world, foe, member, threat, ::fault) { at ->
                 // Nobody stands there, and nobody is on his way there.
                 // From there a leader must still see the soldier, or he would walk to the front to look for him.

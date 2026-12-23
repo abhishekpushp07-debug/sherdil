@@ -23,6 +23,8 @@ import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The men come out of one gate, so many metres apart, towards a soldier behind sandbags. Low walls stand all over the yard. */
@@ -173,23 +175,43 @@ class SpacingTest {
         assertTrue(orders.size >= 20 && solid > 0.5 * orders.size, "$solid of ${orders.size}")
     }
 
+    /** Makes man 1 look at his distance now, as a man with this job. Where he is sent, or null. */
+    private fun sentAs(world: World, job: SquadRole, change: (World) -> Unit): Spot? = sent(world) {
+        change(it)
+        fighterOf(it, it.foe(1)!!).spot = null
+        Squads.of(it).all.single().members[0].job = job
+    }[1L]
+
     @Test
-    fun `Squad · only a flanker may be far from everybody`() {
-        // The soldier is so near that a leader sees him from behind the line.
-        val world = gate(1, 2.5, *six).copy(soldier = Vec2(68.0, 72.0)).facing(1)
+    fun `Squad · nobody leaves his place only because the others are far away`() {
+        val world = gate(1, 2.5, *six).facing(1)
         // On this tick it is man 1's turn to look.
         play(world, 404)
-        fun orders(job: SquadRole, metres: Double = 14.0) = sent(world) { far ->
-            // He has fought his way to a place this far from the next man, behind the line.
-            val man = far.foe(1)!!
+        fun sentFrom(metres: Double, job: SquadRole) = sentAs(world, job) { far ->
             val others = far.foes.drop(1).map { it.pos }
-            man.pos = Vec2(others.minOf { it.x } - metres, others.minOf { it.y } - 8.0)
-            fighterOf(far, man).spot = null
-            Squads.of(far).all.single().members[0].job = job
-        }.keys
-        assertEquals(setOf(1L) to emptySet(), orders(SquadRole.LINE) to orders(SquadRole.FLANK))
-        // A leader stays within twenty metres of his squad.
-        assertEquals(emptySet<Long>() to setOf(1L), orders(SquadRole.COMMAND) to orders(SquadRole.COMMAND, metres = 24.0))
+            far.foe(1)!!.pos = Vec2(others.minOf { it.x } - metres, others.minOf { it.y })
+        }
+        assertNull(sentFrom(9.0, SquadRole.LINE))
+        assertNull(sentFrom(14.0, SquadRole.LINE))
+        // Too near to a mate he is sent.
+        assertNotNull(sentFrom(2.0, SquadRole.LINE))
+    }
+
+    @Test
+    fun `Squad · whoever has to go stays within eight metres unless he is a flanker or a leader`() {
+        // Six metres from his mate there is a pile of logs, which a rifle shoots through, and twelve metres from him there are sandbags.
+        val logs = ScenarioCover(CoverKind.LOG_PILE, Shape.Box(65.0, 46.0, 2.0, 0.6))
+        val bags = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(71.0, 46.0, 2.0, 0.6))
+        val world = gate(1, 2.5, *Array(2) { FoeKind.BANDOOKCHI }).copy(soldier = Vec2(68.0, 55.0), cover = listOf(logs, bags)).facing(1)
+        play(world, 44)
+        fun kind(job: SquadRole) = sentAs(world, job) {
+            it.foe(1)!!.pos = Vec2(61.5, 42.0)
+            it.foe(2)!!.pos = Vec2(60.0, 42.0)
+            fighterOf(it, it.foe(2)!!).spot = null
+        }?.let { spot -> world.cover.first { it.id == spot.cover }.kind }
+        assertEquals(CoverKind.LOG_PILE, kind(SquadRole.LINE))
+        assertEquals(CoverKind.SANDBAG_WALL, kind(SquadRole.FLANK))
+        assertEquals(CoverKind.SANDBAG_WALL, kind(SquadRole.COMMAND))
     }
 
     @Test
