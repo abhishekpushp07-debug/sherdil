@@ -60,9 +60,9 @@ internal class TitleView(context: Context) : View(context) {
         return true
     }
 
-    fun loading() {
+    fun loading(chapter: String? = null) {
         isEnabled = false
-        update(if (mission) "LOADING PEHLI RAAT…" else "LOADING VALLEY…")
+        update(if (chapter != null) chapter.uppercase() + "…" else if (mission) "LOADING PEHLI RAAT…" else "LOADING VALLEY…")
     }
 
     fun retry() {

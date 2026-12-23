@@ -8,6 +8,11 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
 import app.sherdil.game.TitleView
+import app.sherdil.game.campaign.ChapterCast
+import app.sherdil.game.campaign.ChapterHud
+import app.sherdil.game.campaign.ChapterRun
+import app.sherdil.game.campaign.Orders
+import app.sherdil.game.campaign.Result
 import app.sherdil.game.night.ChaseCamera
 import app.sherdil.game.night.FieldAudio
 import app.sherdil.game.night.FieldMix
@@ -24,11 +29,19 @@ internal class ExpeditionView(
     context: Context,
     data: ValleyData,
     private val surfaceFailed: (ExpeditionView, Throwable) -> Unit,
+    private val chapterEnded: (ExpeditionView, ChapterRun) -> Unit = { _, _ -> },
 ) :
     FrameLayout(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
     private val surface = SurfaceView(context)
     private val walk = Walk()
-    private val patrol = data.mission?.start
+    private val route = if (data.operation > 0) ChapterRun(data.operation) else null
+    private val soundtrack = data.soundtrack
+    private val cast = route?.let { run ->
+        ChapterCast(checkNotNull(data.mission).start).apply { sync(run.chapter, Orders()) }
+    }
+    private val field = route?.let { ChapterHud(context, it) }
+    private var reported = false
+    private val patrol = if (route == null) data.mission?.start else null
     private val session = patrol?.session
     private val chase = if (session != null) ChaseCamera() else null
     private val pictures = NightFrames()
@@ -56,11 +69,14 @@ internal class ExpeditionView(
         Filament.init()
         surface.holder.addCallback(this)
         addView(surface)
+        if (field != null) addView(field)
         if (hud != null) addView(hud)
         addView(overlay)
         isClickable = true
         renderer = ValleyRenderer(data)
-        audio = if (session == null) null else {
+        audio = if (soundtrack != null) {
+            FieldAudio(context, soundtrack::render, soundtrack::enable)
+        } else if (session == null) null else {
             val mix = FieldMix()
             val lens = checkNotNull(chase)
             val stage = checkNotNull(patrol)
@@ -94,6 +110,8 @@ internal class ExpeditionView(
         moveId = -1
         turnId = -1
         walk.cancel()
+        field?.cancelTouch()
+        route?.pause()
         hud?.cancelTouch()
         overlay.hideStick()
     }
@@ -129,12 +147,14 @@ internal class ExpeditionView(
         resetTouch()
         upright = needsTurn("play", layoutClass(width, height))
         overlay.turnCard(upright)
-        overlay.visibility = if (hud == null || upright) VISIBLE else GONE
+        overlay.visibility = if (hud == null && route == null || upright) VISIBLE else GONE
         hud?.visibility = if (upright) GONE else VISIBLE
+        field?.visibility = if (upright) GONE else VISIBLE
         loading?.visibility = if (upright) GONE else VISIBLE
         if (upright) return halt()
         pictures.reset()
         renderer.resize(width, height, chase)
+        route?.lens?.resize(width, height)
         if (resumed) audio?.resume()
         priming = 3
         requestFrame()
@@ -149,7 +169,29 @@ internal class ExpeditionView(
     override fun doFrame(frameTimeNanos: Long) {
         queued = false
         if (!resumed || !ready || upright) return
-        val submitted = if (session == null) {
+        val submitted = if (route != null) {
+            val controls = checkNotNull(field)
+            val bodies = checkNotNull(cast)
+            val ticks = if (priming > 0) 0 else route.frame(frameTimeNanos, controls::input) {
+                bodies.sync(route.chapter, it)
+                soundtrack?.observe(route.chapter)
+            }
+            if (ticks == 0 && priming == 0 && last == route.ticks) {
+                if (!reported) requestFrame()
+                return
+            }
+            renderer.draw(route, bodies.world, frameTimeNanos).also { drawn ->
+                if (drawn) {
+                    last = route.ticks
+                    controls.invalidate()
+                    if (!reported && route.chapter.result != Result.LIVE) {
+                        reported = true
+                        controls.cancelTouch()
+                        post { chapterEnded(this, route) }
+                    }
+                }
+            }
+        } else if (session == null) {
             if (last != 0L) walk.step((frameTimeNanos - last) / 1e9)
             last = frameTimeNanos
             renderer.draw(walk, frameTimeNanos)
@@ -174,10 +216,10 @@ internal class ExpeditionView(
         if (submitted && priming > 0 && --priming == 0) {
             loading?.let { removeView(it) }
             loading = null
-            val kind = if (session != null) "PehliRaat" else "Survey"
+            val kind = if (route != null) "Operation-${route.operation}" else if (session != null) "PehliRaat" else "Survey"
             Log.i("SherdilValley", "Ready ${width}x$height $kind")
         }
-        if (!submitted || session?.world?.status == Status.PLAYING || patrol?.settling == true ||
+        if (!submitted || (route != null && !reported) || session?.world?.status == Status.PLAYING || patrol?.settling == true ||
             walk.moving || priming > 0) requestFrame() else last = 0L
     }
 

@@ -68,7 +68,13 @@ internal class FieldPump(private val enable: (Boolean) -> Unit, private val rend
 
 /** Android 8 or later. The UI posts intent only. Focus, rendering and track ownership
  * share a single queue, including asynchronous gain after a phone call. */
-internal class FieldAudio(context: Context, private val mix: FieldMix) {
+internal class FieldAudio(
+    context: Context,
+    render: (ShortArray) -> Unit,
+    private val enable: (Boolean) -> Unit,
+    private val prepare: () -> Unit = {},
+) {
+    constructor(context: Context, mix: FieldMix) : this(context, mix::render, mix::enable, mix::prepare)
     private val app = context.applicationContext
     private val thread = HandlerThread(TAG, Process.THREAD_PRIORITY_AUDIO).apply { start() }
     private val worker = Handler(thread.looper)
@@ -77,7 +83,7 @@ internal class FieldAudio(context: Context, private val mix: FieldMix) {
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
     }
-    private val pump = FieldPump(mix::enable, mix::render)
+    private val pump = FieldPump(enable, render)
     private var request: AudioFocusRequest? = null
     private var playing: Any? = null
     private var prepared = false
@@ -92,8 +98,8 @@ internal class FieldAudio(context: Context, private val mix: FieldMix) {
             if (ticket !== key) return@post
             safely {
                 if (!prepared) {
-                    mix.enable(false)
-                    mix.prepare()
+                    enable(false)
+                    prepare()
                     prepared = true
                 }
                 if (ticket !== key) return@safely

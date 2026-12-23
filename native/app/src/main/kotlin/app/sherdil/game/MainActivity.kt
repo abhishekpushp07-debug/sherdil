@@ -14,6 +14,11 @@ import android.view.WindowInsetsController
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.Toast
+import android.widget.Button
+import app.sherdil.game.campaign.ChapterMenu
+import app.sherdil.game.campaign.ChapterRecord
+import app.sherdil.game.campaign.ChapterRun
+import app.sherdil.game.campaign.operationName
 import kotlin.math.ceil
 import app.sherdil.game.expedition.ExpeditionView
 import app.sherdil.game.expedition.ValleyData
@@ -28,6 +33,8 @@ class MainActivity : Activity() {
     private var expedition: ExpeditionView? = null
     private var launchId = 0
     private var foreground = false
+    private var selecting = false
+    private var operation = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,7 +42,28 @@ class MainActivity : Activity() {
         enterImmersiveMode()
     }
 
-    private fun showTitle(retry: Boolean = false) {
+    private fun showChapters(previous: ChapterRun? = null) {
+        launchId++
+        expedition?.release()
+        expedition = null
+        selecting = true
+        operation = 0
+        val store = getSharedPreferences("chapter_progress", MODE_PRIVATE)
+        val record = ChapterRecord(store.getString("best", "").orEmpty())
+        if (previous != null) {
+            record.record(previous)
+            store.edit().putString("best", record.encode()).apply()
+        }
+        setContentView(ChapterMenu(this, previous, record, { showTitle(route = it) }, { showTitle() }))
+    }
+
+    private fun finished(view: ExpeditionView, run: ChapterRun) {
+        if (view === expedition && !isDestroyed && !isFinishing) showChapters(run)
+    }
+
+    private fun showTitle(retry: Boolean = false, route: Int = 0) {
+        selecting = false
+        operation = route
         val title = TitleView(this)
         if (retry) title.retry()
         val bloodToggle = Switch(this).apply {
@@ -46,13 +74,22 @@ class MainActivity : Activity() {
             isChecked = enemyBlood.enabled
             setOnCheckedChangeListener { _, enabled -> enemyBlood.enabled = enabled }
         }
+        val chapters = Button(this).apply {
+            text = "Chapters  02 – 04"
+            textSize = 13f
+            setTextColor(0xfff0cf92.toInt())
+            setBackgroundColor(0xff142830.toInt())
+            setOnClickListener { showChapters() }
+        }
         val screen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xff091419.toInt())
             addView(title, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            addView(bloodToggle, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-            })
+            addView(LinearLayout(this@MainActivity).apply {
+                gravity = Gravity.CENTER
+                addView(chapters, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(bloodToggle, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         setContentView(screen)
         title.setOnClickListener {
@@ -62,26 +99,31 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Chowki 7 needs OpenGL ES 3.0.", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
-            val mission = title.mission
-            title.loading()
+            val mission = route != 0 || title.mission
+            title.loading(if (route == 0) null else operationName(route))
             bloodToggle.isEnabled = false
+            chapters.isEnabled = false
             val request = ++launchId
             val assets = applicationContext.assets
             Thread({
-                val data = runCatching { ValleyData.load(assets, mission) }
+                val data = runCatching { ValleyData.load(assets, mission, route) }
                 runOnUiThread {
                     if (isDestroyed || isFinishing || request != launchId) return@runOnUiThread
                     val valley = data.getOrElse { error ->
                         Log.e("SherdilValley", "Cannot load local landscape", error)
+                        if (route != 0) return@runOnUiThread showTitle(retry = true)
                         title.retry()
                         bloodToggle.isEnabled = true
+                        chapters.isEnabled = true
                         return@runOnUiThread
                     }
                     valley.mission?.start?.session?.bursts?.bloodEnabled = enemyBlood.enabled
-                    val view = tryGraphics { ExpeditionView(this, valley, ::surfaceFailed) }.getOrElse { error ->
+                    val view = tryGraphics { ExpeditionView(this, valley, ::surfaceFailed, ::finished) }.getOrElse { error ->
                         Log.e("SherdilValley", "Cannot initialize graphics", error)
+                        if (route != 0) return@runOnUiThread showTitle(retry = true)
                         title.retry()
                         bloodToggle.isEnabled = true
+                        chapters.isEnabled = true
                         return@runOnUiThread
                     }
                     expedition = view
@@ -92,6 +134,7 @@ class MainActivity : Activity() {
                 }
             }, "ChowkiAssets").start()
         }
+        if (route != 0) title.performClick()
     }
 
     private fun surfaceFailed(source: ExpeditionView, error: Throwable) {
@@ -117,6 +160,8 @@ class MainActivity : Activity() {
 
     @Deprecated("Back from the valley returns to the title")
     override fun onBackPressed() {
+        if (selecting) return showTitle()
+        if (operation != 0) return showChapters()
         val view = expedition ?: return super.onBackPressed()
         view.release()
         expedition = null
