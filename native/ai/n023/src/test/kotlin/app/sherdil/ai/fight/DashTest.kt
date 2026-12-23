@@ -217,11 +217,11 @@ class DashTest {
         assertEquals(world.fingerprint(), late.fingerprint())
     }
 
-    /** Eight men 45 m from the soldier, who lies, so they see him from 22.5 m. Rows of boxes stand between them. */
+    /** Eight men 37 m from the soldier at night, and rows of boxes between them. They see 22.5 m. */
     private fun rows(seed: Long, boxes: Boolean = true) = Scenario(
-        "rows", Size(100.0, 100.0), Vec2(50.0, 70.0),
-        if (boxes) List(15) { ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(33.0 + 7 * (it % 5) + 3 * (it / 5 % 2), 30.0 + 10 * (it / 5), 2.0, 1.0)) } else emptyList(),
-        foes = List(8) { ScenarioFoe(100L + it, FoeKind.BANDOOKCHI, Vec2(36.0 + 4 * it, 25.0)) },
+        "rows", Size(100.0, 100.0), Vec2(50.0, 62.0),
+        if (boxes) List(15) { ScenarioCover(CoverKind.STONE_WALL_LOW, Shape.Box(33.0 + 7 * (it % 5) + 3 * (it / 5 % 2), 30.0 + 6 * (it / 5), 2.0, 1.0)) } else emptyList(),
+        foes = List(8) { ScenarioFoe(100L + it, FoeKind.BANDOOKCHI, Vec2(36.0 + 4 * it, 25.0)) }, weather = Weather.NIGHT,
     ).world(seed)
 
     @Test
@@ -237,7 +237,6 @@ class DashTest {
                 repeat(60 * 30) {
                     val from = world.foes.associate { it.id to it.pos }
                     world.soldier.hp = 1e6
-                    world.soldier.stance = Stance.PRONE
                     // This is about where they go. How many live depends on his aim.
                     for (foe in world.foes) foe.hp = 100.0
                     rules.step(world, Input())

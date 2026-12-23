@@ -9,14 +9,12 @@ import app.sherdil.ai.senses.Hearing
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.DT
 import app.sherdil.rules.Foe
-import app.sherdil.rules.Stance
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
-import app.sherdil.rules.row
 import app.sherdil.rules.slide
 import app.sherdil.rules.times
 import app.sherdil.rules.turn
@@ -56,17 +54,17 @@ internal fun threatTo(world: World, foe: Foe) = when (val state = Minds.of(world
 }
 
 /**
- * He heard a shot a moment ago, from so far away that he may not see who fired. He cannot fire back, so he takes cover from
- * it. Nobody can hear how the soldier lies, and a man who lies low is seen only from nearby.
+ * He heard a shot a moment ago, from farther away than he can see. He cannot fire back, so he takes cover from it. Whoever
+ * could see a standing man there looks for him and answers, even though a man who lies low is seen only from nearby.
  */
 internal fun isShotAtFromAfar(world: World, foe: Foe): Boolean {
     val state = Minds.of(world)[foe].state as? State.Alert ?: return false
     return isUnderFarFire(world, foe, state.lastKnown)
 }
 
-/** Somebody fired a moment ago, and from where he is he would not be sure to see a man at that place. */
+/** Somebody fired a moment ago, and from where he is he would not see even a standing man at that place. */
 internal fun isUnderFarFire(world: World, foe: Foe, place: Vec2) =
-    shotHeard(world, foe) != null && distance(foe.pos, place) > visionRange(world, foe, place) * Stance.PRONE.row.sight
+    shotHeard(world, foe) != null && distance(foe.pos, place) > visionRange(world, foe, place)
 
 /** The tick of the last shot he heard, or null when it was too long ago to matter. */
 internal fun shotHeard(world: World, foe: Foe): Long? {

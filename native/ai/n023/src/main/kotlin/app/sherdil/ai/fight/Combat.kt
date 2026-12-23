@@ -29,7 +29,6 @@ import app.sherdil.rules.times
 import app.sherdil.rules.trigger
 import app.sherdil.rules.tuned
 import app.sherdil.rules.turn
-import app.sherdil.rules.visionRange
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.min
@@ -128,8 +127,6 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     val covered = alert && old?.step == Step.DOWN && old.spot == fighter.spot &&
         if (old.spot != null) distance(foe.pos, old.spot.at) <= THERE_METRES else hides(world, foe.pos, threat)
     if (covered && !mind.slowed) moveUp(world, fighting, foe, threat)
-    // He looks for the soldier after the usual time down, if his eyes reach that far.
-    val peeks = covered && !mind.slowed && checkNotNull(old).ticks <= 1 && distance(foe.pos, threat) <= visionRange(world, foe, threat)
     val again = when {
         old == null -> true
         // A burst in the air is finished and a warning is not.
@@ -140,9 +137,8 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     }
     val gun = fighting.gunOf(world, foe)
     val plan = (if (again) begin(world, fighting, foe, threat) else checkNotNull(old)).look(world, foe, fighter, gun)
-        .let { if (peeks && it.step == Step.DOWN) it.copy(step = Step.LOOK, ticks = LOOK_TICKS) else it }
         // Nobody fires at a man he has not even noticed. His reaction time begins when he does.
-        .let { if (alert) it.copy(step = if (it.step == Step.TELL || it.step == Step.FIRE) Step.DOWN else it.step, unseen = 0, ready = world.tick + maxOf(reaction(world, foe), seconds(TELL_SECONDS) + 1)) else it }
+        .let { if (alert) it.copy(step = if (it.step in UP) Step.DOWN else it.step, unseen = 0, ready = world.tick + maxOf(reaction(world, foe), seconds(TELL_SECONDS) + 1)) else it }
     // The first round of a burst leaves in the tick in which his warning ends.
     val fires = plan.step == Step.FIRE || plan.step == Step.TELL && world.events.any { it == Acted(foe.id, Act.SHOT) }
     if (!fires) trigger(gun, held = false)
@@ -151,7 +147,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     val exposed = open && alert
     val dashes = open && !covered && fighter.tried != null && (alert || !Senses.of(world)[foe].seesNow && isUnderFarFire(world, foe, threat)) &&
         !hides(world, foe.pos, threat)
-    if (!dashes && !covered && (!alert || plan.step == Step.RUN)) fighter.dash = null
+    if (!dashes && !covered) fighter.dash = null
     val runs = dashes && dash(world, fighting, foe, threat)
     if (!runs && plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
     fighter.plan = if (runs) plan else when (plan.step) {
@@ -286,8 +282,6 @@ private fun look(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
         return plan.copy(step = Step.TELL, sprayed = 0)
     }
     if (plan.ticks > 1) return plan.copy(ticks = plan.ticks - 1)
-    // He sees somebody there and is not sure yet.
-    if (Senses.of(world)[foe].seesNow && mindOf(world, foe).state is State.Alert) return plan
     val lost = mindOf(world, foe).state is State.Lost
     val sprays = !Senses.of(world)[foe].seesNow && (fighter.blind || fighter.holds || lost && plan.sprayed < BLIND_BURSTS)
     if (!sprays || blindChance(world, foe, gun, threat) <= 0.0 || !startTell(world, foe, Act.SHOT, TELL_SECONDS)) {

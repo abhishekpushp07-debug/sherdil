@@ -65,28 +65,28 @@ class FarShotTest {
     }
 
     @Test
-    fun `Combat · men take cover from a soldier who may lie beyond their sight`() {
-        var hidden = 0
-        var alive = 0
+    fun `Combat · men look for whoever fires within their own sight and do not hide from him`() {
         for (seed in 1L..6L) {
-            // At 40 m they would see him standing, but he lies in the grass.
-            val world = Scenario(
-                "prone", Size(100.0, 100.0), Vec2(50.0, 40.0),
-                cover = List(8) { ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(32.0 + 5 * it, 75.0, 2.0, 1.0)) },
-                foes = List(8) { ScenarioFoe(100L + it, FoeKind.BANDOOKCHI, Vec2(33.0 + 5 * it, 80.0)) },
-            ).world(seed)
-            world.foes.forEach { it.heading = PI }
-            repeat(30 * 30) {
-                world.soldier.stance = Stance.PRONE
-                world.soldier.hp = 1e6
-                rules.step(world, Input())
-                // From about here on they go on towards him.
-                if (it == 7 * 30) hidden += world.foes.count { foe -> foe.hp > 0 && foe.pos.y > 76 && fighterOf(world, foe).plan?.spot != null }
+            // At 40 m they would see him standing, but he lies in the grass. At 50 m they would not.
+            for ((metres, hides) in listOf(40.0 to false, 50.0 to true)) {
+                val world = Scenario(
+                    "prone", Size(100.0, 100.0), Vec2(50.0, 80.0 - metres),
+                    cover = List(8) { ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(32.0 + 5 * it, 75.0, 2.0, 1.0)) },
+                    foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, Vec2(45.5, 80.0))),
+                ).world(seed)
+                val foe = world.foes[0]
+                foe.heading = PI
+                foe.hp = 1e6
+                var plans = 0
+                repeat(4 * 30) {
+                    world.soldier.stance = Stance.PRONE
+                    world.soldier.hp = 1e6
+                    rules.step(world, Input())
+                    if (!Senses.of(world)[foe].seesNow && mindOf(world, foe).state is State.Alert && fighterOf(world, foe).plan != null) plans++
+                }
+                assertEquals(hides, plans > 0, "$seed: $plans ticks at $metres m")
             }
-            alive += world.foes.count { it.hp > 0 }
         }
-        println("FAR prone hidden after 7 s $hidden, alive after 30 s $alive of 48")
-        assertTrue(hidden >= 40, "$hidden of 48 are in cover")
     }
 
     @Test
