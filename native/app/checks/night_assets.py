@@ -26,6 +26,15 @@ def audit(path):
             assert len(plane) == size and min(plane) < 175 and max(plane) == 255
         count, = read(stream, ">I")
         assert 5 <= count <= 112
+        # The packed UV selects the fragment branch. A varying code across one
+        # triangle would draw strips of unrelated materials between its vertices.
+        timber, boards, stone, lime, jute, metal, snow, iron = range(1, 9)
+        expected = {
+            -3: {timber, metal, snow}, -2: {metal, iron}, -1: {iron},
+            **{key: {timber, jute, snow, iron} for key in range(200, 203)},
+            **{key: {timber, boards, stone} for key in range(230, 234)},
+            **{key: {timber, boards, stone, lime} for key in range(234, 239)},
+        }
         ids = set()
         layers = Counter()
         tris = 0
@@ -39,9 +48,14 @@ def audit(path):
             assert 3 <= n <= 65535 and 3 <= k <= 393210 and k % 3 == 0
             tris += k // 3
             mesh_layers = set()
-            for x, y, z, layer in Struct("<3f3xB4x").iter_unpack(stream.read(20 * n)):
+            finishes = []
+            for x, y, z, layer, u, v in Struct("<3f3xBHH").iter_unpack(stream.read(20 * n)):
                 assert all(abs(p - box[i]) <= box[i+3] for i, p in enumerate((x, y, z)))
                 mesh_layers.add(layer)
+                if key in expected:
+                    finish = round(u / 6553.5)
+                    assert layer == 205 and v == 0 and 0 <= finish <= 8 and abs(6553.5*finish - u) <= 1
+                    finishes.append(finish)
                 if layer == 155 and 0 <= x <= 160 and 0 <= z <= 220:
                     assert abs(y - max(0, min(4, (142.5 - z) / 6))) < 1e-5
             assert len(mesh_layers) == 1
@@ -51,7 +65,14 @@ def audit(path):
             if key in {211, 214, 215, 219, 220, 221, 222}:
                 assert layer == 216
             layers[layer] += 1
-            assert max(read(stream, f"<{k}H")) < n
+            indices = read(stream, f"<{k}H")
+            assert max(indices) < n
+            if key in expected:
+                assert expected[key].issubset({finishes[i] for i in indices}), f"Missing materials on {key}"
+                for i in range(0, k, 3):
+                    a, b, c = indices[i:i+3]
+                    assert finishes[a] == finishes[b] == finishes[c], f"Blended material codes on {key}"
+        assert expected.keys() <= ids
         assert not stream.read(1)
         assert {-3, -2, -1, 200, 201, 202, 215, 230, 237, 240, 10303, 10304} <= ids
         assert 10310 not in ids and sum(key >= 10000 for key in ids) == 25
