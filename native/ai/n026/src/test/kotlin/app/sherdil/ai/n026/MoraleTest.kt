@@ -1,6 +1,7 @@
 package app.sherdil.ai.n026
 
 import app.sherdil.ai.fight.coverSpots
+import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.Pose
 import app.sherdil.ai.minds.State
@@ -9,6 +10,7 @@ import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.pressure.Exploded
 import app.sherdil.ai.senses.Noticed
 import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.pressure.Pressure
 import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.Radio
 import app.sherdil.ai.squads.RadioStage
@@ -808,6 +810,23 @@ class MoraleTest {
             tick()
             val said = world.events.filter { it is Radio && it.sender == man || it is Shout && it.who == man || it is Told && it.sender == man }
             assertEquals(emptyList(), said, "Tick $it")
+        }
+    }
+
+    @Test
+    fun `Morale · a man who runs keeps the grenade he was about to throw`() {
+        world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(47.0, 48.6, 6.0, 0.6))
+        val (man) = squadAt(1, FoeKind.GOLABAAZ to Vec2(50.0, 25.0))
+        ticksUntil(400) {
+            world.soldier.stance = Stance.CROUCH
+            world.events.any { it is Tell && it.who == man && it.act == Act.THROW }
+        }
+        breakHim(man)
+        tick { shoot(man) }
+        assertEquals(1, world.events.count { it is Event.Hit && it.target == man })
+        repeat(120) {
+            tick()
+            assertEquals(emptyList(), Pressure.of(world).grenades)
         }
     }
 
