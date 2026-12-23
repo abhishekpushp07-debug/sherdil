@@ -110,6 +110,7 @@ class ClimbTest {
                 assertNear(Vec2(30.0, 28.05), free.play(climb).play(rest, ticks = 23).soldier.pos)
             }
         }
+        assertRefused(under(2.19, Shape.Box(20.0, 28.6, 20.0, 0.1)), "A beam over the middle of the sandbags, and open sky where he lands")
         val low = world(zones = listOf(Zone(landing, Surface.GROUND, 0.0, 1.0)))
         val high = world(zones = listOf(Zone(landing, Surface.GROUND, 0.0)))
         assertTrue(low.fingerprint() != high.fingerprint())
@@ -148,6 +149,18 @@ class ClimbTest {
         for (degrees in -75..75 step 15) for (metres in listOf(3.0, -3.0, 5.0, -5.0)) {
             val centre = high.soldier.pos + forward(degrees * PI / 180) * metres
             assertEquals(1.0, bulletPath(high, centre, 0.2, high.soldier.pos, high.soldier.eyes, penetration = 0).scale, "$metres m at $degrees degrees")
+        }
+        // The second piece of a joined wall lifts him just as well.
+        val rows = listOf(bags.second, Shape.Box(26.0, 27.8, 8.0, 0.6))
+        for ((side, place) in from) {
+            val world = world(*rows.map { CoverKind.SANDBAG_WALL to it as Shape }.toTypedArray()).also { it.addFoe(FoeKind.BANDOOKCHI, place) }
+            val hit = (1..24).filter { tick ->
+                world.play(if (tick == 1) climb else rest)
+                val onTop = rows.any { world.soldier.pos in it }
+                if (onTop) assertTrue(hitChance(world, world.foes[0], world.soldier, Weapon.INSAS) > 0.2, "From the $side at tick $tick, at ${world.soldier.pos}")
+                onTop && world.soldier.pos !in rows[0]
+            }
+            assertTrue(hit.size >= 5, "He is on the second piece for ${hit.size} ticks")
         }
         // A mission that puts him on another floor on the way is right.
         val roof = Rules.BASE.with(Stage.MOVE) { if (it.tick > 9) it.soldier.raised = 3.0 }
@@ -366,10 +379,15 @@ class ClimbTest {
     }
 
     @Test
-    fun `Roll · cover far ahead does not make him stop`() {
-        val crate = CoverKind.CRATE to Shape.Box(32.4, 30.5, 1.0, 1.0)
-        val world = world(crate, CoverKind.STONE_WALL_LOW to Shape.Box(36.2, 27.0, 0.4, 6.0)).play(Input(mx = 1.0, roll = true)).play(Input(mx = 1.0), ticks = 14)
-        assertEquals(Guard.OPEN, world.soldier.guard, "The wall is 2.7 m away")
+    fun `Climb · neither his shoulders nor a wall across a grid line are forgotten`() {
+        val sky = Zone(Shape.Box(0.0, 0.0, 60.0, 60.0), Surface.GROUND, 0.0)
+        for (west in listOf(30.3, 28.7)) assertRefused(world(bags, zones = listOf(Zone(Shape.Box(west, 20.0, 1.0, 20.0), Surface.GROUND, 0.0, 1.5), sky)), "A ceiling over his shoulder at $west")
+        // The far row of the wall lies in another part of the map's grid than he does.
+        for (tenth in 0 until 100) {
+            val y = 25.0 + tenth / 10.0
+            val rows = Array(6) { CoverKind.CRATE to Shape.Box(26.0, y - 0.3 * (it + 1), 8.0, 0.3) as Shape }
+            assertNear(Vec2(30.0, y - 2.15), world(*rows, at = Vec2(30.0, y + 0.5)).play(climb).play(rest, ticks = 23).soldier.pos, "A wall at $y")
+        }
     }
 
     @Test
