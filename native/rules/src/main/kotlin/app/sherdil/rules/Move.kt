@@ -140,7 +140,7 @@ fun slide(world: World, from: Vec2, by: Vec2): Moved {
     val distance = by.length
     if (distance == 0.0) return Moved(from, 0.0, bumped = false)
     // Being pushed round a corner can carry him farther than he asked, but never twice as far.
-    val near = coverWithin(2 * distance + BODY_RADIUS, world, from)
+    val near = world.grid.around(from, 2 * distance + BODY_RADIUS)
     val pieces = max(1, ceil(distance / LONGEST_PIECE).toInt())
     val piece = by * (1.0 / pieces)
     var at = from
@@ -162,26 +162,17 @@ fun slide(world: World, from: Vec2, by: Vec2): Moved {
     return Moved(at, metres, bumped)
 }
 
-/** Most moves touch nothing, so the list is made only when it is needed. */
-private fun coverWithin(metres: Double, world: World, from: Vec2): List<Shape> {
-    var near: MutableList<Shape>? = null
-    for (piece in world.cover) {
-        if (piece.shape.gapTo(from) < metres) near = (near ?: ArrayList(4)).apply { add(piece.shape) }
-    }
-    return near ?: emptyList()
-}
-
 /** Leaves the deepest piece first, so the seam between two walls has no corner to catch on. Without room he stays at the start. */
-private fun keepClear(near: List<Shape>, start: Vec2, aim: Vec2, size: Size): Vec2 {
+private fun keepClear(near: List<Cover>, start: Vec2, aim: Vec2, size: Size): Vec2 {
     var at = aim
     repeat(LOOKS) {
         var deepest: Shape? = null
         var depth = ROUNDING
-        for (shape in near) {
-            val into = shape.roomFrom(start) - shape.gapTo(at)
+        for (piece in near) {
+            val into = piece.shape.roomFrom(start) - piece.shape.gapTo(at)
             if (into > depth) {
                 depth = into
-                deepest = shape
+                deepest = piece.shape
             }
         }
         if (deepest == null) return at

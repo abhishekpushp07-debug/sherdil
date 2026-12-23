@@ -820,6 +820,9 @@ class DamageTest {
         val shared = row.run(seed = 7, mixed, idle, maxTicks = 900)
         assertEquals(2 to 70.0, shared.kills to shared.hp)
 
+        val lastTick = Rules.BASE.with(Stage.DAMAGE) { world -> for (foe in world.foes.toList()) applyHit(world, blast(foe.id, by = 0).copy(damage = 900.0)) }
+        assertEquals(3, row.run(seed = 7, lastTick, script(0L to Input(holdFire = true)), maxTicks = 1).kills, "The last tick counts too")
+
         val careless = Rules.BASE.with(Stage.DAMAGE) { applyHit(it, blast(target = 0, by = 0)) }
         val end = row.run(seed = 7, careless, script(0L to Input(holdFire = true)), maxTicks = 900)
         assertEquals(Triple(Status.LOST, 0, 0.0), Triple(end.status, end.kills, end.hp), "His own death is no kill of his")

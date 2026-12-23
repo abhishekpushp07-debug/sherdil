@@ -103,18 +103,21 @@ fun fireWhen(world: World, fireAt: Double, limit: Double) {
         trigger(gun, held = false)
         return
     }
-    if (civilianInLine(world, soldier.pos, foe.pos)) {
-        soldier.holding = Holding.CIVILIAN
-        trigger(gun, held = false)
-        return
-    }
     // The two differ only for a man who peeks, so nobody else is looked at twice.
     val chance = if (foe.posture == Posture.PEEK) hitChance(world, soldier, foe, gun.weapon, gun.bloom) else aim
     fireOn(world, gun, soldier, foe, chance)
 }
 
-/** Fires as fast as the gun allows. The shooter is the soldier, or a stand-in where he holds his gun out of cover. */
+/**
+ * Fires as fast as the gun allows, unless a civilian is in the way. The shooter is the soldier, or a stand-in where he
+ * holds his gun out of cover.
+ */
 internal fun fireOn(world: World, gun: Gun, shooter: Soldier, foe: Foe, chance: Double) {
+    if (civilianInLine(world, shooter.pos, foe.pos)) {
+        world.soldier.holding = Holding.CIVILIAN
+        trigger(gun, held = false)
+        return
+    }
     trigger(gun, held = true) {
         cancelReload(world)
         val wasLow = gun.low
