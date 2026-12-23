@@ -28,11 +28,15 @@ game around it, so these rules are the host's.
 - A phone backup must hold both profile files or neither of them. One old file beside a new one looks like a save that
   stopped half way, and that pays again. Payments that you store
   somewhere else belong in the same backup.
+- For a practice night call neither `begin` nor `win`. Only a won real night changes the izzat, the rewards and the best wins. The store
+  cannot tell the two apart, and `win` keeps a best win even for an attempt that never began.
 - Every start of a mission is an attempt of its own, because the profile keeps which attempts are won.
 - After a won night make this one call: `win(attempt, scenario, best) { izzat -> ... }`. One write keeps the reward for completing the
   mission, its izzat, the better win, and that this attempt is over. Only the first won night of a mission is paid and changes the izzat.
   The store decides that, so do not ask the profile yourself. `Won.counted` says whether this night is the one, also when you ask again
   or after a new start. Lost nights and nights that he leaves need no call.
+- Call it when the result screen appears, and not on the tick in which he wins. It also marks the night as over. A game that is closed
+  during the ending then still offers the night from its last checkpoint, and he sees the ending after all.
 - If `win` throws, call it again until it answers. If he leaves before that, the night is still on offer, so he can win it again.
 - Use `claim` only for a result that he gets while the mission goes on. Do not call `win` after a death or when he leaves, because
   the same attempt goes on from its checkpoint.
@@ -65,9 +69,10 @@ game around it, so these rules are the host's.
   run's checkpoint.
 - Keep a `world.copy()` of the checkpoint in memory, with its step: of `found.world` before `forgetFingers()`, and of the world at every
   tick for which `afterTick` answered with a capture. When he tries again, go on from a copy of it, and before `forgetFingers()` call
-  `afterRetry(checkpoint, step, sitting)`. Offer the capture. Then ending the game does not undo a loss. When the answer is null, this
-  run has no checkpoint of its own, so begin the mission again. Before the first checkpoint there is also no copy to go on from. The
-  save on the disk may be of another run. On levels and in modes without checkpoints it is always null.
+  `afterRetry(checkpoint, step, sitting)`. Offer the capture. Then ending the game does not undo a loss. Null means only that
+  nothing was saved, as in a practice night, on Sherdil, or before the first checkpoint. It does not say that the mission begins again.
+  Where he goes on is for the mission to decide, with `Attempt.retry()`. Only without a copy in memory does the night begin again,
+  and never from the save on the disk, which may be of another run.
 - A retry turns the tick back, so it begins a new run log: `goOn(records.write(capture), world)` with the capture and the world he goes
   on from, then `forgetFingers` of the recorder. When the mission begins again, call `begin`.
   What he did after the last save is still lost when the game ends before he tries again.

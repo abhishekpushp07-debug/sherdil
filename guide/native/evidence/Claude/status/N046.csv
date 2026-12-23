@@ -1,15 +1,15 @@
 pocket,state,commit,waits_for
-N046.01,open,e29fecbc,"Mission.content in the run log (N039, N034)"
+N046.01,built,7ec0196b3,
 N046.02,built,e29fecbc,
 N046.03,built,e29fecbc,
 N046.04,built,e29fecbc,
-N046.05,open,42dc7bf8,the run log of N034
-N046.06,built,92d6ac95,"Recorder.mark (N034) and a pilot of N039"
-N046.07,built,92d6ac95,
-N046.08,open,,
-N046.09,open,,
-N046.10,open,,
-N046.11,open,,
+N046.05,built,a4fe14eed,
+N046.06,built,c11632e0c,
+N046.07,built,c11632e0c,
+N046.08,built,58e221092,
+N046.09,built,d6c92ad7a,The run on a phone (Codex)
+N046.10,built,1a2c89c85,
+N046.11,built,1a2c89c85,
 N046.12,open,,
 N046.13,open,,
 N046.14,open,,

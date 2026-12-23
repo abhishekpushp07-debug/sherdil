@@ -4,6 +4,7 @@ import app.sherdil.ai.fight.findPath
 import app.sherdil.ai.fight.gridOf
 import app.sherdil.ai.minds.Act
 import app.sherdil.ai.minds.Tell
+import app.sherdil.firstnight.ARMOURY_DOOR
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.SpotState
@@ -13,6 +14,7 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rng
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
@@ -31,6 +33,9 @@ private val TRENCH = Vec2(84.0, 114.3)
 fun nightPlayer(attempt: Attempt, seed: Long, waits: Boolean): Sequence<Input> = sequence {
     val me = Hands(attempt)
     clearYard(me)
+    go(me, Vec2(54.3, 91.2))
+    // Bent low he pushes the door of the armoury, and nobody hears it.
+    for (tick in 1..TICKS_PER_SECOND) if (me.world.cover.any { it.id == ARMOURY_DOOR }) yield(Input(my = 1.0, stance = Stance.CROUCH))
     for (id in listOf(306L, 301L, 302L, 303L, 304L)) fetch(me, id)
     for (id in listOf(307L, 308L)) go(me, placeOf(id))
     for ((index, spot) in SPOTS.withIndex()) if (me.screen.devices > 0) {
@@ -52,7 +57,8 @@ private fun placeOf(item: Long) = FirstNight.mission.scenario.items.first { it.i
 /** What he knows: the screen, his own body and the men he sees. */
 private class Hands(private val attempt: Attempt) {
     val world get() = attempt.world
-    private val grid = gridOf(world)
+    /** An open door is another way. */
+    private val grid get() = gridOf(world)
     val screen get() = attempt.view()
     val at get() = world.soldier.pos
     val playing get() = world.status == Status.PLAYING

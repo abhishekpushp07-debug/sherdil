@@ -38,3 +38,5 @@ Order of actions (lose, retry, save, quit, load, change of level), made on `a769
 | `FlowTest.kt.txt`, `Host.kt.txt`, `Player.kt.txt`, `Cheats.kt.txt` | every order of the six actions, then random ones |
 | `EveryTickTest.kt.txt` | every tick of a night can be saved |
 | `RadioFlowTest.kt.txt` | the radio message after a load |
+
+`WinDiskTest.kt.txt`, made on `5e061fa1` of N034: the single write after a won night, stopped at every step, and random evenings on a failing disk.

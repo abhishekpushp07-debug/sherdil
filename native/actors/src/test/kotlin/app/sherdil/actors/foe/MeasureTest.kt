@@ -15,6 +15,7 @@ import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -252,6 +253,12 @@ class MeasureTest {
         assertTrue(Measure(listOf(barrel)).gunInMan().value > 10, "${Measure(listOf(barrel)).gunInMan()}")
         assertEquals(setOf("gun away"), noticed(plank { _, moment -> moment.with(gun = moment.gun!!.moved(Vec3(2.0, 0.0, 0.0))) }))
         assertNull(Measure(listOf(FoeMoment(through.pose, through.placement, null))).gunAway())
+    }
+
+    @Test fun `a short gun that slips between two corners of his skin is found`() {
+        val gun = Carried(Weapon.SMG, Frame(Vec3(0.0534, 0.1641, 0.7462), turnY(351.55) * turnZ(90.0)))
+        val worst = Measure(listOf(plank().last().let { FoeMoment(it.pose, it.placement, gun) })).gunInMan()
+        assertEquals(79.0, worst.value, 8.0)
     }
 
     @Test fun `a rifle that stands on its muzzle is found`() {

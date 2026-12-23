@@ -65,6 +65,73 @@ class FarShotTest {
     }
 
     @Test
+    fun `Combat · men look for whoever fires within their own sight and do not hide from him`() {
+        for (seed in 1L..6L) {
+            // At 40 m they would see him standing, but he lies in the grass. At 50 m they would not.
+            for ((metres, hides) in listOf(40.0 to false, 50.0 to true)) {
+                val world = Scenario(
+                    "prone", Size(100.0, 100.0), Vec2(50.0, 80.0 - metres),
+                    cover = List(8) { ScenarioCover(CoverKind.STONE_WALL_HIGH, Shape.Box(32.0 + 5 * it, 75.0, 2.0, 1.0)) },
+                    foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, Vec2(45.5, 80.0))),
+                ).world(seed)
+                val foe = world.foes[0]
+                foe.heading = PI
+                foe.hp = 1e6
+                var plans = 0
+                repeat(4 * 30) {
+                    world.soldier.stance = Stance.PRONE
+                    world.soldier.hp = 1e6
+                    rules.step(world, Input())
+                    if (!Senses.of(world)[foe].seesNow && mindOf(world, foe).state is State.Alert && fighterOf(world, foe).plan != null) plans++
+                }
+                assertEquals(hides, plans > 0, "$seed: $plans ticks at $metres m")
+            }
+        }
+    }
+
+    @Test
+    fun `Combat · a call from a mate does not end the danger of a far shot`() {
+        val world = camp(3, cover = false)
+        rules.step(world, Input())
+        while (world.events.none { it is Event.Shot }) rules.step(world, Input())
+        val still = Input(holdFire = true)
+        repeat(40) { rules.step(world, still) }
+        val men = world.foes.filter { it.hp > 0 }
+        assertTrue(men.isNotEmpty())
+        for (foe in men) Senses.of(world)[foe].let { it.heard = checkNotNull(it.heard).copy(tick = world.tick, radius = 25.0) }
+        repeat(60) {
+            rules.step(world, still)
+            for (foe in men) assertTrue(foe.stance == Stance.PRONE || fighterOf(world, foe).dash?.runs == true, "tick ${world.tick}")
+        }
+    }
+
+    @Test
+    fun `Combat · behind cover they stay down for about fifteen seconds and do not all come out at once`() {
+        val out = mutableListOf<Double>()
+        for (seed in 1L..4L) {
+            val world = camp(seed)
+            var last = 0L
+            val left = hashMapOf<Long, Long>()
+            repeat(40 * 30) {
+                // He fires for ten seconds.
+                rules.step(world, Input(holdFire = it > 300))
+                if (world.events.any { event -> event is Event.Shot && event.who == world.soldier.id }) {
+                    last = world.tick
+                    left.clear()
+                }
+                // Whoever has not found his place after two seconds is not on his way out.
+                for (foe in world.foes) if (foe.hp > 0 && it > 360 && !world.hides(foe.pos)) left.putIfAbsent(foe.id, world.tick)
+            }
+            val times = left.values.map { (it - last) / 30.0 }.sorted()
+            println("FAR out $seed $times")
+            assertTrue(times.size >= 5)
+            assertTrue(times.last() - times.first() > 2, "$seed: they come out together, $times")
+            out += times
+        }
+        assertTrue(out.all { it in 13.0..19.0 }, "$out")
+    }
+
+    @Test
     fun `Combat · without cover he drops low, and nobody knows more than he heard`() {
         val world = camp(3, cover = false)
         rules.step(world, Input())
@@ -77,16 +144,18 @@ class FarShotTest {
         repeat(100) {
             for (one in listOf(world, copy)) rules.step(one, still)
             for (foe in world.foes) if (foe.hp > 0) {
-                assertEquals(Stance.PRONE, foe.stance)
+                assertTrue(foe.stance == Stance.PRONE || fighterOf(world, foe).dash?.runs == true)
                 assertEquals(foe.pos to foe.heading, copy.foe(foe.id)!!.let { it.pos to it.heading })
             }
         }
         // After a while without a shot he goes to look, as before.
-        repeat(300) { rules.step(world, still) }
+        repeat(450) { rules.step(world, still) }
         val foe = world.foes.first { it.hp > 0 }
+        val from = foe.pos.y
+        repeat(60) { rules.step(world, still) }
         assertTrue(mindOf(world, foe).state is State.Alert)
         assertEquals(Stance.STAND, foe.stance)
-        assertTrue(foe.pos.y < 74)
+        assertTrue(foe.pos.y < from - 1)
     }
 
     @Test

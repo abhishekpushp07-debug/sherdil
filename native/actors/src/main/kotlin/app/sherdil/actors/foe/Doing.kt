@@ -1,5 +1,6 @@
 package app.sherdil.actors.foe
 
+import app.sherdil.actors.rig.Placement
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Weapon
 
@@ -25,6 +26,6 @@ enum class Deed {
  * One thing he does. It began on the tick [from]. After [ticks] it is done, and a warning ends with the first shot. Null means
  * that nobody knows how long it takes. [target] is the place in the world (east, up, south) where he believes the other is.
  * That may be wrong, and the body must show it that way. [weapon] is what he holds, which may be another than his kind brings,
- * and null means empty hands.
+ * and null means empty hands. [place] is where a tied man stands, because the world no longer lists him among its foes.
  */
-data class Doing(val deed: Deed, val from: Long, val ticks: Int? = null, val target: Vec3? = null, val weapon: Weapon?)
+data class Doing(val deed: Deed, val from: Long, val ticks: Int? = null, val target: Vec3? = null, val weapon: Weapon?, val place: Placement? = null)

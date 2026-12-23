@@ -45,6 +45,9 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
             .with(Stage.FIRE, ::takeWhenAsked)
             .with(Stage.FIRE, ::startSwap)
             .with(Stage.FIRE, ::startReload)
+            // From this tick on he fires no more.
+            .with(Stage.FIRE, ::stopForBlindFire)
+            .with(Stage.FIRE, ::startHeal)
             .with(Stage.FIRE, ::fire)
             // These finish only after this tick's chance to fire has passed.
             .with(Stage.FIRE, ::advanceReload)
@@ -52,6 +55,8 @@ class Rules private constructor(private val byStage: Map<Stage, List<Rule>>) {
             .with(Stage.FIRE, ::drawOnDry)
             .with(Stage.FIRE, ::advanceRoll)
             .with(Stage.FIRE, ::advanceClimb)
+            // After every hit of this tick, so a deadly one always wins.
+            .with(Stage.ITEMS, ::advanceHeal)
             .with(Stage.ITEMS, ::dropFromPack)
             .with(Stage.ITEMS, ::takeItem)
             .with(Stage.ITEMS, ::walkOver)

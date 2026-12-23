@@ -16,6 +16,7 @@ rootProject.name = "firstnight"
 includeBuild("../rules")
 includeBuild("../rules/save")
 includeBuild("../ai")
-// Only the tests of n043 use it. They save the night to real files.
+includeBuild("../actors")
+// Only tests of n043 and n044 use this one. Its own tests use the nights of this build.
 includeBuild("../checkpoint-adapter")
 include("n039", "n041", "n043", "n044", "n045", "n046")

@@ -63,4 +63,24 @@ class EdgeEntryTest {
         assertEquals(listOf("Entry 1 is inside cover"), problems(100.0))
         assertEquals(emptyList(), problems(103.0))
     }
+
+    @Test
+    fun `Entry · a map that is not square has its own borders, and there is room along them`() {
+        assertEquals(Vec2(100.0, 249.65), insideBorder(Size(200.0, 250.0), Vec2(100.0, 250.0)))
+        assertEquals(Vec2(199.65, 0.35), insideBorder(Size(200.0, 250.0), Vec2(200.0, 0.0)))
+        // Two metres to either side along each border a man fits just as well.
+        val world = Scenario("free", Size(200.0, 250.0), soldier = Vec2(100.0, 125.0)).world(1)
+        val along = listOf(Vec2(100.0, 0.0) to 2, Vec2(100.0, 250.0) to 2, Vec2(0.0, 100.0) to 0, Vec2(200.0, 100.0) to 0)
+        for ((border, direction) in along) for (side in listOf(direction, direction + 4)) {
+            val at = beside(insideBorder(world.size, border), APART, side)
+            assertTrue(fits(world, at), "$border, $side: $at")
+        }
+    }
+
+    @Test
+    fun `Entry · an entry in a thin wall along the border is refused too`() {
+        val wall = ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(0.0, 90.0, 0.3, 20.0))
+        val scenario = Scenario("thin", Size(200.0, 200.0), soldier = Vec2(100.0, 100.0), cover = listOf(wall))
+        assertEquals(listOf("Entry 1 is inside cover"), SquadPlan(entries = listOf(EntryPoint(1, Vec2(0.1, 100.0), EntryKind.EDGE))).problems(scenario))
+    }
 }

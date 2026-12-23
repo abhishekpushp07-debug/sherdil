@@ -3,24 +3,33 @@ package app.sherdil.actors.foe
 import app.sherdil.actors.hold.AIM_RANGES
 import app.sherdil.actors.hold.hips
 import app.sherdil.actors.hold.hold
+import app.sherdil.actors.hold.smooth
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Pose
 import app.sherdil.actors.rig.Quat
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.foot
+import app.sherdil.actors.rig.mix
 import app.sherdil.actors.rig.reachAnkle
 import app.sherdil.actors.rig.shin
 import app.sherdil.actors.rig.thigh
 import app.sherdil.actors.rig.turnY
+import app.sherdil.actors.walk.Habits
 import app.sherdil.actors.walk.Moment
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.contains
 import app.sherdil.rules.eyes
+import app.sherdil.rules.forward
+import app.sherdil.rules.plus
 import app.sherdil.rules.row
+import app.sherdil.rules.times
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -31,11 +40,25 @@ private const val EARLY = 4
 /** Without a deadline his gun comes up in so many ticks, sinks in so many, and turns to another place in so many. */
 private const val RAISE = 9
 private const val SINK = 12
+
+/** Behind cover it is out of the way before he is down. */
+private const val DUCK = 6
 private const val TURN = 6
 private const val KNEEL = 8
 
 /** So many ticks before it has to be on the target, the gun shakes off a hit. */
 private const val STEADY = 4
+
+/** Ticks to bring the gun close to him when he comes to cover. */
+private const val TUCK = 7
+
+/** Where a lowered barrel can be: this far round to his left, in radians, and this far from the middle of him, in metres. */
+private val BARREL_WAYS = doubleArrayOf(-0.4, 0.0, 0.4, 0.8, 1.2)
+private val BARREL_METRES = doubleArrayOf(0.45, 0.75, 1.0)
+private const val ROOMY = 1.0
+
+/** So much lower he stands when he aims, in metres. His knees bend for the push and it shows that he means it. */
+private const val SINK_IN = 0.06
 
 /** While he fires the gun goes at most so many degrees in a tick after a man who moves. A shot always has it on the line. */
 private const val QUICKEST = 6.0
@@ -49,11 +72,14 @@ private const val ROOM = 4.0
 /** So far his hips turn over his feet, in degrees. */
 private const val PIVOT = 45.0
 
+/** The same for a man on his belly, whose boots lie on the ground. He turns the rest of the way as a whole. */
+private const val LYING_PIVOT = 12.0
+
 /** A standing man's eyes, for a target of which only the place is known. */
 private val STANDING = Stance.STAND.row.eyes
 
 /** Draws what a living foe does with his arms, his trunk and his gun. The walk under it stays as it is. */
-internal class Living(private val id: Long) {
+internal class Living(private val id: Long, seed: Long) {
     private var tick = -1L
     private var weapon: Weapon? = null
     private var seen = false
@@ -69,9 +95,15 @@ internal class Living(private val id: Long) {
     /** How far a hit may take the muzzle off its line. It is 0 for every shot. */
     private val loose = Channel(1.0)
 
-    /** His hips give way on his feet, but not on his belly. */
-    private val upright = Channel(1.0)
     private val jolts = Jolts(id)
+
+    /** From 0 for a man who suspects nothing to 1 for one who knows where to look. */
+    private val alert = Channel(0.0)
+
+    /** From 0 in the open to 1 with cover right before him, where a lowered gun would go into it. */
+    private val tuck = Channel(0.0)
+    private val carry = Carry(id, seed)
+    private val habits = Habits(id, seed)
 
     fun observe(world: World, foe: Foe, doing: Doing?) {
         if (seen && world.tick == tick) return
@@ -79,7 +111,10 @@ internal class Living(private val id: Long) {
         tick = world.tick
         seen = true
         weapon = if (doing != null) doing.weapon else foe.kind.weapon.takeIf { !foe.surrendered }
-        val aims = if (doing != null) doing.deed == Deed.AIM else foe.aiming
+        val close = if (blocked(world, foe)) 1.0 else 0.0
+        // A man who ducks behind cover has fired his last round, and his gun goes down with him.
+        val ducks = close == 1.0 && foe.stance != Stance.STAND
+        val aims = !ducks && if (doing != null) doing.deed == Deed.AIM else foe.aiming
         // Ticks until the gun has to be there. A new warning keeps the last of its ticks for a gun that is already still.
         val left = doing?.takeIf { aims }?.run { ticks?.let { (from + it - EARLY - tick).toInt() } }
         val down = if (foe.stance == Stance.STAND) 0.0 else 1.0
@@ -98,8 +133,8 @@ internal class Living(private val id: Long) {
         val goal = if (shot != null) straight else facing + short(facing, straight).coerceIn(-ASIDE, ASIDE)
         val toward = heading.now + short(heading.now, goal)
         val up = if (near) 0.0 else Math.toDegrees(atan2(target!!.y - world.terrain.height(foe.pos) - foe.eyes, away))
-        val stands = if (foe.stance == Stance.PRONE) 0.0 else 1.0
-        jolts.observe(world, foe, first)
+        val knows = if (doing?.target != null || aims) 1.0 else 0.0
+        jolts.observe(world, foe, first, aims)
         when {
             first -> {
                 heading.reset(toward)
@@ -107,7 +142,8 @@ internal class Living(private val id: Long) {
                 raised.reset(if (shot != null || aims) 1.0 else 0.0)
                 crouch.reset(down)
                 loose.reset(1.0)
-                upright.reset(stands)
+                alert.reset(knows)
+                tuck.reset(close)
                 return
             }
             shot != null -> {
@@ -125,12 +161,24 @@ internal class Living(private val id: Long) {
             else -> {
                 heading.toward(toward, if (left == null) TURN else minOf(left, TURN))
                 pitch.toward(up, if (left == null) TURN else minOf(left, TURN))
-                raised.toward(if (aims) 1.0 else 0.0, if (!aims) SINK else left ?: RAISE)
+                raised.toward(if (aims) 1.0 else 0.0, if (!aims) (if (close == 1.0) DUCK else SINK) else left ?: RAISE)
                 loose.toward(if (left != null && left <= STEADY) 0.0 else 1.0, STEADY)
             }
         }
         crouch.toward(down, KNEEL)
-        upright.toward(stands, KNEEL)
+        alert.toward(knows, KNEEL)
+        tuck.toward(close, TUCK)
+    }
+
+    /** Whether cover stands where the barrel of a lowered gun would be: ahead of him or before his left side. */
+    private fun blocked(world: World, foe: Foe): Boolean {
+        for (piece in world.cover) {
+            if (!piece.shape.near(foe.pos)) continue
+            for (turn in BARREL_WAYS) for (metres in BARREL_METRES) {
+                if (foe.pos + forward(foe.heading - turn) * metres in piece.shape) return true
+            }
+        }
+        return false
     }
 
     /** What he shot at has the height he believes in, if that is the same place. */
@@ -144,32 +192,54 @@ internal class Living(private val id: Long) {
         val placement = moment.placement
         val jolt = jolts.at(tick - 1 + fraction)
         val point = heading.at(fraction)
+        val lift = raised.at(fraction).coerceIn(0.0, 1.0)
+        val lead = 1 - (1 - lift) * (1 - lift) * (1 - lift)
+        // A man who lies down goes through a crouch.
+        val low = crouch.at(fraction).coerceIn(0.0, 1.0)
+        val flat = moment.pose.flat
         val give = jolt?.let {
             val aim = Math.toRadians(point).let { way -> Vec3(StrictMath.sin(way), 0.0, -StrictMath.cos(way)) }
             val toModel = placement.frame.turn.inverse()
-            Give(it, toModel * aim, toModel, upright.at(fraction))
+            Give(it, 1 - (1 - low) * (1 - 0.4 * lead), toModel * aim, toModel, flat)
         }
-        val weapon = weapon ?: return FoeMoment(moment.pose.moved(0.0, give).also { give?.nod(it) }, placement, null)
+        val weapon = weapon ?: return FoeMoment(moment.pose.moved(0.0, give).also {
+            if (jolt != null) it.twist(jolt.twist * mix(1.0, LYING_TURNS, flat))
+            give?.nod(it)
+        }, placement, null)
         val range = AIM_RANGES.getValue(weapon)
         val bearing = short(Math.toDegrees(placement.heading) + moment.pose.hips, point)
         // His arms reach only so far round, so his hips go first and his feet stay.
         val over = bearing - bearing.coerceIn(range.least + ROOM, range.most - ROOM)
-        val legs = moment.pose.moved(over.coerceIn(-PIVOT, PIVOT), give)
+        // He sinks a little into the shot, unless he is low already.
+        val sink = SINK_IN * lead * (1 - low) * (1 - flat)
+        // On his belly he cannot turn in the back, so what is left goes to his hips.
+        val pivot = mix(over.coerceIn(-PIVOT, PIVOT), bearing.coerceIn(-LYING_PIVOT, LYING_PIVOT), flat)
+        val legs = moment.pose.moved(pivot, give, sink)
         // A tilt turns his hips a little too, and the gun must not follow that.
         val reach = short(Math.toDegrees(placement.heading) + legs.hips, point).coerceIn(range.least + ROOM / 2, range.most - ROOM / 2)
-        val up = pitch.at(fraction) + if (jolt == null) 0.0 else jolt.climb - jolt.dip * loose.at(fraction)
-        val held = low(weapon, legs, crouch.at(fraction), up, reach, raised.at(fraction).coerceIn(0.0, 1.0))
+        val up = pitch.at(fraction) + (jolt?.climb ?: 0.0)
+        val free = loose.at(fraction)
+        val breath = mix(habits.breath(tick - 1), habits.breath(tick), fraction)
+        val held = carry.draw(weapon, legs, turnY(-(legs.hips + reach)), Carrying(mix(lift, smooth(lift), 0.75), lead, breath, alert.at(fraction), jolt?.dip ?: 0.0, jolt?.twist ?: 0.0, free, give?.off ?: 0.0, tuck.at(fraction).coerceIn(0.0, 1.0)), flat, up) {
+            hold(weapon, legs, low, up, reach, it)
+        }
         give?.nod(held.pose)
         return FoeMoment(held.pose, placement, Carried(weapon, placement.frame * held.gun))
     }
+}
+
+/** A quick look whether any barrel could reach it. */
+private fun Shape.near(at: Vec2) = when (this) {
+    is Shape.Circle -> hypot(at.x - x, at.y - y) < r + ROOMY
+    is Shape.Box -> at.x > x - ROOMY && at.x < x + w + ROOMY && at.y > y - ROOMY && at.y < y + h + ROOMY
 }
 
 /** The short way round from one heading to another, in degrees. */
 private fun short(from: Double, to: Double) = Math.IEEEremainder(to - from, 360.0)
 
 /** The same feet under hips that are turned clockwise by so many degrees and give way to a jolt. */
-private fun Pose.moved(degrees: Double, give: Give?): Pose {
-    if (abs(degrees) < 1e-6 && give == null) return this
+private fun Pose.moved(degrees: Double, give: Give?, sink: Double = 0.0): Pose {
+    if (abs(degrees) < 1e-6 && give == null && sink < 1e-6) return this
     val legs = copy()
     val turn = turnY(-degrees)
     val feet = Side.entries.map { frame(foot(it)) }
@@ -178,7 +248,7 @@ private fun Pose.moved(degrees: Double, give: Give?): Pose {
         turnY(-degrees / 2) * (frame(shin(side)).at - (hip + feet[side.ordinal].at) * 0.5)
     }
     legs[Bone.PELVIS] = (give?.tilt ?: Quat.IDENTITY) * turn * this[Bone.PELVIS]
-    if (give != null) legs.pelvis = pelvis + give.push
+    legs.pelvis = pelvis + (give?.push ?: Vec3.ZERO) - Vec3.UP * sink
     for (side in Side.entries) {
         val was = feet[side.ordinal]
         legs.reachAnkle(side, was.at, poles[side.ordinal])

@@ -258,11 +258,17 @@ class Measure(
     /** How deep the gun and the man are in each other. While he holds it his gloves are, so ask only when he has let go. */
     fun gunInMan(frame: Int = take.lastIndex): Worst {
         val skin = skins[frame]
-        val inGun = guns[frame].maxOfOrNull { bar -> bar.box().let { (box, half) -> skin.all().maxOf { p -> (box.inverse() * p).let { minOf(half.x - Math.abs(it.x), half.y - Math.abs(it.y), half.z - Math.abs(it.z)) } } } } ?: 0.0
-        // A thin barrel passes between two corners of the skin, so ask for its middle line too.
-        val inMan = guns[frame].flatMap { bar -> bar.box().let { (box, half) -> (-4..4).map { box * Vec3(0.0, 0.0, half.z * it / 4) } } }
-            .filter { p -> skin.all().any { (it - p).length < 0.15 } }.map { doubleArrayOf(it.x, it.y, it.z) }
-            .filter { Mesh.winding(skin, TRIANGLES, it) > 0.5 }.maxOfOrNull { Mesh.distance(skin, TRIANGLES, it) } ?: 0.0
+        fun FloatArray.depth(triangles: IntArray, p: Vec3) = doubleArrayOf(p.x, p.y, p.z).let { if (Mesh.winding(this, triangles, it) > 0.5) Mesh.distance(this, triangles, it) else 0.0 }
+        val inGun = guns[frame].maxOfOrNull { part ->
+            val (box, half) = part.box()
+            val near = skin.all().filter { p -> (box.inverse() * p).let { Math.abs(it.x) < half.x && Math.abs(it.y) < half.y && Math.abs(it.z) < half.z } }.toList()
+            // The box round a gun is mostly air, so ask the gun itself.
+            if (near.isEmpty()) 0.0 else part.points().let { gun -> near.maxOf { gun.depth(part.mesh.parts.values.reduce(IntArray::plus), it) } }
+        } ?: 0.0
+        // Barrel, stock and magazine pass between two corners of the skin, so ask one corner of the gun in every 2 cm, and the middle of the barrel.
+        val barrel = take[frame].gun?.let { gun -> SOCKETS.getValue(gun.weapon).muzzle.let { muzzle -> (0..12).map { gun.frame * Vec3(0.0, muzzle.y, muzzle.z * it / 12) } } }.orEmpty()
+        val corners = gunPoints[frame].distinctBy { Triple(floor(it.x / 0.02), floor(it.y / 0.02), floor(it.z / 0.02)) }
+        val inMan = (barrel + corners).filter { p -> skin.all().any { (it - p).length < 0.15 } }.maxOfOrNull { skin.depth(TRIANGLES, it) } ?: 0.0
         return Worst(max(0.0, max(inGun, inMan)) * 1000, frame, GUN)
     }
 

@@ -24,13 +24,14 @@ class FoeMoment(val pose: Pose, val placement: Placement, val gun: Carried?)
 /** Draws one foe from what the finished ticks of the world show. It only reads the world. */
 class FoeBody(val id: Long, private val seed: Long = 0) {
     private val walker = Walker(id, seed)
-    private val living = Living(id)
+    private val living = Living(id, seed)
     private var known = false
     private var tick = 0L
     private var place = Vec2(0.0, 0.0)
     private var velocity = Vec2(0.0, 0.0)
     private var stance = Stance.STAND
     private var fall: Fall? = null
+    private val yields = Yield(seed xor id)
 
     /** The tick in which he died. Null when nobody saw it, and then he already lies still. */
     private var died: Long? = null
@@ -40,18 +41,27 @@ class FoeBody(val id: Long, private val seed: Long = 0) {
      * Without it he only shows what the rules know, and his gun points level where he faces.
      */
     fun observe(world: World, doing: Doing? = null) {
-        val foe = world.foe(id) ?: return
         val follows = known && world.tick == tick + 1
         val again = known && world.tick == tick
+        val foe = world.foe(id)
+        if (foe == null) {
+            if (doing?.deed != Deed.TIED) return
+            yields.tie(world, if (known && (follows || again)) sample(1.0) else null, doing.place)
+            tick = world.tick
+            return
+        }
         tick = world.tick
         if (foe.hp <= 0) {
             if (fall == null) fall = fall(world, foe, doing, follows)
+            yields.look(world)
             return
         }
         fall = null
+        val last = if (follows && yields.turns(foe)) sample(1.0) else null
         known = true
         walker.observe(world)
         living.observe(world, foe, doing)
+        yields.observe(world, foe, last, ::base)
         // Over a few ticks, so that one short step does not count for his whole speed.
         if (!again) velocity = if (follows) velocity * 0.5 + (foe.pos - place) * (0.5 / DT) else Vec2(0.0, 0.0)
         place = foe.pos
@@ -67,18 +77,23 @@ class FoeBody(val id: Long, private val seed: Long = 0) {
             velocity = Vec2(0.0, 0.0)
             stance = foe.stance
             known = true
+            yields.observe(world, foe, null, ::base)
         }
         val kill = world.events.lastOrNull { it is Event.Kill && it.target == id } as Event.Kill?
         val terrain = world.terrain
         return Fall(
-            living.sample(1.0, walker.sample(1.0)), velocity, stance, kill?.let { Blow(it.from - it.at, it.head, it.cause) },
+            drawn(1.0).let { if (yields.lying(1.0) == null) it else FoeMoment(it.pose, it.placement, null) }, velocity, stance, kill?.let { Blow(it.from - it.at, it.head, it.cause) },
             Yard(terrain::height, world.cover.toList(), world.size), seed xor id,
         )
     }
 
+    private fun base(fraction: Double) = living.sample(fraction, walker.sample(fraction))
+    private fun drawn(fraction: Double) = if (yields.shows) yields.sample(fraction) { base(fraction) } else base(fraction)
+
     /** A share of the way from the tick before to the last one. Null for a foe who was never in the world. */
     fun sample(fraction: Double): FoeMoment? {
-        val fall = fall ?: return if (known) living.sample(fraction, walker.sample(fraction)) else null
-        return fall.at(died?.let { (tick - it + fraction) * DT } ?: fall.seconds)
+        val fall = fall ?: return if (known || yields.shows) drawn(fraction) else null
+        val lies = fall.at(died?.let { (tick - it + fraction) * DT } ?: fall.seconds)
+        return yields.lying(fraction)?.let { FoeMoment(lies.pose, lies.placement, it) } ?: lies
     }
 }

@@ -20,6 +20,8 @@ class MindGuardTest {
     private val samples = mapOf<Class<*>, Any>(
         State::class.java to State.Combat(here),
         java.lang.Integer::class.java to 9,
+        java.lang.Long::class.java to 9L,
+        java.lang.Double::class.java to 9.0,
         Vec2::class.java to here,
         Duty::class.java to Duty.Sleep("bed"),
         List::class.java to listOf(here),
