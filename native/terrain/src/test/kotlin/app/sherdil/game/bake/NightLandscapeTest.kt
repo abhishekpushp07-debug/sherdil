@@ -6,6 +6,7 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
 import kotlin.math.hypot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,33 +33,59 @@ class NightLandscapeTest {
         assertEquals(0, data.remaining())
     }
 
-    @Test fun everyTreadMatchesTheMissionAndEveryLipHasAVerticalFace() {
-        val drops = sortedSetOf<Double>()
+    @Test fun theRenderedSlopeCrossesEveryTreadMidpointAndLeavesCameraClearance() {
         var area = 0.0
+        var steepest = 0.0
+        val sampled = mutableSetOf<Double>()
+        fun expected(z: Double) = ((142.5 - z) / 6).coerceIn(0.0, 4.0)
+        fun checkPoint(p: Point) {
+            assertTrue(p.x in -64.0..224.0 && p.z in -64.0..284.0)
+            if (p.x in -8.0..168.0 && p.z in -8.0..228.0) assertEquals(expected(p.z), p.y, 1e-6)
+            if (p.x == 80.0 && p.z in 118.5..142.5 && (p.z - 118.5) % 3 == 0.0) {
+                sampled.add(p.z)
+                assertEquals(world.terrain.height(Vec2(p.x, p.z)), p.y, 1e-6)
+            }
+        }
         read(night.land, 155) { a, b, c ->
+            checkPoint(a)
+            checkPoint(b)
+            checkPoint(c)
             val x = (a.x + b.x + c.x) / 3
             val z = (a.z + b.z + c.z) / 3
             if (x <= 0 || x >= 160 || z <= 0 || z >= 220) return@read
             val up = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z)
-            if (up == 0.0) {
-                assertEquals(a.z, b.z, 0.0)
-                assertEquals(a.z, c.z, 0.0)
-                assertEquals(0.5, maxOf(a.y, b.y, c.y) - minOf(a.y, b.y, c.y), 0.0)
-                drops.add(a.z)
-            } else {
-                assertTrue(up > 0.0)
-                area += up * 0.5
-                assertEquals(world.terrain.height(Vec2(x, z)), a.y, 0.0)
-                assertEquals(a.y, b.y, 0.0)
-                assertEquals(a.y, c.y, 0.0)
-            }
+            assertTrue("No vertical faces in play", up > 0.0)
+            area += up * .5
+            val rise = maxOf(a.y, b.y, c.y) - minOf(a.y, b.y, c.y)
+            val run = maxOf(a.z, b.z, c.z) - minOf(a.z, b.z, c.z)
+            steepest = maxOf(steepest, abs(rise / run))
+            assertEquals(expected(z), (a.y + b.y + c.y) / 3, 1e-6)
         }
         assertEquals(160.0 * 220.0, area, 0.0)
-        assertEquals((120..141 step 3).map { it.toDouble() }, drops.toList())
+        assertEquals(1.0 / 6, steepest, 1e-6)
+        assertEquals((0..8).map { 118.5 + 3 * it }.toSet(), sampled)
+        // The independent rules grid remains exact, including the half-open upper step.
         for (z in 0..220 step 2) for (x in 0..160 step 2) {
             val at = Vec2(x.toDouble(), z.toDouble())
             assertEquals(world.terrain.height(at), night.ground.floor(at.x, at.y)!!.up, 0.0)
         }
+    }
+
+    @Test fun distantTimberIsBatchedAndAllOfItStaysOutsideGameplay() {
+        val cards = night.forest.drop(5)
+        assertTrue(cards.size in 1..14)
+        var trees = 0
+        for (grove in cards) {
+            assertTrue(grove.size > 0 && grove.size % 4 == 0)
+            trees += grove.size / 4
+            read(grove, 232) { a, b, c ->
+                for (p in listOf(a, b, c)) {
+                    assertTrue(p.x !in 0.0..160.0 || p.z !in 0.0..220.0)
+                    assertTrue(p.x in -64.0..224.0 && p.z in -64.0..284.0)
+                }
+            }
+        }
+        assertTrue(trees in 2000..6500)
     }
 
     @Test fun thePassHasTwoRaisedShouldersAndEveryPlayableTrunkMatchesLiveCover() {
@@ -76,7 +103,7 @@ class NightLandscapeTest {
         val tree = world.cover.single { it.kind == CoverKind.TREE }.shape as Shape.Circle
         var rooted = false
         var outside = false
-        for (grove in night.forest) read(grove, 255) { a, _, _ ->
+        for (grove in night.forest.take(5)) read(grove, 255) { a, _, _ ->
             if (a.x !in 0.0..160.0 || a.z !in 0.0..220.0) {
                 outside = true
             } else {

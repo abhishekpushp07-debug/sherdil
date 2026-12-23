@@ -4,74 +4,50 @@ import app.sherdil.game.terrain.HeightField
 import app.sherdil.game.terrain.TerrainPoint
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Shape
-import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import java.util.Random
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** The regular grid feeds the shadow bake. Feet and visible terrace faces use the authored zones. */
+/** The rules keep their stepped grid. The visible slope passes through each tread's centre. */
 internal data class NightLandscape(val ground: HeightField, val land: Geometry, val forest: List<Geometry>)
+
+internal fun nightLevel(z: Double): Double = ((142.5 - z) / 6.0).coerceIn(0.0, 4.0)
 
 internal fun nightLandscape(world: World): NightLandscape {
     require(world.size.w == 160.0 && world.size.h == 220.0)
     val ground = HeightField(81, 111, 2.0) { x, z -> world.terrain.height(Vec2(x, z)) }
 
-    // Extend the land 48 m beyond each edge. The relief is identically zero inside the map.
-    val apron = HeightField(129, 159, 2.0) { x, z -> relief(x - 48, z - 48) }
-    fun at(x: Double, z: Double) = Vec2(x.coerceIn(0.0, 160.0), z.coerceIn(0.0, 220.0))
+    // Extend 64 m beyond the map. Relief starts after an 8 m clear orbit for the camera.
+    val apron = HeightField(145, 175, 2.0) { x, z -> relief(x - 64, z - 64) }
     fun root(x: Float, z: Float): Float {
-        val east = x.toDouble()
-        val south = z.toDouble()
-        val level = world.terrain.height(at(east, south))
-        return (level + apron.floor(east + 48, south + 48)!!.up).toFloat()
+        val slope = apron.floor(x + 64.0, z + 64.0)!!
+        return (nightLevel(z.toDouble()) + slope.up).toFloat()
     }
 
-    val land = Geometry(layer = 155)
-    fun row(z: Double, level: Double, snow: Boolean, ambient: Double): Int {
-        val start = land.size
-        for (x in -48..208 step 2) {
-            val slope = apron.floor(x + 48.0, z + 48.0)!!
-            val rgb = diffuse(x.toDouble(), z, snow, slope.normal, ambient)
-            land.vertex(x.toFloat(), (level + slope.up).toFloat(), z.toFloat(), rgb)
-        }
-        return start
-    }
-    fun connect(north: Int, south: Int) {
-        for (i in 0 until apron.columns - 1) {
-            land.face(north + i, south + i, north + i + 1)
-            land.face(south + i + 1, north + i + 1, south + i)
-        }
-    }
-
-    // The mission terraces span the width of the valley. Include the odd-metre cuts too.
+    // Shared rows at both ends of the incline keep the face planes exact. The intermediate
+    // rows are the authored levels, with no vertical faces or colour seams between them.
     val cuts = sortedSetOf<Double>()
-    for (z in -48..268 step 2) cuts.add(z.toDouble())
-    for (zone in world.zones) {
-        val box = zone.shape as? Shape.Box ?: continue
-        if (box.x == 0.0 && box.w == world.size.w) {
-            cuts.add(box.y)
-            cuts.add(box.y + box.h)
+    for (z in -64..284 step 2) cuts.add(z.toDouble())
+    for (step in 0..8) cuts.add(118.5 + 3 * step)
+    val land = Geometry(layer = 155)
+    for (z in cuts) {
+        val first = land.size
+        for (x in -64..224 step 2) {
+            val slope = apron.floor(x + 64.0, z + 64.0)!!
+            land.vertex(x.toFloat(), (nightLevel(z) + slope.up).toFloat(), z.toFloat(),
+                diffuse(x.toDouble(), z, slope.normal))
         }
-    }
-    var last = -1
-    var previous = Double.NaN
-    for ((north, south) in cuts.zipWithNext()) {
-        val middle = at(80.0, (north + south) / 2)
-        val level = world.terrain.height(middle)
-        val snow = world.terrain.surface(middle) == Surface.SNOW
-        if (level != previous) {
-            // Duplicate the edge at the lower height. The two rows form the vertical riser.
-            val first = row(north, level, snow, if (last < 0) 1.0 else 0.82)
-            if (last >= 0) connect(last, first)
-            last = first
+        if (first > 0) for (col in 0 until apron.columns - 1) {
+            val sw = first + col
+            val nw = sw - apron.columns
+            land.face(nw, sw, nw + 1)
+            land.face(sw + 1, nw + 1, sw)
         }
-        val end = row(south, level, snow, 1.0)
-        connect(last, end)
-        last = end
-        previous = level
     }
 
     val forest = mutableListOf<Geometry>()
@@ -105,33 +81,85 @@ internal fun nightLandscape(world: World): NightLandscape {
         12, 235, 22, 232, 27, 239, 37, 233, 51, 232, 55, 237, 61, 231,
         103, 236, 108, 231, 120, 232, 127, 238, 136, 233, 149, 237,
     )
+    forest += treeBelts(::root)
     return NightLandscape(ground, land, forest)
 }
 
-private fun relief(x: Double, z: Double): Double {
-    val d = hypot(x - x.coerceIn(0.0, 160.0), z - z.coerceIn(0.0, 220.0))
-    if (d == 0.0) return 0.0
-    fun blend(t: Double): Double {
-        val u = t.coerceIn(0.0, 1.0)
-        return u * u * (3 - 2 * u)
-    }
-    fun peak(u: Double): Double {
-        val v = (1 - u * u).coerceAtLeast(0.0)
-        return v * v
-    }
-    val pass = 6 + 29 * peak((x - 34) / 46) + 36 * peak((x - 134) / 42)
-    val flank = 16 + 6 * sin((x + z) * .057) + 4 * cos(z * .14)
-    val ribs = 3 * sin(x * .31 + z * .17) + 1.4 * cos(z * .41 - x * .15)
-    val height = (flank + (pass - flank) * blend(-z / 12) + ribs) * blend(d / 25)
-    // Bury the outer edge beneath the separate mountain belts.
-    return height - (height + 16) * blend((d - 28) / 20)
+private fun smooth(t: Double): Double {
+    val u = t.coerceIn(0.0, 1.0)
+    return u * u * (3.0 - 2.0 * u)
 }
 
-private fun diffuse(x: Double, z: Double, snow: Boolean, n: TerrainPoint, ambient: Double): Int {
-    val light = ambient * (.60 + .78 * maxOf(0.0, -.88 * n.east + .43 * n.up - .20 * n.south))
+private fun relief(x: Double, z: Double): Double {
+    val d = hypot(x - x.coerceIn(-8.0, 168.0), z - z.coerceIn(-8.0, 228.0))
+    if (d == 0.0) return 0.0
+    // A long oblique drainage cut divides the northern slopes. Ribs run down into it
+    // from either side, widening where they meet the valley floor.
+    val north = maxOf(0.0, -z - 8)
+    val channel = 84 - .14 * north + 3 * sin(.092 * north)
+    val shoulder = (.012 * abs(x - channel)).coerceAtMost(1.0)
+    val pass = .054 + .76 * shoulder
+    val flank = .46 + .14 * sin(.056 * (x + z)) + .085 * cos(.101 * z - .04 * x)
+    val rib = x + .53 * z + 4 * sin(.09 * z + .05 * x)
+    val fold = .085 * sin(rib * .17) + .042 * sin(rib * .51 + .06 * z) +
+        .026 * cos(x * .85 + z * .24)
+    val rise = (flank + (pass - flank) * smooth(north / 14) + fold) * d * d / (d + 5)
+    // The outer skirt drops beneath the independent mountain mesh.
+    return rise - (rise + 16) * smooth((d - 43) / 13)
+}
+
+private fun diffuse(x: Double, z: Double, n: TerrainPoint): Int {
+    val light = .60 + .78 * maxOf(0.0, -.88 * n.east + .43 * n.up - .20 * n.south)
     val fleck = 9 * sin(x * .21 + cos(z * .35)) + 6 * cos(z * .52 + .16 * x)
-    val frost = (if (snow) .93 else .06) * n.up * n.up
+    val snowline = 114 + 3.5 * sin(x * .12) + 2 * cos(x * .23 + z * .21)
+    val frost = (.06 + .87 * smooth((z - snowline) / 19)) * n.up * n.up
     fun channel(earth: Int, ice: Int) =
         ((earth + (ice - earth) * frost + fleck) * light).roundToInt().coerceIn(0, 255)
     return (channel(102, 177) shl 16) or (channel(94, 198) shl 8) or channel(74, 218)
+}
+
+/** Eight separately cullable groups. The same spruce mask as the distant ridge costs two
+ * faces per tree. Jittered contours and broad gaps in the timber expose the drainage cuts. */
+private fun treeBelts(root: (Float, Float) -> Float): List<Geometry> = List(8) { sector ->
+    val trees = Geometry(232)
+    val random = Random(9151L + sector)
+    val edge = sector / 2
+    val length = if (edge < 2) 128f else 110f
+    val start = (sector % 2) * length - if (edge < 2) 48f else 0f
+    for (row in 0 until 16) for (col in 0 until 52) {
+        val depth = 11f + (row + random.nextFloat()) * 2.42f
+        val along = start + (col + random.nextFloat()) * (length / 52f)
+        val x = when (edge) { 2 -> -depth; 3 -> 160f + depth; else -> along }
+        val z = when (edge) { 0 -> -depth; 1 -> 220f + depth; else -> along }
+        val d = hypot(x - x.coerceIn(0f, 160f), z - z.coerceIn(0f, 220f))
+        if (d > 49f) continue
+        val stand = .61f + .26f * sin(.16f * x + .08f * z) + .23f * cos(.26f * z - .07f * x)
+        val density = if (z < 0 && abs(x - 84) < 11) .14f else stand
+        if (random.nextFloat() > density) continue
+
+        val r = hypot(80f - x, 110f - z)
+        val tx = (110f - z) / r
+        val tz = (x - 80f) / r
+        val height = 5.6f + 6.9f * random.nextFloat() + 1.3f * stand
+        val base = root(x, z) - height * .135f
+        val width = height * (.17f + .105f * random.nextFloat())
+        val lean = height * .085f * (random.nextFloat() - .5f)
+        val sun = (.42f + .51f * random.nextFloat() + .22f * tz).coerceIn(0f, 1f)
+        val flip = random.nextBoolean()
+        val first = trees.size
+        for (i in 0..3) {
+            val crown = i >= 2
+            val right = i % 2 == 1
+            val side = if (right) 1f else -1f
+            val offset = side * width + if (crown) lean else 0f
+            val light = if (crown) .26f + .63f * sun - .17f * side * tx else .15f * sun
+            val color = ((20 + 68 * light).toInt() shl 16) or
+                ((39 + 77 * light).toInt() shl 8) or (38 + 33 * light).toInt()
+            trees.vertex(x + offset * tx, if (crown) base + height else base, z + offset * tz,
+                color, if (flip == right) 0f else 1f, if (crown) 0f else 1f)
+        }
+        trees.face(first, first + 1, first + 2)
+        trees.face(first + 1, first + 3, first + 2)
+    }
+    trees
 }

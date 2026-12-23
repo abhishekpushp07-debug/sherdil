@@ -5,7 +5,6 @@ import app.sherdil.firstnight.ARMOURY_DOOR
 import app.sherdil.rules.Cover
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Shape
-import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import java.util.Random
@@ -20,7 +19,7 @@ import kotlin.math.sin
 /** Destruction removes a whole numbered piece, including its trim. Roofs hide independently. */
 internal fun nightPosts(world: World): Map<Long, Geometry> = buildMap {
     fun add(id: Long, draw: PostBuilder.() -> Unit) {
-        val piece = PostBuilder(world.terrain, id)
+        val piece = PostBuilder(id)
         piece.draw()
         put(id, piece.mesh)
     }
@@ -41,12 +40,14 @@ private fun tone(rgb: Int, light: Double): Int {
     return channel(16) or channel(8) or channel(0)
 }
 
-private class PostBuilder(private val terrain: Terrain, id: Long) {
+private class PostBuilder(id: Long) {
     val mesh = Geometry(205)
     private val random = Random(8021L + id * 907L)
     private fun noise() = random.nextDouble() * 2 - 1
-    private fun floor(x: Double, z: Double) = terrain.height(Vec2(x, z))
-    private fun vertex(p: Vec3, c: Int) = mesh.vertex(p.x.toFloat(), p.y.toFloat(), p.z.toFloat(), c)
+    // Model heights are relative to the visible grade. Use every corner's own Z,
+    // including the downhill side of a wall. The rules retain their original terraces.
+    private fun vertex(p: Vec3, c: Int) =
+        mesh.vertex(p.x.toFloat(), (p.y + nightLevel(p.z)).toFloat(), p.z.toFloat(), c)
 
     private fun quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, colour: Int) {
         val n = ((b - a) cross (d - a)).unit()
@@ -82,24 +83,28 @@ private class PostBuilder(private val terrain: Terrain, id: Long) {
         prism(a - (side + up) * .5, side, up, b - a, tint)
     }
 
-    /** A shared ring profile for dressed sacks, rough stones, barrels and posts. */
+    /** A shared ring profile for dressed sacks, barrels and posts. */
     private fun rounded(
         centre: Vec3, w: Double, d: Double, h: Double, tint: Int,
-        sides: Int = 10, squared: Boolean = false, rock: Boolean = false,
+        sides: Int = 10, squared: Boolean = false, trunk: Boolean = false,
     ) {
         val start = mesh.size
         for (row in 0..2) {
-            val radius = when (row) { 0 -> .87; 1 -> 1.0; else -> if (rock) .64 else .88 }
-            val level = when (row) { 0 -> 0.0; 1 -> .52; else -> 1.0 }
+            val radius = when {
+                trunk -> when (row) { 0 -> 1.0; 1 -> .61; else -> .21 }
+                row == 0 -> .87
+                row == 1 -> 1.0
+                else -> .88
+            }
+            val level = when (row) { 0 -> 0.0; 1 -> if (trunk) .21 else .52; else -> 1.0 }
             fun shape(x: Double) = if (squared) sign(x) * abs(x).pow(.48) else x
             for (i in 0 until sides) {
                 val angle = 2 * PI * i / sides
-                val scale = .5 * radius * if (rock) .94 + .06 * noise() else 1.0
+                val scale = .5 * radius
                 val x = shape(cos(angle))
                 val z = shape(sin(angle))
-                val drop = if (rock && row > 0 && i != 0) .16 * (1 + noise()) else 0.0
                 val light = .59 + .42 * level - x * .19 - z * .08 + .08 * noise()
-                vertex(centre + Vec3(x * w * scale, h * (level - drop), z * d * scale), tone(tint, light))
+                vertex(centre + Vec3(x * w * scale, h * level, z * d * scale), tone(tint, light))
             }
         }
         val cap = vertex(centre + Vec3.UP * h, tone(tint, 1.12))
@@ -123,23 +128,23 @@ private class PostBuilder(private val terrain: Terrain, id: Long) {
         }
         val x = s.x + s.w / 2
         val z = s.y + s.h / 2
-        val y = floor(x, z)
+        val y = 0.0
         val h = piece.kind.height.metres
         when (piece.kind) {
             CoverKind.HUT_WALL -> if (piece.id == ARMOURY_DOOR) door(s, y, h) else wall(s, h, true)
             CoverKind.STONE_WALL_HIGH -> wall(s, h, false)
             CoverKind.SANDBAG_WALL -> sandbags(s, y, h)
             CoverKind.WRECK -> tank(x, y, z, s.w, h)
-            CoverKind.ROCK, CoverKind.BOULDER ->
-                rounded(Vec3(x, y - .15, z), s.w, s.h, h + .15, 0x81776A, rock = true)
+            CoverKind.ROCK, CoverKind.BOULDER -> rock(s, h)
             CoverKind.BERM -> snowbank(s, y, h)
             CoverKind.LOG_PILE -> logs(s, y, h)
             CoverKind.TREE -> {
-                rounded(Vec3(x, y - .12, z), s.w, s.h, h + .12, 0x624638, 12)
+                // The living cedar continues above this wide, tapered root flare.
+                rounded(Vec3(x, y - .12, z), s.w, s.h, h + .12, 0x624638, 12, trunk = true)
                 for (i in 0..9) {
                     val a = i * PI / 5
                     val radial = Vec3(cos(a), 0.0, sin(a))
-                    beam(Vec3(x, y + .45, z) + radial * .42, Vec3(x, y, z) + radial * .57, .14, HEARTWOOD)
+                    beam(Vec3(x, y + .45, z) + radial * .31, Vec3(x, y, z) + radial * .57, .14, HEARTWOOD)
                 }
             }
             CoverKind.FENCE -> {
@@ -158,6 +163,84 @@ private class PostBuilder(private val terrain: Terrain, id: Long) {
         }
     }
 
+    /** A fractured central slab and two smaller outcrops sharing its direction of bedding. */
+    private fun rock(s: Shape.Box, h: Double) {
+        val x = s.x + s.w / 2
+        val z = s.y + s.h / 2
+        val strike = .40 + .36 * noise()
+        val snowy = z > 120.0
+        val granite = if (noise() < 0.0) 0x8B8582 else 0x898989
+        fun slab(cx: Double, cz: Double, scale: Double, height: Double, sides: Int) {
+            val phase = PI * noise()
+            val lean = .23 * noise()
+            val rise = .12 * noise()
+            val ring = doubleArrayOf(.94, 1.0, .94, .87, .93, .80, .60, .33)
+            val levels = doubleArrayOf(-.22, .07, .33, .38, .42, .70, .86, .95)
+            val cap = ring.size * sides
+            val points = Array(cap + 1) { Vec3.ZERO }
+            for (i in 0 until sides) {
+                val a = i * 2 * PI / sides
+                // Break one side along an oblique plane and chip its edge. Neighbouring
+                // strata share the same fracture rather than forming independent rings.
+                val fold = .058 * sin(3 * a + phase) + .038 * sin(5 * a - phase)
+                val cut = minOf(.96 + fold, .67 / maxOf(.1, cos(a - strike - phase)))
+                val tilt = rise * cos(a - strike) + .08 * sin(2 * a - phase)
+                for (row in ring.indices) {
+                    val t = levels[row]
+                    val r = ring[row] * (cut + .039 * noise())
+                    val u = r * cos(a) + lean * t
+                    val v = r * sin(a) + .12 * t * sin(phase)
+                    val shelf = when (row) {
+                        0 -> -.18
+                        7 -> height * (.95 + .035 * noise())
+                        else -> height * (t + tilt * (1 - t * t) + .018 * noise())
+                    }
+                    points[row * sides + i] = Vec3(
+                        x + s.w * .5 * (cx + scale * u), shelf,
+                        z + s.h * .5 * (cz + scale * v),
+                    )
+                }
+            }
+            points[cap] = Vec3(x + s.w * .5 * (cx + scale * lean), height, z + s.h * .5 * cz)
+            val start = mesh.size
+            for (row in ring.indices) for (i in 0 until sides) {
+                val at = row * sides + i
+                val next = row * sides + (i + 1) % sides
+                val prev = row * sides + (i + sides - 1) % sides
+                val spine = points[minOf(cap, at + sides)] - points[maxOf(at - sides, i)]
+                val normal = (spine cross (points[next] - points[prev])).unit()
+                val light = maxOf(0.0, -.82 * normal.x + .55 * normal.y - .18 * normal.z)
+                val shade = .76 + .32 * light + .31 * normal.y + .075 * noise()
+                val frost = snowy && row >= 5 && (row == 7 ||
+                    points[at].y / height + .16 * normal.y + .11 * noise() > .90)
+                val colour = when {
+                    frost -> tone(0xE1E8E9, .89 + .13 * light + .045 * noise())
+                    row == 3 -> tone(granite, shade * .66)
+                    row < 2 -> tone(granite, shade * .69)
+                    else -> tone(granite, shade)
+                }
+                vertex(points[at], colour)
+            }
+            vertex(points[cap], if (snowy) 0xF1F1E7 else tone(granite, 1.28))
+            for (i in 0 until sides) {
+                val a = start + i
+                val b = start + (i + 1) % sides
+                for (row in 0 until ring.lastIndex) {
+                    val l = a + row * sides
+                    val r = b + row * sides
+                    mesh.face(l, l + sides, r)
+                    mesh.face(r, l + sides, r + sides)
+                }
+                mesh.face(start + cap, b + cap - sides, a + cap - sides)
+            }
+        }
+        slab(.0, .0, .88, h, 24)
+        for (side in listOf(-1, 1)) {
+            val a = strike + .29 * noise()
+            slab(side * .63 * cos(a), side * .63 * sin(a), .36, h * (.44 + .21 * noise()), 12)
+        }
+    }
+
     private fun wall(s: Shape.Box, h: Double, hut: Boolean) {
         val east = s.w > s.h
         val length = maxOf(s.w, s.h)
@@ -166,22 +249,20 @@ private class PostBuilder(private val terrain: Terrain, id: Long) {
         val across = if (east) south else Vec3.RIGHT
         val origin = Vec3(s.x + (s.w - length * delta.x) / 2, 0.0, s.y + (s.h - length * delta.z) / 2)
         val armoury = hut && s.x < 60.0
-        // Split long revetments at the authored terrain terraces.
+        // Keep masonry courses short on long stretches of the sloping revetment.
         var start = 0.0
         while (start < length) {
             val end = if (hut || east) length else minOf(length, 3 * (kotlin.math.floor((s.y + start) / 3) + 1) - s.y)
             val lengthHere = end - start
-            val centre = origin + delta * ((start + end) / 2)
-            val y = floor(centre.x, centre.z)
             fun block(u: Double, v: Double, w: Double, height: Double, depth: Double, tint: Int) {
                 val p = origin + delta * (start + u)
-                box(p.x, y + v, p.z, if (east) w else depth, height, if (east) depth else w, tint)
+                box(p.x, v, p.z, if (east) w else depth, height, if (east) depth else w, tint)
             }
             block(lengthHere / 2, -.15, lengthHere, h + .15, thickness, if (hut) HEARTWOOD else 0x47403B)
             val stone = if (!hut) h - .14 else if (armoury) .94 else .58
             for (side in listOf(-1.0, 1.0)) {
                 fun at(u: Double, height: Double, out: Double) = origin + delta * (start + u) +
-                    Vec3.UP * (y + height) + across * ((thickness / 2 + out) * side)
+                    Vec3.UP * height + across * ((thickness / 2 + out) * side)
                 fun panel(u: Double, v: Double, w: Double, height: Double, depth: Double, tint: Int) {
                     val a = at(u, v, depth)
                     val b = at(u + w, v, depth)
@@ -218,7 +299,7 @@ private class PostBuilder(private val terrain: Terrain, id: Long) {
                 val count = if (lengthHere < 5.0) 1 else 2
                 for (k in 0 until count) {
                     val u = (k + .5) * lengthHere / count
-                    panel(u - .54, 1.15, 1.08, 1.13, .094, 0x332822)
+                    if (side < 0) block(u, 1.15, 1.08, 1.13, thickness + .188, 0x332822)
                     for (pane in 0..3) {
                         val tint = if (armoury) 0x485258 else if (pane < 2) 0xE59950 else 0xB7814B
                         panel(u - .46 + (pane % 2) * .49, 1.23 + (pane / 2) * .49, .432, .438, .102, tint)
@@ -290,16 +371,18 @@ private class PostBuilder(private val terrain: Terrain, id: Long) {
     }
 
     private fun logs(s: Shape.Box, y: Double, h: Double) {
-        val r = h / 7
-        for (row in 0..2) for (i in 0 until 4 - row) {
-            val z = s.y + s.h / 2 + (i - (3 - row) * .5) * 2 * r
-            val mid = y + r + .04 + row * (h - 2 * r - .04) / 2 - if (row == 0) .07 else .0
+        // Three, two, one. The 30-degree facets meet both supporting logs beneath each cut.
+        val r = h * .19
+        val rise = (h - 2 * r + .03) / 2
+        for (row in 0..2) for (i in 0 until 3 - row) {
+            val z = s.y + s.h / 2 + (i - (2 - row) * .5) * 2 * r
+            val mid = y + r - .03 + row * rise
             val a = Vec3(s.x + .055 + .05 * noise(), mid, z)
             val b = Vec3(s.x + s.w - .055 + .05 * noise(), mid, z)
             val left = vertex(a, 0xA67748)
             val right = vertex(b, 0xA67748)
-            fun offset(k: Int) = Vec3(0.0, cos(k * PI / 4), sin(k * PI / 4)) * r
-            for (k in 0..7) {
+            fun offset(k: Int) = Vec3(0.0, cos(k * PI / 6), sin(k * PI / 6)) * r
+            for (k in 0..11) {
                 val c = offset(k)
                 val d = offset(k + 1)
                 quad(a + c, a + d, b + d, b + c, tone(0x69432B, 1 + .2 * noise()))
@@ -313,7 +396,7 @@ private class PostBuilder(private val terrain: Terrain, id: Long) {
     private fun tank(x: Double, y: Double, z: Double, w: Double, h: Double) {
         val base = Vec3(x, y, z)
         rounded(base - Vec3.UP * .14, w, w, .57, 0x655F55, 20)
-        val bands = listOf(.36 to IRON, .46 to 0x566763, 1.12 to 0xAB9E7D, 1.29 to 0x4A5D59, 1.98 to IRON)
+        val bands = listOf(.26 to IRON, .46 to 0x566763, 1.12 to 0xAB9E7D, 1.29 to 0x4A5D59, 1.98 to IRON)
         for (i in 0 until 20) {
             fun at(k: Int, dy: Double, r: Double): Vec3 {
                 val a = PI * k / 10
@@ -333,7 +416,7 @@ private class PostBuilder(private val terrain: Terrain, id: Long) {
 
     fun floorsAndStair(lamps: List<Vec2>) {
         fun floorboards(x: Double, z: Double, w: Double, d: Double, n: Int) {
-            val y = floor(x, z) + .015
+            val y = .015
             for (i in 0 until n) {
                 val a = Vec3(x, y, z + i * d / n)
                 val b = a + south * (d / n - .006)
@@ -342,7 +425,7 @@ private class PostBuilder(private val terrain: Terrain, id: Long) {
         }
         floorboards(81.29, 93.29, 5.42, 5.42, 21)
         floorboards(49.79, 92.29, 8.42, 7.42, 29)
-        val y = floor(88.2, 98.05)
+        val y = 0.0
         // The east entrance changes floors at x=87. The roof edge meets the top tread here.
         for (i in 1..12) {
             val x = 88.2 - (i - .5) * .1
@@ -354,15 +437,14 @@ private class PostBuilder(private val terrain: Terrain, id: Long) {
             for (end in listOf(0, 1)) box(88.2 - end * 1.2, y + end * 3, z, .054, .80, .054, IRON)
         }
         for (at in lamps) {
-            val ground = floor(at.x, at.y)
-            box(at.x, ground - .1, at.y, .088, 2.61, .088, IRON)
-            box(at.x, ground + 2.51, at.y, .24, .32, .24, 0xFFCA73)
-            box(at.x, ground + 2.83, at.y, .43, .07, .43, 0x554636)
+            box(at.x, -.1, at.y, .088, 2.61, .088, IRON)
+            box(at.x, 2.51, at.y, .24, .32, .24, 0xFFCA73)
+            box(at.x, 2.83, at.y, .43, .07, .43, 0x554636)
         }
     }
 
     fun signalRoof() {
-        val y = floor(84.0, 95.0) + 3.0
+        val y = 3.0
         // Walkable roof, with narrow standing seams and a fascia clear of the stair.
         box(84.0, y - .16, 96.0, 6.0, .16, 6.0, 0x586565)
         for (i in 0..23) box(81.125 + .25 * i, y, 96.0, .021, .018, 6.02, 0x727A74)
@@ -391,7 +473,7 @@ private class PostBuilder(private val terrain: Terrain, id: Long) {
     }
 
     fun armouryRoof() {
-        val y = floor(54.0, 96.0) + 3.0
+        val y = 3.0
         box(54.3, y - .48, 92.15, 1.62, .47, .35, HEARTWOOD)
         // Shallow sheet-metal gable: folded sheets and raised ribs catch alternate bands of light.
         val ridge = y + 1.33
@@ -410,7 +492,8 @@ private class PostBuilder(private val terrain: Terrain, id: Long) {
                 val sheet = tone(if (i / 12 == 5) 0x776C59 else 0x677775, 1 + noise() * .05)
                 if (side > 0) quad(a, b, c, d, sheet) else quad(b, a, d, c, sheet)
             }
-            box(54.0, y - .28, far, 9.88, .18, .16, HEARTWOOD)
+            box(54.0, y - .28, far, 9.88, .21, .16, HEARTWOOD)
+            box(54.0, y - .04, 96.0 + side * 3.85, 9.20, .19, .31, CEDAR)
         }
         for (x in listOf(49.5, 58.5)) {
             val tip = Vec3(x, ridge, 96.0)
