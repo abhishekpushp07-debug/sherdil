@@ -1,0 +1,30 @@
+package app.sherdil.checkpoint.flow
+
+import app.sherdil.firstnight.*
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import kotlin.test.*
+
+class RadioFlowTest {
+    private fun taken(): Attempt = FirstNight.attempt(7).also {
+        val night = Night.of(it.world)
+        for ((name, value) in listOf("arrived" to 1L, "pressure" to 2L, "postHeld" to true)) night.force(name, value)
+        fun tick(input: Input = Input()) { it.world.keepAlive(); it.world.foes.clear(); it.step(input) }
+        tick()
+        it.world.soldier.pos = Night.of(it.world).radioAt!!
+        tick(Input(take = ChowkiId.RADIO)); tick(Input(take = ChowkiId.RADIO)); tick()
+        assertTrue(Night.of(it.world).radioHeld)
+    }
+
+    @Test
+    fun `He quits right after he took the radio and goes on, and the message is still read to him`() {
+        val night = taken()
+        assertEquals(Phrase.POST, RadioMessage(night).also { }.let { RadioMessage(night, saved = 0).step(night) })
+        val read = assertIs<Reading.Opened>(RECORDS7.read(RECORDS7.write(assertIs<Capture>(RECORDS7.capture(night.world, 1, 4, night.sitting)))))
+        val again = Attempt.resume(FirstNight.mission, FirstNight.rules, read.world, read.sitting!!)
+        // Nothing in the save says how much he has heard, so the host can only leave it out.
+        val radio = RadioMessage(again)
+        val said = (1..300).mapNotNull { again.world.keepAlive(); again.step(Input()); radio.step(again) }
+        assertEquals(Phrase.entries.toList(), said)
+    }
+}

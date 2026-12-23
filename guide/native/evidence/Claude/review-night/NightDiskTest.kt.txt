@@ -1,0 +1,87 @@
+package app.sherdil.checkpoint
+
+import app.sherdil.firstnight.FirstNight
+import app.sherdil.firstnight.Night
+import app.sherdil.firstnight.Attempt
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import java.io.File
+import kotlin.test.*
+import org.junit.jupiter.api.io.TempDir
+
+/** The real first night against the real store. */
+class NightDiskTest {
+    @TempDir lateinit var folder: File
+    private val place = Place(FirstNight.mission.scenario)
+    private fun disk(name: String) = CheckpointStore(DiskFiles(File(folder, name)) { }, records)
+    private val records = Records(FirstNight.REVISION, { id -> place.takeIf { id == it.scenario.id } }, FirstNight.codecs + listOf(StandInCodec("n039"), StandInCodec("n027")))
+    private fun Attempt.no() = FirstNight.mission.steps.indexOf(Night.of(world).step).let { if (it < 0) 5 else it }
+
+    @Test fun real() {
+        val night = FirstNight.attempt(7).also { it.step(Input()) }
+        println("REAL " + Records(1, { place }, FirstNight.codecs).capture(night.world, 1, 1))
+    }
+
+    @Test fun everyTick() {
+        val rules = FirstNight.rules
+        for (level in listOf(Difficulty.RANGROOT, Difficulty.JAWAN)) for (seed in 1L..4L) {
+            val night = FirstNight.attempt(seed, Options(level))
+            val player = ProbePlayer()
+            var refused = 0; var last = ""; var biggest = 0; var opened = 0; var steps = 0
+            val saves = StepSaves(records, Mode.CAMPAIGN, seed, 0)
+            val store = disk("n$level$seed")
+            while (night.world.status == Status.PLAYING && night.world.tick < 9000) {
+                if (night.world.tick % 3 == 0L) night.world.soldier.hp = 100.0
+                night.step(player.work(night.world))
+                if (night.world.status != Status.PLAYING) break
+                when (val made = records.capture(night.world, seed, night.no())) {
+                    is Capture -> if (night.world.tick % 10 == 0L) {
+                        val bytes = records.write(made); biggest = maxOf(biggest, bytes.size)
+                        val back = records.read(bytes)
+                        if (back !is Reading.Opened) fail("tick ${night.world.tick}: $back")
+                        assertEquals(night.world.fingerprint(), back.world.fingerprint()); opened++
+                    }
+                    is Captured.Refused -> { refused++; last = "${night.world.tick} ${made.reason}" }
+                }
+                val step = saves.afterTick(night.world, night.no())
+                if (step is Capture) { steps++; assertEquals(Saved.Done, store.save(step)); assertEquals(night.world.fingerprint(), (store.open() as Found.Game).world.fingerprint()) }
+            }
+            println("TICKS $level $seed: ${night.world.status} at ${night.world.tick} step ${night.no()} steps saved $steps, refused $refused $last, opened $opened, biggest $biggest, foes ${night.world.foes.size}")
+            println("   left on disk: " + (store.offer(level) as? Found.Game)?.let { "${it.header.step} from ${it.from}" })
+        }
+    }
+
+    /** From each step's save the night goes on exactly as in the run that never stopped. */
+    @Test fun goesOn() {
+        for (seed in 1L..3L) {
+            val live = FirstNight.attempt(seed); val player = ProbePlayer()
+            val worlds = mutableListOf<World>()
+            val rules = FirstNight.rules.night()
+            var before = 0; var compared = 0
+            while (live.world.status == Status.PLAYING && live.world.tick < 9000) {
+                val input = player.work(live.world)
+                live.step(input)
+                for (world in worlds) { rules.step(world, input); assertEquals(live.world.fingerprint(), world.fingerprint(), "tick ${live.world.tick}"); compared++ }
+                if (live.world.status == Status.PLAYING && (live.no() != before || live.world.tick % 500 == 0L)) {
+                    before = live.no()
+                    worlds += (records.read(records.write(records.capture(live.world, 1, before) as Capture)) as Reading.Opened).world
+                }
+            }
+            println("GOES ON $seed ${live.world.status} ${live.world.tick}: ${worlds.size} saves, $compared ticks equal")
+        }
+    }
+
+    @Test fun finishedRunTakesTheOlderPlace() {
+        val store = disk("three")
+        fun one(attempt: Long, step: Int) = store.save(records.capture(FirstNight.attempt(attempt).also { it.step(Input()) }.world, attempt, step) as Capture)
+        one(1, 1); one(1, 2)          // A, not finished
+        for (s in 1..4) one(2, s)     // B, played to the end
+        println("AFTER B WON: offered " + (store.offer(Difficulty.JAWAN) as Found.Game).header)
+        one(3, 1)                     // C begins
+        println("FILES " + File(folder, "three").list()!!.sorted())
+        for (f in File(folder, "three").listFiles()!!.sorted()) println("   ${f.name} attempt " + (records.read(f.readBytes()) as Reading.Opened).header.let { "${it.attempt} step ${it.step}" })
+    }
+}
+
+/** withNight is internal, so by its JVM name. */
+fun Rules.night(): Rules = Class.forName("app.sherdil.firstnight.NightKt").methods.first { it.name.startsWith("withNight") && it.parameterCount == 2 }.invoke(null, this, "x") as Rules

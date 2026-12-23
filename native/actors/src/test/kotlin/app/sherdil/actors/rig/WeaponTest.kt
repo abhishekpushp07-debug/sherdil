@@ -1,6 +1,7 @@
 package app.sherdil.actors.rig
 
 import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.rig.tools.FAR_GUNS
 import app.sherdil.actors.rig.tools.GUNS
 import app.sherdil.actors.rig.tools.Mesh
 import app.sherdil.rules.Gun
@@ -10,11 +11,15 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.WeaponClass
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+/** 60 pixels for the longest weapon. */
+private const val PIXEL = 1.25 / 60
 
 /** Every weapon of the rules has one mesh that fits its sockets and is known by its outline. */
 class WeaponTest {
@@ -45,14 +50,18 @@ class WeaponTest {
 
     @Test
     fun `near meshes keep to about 1500 triangles and far ones to about 300`() {
-        println(Weapon.entries.joinToString(prefix = "Weapon triangles: ") { "${it.id} ${GUNS.getValue(it).whole.triangles}/${GUNS.getValue(it).far.triangles}" })
-        for ((weapon, gun) in GUNS) assertTrue(gun.whole.triangles <= 1550 && gun.far.triangles <= 330, "$weapon ${gun.whole.triangles} ${gun.far.triangles}")
+        println(Weapon.entries.joinToString(prefix = "Weapon triangles: ") { "${it.id} ${GUNS.getValue(it).whole.triangles}/${FAR_GUNS.getValue(it).whole.triangles}" })
+        for ((weapon, gun) in GUNS) assertTrue(gun.whole.triangles <= 1550 && FAR_GUNS.getValue(weapon).whole.triangles <= 330, "$weapon")
     }
 
     @Test
     fun `hands, eye and shoulder find the part that each socket names`() {
         for ((weapon, sockets) in SOCKETS) {
             val gun = GUNS.getValue(weapon)
+            // The launcher borrows the stock of its rifle.
+            val needed = if (weapon == Weapon.KHUKRI) emptyList()
+            else listOf(sockets.support, sockets.sight, sockets.feed, sockets.bolt) + if (weapon in listOf(Weapon.PISTOL, Weapon.UBGL)) emptyList() else listOf(sockets.butt)
+            assertTrue(null !in needed, "$weapon lacks a socket")
             val named = listOf("grip" to sockets.grip.at, "support" to sockets.support?.at, "butt" to sockets.butt, "feed" to sockets.feed, "bolt" to sockets.bolt, "rear" to sockets.sight?.rear, "front" to sockets.sight?.front)
             for ((name, at) in named) if (at != null) gun.whole.gap(at).let { assertTrue(it < 0.015, "$weapon: $name lies ${it * 1000} mm off the metal") }
             gun.action?.gap(sockets.bolt!!)?.let { assertTrue(it < 0.015, "$weapon: he pulls ${it * 1000} mm beside the bolt") }
@@ -60,6 +69,44 @@ class WeaponTest {
             if (weapon == Weapon.SMG) assertTrue(gun.box!!.points().all { it.x < 0.01 } && gun.box!!.points().minOf { it.x } < -0.15, "the box goes in from the left")
             if (weapon == Weapon.LMG) assertTrue(gun.body.points(gun.body.parts.getValue(Surface.CANVAS).asList()).map { it.x }.average() < -0.03, "the belt comes from the left")
         }
+    }
+
+    @Test
+    fun `the box of the AK bends forward more than any other`() {
+        /** How far the foot of a box lies ahead of its top, for the length it hangs down. */
+        fun bend(weapon: Weapon): Double = GUNS.getValue(weapon).box!!.points().let { all ->
+            val (low, high) = all.minOf { it.y } to all.maxOf { it.y }
+            fun middle(y: Double) = all.filter { abs(it.y - y) < 0.2 * (high - low) }.let { near -> (near.minOf { it.z } + near.maxOf { it.z }) / 2 }
+            (middle(high) - middle(low)) / (high - low)
+        }
+        val bends = listOf(Weapon.AK, Weapon.INSAS, Weapon.CARBINE, Weapon.DMR).associateWith(::bend)
+        println("Bend of the box: " + bends.entries.joinToString { "%s %.2f".format(it.key.id, it.value) })
+        assertTrue(bends.getValue(Weapon.AK) > 0.35 && bends.filterKeys { it != Weapon.AK }.values.all { it < 0.25 }, "$bends")
+    }
+
+    @Test
+    fun `from afar nothing floats beside the gun`() {
+        /** Metres between a connected piece and the nearest other one, for the piece that is farthest off. */
+        fun loose(mesh: Mesh): Double {
+            val pieces = Measure.shells(mesh.places, mesh.corners)
+            // Points along all edges, since two parts may cross without a corner of one inside the other.
+            val edges = pieces.map { piece ->
+                piece.indices.flatMap { i ->
+                    val (a, b) = mesh.points(listOf(piece[i], piece[if (i % 3 == 2) i - 2 else i + 1]))
+                    val steps = ceil((b - a).length / 0.005).toInt().coerceAtLeast(1)
+                    (0..steps).map { mix(a, b, it / steps.toDouble()).array() }
+                }
+            }
+            fun inside(points: List<DoubleArray>, piece: IntArray) = points.any { Measure.winding(mesh.places, piece, it) > 0.5 }
+            return pieces.indices.maxOf { one ->
+                (pieces.indices - one).minOfOrNull { two ->
+                    if (inside(edges[one], pieces[two]) || inside(edges[two], pieces[one])) 0.0 else edges[one].minOf { Measure.distance(mesh.places, pieces[two], it) }
+                } ?: 0.0
+            }
+        }
+        val gaps = FAR_GUNS.mapValues { loose(it.value.whole) * 1000 }
+        println("Widest gap from afar in mm: " + gaps.entries.joinToString { "%s %.1f".format(it.key.id, it.value) })
+        for ((weapon, gap) in gaps) assertTrue(gap < 4, "$weapon: a part floats $gap mm off")
     }
 
     @Test
@@ -80,32 +127,10 @@ class WeaponTest {
 
     @Test
     fun `no two weapons share an outline at 60 pixels`() {
-        val masks = GUNS.mapValues { mask(it.value.far) }
-        val pairs = Weapon.entries.flatMap { a -> Weapon.entries.filter { it > a }.map { b -> Triple(a, b, overlap(masks.getValue(a), masks.getValue(b))) } }
+        val masks = FAR_GUNS.mapValues { it.value.whole.let { mesh -> Outline.mask(mesh.places, mesh.corners, PIXEL) } }
+        val pairs = Weapon.entries.flatMap { a -> Weapon.entries.filter { it > a }.map { b -> Triple(a, b, Outline.overlap(masks.getValue(a), masks.getValue(b))) } }
         println("Weapon outlines, most alike: " + pairs.sortedByDescending { it.third }.take(6).joinToString { "%s %s %.2f".format(it.first, it.second, it.third) })
         for ((a, b, share) in pairs) assertTrue(share < 0.85, "$a and $b overlap by $share")
-        assertTrue(overlap(masks.getValue(Weapon.INSAS), mask(GUNS.getValue(Weapon.INSAS).far)) > 0.99, "a copy must be caught")
-    }
-
-    /** The pixels that a weapon covers from the side, with 60 pixels for the longest. */
-    private fun mask(mesh: Mesh): Set<Pair<Int, Int>> {
-        val pixel = 1.25 / 60
-        val p = mesh.points()
-        return mesh.corners.toList().chunked(3).flatMap { (a, b, c) ->
-            val t = listOf(p[a], p[b], p[c]).map { -it.z / pixel to it.y / pixel }
-            fun side(u: Pair<Double, Double>, v: Pair<Double, Double>, x: Double, y: Double) = (v.first - u.first) * (y - u.second) - (v.second - u.second) * (x - u.first)
-            val whole = side(t[0], t[1], t[2].first, t[2].second)
-            if (abs(whole) < 1e-9) return@flatMap emptyList()
-            (Math.floor(t.minOf { it.first }).toInt()..t.maxOf { it.first }.toInt()).flatMap { x ->
-                (Math.floor(t.minOf { it.second }).toInt()..t.maxOf { it.second }.toInt()).filter { y ->
-                    (0..2).all { side(t[it], t[(it + 1) % 3], x + 0.5, y + 0.5) * whole >= 0 }
-                }.map { x to it }
-            }
-        }.toSet()
-    }
-
-    /** What two outlines share at best when one may slide over the other. */
-    private fun overlap(a: Set<Pair<Int, Int>>, b: Set<Pair<Int, Int>>) = (-6..6).maxOf { dx ->
-        (-3..3).maxOf { dy -> b.count { (x, y) -> (x + dx to y + dy) in a }.let { it.toDouble() / (a.size + b.size - it) } }
+        assertTrue(masks.getValue(Weapon.INSAS).let { Outline.overlap(it, it) } > 0.99, "a copy must be caught")
     }
 }
