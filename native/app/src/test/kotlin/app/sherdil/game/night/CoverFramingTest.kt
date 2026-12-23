@@ -1,6 +1,9 @@
 package app.sherdil.game.night
 
 import app.sherdil.rules.*
+import app.sherdil.actors.rig.Bone
+import app.sherdil.actors.rig.JOINT_FLOATS
+import app.sherdil.actors.rig.joint
 import kotlin.math.abs
 import kotlin.math.hypot
 import org.junit.Assert.*
@@ -11,13 +14,14 @@ class CoverFramingTest {
         val game = NightSession()
         val world = game.world
         val man = world.soldier
+        val actor = PatrolPose(man.id, true)
         val wide = ChaseCamera().apply { resize(960, 540) }
         val fold = ChaseCamera().apply { resize(540, 540) }
         var initial = .0
         var last = .0
         var exchange = 0
         game.frame(0L)
-        for (tick in 1..1580) {
+        for (tick in 1..1596) {
             val time = tick * 33_333_334L
             when (tick) {
                 23, 122, 170 -> game.pressStance(3, time / 1_000_000L)
@@ -29,6 +33,7 @@ class CoverFramingTest {
                 game.cover(tick < 295 || tick > 1540)
             }
             game.frame(time)
+            actor.observe(world)
             if (tick < 294) continue
             if (tick == 294) assertEquals(Guard.DUCKED, man.guard)
             if (tick in 335..1540) {
@@ -48,15 +53,21 @@ class CoverFramingTest {
             if (tick > 294) assertTrue("jump at $tick from $last to $distance", abs(distance - last) < .38)
             last = distance
             if (tick in 1331..1540) {
-                val y = snowHeight(man.pos.y)
+                val m = actor.matrices(world)
+                val offset = Bone.HEAD.joint * JOINT_FLOATS
                 for (camera in listOf(wide, fold)) {
-                    val boot = camera.project(man.pos.x, y, man.pos.y)
-                    val head = camera.project(man.pos.x, y + 1.8, man.pos.y)
-                    val height = boot.y - head.y
                     val width = if (camera === wide) 960 else 540
-                    assertTrue("framing $width, soldier height $height", height in (if (width == 960) 155f else 125f)..232f)
-                    assertTrue("foot $boot", boot.y < 518 && head.y > 20 && boot.depth > 0)
-                    assertTrue("shoulder offset $boot", boot.x / width in .34f.. .455f)
+                    // Measure the moving head and a 24 cm helmet span in the actual rig.
+                    fun head(side: Double): ScreenPoint {
+                        fun axis(i: Int) = m[offset + i] * side + m[offset + i + 4] * 1.64 +
+                            m[offset + i + 8] * .012 + m[offset + i + 12]
+                        return camera.project(axis(0), axis(1), axis(2))
+                    }
+                    val centre = head(.0)
+                    val span = kotlin.math.hypot(head(.12).x - head(-.12).x, head(.12).y - head(-.12).y)
+                    assertTrue("small helmet $span on $width at $tick", span > if (width == 960) 64f else 42f)
+                    assertTrue("helmet $centre at $tick", centre.depth > .0 && centre.y in 130f..355f)
+                    assertTrue("shoulder $centre on $width", centre.x / width in .13f.. .39f)
                     for (shot in world.events.filterIsInstance<Event.Shot>()) {
                         val foe = world.foe(if (shot.who == man.id) shot.target else shot.who) ?: continue
                         val p = camera.projectFigure(foe)

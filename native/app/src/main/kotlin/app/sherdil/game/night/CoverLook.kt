@@ -29,13 +29,13 @@ internal class CoverLook {
                 // The first exposed sample starts the clock at zero elapsed time.
                 val wait = minOf(dt, TICKS_PER_SECOND + 1 - held)
                 held += wait
-                travel = minOf(20, travel + dt - wait)
+                travel = minOf(38, travel + dt - wait)
             } else {
                 travel = maxOf(0, travel - dt)
                 if (travel == 0) held = 0
             }
         }
-        val u = travel / 20.0
+        val u = travel / 38.0
         return u * u * (3 - 2 * u)
     }
 }

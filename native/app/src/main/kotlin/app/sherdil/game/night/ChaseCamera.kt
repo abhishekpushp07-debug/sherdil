@@ -148,7 +148,7 @@ internal class ChaseCamera {
         // outside boom and lower its pivot without changing the look angle.
         // Keep the interior clearance and the existing field of view.
         val low = posture.prone
-        val pivot = .90 - .48 * low
+        val normalPivot = .90 - .48 * low
         val boom = 1.0 - .30 * low * (1.0 - room)
         val normalReach = boom * (yardReach + room * (4.25 * cos(inside) - yardReach))
         val normalLift = boom * (yardLift + room * (4.25 * sin(inside) - yardLift))
@@ -160,12 +160,15 @@ internal class ChaseCamera {
             setLens()
         }
         val blend = optic.blend
-        // Keep the optic's sight line. For a sustained peek, shorten the arm
-        // about the same pivot so the mountain horizon stays under the finger.
+        // Pivot the close view around the shooting shoulder. Retain the
+        // player's exact look angle. On a Fold allow more space beside the gun.
         val peek = coverLook.advance(world) * (1 - blend) * (1 - room) * (1 - low)
-        val reach = normalReach * (1 - .415 * peek)
-        val lift = normalLift * (1 - .415 * peek)
-        val shift = optic.shoulderSide(normalReach) * blend + .68 * peek
+        val pivot = normalPivot + .56 * peek
+        val closePitch = Math.toRadians(look)
+        val arm = if (landscape) 1.51 else 1.80
+        val reach = normalReach + (arm * cos(closePitch) - normalReach) * peek
+        val lift = normalLift + (-arm * sin(closePitch) - normalLift) * peek
+        val shift = optic.shoulderSide(normalReach) * blend + (if (landscape) .61 else .50) * peek
         eyeX = foot.x - sinYaw * reach + cosYaw * shift
         eyeZ = foot.y + cosYaw * reach + sinYaw * shift
         eye = Vec2(eyeX, eyeZ)
