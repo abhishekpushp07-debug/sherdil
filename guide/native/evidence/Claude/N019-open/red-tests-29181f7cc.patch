@@ -1,0 +1,121 @@
+From 29181f7cc0693ed471aeb0e118d86cac56ac05be Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 03:30:52 +0000
+Subject: [PATCH] N019.14 N019.15 N019.16: red tests for what is still wrong on
+ slopes, stairs and terraces
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FchHRj6bPYuZbt5UVLKNmk
+---
+ .../kotlin/app/sherdil/actors/walk/PostTest.kt  | 12 ++++++++++++
+ .../app/sherdil/actors/walk/RaisedTest.kt       |  8 ++++++++
+ .../kotlin/app/sherdil/actors/walk/SlopeTest.kt | 17 +++++++++++++++++
+ .../app/sherdil/actors/walk/StairsTest.kt       | 16 ++++++++++++++++
+ .../app/sherdil/actors/walk/TerraceTest.kt      |  4 ++++
+ 5 files changed, 57 insertions(+)
+
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/walk/PostTest.kt b/native/actors/src/test/kotlin/app/sherdil/actors/walk/PostTest.kt
+index a135e3d7e..515969ce7 100644
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/walk/PostTest.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/walk/PostTest.kt
+@@ -81,4 +81,16 @@ class PostTest {
+         hold(0.0, crouched) { it.flight() }
+         for (case in all) assertEquals(43.0, case.take.contacts.last().at.y, 0.03, case.name)
+     }
++
++    // Not good yet
++
++    @Test fun `down the south slope he sprints without a boot in a step`() = hold(10.0, cases(::down, Gait.SPRINT, Stance.STAND, angles)) { it.sunk() }
++
++    @Test fun `he walks up the roof stair without a boot in it`() = hold(5.0, cases(::stair, Gait.WALK, Stance.STAND, listOf(0))) { it.sunk() }
++
++    @Test fun `he comes down the roof stair on boots that stay out of it`() {
++        val all = upright.flatMap { cases({ stair(5.1 - it - 1e-9) }, it, Stance.STAND, listOf(0)) } + cases({ stair(5.1 - it - 1e-9) }, Gait.WALK, Stance.CROUCH, listOf(0))
++        hold(5.0, all) { it.sunk() }
++        hold(45.0, all) { it.speed(true, BOOTS) }
++    }
+ }
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/walk/RaisedTest.kt b/native/actors/src/test/kotlin/app/sherdil/actors/walk/RaisedTest.kt
+index 0f96c2153..1357362fd 100644
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/walk/RaisedTest.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/walk/RaisedTest.kt
+@@ -117,4 +117,12 @@ class RaisedTest {
+         assertTrue(climb.measure.slide().value < 1, "${climb.measure.slide()}")
+         assertTrue(climb.hips.pelvisStep().value < 105, "${climb.hips.pelvisStep()}")
+     }
++
++    // Not good yet
++
++    @Test fun `from a crouch he climbs over low cover as smoothly as from his feet`() {
++        val crouched = climbs - upright.toSet()
++        hold(1.0, crouched) { it.measure.slide().value }
++        hold(55.0, crouched) { it.measure.speed(true, BOOTS).value }
++    }
+ }
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/walk/SlopeTest.kt b/native/actors/src/test/kotlin/app/sherdil/actors/walk/SlopeTest.kt
+index 2ddaee4bb..3dab69ce7 100644
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/walk/SlopeTest.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/walk/SlopeTest.kt
+@@ -108,4 +108,21 @@ class SlopeTest {
+         val level = ahead(0.0)
+         assertTrue(ahead(-0.3) < 0.9 * level && ahead(0.3) > level, "${ahead(-0.3)} m down, $level m level, ${ahead(0.3)} m up")
+     }
++
++    // Not good yet
++
++    @Test fun `he walks up, down and across the steepest slopes with a boot always on the ground`() =
++        hold(0.0, every(listOf(Gait.WALK), listOf(up(0.4), up(0.5), down(0.2), down(0.4), down(0.5), aslant, ridge(0.5))) { it.flight() })
++
++    @Test fun `he sprints up the steepest slope without leaping farther than on level ground`() {
++        val level = walkOn(plane(0.0, 0.0), input = stick(Gait.SPRINT)).flight().value
++        hold(level + 40, every(listOf(Gait.SPRINT), listOf(up(0.5), aslant, ridge(0.5))) { it.flight() })
++    }
++
++    @Test fun `setting off across the steepest slope he dips no boot into it, and crouched he does not float`() {
++        hold(5.0, every(listOf(Gait.WALK), across(0.5)) { it.sunk() })
++        hold(30.0, every(listOf(Gait.WALK), across(0.5) + down(0.5), 8, Stance.CROUCH) { it.flight() })
++    }
++
++    @Test fun `running across a slope of 40 in 100 flings no boot about`() = hold(20.0, every(listOf(Gait.RUN), across(0.4), 8) { it.speed(true, BOOTS) })
+ }
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/walk/StairsTest.kt b/native/actors/src/test/kotlin/app/sherdil/actors/walk/StairsTest.kt
+index 006af7e3c..3fba30408 100644
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/walk/StairsTest.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/walk/StairsTest.kt
+@@ -119,4 +119,20 @@ class StairsTest {
+         assertTrue(last < 39.6, "he goes down")
+         assertTrue(walk.measure.flight().value == 0.0, "in the air for ${walk.measure.flight()}")
+     }
++
++    // Not good yet
++
++    @Test fun `on every stair and terrace a boot goes 2 cm over each edge`() {
++        for ((deep, high) in listOf(step to 0.17, 0.30 to 0.17, 0.28 to 0.16, 3.0 to 0.5)) assertTrue(overEdges(deep, high).min() > 20, "$deep m treads: ${overEdges(deep, high).min()} mm")
++    }
++
++    @Test fun `he climbs stairs 28 cm deep with a boot always down`() {
++        val flight = walk(170, slow, ground = stairs(0.28, 0.16)).measure.flight()
++        assertTrue(flight.value == 0.0, "in the air for $flight")
++    }
++
++    @Test fun `going down stairs not even his farthest step reaches as far as on level ground`() {
++        val farthest = reaches(step, 0.0).second
++        for ((deep, high) in down) assertTrue(reaches(deep, high).second < 0.9 * farthest, "$deep m treads: ${reaches(deep, high).second} m ahead, against $farthest on level ground")
++    }
+ }
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/walk/TerraceTest.kt b/native/actors/src/test/kotlin/app/sherdil/actors/walk/TerraceTest.kt
+index 83346c5f9..23bf2fb09 100644
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/walk/TerraceTest.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/walk/TerraceTest.kt
+@@ -64,4 +64,8 @@ class TerraceTest {
+         hold(45.0, listOf(true, false).flatMap { cases(Gait.WALK, it) + cases(Gait.RUN, it) }) { it.speed(true, BOOTS) }
+ 
+     @Test fun `no boot goes deep into a terrace, whatever he does`() = hold(140.0, everywhere) { it.sunk() }
++
++    // Not good yet
++
++    @Test fun `no boot or shin ever goes through the edge of a terrace`() = hold(5.0, everywhere) { it.sunk() }
+ }
+-- 
+2.43.0
+

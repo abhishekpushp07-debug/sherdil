@@ -1,0 +1,2 @@
+rest-crouched.patch: puts back the one stop in 1200 that is left out of RestOnStepsTest: crouched, down the roof stair, a tap at 45 degrees after 66 ticks. Missing: his boot comes to rest up to 5 ticks later than two seconds after he stops.
+red-tests-29181f7cc.patch: 12 tests, 11 of them red at eccfd941d, for slopes, stairs, terraces, raised floors and the roof stair. Missing: apply and run them again. The later stair and slope commits should have cured some, and the names may clash with new tests.
