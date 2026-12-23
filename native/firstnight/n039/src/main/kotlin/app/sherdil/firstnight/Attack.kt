@@ -1,5 +1,6 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.squads.fairPoint
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -11,7 +12,10 @@ import app.sherdil.rules.contains
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
+import app.sherdil.rules.length
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
 import kotlin.math.max
 
 const val HUT_HEALTH = 100
@@ -20,6 +24,7 @@ private const val HUT_METRES = 4.0
 
 internal val FLARE_TICKS = ticks(20)
 private const val ROOM_TO_STAND = 1.0
+private const val ROW_METRES = 0.8
 
 /** A blocked group looks for another way in after this long. */
 private val PATIENCE = ticks(10)
@@ -34,11 +39,16 @@ internal fun Night.attack(world: World) {
     }
     if (since == FLARE_TICKS) burnOut(world)
     for (probe in defend.probes) if (since >= probe.enters) send(world, probe, since)
-    hutLoss += world.foes.count { it.hostile && metresFrom(defend.hut.walls, it.pos) <= HUT_METRES }
+    // Whoever gave up or runs away has given up the attack too.
+    val minds = Minds.of(world)
+    hutLoss += world.foes.count { it.hostile && !minds[it].out && isAtHut(it.pos) }
     if (hutHealth <= 0.0) {
         world.status = Status.LOST
         world.events += NightEvent.HutBurnt
-    } else if (since >= ticks(defend.seconds) && ready) postHeld = true
+    } else if (since >= ticks(defend.seconds) && ready) {
+        postHeld = true
+        givenOrders.clear()
+    }
 }
 
 /** The light goes and the fence falls on the same tick. Someone may have broken the fence before. */
@@ -75,16 +85,26 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
             world.foes += Foe(man.id, man.kind, at, man.kind.hp, man.routine).also { it.heading = headingOf(goal - at) }
             world.events += NightEvent.Entered(man.id)
         }
-        givenOrders[man.id] = goal
+        givenOrders[man.id] = beside(goal, index - (probe.men.size - 1) / 2.0)
     }
+}
+
+/** Men of one group stand in a row along the wall of the hut, so that all of them have room. */
+private fun Night.beside(goal: Vec2, places: Double): Vec2 {
+    val way = goal - defend.hut.walls.nearest(goal)
+    return goal + Vec2(-way.y, way.x) * (places * ROW_METRES / way.length)
 }
 
 /** The director's rule for a fair entry, and a place that nobody stands on. */
 private fun mayEnter(world: World, at: Vec2) =
     fairPoint(world, at) && world.foes.none { it.hp > 0.0 && distance(it.pos, at) < ROOM_TO_STAND }
 
-private fun metresFrom(box: Shape.Box, at: Vec2) =
-    distance(at, Vec2(at.x.coerceIn(box.x, box.x + box.w), at.y.coerceIn(box.y, box.y + box.h)))
+/** Near enough to do the hut harm. */
+internal fun Night.isAtHut(at: Vec2) = metresFrom(defend.hut.walls, at) <= HUT_METRES
+
+private fun metresFrom(box: Shape.Box, at: Vec2) = distance(at, box.nearest(at))
+
+internal fun Shape.Box.nearest(to: Vec2) = Vec2(to.x.coerceIn(x, x + w), to.y.coerceIn(y, y + h))
 
 /** The hut loses health for each tick that each man stands beside it. Whole numbers keep the last tick exact. */
 val Night.hutHealth get() = max(0.0, HUT_HEALTH - hutLoss * HUT_LOSS / ticks(1).toDouble())

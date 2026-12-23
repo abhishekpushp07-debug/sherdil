@@ -33,13 +33,17 @@ private const val OPEN_METRES = 1e6
 fun inFrontArc(at: Vec2, facing: Double, point: Vec2) =
     point == at || abs(turn(facing, headingOf(point - at))) <= FRONT_HALF_ANGLE
 
-/** Where a flanker at a place should go against a man last seen here, facing this way. Null when nowhere is free. */
-fun flankGoal(world: World, from: Vec2, known: Vec2, facing: Double): Vec2? {
+/** Two men this close to each other would be in each other's way. */
+private const val ELBOW_METRES = 1.5
+
+/** Where a flanker at a place should go against a man last seen here, facing this way, and not where others go. Null when nowhere is free. */
+fun flankGoal(world: World, from: Vec2, known: Vec2, facing: Double, others: List<Vec2> = emptyList()): Vec2? {
     val grid = gridOf(world)
     var best: Vec2? = null
     var least = Double.MAX_VALUE
     for (off in 75..180 step 15) for (side in 1 downTo -1 step 2) {
         val goal = known + forward(facing + side * off * PI / 180) * FLANK_METRES
+        if (others.any { distance(it, goal) < ELBOW_METRES }) continue
         if (!grid.clear(goal, goal) || !grid.isOpen(goal.x.toInt(), goal.y.toInt())) continue
         // Any goal behind cover comes before every goal in the open.
         val metres = distance(from, goal) + if (isHidden(world, goal, known)) 0.0 else OPEN_METRES

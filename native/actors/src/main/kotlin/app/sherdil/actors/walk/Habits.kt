@@ -30,6 +30,12 @@ internal class Habits(private val id: Long, private val seed: Long) {
         return StrictMath.sin(turn + 0.35 * StrictMath.sin(turn))
     }
 
+    /** How far he leans his weight to one side, in metres. It goes slowly over and back, never quite in time with his breath. */
+    fun shift(tick: Long): Double {
+        val turn = 2 * PI * (tick * DT / (2.3 * breathSeconds) + glanceStart)
+        return 0.009 * StrictMath.sin(turn + 0.8 * StrictMath.sin(turn))
+    }
+
     /** How far he looks aside, in radians. Once in every few seconds he turns his head, holds it and comes back. */
     fun glance(tick: Long): Double {
         val time = tick / glanceTicks + glanceStart
