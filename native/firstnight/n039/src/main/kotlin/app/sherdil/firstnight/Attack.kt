@@ -97,11 +97,10 @@ private fun startle(world: World) {
     }
 }
 
-/** Where the men of this group come in at an entry. More men than it has places form a second row, 2 m farther in. */
-internal fun Probe.placesAt(entry: Probe): List<Vec2> = men.indices.map { index ->
-    val at = entry.men[index % entry.men.size].pos
-    val way = goal - at
-    at + way * (index / entry.men.size * SECOND_ROW_METRES / way.length)
+/** The places where this group may come in at an entry. Behind those of its men lies a second row, 2 m farther in. */
+internal fun Probe.placesAt(entry: Probe): List<Vec2> {
+    val row = entry.men.map { it.pos }
+    return row + row.map { at -> (goal - at).let { way -> at + way * (SECOND_ROW_METRES / way.length) } }
 }
 
 private fun Night.send(world: World, probe: Probe, since: Int) {
@@ -113,8 +112,8 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
     if (probe.men.none { it.id in orders }) {
         val mayReroute = since >= max(probe.enters + PATIENCE, probe.advances)
         // They come all together or not at all, because a squad takes nobody in later.
-        val places = (listOf(probe) + if (mayReroute) defend.probes else emptyList()).map(probe::placesAt)
-            .find { places -> places.all { mayEnter(world, it) } } ?: return
+        val places = (listOf(probe) + if (mayReroute) defend.probes else emptyList())
+            .map { entry -> probe.placesAt(entry).filter { mayEnter(world, it) } }.find { it.size >= probe.men.size } ?: return
         for ((man, at) in probe.men zip places) {
             world.foes += Foe(man.id, man.kind, at, man.kind.hp, man.routine).also { it.heading = headingOf(goal - at) }
             world.events += NightEvent.Entered(man.id)

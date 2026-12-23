@@ -87,6 +87,16 @@ class SquadsTest {
     }
 
     @Test
+    fun `Squads · if he sees only one man's place, the group still comes in time and whole by its own entry`() {
+        val attempt = night(Vec2(94.5, 114.3))
+        attempt.world.foes.clear()
+        attempt.wait(ticks(75))
+        val men = groups[1].map { assertNotNull(attempt.world.foe(it), "Man $it is late") }
+        assertTrue(men.all { it.pos.x > 120.0 }, "They come from ${men.map { it.pos }}")
+        assertTrue(groups[1] in attempt.squads())
+    }
+
+    @Test
     fun `Squads · every group can walk to its goal from every entry of this night`() {
         val attempt = night()
         val probes = Night.of(attempt.world).defend.probes
