@@ -25,6 +25,13 @@ data class Contact(val foot: Side, val at: Vec3, val surface: Surface, val tick:
 /** No legal move covers more ground in one tick. Anything longer is a new place. */
 private const val LONGEST_MOVE = 0.35
 
+/** So many ticks ahead he sees a slope. The height of his hips lags by as much. */
+private const val LEAD_TICKS = 2 / (14 * DT)
+
+/** A foot lands about this far ahead, and his hips take up this share of the way down between both feet. */
+private const val STEP_AHEAD = 0.3
+private const val DIP = 0.45
+
 /** Moves one body's limbs by what the finished ticks of the world show. It only reads the world. */
 class Walker(val id: Long, seed: Long = 0) {
     private val habits = Habits(id, seed)
@@ -114,7 +121,12 @@ class Walker(val id: Long, seed: Long = 0) {
             fun Spring.near(base: Spring, heading: Double, most: Double) = follow(base.at + turn(base.at, heading).coerceIn(-most, most))
             chest.near(course.hips, course.aim + 0.2 * course.twist, 0.57)
             head.near(chest, course.aim + calm * habits.glance(tick), 1.2)
-            ground.follow(world.terrain.height(course.root))
+            // His hips follow the ground that he is about to reach, or they would trail behind every slope.
+            val soon = course.root + course.moved * LEAD_TICKS
+            val step = course.travel * STEP_AHEAD
+            // Downhill the next foot lands lower, and his hips go down for it.
+            val fall = if (still) 0.0 else max(0.0, world.terrain.height(soon - step) - world.terrain.height(soon + step))
+            ground.follow(world.terrain.height(soon) - DIP * fall)
             val beat = 2 * PI * (legs.left.cycle + 0.05)
             bob += (stride.bob * StrictMath.cos(beat) + stride.bobLate * StrictMath.sin(beat) - bob) * 0.7
             // Over the foot that has just landed, and there before the other one lifts.
