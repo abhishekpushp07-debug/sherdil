@@ -362,7 +362,7 @@ class PairTest {
         for (change in listOf<Mind.() -> Unit>({ enter(State.Alert(Vec2(15.0, 30.0))) }, { follow(State.Alert(Vec2(15.0, 30.0))) })) {
             val twin = world.copy()
             assertTrue(twin.mind().way!!.x > 0.0)
-            twin.mind().change()
+            change(twin.mind())
             assertNull(twin.mind().way)
         }
     }
