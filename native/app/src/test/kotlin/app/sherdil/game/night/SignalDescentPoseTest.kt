@@ -13,6 +13,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SignalDescentPoseTest {
+    private fun capture(record: (DataOutputStream, DataOutputStream) -> Unit) {
+        val report = File("build/reports/signal-descent.bin")
+        requireNotNull(report.parentFile).mkdirs()
+        val flight = report.resolveSibling("signal-flight.bin")
+        DataOutputStream(report.outputStream().buffered()).use { exit ->
+            DataOutputStream(flight.outputStream().buffered()).use { steps -> record(exit, steps) }
+        }
+    }
+
     private fun FloatBuffer.boot(socket: Socket): Vec3 {
         val point = socket.rest.at
         fun axis(i: Int): Double {
@@ -23,12 +32,11 @@ class SignalDescentPoseTest {
     }
 
     @Test fun stepOntoSnowWithoutPullingEitherFootBackUnderTheStairs() {
-        val report = File("build/reports/signal-descent.bin")
-        requireNotNull(report.parentFile).mkdirs()
         val boots = listOf(Socket.HEEL_L, Socket.TOE_L, Socket.HEEL_R, Socket.TOE_R)
         var largest = .0
         var frame = 0
-        DataOutputStream(report.outputStream().buffered()).use { out ->
+        var descending = 0
+        capture { out, steps ->
             // Leave the roof at both paces, with and without a pause. Each
             // arrives at the last tread on a different walking phase.
             for (pause in listOf(0, 20)) for (speed in listOf(.50, .85)) {
@@ -40,9 +48,11 @@ class SignalDescentPoseTest {
                 val camera = ChaseCamera().apply { resize(960, 540) }
                 val recorder = NightRouteRecorder(patrol)
                 fun tick() {
+                    val rise = man.raised
                     assertTrue("Blocked at ${man.pos}", world.tick < 300)
                     assertEquals(1, game.frame((world.tick + 1) * 33_333_334L))
                     camera.follow(world)
+                    if (man.raised < rise) recorder.write(steps, camera, ++descending, climbing = true)
                 }
                 game.frame(0L)
                 game.move(-.85, .0, .0)
@@ -68,6 +78,7 @@ class SignalDescentPoseTest {
                 assertTrue("Did not reach snow", arrived)
             }
         }
+        assertEquals("Four full descents", 4 * 60, descending)
         assertTrue("Boot moved $largest m in the landing tick", largest < .20)
     }
 }

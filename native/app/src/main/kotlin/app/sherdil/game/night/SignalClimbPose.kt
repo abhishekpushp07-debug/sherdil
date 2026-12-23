@@ -4,6 +4,7 @@ import app.sherdil.actors.rig.*
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
 import kotlin.math.abs
+import kotlin.math.sign
 
 private fun easeStep(t: Double): Double = t.coerceIn(0.0, 1.0).let { it * it * (3.0 - 2.0 * it) }
 
@@ -35,6 +36,8 @@ internal fun signalClimbPose(base: Pose, place: Placement, body: Soldier): Pose 
     val yaw = (place.frame.turn * base[Bone.PELVIS]).twistAbout(Vec3.UP)
     val forward = yaw * Vec3.FORWARD
     val uphill = easeStep(.5 - forward.x)
+    val onFlight = easeStep((step - .40) / .60)
+    val across = onFlight * easeStep((abs(forward.z) - .25) / .30)
     val ground = snowHeight(body.pos.y)
     for (side in Side.entries) {
         val standing = side == carry
@@ -55,14 +58,28 @@ internal fun signalClimbPose(base: Pose, place: Placement, body: Soldier): Pose 
         val clearance = if (low == 11) .195 else .11
         val retreat = if (low == 0) .092 else .052
         val level = if (standing) .25 * tread else .25 * (low + span * easeStep(progress)) + clearance * lift
-        val track = (yaw * Vec3.RIGHT) * (side.sign * .118)
+        var track = (yaw * Vec3.RIGHT) * (side.sign * .118)
+        if (across > .0) {
+            // During a turn the inside boot has to swing around its partner
+            // while the contact stays on the narrow board. Keep that arc
+            // inside the rail if the soldier climbed off centre.
+            val inside = track.x < .0
+            val around = if (inside) (.26 * (track.z / .020).coerceIn(-1.0, 1.0) - track.z) * lift else .0
+            val offset = body.pos.y - 98.05
+            val toward = (if (inside) track.z else -track.z) * sign(offset)
+            val rail = (offset - offset.coerceIn(-.03, .03)) * easeStep((toward - .010) / .015)
+            val inward = rail * (if (inside) lift else 1.0 - lift)
+            val treadOffset = mix(track.x, track.x.coerceIn(.025, .05), across)
+            track = Vec3(treadOffset, .0, track.z + across * (around - inward))
+        }
         // Going up he pushes off the toe with the heel clear. Going down the heel catches
         // the narrow tread first. Follow the hips, even when the rifle points sideways.
         val contact = Vec3(88.25 - .10 * tread + mix(.025, .012, uphill) + retreat * lift,
             ground + level, body.pos.y) + track
         val anchor = mix(heel(side).rest.at, toeTip(side).rest.at, uphill) - foot(side).rest.copy(y = 0.0)
-        // Flatten the last heel strike as the other boot takes weight on snow.
-        val pitch = -12.0 * (1 - uphill) * easeStep((level - rise) / .22) * easeStep(step)
+        // Keep the ball almost level while it still overlaps the 18 cm
+        // tread. Roll the heel into the final step down to snow.
+        val pitch = -mix(12.0, 1.5, onFlight) * (1 - uphill) * easeStep((level - rise) / .22) * easeStep(step)
         val turn = yaw * turnX(pitch)
         var sole = model * Frame(contact - turn * anchor, turn)
         var heelUp = uphill * (27.0 + 9.0 * lift)
