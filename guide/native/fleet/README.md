@@ -107,6 +107,14 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 21. **The leader has a neutral name on screen.** The table's id stays `sardar`, because the design owns it. No text that a player reads or hears uses that word: many read it as a religious name, and IZZAT2 allows enemies none. The screen says "Mukhiya" until the owner decides. (Every phase with words)
 22. **A test stages one thing.** Since the men really fight, a test of one rule must keep the fight out of its way: the soldier out of sight, the men without guns, or the lowest `with…()` that shows the rule. One "Real" test for each phase plays the whole chain. Never loosen a check only because the men move now: first ask whether what they do is right.
 23. **Settle from the bottom up.** While `claude/sherdil-next` has red enemy tests, N021, N022 and N023 push only repairs and new functions that change no behaviour. N024 repairs first, then N025, N026 and N027. Whoever changes how men behave runs all of `native/ai` and repairs every test it turns red, or sends the owner a patch.
+24. **The range tool measures the gun, not the sight.** Its 27 rows keep their authored distances and lift the sight's limit through `fireWhen(world, fireAt, limit)`. In the game an iron sight still ends at 80 m. (N008.19, N009.23)
+25. **A prisoner in the line holds his fire, as a civilian does.** He is never hurt either way, but the player must not see rounds go through him. A round that goes wide keeps clear of both. (N008)
+26. **While he reloads he keeps facing the man he aimed at last,** until the reload ends or that man is gone. (N008)
+27. **The automatic sidearm draws only at a man the pistol can reach.** (N009)
+28. **A button is one press.** `reload`, `take`, `swap`, `roll` and the like are true for the one tick of the press, and the host sends it so. The rules do not guess whether a finger is still down. (N009, N015)
+29. **A hit or a near miss from behind turns a man round.** It tells him the direction, not the place. Then he looks, and what he sees decides. Men who are shot one after another without a single round back are a fault, not a difficulty. (N021 tells, N022 turns, N023 fights)
+30. **Duties, known facts and plans are setups.** Whatever an author gives the men before the first tick goes through `Scenario.setups`, so a log refuses another start. (N022, N025, N026)
+31. **A log may begin at a checkpoint.** It then keeps the bytes of that record as its start. (N034 builds it after .29, N046 uses it)
 
 ## From stand-ins to one real enemy
 
