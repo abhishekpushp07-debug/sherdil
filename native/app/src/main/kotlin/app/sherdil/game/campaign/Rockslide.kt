@@ -1,5 +1,6 @@
 package app.sherdil.game.campaign
 
+import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -35,6 +36,14 @@ internal object Rockslide {
         Piece(Place(10.25, 39.85), Place(1.8, 38.6), Place(-2.0, 38.35), .52, 3.82, 4, 29, 29, 1.91),
         Piece(Place(11.14, 42.95), Place(6.24, 40.94), Place(4.82, 41.1), .79, 4.48, 16, 34, 24, 1.24),
     )
+    private val rim by lazy {
+        val mesh = airborneRock()
+        val vertices = mesh.vertices.duplicate().order(ByteOrder.nativeOrder())
+        List(mesh.count) { index ->
+            val offset = index * 20
+            vertices.getFloat(offset) to vertices.getFloat(offset + 4)
+        }.distinct()
+    }
 
     fun cliff(out: SceneSink) {
         for ((x, north, scale) in cliffRocks) out.put(Feature.ROCK, x, north, scale)
@@ -68,9 +77,16 @@ internal object Rockslide {
             roll = piece.tilt * remaining * cos(1.35 * PI * t)
             clearance = .2 * piece.scale * remaining * abs(sin(2 * PI * t))
         }
-        // Rotation is around the boulder's centre. Keep the low rim clear instead of clipping it into the road.
-        val rim = piece.scale * (.82 * abs(sin(roll)) + .55 * (cos(roll) - 1.0)).coerceAtLeast(0.0)
-        out.elevated(Feature.ROCK, position.x, position.north, piece.scale, clearance + rim, roll)
+        // Match rockTransform's pivot and let the lowest point on the actual mesh meet the ground.
+        out.elevated(Feature.ROCK, position.x, position.north, piece.scale, clearance + support(piece.scale, roll), roll)
+    }
+
+    private fun support(scale: Double, roll: Double): Double {
+        if (roll == .0) return .0
+        val c = cos(roll)
+        val s = sin(roll)
+        val bottom = .58 * (1.0 - c) + rim.minOf { (x, y) -> x * s + y * c }
+        return scale * (-bottom).coerceAtLeast(0.0)
     }
 
     private fun mix(from: Place, to: Place, t: Double) = Place(

@@ -1,5 +1,6 @@
 package app.sherdil.game.campaign
 
+import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.tan
@@ -94,5 +95,17 @@ class RockslideTest {
         assertEquals(80 + rock.x, matrix[12] + .58 * matrix[4], .00002)
         assertEquals(rock.lift + .58 * rock.scale, matrix[13] + .58 * matrix[5], .00002)
         assertEquals(430 - rock.north, matrix[14].toDouble(), .00002)
+
+        val vertices = airborne.vertices.duplicate().order(ByteOrder.nativeOrder())
+        fun lowest(tick: Int, scale: Double): Float {
+            val part = frame(tick).single { it.scale == scale }
+            rockTransform(matrix, part.x, part.north, part.scale, part.lift, part.roll)
+            return (0 until airborne.count).minOf { i ->
+                matrix[13] + matrix[1] * vertices.getFloat(i * 20) + matrix[5] * vertices.getFloat(i * 20 + 4)
+            }
+        }
+        assertTrue(lowest(Rockslide.IMPACT - 1, 3.1) > .14f)
+        assertEquals(0f, lowest(Rockslide.IMPACT, 3.1), .00002f)
+        assertEquals(0f, lowest(43, 1.8), .00002f)
     }
 }
