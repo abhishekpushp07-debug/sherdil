@@ -196,6 +196,7 @@ internal class Behind : Floor() {
         along = Spring(0.0, 20.0)
         bob = Spring(0.0, 14.0)
         chest = Spring(plan.chest, 16.0)
+        rests = 0
         gaze = Spring(plan.head, 20.0)
         wasDown = low.at >= 2
     }
@@ -278,7 +279,7 @@ internal class Behind : Floor() {
         val foot = boot.foot
         // When he stops in the middle of a step, the boot comes down near where it is and does not fly back.
         val way = wish.at - foot.at
-        val goal = if (rests > 0 && (way dot foot.speed) < 0 && way.length > n * TURNS_BACK) print(world.terrain, foot.at + way * (n * TURNS_BACK / way.length), wish.yaw) else wish
+        val goal = if (rests > 0 && abs(along.at) > 0.02 && (way dot foot.speed) < 0 && way.length > n * TURNS_BACK) print(world.terrain, foot.at + way * (n * TURNS_BACK / way.length), wish.yaw) else wish
         boot.left--
         val tucked = (low.at - 1).coerceIn(0.0, 1.0)
         val pitch = if (boot.side == Side.RIGHT) HIND_HEEL * tucked * (1 - abs(along.at).coerceAtMost(1.0)) else 0.0
@@ -462,6 +463,7 @@ internal class Behind : Floor() {
         const val MOST_TURN = 0.5
         const val REACH_UP = 0.12
         val FEELS = listOf(0.03, 0.06, 0.09, 0.12, 0.16)
+
         /** A boot in the air goes back on its way by no more than this in a tick, in metres. */
         const val TURNS_BACK = 0.05
         val YIELDS = listOf(0.005, 0.010, 0.015, 0.020)
