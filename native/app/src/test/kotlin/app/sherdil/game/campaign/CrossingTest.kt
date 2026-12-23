@@ -1,5 +1,7 @@
 package app.sherdil.game.campaign
 
+import app.sherdil.game.night.BurstKind
+import app.sherdil.game.night.PatrolStart
 import kotlin.math.hypot
 import org.junit.Assert.*
 import org.junit.Test
@@ -48,6 +50,26 @@ class CrossingTest {
         repeat(70) { game.tick(Orders(low = true)) }
         assertNotSame(last, game.lastReport)
         assertEquals(hp, game.hp)
+    }
+
+    @Test fun separateShotsFinishAtTheLampAndTheRopeEvenIfThePlayerHasMoved() {
+        val game = duel()
+        val cast = ChapterCast(PatrolStart())
+        val effects = cast.patrol.session.bursts.effects
+        repeat(64) { age ->
+            val low = Orders(east = if (age in 21..34) -1.0 else .0, low = true)
+            cast.sync(game, low)
+            val tracers = effects.filter { it.kind == BurstKind.TRACER && it.age == 0 }
+            if (age == 16 || age == 39) {
+                val trace = tracers.single().to
+                assertEquals(if (age == 16) 80.0 else 81.32, trace.x, 1e-6)
+                assertEquals(if (age == 16) 2.2 else 1.04, trace.y, 1e-6)
+                assertEquals(if (age == 16) 373.0 else 369.5, trace.z, 1e-6)
+                assertTrue(effects.any { it.kind == BurstKind.MISS && it.from == trace })
+            } else assertTrue(tracers.isEmpty())
+            assertFalse(effects.any { it.kind == BurstKind.HIT })
+            game.tick(low)
+        }
     }
 
     @Test fun aPlayerTryingTheBrokenDeckStopsAtTheBankAndCanWalkAround() {

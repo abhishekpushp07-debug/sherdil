@@ -1,5 +1,6 @@
 package app.sherdil.game.campaign
 
+import app.sherdil.actors.rig.Vec3
 import app.sherdil.game.night.PatrolStart
 import app.sherdil.rules.Cause
 import app.sherdil.rules.DT
@@ -54,6 +55,8 @@ internal class ChapterCast(val patrol: PatrolStart) {
     }
     private val sniper: Foe
     private var lastReport = 0
+    private var lastFixture = -1
+    private var lastImpact = -1
     private var started = false
 
     init {
@@ -143,7 +146,19 @@ internal class ChapterCast(val patrol: PatrolStart) {
         // Force all visible rigs to see every settled tick, even if Filament has no frame to submit.
         patrol.pose(hero.id)
         if (chapter is Baaz || chapter is Rasad) patrol.session.bursts.observe(world)
+        if (chapter is Baaz && (chapter.lampHit || chapter.ropeHit) && chapter.bridgeTick != lastFixture) {
+            lastFixture = chapter.bridgeTick
+            val target = if (chapter.lampHit) Vec3(80.0 + LAMP_EAST, LAMP_HEIGHT, 430.0 - LAMP_NORTH)
+                else Vec3(80.0 + ROPE_EAST, ROPE_HEIGHT, 430.0 - ROPE_NORTH)
+            val muzzle = patrol.pose(sniper.id).muzzle(world)
+                ?: Vec3(80.0 + chapter.aimEast, 1.25, 430.0 - chapter.aimNorth)
+            patrol.session.bursts.fixtureShot(world.tick - 1, muzzle, target, chapter.lampHit)
+        }
         if (chapter is Rasad) {
+            if (chapter.grenadeImpact && lastImpact != chapter.slideTick) {
+                lastImpact = chapter.slideTick
+                patrol.session.bursts.explosion(world.tick - 1, 80 + chapter.grenadeX, 430 - chapter.grenadeY)
+            }
             val age = chapter.slideTick - Rockslide.IMPACT
             if (age in 0..14 && age % 2 == 0) {
                 for (i in 0..4) {

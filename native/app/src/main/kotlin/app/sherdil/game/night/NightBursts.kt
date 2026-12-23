@@ -59,6 +59,26 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
         active.emit(BurstKind.MISS, tick, ordinal, Vec3(east, .04, south), surface = Surface.GROUND)
     }
 
+    /** An elevated environmental impact has no living target. Sample only the
+     * final segment of its path so the flash and contact share one fixed tick. */
+    fun fixtureShot(tick: Long, muzzle: Vec3, contact: Vec3, metal: Boolean) {
+        val start = Vec3(contact.x + (muzzle.x - contact.x) * .13,
+            contact.y + (muzzle.y - contact.y) * .13, contact.z + (muzzle.z - contact.z) * .13)
+        active.emit(BurstKind.FLASH, tick, 200, muzzle, contact)
+        active.emit(BurstKind.TRACER, tick, 201, start, contact)
+        active.emit(BurstKind.MISS, tick, 202, contact, incoming = start,
+            material = if (metal) CoverMaterial.STEEL else CoverMaterial.WOOD)
+    }
+
+    fun explosion(tick: Long, east: Double, south: Double) {
+        active.emit(BurstKind.FLASH, tick, 210, Vec3(east, .28, south), Vec3(east, 1.1, south))
+        for (i in 0..9) {
+            val radius = .20 + .175 * (i % 5)
+            groundDebris(tick, 211 + i, east + radius * kotlin.math.cos(2.4 * i),
+                south + radius * kotlin.math.sin(2.4 * i))
+        }
+    }
+
     fun finishFrame() {
         cases.finishFrame()
         for (i in active.indices) active[i].age++
