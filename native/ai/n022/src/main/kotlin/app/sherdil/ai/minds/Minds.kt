@@ -42,6 +42,16 @@ class Mind {
     var route: List<Vec2> = emptyList()
         internal set
 
+    /** Which point of his route he walks to, or stands at. */
+    var leg = 0
+        internal set
+
+    /** Where he looks when he stands at his place. He looks to both sides of it. */
+    internal var facing = 0.0
+
+    /** He could not reach the last point of his route either. */
+    internal var balked = false
+
     /** Ticks left of the wait he is in, or null when it has not begun. It moves only while he is near. */
     internal var ticksLeft: Int? = null
 
@@ -60,6 +70,12 @@ class Mind {
     internal fun enter(next: State) {
         state = next
         ticksLeft = null
+        leave()
+        balked = false
+    }
+
+    /** He is not at his place any more, or someone else moved him, so he has to walk there. */
+    internal fun leave() {
         there = false
         progress = null
     }
@@ -78,6 +94,9 @@ class Mind {
         it.out = out
         it.duty = duty
         it.route = route
+        it.leg = leg
+        it.facing = facing
+        it.balked = balked
         it.ticksLeft = ticksLeft
         it.there = there
         it.pending = pending
@@ -93,6 +112,9 @@ class Mind {
         add(out)
         addOptional(duty) { it.digest(this) }
         addAll(route) { add(it) }
+        add(leg)
+        add(facing)
+        add(balked)
         addOptional(ticksLeft) { add(it) }
         add(there)
         addOptional(pending) { it.digest(this) }
@@ -153,6 +175,7 @@ internal fun minds(walker: Walker) = Rule { world ->
 
 /** One tick of one man who is near and free to act. */
 private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
+    settle(foe, mind)
     // A gap means that he was far away until now. A man without any earlier tick may just have arrived instead.
     val gap = world.tick - mind.thoughtTick > 1
     val back = gap && mind.thoughtTick >= 0
@@ -160,10 +183,7 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
     // What another man tells him can be older than the last thing he heard himself.
     val noise = sense.heard?.takeIf { it.tick != mind.noiseTick }
     val sight = (sense.lastSeenTick ?: -1) > mind.thoughtTick
-    if (back) {
-        mind.there = false
-        mind.progress = null
-    }
+    if (back || mind.taken) mind.leave()
     mind.taken = false
     mind.thoughtTick = world.tick
     mind.noiseTick = sense.heard?.tick ?: mind.noiseTick
@@ -184,7 +204,7 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
 private const val SEARCH_SPEED = 1.8
 
 /** Shows a pose, and brings his body to the height that goes with it, so sight and shots find him where he is drawn. */
-private fun hold(foe: Foe, mind: Mind, pose: Pose) {
+internal fun hold(foe: Foe, mind: Mind, pose: Pose) {
     mind.pose = pose
     foe.stance = when (pose) {
         Pose.LIE -> Stance.PRONE
@@ -196,7 +216,8 @@ private fun hold(foe: Foe, mind: Mind, pose: Pose) {
 /** What he does about what he believes. */
 private fun act(world: World, foe: Foe, mind: Mind, walker: Walker) {
     when (val state = mind.state) {
-        State.Routine, is State.Suspicious -> hold(foe, mind, Pose.STAND)
+        State.Routine -> work(world, foe, mind, walker)
+        is State.Suspicious -> hold(foe, mind, Pose.STAND)
         is State.Alert -> hold(foe, mind, Pose.AIM)
         is State.Combat -> {
             hold(foe, mind, Pose.AIM)

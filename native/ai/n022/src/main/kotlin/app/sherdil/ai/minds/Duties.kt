@@ -138,7 +138,13 @@ fun World.assign(roster: Roster) {
     for ((id, duty) in roster.duties) {
         val foe = requireNotNull(foe(id)) { "Foe $id has a duty but is not in the world" }
         val mind = mindOf(this, foe)
-        mind.route = duty.stops.map { stop -> requireNotNull(roster.places.find { it.id == stop }) { "There is no place $stop" }.pos }
+        val stops = duty.stops.map { stop -> requireNotNull(roster.places.find { it.id == stop }) { "There is no place $stop" }.pos }
         mind.duty = duty
+        // A man who names no place keeps the one where he stands.
+        mind.route = stops.ifEmpty { listOf(foe.pos) }
+        mind.facing = foe.heading
+        mind.leg = 0
+        // He leaves the pause or the walk of the old duty. A man on alert goes on with that first.
+        if (mind.state == State.Routine) mind.enter(State.Routine)
     }
 }

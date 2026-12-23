@@ -9,9 +9,6 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
-import app.sherdil.rules.headingOf
-import app.sherdil.rules.minus
-import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.test.Test
@@ -25,19 +22,14 @@ class WalkTest {
     private fun World.walk(speed: Double, limit: Int = 900, to: (Int) -> Vec2): Pair<Walk, Int> {
         val foe = foes[0]
         repeat(limit) { index ->
-            val from = foe.pos
-            val heading = foe.heading
             var walk = Walk.WALKING
-            play(1, Rules.BASE.with(Stage.AI) { walk = walkTo(this, foe, to(index), speed) })
-            // Where a box meets a circle, slide can push a body up to 2 cm farther than its step.
-            assertTrue(distance(from, foe.pos) <= speed * DT + 0.02, "He jumped")
-            assertTrue(abs(turn(heading, foe.heading)) <= PI * DT + 1e-9, "He snapped round")
+            var from = foe.pos
+            watch(1, speed = speed, rules = Rules.BASE.with(Stage.AI) {
+                from = foe.pos
+                walk = walkTo(this, foe, to(index), speed)
+            })
             assertEquals((foe.pos.x - from.x) / DT, foe.velocity.x, 1e-6)
             assertEquals((foe.pos.y - from.y) / DT, foe.velocity.y, 1e-6)
-            if (foe.pos != from) {
-                val aside = abs(turn(foe.heading, headingOf(foe.pos - from)))
-                assertTrue(aside <= PI / 9 + 1e-6, "He walks ${aside * 180 / PI} degrees sideways at ${foe.pos}")
-            }
             if (walk != Walk.WALKING) return walk to index + 1
         }
         return Walk.WALKING to limit

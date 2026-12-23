@@ -3,6 +3,7 @@ package app.sherdil.ai.minds
 import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Sense
 import app.sherdil.ai.senses.Senses
+import app.sherdil.rules.DT
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
@@ -14,6 +15,13 @@ import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.minus
+import app.sherdil.rules.turn
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.test.assertTrue
 
 /** The minds alone. The tests write what the foes saw and heard, so no sense may write over it. */
 internal val RULES = Rules.BASE.with(Stage.AI, minds(::walkTo))
@@ -46,4 +54,22 @@ private fun Sense.force(name: String, value: Any) =
 /** He remembers a noise. A footstep carries 6 m and a rifle 80 m. */
 internal fun Sense.hear(world: World, at: Vec2, tick: Long = world.tick, loud: Double = 6.0) {
     heard = Heard(at, tick, loud, blur = 0.0)
+}
+
+/**
+ * Plays on and looks at one man after every tick, as a player would: he takes no longer step than his speed allows, turns
+ * no faster than half a circle a second and walks the way he looks.
+ */
+internal fun World.watch(ticks: Int, foe: Foe = foes[0], speed: Double = 1.8, rules: Rules = RULES, look: (Int) -> Unit = {}) = repeat(ticks) { tick ->
+    val from = foe.pos
+    val heading = foe.heading
+    play(1, rules)
+    // Where a box meets a circle, slide can push a body up to 2 cm farther than its step.
+    assertTrue(distance(from, foe.pos) <= speed * DT + 0.02, "Foe ${foe.id} jumped from $from to ${foe.pos}")
+    assertTrue(abs(turn(heading, foe.heading)) <= PI * DT + 1e-9, "Foe ${foe.id} snapped round at ${foe.pos}")
+    if (foe.pos != from) {
+        val aside = abs(turn(foe.heading, headingOf(foe.pos - from)))
+        assertTrue(aside <= PI / 9 + 1e-6, "Foe ${foe.id} walks ${aside * 180 / PI} degrees sideways at ${foe.pos}")
+    }
+    look(tick)
 }

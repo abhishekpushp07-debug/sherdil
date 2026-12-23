@@ -194,7 +194,9 @@ class StatesTest {
         val world = field(Vec2(20.0, 40.0), soldier = spot)
         val rules = Rules.BASE.withMinds()
         while (world.sense().aware < 20.0) world.play(1, rules)
+        // He looks away, and that is where he stands guard from now on.
         world.foes[0].heading = PI
+        world.mind().facing = PI
         world.play(150, rules)
         assertEquals(State.Routine, world.mind().state)
         world.play(1, rules.with(Stage.FIRE) { it.events += Event.Noise(0, spot, 80.0) })
