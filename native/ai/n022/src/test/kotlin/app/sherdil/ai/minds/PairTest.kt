@@ -344,6 +344,22 @@ class PairTest {
     }
 
     @Test
+    fun `Pair · the second man searches as soon as the leader does`() {
+        // N025 repeats his orders to a man who has no places yet, so without them his search would never end.
+        val world = alarmed(Vec2(50.0, 38.0), Vec2(50.0, 34.0))
+        world.play(1)
+        val second = world.mind(world.second)
+        var ticks = 0
+        while ((second.state as State.Alert).points.isEmpty()) {
+            assertTrue(ticks++ < 900, "He never begins")
+            world.play(1)
+        }
+        assertTrue(second.covers)
+        val leader = world.mind(world.foes.first { it.id == second.partner })
+        assertEquals((leader.state as State.Alert).points, (second.state as State.Alert).points)
+    }
+
+    @Test
     fun `Pair · the second man runs only when he is more than 6 m behind`() {
         for ((metres, runs) in listOf(5.9 to false, 6.3 to true)) {
             val world = alarmed(Vec2(50.0, 30.0), Vec2(50.0, 30.0 - metres))
