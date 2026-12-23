@@ -56,4 +56,21 @@ class RoutePropsTest {
         val rock = requireNotNull(routeProp(Feature.ROCK))
         assertEquals(1f, rock.bounds[3], .16f)
     }
+
+    @Test fun aFamilyMarkerContainsOneCenteredAdult() {
+        val mesh = requireNotNull(routeProp(Feature.FAMILY))
+        val vertices = mesh.vertices.duplicate().order(ByteOrder.nativeOrder())
+        val body = (0 until mesh.count).mapNotNull { index ->
+            val offset = index * 20
+            val x = vertices.getFloat(offset)
+            val y = vertices.getFloat(offset + 4)
+            if (y >= .075f) x to y else null
+        }
+        val head = body.filter { (_, y) -> y > 1.49f }
+        assertTrue("An adult head is present", head.isNotEmpty())
+        assertTrue(head.all { (x, _) -> x in -.16f.. .16f })
+        assertTrue("A second figure must not extend past the adult's sleeves",
+            body.all { (x, _) -> x in -.40f.. .40f })
+        assertTrue(body.maxOf { (_, y) -> y } in 1.70f..1.85f)
+    }
 }

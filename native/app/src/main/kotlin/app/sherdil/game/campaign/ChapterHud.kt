@@ -336,10 +336,10 @@ internal class ChapterHud(context: Context, val run: ChapterRun) : View(context)
                 canvas.drawRoundRect(rect, u, u, pen)
             }
             Feature.FAMILY -> {
-                circle(canvas, x - 3f * u, y - 9f * u, 2.3f * u, GREEN)
-                circle(canvas, x + 3f * u, y - 9f * u, 2.3f * u, GREEN)
+                circle(canvas, x, y - 9f * u, 2.3f * u, GREEN)
             }
-            Feature.GUARD -> circle(canvas, x, y - 10f * u, 3f * u, RED)
+            // The mesh is depth tested. A cross-wall marker here would expose concealed guards.
+            Feature.GUARD -> Unit
             // A concealed sniper gives away his position only during the timed glint.
             Feature.SNIPER -> Unit
             else -> Unit

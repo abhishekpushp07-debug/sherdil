@@ -491,26 +491,77 @@ private fun PropMesh.muzzle() {
 }
 
 private fun PropMesh.family() {
-    shadow(.84, .44)
-    person(-.3, .02, 1.0, Ink(0x66564e), Ink(0x7c685d))
-    person(.34, -.129, .63, Ink(0x59676b), Ink(0x947c62))
-}
+    shadow(.39, .34)
+    val wool = Ink(0x71675b)
+    val trousers = Ink(0x4d4d4c)
+    val scarf = Ink(0x926b55)
+    val skin = Ink(0xa8836b)
+    val cap = Ink(0x474845)
 
-private fun PropMesh.person(x: Double, z: Double, scale: Double, coat: Ink, scarf: Ink) {
-    fun at(dx: Double, y: Double, dz: Double) = Point(x + dx * scale, y * scale, z + dz * scale)
-    fun rad(x: Double, y: Double, z: Double) = Point(x * scale, y * scale, z * scale)
-    val fabric = Ink(0x514b4a)
     for (side in listOf(-1, 1)) {
-        val east = side * .115
-        shaft(at(east, .105, 0.0), at(east, .71, 0.0), .075 * scale, .109 * scale, fabric)
-        oval(at(east, .075, -.07), rad(.085, .069, .155), rubber, 7, 4)
-        shaft(at(side * .245, 1.28, .025), at(side * .29, .84, -.01), .10 * scale, .064 * scale, coat)
-        oval(at(side * .288, .825, -.024), rad(.065, .084, .058), Ink(0xa68670), 7, 4)
+        val x = side * .113
+        val stride = side * .066
+        val ankle = Point(x * 1.1, .137, stride)
+        val knee = Point(x, .414, stride - .028)
+        val thigh = Point(x * .84, .762, .012)
+        shaft(ankle, knee, .066, .089, trousers, 9)
+        shaft(knee, thigh, .088, .108, trousers.shade(1.07), 9)
+        oval(Point(ankle.x, .082, stride - .057), Point(.089, .069, .155), Ink(0x483d34), 10, 5)
+        oval(Point(ankle.x, .035, stride - .058), Point(.090, .024, .157), rubber, 10, 4)
+
+        val shoulder = Point(side * .202, 1.353, .019)
+        val elbow = Point(side * .301, 1.116, stride * .35)
+        val cuff = Point(side * .285, .877 + side * .027, stride * 1.2 - .066)
+        shaft(shoulder, elbow, .105, .086, wool, 10)
+        shaft(elbow, cuff, .090, .065, wool.shade(.94), 10)
+        shaft(cuff + (elbow - cuff) * .13, cuff, .067, .066, wool.shade(.78), 10)
+        oval(Point(cuff.x, cuff.y - .048, cuff.z - .006), Point(.048, .083, .043), skin, 8, 5)
+        oval(Point(cuff.x - side * .032, cuff.y - .036, cuff.z - .025),
+            Point(.024, .045, .028), skin.shade(.92), 7, 4)
     }
-    oval(at(0.0, .99, .02), rad(.268, .404, .162), coat)
-    shaft(at(0.0, 1.27, 0.0), at(0.0, 1.434, 0.0), .113 * scale, .10 * scale, scarf)
-    oval(at(0.0, 1.505, -.018), rad(.143, .182, .138), scarf)
-    oval(at(0.0, 1.507, -.102), rad(.100, .134, .070), Ink(0xaa8970), 8, 5)
+
+    // The wool coat hangs from the shoulder, with alternating folds around the open hem.
+    val rings = listOf(
+        Point(.289, .558, .181), Point(.276, .667, .166), Point(.219, .99, .154),
+        Point(.236, 1.235, .162), Point(.233, 1.367, .133), Point(.101, 1.453, .098),
+    )
+    fun fold(row: Int, column: Int): Point {
+        val ring = rings[row]
+        val angle = 2 * PI * column / 16
+        val pleat = if (column % 2 == 0) 1.06 else .94
+        val gather = if (row < 3) pleat else 1.0
+        val hem = if (row == 0) .024 * sin(5 * angle) else 0.0
+        return Point(ring.x * cos(angle) * gather, ring.y + hem, ring.z * sin(angle) * gather + .019)
+    }
+    repeat(16) { index ->
+        val variation = .92 + .11 * sin(index * .97) + if (index % 2 == 0) .04 else -.04
+        for (row in 0 until rings.lastIndex) {
+            val tone = wool.shade(variation * if (row == 0) .91 else 1.0)
+            quad(fold(row, index), fold(row + 1, index), fold(row + 1, index + 1),
+                fold(row, index + 1), tone)
+        }
+        triangle(Point(0.0, .584, .019), fold(0, index + 1), fold(0, index), wool.shade(.6))
+    }
+    shaft(Point(.007, 1.018, -.139), Point(.007, 1.408, -.098), .012, .011, wool.shade(.64), 5)
+    shaft(Point(-.167, 1.021, .113), Point(-.185, 1.357, .107), .011, .009, wool.shade(1.13), 5)
+
+    // A loose wrap crosses the collar and hangs down one shoulder.
+    oval(Point(.0, 1.431, -.006), Point(.132, .094, .120), scarf, 12, 6)
+    quad(Point(.024, 1.462, .112), Point(.135, 1.418, .115), Point(.171, 1.083, .147),
+        Point(.072, 1.090, .178), scarf)
+    quad(Point(.119, 1.425, .118), Point(.136, 1.418, .117), Point(.173, 1.084, .150),
+        Point(.154, 1.087, .157), scarf.shade(1.23))
+    quad(Point(-.081, 1.485, -.075), Point(.069, 1.442, -.122), Point(.033, 1.204, -.159),
+        Point(-.081, 1.235, -.166), scarf.shade(1.06))
+
+    oval(Point(.0, 1.576, -.013), Point(.116, .151, .116), skin, 13, 8)
+    oval(Point(.0, 1.564, -.125), Point(.025, .041, .028), skin.shade(1.08), 8, 5)
+    for (side in listOf(-1, 1)) {
+        oval(Point(side * .112, 1.569, -.014), Point(.024, .039, .034), skin.shade(.9), 8, 5)
+        oval(Point(side * .051, 1.606, -.114), Point(.021, .007, .011), cap, 7, 4)
+    }
+    oval(Point(.0, 1.683, -.002), Point(.123, .077, .122), cap, 13, 6)
+    oval(Point(.0, 1.654, -.003), Point(.127, .023, .124), cap.shade(1.18), 13, 5)
 }
 
 private fun PropMesh.mule() {
