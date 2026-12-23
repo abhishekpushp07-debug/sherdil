@@ -7,7 +7,6 @@ import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.ai.squads.Squads
 import app.sherdil.ai.squads.withSquads
-import app.sherdil.ai.squads.world
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
@@ -47,7 +46,7 @@ class EnemyMemoryTest {
     }
 
     /** The guard sees him, he slips behind the wall, and the guard is on the way to the place where he saw him last. */
-    private fun hunted() = yard.world(seed = 7, SquadPlan(listOf(PlannedSquad(id = 1, members = listOf(5, 6))))).also {
+    private fun hunted() = yard.copy(setups = listOf(SquadPlan(listOf(PlannedSquad(id = 1, members = listOf(5, 6)))))).world(seed = 7).also {
         it.foes[0].heading = headingOf(Vec2(0.0, 1.0))
         rules.step(it, Input(stance = Stance.CROUCH, holdFire = true))
         it.play(90)

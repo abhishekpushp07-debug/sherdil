@@ -43,7 +43,7 @@ object SmallNight {
         listOf(
             Step.Reach("reach", START),
             Step.Plant("plant", listOf(Spot(SPOT, START + Vec2(1.0, 0.0), 0.0), Spot(OTHER_SPOT, START - Vec2(1.0, 0.0), 0.0)), seconds = 60),
-            Step.Defend("defend", Hut(Shape.Box(60.0, 60.0, 6.0, 6.0), Shape.Box(60.3, 60.3, 5.4, 5.4), Shape.Box(65.7, 62.0, 0.3, 1.4)), listOf(scout), seconds = 1, Shape.Circle(80.0, 80.0, 5.0), fence = 26),
+            Step.Defend("defend", Hut(Shape.Box(60.0, 60.0, 6.0, 6.0), Shape.Box(60.3, 60.3, 5.4, 5.4), Shape.Box(65.7, 62.0, 0.3, 1.4), foot = Vec2(66.5, 62.7)), listOf(scout), seconds = 1, Shape.Circle(80.0, 80.0, 5.0), fence = 26),
             Step.Collect("collect", RADIO, scout = 12),
             Step.Mark("mark", fire = 4, at = Vec2(63.0, 62.0)),
         ),
