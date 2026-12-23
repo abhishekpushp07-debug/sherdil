@@ -53,9 +53,19 @@ internal fun bracedHold(legs: Pose, weapon: Weapon, amount: Double, heading: Dou
     val gun = if (upright == null) Frame(at, turn) else Frame(
         mix(upright.gun.at, at, amount), slerp(upright.gun.turn, turn, amount))
     val right = p.reachHand(Side.RIGHT, gun * sockets.grip, ground * Vec3(1.04 + .14*weight, -1.0, .25))
-    val fore = sockets.support?.let { gun * it }
+    var fore = sockets.support?.let { gun * it }
         ?: Frame(chest.at + ground * Vec3(-.22, -.165, -.29), ground * turnX(82.0))
-    val left = p.reachHand(Side.LEFT, fore, ground * Vec3(-.44 - 2.0 * reaching + .14*weight, -1.0, .1))
+    var elbow = -.44 - 2.0 * reaching + .14*weight
+    // At close range, slide the support palm up to 24 mm back on the straight
+    // handguard, or flare the elbow when the fore-end folds toward the chest.
+    if (weapon == Weapon.INSAS && pitch > 6.5) {
+        val close = smooth(6.5, 13.5, pitch) * amount * smooth(.0, .65, raised)
+        val span = (fore.at - chest * (UPPER_ARM_L.rest - CHEST.rest)).length
+        val shift = .024 * close * smooth(.680, .715, span)
+        fore = Frame(fore.at + gun.turn * Vec3(.0, .0, shift), fore.turn)
+        elbow -= .57 * close * smooth(.62, .54, span)
+    }
+    val left = p.reachHand(Side.LEFT, fore, ground * Vec3(elbow, -1.0, .1))
     for (digit in Digit.entries) {
         p.curl(Side.RIGHT, digit, if (digit == Digit.INDEX || digit == Digit.THUMB) 38.0 else 61.0)
         p.curl(Side.LEFT, digit, if (weapon == Weapon.KHUKRI) 10.0 else 43.0)
