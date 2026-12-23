@@ -273,10 +273,12 @@ fun Rules.withSquads(): Rules = withPressure()
 private fun Squads.walkOn(world: World) {
     for (squad in all) for (member in squad.members) {
         val words = member.words ?: continue
-        val foe = world.foe(member.id) ?: continue
+        val foe = world.foe(member.id)?.takeIf { it.hostile } ?: continue
         val state = mindOf(world, foe).state as? State.Alert ?: continue
         val sense = Senses.of(world)[foe]
-        if (sense.heard != words || state.points.isNotEmpty() || world.tick - words.tick < SquadTable.REMIND_TICKS) continue
+        // He may have met the soldier on the way, or heard something newer. Then he is not going there any more.
+        if (sense.heard != words || state.lastKnown != words.at || state.points.isNotEmpty()) continue
+        if (world.tick - words.tick < SquadTable.REMIND_TICKS) continue
         sense.heard = words.copy(tick = world.tick).also { member.words = it }
     }
 }
