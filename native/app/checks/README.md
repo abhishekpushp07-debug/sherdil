@@ -598,3 +598,93 @@ same foot position as entry frame 1. The camera angle changes at the cut.
 The film has 1167 frames at 30 frames per second. Encoding cadence
 does not measure game performance. There are no touch overlays in the
 host render. The only HUD capture is the separate emulator screenshot.
+
+## Ridge shadows and the post at dusk
+
+The native code and assets at `e86187c34` produced a 20,208,992 byte
+trimmed debug APK with SHA-256
+`3ff419b58dcca453c08e91dc53017a13e01e49e46e91dcdffb492c22e42ba006`.
+The signature and offline audit passed. The APK has one DEX file, 102
+mission landscape batches and 278,051 triangles. The additional 598
+triangles are low sedge and shale. Ridge shadows, grass contact, the
+tread finish and both roof treatments use the existing draws and maps.
+
+Run from `native/` with the same debug build, host EGL setup and
+Python packages as the earlier clips. The new tests through `43ee2837e`
+include the extra field views and route checks.
+
+```sh
+./gradlew :terrain:test --tests '*RidgeShadowTest' --tests '*RidgeSectorsTest' \
+  --tests '*NightGrassTest' --tests '*TrailFragmentsTest' --tests '*NightContactsTest' \
+  --tests '*NightLandscapeTest' --tests '*NightPostsTest'
+./gradlew :app:testDebugUnitTest --tests '*RailTurnTest' --tests '*BunkerEntryTest' \
+  --tests '*ArmouryPassageTest' --tests '*NightVistaTest' --tests '*ApproachGapsTest'
+tapes=app/build/reports
+out=$(mktemp -d)
+python3 -B app/checks/night_deck.py "$apk" "$tapes/rail.bin" --turn
+python3 -B app/checks/night_deck.py "$apk" "$tapes/ascent.bin"
+python3 -B app/checks/night_flue.py "$apk" "$tapes/armoury.bin"
+for mode in rail bunker ascent armoury; do
+  python3 -B app/checks/night_replay.py "$apk" "$tapes/$mode.bin" "$out/$mode.mp4" "--$mode"
+done
+python3 -B app/checks/night_moraine.py "$out/bunker-90.png" "$tapes/bunker.bin"
+python3 -B app/checks/night_replay.py "$apk" "$tapes/sights.bin" "$out/looks" --sights
+for w in 1280 864; do
+  python3 -B app/checks/night_replay.py "$apk" "$tapes/vista-$w.bin" "$out/views" --vista "$w"
+done
+python3 -B app/checks/night_contrast.py "$out/views"
+```
+
+**Ridges and trail.** An independent ray test checked 192 vertices
+across three ranges, plus a 50 cm bias fixture. The wide and square
+opening views gave lit and shaded luma of 190.3/76.2 and 193.4/78.1.
+Wheel and bank values were 107.2/154.5 and 109.6/165.1. At bunker frame
+90 the median western terrain contrast across 17 sections rose from
+6.39 to 52.07 on a 255-point scale. The two snow bars cleared their wet
+centre by at least 35 levels on three distinct rows. The old view
+failed on all three. This is a narrow area of the visible terrace.
+
+**Armoury and signal roof.** At entry frames 30, 45, 60 and 75 the
+flue shadow darkened metal by 26.9 to 29.1 levels. Before the projection
+the largest difference was 2.0. The 360 entry and 420 retreat frames
+had peak mean changes of 4.05 and 3.44. Maximum body obstruction over
+the 360 entry and 168 retreat depth checks was 0.38% and 0.98%.
+On the ascent the player reached the roof at frame 75 after 60
+intermediate poses. All twelve approaching treads and all 61 roof
+views of the basket passed. At frames 90, 105, 120 and 135 the west
+eave frost scored 178.6–180.5 at the 75th percentile while the clear
+standing area retained a median of 89.5–91.9.
+
+**N017.24.** RailTurnTest starts at the foot before tick zero. It climbs
+to step six, halts, freezes the session, samples yaw 253° through 292°
+at −25° pitch and continues to the roof. Frames 1, 20 and 40 of the
+inspection clip are at 0, 0.63 and 1.30 seconds of playback. No simulation
+time passes during the turn. The original plain treads had no consistent
+dark band. The new overhead rail projection stayed within 3 mm of its
+predicted centre on boards 5–9 in all 40 views with a minimum 23.3-level
+drop relative to both flanks. This is a host depth and colour check.
+Review on an actual handset remains open.
+
+**N040.15.** ApproachGapsTest at `4cfb53f93` uses the mission orders,
+the integrated collision world and the N039 shelter convention of
+3 m from a cover surface. A segment counts as open unless its entire
+length of at most 5 cm is within reach. All thirteen starting positions
+have walkable routes. The longest open spans rounded to centimetres
+were 14.62 m south, 12.93 m southeast and 9.23 m west. The western
+path requires the fence to come down. Removing rock 211 exposed over
+30 m. Two rejected shortcuts still hit the cache area or west boulder.
+These are feasible paths. Enemy AI may choose different paths.
+
+**N040.16 and N040.19.** Three isolated looks on one walk gave 8,201
+visible pixels for the southern trench centre, 4,897 for the tank from
+the east trench and 2,351 for it from the roof. The tank is backed by
+land and trees. The clear sky request remains open. Recognition with
+controls and the full physical run are still pending.
+
+The 36.5-second silent host reel uses approach frames 1–180, then the
+complete armoury, bunker and ascent recordings. Cuts are at 6, 18 and
+32 seconds. All 1,095 frames at 960 × 540 decoded successfully. The
+separate rail inspection has 40 views. The 30 Hz encoding measures
+playback cadence only. NightApproachTest reproduced the approach tape
+byte for byte and matched world fingerprints at the two simulated refresh
+rates. The held-fire run in the exposed yard reached zero health at tick 785.
