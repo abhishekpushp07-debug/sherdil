@@ -325,6 +325,12 @@ internal fun blindAim(world: World, gun: Gun, bloom: Double = 0.0): Pair<Soldier
     return risen to target
 }
 
+/** Whether he would fire now with the gun held out from behind cover. */
+internal fun firesBlind(world: World, gun: Gun): Boolean {
+    val (risen, target) = blindAim(world, gun, gun.bloom)?.takeIf { gun.rounds > 0 } ?: return false
+    return protectedInLine(world, risen.pos, target.pos) == null
+}
+
 /** Holds the gun out from behind cover while he stays down. It answers false when nothing can be shot at this way. */
 internal fun blindFire(world: World, gun: Gun): Boolean {
     val soldier = world.soldier
