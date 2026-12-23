@@ -70,10 +70,10 @@ internal fun SaveReader.world(header: Header, place: Place, codecs: Map<String, 
     )
     world.resumeAt(moment)
     world.controls = moment.lastControls
-    if (fromOlderRules) world.fitToday()
     world.visible += list { long() }
     world.parts += list { part(codecs) }
     finish("The payload")
+    if (fromOlderRules) world.fitToday()
     return world
 }
 
@@ -178,6 +178,7 @@ private fun SaveWriter.soldier(soldier: Soldier) {
     long(soldier.id)
     point(soldier.pos)
     double(soldier.hp)
+    double(soldier.lowestHp)
     body(soldier)
     choice(soldier.gait)
     optional(soldier.change) {
@@ -205,6 +206,7 @@ private fun SaveWriter.soldier(soldier: Soldier) {
 }
 
 private fun SaveReader.soldier(fromOlderRules: Boolean) = Soldier(id = long(), pos = point(), hp = double()).also {
+    it.lowestHp = double()
     body(it)
     it.gait = choice(Gait.entries)
     it.change = optional { StanceChange(to = choice(Stance.entries), ticksLeft = int()) }
@@ -322,6 +324,7 @@ private fun SaveWriter.aim(aim: Aim) {
     optional(aim.settledGun) { long(it) }
     optional(aim.tapped) { long(it) }
     int(aim.tappedHiddenTicks)
+    optional(aim.tappedAt) { point(it) }
 }
 
 private fun SaveReader.aim(aim: Aim) {
@@ -331,6 +334,7 @@ private fun SaveReader.aim(aim: Aim) {
     aim.settledGun = optional { long() }
     aim.tapped = optional { long() }
     aim.tappedHiddenTicks = int()
+    aim.tappedAt = optional { point() }
 }
 
 private fun SaveWriter.foe(foe: Foe) {
@@ -381,10 +385,12 @@ private fun SaveWriter.item(item: Item) {
     int(item.count)
     optional(item.gun) { gun(it) }
     optional(item.left) { double(it) }
+    flag(item.held)
 }
 
 private fun SaveReader.item() =
     Item(id = long(), itemId = text(), pos = point(), count = int(), gun = optional { gun() }, left = optional { double() })
+        .also { it.held = flag() }
 
 /** Kind and shape are saved too, because a piece can be added during play. */
 private fun SaveWriter.cover(piece: Cover) {

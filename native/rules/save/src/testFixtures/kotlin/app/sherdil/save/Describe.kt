@@ -1,5 +1,6 @@
 package app.sherdil.save
 
+import app.sherdil.rules.Terrain
 import app.sherdil.rules.World
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
@@ -22,6 +23,9 @@ private val READ_ONLY = Regex("""kotlin\.collections\.(List|Set|Map|Collection|I
 
 internal class Property(val owner: Class<*>, val field: Field, val type: KType, val isVar: Boolean) {
     val name = "${owner.simpleName}.${field.name}"
+
+    /** Two modules may give a class the same name. */
+    val fullName = "${owner.name}.${field.name}"
     operator fun get(of: Any): Any? = field.get(of)
 }
 
@@ -65,12 +69,25 @@ private class Walk(private val leftOut: Set<String>) {
     val lines = ArrayList<String>()
     val mutable = IdentityHashMap<Any, String>()
 
+    /** Everything, because a property with a read-only type may still hold a list that somebody else changes. */
+    val reached = IdentityHashMap<Any, String>()
+
+    /** The ground never changes once it is made, whatever it is kept in, so a copy may stand on the same one. */
+    private var ground = false
+
     fun walk(value: Any?, type: KType?, path: String) {
         if (value == null || isPlain(value)) {
             lines += "$path = $value"
             return
         }
-        if (isMutable(value, type)) {
+        if (value is Terrain && !ground) {
+            ground = true
+            walk(value, type, path)
+            ground = false
+            return
+        }
+        reached[value] = path
+        if (!ground && isMutable(value, type)) {
             mutable[value]?.let {
                 lines += "$path is the same as $it"
                 return
@@ -109,6 +126,6 @@ internal fun difference(want: List<String>, got: List<String>): String? {
 /** A copy that shares something mutable changes while the worker is still writing it. */
 fun assertNothingShared(world: World, copy: World, rebuilt: Set<String> = emptySet()) {
     val live = Walk(LEFT_OUT + rebuilt).also { it.walk(world, null, "world") }.mutable
-    val copied = Walk(LEFT_OUT + rebuilt).also { it.walk(copy, null, "world") }.mutable
+    val copied = Walk(LEFT_OUT + rebuilt).also { it.walk(copy, null, "world") }.reached
     live.entries.find { it.key in copied }?.let { fail("The copy shares ${it.value} with the live world") }
 }
