@@ -33,7 +33,7 @@ class RetryTest {
         repeat(40) { step(Input(mx = 1.0, holdFire = true)) }
         world.rng.next()
         world.foes[0].pos = Vec2(50.0, 57.0)
-        while (world.status == Status.PLAYING) step(Input(holdFire = true))
+        repeat(1500) { step(Input(holdFire = true)) }
         assertEquals(Status.LOST, world.status)
     }
 
@@ -133,7 +133,7 @@ class RetryTest {
 
         val collections = mapOf<String, (Night) -> Unit>("spotStates" to { it.spotStates[1] = SpotState.SPENT }, "givenOrders" to { it.givenOrders[11] = Vec2(1.0, 1.0) })
         for ((name, change) in collections) check(name) { change(Night.of(it)) }
-        val authored = setOf("mission", "reach", "plant", "defend", "collect", "mark")
+        val authored = setOf("mission", "cache", "reach", "plant", "defend", "collect", "mark")
         assertEquals(authored + collections.keys, fixed.map { it.name }.toSet(), "Check the new collection here too")
     }
 }

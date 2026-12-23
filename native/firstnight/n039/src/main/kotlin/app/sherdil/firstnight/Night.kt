@@ -1,11 +1,15 @@
 package app.sherdil.firstnight
 
+import app.sherdil.firstnight.loss.Post
+import app.sherdil.firstnight.loss.withLossRecord
+import app.sherdil.rules.Cause
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.Part
 import app.sherdil.rules.Player
 import app.sherdil.rules.REACH
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.Stick
@@ -60,6 +64,9 @@ class Night(val mission: Mission) : Part {
     val collect = mission.steps[3] as Step.Collect
     val mark = mission.steps[4] as Step.Mark
 
+    /** Where the hidden crate stands, when the map has one. */
+    internal val cache = mission.scenario.cover.find { it.id == mission.cache }?.shape as Shape.Box?
+
     /** The tick he reached the armoury, and the tick the attack began. */
     var arrived: Long? = null
         internal set
@@ -102,6 +109,14 @@ class Night(val mission: Mission) : Part {
     /** His health at the end of the last tick, to notice a loss that no hit explains. */
     internal var health = Player.HP
 
+    /** The optional goals. A retry takes them back to what they were at the start of the step. */
+    var lowestHealth = Player.HP
+        internal set
+    var cacheFound = false
+        internal set
+    var coverKills = 0
+        internal set
+
     /** What he must do now, or null when the night is over. */
     val step: Step? get() = when {
         arrived == null -> reach
@@ -128,6 +143,9 @@ class Night(val mission: Mission) : Part {
         it.holding = holding
         it.heldTicks = heldTicks
         it.health = health
+        it.lowestHealth = lowestHealth
+        it.cacheFound = cacheFound
+        it.coverKills = coverKills
     }
 
     override fun digest(into: Digest) = with(into) {
@@ -149,6 +167,9 @@ class Night(val mission: Mission) : Part {
         addOptional(holding) { add(it) }
         add(heldTicks)
         add(health)
+        add(lowestHealth)
+        add(cacheFound)
+        add(coverKills)
     }
 
     companion object {
@@ -157,11 +178,15 @@ class Night(val mission: Mission) : Part {
     }
 }
 
-/** The mission is judged last, when the health of the soldier and of everyone else is final for the tick. */
-fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor)
+/**
+ * The mission is judged last, when the health of the soldier and of everyone else is final for the tick. Then the cause
+ * of a loss is written down. The name of the hut is for the loss screen, in the language of the player.
+ */
+fun Rules.withMission(hut: String = Word.HUT.hinglish): Rules = with(Stage.MOVE, ::keepToFloor)
     .with(Stage.SENSES, ::lookByFlare)
     .with(Stage.DAMAGE, ::fireDevices)
     .with(Stage.END, ::playMission)
+    .withLossRecord { world -> with(Night.of(world)) { Post(mark.fire, hut, hutHealth, HUT_HEALTH.toDouble()) } }
 
 private fun playMission(world: World) {
     // The rules have already ended a run in which he fell, so a loss always comes before a success.
@@ -175,13 +200,21 @@ private fun playMission(world: World) {
     if (night.step === night.defend) night.attack(world)
     if (world.status != Status.PLAYING) return
     night.health = world.soldier.hp
+    night.noteGoals(world)
     if (night.step === before) return
     world.events += NightEvent.StepDone(checkNotNull(before).id)
     if (night.step == null) world.status = Status.WON
 }
 
+private fun Night.noteGoals(world: World) {
+    val soldier = world.soldier
+    lowestHealth = minOf(lowestHealth, soldier.hp)
+    if (cache != null && metresFrom(cache, soldier.pos) <= REACH) cacheFound = true
+    if (soldier.shelter != null) coverKills += world.events.count { it is Event.Kill && it.who == soldier.id && it.cause == Cause.BULLET }
+}
+
 /** The ticks the button must be held for this place, or null when nothing can be done there now. */
-private fun Night.holdNeeded(world: World, id: Long): Int? = when {
+internal fun Night.holdNeeded(world: World, id: Long): Int? = when {
     id == mark.fire && step === mark && floor == Floor.ROOF && distance(world.soldier.pos, mark.at) <= REACH -> LIGHT_TICKS
     (step === plant || step === defend) && isOpenSpot(world, id) && world.soldier.devices > 0 -> PLACE_TICKS
     else -> null
