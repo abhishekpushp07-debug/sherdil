@@ -34,8 +34,10 @@ class CommandTest {
         return metres(radio) - squad.members.filter { it.job == SquadRole.LINE && world.foe(it.id)!!.hostile }.map { metres(it.id) }.average()
     }
 
-    /** The soldier stands so near that a radio man still sees him from the wall behind the gate. */
-    private fun yard(seed: Long, vararg kinds: FoeKind) = gate(seed, 2.5, *kinds).copy(soldier = Vec2(68.0, 74.0))
+    /** The soldier stands so near that a radio man sees them from the wall behind the gate, even when they crouch. */
+    private fun yard(seed: Long, vararg kinds: FoeKind) = gate(seed, 2.5, *kinds).run {
+        copy(soldier = Vec2(68.0, 64.0), cover = cover.filter { (it.shape as Shape.Box).y < 60.0 })
+    }
 
     private fun member(world: World, foe: Long) = Squads.of(world).all.single().members.single { it.id == foe }
 

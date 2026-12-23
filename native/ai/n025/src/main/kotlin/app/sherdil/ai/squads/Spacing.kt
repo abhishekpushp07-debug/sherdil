@@ -6,8 +6,10 @@ import app.sherdil.ai.fight.coverSpots
 import app.sherdil.ai.fight.fighterOf
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Foe
 import app.sherdil.rules.SquadRole
+import app.sherdil.rules.Stance
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -16,6 +18,7 @@ import app.sherdil.rules.distance
 import app.sherdil.rules.forward
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
+import app.sherdil.rules.row
 import app.sherdil.rules.times
 import app.sherdil.rules.visionRange
 import kotlin.math.abs
@@ -90,7 +93,9 @@ private class Behind(val least: Double, val sight: Double) {
 private fun behindTheLine(world: World, squad: Squad, active: Map<Long, Foe>, foe: Foe, threat: Vec2): Behind? {
     val line = squad.members.filter { it.job == SquadRole.LINE }.mapNotNull { active[it.id] }
     if (line.isEmpty() || distance(foe.pos, threat) < SquadTable.COMMAND_FIGHTS_METRES) return null
-    val sight = visionRange(world, foe, threat) - SquadTable.COMMAND_SIGHT_SPARE_METRES
+    // A crouching man is seen less far. He goes by the stance he sees, and expects it when he sees none.
+    val stance = if (Senses.of(world)[foe].seesNow) world.soldier.stance else Stance.CROUCH
+    val sight = visionRange(world, foe, threat) * stance.row.sight - SquadTable.COMMAND_SIGHT_SPARE_METRES
     return Behind(minOf(line.map { distance(placeOf(world, it), threat) }.average() + SquadTable.COMMAND_BACK_METRES, sight), sight)
 }
 
