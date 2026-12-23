@@ -84,10 +84,13 @@ fragment {
                 float grit = variation(xz.yx * 0.45);
                 float offset = abs(pos.x - route + 0.34 * moss);
                 float width = 1.14 + 0.44 * moss + 0.12 * grit;
-                vec3 trail = texture(materialParams_gravel, xz * 0.48).rgb;
-                vec3 outcrop = texture(materialParams_scree, xz * 0.232).rgb;
-                vec3 grass = texture(materialParams_meadow, xz * 0.305).rgb;
-                float pebbles = texture(materialParams_gravel, xz.yx * 0.926).r;
+                // Preserve oblique grain even on drivers with no anisotropic filtering.
+                // Fade the bias away beyond walking distance to keep distant stones stable.
+                float crisp = 1.0 - smoothstep(3.0, 14.0, dist);
+                vec3 trail = texture(materialParams_gravel, xz * 0.48, -0.92 * crisp).rgb;
+                vec3 outcrop = texture(materialParams_scree, xz * 0.232, -0.64 * crisp).rgb;
+                vec3 grass = texture(materialParams_meadow, xz * 0.305, -0.73 * crisp).rgb;
+                float pebbles = texture(materialParams_gravel, xz.yx * 0.926, -0.66 * crisp).r;
                 float bank = smoothstep(0.64,0.94,offset) * (1.0 - smoothstep(1.02,1.30,offset));
                 float path = 1.0 - smoothstep(width - 0.48, width + 0.31,
                     offset + (grass.g - 0.37) * 1.52 + 0.33 * grit);
@@ -102,6 +105,7 @@ fragment {
                 trail = mix(trail, vec3(0.52,0.435,0.346), 0.15 + worn * 0.13);
                 trail *= 0.92 + 0.51 * moss + 0.18 * grit + 0.12 * worn - bank * 0.16;
                 trail += (pebbles - 0.405) * (0.36 + 0.77 * bank);
+                trail += (trail - vec3(0.54,0.416,0.31)) * (0.24 * crisp);
                 trail += vec3(0.041,0.055,0.044) * max(grit,0.0);
                 col = mix(field, trail, path) * light;
                 float shade = texture(materialParams_canopy, xz / vec2(160.0, 220.0)).r;
