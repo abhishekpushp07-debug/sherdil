@@ -47,7 +47,7 @@ class GuardsTest {
             val stops = guards.pauses(id)
             assertEquals(setOf(0, 1), stops.map { guards.end(id, it) }.toSet(), "$id does not stop at both ends")
             assertTrue(stops.zipWithNext().all { (one, next) -> guards.end(id, one) != guards.end(id, next) }, "$id stops at one end twice")
-            for (stop in stops) assertTrue(stop.ticks >= 4 * TICKS_PER_SECOND, "$id stands only ${stop.ticks} ticks at ${stop.at}")
+            for (stop in stops) assertTrue(stop.ticks in 4 * TICKS_PER_SECOND..5 * TICKS_PER_SECOND, "$id stands ${stop.ticks} ticks at ${stop.at}, not 4 s and the time to turn")
         }
         assertTrue(guards.seen.keys.any { it.size == 1 }, "He never sees exactly one of them: ${guards.seen}")
     }
