@@ -57,6 +57,22 @@ def inspect(name, matrix, depth, dusk, burn):
         print(f"Latch contrast dusk={contrasts[0]:.1f} flare={contrasts[1]:.1f}")
         if min(contrasts) < 60 or delta[lever].mean() < 16:
             raise ValueError("Unlit or indistinct brass against iron")
+        # N040.11. The projecting grip ends over wood beyond the iron plate.
+        # Sample the same strip of timber immediately above and below it.
+        strip = (x > 53.862) & (x < 53.983)
+        tip = strip & (abs(y - 5.09) < .025) & (abs(z - 92.086) < .002)
+        wood = strip & (abs(y - 5.09) > .053) & (abs(y - 5.09) < .107) & (abs(z - 92.116) < .002)
+        leaf = (y > 5.28) & (y < 5.935) & (z > 92.113) & (z < 92.129)
+        seam = leaf & (x > 53.520) & (x < 53.532)
+        board = leaf & (x > 53.56) & (x < 53.69)
+        if min(tip.sum(), wood.sum(), seam.sum(), board.sum()) < 60:
+            raise ValueError("Lost the projecting grip or the free edge of the closed door")
+        for label, image in (("dusk", before), ("flare", after)):
+            grip = np.median(image[tip]) - np.median(image[wood])
+            reveal = np.median(image[board]) - np.median(image[seam])
+            print(f"{label} brass over wood={grip:.1f} shaded door seam={reveal:.1f}")
+            if grip < 55 or reveal < 24:
+                raise ValueError(f"Indistinct brass grip or missing door seam in {label}")
     else:
         room = (abs(x - 84.) < 2.68) & (abs(z - 96.) < 2.68) & (y < 6.98)
         print(f"Signal room {room.sum()} samples")

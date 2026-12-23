@@ -603,14 +603,14 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         val bottom = .042
         val top = h - .51
         box(x, y + bottom, z, half * 2, top - bottom, .046, HEARTWOOD)
-        val boards = IntArray(7) { tone(0xA86639, .95 + .13 * noise()) }
+        val boards = IntArray(7) { tone(0x824929, .95 + .13 * noise()) }
         for (side in listOf(-1, 1)) {
             fun at(u: Double, v: Double, depth: Double) = Vec3(x + u, y + v, z + side * depth)
 
             // Raised work with four planed edges. The back is bedded in the
             // previous layer, so only the bevels and face need triangles.
             fun relief(left: Double, right: Double, low: Double, high: Double, bed: Double,
-                       depth: Double, bevel: Double, tint: Int, finish: Float) {
+                       depth: Double, bevel: Double, tint: Int, finish: Float, board: Int? = null) {
                 val a = at(left, low, bed)
                 val b = at(right, low, bed)
                 val c = at(right, high, bed)
@@ -622,15 +622,20 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 val shade = tone(tint, .51)
                 val wear = tone(tint, 1.38)
                 wash(a, b, f, e, shade, shade, shade, tint, finish)
-                wash(b, c, g, f, shade, shade, tint, shade, finish)
+                // Darkened outer bevels mark the joint at each jamb. The
+                // bevels between adjacent boards keep their planed highlights.
+                val joint = tone(tint, .27)
+                if (board == boards.lastIndex) wash(b, c, g, f, joint, joint, joint, joint, finish)
+                else wash(b, c, g, f, shade, shade, tint, shade, finish)
                 wash(c, d, k, g, tint, tint, wear, wear, finish)
-                wash(d, a, e, k, tint, shade, tint, wear, finish)
+                if (board == 0) wash(d, a, e, k, joint, joint, joint, joint, finish)
+                else wash(d, a, e, k, tint, shade, tint, wear, finish)
                 wash(e, f, g, k, tone(tint, .79), tone(tint, .64), tone(tint, .95), tint, finish)
             }
             val pitch = 2 * half / boards.size
             for ((i, tint) in boards.withIndex()) {
                 val u = i * pitch - half
-                relief(u + .002, u + pitch - .002, bottom, top, .023, .034, .009, tint, .1f)
+                relief(u + .002, u + pitch - .002, bottom, top, .023, .034, .009, tint, .1f, board = i)
             }
 
             fun stud(u: Double, v: Double, bed: Double, radius: Double) {
@@ -671,7 +676,7 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
             // from its iron backplate so the grip reads in profile too.
             relief(-.635, -.455, .92, 1.25, .023, .043, .015, IRON, .8f)
             relief(-.602, -.488, 1.027, 1.153, .043, .054, .013, 0xB57631, .8f)
-            relief(-.582, -.302, 1.052, 1.128, .054, .064, .012, 0xF3B956, .8f)
+            relief(-.582, -.302, 1.052, 1.128, .054, .064, .012, 0xFFD378, .8f)
             quad(at(-.501, 1.052, .054), at(-.302, 1.052, .054),
                 at(-.302, 1.128, .054), at(-.501, 1.128, .054), 0x9B5928, .8f)
             stud(-.545, .971, .043, .016)
