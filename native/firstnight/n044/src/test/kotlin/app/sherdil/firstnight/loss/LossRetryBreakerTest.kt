@@ -124,7 +124,8 @@ class LossRetryBreakerTest {
         attempt.pickUp(303)
         attempt.pickUp(304)
         attempt.place(ChowkiId.SOUTH_SPOT)
-        attempt.world.foe(GUARD)!!.pos = Vec2(79.0, 122.0)
+        val device = attempt.night.plant.spots.first { it.id == ChowkiId.SOUTH_SPOT }
+        attempt.world.foe(GUARD)!!.pos = device.at + forward(device.heading) * 4.0
         attempt.step(quiet)
         assertEquals(SpotState.SPENT, attempt.night.spots[0])
         attempt.place(ChowkiId.EAST_SPOT)

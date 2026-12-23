@@ -1,6 +1,7 @@
 package app.sherdil.firstnight
 
 import app.sherdil.rules.REACH
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -12,6 +13,8 @@ import kotlin.math.max
 data class NightView(
     /** Null when the night is over. */
     val step: Step?,
+    /** What the screen tells him to do now. */
+    val word: Word?,
     /** The next place to go, and how far away it is. */
     val target: Vec2?, val metres: Double?,
     /** Only while he prepares or defends. */
@@ -42,9 +45,10 @@ data class Goals(val lowestHealth: Double, val cacheFound: Boolean, val coverKil
 fun World.nightView(): NightView {
     val night = Night.of(this)
     val step = night.step
-    val target = night.target(this)
+    val (target, word) = night.advice(this)
     return NightView(
         step = step,
+        word = word,
         target = target,
         metres = target?.let { distance(soldier.pos, it) },
         secondsLeft = when (step) {
@@ -68,14 +72,22 @@ internal fun World.ticksLeft(since: Long?, length: Int) = max(0, checkNotNull(si
 
 private fun World.secondsLeft(since: Long?, seconds: Int) = (ticksLeft(since, ticks(seconds)) + ticks(1) - 1) / ticks(1)
 
-private fun Night.target(world: World): Vec2? {
-    return when (step) {
-        reach -> reach.at
-        plant, defend -> openSpot(world)
-        collect -> radioAt
-        mark -> if (floor == Floor.ROOF) mark.at else defend.hut.foot
-        else -> null
+private val Shape.Box.middle get() = Vec2(x + w / 2, y + h / 2)
+
+/** Where the marker leads and what the text says. They are chosen together, so they never tell him two things. */
+private fun Night.advice(world: World): Pair<Vec2?, Word?> = when (step) {
+    reach -> reach.at to reach.word
+    plant -> openSpot(world) to plant.word
+    defend -> when {
+        sentTo(world) != null -> defend.trench?.middle to Word.TRENCH
+        ready -> null to defend.word
+        world.soldier.devices == 0 -> openSpot(world) to Word.NO_DEVICE
+        world.secondsLeft(pressure, defend.seconds) > 0 -> openSpot(world) to Word.OPEN_SPOT
+        else -> openSpot(world) to Word.CLOCK_WAITS
     }
+    collect -> radioAt to collect.word
+    mark -> (if (floor == Floor.ROOF) mark.at else defend.hut.foot) to mark.word
+    else -> null to null
 }
 
 /** Where the next device goes. When he carries none he must fetch one first. None is ever lost, so there is always one to fetch. */

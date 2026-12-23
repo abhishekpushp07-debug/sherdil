@@ -214,6 +214,15 @@ class ProfileStoreTest {
     })
 
     @Test
+    fun `Attempts · after a resume that reached only one file, the run he went on with is still the last`() {
+        for (attempt in 1L..2L) profiles.begin(attempt)
+        assertFailsWith<IOException> { half().resume(1) }
+        assertEquals(1, profiles.open().attempts.last())
+        profiles.chooseLanguage(Language.HINDI)
+        assertEquals(1, profiles.open().attempts.last())
+    }
+
+    @Test
     fun `Izzat · a mission counts once, and the value stays between 0 and 100`() {
         assertEquals(100, profiles.open().izzat)
         for (attempt in 5L..8L) profiles.begin(attempt)

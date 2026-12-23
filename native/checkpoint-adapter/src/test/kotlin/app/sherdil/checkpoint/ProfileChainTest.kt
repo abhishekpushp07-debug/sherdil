@@ -109,7 +109,7 @@ class ProfileChainTest {
                     }
                     "spoilt $name" to { emptySet() }
                 }
-                3, 4 -> if (retry != null) "nothing" to { emptySet() } else chance.nextLong(1, next + 1).let { attempt ->
+                3, 4 -> if (retry != null || open.isEmpty()) "nothing" to { emptySet() } else open.random(chance).let { attempt ->
                     val best = Best(chance.nextLong(1, 99))
                     "win $attempt $best" to { win(attempt, mission(attempt), best.also { won = mission(attempt) to it }) { izzat -> izzat - 1 }.pay }
                 }
@@ -122,7 +122,8 @@ class ProfileChainTest {
             disk.start(Int.MAX_VALUE)
             val profile = ProfileStore(disk).open()
             assertEquals(MOST_IZZAT - profile.claimed.count { "_won" in it.result }, profile.izzat, "Seed $seed: izzat and the missions won do not fit\n${story.takeLast(25).joinToString("\n")}")
-            for (attempt in profile.counted) assertTrue(profile.claimed.any { it.result == mission(attempt) + "_won" }, "Seed $seed: attempt $attempt is over and was never paid")
+            // One that the profile does not know can never be paid.
+            for (attempt in profile.counted intersect profile.attempts) assertTrue(profile.claimed.any { it.result == mission(attempt) + "_won" }, "Seed $seed: attempt $attempt is over and was never paid")
             if (call.first.startsWith("spoilt")) levels = LevelBook()
             if (pays == null || call.first.startsWith("spoilt")) choices.clear()
             if (pays != null) {

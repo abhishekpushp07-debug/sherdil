@@ -296,7 +296,7 @@ fun captive(kind: FoeKind = FoeKind.BANDOOKCHI, seconds: Double, tied: Double = 
 private fun outline(tall: Int) {
     val men = listOf(
         "aims" to aimed(Deed.AIM), "watches" to aimed(Deed.WATCH), "crouches" to captive(FoeKind.BANDOOKCHI, 1.0, deed = Deed.WATCH, stance = Stance.CROUCH)(0.0), "aims low" to captive(FoeKind.BANDOOKCHI, 1.0, stance = Stance.CROUCH)(0.0),
-        "gives up 0.3" to captive(seconds = 1.0)(0.3), "0.6" to captive(seconds = 1.0)(0.6), "stands" to captive(seconds = 2.0)(2.0), "pistol man" to captive(FoeKind.PEHREDAR, 2.0, id = 4)(2.0), "tied" to captive(seconds = 4.0, tied = 2.0)(4.0),
+        "gives up 0.3" to captive(seconds = 1.0)(0.3), "0.6" to captive(seconds = 1.0)(0.6), "stands" to captive(seconds = 2.0)(2.0), "pistol man" to captive(FoeKind.PEHREDAR, 2.0, id = 4)(2.0), "tied" to captive(seconds = 6.0, tied = 2.0)(6.0), "another" to captive(seconds = 6.0, tied = 2.0, id = 3)(6.0),
     )
     sheet("foe-yield-far-$tall", men.size, men.map { (name, man) ->
         val items = listOf(BODY.posed(man.pose, man.placement)) + man.gun?.let { blockGun(it.weapon, it.frame) }.orEmpty()
@@ -361,7 +361,7 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
 
     "yield" to { film("foe-yield", 1.3, 12, motion = captive(seconds = 1.3)) },
     "yield-crouched" to { film("foe-yield-crouched", 1.3, 12, motion = captive(FoeKind.DHAAVA, 1.3, deed = Deed.WATCH, stance = Stance.CROUCH)) },
-    "tied" to { film("foe-tied", 1.7, 12, motion = captive(seconds = 4.0, tied = 2.0).let { take -> { t: Double -> take(1.95 + t) } }) },
+    "tied" to { film("foe-tied", 2.4, 12, motion = captive(seconds = 5.0, tied = 2.0).let { take -> { t: Double -> take(1.95 + t) } }) },
     "yield-dies" to {
         val take = captive(seconds = 3.0)
         val fall = Fall(take(2.0).let { FoeMoment(it.pose, it.placement, null) }, Vec2(0.0, 0.0), Stance.STAND, null, Yard({ 0.0 }, emptyList(), Size(60.0, 60.0)), 3)

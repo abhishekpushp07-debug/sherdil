@@ -20,9 +20,13 @@ import app.sherdil.rules.Event
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.Zone
 import app.sherdil.rules.scenarios.range
 import kotlin.math.atan2
 
@@ -43,16 +47,20 @@ class Moment(val tick: Int, val weapon: Weapon, val shot: Event.Shot?, val kick:
     }
 }
 
-/** A real fight with a man 8 metres off and 30 degrees aside, shown tick by tick. */
-fun exchange(weapon: Weapon, crouch: Double, ticks: Int = 90, show: (Moment) -> Unit) {
+/** A real fight with a man 8 metres off and 30 degrees aside, who may stand higher, shown tick by tick. */
+fun exchange(weapon: Weapon, crouch: Double, ticks: Int = 90, higher: Double = 0.0, his: Stance = Stance.STAND, show: (Moment) -> Unit) {
     val scenario = range()
-    val world = scenario.copy(foes = scenario.foes.take(1)).world(seed = 7, Options(autoReload = false))
+    // The step is close before him, so it hides nobody.
+    val north = Zone(Shape.Box(0.0, 0.0, scenario.size.w, scenario.soldier.y - 6.0), Surface.entries.first(), higher)
+    val world = scenario.copy(foes = scenario.foes.take(1), zones = if (higher == 0.0) scenario.zones else listOf(north), cover = if (higher == 0.0) scenario.cover else emptyList())
+        .world(seed = 7, Options(autoReload = false))
     world.foes[0].hp = 1e6
     world.foes[0].pos = Vec2(world.soldier.pos.x + 4.0, world.soldier.pos.y - 6.9)
     world.soldier.hand = Slot.entries.first { it.fits(weapon) }
     world.soldier[world.soldier.hand] = world.newGun(weapon, weapon.magazine)
     val recent = Recent(world.soldier.id)
     for (tick in 1..ticks) {
+        world.foes[0].stance = his
         Rules.BASE.step(world, Input())
         recent.observe(world)
         val aimed = recent.aim()!!

@@ -59,6 +59,9 @@ class Pose private constructor(var pelvis: Vec3, private val turns: Array<Quat>)
 
     /** One bone in model space, for posing. [solve] does all of them at once. */
     fun frame(bone: Bone): Frame = bone.parent.let { if (it == null) root(this) else hang(frame(it), bone, this) }
+
+    /** The turn of that frame alone. */
+    fun turn(bone: Bone): Quat = bone.parent.let { if (it == null) this[bone] else turn(it) * this[bone] }
 }
 
 /** Blends the bend of an elbow and the roll of its forearm apart. Together they would tilt the arm off its hinge on the way. */

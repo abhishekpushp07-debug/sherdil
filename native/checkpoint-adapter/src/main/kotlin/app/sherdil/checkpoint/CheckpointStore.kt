@@ -89,9 +89,14 @@ enum class Notice(private val hinglish: String, private val hindi: String, priva
         "This save is from a newer version. Update the game, or put this save aside and go on.",
     ),
     PROFILE_TOO_NEW(
-        "Aapke inaam aur settings naye version ke hain. Woh rakhe rahenge. Update tak yahan nayi shuruaat hai.",
-        "आपके इनाम और सेटिंग नए वर्ज़न के हैं। वे रखे रहेंगे। अपडेट तक यहाँ नई शुरुआत है।",
-        "Your rewards and settings are from a newer version and will be kept. Until you update, you start fresh here.",
+        "Naye version ke inaam aur settings rakhe hain, unhe chheda nahi gaya. Yeh game nayi shuruaat karta hai.",
+        "नए वर्ज़न के इनाम और सेटिंग रखे हैं, उन्हें छेड़ा नहीं गया। यह गेम नई शुरुआत करता है।",
+        "The rewards and settings of the newer version are kept and untouched. This game starts fresh.",
+    ),
+    NIGHT_NOT_SAVED(
+        "Yeh raat save nahi ho payegi. Aap phir bhi khel sakte hain.",
+        "यह रात सेव नहीं हो पाएगी। आप फिर भी खेल सकते हैं।",
+        "This night cannot be saved. You can still play it.",
     ),
     SAVES_UNUSABLE(
         "Purana save khul nahi paya. Aap nayi shuruaat kar sakte hain. Purani files rakhi rahengi.",
@@ -111,8 +116,15 @@ enum class Notice(private val hinglish: String, private val hindi: String, priva
     }
 }
 
-/** What to tell the player when saving failed. Java has no type of its own for a full disk, so only the system's words tell. */
+/** The disk did not give this file of the profile when it was asked, before anything was written. */
+private class NoAnswer(name: String, cause: IOException) : IOException("$name does not answer", cause)
+
+/**
+ * What to tell the player when a call of this module threw. Java has no type of its own for a full disk, so only the system's
+ * words tell.
+ */
 fun noticeOf(problem: Throwable): Notice {
+    if (problem is NoAnswer) return Notice.COULD_NOT_READ
     val full = generateSequence(problem) { it.cause }.take(DEEPEST_CAUSE).any { cause -> FULL.any { it in cause.message.orEmpty() } }
     return if (full) Notice.STORAGE_FULL else Notice.SAVE_FAILED
 }
@@ -152,8 +164,12 @@ class CheckpointStore(private val files: Files, private val records: Records, pr
                 // The silent one may be newer, so nothing older is offered in its place.
                 silent.isNotEmpty() -> {}
                 reading is Reading.Opened -> {
-                    val begunLast = now == null || now.attempts.lastOrNull() == reading.header.attempt
-                    val from = if (begunLast) generation else Generation.ANOTHER_RUN
+                    val from = when {
+                        now == null -> generation
+                        now.attempts.lastOrNull() != reading.header.attempt -> Generation.ANOTHER_RUN
+                        // He went on with it since, and has not reached its next step.
+                        else -> if (generation == Generation.ANOTHER_RUN) Generation.LATEST else generation
+                    }
                     return Found.Game(reading.header, reading.world, from, reading.sitting, (first as? Reading.MapChanged)?.header)
                 }
                 reading is Reading.TooNew -> return Found.TooNew
@@ -271,8 +287,11 @@ class CheckpointStore(private val files: Files, private val records: Records, pr
     }
 }
 
-/** His izzat now, whether this night is the one that counted for it, and the results to pay now. */
-data class Won(val izzat: Int, val counted: Boolean, val pay: Set<Claim>)
+/**
+ * His izzat now, whether this night is the one that counted for it, whether another night of this mission was that one, and the
+ * results to pay now. When neither night counted, this profile does not know the attempt.
+ */
+data class Won(val izzat: Int, val counted: Boolean, val later: Boolean, val pay: Set<Claim>)
 
 /**
  * The player's profile, in two files with the same content. One sound file is enough to go on.
@@ -300,9 +319,14 @@ class ProfileStore(private val files: Files) {
      * begins with a new one. Null when there is nothing to tell. The first write keeps the newer one aside.
      */
     fun notice(): Notice? {
-        val there = NAMES.filter { files.size(it) != null }
-        val tooNew = there.all { read(it) == null } && there.any { (files.size(it) ?: 0) <= Records.MAX_BYTES && Profile.isNewer(files.read(it)) }
-        return if (tooNew) Notice.PROFILE_TOO_NEW else null
+        if (NAMES.any { read(it) != null }) return null
+        return if (NAMES.any(::isNewer)) Notice.PROFILE_TOO_NEW else null
+    }
+
+    private fun isNewer(name: String): Boolean = try {
+        files.size(name).let { it != null && it <= Records.MAX_BYTES } && Profile.isNewer(files.read(name))
+    } catch (problem: IOException) {
+        throw NoAnswer(name, problem)
     }
 
     /**
@@ -354,7 +378,8 @@ class ProfileStore(private val files: Files) {
      * He has won a night of this scenario. One write keeps the reward for completing the mission, its izzat, the better win, and that
      * this attempt is over, so a night is never over and unpaid. Only the first won night of a mission is paid and changes the izzat,
      * and that is decided here, by what the disk has now. izzat turns the value from before into the new one. Asking twice changes
-     * nothing and gets the same answer. When this throws, ask again until it answers, as with claim.
+     * nothing and gets the same answer. An attempt that this profile does not know is over too, but
+     * it is not paid. When this throws, ask again until it answers, as with claim.
      */
     @Synchronized
     fun win(attempt: Long, scenario: String, best: Best, izzat: (Int) -> Int): Won {
@@ -364,17 +389,18 @@ class ProfileStore(private val files: Files) {
         // Reading it from the disk after the write could fail, and then the results to pay would be lost.
         var after = Profile()
         val pay = update { old ->
-            val known = attempt in old.attempts
-            val first = known && old.claimed.none { it.result == completion }
+            val first = attempt in old.attempts && old.claimed.none { it.result == completion }
             after = old.copy(
                 claimed = if (first) old.claimed + Claim(attempt, completion) else old.claimed,
                 izzat = if (first) izzat(old.izzat).coerceIn(0, MOST_IZZAT) else old.izzat,
-                counted = if (known) old.counted + attempt else old.counted,
+                // Also when it is not known here, because then it can never be paid. On offer it would only be in the way of others.
+                counted = old.counted + attempt,
                 levels = old.levels.record(scenario, best),
             )
             after
         }
-        return Won(after.izzat, Claim(attempt, completion) in after.claimed, pay)
+        val paid = after.claimed.filter { it.result == completion }.map { it.attempt }
+        return Won(after.izzat, counted = attempt in paid, later = paid.any { it != attempt }, pay)
     }
 
     /** With two sound files, a failure between them shows later that a result was not paid. */
@@ -409,10 +435,16 @@ class ProfileStore(private val files: Files) {
     private fun write(name: String, profile: Profile) {
         if (files.size(name) != null && read(name) == null) files.setAside(name)
         files.replace(name, profile.write())
-        if (read(name) != profile) throw IOException("$name did not keep what was written")
+        if (readNow(name) != profile) throw IOException("$name did not keep what was written")
     }
 
-    private fun read(name: String): Profile? {
+    private fun read(name: String): Profile? = try {
+        readNow(name)
+    } catch (problem: IOException) {
+        throw NoAnswer(name, problem)
+    }
+
+    private fun readNow(name: String): Profile? {
         val size = files.size(name)
         return if (size == null || size > Records.MAX_BYTES) null else Profile.read(files.read(name))
     }
