@@ -1008,20 +1008,36 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
     /** Broken courses of local slate. The small stones bed into wet soil, leaving
      * the authored zero-step path and both clear openings unchanged. */
     private fun paving() {
-        fun flag(x: Double, z: Double, rx: Double, rz: Double) {
-            val h = .019 + .007 * noise()
-            val shade = tone(if (noise() > .0) 0x958D81 else 0x767978, 1.04 + .18 * noise())
+        fun flag(x: Double, z: Double, rx: Double, rz: Double, fitted: Boolean = false) {
+            val h = if (fitted) .012 + .004 * noise() else .019 + .007 * noise()
+            val finish = if (fitted) .28f else .3f
+            val rock = if (fitted) {
+                if (noise() > .0) 0x898681 else 0x686D70
+            } else if (noise() > .0) 0x958D81 else 0x767978
+            val shade = tone(rock, 1.04 + .18 * noise())
             val points = Array(8) { i ->
-                val t = PI * (.125 + i * .25) + .125 * noise()
-                val weight = .93 + .064 * noise()
-                Vec3(rx * cos(t) * weight, .0, rz * sin(t) * weight)
+                if (fitted) {
+                    // Two chipped points per corner, in perimeter order.
+                    val cut = .696 + .182 * noise()
+                    val rim = .975 + .021 * noise()
+                    val side = i % 4 == 0 || i % 4 == 3
+                    val dx = if (side) rim else cut
+                    val dz = if (side) cut else rim
+                    Vec3(if (i in 2..5) -rx * dx else rx * dx, .0, if (i >= 4) -rz * dz else rz * dz)
+                } else {
+                    val t = PI * (.125 + i * .25) + .125 * noise()
+                    val weight = .93 + .064 * noise()
+                    Vec3(rx * cos(t) * weight, .0, rz * sin(t) * weight)
+                }
             }
             val base = Vec3(x, -.012, z)
             val a = mesh.size
             // The buried edge is shared by the two adjoining chamfers.
-            for (pt in points) vertex(base + pt, 0x221D19, .3f)
-            for (pt in points) vertex(Vec3(x, h, z) + pt * (.85 + .067 * noise()),
-                tone(shade, 1.0 - pt.x * .37 + .09 * noise()), .3f)
+            for (pt in points) vertex(base + pt, 0x221D19, finish)
+            for (pt in points) {
+                val crown = if (fitted) .953 + .012 * noise() else .85 + .067 * noise()
+                vertex(Vec3(x, h, z) + pt * crown, tone(shade, 1.0 - pt.x * .37 + .09 * noise()), finish)
+            }
             for (i in points.indices) {
                 val j = (i + 1) % points.size
                 mesh.face(a + i, a + i + 8, a + j + 8)
@@ -1029,28 +1045,49 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
                 if (i in 1..6) mesh.face(a + 8, a + j + 8, a + i + 8)
             }
         }
-        fun walk(x: Double, north: Double, sign: Double, rows: Int) {
-            val depth = (north - .25 - 91.05) / rows
-            for (i in 0 until rows) {
-                val z = north - .25 - depth * (i + .5)
-                val split = .13 * noise()
-                flag(x - .28 + split / 2, z, .276 + split / 2, depth * .49)
-                flag(x + .28 + split / 2, z, .276 - split / 2, depth * .49)
-            }
+        fun turn(x: Double, sign: Double, fitted: Boolean) {
             for (i in 0..8) {
                 val centre = x + sign * (.50 * i + .016 * noise())
-                val z = 90.55 + .085 * sin(i * 1.03 + sign)
+                val bend = 90.55 + .085 * sin(i * 1.03 + sign)
+                val z = when {
+                    !fitted -> bend
+                    i < 2 -> 90.565
+                    else -> maxOf(90.50, bend)
+                }
                 // Occasional whole slabs across the path, then dispersed remnants.
-                if (i % 4 == 1) flag(centre, z, .238, .494)
+                if (i % 4 == 1) flag(centre, z, .238, .494, fitted)
                 else {
                     val split = .12 * noise()
-                    if (i != 6) flag(centre, z - .25 + split / 2, .233, .245 + split / 2)
-                    if (i != 8) flag(centre, z + .25 + split / 2, .238, .245 - split / 2)
+                    if (i != 6) flag(centre, z - .25 + split / 2, .233, .245 + split / 2, fitted)
+                    if (i != 8) flag(centre, z + .25 + split / 2, .238, .245 - split / 2, fitted)
                 }
             }
         }
-        walk(54.30, 92.0, 1.0, 2)
-        walk(81.95, 93.0, -1.0, 4)
+        // The armoury retains its two short rows of rounded stones.
+        val depth = (92.0 - .25 - 91.05) / 2
+        for (i in 0..1) {
+            val z = 92.0 - .25 - depth * (i + .5)
+            val split = .13 * noise()
+            flag(54.30 - .28 + split / 2, z, .276 + split / 2, depth * .49)
+            flag(54.30 + .28 + split / 2, z, .276 - split / 2, depth * .49)
+        }
+        turn(54.30, 1.0, false)
+
+        // One dressed landing below the signal sill, then stagger the joints.
+        // Each slab is inset 4 mm from its course and chamfered into the soil.
+        fun course(low: Double, high: Double, vararg cuts: Double) {
+            for (i in 1 until cuts.size) {
+                val left = cuts[i - 1]
+                val right = cuts[i]
+                flag(81.95 + (left + right) / 2, 93.0 + (low + high) / 2,
+                    (right - left) / 2 - .004, (high - low) / 2 - .004, true)
+            }
+        }
+        course(-.54, -.225, -.58, .58)
+        course(-.96, -.54, -.56, -.091, .59)
+        course(-1.35, -.96, -.59, -.22, .23, .55)
+        course(-1.91, -1.35, -.54, .113, .579)
+        turn(81.95, -1.0, true)
     }
 
     fun floorsAndStair(lamps: List<Vec2>) {

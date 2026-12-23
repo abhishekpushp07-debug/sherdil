@@ -418,7 +418,14 @@ fragment {
                 } else if (finish < .35) {
                     // Course the rough stone along the actual face rather than stretching
                     // the ground texture up the wall. Damp lower stones absorb more light.
-                    if (finish > .31) {
+                    if (finish < .29) {
+                        // Dressed slate at the signal door. Let the darker arrises meet the
+                        // earth and keep the moving shadow on both the stone and its bevel.
+                        float bed = texture(materialParams_scree, pos.xz * vec2(.78,1.62), -.45).g - .32;
+                        float edge = smoothstep(4.0,4.011,pos.y);
+                        col = (col * vec3(.91,.86,.81) + clamp(.43*bed,-.13,.031)) *
+                            (.49 + .33*edge + .34*key) * yardShadow(pos.xz);
+                    } else if (finish > .31) {
                         // Weathering breaks up the long fieldstone beds. Follow the sloping
                         // grade for wet mortar. A thin shadow sits under the coping.
                         highp float height = pos.y - clamp((142.5 - pos.z)/6.0, 0.0,4.0);

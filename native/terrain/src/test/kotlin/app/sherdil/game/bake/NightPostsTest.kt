@@ -34,6 +34,23 @@ class NightPostsTest {
         return List(indices / 3) { List(3) { points[data.short.toInt() and 65535] } }
     }
 
+    @Test fun signalSlateHasOneLowLandingAndThreeStaggeredCourses() {
+        val world = chowki7().withArmouryDoor().start(7L)
+        val floor = nightPosts(world).getValue(-1L).triangles()
+        val tops = floor.filter { face ->
+            face.all { it.finish == 3 && it.x in 81.34..82.56 && it.z in 91.09..92.78 && it.y > .0 }
+        }
+        assertEquals("Eight bevelled flags", 8 * 6, tops.size)
+        val points = tops.flatten()
+        assertTrue("Slate is flush below the worn sill", points.all { it.y in 0.0079..0.0161 })
+        val landing = points.filter { it.z > 92.46 }
+        assertTrue("One full-width landing", landing.maxOf { it.x } - landing.minOf { it.x } > 1.04)
+        val area = tops.sumOf { (a, b, c) ->
+            ((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / -2
+        }
+        assertTrue("Stone covers the landing, leaving narrow earth joints", area in 1.45..1.70)
+    }
+
     @Test fun perimeterStoneContinuesAroundBothEndsAndDownToTheSoil() {
         val world = chowki7().withArmouryDoor().start(7L)
         val posts = nightPosts(world)
@@ -471,7 +488,9 @@ class NightPostsTest {
                 val v = data.short.toInt() and 65535
                 assertEquals("Signal wall tag on $id vertex $i", if (id in signalWalls) 65535 else 0, v)
                 val finish = (u + 3277) / 6554
-                if (kind == CoverKind.STONE_WALL_HIGH && finish == 3) {
+                if (id == -1L && finish == 3 && x[i] > 75f) {
+                    assertEquals("Fitted slate at the signal door", 18350, u)
+                } else if (kind == CoverKind.STONE_WALL_HIGH && finish == 3) {
                     assertEquals("Fieldstone on $id", 20971, u) // .32 in normalized ushort
                 } else {
                     assertTrue("Unknown finish $u", finish in 0..9 && kotlin.math.abs(u - finish * 6553.5) <= 1)
