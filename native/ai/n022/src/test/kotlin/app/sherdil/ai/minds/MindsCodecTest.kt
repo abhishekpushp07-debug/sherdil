@@ -62,6 +62,7 @@ class MindsCodecTest {
         it.thoughtTick = 40
         it.noiseTick = 39
         it.newsTick = 37
+        it.began = 0.625
         it.alarmTick = 38
     }
 

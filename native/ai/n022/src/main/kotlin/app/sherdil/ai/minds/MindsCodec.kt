@@ -63,6 +63,7 @@ private fun SaveWriter.mind(mind: Mind) {
     long(mind.thoughtTick)
     long(mind.noiseTick)
     long(mind.newsTick)
+    double(mind.began)
     optional(mind.alarmTick) { long(it) }
 }
 
@@ -98,6 +99,7 @@ private fun SaveReader.mind() = Mind().also {
     it.thoughtTick = long()
     it.noiseTick = long()
     it.newsTick = long()
+    it.began = double()
     it.alarmTick = optional { long() }
 }
 
