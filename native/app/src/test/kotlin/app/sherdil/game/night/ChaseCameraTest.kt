@@ -2,11 +2,33 @@ package app.sherdil.game.night
 
 import app.sherdil.firstnight.ARMOURY
 import app.sherdil.firstnight.chowki7
+import app.sherdil.game.expedition.framing
 import app.sherdil.rules.Vec2
 import org.junit.Assert.*
 import org.junit.Test
 
 class ChaseCameraTest {
+    @Test fun missionLensTracksTheWindowThroughBothFoldBoundaries() {
+        val world = chowki7().start(7L)
+        val lens = ChaseCamera()
+        lens.turn(90.0 - lens.yawDegrees, 0.0)
+        lens.follow(world)
+        val eye = listOf(lens.eyeX, lens.eyeY, lens.eyeZ)
+        for ((width, degrees) in listOf(1350 to 54.0, 1351 to 46.0, 1300 to 54.0, 750 to 54.0, 749 to 58.0)) {
+            lens.resize(width, 1000)
+            assertEquals("Mission lens at ${width}x1000", degrees, lens.fov, 0.0)
+            assertEquals(framing(width, 1000).degrees, lens.fov, 0.0)
+            assertEquals(eye, listOf(lens.eyeX, lens.eyeY, lens.eyeZ))
+            assertEquals(90.0, lens.yawDegrees, 0.0)
+            val axis = lens.project(lens.eyeX + lens.forwardX, lens.eyeY + lens.forwardY,
+                lens.eyeZ + lens.forwardZ)
+            assertEquals(width / 2f, axis.x, .01f)
+            assertEquals(500f, axis.y, .01f)
+            val opening = ChaseCamera().apply { resize(width, 1000) }
+            assertEquals(if (width > 1350) 335.0 else 328.0, opening.yawDegrees, 0.0)
+        }
+    }
+
     @Test fun openingSeparatesTheSummitFromHealthAndTheArmouryFromTheSoldier() {
         val world = chowki7().start(7L)
         val start = world.soldier.pos

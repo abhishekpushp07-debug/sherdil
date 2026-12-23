@@ -1,5 +1,8 @@
 package app.sherdil.game.night
 
+import app.sherdil.game.expedition.framing
+import app.sherdil.game.layout.LayoutClass
+import app.sherdil.game.layout.layoutClass
 import app.sherdil.rules.*
 import kotlin.math.*
 
@@ -43,13 +46,13 @@ internal class ChaseCamera {
 
     fun resize(width: Int, height: Int) {
         require(width > 0 && height > 0)
-        landscape = width >= height * 1.3
+        landscape = layoutClass(width, height) == LayoutClass.LANDSCAPE
         // The first wide view places the armoury left of the helmet and the summit
         // clear of health. A later surface change must never steer an existing look.
         if (cx == 0.0 && revision == 0L && landscape) yawDegrees = 335.0
         cx = width * 0.5
         cy = height * 0.5
-        fov = if (landscape) 46.0 else 54.0
+        fov = framing(width, height).degrees
         focal = cy / tan(Math.toRadians(fov / 2))
     }
 

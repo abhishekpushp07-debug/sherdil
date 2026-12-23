@@ -122,8 +122,10 @@ def camera(eye, bearing, pitch, aspect, mission=True):
     view = np.eye(4)
     view[:3, :3] = np.stack([u, np.cross(u, f), -f])
     view[:3, 3] = -view[:3, :3] @ eye
-    wide = aspect >= 1.3 if mission else aspect > 1.35
-    zoom = 1 / math.tan(math.radians(46 if wide else 54) / 2)
+    degrees = 46 if aspect > 1.35 else 54
+    if mission and aspect < .75:
+        degrees = 58
+    zoom = 1 / math.tan(math.radians(degrees) / 2)
     near, far = .15, 1450
     return np.array([[zoom/aspect, 0, 0, 0], [0, zoom, 0, 0],
                      [0, 0, (far+near)/(near-far), 2*near*far/(near-far)], [0, 0, -1, 0]]) @ view
@@ -178,7 +180,7 @@ def orbit(path, directory, width, height, mission=False):
     eye = np.array([79.1, se + .45*(sw-se) + .50*(ne-se) + 1.72, 53.0])
     bearing, pitch = 316, 7
     if mission:
-        bearing, pitch = (335, 16-180/19) if width/height >= 1.3 else (328, 12-180/19)
+        bearing, pitch = (335, 16-180/19) if width/height > 1.35 else (328, 12-180/19)
         angle = math.radians(10 - pitch)
         reach = 6.7 * math.cos(angle)
         eye = np.array([80.0 - math.sin(math.radians(bearing)) * reach,
