@@ -79,7 +79,7 @@ internal fun goAndLook(world: World, foe: Foe, mind: Mind, state: State.Suspicio
         face(world, foe, towards(foe, state.spot))
         return
     }
-    if (stroll(world, foe, mind, state.spot, walker) != Walk.WALKING) mind.lookRound(foe.heading, towards(foe, state.spot))
+    if (stroll(world, foe, mind, state.spot, walker) != Walk.WALKING) mind.lookRound(towards(foe, state.spot))
 }
 
 /** One tick of a search with the weapon up. The time in his state ends it, not the last place. */
@@ -94,7 +94,7 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
         // Only now does he need the other places. On the way each new sound would change them all.
         if (points.isEmpty()) mind.state = state.copy(points = searchPoints(world, state.lastKnown, setOff))
         // Where he cannot get to he at least looks.
-        mind.lookRound(foe.heading, if (walk == Walk.STUCK) towards(foe, point) else backOfCover(world, foe))
+        mind.lookRound(if (walk == Walk.STUCK) towards(foe, point) else backOfCover(world, foe))
         return
     }
     val ticks = if (points.size == 1) SCAN_TICKS else GLANCE_TICKS
@@ -109,7 +109,7 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
     val next = searchPoints(world, state.lastKnown, foe.pos)
     if (points.size == 1 && next.size == 1) {
         // With nowhere else to go he looks over the open ground, one quarter after the other.
-        mind.lookRound(foe.heading, turn(0.0, mind.look + PI / 2))
+        mind.lookRound(turn(0.0, mind.look + PI / 2))
         return
     }
     mind.state = state.copy(points = next)
@@ -117,11 +117,11 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
     mind.there = false
 }
 
-/** One tick of a look to both sides, which takes so many ticks and then begins again. */
+/** One tick of a look to both sides, which takes so many ticks and then begins again. His time starts when he faces the middle. */
 private fun look(world: World, foe: Foe, mind: Mind, ticks: Int) {
+    if (mind.looked == 0 && foe.heading != mind.look) return face(world, foe, mind.look)
     mind.looked++
-    val aside = sweep(foe, mind.looked % ticks, ticks)
-    face(world, foe, mind.look + if (mind.leftFirst) -aside else aside)
+    face(world, foe, mind.look + sweep(foe, mind.looked % ticks, ticks))
 }
 
 /** The heading to the cover beside him, or the one he has when there is none. */

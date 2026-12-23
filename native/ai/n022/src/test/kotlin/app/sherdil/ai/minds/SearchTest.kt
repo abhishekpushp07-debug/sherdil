@@ -160,13 +160,39 @@ class SearchTest {
             if (world.mind().there) looks.getOrPut(foe.pos) { mutableListOf() } += foe.heading
         }
         assertEquals(points, checks.map { it.first }.take(4))
-        for ((at, stood) in checks) assertTrue(stood in 44..46, "He stood $stood ticks at $at")
+        for ((at, stood) in checks) assertTrue(stood in 45..68, "He stood $stood ticks at $at")
         for (point in points.drop(1)) {
             val crate = crates.minBy { metres(point, it) }
             val back = headingOf(middle(crate, point) - point)
             val sides = looks.getValue(point).map { turn(back, it) * 180 / PI }
             assertTrue(sides.max() > 35.0 && sides.min() < -35.0, "Behind $crate he looks from ${sides.min()} to ${sides.max()}")
             assertTrue(sides.any { abs(it) < 5.0 })
+        }
+    }
+
+    @Test
+    fun `Search · every kind of man faces the cover before his time to look begins`() {
+        for (kind in listOf(FoeKind.PEHREDAR, FoeKind.MACHINEGUN)) {
+            val world = World(7, Size(60.0, 60.0), Soldier(0, Vec2(59.0, 59.0), Player.HP), nextId = 1)
+            world.addFoe(kind, Vec2(30.0, 27.0))
+            val foe = world.foes[0]
+            val crate = crate(33.0, 30.0)
+            world.addCover(CoverKind.CRATE, crate)
+            world.alarm()
+            var faced = 0
+            val sides = mutableListOf<Double>()
+            var left = false
+            world.watch(700) {
+                left = left || sides.isNotEmpty() && !world.mind().there
+                if (!left && world.mind().point == 1 && world.mind().there) {
+                    val side = turn(headingOf(middle(crate, foe.pos) - foe.pos), foe.heading) * 180 / PI
+                    if (abs(side) < 1.0) faced++
+                    if (faced > 0) sides += side
+                }
+            }
+            val aside = if (kind == FoeKind.MACHINEGUN) 13.0 else 40.0
+            assertTrue(faced >= 1 && sides.max() > aside && sides.min() < -aside, "$kind looks from ${sides.minOrNull()} to ${sides.maxOrNull()}")
+            assertTrue(sides.size in 44..47, "$kind looks for ${sides.size} ticks")
         }
     }
 
@@ -218,7 +244,7 @@ class SearchTest {
         val points = searchPoints(world, last, world.foes[0].pos)
         assertTrue(points.size == 3 && points[1].y > 32.5, "$points")
         val checks = world.checks(890)
-        assertTrue(checks[1].first.y < 32.0 && checks[1].second in 44..46, "He looks from where he stands: $checks")
+        assertTrue(checks[1].first.y < 32.0 && checks[1].second in 45..68, "He looks from where he stands: $checks")
         assertTrue(distance(checks[2].first, points[2]) < 0.01, "$checks")
     }
 
@@ -245,7 +271,7 @@ class SearchTest {
         world.sense().hear(world, new)
         val checks = world.checks(500)
         assertEquals(new, checks[0].first, "$checks")
-        assertTrue(checks[0].second in 44..46, "$checks")
+        assertTrue(checks[0].second in 45..68, "$checks")
         assertEquals(new, (world.mind().state as State.Alert).points.first())
     }
 
@@ -299,7 +325,7 @@ class SearchTest {
     @Test
     fun `Search · a man who is told of a place behind a long wall sets off for it`() {
         val world = World(7, Size(200.0, 100.0), Soldier(0, Vec2(190.0, 5.0), Player.HP), nextId = 1)
-        val foe = world.addFoe(FoeKind.BANDOOKCHI, Vec2(74.0, 60.0))
+        world.addFoe(FoeKind.BANDOOKCHI, Vec2(74.0, 60.0))
         world.addCover(CoverKind.BRICK_WALL, Shape.Box(56.0, 50.0, 140.0, 1.0))
         val place = Vec2(50.0, 40.0)
         val rules = Rules.BASE.withMinds()
@@ -308,6 +334,6 @@ class SearchTest {
         raise(world, world.foes[0], Notice.ALERT, place)
         val before = distance(world.foes[0].pos, place)
         world.watch(300, rules = rules)
-        assertTrue(before - distance(world.foes[0].pos, place) >= 5.0, "He is still at ${world.foes[0].pos}, foe $foe")
+        assertTrue(before - distance(world.foes[0].pos, place) >= 5.0, "He is still at ${world.foes[0].pos}")
     }
 }

@@ -15,7 +15,6 @@ import app.sherdil.rules.World
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
 import app.sherdil.rules.minus
-import app.sherdil.rules.turn
 
 /** What the body shows. The renderer draws it. */
 enum class Pose { STAND, WALK, SIT, WARM, LIE, TALK, WORK, AIM, POINT, KNEEL }
@@ -70,7 +69,6 @@ class Mind {
 
     /** The direction he looks in, and for how many ticks he has looked. */
     internal var look = 0.0
-    internal var leftFirst = false
     internal var looked = 0
 
     /** Ticks left of the wait he is in, or null when it has not begun. It moves only while he is near. */
@@ -117,15 +115,11 @@ class Mind {
         progress = null
     }
 
-    /**
-     * He begins to look round from where he stands, to both sides of a heading. The side he turns in from comes first,
-     * so he does not pass over it and has time for the other one.
-     */
-    internal fun lookRound(from: Double, middle: Double) {
+    /** He begins to look round from where he stands, to both sides of a heading. */
+    internal fun lookRound(middle: Double) {
         there = true
         look = middle
         looked = 0
-        leftFirst = turn(middle, from) < 0
     }
 
     /** Lets one tick of a wait pass. The length is asked for only when the wait begins. */
@@ -150,7 +144,6 @@ class Mind {
         it.point = point
         it.setOff = setOff
         it.look = look
-        it.leftFirst = leftFirst
         it.looked = looked
         it.ticksLeft = ticksLeft
         it.there = there
@@ -175,7 +168,6 @@ class Mind {
         add(point)
         addOptional(setOff) { add(it) }
         add(look)
-        add(leftFirst)
         add(looked)
         addOptional(ticksLeft) { add(it) }
         add(there)
