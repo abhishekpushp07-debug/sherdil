@@ -23,7 +23,7 @@ class SquadStateTest {
         is Long -> now + 1
         is Boolean -> !now
         is Enum<*> -> field.type.enumConstants.first { it != now }
-        else -> samples[field.type] ?: error("Add an example ${field.type.simpleName} for ${field.name}")
+        else -> samples[field.type] ?: field.type.enumConstants?.first() ?: error("Add an example ${field.type.simpleName} for ${field.name}")
     }
 
     private fun world() = Scenario("one", Size(20.0, 20.0), Vec2(1.0, 1.0), foes = listOf(ScenarioFoe(1, FoeKind.DHAAVA, Vec2(9.0, 9.0))))
@@ -43,6 +43,6 @@ class SquadStateTest {
             assertEquals(world.fingerprint(), world.copy().fingerprint(), "${field.name} is missing from the copy")
             checked++
         }
-        assertTrue(checked >= 9, "Only $checked fields were checked")
+        assertTrue(checked >= 11, "Only $checked fields were checked")
     }
 }

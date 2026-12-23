@@ -33,9 +33,21 @@ data class Contact(val place: Vec2, val seen: Long, val message: Long, val blur:
     }
 }
 
+/** The two halves of the line, as its men see the soldier in front of them. */
+enum class Half { LEFT, RIGHT }
+
+/** What a man on the line does now: he shoots from where he is, or he goes forward. */
+enum class Order { FIRE, MOVE }
+
 class Member internal constructor(val id: Long, job: SquadRole?) {
     /** Null while he is dead, surrendered or far from the fight. */
     var job = job
+        internal set
+
+    /** Null unless he stands on the line of a squad that fights, and knows where the soldier is. */
+    var half: Half? = null
+        internal set
+    var order: Order? = null
         internal set
 
     /** What this man was told or called out himself. He acts on this and on his own senses, never on the squad's contact. */
@@ -44,6 +56,8 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
     internal var voice = Voice.QUIET
 
     internal fun copy() = Member(id, job).also {
+        it.half = half
+        it.order = order
         it.contact = contact
         it.voice = voice
     }
@@ -51,6 +65,8 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
     internal fun digest(into: Digest) = with(into) {
         add(id)
         add(job)
+        add(half)
+        add(order)
         addOptional(contact) { it.digest(this) }
         add(voice)
     }
@@ -202,5 +218,6 @@ fun Rules.withSquads(): Rules = withPressure()
         val squads = Squads.own(world)
         squads.enlist(world)
         squads.giveJobs(world)
+        squads.splitLines(world)
     }
     .with(Stage.DAMAGE) { world -> Squads.of(world).talk(world) }
