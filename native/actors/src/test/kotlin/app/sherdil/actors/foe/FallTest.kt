@@ -35,8 +35,7 @@ class FallTest {
         for (seed in 1L..12L) {
             val fall = fall(seed)
             assertTrue(fall.seconds in 0.8..1.6)
-            // The slide is up to 28 mm where 20 is asked, and a rifle that lands stops hard.
-            val bad = Measure(take(fall)).findings(fall.seconds).filter { it.bad && it.name != "kick" && !(it.name == "slide" && it.worst.value < 30) }
+            val bad = Measure(take(fall)).findings(fall.seconds).filter { it.bad }
             assertEquals(emptyList(), bad.map { it.toString() }, "Seed $seed")
         }
     }

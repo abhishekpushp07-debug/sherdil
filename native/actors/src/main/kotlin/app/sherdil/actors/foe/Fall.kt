@@ -10,6 +10,7 @@ import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.length
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.max
@@ -26,6 +27,8 @@ class Blow(val from: Vec2, val head: Boolean, val cause: Cause)
 class Yard(val height: (Vec2) -> Double, val cover: List<Cover>, val size: Size)
 
 private const val GRAVITY = 9.81
+/** A sprinting man is not carried farther than this speed would take him. */
+private const val FASTEST = 5.0
 private const val STEP = 1 / 240.0
 
 /** For this long his legs still slow him down. */
@@ -45,14 +48,20 @@ private val HEAD = Egg(Bone.HEAD, Vec3(0.0, 0.057, -0.008), Vec3(0.083, 0.124, 0
 /** The hips roll like a wheel of this radius. */
 private const val ROLLS = 0.05
 /** So far a boot is off the ground while it turns over. */
+/** The upper arm sets off so long before the hips are down, or the trunk would swing it up as it goes over. */
+private const val ARM_EARLY = 0.2
 private const val CLEAR = 0.03
 /** An ankle this close to its place is there. */
 private const val REACHED = 0.002
+private val STEPS = doubleArrayOf(0.04, 0.08, 0.12, 0.16, 0.20)
 private val SIGNS = doubleArrayOf(1.0, -1.0)
 private const val HEEL_UP = 40.0
 private const val KNEE = 0.078
 private const val ELBOW = 0.062
 private const val WRIST = 0.050
+private val PALM = listOf(0.035, -0.035).map { Vec3(0.0, -0.08, it) }
+private val TIPS = listOf(Bone.MIDDLE_3_R to Bone.MIDDLE_3_L, Bone.THUMB_3_R to Bone.THUMB_3_L)
+private val FINGERTIP = Vec3(0.0, -0.022, 0.0)
 
 /** The corners of a boot, on the foot and on its toes. */
 private val HEEL_POINTS = listOf(-0.045, 0.045).flatMap { x -> listOf(Vec3(x, -0.10, 0.065), Vec3(x, -0.10, -0.12), Vec3(x, 0.0, 0.07)) }
@@ -74,15 +83,20 @@ private class Way(
  * Everything is reckoned in the model space of the start, where the ground is a height over x and z.
  */
 class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: Blow?, private val yard: Yard, seed: Long) {
-    private val rng = Rng(seed)
+    // Neighbouring seeds would begin alike.
+    private val rng = Rng(seed * -0x61c8864680b583ebL)
     private val home = start.placement.frame
+    private val speed = (home.turn.inverse() * Vec3(velocity.x, 0.0, velocity.y)).let { it * min(1.0, FASTEST / max(it.length, 1e-9)) }
+
+    /** The balls of his boots, right then left, and where they come to rest. */
+    private val balls = Side.entries.map { start.pose.frame(foot(it)) * toe(it).offset }
+    private val rests = gathered()
     private val way = choose()
     private val from = start.pose
     private val lower = if (way.roll > 0) Side.RIGHT else Side.LEFT
     private val limp = limp()
     private val hipsFrom = from.frame(Bone.PELVIS)
     private val normal = normal(hipsFrom.at + way.hips)
-    private val speed = (home.turn.inverse() * Vec3(velocity.x, 0.0, velocity.y))
     private val feet = Side.entries.map { Foot(it) }
     private val end = lie()
     private val hipsTo = end.frame(Bone.PELVIS)
@@ -92,7 +106,7 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
     private val shouldersDown = hipsDown + 0.24
     val seconds = shouldersDown + 0.20
 
-    private val slips = 0.16 + 0.08 * rng.next()
+    private val loosens = 0.16 + 0.08 * rng.next()
     private val gun = start.gun?.let { Dropped(it) }
     private val still = moment(seconds)
 
@@ -107,14 +121,26 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
         return FoeMoment(pose, start.placement, gun?.at(t, pose))
     }
 
+    /** His speed takes him so far while he goes down. */
+    private fun carry() = speed * (fallTime(from().y - 0.15) / 3)
+    private fun from() = start.pose.frame(Bone.PELVIS).at
+
+    /** Legs that have given way drag the boots of a stride together. */
+    private fun gathered(): List<Vec3> {
+        val middle = mix(balls[0], balls[1], 0.5)
+        return balls.map { ball ->
+            val apart = ball - middle
+            middle + carry() + Vec3(apart.x.coerceIn(-0.16, 0.16), 0.0, apart.z.coerceIn(-0.08, 0.08))
+        }
+    }
+
     private fun choose(): Way {
         val side = if (rng.next() < 0.5) 1.0 else -1.0
         val spine = Vec3(side, 0.0, -0.25 + 0.3 * rng.next()).unit()
         // Far enough from the nearer boot for that knee to fold.
-        val boots = Side.entries.map { start.pose.frame(foot(it)).at }
-        val near = if (side > 0) boots.maxOf { it.x } else boots.minOf { it.x }
-        val hips = start.pose.frame(Bone.PELVIS).at
-        val at = Vec3(near + side * (0.50 + 0.05 * rng.next()), 0.0, (boots[0].z + boots[1].z) / 2 + 0.06 + 0.08 * rng.next())
+        val near = if (side > 0) rests.maxOf { it.x } else rests.minOf { it.x }
+        val hips = from()
+        val at = Vec3(near + side * (0.50 + 0.05 * rng.next()), 0.0, (rests[0].z + rests[1].z) / 2 + 0.18 + 0.08 * rng.next())
         return Way(Vec3(at.x - hips.x, 0.0, at.z - hips.z), spine, side * (80 + 10 * rng.next()))
     }
 
@@ -134,6 +160,13 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
     }
 
     private fun gap(p: Vec3, radius: Double = 0.0) = p.y - radius / normal.y - ground(p.x, p.z)
+
+    /** The same for a hand without its wrist: the edges of the palm and the tips of the bent fingers. */
+    private fun Pose.gap(side: Side): Double {
+        val hand = frame(hand(side))
+        val tips = TIPS.minOf { tip -> gap((if (side == Side.RIGHT) tip.first else tip.second).let { frame(it) } * FINGERTIP, 0.008) }
+        return min(tips, PALM.minOf { gap(hand * it, 0.018) })
+    }
 
     private fun Pose.trunkGap() = TRUNK.minOf { gap(frame(it.bone), it) }
 
@@ -182,10 +215,10 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
         for (side in Side.entries) {
             val shoulder = pose.frame(upperArm(side)).at
             val under = side == lower
-            val spread = if (under) front * 0.42 + along * 0.18 else front * 0.40 - along * 0.10
+            val spread = if (under) front * 0.42 + along * 0.18 else front * (0.21 + 0.05 * rng.next()) - along * (0.17 + 0.06 * rng.next())
             val hand = shoulder + spread
             val wrist = Vec3(hand.x, ground(hand.x, hand.z) + WRIST / normal.y, hand.z)
-            pose.rest(side, wrist, (along * -0.6 + front * 0.2).unit())
+            pose.rest(side, wrist, (front * 0.2 - along * 0.8).unit())
             pose.layHand(side)
         }
         for (foot in feet) foot.lie(pose, front)
@@ -203,13 +236,22 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
         }
     }
 
-    /** Bends the wrist until the fingertips touch the ground, as far as a wrist goes. */
+    /** Rolls the forearm until the hand lies flat, and bends the wrist until it touches the ground, as far as they go. */
     private fun Pose.layHand(side: Side) {
+        val straight = this[forearm(side)]
+        fun edge(roll: Double): Double {
+            this[forearm(side)] = straight * turnY(roll)
+            clamp(forearm(side))
+            return abs((frame(hand(side)).turn * Vec3.FORWARD) dot normal)
+        }
+        var roll = 0.0
+        for (step in doubleArrayOf(20.0, 5.0, 1.0)) roll = (-4..4).map { roll + it * step }.minBy(::edge)
+        edge(roll)
         var low = -70.0
         var high = 70.0
         fun tips(flex: Double): Double {
             bend(hand(side), flex = flex)
-            return gap(frame(hand(side)) * Vec3(0.0, -0.16, 0.0), 0.022)
+            return gap(side)
         }
         // Which way brings the tips up depends on how the palm lies.
         val sign = if (tips(20.0) > tips(-20.0)) 1 else -1
@@ -237,17 +279,18 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
     }
 
     /** Lifts an arm that would enter the ground. The shoulder stays as it is, so an arm that is just clear does not move. */
-    private fun Pose.liftArm(side: Side) {
+    private fun Pose.liftArm(side: Side, clear: Double) {
         val elbow = frame(forearm(side)).at
         val hand = frame(hand(side))
-        val under = min(gap(hand.at, WRIST), gap(hand * Vec3(0.0, -0.16, 0.0), 0.022))
-        if (under >= 0 && gap(elbow, ELBOW) >= 0) return
+        val under = min(gap(hand.at, WRIST), gap(side)) - clear
+        val lift = eased(-under, clear)
+        if (lift <= 0 && gap(elbow, ELBOW) >= clear) return
         val girdle = frame(clavicle(side))
         val shoulder = girdle * upperArm(side).offset
-        val aim = hand.at + Vec3(0.0, max(0.0, -under), 0.0) - shoulder
+        val aim = hand.at + Vec3(0.0, lift, 0.0) - shoulder
         val pole = elbow - mix(shoulder, hand.at, 0.5)
         fold(side, girdle.turn, aim, pole)
-        liftJoint({ gap(frame(forearm(side)).at, ELBOW) }) { fold(side, girdle.turn, aim, pole + normal * (it * 0.2)) }
+        liftJoint({ gap(frame(forearm(side)).at, ELBOW) - clear }) { fold(side, girdle.turn, aim, pole + normal * (it * 0.2)) }
     }
 
     /** Folds the arm so that the wrist is at [aim] from the shoulder. The forearm keeps its roll and the hand its bend. */
@@ -266,7 +309,12 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
     private inner class Foot(val side: Side) {
         private val shin = from.frame(shin(side))
         private val boot = from.frame(foot(side))
-        private val ball = boot * toe(side).offset
+        private val ball = balls[side.ordinal]
+        private val rest = rests[side.ordinal]
+        private val under = normal(rest)
+
+        /** A boot that was in the air, or not flat on the ground, comes down from there. */
+        private val lifted = boot.at - ankle(boot.turn, from[toe(side)], ball)
         private val pole = from.frame(thigh(side)).turn * Vec3.FORWARD
         private val straight = max(LEG_REACH * 0.998, (boot.at - hipsFrom * thigh(side).offset).length)
         private var restPole = pole
@@ -277,10 +325,10 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
             pose.bend(toe(side))
             repeat(5) {
                 val hip = pose.frame(Bone.PELVIS) * thigh(side).offset
-                val axis = (ankle(restTurn, pose[toe(side)]) - hip).unit()
+                val axis = (ankle(restTurn, pose[toe(side)], rest) - hip).unit()
                 val out = (front - axis * (front dot axis)).unit()
                 val down = (axis cross out).let { if (it dot normal > 0) -it else it }
-                val print = ankle(restTurn, pose[toe(side)])
+                val print = ankle(restTurn, pose[toe(side)], rest)
                 fun knee(angle: Double): Double {
                     restPole = out * cos(angle) + down * sin(angle)
                     val miss = pose.reachAnkle(side, print, restPole)
@@ -297,11 +345,11 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
         }
 
         /** Sets the leg with the boot turned like this, resting on whatever point of it is lowest. */
-        fun put(pose: Pose, turn: Quat, pole: Vec3, clear: Double = 0.0) {
+        fun put(pose: Pose, turn: Quat, pole: Vec3, ball: Vec3 = rest, clear: Vec3 = Vec3.ZERO) {
             var boot = turn
             repeat(2) {
                 val hip = pose.frame(Bone.PELVIS) * thigh(side).offset
-                val leg = ankle(boot, pose[toe(side)]) + Vec3.UP * clear - hip
+                val leg = ankle(boot, pose[toe(side)], ball) + clear - hip
                 val ankle = if (leg.length > straight) hip + leg.unit() * straight else hip + leg
                 val way = pose.reachable(hip, ankle, pole)
                 liftJoint({ gap(pose.frame(shin(side)).at, KNEE) }) { pose.reachAnkle(side, ankle, way + normal * it) }
@@ -333,10 +381,10 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
         }
 
         /** Where the ankle is when the boot rests on its lowest point with the ball over its print. */
-        private fun ankle(turn: Quat, toes: Quat): Vec3 {
+        private fun ankle(turn: Quat, toes: Quat, ball: Vec3): Vec3 {
             val offset = toe(side).offset
-            val low = min(HEEL_POINTS.minOf { (turn * (it - offset)).y }, TOE_POINTS.minOf { (turn * (toes * it)).y })
-            return Vec3(ball.x, max(ground(ball.x, ball.z) - low, 0.0), ball.z) - turn * offset
+            val low = min(HEEL_POINTS.minOf { (turn * (it - offset)) dot under }, TOE_POINTS.minOf { (turn * (toes * it)) dot under })
+            return Vec3(ball.x, ground(ball.x, ball.z) - low / under.y, ball.z) - turn * offset
         }
 
         fun move(pose: Pose, t: Double) {
@@ -347,9 +395,13 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
             val heel = HEEL_UP * smooth(0.0, 0.7 * hipsDown, t)
             val turn = slerp(boot.turn * turnX(-heel), restTurn, roll)
             pose[toe(side)] = slerp(from[toe(side)] * turnX(heel), end[toe(side)], roll)
+            pose.clamp(toe(side))
+            val drawn = smooth(0.05, hipsDown, t)
+            val far = (rest - ball).let { sqrt(it.x * it.x + it.z * it.z) }
+            val up = min(0.06, far * 0.3) * 4 * drawn * (1 - drawn) + CLEAR * sin(PI * roll)
             // The knee on the side he falls to swings out of the way of the other.
             val out = if (way.spine.x * side.sign > 0) way.spine * (sin(PI * swing) * 0.7) else Vec3.ZERO
-            put(pose, turn, mix(pole, restPole, swing) + out, clear = CLEAR * sin(PI * roll))
+            put(pose, turn, mix(pole, restPole, swing) + out, mix(ball, rest, drawn), Vec3.UP * up + lifted * (1 - smooth(0.0, 0.25, t)))
         }
     }
 
@@ -372,23 +424,27 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
         val topple = toppled((t - 0.12) / (shouldersDown - 0.12))
         val last = smooth(hipsDown, seconds, t)
         // Head and hands arrive last, but the arm he falls on goes down with the trunk.
-        val shares = Mask { if (it == Bone.NECK || it == Bone.HEAD || it.side != null && it.side != lower) last else topple }
+        val arm = smooth(hipsDown - ARM_EARLY, seconds, t)
+        // It reaches out a little before the shoulders land, and so it does not stop with a jerk.
+        val under = topple * (2 - topple)
+        val shares = Mask { if (it == Bone.NECK || it == Bone.HEAD) last else if (it.side == null) topple else if (it.side == lower) under else arm }
         val pose = from.blend(limp, gives)
         pose.blend(end, 1.0, shares, into = pose)
         pose[Bone.PELVIS] = slerp(hipsFrom.turn, hipsTo.turn, topple)
 
         val u = (t / hipsDown).coerceAtMost(1.0)
-        val carried = speed * (hipsDown * u * (1 - u) * (1 - u))
+        // His speed dies away until the hips are down.
+        val carried = speed * (hipsDown * (u - u * u + u * u * u / 3))
         // Once down he rolls over the ground, so the hips still travel as far as they have to turn.
         val toTurn = (hipsTo.turn * pose[Bone.PELVIS].inverse()).toRotationVector()
         val rolls = (toTurn cross normal) * (ROLLS * smooth(0.0, hipsDown, t))
-        val across = mix(hipsFrom.at, hipsTo.at, smooth(0.0, 1.0, u.pow(1.4))) + carried - rolls
+        val across = mix(hipsFrom.at, hipsTo.at - speed * (hipsDown / 3), smooth(0.0, 1.0, u.pow(1.4))) + carried - rolls
         val height = hipsFrom.at.y - dropped(t)
         pose.pelvis = Vec3(across.x, softMax(height, hipsTo.at.y), across.z) - Bone.PELVIS.rest
-        val under = pose.trunkGap()
-        if (under < 0) pose.pelvis -= Vec3(0.0, under, 0.0)
+        pose.pelvis -= Vec3(0.0, min(0.0, pose.trunkGap()), 0.0)
         for (foot in feet) foot.move(pose, t)
-        for (side in Side.entries) pose.liftArm(side)
+        // The arms come down from above. They would scrape over the ground otherwise.
+        for (side in Side.entries) pose.liftArm(side, if (side == lower) min(0.04, 0.2 * (1 - under)) else min(0.10, 0.3 * (1 - arm)))
         return pose
     }
 
@@ -398,11 +454,18 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
         else -> u * u * (1 + 0.5 * (1 - u))
     }
 
+    /** The larger of [a] and 0, but it leaves 0 gently, from [soft] before it to [soft] after it. */
+    private fun eased(a: Double, soft: Double) = if (a <= -soft) 0.0 else if (a >= soft) a else (a + soft) * (a + soft) / (4 * soft)
+
     private fun softMax(a: Double, b: Double, soft: Double = 0.02) = (a + b + sqrt((a - b) * (a - b) + soft * soft)) / 2
 
     /** The gun: in his right hand at first, then falling, then flat on the ground. */
     private inner class Dropped(val carried: Carried) {
         private val local = from.frame(Bone.HAND_R).inverse() * (home.inverse() * carried.frame)
+        private val ends = SOCKETS.getValue(carried.weapon).let { listOf(it.muzzle, it.butt ?: Vec3.ZERO) }
+
+        /** He lets go at the latest when an end of it meets the ground. */
+        private val slips = STEPS.firstOrNull { it < loosens && under(held(it)) < 0 } ?: loosens
         private val loose = held(slips)
 
         /** He lets go of it with the speed and the spin that his hand gave it. */
@@ -420,13 +483,15 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
             val side = if ((loose.turn * Vec3.RIGHT).y < 0) -1.0 else 1.0
             val n = normal(loose.at)
             val turn = Quat.aligning(Vec3.FORWARD, Vec3.RIGHT * side, (way - n * (way dot n)).unit(), n)
-            val at = loose.at + way * 0.15 - this@Fall.way.spine * 0.25
+            val at = loose.at + way * 0.15 - this@Fall.way.spine * 0.32
             flat = Frame(Vec3(at.x, ground(at.x, at.z) + 0.03, at.z), turn)
             val drop = max(0.02, loose.at.y - flat.at.y)
             lands = slips + (speed.y + sqrt(speed.y * speed.y + 2 * GRAVITY * drop)) / GRAVITY
         }
 
         private fun held(t: Double) = pose(t).frame(Bone.HAND_R) * local
+
+        private fun under(gun: Frame) = ends.minOf { gap(gun * it, 0.03) }
 
         fun at(t: Double, pose: Pose): Carried {
             val frame = when {
@@ -441,7 +506,9 @@ class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: B
                     Frame(Vec3(across.x, height, across.z), slerp(Quat.ofRotationVector(spin * still) * loose.turn, flat.turn, u * u * (3 - 2 * u)))
                 }
             }
-            return Carried(carried.weapon, home * frame)
+            // The end that comes down first stays on the ground while the rest follows.
+            val deep = if (t > slips && t < lands) min(0.0, under(frame)) else 0.0
+            return Carried(carried.weapon, home * Frame(frame.at - Vec3(0.0, deep, 0.0), frame.turn))
         }
     }
 }
