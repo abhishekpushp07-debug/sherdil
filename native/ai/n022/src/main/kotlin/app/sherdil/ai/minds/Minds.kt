@@ -83,7 +83,7 @@ class Mind {
         balked = false
     }
 
-    /** He is not at his place any more, or someone else moved him, so he has to walk there. */
+    /** He is not at his place any more, so he has to walk there and begins that walk anew. */
     internal fun leave() {
         there = false
         progress = null
@@ -201,7 +201,8 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
     // Men can pass on old sounds by turns, and only something newer than all of them is news.
     val noise = sense.heard?.takeIf { it.tick > mind.noiseTick }
     val sight = (sense.lastSeenTick ?: -1) > mind.thoughtTick
-    if (back || mind.taken) mind.leave()
+    // Whoever moves him may use walkTo too, and then the memory of that walk is still needed.
+    if (back) mind.leave() else if (mind.taken) mind.there = false
     mind.taken = false
     mind.thoughtTick = world.tick
     mind.noiseTick = noise?.tick ?: mind.noiseTick
