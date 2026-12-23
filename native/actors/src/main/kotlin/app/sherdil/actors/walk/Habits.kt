@@ -13,7 +13,7 @@ internal class Habits(private val id: Long, private val seed: Long) {
     private val glanceStart = own(4, 0.3028)
 
     /** His own way to stand. */
-    val feet = Feet(0.16 + 0.08 * own(5, 0.6180), 0.04 * own(6, 0.7321) - 0.02, 0.09 + 0.25 * own(7, 0.4142), 0.09 + 0.25 * own(8, 0.3028))
+    val feet = Feet(0.11 + 0.08 * own(5, 0.6180), 0.04 * own(6, 0.7321) - 0.02, 0.09 + 0.16 * own(7, 0.4142), 0.09 + 0.16 * own(8, 0.3028))
 
     /** From 0 to 1. The spread keeps neighbouring ids apart, and a different one for each habit keeps any two men from sharing them all. */
     private fun own(what: Long, spread: Double): Double {
