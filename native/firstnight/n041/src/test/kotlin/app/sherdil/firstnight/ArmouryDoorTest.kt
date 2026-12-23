@@ -19,7 +19,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-private val NIGHT = NIGHT_RULES.withArmouryDoor()
+private val MISSION = nightWithDoor().first
+private val NIGHT = nightWithDoor().second
 private val GAP = Vec2(54.3, 92.15)
 
 /** Below the lip, where nobody can see him. Then along the snowbank and round the back of the armoury. */
@@ -75,7 +76,7 @@ class ArmouryDoorTest {
 
     @Test
     fun `Armoury · from the same start the quiet way slips in, and a kick brings a guard to the doorway`() {
-        val below = Sneak(chowki7().withArmouryDoor().start(seed = 1)).go(BELOW)
+        val below = Sneak(MISSION.start(seed = 1)).go(BELOW)
         val corner = assertNotNull(below.whenClear { go(*TO_THE_CORNER.toTypedArray()) }, "The bank is never clear").go(*TO_THE_CORNER.toTypedArray())
         val start = assertNotNull(corner.whenClear { enter(kick = false); rest(450) }, "The door is never clear")
         assertTrue(start.world.closed)
@@ -95,7 +96,7 @@ class ArmouryDoorTest {
 
     @Test
     fun `Armoury · after a retry the door is as it was at the start of that step, and it always opens`() {
-        val attempt = Attempt(chowki7().withArmouryDoor(), NIGHT, seed = 1)
+        val attempt = Attempt(MISSION, NIGHT, seed = 1)
         fun push(ticks: Int) = repeat(ticks) { attempt.step(low(Vec2(0.0, 1.0))) }
         fun fallAndRetry() {
             attempt.world.soldier.hp = 0.0
@@ -120,7 +121,7 @@ class ArmouryDoorTest {
 
     /** The careful players of n039, who open the door on their way to the armoury. The path finder knows the way in only from then on. */
     private fun play(seed: Long, tankFirst: Boolean, kick: Boolean): Ending {
-        val attempt = Attempt(chowki7().withArmouryDoor(), NIGHT, seed)
+        val attempt = Attempt(MISSION, NIGHT, seed)
         val outside = Player(attempt)
         val places = if (tankFirst) listOf(Vec2(94.5, 114.3), Vec2(112.5, 119.4), Vec2(74.0, 105.0)) else listOf(Vec2(84.0, 114.3), Vec2(74.0, 105.0), Vec2(103.0, 107.0))
         val controls = iterator {
