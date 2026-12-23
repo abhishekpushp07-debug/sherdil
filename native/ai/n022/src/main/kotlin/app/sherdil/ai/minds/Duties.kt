@@ -238,5 +238,5 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
     }
 }
 
-/** Relieves men in a world that runs already. */
-internal fun World.assign(roster: Roster) = roster.give(this, Minds.own(this))
+/** Relieves men in a world that runs already, as a mission does when it gives them new orders. */
+fun World.assign(roster: Roster) = roster.give(this, Minds.own(this))
