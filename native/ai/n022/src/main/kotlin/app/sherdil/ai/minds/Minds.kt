@@ -63,7 +63,7 @@ class Mind {
     /** The last tick in which he was near and able to act, so a gap shows that he was far away. */
     internal var thoughtTick = -1L
 
-    /** The tick of the last noise he dealt with. */
+    /** The tick of the newest noise he dealt with. */
     internal var noiseTick = -1L
 
     /** Whatever he waited for in the state before does not count in this one. */
@@ -180,13 +180,13 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
     val gap = world.tick - mind.thoughtTick > 1
     val back = gap && mind.thoughtTick >= 0
     val free = back || !mind.taken
-    // What another man tells him can be older than the last thing he heard himself.
-    val noise = sense.heard?.takeIf { it.tick != mind.noiseTick }
+    // Men can pass on old sounds by turns, and only something newer than all of them is news.
+    val noise = sense.heard?.takeIf { it.tick > mind.noiseTick }
     val sight = (sense.lastSeenTick ?: -1) > mind.thoughtTick
     if (back || mind.taken) mind.leave()
     mind.taken = false
     mind.thoughtTick = world.tick
-    mind.noiseTick = sense.heard?.tick ?: mind.noiseTick
+    mind.noiseTick = noise?.tick ?: mind.noiseTick
 
     countDown(world, foe, mind)
     if (free) foe.velocity = AT_REST
