@@ -316,6 +316,63 @@ class TargetTest {
         assertEquals(atOnce, targets({}, Input(tap = 2)), "A tap never waits")
     }
 
+    @Test
+    fun `Aim · blind fire goes first to a man it would shoot too`() {
+        val blind = Input(aad = true, blind = true)
+        val middle = Vec2(30.0, 100.0)
+        // With a mark he aimed at the first man before he went down. Without one blind fire looks for itself.
+        fun ducked(weapon: Weapon = Weapon.INSAS, marked: Boolean = true) = pair(weapon).also {
+            if (!marked) it.soldier.aim.target = null
+            it.addCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 109.0, 4.0, 0.4))
+        }
+        for (marked in listOf(true, false)) {
+            fun shot(weapon: Weapon = Weapon.INSAS, change: (World) -> Unit = {}): Set<Long?> {
+                val world = ducked(weapon, marked).also(change)
+                world.shots(20, blind.copy(holdFire = true))
+                assertEquals(Guard.DUCKED, world.soldier.guard)
+                if (!marked) world.soldier.shelter = world.soldier.shelter!!.copy(mark = null)
+                return world.shots(100, blind).keys.toSet()
+            }
+            assertEquals(setOf<Long?>(1), shot(), "The marked man, or the nearest")
+            assertEquals(setOf<Long?>(2), shot { it.civilians += Civilian(90, middle) }, "Marked: $marked, behind a civilian")
+            assertEquals(setOf<Long?>(2), shot { it.tied += middle }, "Marked: $marked, behind a tied man")
+            assertEquals(setOf<Long?>(2), shot(Weapon.SNIPER) { it.foes[0].stance = Stance.PRONE }, "Marked: $marked, lying down")
+            assertEquals(setOf<Long?>(1), shot { world ->
+                val (first, second) = world.foes
+                second.pos = first.pos.also { first.pos = second.pos }
+                world.civilians += Civilian(90, middle)
+            }, "Marked: $marked, and the nearer man comes later in the list")
+            assertEquals(emptySet(), shot { it.civilians += listOf(middle, Vec2(32.0, 100.0)).map { at -> Civilian(90, at) } }, "Nobody is clear")
+        }
+        val nobody = ducked().also { it.civilians += listOf(middle, Vec2(32.0, 100.0)).map { at -> Civilian(90, at) } }
+        nobody.shots(20, blind)
+        assertEquals(1, blindAim(nobody, nobody.soldier.gun!!)?.second?.id, "Then the old order holds")
+
+        // Round high cover the line runs from the gun he holds out. This civilian is clear of the line from his own place.
+        val high = pair()
+        high.addCover(CoverKind.STONE_WALL_HIGH, Shape.Box(28.3, 109.0, 2.0, 0.4))
+        high.civilians += Civilian(90, Vec2(31.3, 100.0))
+        assertEquals(null, protectedInLine(high, high.soldier.pos, high.foes[0].pos))
+        assertEquals(setOf<Long?>(2), high.shots(100, blind).keys)
+    }
+
+    @Test
+    fun `Aim · the gun he asks about decides, and exactly good enough is enough`() {
+        val pistol = pair(Weapon.SNIPER).also { it.foes[0].aiming = true; it.foes[1].pos = Vec2(40.0, 107.0) }
+        val chance = aimChance(pistol, pistol.soldier, pistol.foes[0], Weapon.PISTOL)
+        assertTrue(chance >= Weapon.PISTOL.fireAt && chance < Weapon.SNIPER.fireAt, "$chance")
+        assertEquals(1, bestTarget(pistol, Gun(100, Weapon.PISTOL), current = null))
+        pistol.foes[0].pos = Vec2(30.0, 80.0)
+        assertTrue(aimChance(pistol, pistol.soldier, pistol.foes[0], Weapon.PISTOL) < Weapon.PISTOL.fireAt)
+        assertEquals(2, bestTarget(pistol, Gun(100, Weapon.PISTOL), current = null))
+
+        val edge = world(74.95726495726495, 20.0).also { it.soldier[Slot.LONG0] = it.newGun(Weapon.CARBINE) }
+        edge.foes[1].pos += Vec2(10.0, 0.0)
+        edge.foes[0].aiming = true
+        assertEquals(Weapon.CARBINE.fireAt, aimChance(edge, edge.soldier, edge.foes[0], Weapon.CARBINE))
+        assertEquals(1, edge.step())
+    }
+
     /** The rule of docs/v2/ACCURACY.md written as one sort, with sight checked for everyone. */
     private fun World.ranked(): List<Pair<Foe, List<Double>>> {
         val gun = checkNotNull(soldier.gun)

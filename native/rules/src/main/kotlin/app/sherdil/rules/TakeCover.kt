@@ -315,7 +315,10 @@ internal fun blindShooter(world: World): Soldier? {
     return standing(world, shelter, bestSide(world, shelter))
 }
 
-/** The stand-in and the man he would fire this gun at. Null when nobody can be shot at this way. */
+/**
+ * The stand-in and the man he would fire this gun at. A man he would shoot comes before one he would not, then the last man he aimed
+ * at, then the nearest. Null when nobody can be shot at this way.
+ */
 internal fun blindAim(world: World, gun: Gun, bloom: Double = 0.0): Pair<Soldier, Foe>? {
     val soldier = world.soldier
     if (world.controls.holdFire || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return null
@@ -324,15 +327,17 @@ internal fun blindAim(world: World, gun: Gun, bloom: Double = 0.0): Pair<Soldier
         if (!foe.hostile || distance(risen.pos, foe.pos) > sightLimit(world, gun.weapon, foe.pos) || !canSee(world, risen, foe)) 0.0
         else hitChance(world, risen, foe, gun.weapon, bloom, soldier.gait, gun.range)
 
-    var target = soldier.shelter?.mark?.let(world::foe)?.takeIf { chance(it) > 0.0 }
-    if (target == null) {
-        var least = Double.MAX_VALUE
-        for (foe in world.foes) {
-            val metres = distance(risen.pos, foe.pos)
-            if (metres >= least || chance(foe) <= 0.0) continue
-            target = foe
-            least = metres
-        }
+    var target: Foe? = null
+    var least = Double.MAX_VALUE
+    var clear = false
+    for (foe in world.foes) {
+        val metres = if (foe.id == soldier.shelter?.mark) -1.0 else distance(risen.pos, foe.pos)
+        if (clear && metres >= least || chance(foe) <= 0.0) continue
+        val good = wouldShoot(world, foe, gun, shooter = risen)
+        if (good == clear && metres >= least || clear && !good) continue
+        target = foe
+        least = metres
+        clear = good
     }
     // The gun asks for the same standing chance as ever. Only the rounds go wide.
     if (target == null || aimChance(world, risen, target, gun.weapon, bloom, soldier.gait, gun.range) < gun.weapon.fireAt) return null

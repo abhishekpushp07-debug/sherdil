@@ -120,15 +120,16 @@ private fun urgency(a: Foe, bandA: Double, b: Foe, bandB: Double, current: Long?
     return bandB.compareTo(bandA)
 }
 
-private fun covered(world: World, foe: Foe?) = foe != null && protectedInLine(world, world.soldier.pos, foe.pos) != null
+private fun covered(world: World, foe: Foe?, shooter: Soldier = world.soldier) = foe != null && protectedInLine(world, shooter.pos, foe.pos) != null
 
 /**
  * Whether he would fire at this man if he stood still: the chance is good enough and nobody he must spare is in the line. For the
- * man he already has, somebody who has only just walked into the line does not count. He holds his fire all the same.
+ * man he already has, somebody who has only just walked into the line does not count. He holds his fire all the same. The shooter is
+ * the soldier, or a stand-in where he holds his gun out of cover.
  */
-internal fun wouldShoot(world: World, foe: Foe, gun: Gun, current: Long? = null) =
-    aimChance(world, world.soldier, foe, gun.weapon, gait = Gait.STILL, range = gun.range) >= gun.weapon.fireAt &&
-        (foe.id == current && world.soldier.aim.coveredTicks < COVERED_TICKS || !covered(world, foe))
+internal fun wouldShoot(world: World, foe: Foe, gun: Gun, current: Long? = null, shooter: Soldier = world.soldier) =
+    aimChance(world, shooter, foe, gun.weapon, gait = Gait.STILL, range = gun.range) >= gun.weapon.fireAt &&
+        (foe.id == current && world.soldier.aim.coveredTicks < COVERED_TICKS || !covered(world, foe, shooter))
 
 /**
  * First the men he would shoot. Among those, and among the rest, first whoever aims at him, then the foe he already has, then the
