@@ -12,6 +12,8 @@ class RidgeMesh internal constructor(
     val positions: FloatArray,
     val colors: FloatArray,
     val indices: ShortArray,
+    /** Dusk only. Direct light after local occlusion and the upward normal component. */
+    internal val duskUv: FloatArray?,
 )
 
 /** A stationary, fictional alpine basin. Generate once at scene load and upload in near-to-far order. */
@@ -48,18 +50,18 @@ object KashmirRidges {
         ICE(174f, 338f, .89f),
     }
 
-    fun build(centerX: Float = 80f, centerZ: Float = 110f): List<RidgeMesh> {
+    fun build(centerX: Float = 80f, centerZ: Float = 110f, dusk: Boolean = false): List<RidgeMesh> {
         require(centerX.isFinite() && centerZ.isFinite())
         return listOf(
-            belt(foothills, 960, 13, Range.WOODS, centerX, centerZ),
-            belt(escarpment, 1296, 17, Range.ROCK, centerX, centerZ),
-            belt(divide, 1728, 20, Range.ICE, centerX, centerZ),
+            belt(foothills, 960, 13, Range.WOODS, centerX, centerZ, dusk),
+            belt(escarpment, 1296, 17, Range.ROCK, centerX, centerZ, dusk),
+            belt(divide, 1728, 20, Range.ICE, centerX, centerZ, dusk),
         )
     }
 
     private fun belt(
         profile: IntArray, columns: Int, crest: Int, range: Range,
-        centerX: Float, centerZ: Float,
+        centerX: Float, centerZ: Float, dusk: Boolean,
     ): RidgeMesh {
         val rows = crest + 2
         val p = FloatArray(3 * columns * rows)
@@ -109,12 +111,13 @@ object KashmirRidges {
                 indices[k + 5] = d.toShort()
             }
         }
-        illuminate(p, colors, columns, crest, range)
+        val duskUv = if (dusk) FloatArray(2 * columns * rows) else null
+        illuminate(p, colors, columns, crest, range, duskUv)
         for (i in p.indices step 3) {
             p[i] += centerX
             p[i + 2] += centerZ
         }
-        return RidgeMesh(p, colors, indices)
+        return RidgeMesh(p, colors, indices, duskUv)
     }
 
     private fun prominence(profile: IntArray, bearing: Float): Float {
@@ -146,8 +149,12 @@ object KashmirRidges {
         return noise((h + dip) / 10f, (x + z) / 45f)
     }
 
-    private fun illuminate(p: FloatArray, rgb: FloatArray, columns: Int, crest: Int, range: Range) {
+    private fun illuminate(
+        p: FloatArray, rgb: FloatArray, columns: Int, crest: Int, range: Range, duskUv: FloatArray?,
+    ) {
         val stride = 3 * columns
+        // Match the visible sun in valley.mat, in east, up, south coordinates.
+        val duskLength = sqrt(.88f * .88f + .43f * .43f + .20f * .20f)
         for (i in p.indices step 3) {
             val row = i / stride
             val col = i % stride
@@ -166,13 +173,22 @@ object KashmirRidges {
             val nz = ux * vy - uy * vx
             val length = sqrt(nx * nx + ny * ny + nz * nz)
             val up = ny / length
-            val direct = ((-.91f * nx + .36f * ny + .18f * nz) / length).coerceIn(0f, 1f)
+            val direct = if (duskUv == null) {
+                ((-.91f * nx + .36f * ny + .18f * nz) / length).coerceIn(0f, 1f)
+            } else {
+                ((-.88f * nx + .43f * ny - .20f * nz) / (length * duskLength)).coerceIn(0f, 1f)
+            }
             val x = p[i]
             val h = p[i + 1]
             val z = p[i + 2]
             val fleck = noise(x / 5f, z / 5f)
             val hollow = smooth(((p[a + 1] + p[b + 1]) * .5f - h) * .65f)
             val sun = direct * (1f - .55f * hollow)
+            if (duskUv != null) {
+                val uv = 2 * (i / 3)
+                duskUv[uv] = sun
+                duskUv[uv + 1] = up.coerceIn(0f, 1f)
+            }
             if (range == Range.WOODS) {
                 val grove = noise(x / 14f, z / 14f)
                 val grass = smooth((grove + .4f * fleck + sun - .67f) * 1.75f)

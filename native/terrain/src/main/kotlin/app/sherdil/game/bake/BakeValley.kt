@@ -106,7 +106,8 @@ fun main(args: Array<String>) {
     val ground = Chowki7.create()
     val ranges = KashmirRidges.build()
     val ridges = ranges.flatMap { ridgeSectors(it) }
-    val skyLine = listOf(treeline(ranges.first()), sky())
+    val skyBox = sky()
+    val skyLine = listOf(treeline(ranges.first()), skyBox)
     val forest = deodars(ground)
     val bank = scree(ground)
     writeScene(File(args[0]), ground, listOf(slope(ground)) + ridges + forest + bank + meadow(ground) + skyLine,
@@ -117,7 +118,11 @@ fun main(args: Array<String>) {
         val night = nightLandscape(world)
         val posts = nightPosts(world)
         require(posts.isNotEmpty() && 0L !in posts)
-        writeScene(File(args[1]), night.ground, listOf(night.land) + ridges + night.forest + nightGrass() + trailFragments(world) + trailCrust() + skyLine,
+        val dusk = KashmirRidges.build(dusk = true)
+        val duskRidges = dusk.flatMap(::ridgeSectors)
+        val duskSkyLine = listOf(treeline(dusk.first()), skyBox)
+        writeScene(File(args[1]), night.ground, listOf(night.land) + duskRidges + night.forest +
+            nightGrass() + trailFragments(world) + trailCrust() + duskSkyLine,
             canopyLight(night.ground, night.forest), nightContacts(world, posts),
             posts + nightLoot(world).mapKeys { (id, _) -> 10_000L + id })
     }

@@ -12,6 +12,7 @@ import kotlin.math.roundToInt
 internal fun ridgeSectors(ridge: RidgeMesh): List<Geometry> {
     val p = ridge.positions
     val colors = ridge.colors
+    val uv = ridge.duskUv
     val sectors = List(8) { Geometry(layer = 85) }
     val local = Array(8) { IntArray(p.size / 3) { -1 } }
 
@@ -22,7 +23,8 @@ internal fun ridgeSectors(ridge: RidgeMesh): List<Geometry> {
         val i = source * 3
         val rgb = (displayChannel(colors[i]) shl 16) or
             (displayChannel(colors[i + 1]) shl 8) or displayChannel(colors[i + 2])
-        val id = sectors[sector].vertex(p[i], p[i + 1], p[i + 2], rgb)
+        val id = sectors[sector].vertex(p[i], p[i + 1], p[i + 2], rgb,
+            uv?.get(2 * source) ?: 0f, uv?.get(2 * source + 1) ?: 0f)
         local[sector][source] = id
         return id
     }

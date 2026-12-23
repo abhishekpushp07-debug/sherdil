@@ -7,7 +7,9 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.tan
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,6 +21,57 @@ class RidgeSectorsTest {
         (a.toLong() shl 32) or (b.toLong() shl 16) or c.toLong()
 
     private fun encoded(batch: Geometry) = ByteBuffer.wrap(batch.encode()).order(ByteOrder.LITTLE_ENDIAN)
+
+    @Test fun duskPacksShelteredNorthwestLightAndSlopeWithoutMovingTheRidges() {
+        val sunLength = sqrt(.88 * .88 + .43 * .43 + .20 * .20)
+        var hollow = 0
+        for ((day, dusk) in KashmirRidges.build().zip(KashmirRidges.build(dusk = true))) {
+            assertArrayEquals(day.positions, dusk.positions, 0f)
+            assertArrayEquals(day.indices, dusk.indices)
+            assertTrue(day.colors.indices.count { day.colors[it] != dusk.colors[it] } > 1000)
+            val p = dusk.positions
+            val source = (p.indices step 3).associate { i ->
+                PositionBits(p[i].toRawBits(), p[i + 1].toRawBits(), p[i + 2].toRawBits()) to i
+            }
+            val stride = (dusk.indices[2].toInt() and 65535) * 3
+            var lit = 0
+            var shade = 0
+            val sectors = ridgeSectors(dusk)
+            assertEquals(8, sectors.size)
+            for (sector in sectors) {
+                val data = encoded(sector)
+                val count = data.int
+                data.int
+                repeat(count) {
+                    val i = source.getValue(PositionBits(data.int, data.int, data.int))
+                    data.int
+                    val light = (data.short.toInt() and 65535) / 65535.0
+                    val up = (data.short.toInt() and 65535) / 65535.0
+                    if (i < stride || i >= p.size - 2 * stride) return@repeat
+                    // Reconstruct the face direction from the final neighbouring world vertices.
+                    val left = if (i % stride == 0) i + stride - 3 else i - 3
+                    val right = if ((i + 3) % stride == 0) i + 3 - stride else i + 3
+                    fun along(axis: Int) = p[right + axis].toDouble() - p[left + axis]
+                    fun across(axis: Int) = p[i + stride + axis].toDouble() - p[i - stride + axis]
+                    fun cross(a: Int, b: Int) = along(a) * across(b) - along(b) * across(a)
+                    val x = cross(1, 2)
+                    val y = cross(2, 0)
+                    val z = cross(0, 1)
+                    val length = sqrt(x * x + y * y + z * z)
+                    val direct = maxOf(0.0, (-.88 * x + .43 * y - .20 * z) / (sunLength * length))
+                    val recess = ((.5 * (p[left + 1] + p[right + 1]) - p[i + 1]) * .65).coerceIn(0.0, 1.0)
+                    val expected = direct * (1 - .55 * recess * recess * (3 - 2 * recess))
+                    assertEquals(expected, light, .0001)
+                    assertEquals((y / length).coerceIn(0.0, 1.0), up, .0001)
+                    if (light > .65) lit++
+                    if (light < .10) shade++
+                    if (direct - light > .01) hollow++
+                }
+            }
+            assertTrue("Lit and shaded faces", lit > 30 && shade > 30)
+        }
+        assertTrue("Rock and ice recesses attenuate sunlight", hollow > 200)
+    }
 
     @Test fun everyTriangleRetainsItsCoordinatesWindingAndPackedDisplayColour() {
         for (ridge in KashmirRidges.build()) {
