@@ -26,10 +26,17 @@ class Swing(val x: Span, val spin: Span, val z: Span) : Limits {
 
     override fun clamp(turn: Quat): Quat {
         val swing = Quat.arc(DOWN, turn * DOWN)
-        return hold(swing) * turnY(spin.hold(rollBetween(swing, turn)))
+        return hold(swing) * (still ?: turnY(spin.hold(rollBetween(swing, turn))))
     }
 
+    /** The one roll of a joint that cannot roll. */
+    private val still = if (spin.low == spin.high) turnY(spin.low) else null
+
+    /** A swing whose half angle has a cosine above this stays inside the box whichever way it goes. */
+    private val easy = minOf(-x.low, x.high, -z.low, z.high).let { if (it > 0) cos(it * PI / 360) + 1e-9 else 2.0 }
+
     private fun hold(swing: Quat): Quat {
+        if (swing.w > easy) return swing
         val short = swing.toRotationVector() * (180 / PI)
         val held = box(short)
         if ((held - short).length < 1e-9) return swing

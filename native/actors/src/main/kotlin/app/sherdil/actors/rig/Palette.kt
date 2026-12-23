@@ -26,7 +26,7 @@ private val HELPER_BIND = Helper.entries.map { BIND[it.at] }
 private val HELPER_AXIS = HELPER_BIND.map { it * Vec3.UP }
 
 private val INVERSE_BIND: List<Frame> = solve(BIND).let { bind ->
-    Bone.entries.map { bind[it].inverse() } + Helper.entries.map { Frame(bind[it.at].at, bind.turn(it)).inverse() }
+    Bone.entries.map { bind[it].inverse() } + Helper.entries.map { Frame(bind[it.at].at, bind.limb(it).turn(it)).inverse() }
 }
 
 /**
@@ -37,6 +37,7 @@ fun palette(solved: Solved, out: FloatArray) {
     require(out.size == PALETTE_FLOATS) { "A palette holds $PALETTE_FLOATS floats" }
     val f = solved.frames
     val moved = DoubleArray(7)
+    var limb: Limb? = null
     for (joint in 0 until JOINTS) {
         val inverse = INVERSE_BIND[joint]
         if (joint < Bone.entries.size) {
@@ -45,7 +46,9 @@ fun palette(solved: Solved, out: FloatArray) {
         } else {
             val helper = Helper.entries[joint - Bone.entries.size]
             val o = helper.at.ordinal * 7
-            val turn = solved.turn(helper)
+            // The helpers of one limb follow each other and share how it moved.
+            if (limb?.at != helper.at) limb = solved.limb(helper)
+            val turn = limb!!.turn(helper)
             compose(f[o], f[o + 1], f[o + 2], turn.x, turn.y, turn.z, turn.w, inverse.at, inverse.turn, moved, 0)
         }
         write(moved, out, joint * JOINT_FLOATS)
@@ -54,12 +57,19 @@ fun palette(solved: Solved, out: FloatArray) {
 
 fun palette(pose: Pose, placement: Placement = Placement()) = FloatArray(PALETTE_FLOATS).also { palette(solve(pose, placement), it) }
 
-private fun Solved.turn(helper: Helper): Quat {
-    val parent = this[helper.at.parent!!].turn
+private class Limb(val at: Bone, val parent: Quat, val bind: Quat, val moved: Quat, val twist: Quat)
+
+private fun Solved.turn(bone: Bone) = (bone.ordinal * 7).let { Quat(frames[it + 3], frames[it + 4], frames[it + 5], frames[it + 6]) }
+
+private fun Solved.limb(helper: Helper): Limb {
+    val parent = turn(helper.at.parent!!)
     // Measured from the sculpted attitude, a twist stays well defined even with the arm straight up.
     val bind = HELPER_BIND[helper.ordinal]
-    val moved = parent.inverse() * this[helper.at].turn * bind.inverse()
-    val twist = moved.twistAbout(HELPER_AXIS[helper.ordinal])
+    val moved = parent.inverse() * turn(helper.at) * bind.inverse()
+    return Limb(helper.at, parent, bind, moved, moved.twistAbout(HELPER_AXIS[helper.ordinal]))
+}
+
+private fun Limb.turn(helper: Helper): Quat {
     val turn = when (helper) {
         Helper.SHOULDER_R, Helper.SHOULDER_L, Helper.ELBOW_R, Helper.ELBOW_L -> half(moved * twist.inverse())
         // A raised arm may roll by a right angle. Shoulder, top and middle share it, or the sleeve would wring itself thin.
