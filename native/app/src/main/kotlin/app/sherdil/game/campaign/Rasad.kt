@@ -1,0 +1,276 @@
+package app.sherdil.game.campaign
+
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.sin
+
+internal class Rasad : Chapter {
+    override var step = 0
+        private set
+    override var x = 0.0
+        private set
+    override var y = 0.0
+        private set
+    override var hp = 100
+        private set
+    override var result = Result.LIVE
+        private set
+
+    private var elapsed = 0
+    private var phaseTicks = 0
+    private var living = COLUMN_SIZE
+    private var lead = -2.0
+    private var caches = 0
+    private var cacheWork = 0
+    private var charge = false
+    private var work = 0
+    private var fuse = 0
+    private var blast = 0
+    private var fordTicks = 0
+    private var suppression = 0
+
+    override val stars: Int
+        get() = if (result != Result.WON) 0 else
+            (if (living == COLUMN_SIZE) 1 else 0) +
+                (if (caches == 3) 1 else 0) +
+                (if (elapsed < 12 * 60 * HZ) 1 else 0)
+
+    override val objective: String
+        get() = when (step) {
+            0 -> "Escort the mules to the river bend"
+            1 -> when {
+                fuse > 0 -> "Retreat past the blast ring"
+                !charge -> "Collect C4 in the west recess"
+                else -> "Plant C4 at the rockslide"
+            }
+            2 -> if (fordTicks == 0) "Reach the mounted gun at the ford" else "Defend the ford for 60 seconds"
+            3 -> "Flank the commander on the east ledge"
+            else -> "Bring every surviving mule to depot"
+        }
+
+    override val status: String
+        get() = when {
+            step == 1 && fuse > 0 -> "$living mules · fuse ${seconds(fuse)}s"
+            step == 2 && fordTicks > 0 -> "$living mules · ${seconds(FORD_TIME - fordTicks)}s"
+            step == 4 -> "$arrived/$living mules at depot"
+            else -> "$living/$COLUMN_SIZE mules · ${Integer.bitCount(caches)}/2 caches"
+        }
+
+    override val cue: String
+        get() = when {
+            result == Result.WON -> "Route card recovered. An army clerk wrote it."
+            result == Result.LOST && living < MIN_MULES -> "Fewer than six mules. Use the mounted gun."
+            result == Result.LOST -> "You fell. Leave the blast ring and use the banks."
+            fuse > 0 -> "Fuse lit. Leave the blast ring."
+            step == 2 && rushing -> "Rush across the water. Fire now."
+            step == 1 && phaseTicks < 90 -> "Rockslide ahead. Ambush above the road."
+            (step == 1 || step == 3) && volleyWarning -> "Incoming from the ledge. Get low."
+            step == 3 && work > 0 -> "Keep pressure on the ledge."
+            else -> ""
+        }
+
+    override val action: String
+        get() = when {
+            activeCache != 0 -> "DISABLE"
+            step == 1 && !charge -> "TAKE C4"
+            step == 1 && fuse == 0 -> "PLANT"
+            step == 2 -> "FIRE"
+            step == 3 -> "SUPPRESS"
+            else -> ""
+        }
+
+    override val risk: Float
+        get() = when {
+            result != Result.LIVE -> 0f
+            fuse > 0 -> 1f - fuse.toFloat() / FUSE_TIME
+            step == 2 && rushing -> (fordTicks % WAVE_PERIOD - WAVE_WARN).toFloat() / (WAVE_HIT - WAVE_WARN)
+            (step == 1 || step == 3) && volleyWarning -> (phaseTicks % 150 - 105) / 45f
+            else -> 0f
+        }
+
+    override val goalX: Double
+        get() = when (step) {
+            1 -> if (!charge) -8.0 else if (fuse > 0) -9.0 else 0.0
+            2 -> -4.0
+            3 -> 9.0
+            else -> 0.0
+        }
+
+    override val goalY: Double
+        get() = when (step) {
+            0 -> 31.0
+            1 -> if (!charge) 32.0 else if (fuse > 0) 35.0 else 36.0
+            2 -> 59.0
+            3 -> 85.0
+            else -> DEPOT
+        }
+
+    private val activeCache: Int
+        get() = when {
+            caches and 1 == 0 && near(-10.0, 13.0, 2.0) -> 1
+            caches and 2 == 0 && near(10.0, 77.0, 2.0) -> 2
+            else -> 0
+        }
+    private val rushing get() = fordTicks > 0 && fordTicks % WAVE_PERIOD in WAVE_WARN until WAVE_HIT
+    private val volleyWarning get() = phaseTicks % 150 >= 105
+    private val arrived get() = (0 until living).count { muleY(it) >= DEPOT }
+
+    override fun tick(input: Orders) {
+        if (result != Result.LIVE) return
+        elapsed++
+        phaseTicks++
+        move(input)
+        if (blast > 0) blast--
+
+        val cache = activeCache
+        val usingCache = input.act && cache != 0
+        cacheWork = if (usingCache) cacheWork + 1 else 0
+        if (cacheWork >= 20) {
+            caches = caches or cache
+            cacheWork = 0
+        }
+        val act = input.act && !usingCache
+        when (step) {
+            0 -> {
+                advanceColumn(34.0)
+                if (muleY(living - 1) >= 21.0) next()
+            }
+            1 -> clearSlide(act)
+            2 -> defendFord(act)
+            3 -> {
+                work = if (act && near(9.0, 85.0, 3.0)) work + 1 else 0
+                if (work >= 75) next()
+            }
+            4 -> {
+                advanceColumn(127.0, spacing = 14.0)
+                if (arrived == living && near(0.0, DEPOT, 3.5)) result = Result.WON
+            }
+        }
+        if ((step == 1 || step == 3) && phaseTicks % 150 == 0 && phaseTicks > 0 &&
+            abs(x) < 6.0 && !input.low && (step == 1 || y > 68.0)
+        ) hp -= 18
+        hp = hp.coerceAtLeast(0)
+        if (living < MIN_MULES || hp == 0) result = Result.LOST
+    }
+
+    private fun clearSlide(act: Boolean) {
+        if (fuse > 0) {
+            fuse--
+            if (fuse == 0) {
+                if (near(0.0, 39.0, BLAST_RADIUS)) hp -= 45
+                blast = 22
+                next()
+            }
+        } else if (!charge) {
+            work = if (act && near(-8.0, 32.0, 2.0)) work + 1 else 0
+            if (work >= 12) {
+                charge = true
+                work = 0
+            }
+        } else {
+            work = if (act && near(0.0, 36.0, 2.0)) work + 1 else 0
+            if (work >= 36) fuse = FUSE_TIME
+        }
+    }
+
+    private fun defendFord(act: Boolean) {
+        advanceColumn(54.0)
+        val atGun = near(-4.0, 59.0, 2.5)
+        if (atGun || fordTicks > 0) fordTicks++
+        if (rushing && act && atGun) suppression++
+        if (fordTicks % WAVE_PERIOD == WAVE_HIT) {
+            if (suppression < 40) {
+                living -= 2
+                if (atGun) hp -= 10
+            }
+            suppression = 0
+        }
+        if (fordTicks >= FORD_TIME && living >= MIN_MULES) next()
+    }
+
+    private fun move(input: Orders) {
+        val dx = input.east.coerceIn(-1.0, 1.0)
+        val dy = input.north.coerceIn(-1.0, 1.0)
+        val pace = (if (input.low) 3.4 else 6.4) / (HZ * hypot(dx, dy).coerceAtLeast(1.0))
+        x = (x + dx * pace).coerceIn(-17.0, 17.0)
+        val limit = when (step) {
+            0, 1 -> 37.0
+            2 -> 65.0
+            3 -> 95.0
+            else -> 128.0
+        }
+        y = (y + dy * pace).coerceIn(-4.0, limit)
+    }
+
+    private fun advanceColumn(limit: Double, spacing: Double = 6.0) {
+        if (abs(x - roadX(lead)) <= 12.0 && y >= lead - spacing) {
+            lead = min(lead + 3.8 / HZ, min(limit, y + spacing))
+        }
+    }
+
+    private fun next() {
+        step++
+        phaseTicks = 0
+        work = 0
+    }
+
+    private fun near(east: Double, north: Double, radius: Double) =
+        hypot(x - east, y - north) <= radius
+
+    private fun muleY(index: Int) = lead - index * 1.15
+
+    override fun scene(out: SceneSink) {
+        for (metres in 0..126 step 6) {
+            val north = metres.toDouble()
+            out.put(Feature.TRACK, roadX(north), north, 2.2)
+            out.put(Feature.ROCK, -15.0, north + 1.0, 1.7)
+            if (metres % 12 == 0) out.put(Feature.TREE, 15.0, north + 2.0, 1.3)
+        }
+        for (index in 0 until living) {
+            val north = muleY(index)
+            out.put(Feature.MULE, roadX(north), north, .84)
+        }
+        if (caches and 1 == 0) out.put(Feature.CACHE, -10.0, 13.0)
+        if (caches and 2 == 0) out.put(Feature.CACHE, 10.0, 77.0)
+        if (!charge) out.put(Feature.LOOT, -8.0, 32.0)
+        if (step == 1) {
+            out.put(Feature.ROCK, 0.0, 39.0, 3.1)
+            out.put(Feature.ROCK, 3.0, 40.0, 1.8)
+            out.put(Feature.GUARD, 9.0, 44.0)
+            if (fuse > 0) out.put(Feature.DANGER, 0.0, 39.0, BLAST_RADIUS)
+        }
+        if (blast > 0) out.put(Feature.BLAST, 0.0, 39.0, 2.6)
+        out.put(Feature.WALL, -7.0, 58.0)
+        out.put(Feature.GUN, -4.0, 59.0)
+        out.put(Feature.BRIDGE, 0.0, 65.0, 1.5)
+        if (step == 2 && rushing) {
+            val approach = (fordTicks % WAVE_PERIOD - WAVE_WARN).toDouble() / (WAVE_HIT - WAVE_WARN)
+            out.put(Feature.GUARD, -1.0, 68.0 - 7.0 * approach)
+            out.put(Feature.GUARD, 2.0, 70.0 - 7.0 * approach)
+            out.put(Feature.DANGER, 0.0, 62.0, 4.0)
+        }
+        if (step < 4) {
+            out.put(Feature.NEST, 8.0, 88.0)
+            out.put(Feature.GUARD, 8.0, 87.0)
+        }
+        out.put(Feature.HOUSE, 4.0, 118.0, 1.6)
+        out.put(Feature.SIGNAL, 0.0, DEPOT)
+    }
+
+    private fun roadX(north: Double) = 2.8 * sin(north / 15)
+    private fun seconds(ticks: Int) = (ticks + HZ - 1) / HZ
+
+    private companion object {
+        const val HZ = 30
+        const val COLUMN_SIZE = 12
+        const val MIN_MULES = 6
+        const val DEPOT = 114.0
+        const val FUSE_TIME = 3 * HZ
+        const val BLAST_RADIUS = 7.0
+        const val FORD_TIME = 60 * HZ
+        const val WAVE_PERIOD = 10 * HZ
+        const val WAVE_WARN = 5 * HZ
+        const val WAVE_HIT = 8 * HZ
+    }
+}
