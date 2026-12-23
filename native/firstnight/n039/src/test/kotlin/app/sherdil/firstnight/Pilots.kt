@@ -19,7 +19,7 @@ typealias Plan = suspend SequenceScope<Input>.(Player) -> Unit
 /** What a player knows: the map, the screen, his own body, and the men he sees or the light shows him. */
 class Player(private val attempt: Attempt) {
     private val world get() = attempt.world
-    private val grid = gridOf(world)
+    private val grid get() = gridOf(world)
     val screen get() = attempt.view()
     val seconds get() = world.tick / 30.0
     val at get() = world.soldier.pos

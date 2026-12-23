@@ -27,6 +27,9 @@ data class Spot(val cover: Long, val at: Vec2, val peek: Vec2) {
 }
 
 private const val REACH = 15.0
+
+/** A run to cover takes longer than this only when no other cover is nearer. */
+private const val SHORT_RUN_SECONDS = 2.0
 private const val SPOTS_PER_PIECE = 2
 
 /** From the middle of the man to the face of the cover. */
@@ -50,7 +53,7 @@ internal object Score {
     const val RIFLE = 2
 }
 
-private fun hides(world: World, at: Vec2, threat: Vec2) = !lineOfSight(world, threat, UP, at, DOWN)
+internal fun hides(world: World, at: Vec2, threat: Vec2) = !lineOfSight(world, threat, UP, at, DOWN)
 
 private fun sees(world: World, from: Vec2, threat: Vec2) = lineOfSight(world, from, UP, threat, UP)
 
@@ -66,11 +69,17 @@ internal fun isGood(world: World, foe: Foe, threat: Vec2, spot: Spot) = claimed(
     isUsable(world, threat, spot) && hides(world, spot.at, threat) &&
     gridOf(world).run { clear(spot.at, spot.peek) && joins(foe.pos, spot.at) }
 
+/** Whether his cover still stands and hides him, crouched, from the place where he believes the threat to be. */
+internal fun protects(world: World, threat: Vec2, spot: Spot) = world.cover.any { it.id == spot.cover } && hides(world, spot.at, threat)
+
+/** What a choice of cover has to look at. */
+internal fun piecesNear(world: World, foe: Foe) = world.cover.filter { it.shape.gapTo(foe.pos) <= REACH }
+
 /** Free places near a foe where cover stands between him and the threat, at most two for each piece, in the order of the ids. */
 fun coverSpots(world: World, foe: Foe, threat: Vec2): List<Spot> {
     val grid = gridOf(world)
     val claimed = claimed(world, foe)
-    return world.cover.filter { it.shape.gapTo(foe.pos) <= REACH }.sortedBy { it.id }.flatMap { piece ->
+    return piecesNear(world, foe).sortedBy { it.id }.flatMap { piece ->
         fun check(at: Vec2, peek: Vec2) = grid.clear(at, peek) && claimed.leave(at) && claimed.leave(peek) && grid.cellsAround(at).isNotEmpty() &&
             hides(world, at, threat) && sees(world, peek, threat)
         val places = if (piece.kind.height.metres < UP) piece.shape.placesBehind(foe.pos, threat).map { sequenceOf(it to it) }
@@ -152,24 +161,29 @@ private fun worth(world: World, threat: Vec2, spot: Spot): Double {
     return guard + if (sees(world, spot.peek, threat)) Score.CAN_FIRE else 0.0
 }
 
+/** A place, what it is worth to him and how far he walks there. */
+private class Offer(val spot: Spot, val score: Double, val metres: Double)
+
 /** Each place with its score, without those that he cannot use or reach in the longest walk. */
-private fun scores(world: World, foe: Foe, threat: Vec2, spots: List<Spot>, spend: (Int) -> Unit = {}): List<Pair<Spot, Double>> {
+private fun offers(world: World, foe: Foe, threat: Vec2, spots: List<Spot>, spend: (Int) -> Unit = {}): List<Offer> {
     val usable = spots.filter { isUsable(world, threat, it) }
     val walks = Walks(gridOf(world), foe.pos, usable.map { it.at })
     spend(walks.spent)
-    return usable.mapNotNull { spot -> walks.metres(spot.at)?.let { spot to worth(world, threat, spot) - it / Score.METRES_PER_POINT } }
+    return usable.mapNotNull { spot -> walks.metres(spot.at)?.let { Offer(spot, worth(world, threat, spot) - it / Score.METRES_PER_POINT, it) } }
 }
 
 /** How good a place is for this foe against this threat. Higher is better. It changes nothing in the world. */
 fun coverScore(world: World, foe: Foe, threat: Vec2, spot: Spot): Double =
-    scores(world, foe, threat, listOf(spot)).firstOrNull()?.second ?: Double.NEGATIVE_INFINITY
+    offers(world, foe, threat, listOf(spot)).firstOrNull()?.score ?: Double.NEGATIVE_INFINITY
 
 /**
  * The best place for him, or null when there is none that he can reach. Of equals he takes the one of the oldest piece.
+ * He does not run past a place that would hide him within two seconds.
  * Once he is out of the front of the man he avoids, he does not go back there for cover.
  */
 internal fun bestSpot(world: World, foe: Foe, threat: Vec2, avoid: Avoid? = null, spend: (Int) -> Unit = {}): Spot? {
     val front = avoid?.takeIf { !it.isAhead(foe.pos) }
     val spots = coverSpots(world, foe, threat).filter { front == null || !front.isAhead(it.at) && !front.isAhead(it.peek) }
-    return scores(world, foe, threat, spots, spend).maxByOrNull { it.second }?.first
+    val offers = offers(world, foe, threat, spots, spend)
+    return offers.filter { it.metres <= foe.kind.speed * SHORT_RUN_SECONDS }.ifEmpty { offers }.maxByOrNull { it.score }?.spot
 }

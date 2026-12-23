@@ -36,6 +36,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /** What a man does about a soldier who stays behind his cover, in cases that once slipped through. */
 class SiegeTest {
@@ -197,6 +198,12 @@ class SiegeTest {
         events.toList()
     }
 
+    /** Stays until this happens, and does something after every tick before it. */
+    private fun World.stayUntil(happens: (Event) -> Boolean, each: () -> Unit) {
+        repeat(300) { if (stay(1).any(happens)) return else each() }
+        fail("It never happened")
+    }
+
     private fun World.windUp() {
         up(60)
         stay(190)
@@ -330,12 +337,12 @@ class SiegeTest {
         world.duck(170)
         fighterOf(world, man).spot = coverSpots(world, man, place).first { it.at.x > 59.0 }
         var before = man.pos
-        while (world.stay(1).none { it is Tell && it.act == Act.THROW }) before = man.pos
+        world.stayUntil({ it is Tell && it.act == Act.THROW }) { before = man.pos }
         val at = man.pos
         assertNotEquals(before, at, "He was on his way")
-        while (world.stay(1).none { it is Danger }) assertEquals(at, man.pos)
+        world.stayUntil({ it is Danger }) { assertEquals(at, man.pos) }
         assertEquals(at, man.pos)
-        world.stay(60)
+        world.stay(200)
         assertNotEquals(at, man.pos)
     }
 

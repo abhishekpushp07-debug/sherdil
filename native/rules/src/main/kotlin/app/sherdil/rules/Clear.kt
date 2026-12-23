@@ -7,15 +7,12 @@ import kotlin.math.min
 private const val WAYS = 32
 private const val FARTHER = 0.05
 
-/** He steps aside this far for other people and no farther, or he would leap over a crowd. */
-private const val ASIDE = 4 * BODY_RADIUS
-
 /**
  * Something came down on him or closed on him: puts him in the nearest free place that a straight line reaches.
  * He never squeezes past anything else on the way, so he stays on his side of a wall. Shut in on all sides he stays put.
- * True when he had to move. Alone, he also keeps a body's width from everybody else.
+ * True when he had to move. It looks no farther away than within. Alone, he also keeps a body's width from everybody else.
  */
-internal fun comeClear(world: World, alone: Boolean = false): Boolean {
+internal fun comeClear(world: World, within: Double = Double.MAX_VALUE, alone: Boolean = false): Boolean {
     val soldier = world.soldier
     val at = soldier.pos
     // Walking meets every piece on whatever floor he is, so this does too: the walls below a roof are its edge.
@@ -27,12 +24,13 @@ internal fun comeClear(world: World, alone: Boolean = false): Boolean {
     val others = world.cover.filter { at !in it.shape }
     val open = (0 until WAYS).mapTo(ArrayList()) { forward(it * 2 * PI / WAYS) }
     var metres = 0.0
-    while (open.isNotEmpty() && !(alone && metres >= ASIDE)) {
+    while (open.isNotEmpty() && metres + FARTHER <= within + HAIR) {
         metres += FARTHER
         val ways = open.iterator()
         for (way in ways) {
             val spot = at + way * metres
-            if (!world.holds(spot) || others.any { it.shape.gap(spot) < min(BODY_RADIUS, it.shape.gap(at)) - HAIR }) ways.remove()
+            val blocked = others.any { it.shape.gap(spot) < min(BODY_RADIUS, it.shape.gap(at)) - HAIR || crossing(at, spot, it.shape) != null }
+            if (blocked || !world.holds(spot)) ways.remove()
             else if (world.cover.all { it.shape.gap(spot) >= BODY_RADIUS - HAIR } && !(alone && world.crowded(spot))) {
                 soldier.pos = spot
                 soldier.velocity += (spot - at) * TICKS_PER_SECOND.toDouble()

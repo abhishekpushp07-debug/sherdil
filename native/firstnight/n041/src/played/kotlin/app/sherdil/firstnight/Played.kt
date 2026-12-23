@@ -2,15 +2,16 @@ package app.sherdil.firstnight
 
 import app.sherdil.rules.Event
 import app.sherdil.rules.Input
+import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
 
-/** Plays the real map through the same door as the game: one Input a tick. Nobody attacks him, because these cases are about the mission. */
-internal class Played(seed: Long = 7, rules: Rules = Rules.BASE) {
-    val attempt = Attempt(chowki7(), rules, seed)
+/** Plays the real map through the same door as the game: one Input a tick. By itself nobody attacks him, because most cases are about the mission. */
+internal class Played(seed: Long = 7, rules: Rules = Rules.BASE, options: Options = Options(), slot: SaveSlot = SaveSlot.CAMPAIGN) {
+    val attempt = Attempt(chowki7(), rules, seed, options, slot = slot)
     val world get() = attempt.world
     val night get() = Night.of(world)
     val man get() = world.soldier

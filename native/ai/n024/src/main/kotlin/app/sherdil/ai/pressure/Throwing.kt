@@ -105,9 +105,11 @@ internal fun keep(world: World, foe: Foe) {
 
 /** An alarmed man who could throw waits where he is, and all the others search. The mark means nothing to a man in the fight. */
 internal fun waitToThrow(world: World) {
-    if (Pressure.of(world).hold) return
+    val pressure = Pressure.of(world)
     for (foe in world.foes) {
-        if (grenadesLeft(world, foe) > 0 && throwTarget(world, foe) != null) mindOf(world, foe).taken = true
+        val waits = !pressure.hold && grenadesLeft(world, foe) > 0 && throwTarget(world, foe) != null
+        // Nor does he go there before his own grenade has burst.
+        if (waits || pressure.live.any { it.by == foe.id }) mindOf(world, foe).taken = true
     }
 }
 
