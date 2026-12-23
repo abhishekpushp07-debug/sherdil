@@ -1,12 +1,12 @@
 package app.sherdil.game.night
 
 import app.sherdil.firstnight.ChowkiId
-import app.sherdil.firstnight.DEVICE
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.Step
-import app.sherdil.rules.SUPPRESSOR
+import app.sherdil.rules.Item
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.itemName
 
 /** Only name a hidden item once the mission has counted the search, even if it did not fit. */
 internal fun NightSession.fieldPrompt(): String? {
@@ -21,19 +21,22 @@ internal fun NightSession.fieldPrompt(): String? {
             is Step.Collect -> if (Night.of(world).holding == id) "Release" else "Take radio"
             else -> null
         }
-        else -> when (world.items.find { it.id == id }?.itemId) {
-            DEVICE -> "Claymore"
-            SUPPRESSOR -> "Suppressor"
-            "bandage" -> "Bandage"
-            "firstaid" -> "First aid"
-            "vest1" -> "Take vest"
-            "helmet1" -> "Helmet"
-            "pack1" -> "Take pack"
-            "ak" -> "Take AK"
-            "pistol" -> "Take pistol"
-            else -> "Pick up"
-        }
+        else -> world.items.find { it.id == id }?.pickupName()
     }
+}
+
+/** Use the same short gun and cartridge names as the loadout, and the catalogue for other supplies. */
+private fun Item.pickupName() = when (itemId) {
+    "vest1" -> "Take vest"
+    "helmet1" -> "Helmet"
+    "pack1" -> "Take pack"
+    "ak" -> "Take AK"
+    "pistol" -> "Take pistol"
+    "ammo_9mm_ball" -> "9mm Ball"
+    "ammo_9mm_subsonic" -> "9mm Subsonic"
+    "ammo_5.56_ball" -> "5.56 Ball"
+    "ammo_7.62_ball" -> "7.62 Ball"
+    else -> gun?.weapon?.fieldName ?: itemName(itemId)?.english ?: "Pick up"
 }
 
 internal data class Ammunition(

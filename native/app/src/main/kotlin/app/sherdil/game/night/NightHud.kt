@@ -184,7 +184,7 @@ internal class NightHud(
         drawText(text, x, y, lettering)
     }
 
-    private fun Canvas.ammoLine(text: String, x: Float, y: Float, size: Float, color: Int) {
+    private fun Canvas.fittedLabel(text: String, x: Float, y: Float, size: Float, color: Int) {
         lettering.textSize = size
         lettering.textScaleX = AmmoText.fit(lettering.measureText(text))
         label(text, x, y, size, color)
@@ -619,7 +619,7 @@ internal class NightHud(
             drawPanel(swap, 14f, ink(if (changing != null) gold else rim, 1.5f))
             label(if (changing != null) "Drawing" else "Switch", swap.x, swap.top + 25f,
                 AmmoText.swapSize, accent)
-            ammoLine(other.weapon.fieldName, swap.x, swap.top + 54f, AmmoText.swapSize, accent)
+            fittedLabel(other.weapon.fieldName, swap.x, swap.top + 54f, AmmoText.swapSize, accent)
         }
         val divider = fire.left + AmmoText.divider
         val cx = fire.left + AmmoText.divider / 2
@@ -627,7 +627,7 @@ internal class NightHud(
             label(supply.title, cx, fire.top + 49f, 25f)
         } else {
             val name = gun.weapon.fieldName.removeSuffix(" " + supply.calibre)
-            ammoLine(name, cx, fire.top + AmmoText.titleY, AmmoText.titleSize, cream)
+            fittedLabel(name, cx, fire.top + AmmoText.titleY, AmmoText.titleSize, cream)
             val strip = supply.warningStrip
             if (strip != 0) {
                 drawRoundRect(fire.left + AmmoText.warningInset, fire.top + AmmoText.warningTop,
@@ -636,7 +636,7 @@ internal class NightHud(
             } else {
                 label(supply.countLabel, cx, fire.top + AmmoText.roundsY, AmmoText.roundsSize)
             }
-            ammoLine(supply.detail, cx, fire.top + AmmoText.detailY, AmmoText.detailSize, ammoDetail)
+            fittedLabel(supply.detail, cx, fire.top + AmmoText.detailY, AmmoText.detailSize, ammoDetail)
         }
         drawLine(divider, fire.top + 14f, divider, fire.bottom - 14f, ink(rim, 1.5f))
         val enabled = session.autoFire
@@ -648,7 +648,7 @@ internal class NightHud(
         if (prompt != null) {
             val use = buttons.use
             drawPanel(use, 16f, ink(gold))
-            label(prompt, use.x, use.y + 8f, FieldLabel.promptSize, dark)
+            fittedLabel(prompt, use.x, use.y + 8f, FieldLabel.promptSize, dark)
             val pct = mission.progress.toFloat().coerceIn(0f, 1f)
             if (pct > 0f) drawRect(use.left + 10f, use.bottom - 15f, use.left + 10f + (use.right - use.left - 20f) * pct, use.bottom - 9f, ink(dark))
         }
