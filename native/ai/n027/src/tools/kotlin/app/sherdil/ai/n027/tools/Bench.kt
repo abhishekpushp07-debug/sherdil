@@ -92,7 +92,7 @@ private val EDGES = List(8) { Vec2(20.0 + it % 4 * 40, if (it < 4) 1.5 else 218.
 
 /** A long wall hides each place at the edges. A squad of four has room there and one of seventeen never. */
 private fun walled() = yard(
-    60, Size(160.0, 220.0), 150,
+    70, Size(160.0, 220.0), 150,
     EDGES.map { ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(it.x - 15, if (it.y < 9) 4.5 else 214.5, 30.0, 1.0)) },
 )
 
@@ -151,7 +151,7 @@ fun main(args: Array<String>) {
     val slowest = maxOf(
         time("Fight of 16", yard(16, Size(90.0, 90.0), 40)),
         time("Sixty", yard(60, Size(160.0, 220.0), 150)),
-        time("Sixty and hidden edges", walled()),
+        time("Seventy and hidden edges", walled()),
         time("Two squads of four look for room there", walled(), waiting(2, men = 4)),
         time("Eight squads of seventeen find none", walled(), waiting(8, men = DueSquad.MOST_MEN)),
         time("Crowd", SCENARIOS.getValue("crowd")()),
