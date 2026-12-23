@@ -77,7 +77,7 @@ class SaveTest {
 
     /** The senses and the minds have no codec yet, so another world carries this part through the bytes of a save. */
     private fun throughBytes(part: Fighting) = Records(1, { Place(SAMPLE) }, listOf(FightingCodec))
-        .saveAndOpen(sampleWorld().also { it.parts[PART] = part }).parts.getValue(PART)
+        .saveAndOpen(sampleWorld().also { it.parts[PART] = part }).parts.getValue(PART) as Fighting
 
     /** Thirty men look for ways across a large map, a wall comes in the middle, and one goes on the tick before the save. */
     @Test
@@ -92,6 +92,7 @@ class SaveTest {
         fun World.play(ticks: Int) = repeat(ticks) { rules.step(this, Input()) }
         for (late in 0..3) {
             val world = largeMap(foes = 30)
+            world.addCover(CoverKind.ROCK, Shape.Circle(80.0, 110.0, 1.5))
             world.play(3)
             val seen = world.foes.first()
             world.addCover(CoverKind.BRICK_WALL, Shape.Box(seen.pos.x - 6, seen.pos.y + 1.5, 12.0, 0.6))
@@ -101,7 +102,8 @@ class SaveTest {
             if (late == 3) world.removeCover(world.cover.last().id)
             assertTrue(Fighting.of(world).requests.isNotEmpty(), "Someone still waits")
             val loaded = world.copy()
-            loaded.parts[PART] = throughBytes(Fighting.of(world))
+            // Saved, opened, copied and saved again before anyone plays on.
+            loaded.parts[PART] = throughBytes(throughBytes(Fighting.of(world)).copy() as Fighting)
             assertEquals(world.fingerprint(), loaded.fingerprint())
             repeat(20) {
                 world.play(15)

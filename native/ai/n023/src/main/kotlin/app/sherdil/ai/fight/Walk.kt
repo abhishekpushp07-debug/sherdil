@@ -3,6 +3,7 @@ package app.sherdil.ai.fight
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Walk
+import app.sherdil.ai.minds.face
 import app.sherdil.ai.minds.walkTo
 import app.sherdil.ai.senses.Hearing
 import app.sherdil.ai.senses.Senses
@@ -12,10 +13,14 @@ import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
 import app.sherdil.rules.slide
 import app.sherdil.rules.times
+import app.sherdil.rules.turn
 import app.sherdil.rules.visionRange
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.min
 
 /** This close he is there. Walking onto a place never leaves a larger rest. */
@@ -26,6 +31,10 @@ private const val STAY_LOW_TICKS = 6 * TICKS_PER_SECOND
 
 /** walkTo is content this close to a place, and that is not close enough for a corner. */
 private const val NEAR_METRES = 0.3
+
+/** walkTo sets off only once he faces his way to within 20 degrees. Until then a man in a fight moves at half his speed. */
+private const val SET_OFF_ANGLE = PI / 9
+private const val BACKING = 0.5
 
 private val AT_REST = Vec2(0.0, 0.0)
 
@@ -75,6 +84,12 @@ private fun step(world: World, foe: Foe, fighting: Fighting, to: Vec2, speed: Do
     val corner = points.getOrNull(route.next) ?: return Walk.WALKING
     if (fighting.waits(foe) && !gridOf(world).clear(foe.pos, corner)) return Walk.WALKING
     val rest = distance(foe.pos, corner)
+    if (rest > NEAR_METRES && fighting[foe].plan != null && abs(turn(foe.heading, headingOf(corner - foe.pos))) > SET_OFF_ANGLE) {
+        // Nobody waits in the open until he has turned round. He backs along his way meanwhile.
+        face(world, foe, headingOf(corner - foe.pos))
+        sidestep(world, foe, corner, min(1.0, speed * BACKING * DT / rest))
+        return Walk.WALKING
+    }
     val walk = if (rest <= NEAR_METRES) Walk.ARRIVED else walkTo(world, foe, corner, speed)
     // He takes the last bit without turning, so he neither cuts the corner nor stops short.
     val halted = walk == Walk.ARRIVED && !sidestep(world, foe, corner, min(1.0, speed * DT / rest))

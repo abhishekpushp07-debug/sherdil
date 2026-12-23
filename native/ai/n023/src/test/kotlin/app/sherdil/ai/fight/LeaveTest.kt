@@ -221,6 +221,33 @@ class LeaveTest {
         }
     }
 
+    @Test
+    fun `Combat · the rest of a reload goes with him to his new cover`() {
+        val world = ring(CoverKind.STONE_WALL_HIGH, 2, FoeKind.BANDOOKCHI)
+        val foe = world.foes[0]
+        val gun = Fighting.attach(world).gunOf(world, foe)
+        while (gun.rounds > 0) {
+            check(world.tick < 3000)
+            world.play(1)
+        }
+        val low = { foe.stance == Stance.CROUCH }
+        var down = 0
+        repeat(40) {
+            world.play(1)
+            if (low()) down++
+        }
+        world.removeCover(checkNotNull(fighterOf(world, foe).spot).cover)
+        var noises = 0
+        while (gun.rounds == 0) {
+            check(world.tick < 4000)
+            world.play(1) { events -> noises += events.count { it is Event.Noise && it.radius == 5.0 } }
+            if (low() && gun.rounds == 0) down++
+        }
+        assertEquals(gun.weapon.magazine, gun.rounds)
+        assertEquals(0, noises, "It is one reload, so it makes one noise")
+        assertTrue(down in 75..81, "He was down for $down ticks")
+    }
+
     private companion object {
         val still = Input(holdFire = true)
     }

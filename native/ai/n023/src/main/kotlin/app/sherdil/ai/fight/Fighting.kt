@@ -20,7 +20,10 @@ import app.sherdil.rules.hostile
 
 /** What one foe does in the fight. */
 class Fighter {
-    /** The cover he has claimed. A squad may write it to send him there. A place that is no good changes nothing. */
+    /**
+     * The cover he has claimed. A squad may write it to send him there. A place that is no good changes
+     * nothing. With null it gives his place up, and he chooses again, once.
+     */
     var spot: Spot? = null
 
     /** While true he stays where he is and covers the others, down for as short a time as he can. */
@@ -146,8 +149,8 @@ internal class Request(val foe: Long, var wish: Wish) {
 /** What all searches together may spend in one tick, counted in nodes. */
 private const val NODES_PER_TICK = 1500
 
-/** A choice of cover also looks at every place near him, which takes about as long as this many nodes. */
-private const val LOOKING_ROUND = 200
+/** A choice of cover also looks at every piece near him, and each takes about as long as this many nodes. */
+private const val NODES_PER_PIECE = 40
 
 /** A man who found no cover looks again after so many ticks, or when the threat is so many metres from where it was. */
 private const val LOOK_AGAIN_TICKS = 2 * TICKS_PER_SECOND
@@ -186,7 +189,7 @@ class Fighting internal constructor() : Part {
     /** Whether the seeker holds the first request. A loaded world starts without that memory and searches the same nodes again. */
     private var seeking = false
 
-    /** Work on the grid and on choices of cover that the searches of this tick must pay for. */
+    /** Work on the grid and on choices of cover that must be paid for before anyone searches again. */
     internal var owed = 0
 
     /** Nodes spent on choices and searches in the last tick, for tests and timing. */
@@ -276,12 +279,25 @@ class Fighting internal constructor() : Part {
         seeking = false
     }
 
-    /** Whether the tick has room for one more choice of cover, and he has a reason to look. If not, he waits. */
-    internal fun mayChoose(world: World, foe: Foe, threat: Vec2) = owed + LOOKING_ROUND + FLOOD_NODES <= NODES_PER_TICK &&
-        this[foe].tried.let { it == null || world.tick - it.tick >= LOOK_AGAIN_TICKS || changed > it.tick || distance(threat, it.threat) >= LOOK_AGAIN_METRES }
+    private fun lookingRound(world: World, foe: Foe) = piecesNear(world, foe).size * NODES_PER_PIECE
+
+    /** Whether there is time for one more choice of cover, and he has a reason to look. If not, he waits. */
+    internal fun mayChoose(world: World, foe: Foe, threat: Vec2) =
+        (owed == 0 || owed + FLOOD_NODES <= NODES_PER_TICK && owed + FLOOD_NODES + lookingRound(world, foe) <= NODES_PER_TICK) && this[foe].tried.let { it == null || world.tick - it.tick >= LOOK_AGAIN_TICKS || changed > it.tick || distance(threat, it.threat) >= LOOK_AGAIN_METRES }
+
+    /**
+     * Men who wait for cover choose first, and among them whoever looked longest ago, so nobody waits for ever behind men
+     * who find none. A man whom something hides where he is lets the others go first for a while.
+     */
+    internal fun turn(world: World, foe: Foe): Long {
+        val fighter = fighters[foe.id]
+        if (fighter?.plan == null || fighter.plan?.spot != null) return Long.MAX_VALUE
+        val hidden = threatTo(world, foe)?.let { hides(world, foe.pos, it) } == true
+        return (fighter.tried?.tick ?: 0) + if (hidden) LOOK_AGAIN_TICKS else 0
+    }
 
     internal fun choose(world: World, foe: Foe, threat: Vec2): Spot? {
-        owed += LOOKING_ROUND
+        owed += lookingRound(world, foe)
         val spot = bestSpot(world, foe, threat, this[foe].avoid) { owed += it }
         this[foe].tried = if (spot == null) Tried(world.tick, threat) else null
         return spot
@@ -329,14 +345,22 @@ class Fighting internal constructor() : Part {
         route.next = if (path != null && !checkNotNull(grid).clear(foe.pos, path.points[1])) 0 else 1
     }
 
-    /** One tick of searching. Men who fight go first, and then it is first come first served. Answers with what the searches spent. */
+    /** Who is served first: a man who needs cover, then the others in a fight, such as one on his way round somebody's front, then those who stroll. */
+    private fun rank(request: Request): Int {
+        val fighter = fighters[request.foe]
+        val plan = fighter?.plan ?: return 2
+        return if (fighter.avoid == null && plan.step == Step.RUN && plan.spot?.at == request.newest.to) 0 else 1
+    }
+
+    /** One tick of searching, in the order of rank and then first come first served. Answers with what the searches spent. */
     internal fun search(world: World): Int {
-        val budget = NODES_PER_TICK - owed
+        // An expensive choice is paid off over several ticks.
+        val budget = maxOf(0, NODES_PER_TICK - owed)
         var left = budget
-        owed = 0
+        owed = maxOf(0, owed - NODES_PER_TICK)
         while (left >= BEGINNING) {
             // A search that has begun is finished first, whoever wants it.
-            if (requests.firstOrNull()?.from == null) requests.find { fighters[it.foe]?.plan != null }?.let {
+            if (requests.firstOrNull()?.from == null) requests.minByOrNull(::rank)?.let {
                 requests.remove(it)
                 requests.addFirst(it)
             }
@@ -467,6 +491,6 @@ fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world
     val active = world.foes.filter { it.hostile && !senses[it].far && !minds[it].out && fighting.isArmed(it) }.sortedBy { it.id }
     val (far, near) = world.foes.filter { it.hostile }.partition { senses[it].far && !minds[it].out && fighting.isArmed(it) }
     fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id }, walk = (far + near).mapTo(hashSetOf()) { it.id }, far.mapTo(hashSetOf()) { it.id })
-    for (foe in active) fight(world, fighting, foe)
+    for (foe in active.sortedBy { fighting.turn(world, it) }) fight(world, fighting, foe)
     fighting.search(world)
 }
