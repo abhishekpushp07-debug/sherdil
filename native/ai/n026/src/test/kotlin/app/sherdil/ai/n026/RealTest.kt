@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 class RealTest {
     @Test
     fun `Real · a squad breaks and a man near the soldier gives up`() {
-        val world = breakingScene().world(14)
+        val world = breakingScene().world(4)
         val rules = Rules.BASE.withMorale()
         val player = steadyPlayer()
         val log = mutableListOf<Event>()
