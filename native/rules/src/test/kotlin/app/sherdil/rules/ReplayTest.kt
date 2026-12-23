@@ -217,6 +217,13 @@ class ReplayTest {
     }
 
     @Test
+    fun `Replay · a log refuses foes scaled for another level`() {
+        val log = InputLog(range.id, seed = 7, end = 30, options = Options(Difficulty.SHERDIL))
+        assertEquals(30, log.play(range.copy(level = Difficulty.SHERDIL), rules).tick)
+        assertFailsWith<IllegalArgumentException> { log.play(range.copy(level = Difficulty.RANGROOT), rules) }
+    }
+
+    @Test
     fun `Replay · sprint and stance replay the same`() {
         val full = Input(my = -1.0)
         // He bumps into the sandbags. Then come a double push, every stance, a change he takes back and a sprint until he is spent.
