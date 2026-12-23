@@ -4,6 +4,7 @@ import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.DT
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weather
 import app.sherdil.rules.World
 import java.awt.Color
@@ -19,14 +20,19 @@ import kotlin.system.exitProcess
 const val WIDTH = 1280
 const val HEIGHT = 720
 
+/** The commit that was filmed, marked when the checkout held changes besides. */
+private val COMMIT by lazy {
+    ProcessBuilder("git", "describe", "--always", "--exclude=*", "--dirty=+").start().inputStream.bufferedReader().readText().trim()
+}
+
 /** Night, but light enough to judge how the men move. The game's own light belongs to its renderer. */
 private val NIGHT = Lighting(
     sun = Vec3(-0.5, 0.7, 0.65).unit(), sunColour = Vec3(0.75, 0.75, 0.8),
     sky = Vec3(0.28, 0.33, 0.42), bounce = Vec3(0.14, 0.13, 0.12), backdrop = Vec3(0.02, 0.03, 0.05),
 )
 private val DAY = Lighting(
-    sun = Vec3(0.55, 0.75, 0.6).unit(), sunColour = Vec3(1.8, 1.7, 1.5),
-    sky = Vec3(0.55, 0.65, 0.85), bounce = Vec3(0.3, 0.28, 0.25), backdrop = Vec3(0.30, 0.36, 0.44),
+    sun = Vec3(0.55, 0.75, 0.6).unit(), sunColour = Vec3(0.9, 0.85, 0.75),
+    sky = Vec3(0.36, 0.42, 0.52), bounce = Vec3(0.3, 0.28, 0.25), backdrop = Vec3(0.30, 0.36, 0.44),
 )
 
 /** Plays the take and hands over every tick, with a picture for some of those between the two seconds. The world is only read. */
@@ -43,17 +49,19 @@ fun film(take: Take, view: View, from: Double, until: Double, show: (World, List
         for (body in bodies) men.getOrPut(body.id) { Man(body.id) }.observe(world)
         if (world.status != Status.PLAYING) down++
         val notes = watcher.observe(world)
-        val camera = view.follow(world, men) ?: return
-        if (world.tick <= from * TICKS_PER_SECOND || world.tick % view.every != 0L) {
+        val camera = view.follow(world, men)
+        // Somebody may come later in the night, but once his film runs it ends when he has gone.
+        if (camera == null && world.tick > from * TICKS_PER_SECOND) return
+        if (camera == null || world.tick <= from * TICKS_PER_SECOND || world.tick % view.every != 0L) {
             show(world, notes, null)
             continue
         }
         val blocks = blocks(world)
-        val dressed = bodies.filter { (world.place(it.pos) - camera.eye).length >= view.nearest }.map { men.getValue(it.id).items(it) to world.terrain.height(it.pos) + it.raised }
+        val dressed = bodies.filter { (world.place(it.pos) - camera.eye).length >= view.nearest }.flatMap { men.getValue(it.id).items(it) }
         val image = Canvas(camera, WIDTH, HEIGHT, if (world.weather == Weather.NIGHT) NIGHT else DAY).run {
             paint(ground)
-            shade(blocks + dressed.flatMap { (items, height) -> items.map { it to height } })
-            paint(blocks.map { it.first } + dressed.flatMap { it.first })
+            shade(blocks + dressed) { x, z -> world.terrain.height(Vec2(x, z)) }
+            paint(blocks + dressed)
             image()
         }
         image.createGraphics().run {
@@ -62,7 +70,7 @@ fun film(take: Take, view: View, from: Double, until: Double, show: (World, List
             font = Font(Font.SANS_SERIF, Font.BOLD, 13)
             view.mark(world, notes, camera, this)
             font = Font(Font.SANS_SERIF, Font.BOLD, 20)
-            text("${take.name}, seed ${take.seed}   %.2f s   tick ${world.tick}   health %.0f   foes dead ${notes.count { it.dead }} of ${notes.size}".format(world.tick * DT, world.soldier.hp), 8, 22, Color.WHITE)
+            text("${take.name}, seed ${take.seed}   %.2f s   tick ${world.tick}   health %.0f   foes dead ${notes.count { it.dead }} of ${notes.size}   $COMMIT".format(world.tick * DT, world.soldier.hp), 8, 22, Color.WHITE)
             dispose()
         }
         show(world, notes, image)
@@ -99,23 +107,34 @@ private fun join(frames: File, rate: Int, to: File) = try {
     false
 }
 
-/** The views that a word on the command line asks for, or none when it means nothing. */
-private fun viewsOf(word: String, take: Take): List<View> = when {
-    word == "close" -> listOf(Shoulder())
-    word == "player" -> listOf(Player())
-    word == "high" -> listOf(take.high())
-    word.startsWith("follow") -> word.removePrefix("follow").split(",").map { Follow(it.toLongOrNull() ?: return emptyList()) }
-    else -> emptyList()
+/** What a word on the command line asks for, or null when it means nothing. "follow4,7" films each man in turn. */
+private fun viewsOf(word: String, start: () -> Take, from: Double, until: Double): List<View>? {
+    fun ids(after: String): List<Long>? {
+        return word.removePrefix(after).split(",").filter { it.isNotEmpty() }.map { it.toLongOrNull() ?: return null }
+    }
+    return when {
+        word == "close" -> listOf(Shoulder())
+        word == "player" -> listOf(Player())
+        word.startsWith("high") -> ids("high")?.let { listOf(high(start(), it.toSet(), from, until)) }
+        word.startsWith("follow") -> ids("follow")?.map(::Follow)
+        else -> null
+    }
 }
 
 fun main(args: Array<String>) {
     val start = TAKES[args.getOrNull(0)]
-    val views = if (start == null || args.size != 5) emptyList() else viewsOf(args[1], start())
-    if (start == null || views.isEmpty()) {
-        System.err.println("Use: film <${TAKES.keys.joinToString("|")}> <close|player|high|follow1,2,3> <from> <until> <folder>, in seconds")
-        exitProcess(2)
-    }
-    for (view in views) save(start(), view, args[2].toDouble(), args[3].toDouble(), File(args[4]))
+    if (start == null || args.size != 5) usage()
+    val from = args[2].toDouble()
+    val until = args[3].toDouble()
+    // Several cameras in one run share the time it takes to make the bodies.
+    val views = args[1].split("+").flatMap { viewsOf(it, start, from, until) ?: usage() }
+    for (view in views) save(start(), view, from, until, File(args[4]))
+}
+
+private fun usage(): Nothing {
+    System.err.println("Use: film <${TAKES.keys.joinToString("|")}> <cameras> <from> <until> <folder>, in seconds")
+    System.err.println("Cameras: close, player, high, high104,105 (fitted to these men), follow104,105 (a film for each). Join several with +")
+    exitProcess(2)
 }
 
 /** Writes the log, the pictures, the contact sheet and the film. */
