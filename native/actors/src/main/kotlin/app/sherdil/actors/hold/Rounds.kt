@@ -135,22 +135,30 @@ internal fun layBelt(gun: Gun, loading: Loading, from: Work): Work {
 /** Ticks from the gun back to the pouch. */
 private const val PUT_BACK = 5
 
+/** Ticks to the fore-end from the port and from the pouch. A shot takes the first of them, and its kick moves the gun as well. */
+private const val FROM_PORT = 4
+private const val FROM_POUCH = 7
+
 /**
- * The way home from loose rounds, whether he has finished or was stopped. From the gun it takes three ticks, a tenth of
- * a second, and from the pouch six. A round he has in his hand goes back to the pouch first,
- * if he has not fired.
+ * The way home from loose rounds, whether he has finished or was stopped. The nearer his hand is to the pouch, the longer
+ * it takes. A round he has in his hand goes back to the pouch first, if he has not fired.
  */
 internal fun leaving(gun: Gun, from: Work, ticks: Int): Work {
     val rest = atWork(gun)
     val holds = from.part == Part.IN_HAND
     val putBack = if (holds) ceil(PUT_BACK * (1 - from.left.pouch)).toInt().coerceAtLeast(1) else 0
     val start = if (holds) POUCH_REACH else from.left
-    val home = ((ticks - putBack) / if (start.pouch > 0.3) 6.0 else 3.0).coerceIn(0.0, 1.0)
+    val home = ((ticks - putBack) / ceil(mix(FROM_PORT.toDouble(), FROM_POUCH.toDouble(), start.pouch))).coerceIn(0.0, 1.0)
     // An open bolt goes home under his hand before the hand lets go.
     val closed = if (from.bolt == 0.0) 0 else 3
     val bolt = if (ticks < closed) from.bolt * (1 - ticks / 3.0) else 0.0
     return rest.copy(
-        left = steps(ticks.toDouble(), from.left, start to putBack, rest.left to if (start.pouch > 0.3) 6 else 3), grasp = from.grasp * (1 - home),
+        left = when {
+            ticks < putBack -> mix(from.left, start, ticks.toDouble() / putBack)
+            home < 1.0 -> mix(start, rest.left, (home + smooth(home)) / 2)
+            else -> rest.left
+        },
+        grasp = from.grasp * (1 - home),
         right = when {
             ticks < closed -> mix(from.right, knob(gun, 0.0), ticks / 3.0)
             else -> mix(if (closed == 0) from.right else knob(gun, 0.0), rest.right, ((ticks - closed) / 3.0).coerceAtMost(1.0))

@@ -415,7 +415,7 @@ fun Rules.withMorale(): Rules = withSquads()
     .with(Stage.AI) { world -> Morale.of(world).runAway(world) }
     .with(Stage.AI, ::holdFire)
     .with(Stage.AI) { world -> Morale.of(world).walkFreed(world) }
-    .with(Stage.FIRE, ::startNoReload)
+    .with(Stage.FIRE, ::beginNothingElse)
     // Late enough to see the hits of this tick and the reinforcements that the director brings in after them.
     .with(Stage.ITEMS) { world -> Morale.of(world).noticeHarm(world) }
     .with(Stage.ITEMS) { world -> Morale.of(world).weigh(world) }

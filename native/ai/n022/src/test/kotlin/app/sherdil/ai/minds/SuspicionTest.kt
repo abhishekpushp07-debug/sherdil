@@ -364,4 +364,16 @@ class SuspicionTest {
             assertTrue(abs(turn(headingOf(steps - world.foes[0].pos), world.foes[0].heading)) < 0.9, "He looks away after $it ticks")
         }
     }
+
+    @Test
+    fun `Suspicion · a second sound from the middle of a crate leads him to the free ground on his side of it`() {
+        val world = field(home)
+        world.addCover(CoverKind.CRATE, Shape.Box(29.0, 19.0, 2.0, 2.0))
+        world.play()
+        world.noise(Vec2(30.0, 40.0))
+        world.sense().hear(world, Vec2(30.0, 20.0))
+        world.play()
+        val spot = (world.mind().state as State.Suspicious).spot
+        assertTrue(distance(spot, Vec2(30.0, 21.5)) < 0.01, "$spot")
+    }
 }

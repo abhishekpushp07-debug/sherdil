@@ -30,6 +30,7 @@ import app.sherdil.rules.Zone
 import app.sherdil.rules.applyHit
 import app.sherdil.rules.distance
 import app.sherdil.rules.forward
+import app.sherdil.rules.gap
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
 import app.sherdil.rules.plus
@@ -277,7 +278,7 @@ class FlankerTest {
                 before = man.pos
             }
             world.walk(waits)
-            if (waits == 200) assertTrue(world.cover.any { it.shape.metresTo(man.pos) < 1.5 } && distance(man.pos, place) < 21, "Held for $held, he is in cover at that side: ${man.pos}")
+            if (waits == 200) assertTrue(world.cover.any { it.shape.gap(man.pos) < 1.5 } && distance(man.pos, place) < 21, "Held for $held, he is in cover at that side: ${man.pos}")
             world.soldier.pos = Vec2(50.0, 58.0)
             world.walk(200)
             assertEquals(world.soldier.pos, Pressure.of(world).flanks[man.id]?.front?.at)

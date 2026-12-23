@@ -128,6 +128,7 @@ fun Rules.withPressure(): Rules = withFighting()
     .with(Stage.DAMAGE, ::fumble)
     .with(Stage.DAMAGE, ::suppress)
     .with(Stage.DAMAGE, ::startle)
+    .with(Stage.DAMAGE, ::patchUp)
     .with(Stage.DAMAGE, ::stopRunners)
     // After they have listened.
     .with(Stage.END, ::rememberShots)
