@@ -65,6 +65,16 @@ class ChangeTest {
         assertTrue(hops.isEmpty(), "${hops.size} hops: ${hops.take(4)}")
     }
 
+    @Test fun `he does not float when he goes faster or slower`() {
+        val steady = moving.associateWith { gait -> film(field(), 90) { stick(gait) }.ticks(40, 90).measure.flight().value }
+        val long = mutableListOf<Pair<Double, String>>()
+        for (from in moving) for (to in moving) if (from != to) for (at in 38..60) {
+            val air = film(field(), at + 30) { stick(if (it < at) from else to) }.ticks(at - 3, at + 30).measure.flight()
+            if (air.value > maxOf(steady.getValue(from), steady.getValue(to)) + 40) long += air.value to "$from to $to at $at: $air"
+        }
+        assertTrue(long.isEmpty(), "Steady flights take $steady. ${long.size} are longer: ${long.sortedBy { -it.first }.take(4)}")
+    }
+
     // N019.09
 
     @Test fun `after a sprint his last steps get shorter and both feet end under his hips`() {
@@ -166,6 +176,8 @@ class ChangeTest {
     @Test fun `sheets of the changes`() {
         fun Take.cells(from: Int, count: Int = 24) = (from until from + count).map { "$it" to atTick(it) }
         sheet("faster", film(field(), 80) { stick(if (it < 24) Gait.WALK else if (it < 36) Gait.RUN else Gait.SPRINT) }.cells(22))
+        sheet("walk-to-run", film(field(), 80) { stick(if (it < 40) Gait.WALK else Gait.RUN) }.cells(37))
+        sheet("walk-to-sprint", film(field(), 90) { stick(if (it < 53) Gait.WALK else Gait.SPRINT) }.cells(50))
         sheet("release", film(field(), 80) { if (it < 40) stick(Gait.SPRINT) else Input() }.cells(36))
         sheet("sidestep", aiming(Gait.WALK, 90).cells(40, 12), View.entries)
         sheet("backing", aiming(Gait.WALK, 180).cells(40, 12), View.entries)
