@@ -26,6 +26,8 @@ internal class FieldControls(private val w: Float, private val h: Float) {
     private val runX = maxOf(stickX, 138f)
     private val ammo = ammoPanel(w, h)
     val sprint = ButtonArea(runX - 59f, h - 354f, runX + 59f, h - 252f)
+    // Beside Sprint, clear of the edge warnings, the Fold switch and the action prompt.
+    val heal = ButtonArea(212f, h - 357f, 320f, h - 249f)
     val crouch = ButtonArea(w - 133f, h - 153f, w - 21f, h - 41f)
     val shelter = ButtonArea(w - 266f, h - 153f, w - 154f, h - 41f)
     val reload = ButtonArea(w - 133f, h - 290f, w - 21f, h - 178f)
@@ -42,6 +44,7 @@ internal class FieldControls(private val w: Float, private val h: Float) {
         hitCover(x - shelter.x, y - shelter.y, shelter.radius) && game.canCover -> Control.COVER
         swap.contains(x, y) && game.nextWeapon != null -> Control.SWAP
         sprint.hitsRound(x, y) -> Control.SPRINT
+        heal.hitsRound(x, y) && game.showHeal -> Control.HEAL
         crouch.hitsRound(x, y) -> Control.STANCE
         reload.hitsRound(x, y) -> Control.RELOAD
         roll.hitsRound(x, y) -> Control.ROLL

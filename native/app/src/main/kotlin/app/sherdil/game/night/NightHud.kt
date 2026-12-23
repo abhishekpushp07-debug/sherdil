@@ -27,7 +27,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-internal enum class Control { MOVE, LOOK, SPRINT, STANCE, ROLL, RELOAD, FIRE, USE, COVER, SWAP, RETRY, WARNING }
+internal enum class Control { MOVE, LOOK, SPRINT, STANCE, ROLL, RELOAD, HEAL, FIRE, USE, COVER, SWAP, RETRY, WARNING }
 
 /** A marker on a free side can still become a normal drag. A second pointer may only tap it. */
 internal fun pressControl(area: Control, busy: Boolean, warning: Long?): Control? = when {
@@ -67,7 +67,7 @@ internal class FieldTouch(val control: Control, val x: Float, val y: Float, val 
     fun releasesOn(area: Control?, px: Float, py: Float): Boolean {
         if (!control.releasesOn(area)) return false
         return when (control) {
-            Control.ROLL, Control.RELOAD, Control.SWAP, Control.FIRE, Control.MOVE, Control.LOOK, Control.WARNING ->
+            Control.ROLL, Control.RELOAD, Control.HEAL, Control.SWAP, Control.FIRE, Control.MOVE, Control.LOOK, Control.WARNING ->
                 !dragged && !pastTap(hypot(px - x, py - y))
             else -> true
         }
@@ -578,6 +578,17 @@ internal class NightHud(
                 drawLine(17f, 6f + 14f * i, 0f, -6f + 14f * i, ink(it, 5f))
             }
         }
+        if (session.showHeal) {
+            val progress = session.healProgress
+            control(buttons.heal, "Heal", active(Control.HEAL) != null || progress > 0f) { color ->
+                val plus = ink(color, 9f)
+                drawLine(-15f, 0f, 15f, 0f, plus)
+                drawLine(0f, -15f, 0f, 15f, plus)
+            }
+            if (progress > 0f) with(buttons.heal) {
+                drawArc(left + 3f, top + 3f, right - 3f, bottom - 3f, -90f, 360f * progress, false, ink(green, 5f))
+            }
+        }
         control(buttons.roll, app.sherdil.rules.CoverWord.ROLL.english,
             active(Control.ROLL) != null || man.action is Action.Roll) { color ->
             save()
@@ -773,6 +784,7 @@ internal class NightHud(
                     Control.SPRINT -> session.toggleSprint()
                     Control.ROLL -> session.roll()
                     Control.RELOAD -> session.reload()
+                    Control.HEAL -> session.heal()
                     Control.SWAP -> session.switchWeapon()
                     Control.FIRE -> session.toggleAutoFire()
                     Control.RETRY -> {

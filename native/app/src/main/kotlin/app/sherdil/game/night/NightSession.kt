@@ -17,6 +17,7 @@ import app.sherdil.rules.GameClock
 import app.sherdil.rules.Guard
 import app.sherdil.rules.Input
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Stick
@@ -34,10 +35,13 @@ import kotlin.math.sin
  * Single-threaded boundary between Android gestures and the first-night mission.
  * The renderer may read [world] during this frame. Only Attempt advances or replaces it.
  */
-internal class NightSession(private val attempt: Attempt) {
-    constructor(seed: Long = 7L) : this(
+internal class NightSession private constructor(private val attempt: Attempt, private val medicine: FieldMedicine?) {
+    constructor(attempt: Attempt) : this(attempt, null)
+    constructor(seed: Long = 7L) : this(seed, FieldMedicine())
+    private constructor(seed: Long, medicine: FieldMedicine) : this(
         Attempt(chowki7().withArmouryDoor(),
-            NIGHT_RULES.withArmouryDoor().withSignalStair().withPatrolClearance(), seed),
+            NIGHT_RULES.withArmouryDoor().withSignalStair().withPatrolClearance()
+                .with(Stage.ITEMS, medicine), seed), medicine,
     )
 
     val world: World get() = attempt.world
@@ -158,6 +162,17 @@ internal class NightSession(private val attempt: Attempt) {
     }
     fun toggleSprint() { sprinting = !sprinting }
     fun reload() { reloadPressed = true }
+
+    val showHeal: Boolean get() = medicine != null && world.status == Status.PLAYING &&
+        medicine.available(world)
+    val healProgress: Float get() = medicine?.progress(world) ?: 0f
+
+    fun heal() {
+        if (medicine != null && previousFrame != null && showHeal && !medicine.treating(world)) {
+            sprinting = false
+            medicine.press(world)
+        }
+    }
     fun roll() {
         if (world.status == Status.PLAYING && previousFrame != null) rollPressed = true
     }
@@ -253,10 +268,13 @@ internal class NightSession(private val attempt: Attempt) {
         // During the return from a peek the soldier is still exposed for several ticks.
         // Suppress ordinary fire immediately, even when a shot is about to settle.
         val blind = blindRequested && world.soldier.guard == Guard.DUCKED
+        // Keep his hands free without changing his fire preference. A deliberate
+        // blind shot can still break off treatment.
+        val treating = medicine != null && (medicine.pending || medicine.treating(world))
         val input = Input(
             mx = east, my = south, sprint = sprinting, stance = stance, reload = reloadPressed,
             roll = rollPressed,
-            holdFire = !autoFire || coverHeld && !blind, tap = enemyTap, take = taking,
+            holdFire = !autoFire || (coverHeld || treating) && !blind, tap = enemyTap, take = taking,
             aad = coverHeld, blind = blind, swap = swapRequested,
         )
         stance = null
@@ -340,6 +358,7 @@ internal class NightSession(private val attempt: Attempt) {
         stanceFinger = -1
         proneAt = Long.MAX_VALUE
         previousFrame = null
+        medicine?.clearTap()
         owed = 0L
         move(0.0, 0.0, 0.0)
         sprinting = false
