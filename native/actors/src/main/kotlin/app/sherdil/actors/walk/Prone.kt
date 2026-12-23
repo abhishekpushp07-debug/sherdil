@@ -158,11 +158,12 @@ internal class Prone : Floor() {
     private fun standing(place: Placement, stance: Stance, boot: (Side) -> Foot): Handover {
         val still = strideAt(stance.low, Gait.STILL)
         val ahead = forward(place.heading)
-        val hips = Vec2(place.feet.x, place.feet.z) - ahead * (backAt(stance.low) + SITS * stance.low)
+        val root = Vec2(place.feet.x, place.feet.z)
+        val back = ahead * -(backAt(stance.low) + SITS * stance.low)
         val bow = bowAt(stance.low)
-        val man = Handover(boot(Side.LEFT), boot(Side.RIGHT), hips.at(place.feet.y + still.hips), place.heading, ahead * (still.lean + bow), bow)
-        // His arms are where the walker will hold them.
-        return Handover(man.left, man.right, man.hips, man.heading, man.lean, bow, man.plan().copy(arms = still.arms, elbow = still.elbow))
+        val man = Handover(boot(Side.LEFT), boot(Side.RIGHT), (root + back).at(place.feet.y + still.hips), place.heading, ahead * (still.lean + bow), bow)
+        // His arms are where the walker will hold them, and his hips are behind his place and not his place itself.
+        return Handover(man.left, man.right, man.hips, man.heading, man.lean, bow, man.plan().copy(root = root, drift = back, arms = still.arms, elbow = still.elbow))
     }
 
     private val Stance.low get() = if (this == Stance.CROUCH) 1.0 else 0.0

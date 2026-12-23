@@ -38,10 +38,10 @@ private val UPPER_ARM = Bone.FOREARM_R.offset.length
 /** The joint of the toes, seen from the ground under the ankle of a flat boot. A boot that lifts its heel pivots about it. */
 private val BALL = Bone.TOE_R.rest - Bone.FOOT_R.rest.copy(y = 0.0)
 
-/** With the heel this many degrees over, the boot lies on its laces. */
+/** With the heel this many degrees over, the boot has fallen over and carries nothing. */
 internal const val LAID = 138.0
 
-/** Toes bend this far under a raised heel, and are straight again on a boot that lies on its laces. */
+/** Toes bend this far under a raised heel, and are straight again on a boot that has fallen over. */
 private const val TOES_BEND = 65.0
 
 /**
