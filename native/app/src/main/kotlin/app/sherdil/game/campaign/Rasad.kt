@@ -1,9 +1,13 @@
 package app.sherdil.game.campaign
 
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
+
+internal const val FORD_BEARING = .51
 
 internal class Rasad : Chapter {
     override var step = 0
@@ -42,6 +46,9 @@ internal class Rasad : Chapter {
     private var nextRoundAt = 0
     private val belt get() = BELT - roundsFired
     val mounted get() = step == 2 && fordTicks > 0 && near(-4.0, 59.0, 2.5)
+    val canMarkRush get() = mounted && rushing && !repelled && belt > 0
+    var mountYaw = FORD_BEARING
+        private set
     private val flash get() = mounted && fordTicks + 3 == nextRoundAt
 
     override val stars: Int
@@ -269,10 +276,16 @@ internal class Rasad : Chapter {
     }
 
     private fun move(input: Orders) {
+        // The mount, its muzzle and the operator use one bearing. The grip lies behind the pivot.
+        val east = input.aimX
+        val north = input.aimY
+        mountYaw = if (canMarkRush && east != null && north != null &&
+            east.isFinite() && north.isFinite() && north > 59.0
+        ) atan2(east + 4.0, north - 59.0).coerceIn(-.95, 1.30) else FORD_BEARING
         // While firing, step in behind the grip. Releasing the gun immediately restores movement.
         if (input.act && mounted && belt > 0) {
-            x += (-4.38 - x).coerceIn(-.16, .16)
-            y += (58.26 - y).coerceIn(-.16, .16)
+            x += (-4.0 - .83 * sin(mountYaw) - x).coerceIn(-.16, .16)
+            y += (59.0 - .83 * cos(mountYaw) - y).coerceIn(-.16, .16)
             return
         }
         val dx = input.east.coerceIn(-1.0, 1.0)

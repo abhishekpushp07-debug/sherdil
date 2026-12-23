@@ -33,7 +33,7 @@ private val props by lazy {
                 PropMesh(yaw = wear.turn).apply { family(wear) }.batch()
             }
             Feature.MULE -> PropMesh().apply { mule() }.batch()
-            Feature.GUN, Feature.FIRING_GUN -> PropMesh(yaw = .51).apply {
+            Feature.GUN, Feature.FIRING_GUN -> PropMesh(yaw = FORD_BEARING).apply {
                 shadow(.82, .93)
                 mount(0.0, 0.0, 0.0)
                 if (Feature.entries[index] == Feature.FIRING_GUN) muzzle()

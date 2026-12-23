@@ -86,7 +86,7 @@ internal class ChapterCast(val patrol: PatrolStart) {
             else -> Gait.RUN
         }
         if (onGun) {
-            hero.heading = .51
+            hero.heading = chapter.mountYaw
             hero.stance = Stance.CROUCH
         } else if (speed >= .05) hero.heading = headingOf(travel)
 

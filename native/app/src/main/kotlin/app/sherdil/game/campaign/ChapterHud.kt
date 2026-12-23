@@ -29,6 +29,13 @@ internal class ChapterLayout(val width: Float, val height: Float) {
 }
 
 internal data class ChapterTap(val x: Float, val y: Float)
+internal data class GroundAim(val east: Double, val north: Double)
+
+internal fun Chapter.acceptsGroundAim(): Boolean = result == Result.LIVE && when (this) {
+    is Baaz -> true
+    is Rasad -> canMarkRush
+    else -> false
+}
 
 /** Each finger keeps its original job until release. Quick action presses survive the next tick. */
 internal class ChapterControls(var layout: ChapterLayout) {
@@ -40,8 +47,9 @@ internal class ChapterControls(var layout: ChapterLayout) {
     private var aimDragged = false
     private var queuedAction = false
     private var queuedLow = false
-    private var aimX: Double? = null
-    private var aimY: Double? = null
+    private var aimAllowed = true
+    var aimMark: GroundAim? = null
+        private set
     var east = .0
         private set
     var north = .0
@@ -64,7 +72,7 @@ internal class ChapterControls(var layout: ChapterLayout) {
                 stickId = id
                 move(id, x, y)
             }
-            layout.ground(x, y) -> if (aimId == null) {
+            layout.ground(x, y) -> if (aimAllowed && aimId == null) {
                 aimId = id
                 aimStart = ChapterTap(x, y)
                 aimDragged = false
@@ -110,13 +118,24 @@ internal class ChapterControls(var layout: ChapterLayout) {
     }
 
     fun aim(x: Double, y: Double) {
-        if (!x.isFinite() || !y.isFinite()) return
-        aimX = x
-        aimY = y
+        if (aimAllowed && x.isFinite() && y.isFinite()) aimMark = GroundAim(x, y)
+    }
+
+    fun allowAim(allowed: Boolean) {
+        aimAllowed = allowed
+        if (!allowed) clearAim()
+    }
+
+    private fun clearAim() {
+        aimId = null
+        aimStart = null
+        aimDragged = false
+        aimMark = null
     }
 
     fun input(): Orders {
-        val sample = Orders(east, north, acting, low || queuedLow, aimX, aimY)
+        val mark = aimMark
+        val sample = Orders(east, north, acting, low || queuedLow, mark?.east, mark?.north)
         queuedAction = false
         queuedLow = false
         return sample
@@ -126,13 +145,9 @@ internal class ChapterControls(var layout: ChapterLayout) {
         stickId = null
         actionId = null
         lowId = null
-        aimId = null
-        aimStart = null
-        aimDragged = false
+        clearAim()
         queuedAction = false
         queuedLow = false
-        aimX = null
-        aimY = null
         east = .0
         north = .0
     }
@@ -170,6 +185,7 @@ internal class ChapterHud(context: Context, val run: ChapterRun) : View(context)
     }
 
     fun input(): Orders {
+        controls.allowAim(run.chapter.acceptsGroundAim())
         if (run.chapter.result == Result.LIVE) return controls.input()
         controls.cancel()
         return Orders()
@@ -177,6 +193,7 @@ internal class ChapterHud(context: Context, val run: ChapterRun) : View(context)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (run.chapter.result != Result.LIVE) return false
+        controls.allowAim(run.chapter.acceptsGroundAim())
         val index = event.actionIndex
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> controls.down(
@@ -208,10 +225,26 @@ internal class ChapterHud(context: Context, val run: ChapterRun) : View(context)
         super.onDraw(canvas)
         val chapter = run.chapter
         if (chapter.result != Result.LIVE) return
+        controls.allowAim(chapter.acceptsGroundAim())
         chapter.scene { kind, x, y, scale -> marker(canvas, kind, x, y, scale) }
         goal(canvas, chapter)
+        controls.aimMark?.let { aimMarker(canvas, it) }
         header(canvas, chapter)
         thumbs(canvas, chapter.action)
+    }
+
+    private fun aimMarker(canvas: Canvas, aim: GroundAim) {
+        val lens = run.lens
+        val x = lens.screenX(aim.east, aim.north)
+        val y = lens.screenY(aim.north)
+        if (!lens.visible(aim.north) || !layout.ground(x, y)) return
+        val u = unit
+        circle(canvas, x, y, 6f * u, PANEL, stroke = 3f * u)
+        circle(canvas, x, y, 6f * u, GOLD, stroke = 1.3f * u)
+        circle(canvas, x, y, 1.5f * u, CREAM)
+        ink(GOLD, u)
+        canvas.drawLine(x - 10f * u, y, x - 6f * u, y, pen)
+        canvas.drawLine(x + 6f * u, y, x + 10f * u, y, pen)
     }
 
     private fun header(canvas: Canvas, chapter: Chapter) {

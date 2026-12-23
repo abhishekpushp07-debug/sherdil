@@ -2,6 +2,8 @@ package app.sherdil.game.expedition
 
 import app.sherdil.game.campaign.ChapterRun
 import app.sherdil.game.campaign.Feature
+import app.sherdil.game.campaign.FORD_BEARING
+import app.sherdil.game.campaign.Rasad
 import app.sherdil.game.campaign.SceneSink
 import app.sherdil.game.campaign.routeProp
 import app.sherdil.game.campaign.airborneRock
@@ -11,6 +13,8 @@ import com.google.android.filament.*
 import com.google.android.filament.VertexBuffer.AttributeType
 import com.google.android.filament.VertexBuffer.VertexAttribute
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Reuse one mesh per kind. No streaming of complete vertex buffers while walking. */
 internal class RouteLayer(
@@ -80,6 +84,7 @@ internal class RouteLayer(
         engine.transformManager.setTransform(pool.next(), airborne)
     }
 
+    private var mountTurn = .0
     private var east = .0
     private var north = .0
 
@@ -92,9 +97,12 @@ internal class RouteLayer(
         if (ahead in -7.0..0.0 && abs(x - east) < 2.7 * scale &&
             (kind == Feature.HOUSE || kind == Feature.TREE || kind == Feature.SCHOOL)) return
         val pool = pools[kind.ordinal] ?: Pool(mesh).also { pools[kind.ordinal] = it }
-        matrix[0] = scale.toFloat()
+        val pivot = (kind == Feature.GUN || kind == Feature.FIRING_GUN) && mountTurn != .0
+        matrix[0] = if (pivot) (scale * cos(mountTurn)).toFloat() else scale.toFloat()
+        matrix[2] = if (pivot) (scale * sin(mountTurn)).toFloat() else 0f
         matrix[5] = scale.toFloat()
-        matrix[10] = scale.toFloat()
+        matrix[8] = -matrix[2]
+        matrix[10] = matrix[0]
         matrix[12] = (80.0 + x).toFloat()
         matrix[14] = (430.0 - y).toFloat()
         engine.transformManager.setTransform(pool.next(), matrix)
@@ -102,6 +110,7 @@ internal class RouteLayer(
 
     fun update(run: ChapterRun) {
         val chapter = run.chapter
+        mountTurn = if (chapter is Rasad) chapter.mountYaw - FORD_BEARING else .0
         east = chapter.x
         north = chapter.y
         chapter.scene(this)

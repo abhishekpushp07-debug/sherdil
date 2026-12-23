@@ -1,5 +1,6 @@
 package app.sherdil.game.campaign
 
+import app.sherdil.game.night.PatrolStart
 import kotlin.math.hypot
 import org.junit.Assert.*
 import org.junit.Test
@@ -59,6 +60,7 @@ class RasadTest {
     @Test fun aimedBurstsStopTheAdvanceAndSendBothRunnersToCover() {
         val game = Rasad()
         game.firstRush()
+        assertTrue(game.acceptsGroundAim())
         fun fireAtRunner() {
             val (east, north) = game.runners().first()
             game.tick(Orders(act = true, aimX = east, aimY = north))
@@ -71,6 +73,7 @@ class RasadTest {
         assertEquals(stalled, game.runners())
         repeat(56) { if (game.cue.startsWith("Rush")) fireAtRunner() }
         assertEquals(14, game.roundsFired)
+        assertFalse(game.acceptsGroundAim())
         assertTrue(game.cue.contains("Hold your fire", ignoreCase = true))
         assertEquals(0f, game.risk, 0f)
         val retreat = game.runners()
@@ -92,6 +95,28 @@ class RasadTest {
         assertTrue(game.runners().isEmpty())
         assertEquals(12, game.column().size)
         assertEquals(14, game.roundsFired)
+    }
+
+    @Test fun markingTheNearRunnerTurnsTheBodyAndMovesTheBraceBehindTheBarrel() {
+        val game = Rasad()
+        game.firstRush()
+        val cast = ChapterCast(PatrolStart())
+        cast.sync(game, Orders())
+        val mark = Orders(act = true, aimX = -1.0, aimY = 68.0)
+        repeat(14) {
+            game.tick(mark)
+            cast.sync(game, mark)
+        }
+        val bearing = kotlin.math.atan2(3.0, 9.0)
+        assertEquals(bearing, cast.world.soldier.heading, 1e-7)
+        assertEquals(-4.0 - .83 * kotlin.math.sin(bearing), game.x, 1e-7)
+        assertEquals(59.0 - .83 * kotlin.math.cos(bearing), game.y, 1e-7)
+        val release = Orders(east = 1.0)
+        val before = game.x
+        game.tick(release)
+        cast.sync(game, release)
+        assertTrue(game.x > before)
+        assertNotNull(cast.world.soldier.gun)
     }
 
     @Test fun firingOutsideTheCrossingDoesNotSuppressTheRush() {
