@@ -225,8 +225,9 @@ internal fun minds(walker: Walker) = Rule { world ->
     for (foe in world.foes) {
         val sense = senses[foe]
         val mind = minds[foe]
+        // Nobody shoots at a man who is far away.
+        mind.slowed = mind.pinned && !sense.far
         if (!sense.far) {
-            mind.slowed = mind.pinned
             mind.pinned = false
             // Whoever is moved by someone else, or runs, is not asleep.
             if (mind.taken || mind.out) getUp(mind, sense)
