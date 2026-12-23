@@ -6,6 +6,7 @@ import app.sherdil.rules.Body
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -237,6 +238,9 @@ class High(private val camera: Camera, ids: Set<Long>) : View("high" + ids.joinT
     }
 }
 
+/** The world stands still once the fight is won or lost, so the second may never come. */
+fun Take.goesOn(until: Double) = world.status == Status.PLAYING && world.tick < until * TICKS_PER_SECOND
+
 /**
  * The closest high camera that keeps the soldier and every living foe on the picture between the two seconds. It plays the
  * take once to see where they go. With [ids] only those foes count.
@@ -244,12 +248,13 @@ class High(private val camera: Camera, ids: Set<Long>) : View("high" + ids.joinT
 fun high(take: Take, ids: Set<Long>, from: Double, until: Double): High {
     val world = take.world
     val places = mutableListOf<Vec3>()
-    while (world.tick < until * TICKS_PER_SECOND) {
+    while (take.goesOn(until)) {
         take.step()
         if (world.tick < from * TICKS_PER_SECOND) continue
         places += world.place(world.soldier.pos)
         for (foe in world.foes) if (foe.hp > 0 && (ids.isEmpty() || foe.id in ids)) places += world.place(foe.pos)
     }
+    require(places.isNotEmpty()) { "The fight is over before $from s" }
     fun looking(at: Vec3, height: Double) = Camera.around(at, take.side, height, above = 38.0, lens = 20.0)
     val level = looking(Vec3.ZERO, 10.0)
     fun span(axis: Vec3) = places.minOf { it dot axis } to places.maxOf { it dot axis }
@@ -270,14 +275,14 @@ class Still(name: String, override val man: Long, private val camera: Camera) : 
 /** At one side of the place where a man falls. It plays the take once to find it. */
 fun fall(take: Take, id: Long, until: Double): Still {
     fun foe() = take.world.foe(id)
-    while (take.world.tick < until * TICKS_PER_SECOND && foe().let { it == null || it.hp > 0 }) take.step()
+    while (take.goesOn(until) && foe().let { it == null || it.hp > 0 }) take.step()
     val foe = requireNotNull(foe()) { "Man $id does not come before $until s" }
     return Still("fall", id, Camera.around(take.world.place(foe.pos) + Vec3.UP * 0.7, Math.toDegrees(foe.heading) + 90, height = 3.2, above = 12.0, lens = 30.0))
 }
 
 /** Before the place where a man is when the film begins, a little to one side. */
 fun stand(take: Take, id: Long, from: Double): Still {
-    while (take.world.tick < from * TICKS_PER_SECOND) take.step()
+    while (take.goesOn(from)) take.step()
     val foe = requireNotNull(take.world.foe(id)) { "Man $id is not there at $from s" }
     return Still("stand", id, Camera.around(take.world.place(foe.pos) + Vec3.UP * 0.95, Math.toDegrees(foe.heading) + 45, height = 2.8, above = 10.0, lens = 30.0))
 }
