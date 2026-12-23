@@ -53,13 +53,8 @@ private fun followOrders(world: World) {
     for (foe in world.foes) {
         val mind = mindOf(world, foe)
         if (!foe.hostile || mind.out) continue
-        val order = night.orders[foe.id]
+        val order = night.orders[foe.id] ?: continue
         val isPosted = (mind.duty as? Duty.Post)?.place == ORDER
-        if (order == null) {
-            // The post is safe, so nothing calls him back to it any more.
-            if (isPosted) world.assign(Roster(emptyList(), mapOf(foe.id to Duty.Stand)))
-            continue
-        }
         // A bed or a talk may lie at that very place, so the place alone does not say that he keeps the post.
         if (!isPosted || mind.route.singleOrNull() != order) world.assign(Roster(listOf(Place(ORDER, order)), mapOf(foe.id to Duty.Post(ORDER, night.lookout(order)))))
         if (!isOnHisWay(world, foe, order)) continue

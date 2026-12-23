@@ -62,3 +62,18 @@ The tests check the world, the counts and the level of every opened save, that n
 - A small one: he goes on with an older run, quits before its next save, and is asked again whether he wants the older run. It happened in 22 of 900 random evenings. The change in `CheckpointStore` ends it, and all 138 tests of the module passed with it.
 
 No phone has run any of this, and the players force the night from step to step instead of fighting it.
+
+### Again with a lost profile
+
+Run on `claude/sherdil-n034` at `408368428`. Of `real-parts.diff` it needs only the line in `build.gradle.kts` and `stepOf`, which `claude/sherdil-next` has by now. `RealHost.kt.txt` and `RealFlowTest.kt.txt` are the new ones: while the game is closed, one file of the profile is lost, or both.
+
+| What | Result |
+|---|---|
+| Every order of the six actions, from every step | 3,600 passed |
+| Random evenings, 650 times with a lost file or profile | 300 passed |
+| The same on a disk that fails or dies, 1,186 times with a lost file or profile | 600 passed, the game died 926 times |
+| The other tests of the module, with `WinDiskTest` | 144 passed |
+
+He is no longer asked again about an older run that he has just gone on with. Without the repair of N034 for a won night that the profile does not know, 16 of the 300 evenings offered a won night again.
+
+After a lost profile, nights won before it can be offered once more, because nobody knows that they were won. Won again, they pay nothing. That is as the README of N034 says.

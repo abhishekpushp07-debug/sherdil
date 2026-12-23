@@ -1,7 +1,7 @@
 package app.sherdil.firstnight
 
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.firstnight.Yard.play
-import app.sherdil.rules.distance
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
@@ -22,6 +22,7 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.addToBag
 import app.sherdil.rules.contains
+import app.sherdil.rules.distance
 import app.sherdil.rules.plus
 import com.google.gson.JsonParser
 import java.io.File
@@ -65,6 +66,7 @@ class ObjectivesTest {
         assertContains(problems(Step.Collect("collect", Yard.RADIO, scout = 99)), "Nobody has the scout's id 99")
         assertContains(problems(Step.Plant("plant", emptyList(), 60)), "Step plant has no spots")
         val defend = Yard.STEPS[2] as Step.Defend
+        assertContains(problems(defend.copy(trench = Shape.Box(95.0, 50.0, 6.0, 2.0))), "The trench of step defend is outside the map")
         assertContains(problems(defend.copy(fence = 99)), "Step defend has no fence 99")
         val nobody = listOf(Yard.PROBES[0].copy(men = emptyList()))
         assertContains(problems(defend.copy(probes = nobody)), "Step defend has a group with no men")
@@ -444,6 +446,43 @@ class ObjectivesTest {
         world.play(1, quiet)
         assertEquals(Status.LOST, world.status)
         assertEquals("defend", Night.of(world).step?.id)
+    }
+
+    @Test
+    fun `Objectives · with a spot still open the post is safe at zero when nobody attacks any more`() {
+        val ends = mapOf<String, World.() -> Unit>(
+            "He fell" to { foe(10)!!.hp = 0.0 },
+            "He gave up" to { foe(10)!!.surrendered = true },
+            "He runs away" to { mindOf(this, foe(10)!!).out = true },
+        )
+        for ((name, end) in ends) {
+            val world = attacked { it.spotStates[0] = SpotState.EMPTY }
+            world.play(6300, quiet)
+            for (id in listOf(11L, 12L)) world.foe(id)!!.hp = 0.0
+            var calls = 0
+            repeat(100) {
+                world.play(1, quiet)
+                calls += world.events.count { it == NightEvent.MarkOpen }
+            }
+            assertEquals("defend", Night.of(world).step?.id, name)
+            assertEquals(1, calls, "Once, on the tick the clock stands at zero")
+            end(world)
+            world.play(1, quiet)
+            assertEquals("collect", Night.of(world).step?.id, name)
+        }
+    }
+
+    @Test
+    fun `Objectives · nobody calls for the mark when both spots are filled or nobody is left at zero`() {
+        val ready = attacked()
+        val alone = attacked { it.spotStates[0] = SpotState.EMPTY }
+        for (world in listOf(ready, alone)) {
+            world.play(6300, quiet)
+            if (world === alone) for (foe in world.foes) foe.hp = 0.0
+            world.play(1, quiet)
+            assertFalse(NightEvent.MarkOpen in world.events)
+            assertEquals("collect", Night.of(world).step?.id)
+        }
     }
 
     @Test

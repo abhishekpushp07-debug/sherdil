@@ -130,6 +130,17 @@ Again with newer rules, 10 seeds (`--tests '*StrongRun'`):
 
 **The wins from the berm do not show that Sherdil is fair.** With the rules of bacb0f98, 40 seeds, v13 won 21 of 40 there and lost no health at all in 80 fights: the men see 45 m and he fires to 80 m. The players who start at the sandbags, v10 and v14, won 15 of 40 each, died 6 times and timed out 19 times. They are the better measure.
 
+**With a person's reaction.** Until ee1d02ba he answered every warning after 7 ticks, 0.23 s. Now he takes 0.35 to 0.7 s, anew each time. The same rules, 0198a683, no armour, seeds 1 to 10, `--tests '*StrongRun'`, won of 10 and health lost:
+
+| Player | Rangroot | Jawan | Commando | Sherdil |
+|---|---|---|---|---|
+| v10, 7 ticks | 7, 56.7 | 3, 84.1 | 1, 91.8 | 3, 84.3 |
+| v10, like a person | 5, 73.6 | 2, 80.0 | 0, 100.0 | 2, 86.8 |
+| v14, 7 ticks | 9, 66.4 | 1, 91.6 | 0, 100.0 | 2, 86.8 |
+| v14, like a person | 5, 69.7 | 3, 75.3 | 0, 100.0 | 2, 86.8 |
+
+v2 and v13 at the berm win all 10 on every level without losing health, before and after. At the sandbags v10 falls from 14 to 9 wins of 40 and v14 from 12 to 10. Ten seeds a level are too few to call that a real loss. Every older row above has the reaction of 7 ticks.
+
 # What is cover worth?
 
 At acb86ed8, 60 seeds, level 2 armour, the player in the open won 45, 7, 0, 0 and the one who stays in cover 44, 5, 0, 0. So the open was not really better; ten seeds were too few. Cover gained him nothing because this simple player ducks 1.5 s after every hit: he fired 1.60 rounds a second against 2.93, and lived twice as long under half the hit chance. Without that duck he won 53, 21 and 1 on Rangroot, Jawan and Sherdil. No rule change is suggested.

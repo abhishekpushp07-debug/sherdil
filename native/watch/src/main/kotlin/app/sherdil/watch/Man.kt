@@ -1,6 +1,7 @@
 package app.sherdil.watch
 
 import app.sherdil.actors.cues.Cues
+import app.sherdil.actors.foe.Deed
 import app.sherdil.actors.foe.FoeBody
 import app.sherdil.actors.hold.Handling
 import app.sherdil.actors.hold.Recent
@@ -42,20 +43,24 @@ class Man(val id: Long) {
     /** Null for the soldier. */
     private var kind: FoeKind? = null
 
+    /** A man who was tied has left the world and stays where he is. One who got away is gone. */
+    private var here = true
+
     /** The feet of the soldier that met the ground in the last tick. */
     val landed get() = walker.contacts
 
     fun observe(world: World, cues: Cues) {
         recent.observe(world)
         world.foe(id)?.let { kind = it.kind }
+        here = kind == null || world.foe(id) != null || cues[id]?.deed == Deed.TIED
         if (id == world.soldier.id) walker.observe(world, recent) else foe.observe(world, cues[id])
     }
 
     /** Where his gun points, clockwise from north in degrees. */
     fun heading(body: Body) = if (body is Soldier) recent.aim()!!.heading else Math.toDegrees(body.heading)
 
-    /** A tied man has left the world, and his body goes on without it. */
     fun items(world: World): List<Item> {
+        if (!here) return emptyList()
         val kind = kind ?: return soldier(world)
         val moment = foe.sample(1.0)!!
         val gun = moment.gun

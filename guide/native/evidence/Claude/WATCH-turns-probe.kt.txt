@@ -1,0 +1,39 @@
+package app.sherdil.watch
+import app.sherdil.actors.cues.Cues
+import app.sherdil.actors.hold.*
+import app.sherdil.actors.rig.*
+import java.io.File
+import kotlin.math.*
+import kotlin.test.Test
+import app.sherdil.rules.World
+class CrouchTest {
+    @Test fun crouches() { File(System.getenv("PROBE_OUT"), "crouch.csv").printWriter().use { out -> val kicks = File(System.getenv("PROBE_OUT"), "kick.csv").printWriter()
+        val turns = listOf("C" to app.sherdil.rules.Stance.CROUCH, "S" to app.sherdil.rules.Stance.STAND).flatMap { (l, st) -> listOf(-180, -170, -150, -120, -90, -45, 45, 90, 120, 150, 170, 180).map { deg -> "turn$l$deg" to {
+            val sol = app.sherdil.rules.Soldier(0, app.sherdil.rules.Vec2(20.0, 35.0), app.sherdil.rules.Player.HP).also { it[app.sherdil.rules.Slot.LONG0] = app.sherdil.rules.Gun(3, app.sherdil.rules.Weapon.INSAS) }
+            val it = World(seed = 1, app.sherdil.rules.Size(40.0, 70.0), sol, nextId = 4); Take("t", 1, it, 170.0) { app.sherdil.rules.Rules.BASE.step(it, app.sherdil.rules.Input(mx = if (it.tick == 60L) 0.5 * sin(Math.toRadians(deg.toDouble())) else 0.0, my = if (it.tick == 60L) -0.5 * cos(Math.toRadians(deg.toDouble())) else 0.0, stance = st, holdFire = true)) }
+        } } }
+        for ((name, make) in listOf("crouch", "crouch-slope", "crouch-slope-east", "slope", "breaking").map { it to TAKES.getValue(it) } + turns) {
+            val take = make(); val w = take.world; val cues = Cues(); val man = Man(w.soldier.id); var prev: Solved? = null
+            val view = ViewKick(); val plant = mutableMapOf<Side, Vec3>()
+            while (w.tick < if (name.startsWith("turn")) 200 else 540) {
+                take.step(); cues.observe(w); man.observe(w, cues); man.items(w)
+                val (pose, place, gun) = man.drawn!!; val s = solve(pose, place); val so = SOCKETS.getValue(w.soldier.gun!!.weapon)
+                val none = (1..4).count { q -> man.moment(q / 4.0).let { m -> Side.entries.all { m.loaded(it).isEmpty() } } }
+                val m = man.moment()
+                fun yaw(v: Vec3) = Math.toDegrees(atan2(v.x, -v.z))
+                fun rel(a: Bone, b: Bone) = prev?.let { ((s[a].at - s[b].at) - (it[a].at - it[b].at)).length * 100 } ?: 0.0
+                val slip = Side.entries.maxOf { d -> val b = if (d == Side.RIGHT) Bone.TOE_R else Bone.TOE_L; if (m.loaded(d).isEmpty()) { plant.remove(d); 0.0 } else { val at = s[b].at; val from = plant.getOrPut(d) { at }; hypot(at.x - from.x, at.z - from.z) * 100 } }
+                val lo = s[Bone.PELVIS].at; val hi = s[Bone.NECK].at
+                fun off(p: Vec3): Double { val u = hi - lo; val t = (((p - lo) dot u) / (u dot u)).coerceIn(0.0, 1.0); return (p - (lo + u * t)).length }
+                val near = (0..10).minOf { off(gun.at + (gun * so.muzzle - gun.at) * (it / 10.0)) }
+                val chest = s[Bone.CHEST]; val grip = chest.turn.inverse() * (gun.at - chest.at)
+                out.println("%s,%d,%s,%.2f,%.1f,%.1f,%.1f,%.1f,%d,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.3f,%.3f,%.3f,%.3f,%s".format(name, w.tick, w.soldier.stance, hypot(w.soldier.velocity.x, w.soldier.velocity.y),
+                    rel(Bone.SHIN_L, Bone.PELVIS), rel(Bone.SHIN_R, Bone.PELVIS), rel(Bone.FOOT_L, Bone.PELVIS), rel(Bone.FOOT_R, Bone.PELVIS), none,
+                    Math.toDegrees(w.soldier.heading), yaw(s[Bone.PELVIS].turn * Vec3.FORWARD), yaw(chest.turn * Vec3.FORWARD), yaw(s[Bone.HEAD].turn * Vec3.FORWARD), yaw(gun.turn * Vec3.FORWARD),
+                    (s[Socket.PALM_L].at - (gun * so.support!!).at).length * 100, slip, near, grip.x, -grip.z, s[Bone.PELVIS].at.y - w.terrain.height(w.soldier.pos), man.landed.joinToString("") { "${it.foot}".take(1) }))
+                prev = s
+                if (name == "breaking") kicks.println("${w.tick},${w.events.count { it is app.sherdil.rules.Event.Shot && it.who == w.soldier.id }},${view.after(w)},${w.soldier.stance}")
+            }
+        }
+        kicks.close() } }
+}

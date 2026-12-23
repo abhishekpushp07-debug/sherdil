@@ -248,4 +248,39 @@ class MoveEdgeTest {
         assertEquals(Surface.SNOW, step.surface)
         assertEquals(7.2, step.radius, 1e-9)
     }
+
+    /** Walks on and gives back how many steps were heard and how far he went. */
+    private fun World.heard(ticks: Int, input: (Int) -> Input): Pair<Int, Double> {
+        var steps = 0
+        var metres = 0.0
+        for (tick in 1..ticks) {
+            val from = soldier.pos
+            rules.step(this, input(tick))
+            steps += events.count { it is Event.Step }
+            metres += (soldier.pos - from).length
+        }
+        return steps to metres
+    }
+
+    @Test
+    fun `Move · his steps are heard while he changes his stance`() {
+        val world = field(Vec2(20.0, 38.0), metres = 40.0)
+        // He changes his mind before he is down, again and again, so he is never done with it.
+        val (steps, metres) = world.heard(400) {
+            val input = Input(my = -0.4, stance = if (it / 5 % 2 == 0) Stance.PRONE else Stance.CROUCH)
+            if (it > 1) assertTrue(world.soldier.change != null, "He is done on tick $it")
+            input
+        }
+        assertTrue(metres > 8, "He went only $metres m")
+        assertEquals((metres / 0.75).toInt(), steps, "Steps on $metres m")
+    }
+
+    @Test
+    fun `Move · his steps are heard while he creeps along a wall that he pushes against`() {
+        // He faces the wall but for five degrees, so he slides along it by 6 mm a tick.
+        val world = field(Vec2(3.0, 9.9), Shape.Box(0.0, 9.0, 20.0, 0.5))
+        val (steps, metres) = world.heard(900) { Input(mx = 0.4 * StrictMath.sin(5 * PI / 180), my = -0.4 * StrictMath.cos(5 * PI / 180)) }
+        assertTrue(metres / 900 in 0.005..0.008, "He goes ${metres / 900} m a tick")
+        assertEquals((metres / 0.75).toInt(), steps, "Steps on $metres m")
+    }
 }

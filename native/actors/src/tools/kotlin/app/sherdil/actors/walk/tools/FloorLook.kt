@@ -78,7 +78,11 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
     "dive" to { film("floor-dive", 19, Stance.STAND, listOf(90.0), before = 35) { Input(my = -0.8, stance = Stance.PRONE) } },
     "rise" to { film("floor-rise", 19, Stance.PRONE) { Input(stance = Stance.STAND) } },
     "squat" to { film("floor-squat", 19, Stance.PRONE, listOf(90.0)) { Input(stance = Stance.CROUCH) } },
-    // The wall itself is not drawn.
+    // The wall itself is not drawn. Here it is 0.35 m before him.
+    "wall" to {
+        val wall = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(10.0, 19.05, 20.0, 0.6))
+        film("floor-wall", 39, Stance.STAND, listOf(90.0), cover = listOf(wall)) { Input(stance = if (it <= 20) Stance.PRONE else Stance.STAND) }
+    },
     "tuck" to {
         val wall = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(10.0, 18.9, 20.0, 0.6))
         film("floor-tuck", 24, Stance.PRONE, cover = listOf(wall)) { Input(aad = true) }

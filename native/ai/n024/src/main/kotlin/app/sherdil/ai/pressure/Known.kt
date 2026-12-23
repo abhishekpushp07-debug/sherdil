@@ -21,6 +21,7 @@ private val Heard.isShot get() = blur == 0.0 && radius >= Hearing.ALARM_METRES &
 /** The senses do not keep the height of the floor he was seen on. */
 internal fun rememberFloors(world: World) {
     val floors = Pressure.of(world).floors
+    floors -= floors.keys - world.foes.map { it.id }.toSet()
     for (foe in world.foes) if (Senses.of(world)[foe].lastSeenTick == world.tick) {
         val raised = world.lies(world.soldier.pos, world.soldier.raised)
         if (raised > 0.0) floors[foe.id] = raised else floors -= foe.id

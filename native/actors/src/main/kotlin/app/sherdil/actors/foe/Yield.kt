@@ -66,7 +66,11 @@ private const val BOX = 0.22
 
 /** The leg that lies: how far its ankle is from the hip and how many degrees it points outward. */
 private const val LIES_AHEAD = 0.79
-private const val OUTWARD = 26.0
+private const val OUTWARD = 14.0
+
+/** With his gun beside him the leg goes almost straight ahead. */
+private const val STRAIGHT = 7.0
+private val ALONG = listOf(0.35, 0.55, 0.75, 0.9, 1.0)
 private val HEEL = listOf(-0.045, 0.045).flatMap { x -> listOf(Vec3(x, -0.10, 0.065), Vec3(x, 0.0, 0.075)) }
 private const val SEAT_HEIGHT = 0.172
 
@@ -74,16 +78,15 @@ private const val SEAT_HEIGHT = 0.172
 private const val KNEE_RISES = 1.2
 
 /** The hips of a sitting man are so far behind the balls of his boots, and these so far from the middle. */
-private const val SITS_BEHIND = 0.60
+private const val SITS_BEHIND = 0.59
 private const val APART = 0.115
 
-/** Places under his seat for the ground, and round it and under the lying leg for whatever is in the way. All seen from where he stood. */
+/** Places under his seat for the ground, and round it for whatever is in the way. All seen from where he stood. */
 private val SEAT_SPOTS = listOf(Vec3.ZERO, Vec3(0.09, 0.0, 0.0), Vec3(-0.09, 0.0, 0.0))
 /** His elbows go so far to either side, but above a gun on the ground. */
 private const val ELBOW = 0.3
 private val SEAT = listOf(0.0, 0.2, -0.2, ELBOW, -ELBOW).flatMap { x -> listOf(0.3, 0.5, 0.65, 0.8).map { x to it } }.filter { (x, z) -> abs(x) < 0.25 || z > 0.45 }
-private val BOOTS = listOf(0.12 to -0.2, -0.12 to -0.2, 0.12 to -0.3, -0.12 to -0.3)
-private val LEG = listOf(0.2 to 0.2, 0.3 to 0.05, 0.4 to -0.15, 0.48 to -0.3, 0.55 to -0.4)
+private val BOOTS = listOf(-0.22, -0.12, 0.12, 0.22).flatMap { x -> listOf(x to -0.2, x to -0.3) }
 private val GUN_SPOTS = listOf(-0.4, 0.0, 0.5, 1.0)
 
 private val TRUNK = listOf(Bone.WAIST, Bone.SPINE, Bone.CHEST, Bone.NECK, Bone.HEAD)
@@ -223,11 +226,12 @@ internal class Yield(private val seed: Long) {
         }
 
         private val place = foe.pos
+        private val who = foe.id
         private val gun = lies(world, foe)?.let { Let(it, world) } ?: start?.gun?.let { Let(null, world) }
 
         private fun lower(pose: Pose, local: Frame) {
             val inGun = local.inverse() * palm(Side.RIGHT).local
-            pose.reachHand(Side.RIGHT, Frame(if (near[Side.RIGHT.ordinal]) Vec3(0.21, 0.86, -0.20) else Vec3(0.33, 0.84, -0.02), turnY(-6.0) * turnX(-38.0)) * inGun, Vec3(0.5, -0.1, 1.0))
+            pose.reachHand(Side.RIGHT, (if (near[Side.RIGHT.ordinal]) Frame(Vec3(0.12, 0.92, -0.30), turnY(25.0) * turnX(-48.0)) else Frame(Vec3(0.33, 0.84, -0.02), turnY(-6.0) * turnX(-38.0))) * inGun, Vec3(0.5, -0.1, 1.0))
         }
 
         private fun raised() = AT_EASE.copy().also { pose ->
@@ -329,7 +333,8 @@ internal class Yield(private val seed: Long) {
                     val grip = spot - attitude * middle
                     return Frame(Vec3(grip.x, height(Vec2(grip.x, grip.z)) + weapon.lies, grip.z), attitude)
                 }
-                val spots = listOf(lying(BESIDE, 0.05, -8.0), lying(BESIDE, -0.15, -8.0), lying(BESIDE, 0.38, -8.0), lying(-LEFT_BESIDE, 0.0, 8.0), lying(-LEFT_BESIDE, 0.38, 8.0), lying(0.0, 0.42, 80.0), lying(0.0, -0.45, 80.0))
+                val far = BESIDE + 0.14 * Rng((seed xor who) * 0x2545f4914f6cdd1dL).next()
+                val spots = listOf(lying(far, 0.05, -8.0), lying(far, -0.15, -8.0), lying(far, 0.38, -8.0), lying(-LEFT_BESIDE, 0.0, 8.0), lying(-LEFT_BESIDE, 0.38, 8.0), lying(0.0, 0.42, 80.0), lying(0.0, -0.45, 80.0))
                 return spots.firstOrNull { spot -> (0..4).none { i -> cover.any { it.shape.has((spot * mix(ends[0], ends[1], i / 4.0)).let { p -> Vec2(p.x, p.z) }) } } } ?: spots[0]
             }
 
@@ -364,44 +369,70 @@ internal class Yield(private val seed: Long) {
         private val from = start.pose
         private val home = start.placement.frame
         private val ground = { p: Vec3 -> (home * p).let { height(Vec2(it.x, it.z)) } - home.at.y }
-        private val rng = Rng((seed + 77) * -0x61c8864680b583ebL)
+        private val rng = Rng(((seed + 77) * 0x2545f4914f6cdd1dL).let { it xor (it ushr 32) })
         private val phase = 2 * PI * rng.next()
         private val balls = Side.entries.map { from.frame(foot(it)) * toe(it).offset }
         private val yaws = Side.entries.map { side -> (from.frame(foot(side)).turn * Vec3.FORWARD).let { Math.toDegrees(atan2(it.x, -it.z)) } }
 
         /** What he must not sit on or lay his leg over: cover, and the gun if it lies there. */
-        private val barrel = gun?.let { lies -> GUN_SPOTS.map { home.inverse() * (lies.frame * (SOCKETS.getValue(lies.weapon).muzzle * it)) } }.orEmpty()
+        private val barrel = gun?.let { lies -> (GUN_SPOTS.map { SOCKETS.getValue(lies.weapon).muzzle * it } + Vec3(0.0, -0.15, -0.1)).map { home.inverse() * (lies.frame * it) } }.orEmpty()
+        private fun cover(x: Double, z: Double) = (home * Vec3(x, 0.0, z)).let { Vec2(it.x, it.z) }.let { at -> cover.any { it.shape.has(at) } }
         private fun taken(x: Double, z: Double) = Vec3(x, 0.0, z).let { spot ->
-            val at = (home * spot).let { Vec2(it.x, it.z) }
-            cover.any { it.shape.has(at) } || abs(x) != ELBOW && barrel.any { (it - spot).copy(y = 0.0).length < 0.10 }
+            cover(x, z) || abs(x) != ELBOW && barrel.any { (it - spot).copy(y = 0.0).length < 0.10 }
         }
 
         /** With no room behind him he first steps forward. */
-        private val ahead = (0..5).map { it * 0.1 }.let { steps ->
-            steps.firstOrNull { step -> (SEAT + BOOTS).none { (x, z) -> taken(x, z - step) } } ?: 0.0
+        private val ahead = (0..5).map { it * 0.1 }.minBy { step -> (SEAT + BOOTS).count { (x, z) -> taken(x, z - step) } }
+
+        /** With cover close round him he sits straight. */
+        private val tight = (SEAT + BOOTS).any { (x, z) -> cover(x * 1.25, z * 1.25 - ahead) }
+        private val rests = ((balls[0] + balls[1]) * 0.5).let { middle ->
+            val before = if (tight) 0.0 else 0.09 * rng.next() - 0.045
+            Side.entries.map { Vec3(it.sign * (APART + 0.05 * rng.next()), 0.0, middle.z - ahead + it.sign * before) }
         }
-        private val rests = ((balls[0] + balls[1]) * 0.5).let { middle -> Side.entries.map { Vec3(it.sign * APART, 0.0, middle.z - ahead) } }
-        /** The leg he lays down. With no room on either side both knees stay up. */
-        private val laid = (if (rng.next() < 0.5) Side.entries else Side.entries.reversed()).let { sides -> sides.firstOrNull { side -> LEG.none { (x, z) -> taken(side.sign * x, z - ahead) } } }
+
+        /** The leg he lays down, and how many degrees it points outward. One man in five keeps both knees up, and so does everyone without room on either side. */
+        private val lays = (if (rng.next() < 0.5) Side.entries else Side.entries.reversed()).let { sides ->
+            val wide = OUTWARD + 12 * rng.next()
+            val folds = rng.next() < 0.2
+            sides.flatMap { listOf(it to wide, it to STRAIGHT) }.firstOrNull { (side, outward) ->
+                !folds && ALONG.none { far ->
+                    val spot = Vec3(side.sign * 0.1, 0.0, rests[0].z + SITS_BEHIND) + way(side, outward) * far
+                    taken(spot.x, spot.z) || cover(spot.x - 0.08, spot.z) || cover(spot.x + 0.08, spot.z)
+                }
+            }
+        }
+        private val laid = lays?.first
         private val leg = laid ?: Side.LEFT
+        private val outward = lays?.second ?: STRAIGHT
+        private fun way(side: Side, outward: Double) = Math.toRadians(outward).let { Vec3(side.sign * StrictMath.sin(it), 0.0, -StrictMath.cos(it)) }
+
+        /** Two men side by side must not sit alike: how he leans back, turns, holds his head, and how far his leg is out. Neighbours look to different sides. */
+        private val behindBoots = SITS_BEHIND + 0.08 * rng.next()
+        private val leans = 6 * rng.next()
+        private val turned = if (tight) 0.0 else -leg.sign * 9 * rng.next()
+        private val gaze = (12 + 20 * rng.next()) * if (seed % 2 == 0L) 1 else -1
+        private val nods = 8 * rng.next()
+        private val reach = LIES_AHEAD - 0.03 * rng.next()
+        private val slow = 0.85 + 0.4 * rng.next()
         private val away = -leg.sign
 
         /** His hips on the ground, behind his boots. */
-        private val sits = Vec3(away * 0.02, 0.0, rests[0].z + SITS_BEHIND).let { it.copy(y = seat(it)) }
+        private val sits = Vec3(away * 0.02, 0.0, (rests[0].z + rests[1].z) / 2 + behindBoots).let { it.copy(y = seat(it)) }
         private val tilt = (ground(sits + Vec3.RIGHT * 0.2) - ground(sits - Vec3.RIGHT * 0.2)) / 0.4
 
         /** How far the ground rises before him, in degrees. He leans back with it a little, but no farther than he can hold his back upright. */
-        private val rises = Math.toDegrees(atan2(ground(rests[0]) + ground(rests[1]) - 2 * (sits.y - SEAT_HEIGHT), 2 * SITS_BEHIND)).coerceIn(-10.0, 10.0)
+        private val rises = Math.toDegrees(atan2(ground(rests[0]) + ground(rests[1]) - 2 * (sits.y - SEAT_HEIGHT), 2 * behindBoots)).coerceIn(-10.0, 10.0)
         private val sitting = AT_EASE.copy().apply {
-            this[Bone.PELVIS] = Quat.arc(Vec3.RIGHT, Vec3(1.0, tilt, 0.0).unit()) * turnX(14.0 + rises)
+            this[Bone.PELVIS] = Quat.arc(Vec3.RIGHT, Vec3(1.0, tilt, 0.0).unit()) * turnY(turned) * turnX(14.0 + leans + rises)
             this[Bone.WAIST] = turnZ(-Math.toDegrees(tilt) * 0.5)
             this[Bone.SPINE] = turnZ(-Math.toDegrees(tilt) * 0.5)
             pelvis = sits - Bone.PELVIS.rest
             this[Bone.WAIST] = this[Bone.WAIST] * turnX(-6.0 - rises / 2)
             this[Bone.SPINE] = this[Bone.SPINE] * turnX(-5.0 - rises / 2)
             bend(Bone.CHEST, flex = 4.0)
-            bend(Bone.NECK, flex = 3.0, twist = away * 6.0)
-            bend(Bone.HEAD, flex = 4.0, twist = away * 8.0)
+            bend(Bone.NECK, flex = 3.0, twist = gaze * 0.4)
+            bend(Bone.HEAD, flex = nods, twist = gaze * 0.6)
         }
         private val aside = AT_EASE.copy().apply {
             for (side in Side.entries) {
@@ -421,10 +452,9 @@ internal class Yield(private val seed: Long) {
         }
 
         /** The leg that lies goes a little outward, on the heel of its boot. */
-        private val boot = turnY(-leg.sign * (OUTWARD + 12)) * turnX(62.0)
+        private val boot = turnY(-leg.sign * (outward + 12)) * turnX(62.0)
         private val ankle = sitting.copy().frame(thigh(leg)).at.let { hip ->
-            val way = Vec3(leg.sign * StrictMath.sin(Math.toRadians(OUTWARD)), 0.0, -StrictMath.cos(Math.toRadians(OUTWARD)))
-            (hip + way * LIES_AHEAD).let { at -> at.copy(y = HEEL.maxOf { ground(at + boot * it) - (boot * it).y }) }
+            (hip + way(leg, outward) * reach).let { at -> at.copy(y = HEEL.maxOf { ground(at + boot * it) - (boot * it).y }) }
         }
         private val still = moved(1.0, 1.0, 1.0)
 
@@ -479,9 +509,9 @@ internal class Yield(private val seed: Long) {
             val pose = if (t >= LIES_LEG) still.copy() else moved(smooth(0.0, SITS_FROM + 0.25, t), down, smooth(SITS - 0.12, LIES_LEG, t))
             // Signs of life: he breathes, shifts his weight and looks round now and then.
             val calm = smooth(SITS, SITS + 1.2, t)
-            val breath = calm * sin(2 * PI * t / 3.7 + phase)
-            val shift = calm * sin(2 * PI * t / 8.9 + phase)
-            val look = calm * sin(2 * PI * t / 12.7 + 2 * phase).let { it * it * it }
+            val breath = calm * sin(2 * PI * t / (3.7 * slow) + phase)
+            val shift = calm * sin(2 * PI * t / (8.9 * slow) + phase)
+            val look = calm * sin(2 * PI * t / (12.7 * slow) + 2 * phase).let { it * it * it }
             pose[Bone.WAIST] = pose[Bone.WAIST] * turnZ(1.8 * shift)
             pose[Bone.CHEST] = pose[Bone.CHEST] * turnX(1.3 * breath)
             pose[Bone.NECK] = pose[Bone.NECK] * turnY(9 * look)
@@ -515,8 +545,7 @@ internal class Yield(private val seed: Long) {
 }
 
 private fun near(side: Side, home: Frame, cover: List<Cover>) = listOf(0.35, 0.48, 0.6).any { x ->
-    val at = (home * Vec3(side.sign * x, 0.0, -0.05)).let { Vec2(it.x, it.z) }
-    cover.any { it.shape.has(at) }
+    listOf(-0.05, -0.4).any { z -> (home * Vec3(side.sign * x, 0.0, z)).let { Vec2(it.x, it.z) }.let { at -> cover.any { it.shape.has(at) } } }
 }
 
 /** A gun that falls out of his hands, goes on by up to [away] and comes to lie on its side. */
