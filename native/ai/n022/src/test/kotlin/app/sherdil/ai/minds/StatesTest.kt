@@ -175,17 +175,34 @@ class StatesTest {
     @Test
     fun `States · what he is told may be older than his last tick`() {
         val spot = Vec2(20.0, 50.0)
-        val old = Vec2(20.0, 45.0)
-        for (step in listOf(null, 95L)) {
-            val world = field(Vec2(20.0, 40.0))
-            world.play(100)
-            // Once he has heard a step of his own a little later, and has dealt with it.
-            if (step != null) world.sense().hear(world, old, tick = step)
-            world.play()
+        val told = { world: World ->
             world.sense().heard = Heard(spot, world.tick - 90, radius = 0.0, blur = 0.0)
             raise(world, world.foes[0], Notice.ALERT, spot)
-            assertEquals(listOf<Event>(Changed(1, State.Routine, State.Alert(spot), Why.HEARD)), world.play())
+            world.play()
         }
+        val calm = field(Vec2(20.0, 40.0))
+        calm.play(101)
+        assertEquals(listOf<Event>(Changed(1, State.Routine, State.Alert(spot), Why.HEARD)), told(calm))
+
+        // This one heard a step of his own later than that. The older report is not news, but it makes him sure.
+        val step = Vec2(20.0, 45.0)
+        val wary = field(Vec2(20.0, 40.0))
+        wary.play(100)
+        wary.sense().aware = 35.0
+        wary.sense().hear(wary, step)
+        wary.play()
+        assertEquals(listOf<Event>(Changed(1, State.Suspicious(step), State.Alert(spot), Why.HEARD)), told(wary))
+    }
+
+    @Test
+    fun `States · a place he saw is exact although an older sound was not`() {
+        val seen = Vec2(5.0, 5.0)
+        val world = field(Vec2(20.0, 20.0))
+        world.play(50)
+        world.sense().heard = Heard(Vec2(9.0, 9.0), 10, 6.0, blur = 5.0)
+        world.sense().see(world, seen)
+        world.sense().aware = 35.0
+        assertEquals(listOf<Event>(Changed(1, State.Routine, State.Suspicious(seen), Why.SAW)), world.play())
     }
 
     @Test
@@ -194,7 +211,9 @@ class StatesTest {
         val world = field(Vec2(20.0, 40.0), soldier = spot)
         val rules = Rules.BASE.withMinds()
         while (world.sense().aware < 20.0) world.play(1, rules)
+        // He looks away, and that is where he stands guard from now on.
         world.foes[0].heading = PI
+        world.mind().facing = PI
         world.play(150, rules)
         assertEquals(State.Routine, world.mind().state)
         world.play(1, rules.with(Stage.FIRE) { it.events += Event.Noise(0, spot, 80.0) })
@@ -329,6 +348,22 @@ class StatesTest {
         assertEquals(false, again)
         assertEquals(listOf<Event>(Acted(1, Act.THROW), Tell(1, Act.DIVE, Vec2(20.0, 20.0), 0.1)), world.play(1, rules))
         assertEquals(true, again)
+    }
+
+    @Test
+    fun `States · a warning that is taken back leads to nothing`() {
+        val world = field(Vec2(20.0, 20.0))
+        world.play(1, warnedBy(world))
+        world.play(5)
+        cancelTell(world, world.foes[0])
+        assertEquals(emptyList(), world.play(60))
+        // He is free to announce something else, and a man without a warning loses nothing.
+        cancelTell(world, world.foes[0])
+        assertEquals(true, startTell(world, world.foes[0], Act.DIVE, 0.5))
+        val before = field(Vec2(20.0, 20.0))
+        val print = before.fingerprint()
+        cancelTell(before, before.foes[0])
+        assertEquals(print, before.fingerprint())
     }
 
     @Test
