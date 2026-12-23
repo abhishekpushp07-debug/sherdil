@@ -178,13 +178,13 @@ private fun SaveWriter.soldier(soldier: Soldier) {
     long(soldier.id)
     point(soldier.pos)
     double(soldier.hp)
+    double(soldier.lowestHp)
     body(soldier)
     choice(soldier.gait)
     optional(soldier.change) {
         choice(it.to)
         int(it.ticksLeft)
     }
-    double(soldier.lowestHp)
     double(soldier.stamina)
     int(soldier.lockTicks)
     optional(soldier.fullPushTick) { long(it) }
@@ -206,10 +206,10 @@ private fun SaveWriter.soldier(soldier: Soldier) {
 }
 
 private fun SaveReader.soldier(fromOlderRules: Boolean) = Soldier(id = long(), pos = point(), hp = double()).also {
+    it.lowestHp = double()
     body(it)
     it.gait = choice(Gait.entries)
     it.change = optional { StanceChange(to = choice(Stance.entries), ticksLeft = int()) }
-    it.lowestHp = double()
     it.stamina = double()
     it.lockTicks = int()
     it.fullPushTick = optional { long() }

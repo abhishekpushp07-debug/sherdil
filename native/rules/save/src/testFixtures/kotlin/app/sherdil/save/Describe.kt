@@ -1,5 +1,6 @@
 package app.sherdil.save
 
+import app.sherdil.rules.Terrain
 import app.sherdil.rules.World
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
@@ -71,13 +72,22 @@ private class Walk(private val leftOut: Set<String>) {
     /** Everything, because a property with a read-only type may still hold a list that somebody else changes. */
     val reached = IdentityHashMap<Any, String>()
 
+    /** The ground never changes once it is made, whatever it is kept in, so a copy may stand on the same one. */
+    private var ground = false
+
     fun walk(value: Any?, type: KType?, path: String) {
         if (value == null || isPlain(value)) {
             lines += "$path = $value"
             return
         }
+        if (value is Terrain && !ground) {
+            ground = true
+            walk(value, type, path)
+            ground = false
+            return
+        }
         reached[value] = path
-        if (isMutable(value, type)) {
+        if (!ground && isMutable(value, type)) {
             mutable[value]?.let {
                 lines += "$path is the same as $it"
                 return
