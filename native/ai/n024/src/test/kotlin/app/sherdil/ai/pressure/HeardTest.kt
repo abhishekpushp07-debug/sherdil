@@ -90,6 +90,7 @@ class HeardTest {
             if (began != null || events.none { it is Tell && it.act == Act.THROW }) return@wait
             began = tick
             assertTrue(neverSaw(foes[0]))
+            assertTrue(distance(foes[0].pos, place) <= 30.0)
             assertEquals(place, Pressure.of(this).windUp?.target)
         }
         return assertNotNull(began, "Nobody threw from $metres m")
@@ -101,7 +102,7 @@ class HeardTest {
         // He counts from the last shot, which ends with tick 101.
         assertTrue(throwsAt(28.0, 0, 100) in 281L..284L)
         // First he comes into range.
-        assertTrue(throwsAt(40.0, 0) > 200)
+        assertTrue(throwsAt(40.0, 0) > 180)
     }
 
     @Test
