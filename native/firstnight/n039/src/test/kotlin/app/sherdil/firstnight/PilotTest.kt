@@ -61,8 +61,7 @@ private val KNOBS = listOf(
 /**
  * Pilots play the whole night with nothing but controls, against the rules of the real night.
  * The table goes to build/pilots.txt. PILOT_KNOBS=1 adds every knob, one at a time, and takes about two minutes.
- * PILOT_FRESH=1 plays seeds 11 to 30 instead, which nothing was chosen by, and only prints.
- * PILOT_LEVEL=RANGROOT plays seeds 1 to 30 on that level, and only prints.
+ * PILOT_SEEDS=31-60 plays these seeds and PILOT_LEVEL=RANGROOT plays on that level, by itself with seeds 1 to 30. Both only print.
  */
 class PilotTest {
     /** Only the facts, because a night with its checkpoint is large. */
@@ -78,7 +77,10 @@ class PilotTest {
         val attempt = Attempt(mission, NIGHT_RULES, seed, Options(level ?: Difficulty.JAWAN))
         val groups = Night.of(attempt.world).mission.let { night -> listOf(night.scenario.foes) + (night.steps[2] as Step.Defend).probes.map { it.men } }
         val me = Player(attempt)
-        val controls = iterator { plan(me) }
+        val controls = iterator {
+            repeat(me.hesitates) { yield(Input(holdFire = true)) }
+            plan(me)
+        }
         var armoury: Double? = null
         var kills = 0
         val shots = MutableList(4) { 0 }
@@ -140,11 +142,8 @@ class PilotTest {
             "beginner by the marks" to beginnerByTheMarks, "beginner by the hut" to beginnerByTheHut,
         )
         val knobs = if (System.getenv("PILOT_KNOBS") == null) listOf(AS_BUILT) else KNOBS
-        val seeds = when {
-            level != null -> 1L..30L
-            System.getenv("PILOT_FRESH") != null -> 11L..30L
-            else -> 1L..10L
-        }
+        val wanted = System.getenv("PILOT_SEEDS") ?: if (level == null) "1-10" else "1-30"
+        val seeds = wanted.split("-").let { (first, last) -> first.toLong()..last.toLong() }
         val nights = knobs.map { knob ->
             val mission = knob.turn(chowki7())
             plans.mapValues { (_, plan) -> seeds.map { seed -> pool.submit(Callable { play(plan, seed, mission) }) } }
@@ -160,12 +159,15 @@ class PilotTest {
         for (name in listOf("shelf", "tank")) assertTrue(wins(name) >= 8, "$name wins only ${wins(name)} of 10")
         // Each one loses for its own reason, so a pilot that is stuck does not count as a loss.
         val endings = mapOf(
-            "ignores the hut" to setOf("HUT_BURNT"), "sits in the signal room" to setOf("HUT_BURNT"), "stands in its doorway" to setOf("HUT_BURNT"),
+            "ignores the hut" to setOf("HUT_BURNT", "OUT_SHOT"), "sits in the signal room" to setOf("HUT_BURNT"), "stands in its doorway" to setOf("HUT_BURNT"),
             "charges" to setOf("OPEN_GROUND", "OUT_SHOT", "RELOADING_IN_THE_OPEN"), "no devices" to setOf("NEVER_ENDED"),
         )
         for ((name, expected) in endings) {
             assertEquals(0, wins(name), name)
             assertEquals(emptySet(), built.getValue(name).mapTo(mutableSetOf()) { it.end } - expected, name)
         }
+        // On the long way to the spots he may be shot, but it is the hut that he loses the night by.
+        val burnt = built.getValue("ignores the hut").count { it.end == "HUT_BURNT" }
+        assertTrue(burnt >= 8, "The hut burns only $burnt times when he ignores it")
     }
 }

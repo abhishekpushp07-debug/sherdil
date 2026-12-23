@@ -24,6 +24,11 @@ fun foesClose() = sheet("foes-close", 4, FoeKind.entries.map { kind ->
     Cell(kind.id, draw(foeItems(kind, AT_EASE), Camera.around(Vec3(0.0, 1.42, 0.0), 30.0, 0.80, 3.0), 460, 460))
 })
 
+/** Head and shoulders while he aims, from ahead and from behind. */
+fun foesAiming() = sheet("foes-aiming", 6, FoeKind.entries.flatMap { kind ->
+    listOf(-35.0, 165.0, 235.0).map { from -> Cell("${kind.id} %.0f°".format(from), draw(foeWithGun(kind), Camera.around(Vec3(0.0, 1.42, -0.05), from, 0.95, 2.8), 300, 300)) }
+})
+
 /** What a crouch and a stride do to the long and the hard things they wear. */
 fun foesMoving() = sheet("foes-moving", 6, FoeKind.entries.flatMap { kind ->
     val stride = AT_EASE.copy().apply {

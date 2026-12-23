@@ -9,12 +9,19 @@ import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.solve
 import app.sherdil.actors.rig.tools.Camera
 import app.sherdil.actors.rig.turnX
+import app.sherdil.rules.Civilian
 import app.sherdil.rules.Event
+import app.sherdil.rules.FireMode
+import app.sherdil.rules.Foe
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
+import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Slot
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weapon.*
+import app.sherdil.rules.World
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.tan
@@ -26,7 +33,11 @@ class RecoilTest {
     private val guns = Weapon.entries.filter { it.calibre != null }
 
     /** The kick after every tick of a real exchange, and the ticks on which he fired. */
-    private class Exchange(weapon: Weapon, ticks: Int = 150, rounds: Int = weapon.magazine, distance: Double = 8.0) {
+    private class Exchange(
+        weapon: Weapon, ticks: Int = 150, rounds: Int = weapon.magazine, distance: Double = 8.0, mode: FireMode? = null,
+        input: (Int) -> Input = { Input(mode = mode) }, before: (World) -> Unit = {},
+        rules: Rules = Rules.BASE,
+    ) {
         val shots = mutableListOf<Int>()
         val aims = mutableListOf<Aimed>()
         val kicks: List<Kick>
@@ -37,7 +48,8 @@ class RecoilTest {
             world.foes[0].pos = world.soldier.pos.copy(y = world.soldier.pos.y - distance)
             val recent = Recent(world.soldier.id)
             kicks = List(ticks) { tick ->
-                Rules.BASE.step(world, Input())
+                before(world)
+                rules.step(world, input(tick))
                 recent.observe(world)
                 if (world.events.any { it is Event.Shot && it.who == world.soldier.id }) shots += tick
                 aims += recent.aim()!!
@@ -99,6 +111,84 @@ class RecoilTest {
         }
     }
 
+    /** The rounds of one run: every shot that comes within four ticks of the one before it. The pauses are longer. */
+    private fun runs(shots: List<Int>) = shots.fold(listOf<List<Int>>()) { runs, shot ->
+        if (runs.isNotEmpty() && shot - runs.last().last() <= 4) runs.dropLast(1) + listOf(runs.last() + shot) else runs + listOf(listOf(shot))
+    }
+
+    @Test
+    fun `Recoil · an automatic gun does not shake in any mode, and climbs when its last round has left`() {
+        for (weapon in guns) for (mode in weapon.modes - FireMode.SINGLE) {
+            val fight = Exchange(weapon, ticks = 400, mode = mode)
+            val rises = rises(weapon, fight)
+            for (run in runs(fight.shots)) {
+                val said = "$weapon, $mode, rounds on ${run.first()} to ${run.last()}"
+                val between = (run.first()..run.last()).maxOf { rises[it] }
+                assertTrue(between < 3.0, "$said: the muzzle jumps $between pixels up and down")
+                if (weapon in listOf(INSAS, AK, LMG) && run.size > 2) assertTrue(rises[run.last() + 1] >= 4.0, "$said: it climbs only ${rises[run.last() + 1]} pixels")
+            }
+            assertTrue(runs(fight.shots).any { it.size > 2 }, "$weapon, $mode: ${fight.shots}")
+        }
+    }
+
+    /** What ends a run in AUTO, each on the tick after a round. That tick shows the whole climb. */
+    @Test
+    fun `Recoil · the muzzle climbs at once, whatever ends the run`() {
+        for (weapon in listOf(SMG, AK, CARBINE, LMG)) for (last in 1..6) {
+            val first = Exchange(weapon, mode = FireMode.AUTO).shots
+            val stop = first[last]
+            val ends = mapOf(
+                "he lets go" to Exchange(weapon, input = { Input(mode = FireMode.AUTO, holdFire = it > stop) }),
+                "the man falls" to Exchange(weapon, mode = FireMode.AUTO, before = { if (it.tick > stop) it.foes[0].hp = 0.0 }),
+                "the man gives up" to Exchange(weapon, mode = FireMode.AUTO, before = { if (it.tick > stop) it.foes[0].surrendered = true }),
+                "a civilian steps in" to Exchange(weapon, mode = FireMode.AUTO, before = {
+                    if (it.tick > stop && it.civilians.isEmpty()) it.civilians += Civilian(90, it.soldier.pos.copy(y = it.soldier.pos.y - 4))
+                }),
+                "he reaches for his khukri" to Exchange(weapon, input = { Input(mode = FireMode.AUTO, swap = if (it > stop) Slot.KHUKRI else null) }),
+                "another man is next" to Exchange(weapon, mode = FireMode.AUTO, before = {
+                    if (it.tick > stop && it.foes.size == 1) {
+                        it.foes[0].hp = 0.0
+                        it.foes += Foe(91, it.foes[0].kind, it.foes[0].pos, 1e6, Routine.Stand)
+                    }
+                }),
+                "the tapped man is out of sight" to Exchange(weapon, input = { Input(mode = FireMode.AUTO, tap = duel().foes[0].id) }, rules = Rules.BASE.with(Stage.SENSES) { if (it.tick > stop) it.visible.clear() }),
+                "the gun is empty" to Exchange(weapon, rounds = last + 1, mode = FireMode.AUTO),
+            )
+            for ((why, fight) in ends) {
+                assertEquals(last + 1, fight.shots.count { it <= stop + 4 }, "$weapon: $why")
+                assertTrue(fight.kicks[stop + 1].up >= kick(weapon).up, "$weapon, $why after ${last + 1} rounds: ${fight.kicks[stop + 1]}")
+            }
+        }
+        // Far away the aim is soon too wild for the next round, and he waits until the gun is steady again.
+        val far = Exchange(AK, ticks = 300, distance = 45.0, mode = FireMode.AUTO)
+        val runs = runs(far.shots)
+        assertTrue(runs.size > 3 && runs.any { it.size > 1 }, "${far.shots}")
+        for (run in runs) assertTrue(far.kicks[run.last() + 1].up >= kick(AK).up, "The run that ends on ${run.last()} shows ${far.kicks[run.last() + 1]}")
+    }
+
+    @Test
+    fun `Recoil · the next gun knows nothing of the shots of the last one`() {
+        for ((weapon, next) in listOf(SHOTGUN to PISTOL, SNIPER to PISTOL, PISTOL to INSAS)) {
+            val world = duel(Options(autoReload = false)).also { it.arm(weapon) }
+            val other = if (next == PISTOL) Slot.SIDE else Slot.LONG0
+            world.soldier[other] = world.newGun(next, 5)
+            world.foes[0].pos = world.soldier.pos.copy(y = world.soldier.pos.y - 8)
+            val recent = Recent(world.soldier.id)
+            world.stepUntil {
+                recent.observe(this)
+                recent.sinceShot == 0L
+            }
+            assertTrue(recent.kick().back > 0)
+            Rules.BASE.step(world, Input(drop = true, holdFire = true))
+            recent.observe(world)
+            assertEquals(next, world.soldier.gun!!.weapon)
+            for (fraction in listOf(0.0, 0.5, 1.0)) assertEquals(Kick.NONE, recent.kick(fraction), "$next after $weapon")
+            Rules.BASE.step(world, Input(holdFire = true))
+            recent.observe(world)
+            assertEquals(Kick.NONE, recent.kick(), "$next after $weapon, a tick later")
+        }
+    }
+
     @Test
     fun `Recoil · every gun kicks in its own way`() {
         val back = guns.associateWith { kick(it).back }
@@ -127,6 +217,18 @@ class RecoilTest {
             val head = back { solve(it.pose)[Bone.HEAD].at }
             val share = if (weapon == PISTOL) 0.25 else 0.4
             assertTrue(shoulder > share * kick.back && head > share * kick.back, "$said: shoulder $shoulder m, head $head m")
+        }
+    }
+
+    /** Half of it bends his arms and half his back, so the gun comes nearer to his eye. */
+    @Test
+    fun `Recoil · the pistol comes back in his hands and not only with his back`() {
+        for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-30.0, 0.0, 30.0)) {
+            val kick = kick(PISTOL)
+            val ahead = listOf(Kick.NONE, kick).map { hold(PISTOL, stand(crouch), crouch, pitch, AHEAD, kick = it) }.map { held ->
+                (held.gun.at - solve(held.pose)[Bone.HEAD] * AIMING_EYE).length
+            }
+            assertEquals(kick.back / 2, ahead[0] - ahead[1], 0.002, "Crouch $crouch, $pitch up: ${ahead[0]} m from his eye, then ${ahead[1]} m")
         }
     }
 

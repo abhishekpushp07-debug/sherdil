@@ -16,15 +16,21 @@ import app.sherdil.rules.Weather
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** What the sandbags are worth in armour of level 2, and what ducking for a second and a half after each hit costs. */
+/**
+ * The standing measure of cover, and one command for everybody:
+ * `LC_ALL=C.UTF-8 native/rules/gradlew -p native/ai :n027:test --tests '*CoverRun' -i`, about a minute and a half.
+ *
+ * What the sandbags are worth in armour of level 2, and what ducking for a second and a half after each hit costs.
+ */
 class CoverRun {
     private class Fight(val won: Boolean, val died: Boolean, val lost: Double, val healed: Int, val ticks: Int, val ducked: Int, val fired: Int, val atHim: Int, val hits: Int)
 
-    private val players = linkedMapOf<String, () -> Pilot>(
-        "in the open" to ::stander,
-        "sandbags, ducks 1.5 s after a hit" to { sitter() },
-        "sandbags, ducks only to reload" to { sitter(rest = 0) },
-        "sandbags, ducks at each warning" to { Ducker(weighs = true, stays = true) },
+    private val players = linkedMapOf<String, (Long) -> Pilot>(
+        "in the open" to { _ -> stander() },
+        "sandbags, ducks 1.5 s after a hit" to { _ -> sitter() },
+        "sandbags, ducks only to reload" to { _ -> sitter(rest = 0) },
+        "sandbags, ducks at each warning" to { seed -> Ducker(weighs = true, stays = true, seed = seed) },
+        "sandbags, ducks at each warning he sees" to { seed -> Ducker(weighs = true, stays = true, sees = true, seed = seed) },
     )
 
     private fun play(pilot: Pilot, seed: Long, level: Difficulty): Fight {
@@ -51,8 +57,8 @@ class CoverRun {
     fun `Run · what cover is worth in armour`() {
         println("| player | level | won of $SEEDS | died | timed out | health lost | men patched up | seconds | ducked % | he fires a second | rounds at him | hits on him |")
         val won = players.map { (name, pilot) ->
-            LEVELS.sumOf { level ->
-                val fights = eachSeed(1L..SEEDS) { play(pilot(), it, level) }
+            Difficulty.entries.sumOf { level ->
+                val fights = eachSeed(1L..SEEDS) { play(pilot(it), it, level) }
                 fun sum(of: (Fight) -> Int) = fights.sumOf(of).toDouble()
                 val ticks = sum { it.ticks }
                 println(
@@ -60,7 +66,7 @@ class CoverRun {
                         fights.sumOf { it.lost } / SEEDS, sum { it.healed } / SEEDS, ticks / SEEDS / TICKS_PER_SECOND, 100 * sum { it.ducked } / ticks, sum { it.fired } * TICKS_PER_SECOND / ticks, sum { it.atHim } / SEEDS, sum { it.hits } / SEEDS,
                     ),
                 )
-                fights.count { it.won }
+                if (level in JUDGED) fights.count { it.won } else 0
             }
         }
         assertTrue(won[2] > won[0], "cover is worth nothing: $won")
@@ -70,6 +76,6 @@ class CoverRun {
         const val SEEDS = 100L
 
         /** Rangroot is easy for everybody, and on Sherdil hardly anybody wins. */
-        val LEVELS = listOf(Difficulty.JAWAN, Difficulty.COMMANDO)
+        val JUDGED = listOf(Difficulty.JAWAN, Difficulty.COMMANDO)
     }
 }
