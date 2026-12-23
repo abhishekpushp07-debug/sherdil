@@ -1,0 +1,212 @@
+N025.12, not finished. Goes on top of N025.11-turns.patch.txt. Missing: it was only ever run on an older .11 and an older base; no run on this one, no evidence.
+The test counts shots with short gaps. It should measure in volleys, because N024 will let men fire in volleys with gaps up to 2 s; keep an adverse case that goes red when nobody covers.
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Line.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Line.kt
+index 071376d96..a0817f272 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Line.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Line.kt
+@@ -53,32 +53,41 @@ internal data class Turn(val due: Long, val latest: Long, val first: Boolean) {
+ /** He runs to his cover and is not there yet. */
+ internal fun isOnHisWay(world: World, foe: Foe) = fighterOf(world, foe).spot.let { it != null && distance(foe.pos, it.at) > AT_COVER_METRES }
+ 
+-/** The halves of each line go forward by turns. Whoever fires stays down only for a moment and does not leave his place. */
++/**
++ * The halves of each line go forward by turns. As long as a man of the squad runs round the soldier, nobody goes forward
++ * and everybody fires for him. Whoever fires stays down only for a moment and does not leave his place.
++ */
+ internal fun Squads.takeTurns(world: World) {
+     val active = activeFoes(world)
+     for (squad in all) {
+-        val line = squad.members.filter { it.order != null && it.id in active }
+-        val movers = line.filter { it.order == Order.MOVE }
+-        if (movers.isEmpty() || movers.size == line.size) {
++        val line = squad.members.filter { it.half != null && it.id in active }
++        val covers = squad.members.any { it.job == SquadRole.FLANK && runsRound(world, active[it.id]) }
++        if (covers || line.none { it.half == Half.RIGHT }) {
+             squad.turn = null
+-        } else {
+-            val turn = squad.turn ?: turnFrom(world, first = true).also { squad.turn = it }
+-            val done = world.tick >= turn.latest || world.tick >= turn.due && movers.none { isOnHisWay(world, active.getValue(it.id)) }
+-            if (done) {
+-                squad.turn = turnFrom(world, first = false)
+-                for (member in line) {
+-                    member.order = if (member.order == Order.MOVE) Order.FIRE else Order.MOVE
+-                    member.went = false
+-                }
++            for (member in line) member.order = Order.FIRE
++        } else if (squad.turn == null) {
++            squad.turn = turnFrom(world, first = true)
++            for (member in line) member.order = if (member.half == Half.LEFT) Order.FIRE else Order.MOVE
++        }
++        val turn = squad.turn
++        val movers = line.filter { it.order == Order.MOVE }
++        if (turn != null && (world.tick >= turn.latest || world.tick >= turn.due && movers.none { isOnHisWay(world, active.getValue(it.id)) })) {
++            squad.turn = turnFrom(world, first = false)
++            for (member in line) {
++                member.order = if (member in movers) Order.FIRE else Order.MOVE
++                member.went = false
+             }
+         }
+         for (member in squad.members) {
+             val fighter = fighterOf(world, active[member.id] ?: continue)
+-            fighter.holds = squad.turn != null && member.order == Order.FIRE
++            fighter.holds = if (covers) member.job == SquadRole.LINE || member.job == SquadRole.SUPPORT else squad.turn != null && member.order == Order.FIRE
+         }
+     }
+ }
+ 
++/** He is on his way round the soldier and has not arrived. N024 leads him. */
++private fun runsRound(world: World, foe: Foe?) = foe != null && fighterOf(world, foe).let { it.avoid != null && it.busy }
++
+ private fun turnFrom(world: World, first: Boolean): Turn {
+     val ticks = SquadTable.TURN_LEAST_TICKS + world.rng.below(SquadTable.TURN_MOST_TICKS - SquadTable.TURN_LEAST_TICKS + 1)
+     return Turn(world.tick + ticks, world.tick + SquadTable.TURN_MOST_TICKS, first)
+diff --git a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/CoverTest.kt b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/CoverTest.kt
+new file mode 100644
+index 000000000..f490092de
+--- /dev/null
++++ b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/CoverTest.kt
+@@ -0,0 +1,144 @@
++package app.sherdil.ai.squads
++
++import app.sherdil.ai.fight.fighterOf
++import app.sherdil.ai.minds.State
++import app.sherdil.ai.senses.Senses
++import app.sherdil.rules.CoverKind
++import app.sherdil.rules.Event
++import app.sherdil.rules.FoeKind
++import app.sherdil.rules.Input
++import app.sherdil.rules.ScenarioCover
++import app.sherdil.rules.Shape
++import app.sherdil.rules.SquadRole
++import app.sherdil.rules.Vec2
++import app.sherdil.rules.World
++import app.sherdil.rules.distance
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import kotlin.test.assertNotNull
++import kotlin.test.assertTrue
++
++private const val FLANKER = 5L
++
++class CoverTest {
++    private val men = arrayOf(FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.GOLABAAZ, FoeKind.DHAAVA, FoeKind.BANDOOKCHI)
++    private fun squad(world: World) = Squads.of(world).all.single()
++    private fun flankerRuns(world: World) = world.foe(FLANKER)?.let { foe ->
++        squad(world).state == Mood.ENGAGED && fighterOf(world, foe).run { role == SquadRole.FLANK && avoid != null && busy }
++    } == true
++
++    /** The soldier has a low wall of their own to duck behind. */
++    private fun scene(seed: Long, vararg kinds: FoeKind) = gate(seed, 2.5, *kinds).run {
++        copy(soldier = Vec2(68.0, 76.0), cover = cover + ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(65.0, 74.6, 6.0, 0.6)))
++    }.facing(seed)
++
++    /** Plays until the flanker runs and his mates have begun to fire. */
++    private fun covered(seed: Long, vararg kinds: FoeKind) = scene(seed, *kinds).also { world ->
++        repeat(600) { if (!flankerRuns(world)) play(world, 1) }
++        assertTrue(flankerRuns(world), "Seed $seed")
++        var fired = false
++        repeat(150) { if (!fired) fired = play(world, 1).only<Event.Shot>().any { it.second.who != FLANKER && it.second.who != world.soldier.id } }
++        assertTrue(fired && flankerRuns(world), "Seed $seed")
++    }
++
++    /** A run of the flanker, from his first tick. The waits are those after the first shot of the others. */
++    private class Run(val ticks: Int, val shots: List<Long>, val end: Long) {
++        val longest = (shots + end).zipWithNext { a, b -> b - a }.max()
++    }
++
++    /** All runs of 3 s and more in 40 s. The soldier ducks by turns, or stays down after four seconds, or stands. */
++    private fun runs(seed: Long, ducks: (Long) -> Boolean): List<Run> {
++        val world = scene(seed, *men)
++        val runs = mutableListOf<Run>()
++        var began = 0L
++        var end = 0L
++        val shots = mutableListOf<Long>()
++        repeat(1_200) {
++            val was = flankerRuns(world)
++            val log = play(world, 1, input = Input(holdFire = true, aad = ducks(world.tick)))
++            val now = flankerRuns(world)
++            if (now && !was) {
++                began = world.tick
++                shots.clear()
++            }
++            if (now) {
++                // Six seconds after the last sight of the soldier the fight is over for a man, and he fires no more.
++                if (world.foes.any { it.id != FLANKER && world.state(it.id) !is State.Alert }) end = world.tick
++                log.only<Event.Shot>().filter { it.second.who != FLANKER && it.second.who != world.soldier.id }.mapTo(shots) { it.first }
++            } else if (was && end - began >= 90) {
++                runs += Run((end - began).toInt(), shots.toList(), end)
++            }
++        }
++        return runs
++    }
++
++    @Test
++    fun `Squad · fire goes on while the flanker runs`() {
++        val ways = mapOf<String, (Long) -> Boolean>("stands" to { false }, "ducks by turns" to { it > 120 && it / 60 % 2 == 0L }, "stays down" to { it > 120 })
++        for ((name, ducks) in ways) {
++            val runs = eachSeed(1L..20L) { runs(it, ducks) }.flatten()
++            println("$name: ${runs.size} runs of ${runs.minOf { it.ticks }} to ${runs.maxOf { it.ticks }} ticks, least shots ${runs.minOf { it.shots.size }}, longest wait ${runs.maxOf { it.longest }} ticks")
++            assertTrue(runs.size >= 10, name)
++            assertTrue(runs.all { it.shots.size >= 5 }, name)
++            assertTrue(runs.all { it.longest < 60 }, name)
++        }
++    }
++
++    @Test
++    fun `Squad · the fire stays at the last known place`() {
++        val blind = eachSeed(8L..17L) { seed ->
++            val world = covered(seed, *men)
++            val place = squad(world).lastKnown!!.place
++            // Now the soldier is far away, and nobody has seen them go.
++            world.soldier.pos = Vec2(8.0, 132.0)
++            var shots = 0
++            repeat(120) {
++                val shot = play(world, 1).only<Event.Shot>().map { it.second }.filter { it.who != world.soldier.id }
++                for (one in shot) if (!Senses.of(world)[world.foe(one.who)!!].seesNow) {
++                    assertTrue(distance(one.to, place) < 2.0, "Seed $seed: ${one.to} and $place")
++                    shots++
++                }
++            }
++            shots
++        }
++        assertTrue(blind.sum() >= 50, "$blind")
++    }
++
++    @Test
++    fun `Squad · one man covers, and stops when the flanker falls`() {
++        // The only other man fires for the flanker and does not go forward.
++        val pair = covered(2, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI, FoeKind.DHAAVA)
++        for (id in 2L..4L) pair.foe(id)!!.hp = 0.0
++        play(pair, 2)
++        assertTrue(flankerRuns(pair))
++        assertTrue(fighterOf(pair, pair.foe(1)!!).holds)
++        assertTrue(play(pair, 60).only<Event.Shot>().any { it.second.who == 1L })
++
++        // The flanker falls in mid-run: nobody has to stay down for him, and the halves go forward again.
++        val world = covered(2, *men)
++        val support = fighterOf(world, world.foe(4)!!)
++        assertTrue(support.holds)
++        assertEquals(setOf<Order?>(Order.FIRE), squad(world).members.filter { it.half != null }.map { it.order }.toSet())
++        world.foe(FLANKER)!!.hp = 0.0
++        play(world, 2)
++        assertFalse(support.holds)
++        assertNotNull(squad(world).turn)
++        assertEquals(setOf<Order?>(Order.FIRE, Order.MOVE), squad(world).members.filter { it.half != null }.map { it.order }.toSet())
++    }
++
++    @Test
++    fun `Squad · the halves go forward again once the flanker has arrived`() {
++        val arrived = eachSeed(8L..17L) { seed ->
++            val world = covered(seed, *men)
++            repeat(400) { if (flankerRuns(world)) play(world, 1) }
++            val flanker = world.foe(FLANKER)
++            // The soldier turns to most of them, and then they give up the run.
++            if (flanker == null || fighterOf(world, flanker).avoid == null || squad(world).state != Mood.ENGAGED) return@eachSeed false
++            play(world, 1)
++            assertNotNull(squad(world).turn, "Seed $seed")
++            true
++        }
++        assertTrue(arrived.any { it })
++    }
++}

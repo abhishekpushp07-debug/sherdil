@@ -1,0 +1,650 @@
+N025.11, not finished. Applies to c9231c294 with git apply. Missing: ChainTest `a real fight runs from the first sighting to calm` is red with it there (nobody shouts), cause not known; the other 182 cases pass.
+Also missing: the cost for a player in cover (CoverRun) on this base, the breaks (T1 to T5 and T8 were not caught before), native/ai, checkpoint-adapter, the bench, and the evidence row.
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Jobs.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Jobs.kt
+index ce3b336f2..d5ea74f33 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Jobs.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Jobs.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.ai.squads
+ 
++import app.sherdil.ai.fight.fighterOf
+ import app.sherdil.rules.SquadRole
+ import app.sherdil.rules.World
+ 
+@@ -22,5 +23,7 @@ internal fun Squads.giveJobs(world: World) {
+             }
+         }
+         if (fighting && squad.members.none { it.job == SquadRole.LINE }) flanker?.job = SquadRole.LINE
++        // The rules of pressure send round whoever has that job now, whatever his kind.
++        for (member in squad.members) fighterOf(world, world.foe(member.id) ?: continue).role = member.job
+     }
+ }
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Line.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Line.kt
+index 3017ddb59..071376d96 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Line.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Line.kt
+@@ -1,8 +1,12 @@
+ package app.sherdil.ai.squads
+ 
++import app.sherdil.ai.fight.fighterOf
++import app.sherdil.rules.Digest
++import app.sherdil.rules.Foe
+ import app.sherdil.rules.SquadRole
+ import app.sherdil.rules.Vec2
+ import app.sherdil.rules.World
++import app.sherdil.rules.distance
+ import app.sherdil.rules.minus
+ 
+ /** Divides the line of every squad that fights. The halves stay as they are until a man joins or leaves the line. */
+@@ -14,6 +18,8 @@ internal fun Squads.splitLines(world: World) {
+         else squad.members.filter { it.id in active && it.job == SquadRole.LINE && it.contact != null }
+         if (line == squad.members.filter { it.half != null }) continue
+ 
++        // Whoever is on his way goes on, so the half with more of them goes.
++        val going = line.filter { it.order == Order.MOVE && isOnHisWay(world, active.getValue(it.id)) }
+         for (member in squad.members) {
+             member.half = null
+             member.order = null
+@@ -23,11 +29,57 @@ internal fun Squads.splitLines(world: World) {
+         val ahead = target - Vec2(places.values.sumOf { it.x } / line.size, places.values.sumOf { it.y } / line.size)
+         // How far to the right he stands, as seen by a man who faces the target.
+         val fromLeft = line.sortedBy { ahead.x * places.getValue(it).y - ahead.y * places.getValue(it).x }
+-        for ((index, member) in fromLeft.withIndex()) {
+-            // The larger half fires first, so one man alone fires.
+-            val left = index < (line.size + 1) / 2
+-            member.half = if (left) Half.LEFT else Half.RIGHT
+-            member.order = if (left) Order.FIRE else Order.MOVE
++        val left = fromLeft.take((line.size + 1) / 2)
++        val right = fromLeft.drop(left.size)
++        // The larger half fires first, so one man alone fires.
++        val leftGoes = left.count { it in going } > right.count { it in going }
++        for (member in line) {
++            member.half = if (member in left) Half.LEFT else Half.RIGHT
++            member.order = if ((member in left) == leftGoes) Order.MOVE else Order.FIRE
++            if (member !in going) member.went = false
+         }
+     }
+ }
++
++/** A turn ends when it is due. While somebody is still on his way it may take a little longer. In the first one everybody finds his place. */
++internal data class Turn(val due: Long, val latest: Long, val first: Boolean) {
++    fun digest(into: Digest) = with(into) {
++        add(due)
++        add(latest)
++        add(first)
++    }
++}
++
++/** He runs to his cover and is not there yet. */
++internal fun isOnHisWay(world: World, foe: Foe) = fighterOf(world, foe).spot.let { it != null && distance(foe.pos, it.at) > AT_COVER_METRES }
++
++/** The halves of each line go forward by turns. Whoever fires stays down only for a moment and does not leave his place. */
++internal fun Squads.takeTurns(world: World) {
++    val active = activeFoes(world)
++    for (squad in all) {
++        val line = squad.members.filter { it.order != null && it.id in active }
++        val movers = line.filter { it.order == Order.MOVE }
++        if (movers.isEmpty() || movers.size == line.size) {
++            squad.turn = null
++        } else {
++            val turn = squad.turn ?: turnFrom(world, first = true).also { squad.turn = it }
++            val done = world.tick >= turn.latest || world.tick >= turn.due && movers.none { isOnHisWay(world, active.getValue(it.id)) }
++            if (done) {
++                squad.turn = turnFrom(world, first = false)
++                for (member in line) {
++                    member.order = if (member.order == Order.MOVE) Order.FIRE else Order.MOVE
++                    member.went = false
++                }
++            }
++        }
++        for (member in squad.members) {
++            val fighter = fighterOf(world, active[member.id] ?: continue)
++            fighter.holds = squad.turn != null && member.order == Order.FIRE
++        }
++    }
++}
++
++private fun turnFrom(world: World, first: Boolean): Turn {
++    val ticks = SquadTable.TURN_LEAST_TICKS + world.rng.below(SquadTable.TURN_MOST_TICKS - SquadTable.TURN_LEAST_TICKS + 1)
++    return Turn(world.tick + ticks, world.tick + SquadTable.TURN_MOST_TICKS, first)
++}
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Spacing.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Spacing.kt
+index cfd733efc..1107608d1 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Spacing.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Spacing.kt
+@@ -20,6 +20,9 @@ import app.sherdil.rules.minus
+ import app.sherdil.rules.row
+ import app.sherdil.rules.visionRange
+ 
++/** This near to his cover he is only stepping out and back. */
++internal const val AT_COVER_METRES = 1.5
++
+ /** Another place must be better by this much, or he stays where he is. */
+ private const val BETTER_METRES = 0.1
+ 
+@@ -30,6 +33,9 @@ private const val COMPARED = 8
+ /** Nobody is sent on a way that leads past somebody closer than this. */
+ private const val PASSING_METRES = 2.0
+ 
++/** Whoever goes forward keeps so much room to everybody. */
++private const val BOUND_PASSING_METRES = 5.0
++
+ /** The place where he last knew the soldier, while he fights. */
+ internal fun foughtPlace(world: World, foe: Foe) = when (val state = mindOf(world, foe).state) {
+     is State.Combat -> state.lastKnown
+@@ -41,16 +47,24 @@ internal fun foughtPlace(world: World, foe: Foe) = when (val state = mindOf(worl
+ internal fun placeOf(world: World, foe: Foe) = fighterOf(world, foe).spot?.at ?: foe.pos
+ 
+ /**
+- * Men who fight take cover four to eight metres from the nearest of their mates. One man of a squad chooses in a tick.
+- * Only whoever is too near to a mate has to go. A man who is far from the others keeps his cover and goes on firing.
++ * Men who fight take cover four to eight metres from the nearest of their mates, and the half whose turn it is goes
++ * forward. One man of a squad chooses in a tick.
++ * Otherwise only whoever is too near to a mate has to go. A man who is far from the others keeps his cover and goes on firing.
+  */
+ internal fun Squads.spread(world: World) {
+     val present = presentFoes(world)
+     val active = activeFoes(world)
+     for (squad in all) {
+         val men = squad.members.mapNotNull { present[it.id] }
++        // The next half waits for the last man of the other one.
++        val halfIsUp = squad.members.none { it.order == Order.FIRE && active[it.id]?.let { foe -> isOnHisWay(world, foe) } == true }
+         for (member in squad.members) {
+-            val foe = active[member.id]?.takeIf { (world.tick + it.id) % EVERY_TICKS == 0L } ?: continue
++            val foe = active[member.id] ?: continue
++            if ((world.tick + foe.id) % EVERY_TICKS != 0L) continue
++            val turn = squad.turn?.takeUnless { it.first }
++            // Whoever fires for the others stays where he is.
++            if (turn != null && member.order == Order.FIRE && !isOnHisWay(world, foe)) continue
++            val goes = turn != null && member.order == Order.MOVE && !member.went && halfIsUp && world.tick + SquadTable.BOUND_TICKS < turn.latest
+             val threat = foughtPlace(world, foe) ?: continue
+             // A man who throws or goes round the soldier has his own way.
+             if (fighterOf(world, foe).busy) continue
+@@ -61,13 +75,24 @@ internal fun Squads.spread(world: World) {
+             val here = placeOf(world, foe)
+             val crowded = mates.any { distance(it, here) < SquadTable.LEAST_APART }
+             val ahead = behind != null && distance(here, threat) < behind.least
+-            if (!crowded && !ahead) continue
++            if (!goes && !crowded && !ahead) continue
++            val most = if (goes) Double.MAX_VALUE else fault(here) - BETTER_METRES
++            val metres = distance(here, threat)
++            val wanted = when {
++                goes -> maxOf(metres - SquadTable.BOUND_MOST_METRES, SquadTable.BOUND_STOPS_METRES)..metres - SquadTable.BOUND_LEAST_METRES
++                // Whoever goes forward does not turn back on his way.
++                turn != null && member.went && isOnHisWay(world, foe) -> SquadTable.BOUND_STOPS_METRES..metres
++                else -> 0.0..Double.MAX_VALUE
++            }
++            val room = if (goes) BOUND_PASSING_METRES else PASSING_METRES
+             move(world, foe, member, threat, ::fault) { at ->
+-                // Nobody stands there, and nobody is on his way there.
+-                // From there a leader must still see the soldier, or he would walk to the front to look for him.
+-                (behind == null || distance(at, threat) <= behind.sight) &&
+-                    others.none { passes(foe.pos, at, it.pos) || passes(foe.pos, at, placeOf(world, it)) }
++                fault(at) <= most && distance(at, threat) in wanted &&
++                    // From there a leader must still see the soldier, or he would walk to the front to look for him.
++                    (behind == null || distance(at, threat) <= behind.sight) &&
++                    // Nobody stands there, and nobody is on his way there.
++                    others.none { passes(foe.pos, at, it.pos, room) || passes(foe.pos, at, placeOf(world, it), room) }
+             }
++            if (goes && isOnHisWay(world, foe)) member.went = true
+             break
+         }
+     }
+@@ -100,19 +125,18 @@ private fun wrong(at: Vec2, mates: List<Vec2>, job: SquadRole?): Double {
+ }
+ 
+ /** Whether the straight way leads too close past somebody. */
+-private fun passes(from: Vec2, to: Vec2, mate: Vec2): Boolean {
++private fun passes(from: Vec2, to: Vec2, mate: Vec2, room: Double): Boolean {
+     val way = to - from
+     val metres = way.length
+     if (metres == 0.0) return false
+     val along = ((mate - from).x * way.x + (mate - from).y * way.y) / metres
+-    return along > 0.0 && distance(between(from, to, (along / metres).coerceAtMost(1.0)), mate) < PASSING_METRES
++    return along > 0.0 && distance(between(from, to, (along / metres).coerceAtMost(1.0)), mate) < room
+ }
+ 
+ /** Sends him to the cover with the least fault, and of equals to the best. */
+-private fun move(world: World, foe: Foe, member: Member, threat: Vec2, fault: (Vec2) -> Double, free: (Vec2) -> Boolean) {
+-    val most = fault(placeOf(world, foe)) - BETTER_METRES
++private fun move(world: World, foe: Foe, member: Member, threat: Vec2, fault: (Vec2) -> Double, suits: (Vec2) -> Boolean) {
+     // Where he was sent before and did not stay is no place for him.
+-    val best = coverSpots(world, foe, threat).filter { it != member.sent && fault(it.at) <= most && free(it.at) }
++    val best = coverSpots(world, foe, threat).filter { it != member.sent && suits(it.at) }
+         .sortedWith(compareBy({ fault(it.at) }, { distance(it.at, foe.pos) })).take(COMPARED)
+         .map { it to coverScore(world, foe, threat, it) }.filter { it.second > Double.NEGATIVE_INFINITY }
+         .minWithOrNull(compareBy<Pair<Spot, Double>> { fault(it.first.at) }.thenByDescending { it.second })?.first ?: return
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/SquadTable.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/SquadTable.kt
+index edd68dcde..9ef9beea3 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/SquadTable.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/SquadTable.kt
+@@ -14,6 +14,15 @@ object SquadTable {
+     const val COMMAND_MOST_APART = 20.0
+     const val COMMAND_SIGHT_SPARE_METRES = 3.0
+     const val COMMAND_FIGHTS_METRES = 15.0
++
++    /** The halves of a line change turns after three to five seconds. A run brings a man so much nearer, but never nearer than the last number. */
++    const val TURN_LEAST_TICKS = 3 * TICKS_PER_SECOND
++    const val TURN_MOST_TICKS = 5 * TICKS_PER_SECOND
++    const val BOUND_TICKS = 2 * TICKS_PER_SECOND
++    const val BOUND_LEAST_METRES = 4.0
++    const val BOUND_MOST_METRES = 8.0
++    const val BOUND_STOPS_METRES = 12.0
++
+     const val CALL_TICKS = 8 * TICKS_PER_SECOND
+     const val KNEEL_TICKS = 3 * TICKS_PER_SECOND
+     const val ARRIVAL_LEAST_TICKS = 40 * TICKS_PER_SECOND
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt
+index fc9eedfe8..e86948aab 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt
+@@ -65,6 +65,9 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
+     /** The last cover his squad sent him to. If he left it, it was no good for him. */
+     internal var sent: Spot? = null
+ 
++    /** He has had his run of this turn, or found no place for it. */
++    internal var went = false
++
+     internal fun copy() = Member(id, job).also {
+         it.half = half
+         it.order = order
+@@ -72,6 +75,7 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
+         it.voice = voice
+         it.words = words
+         it.sent = sent
++        it.went = went
+     }
+ 
+     internal fun digest(into: Digest) = with(into) {
+@@ -92,6 +96,7 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
+             add(it.at)
+             add(it.peek)
+         }
++        add(went)
+     }
+ }
+ 
+@@ -108,6 +113,9 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
+     var combatTicks = 0
+         internal set
+ 
++    /** Which half goes and which fires changes when this ends. Null while there are no two halves. */
++    internal var turn: Turn? = null
++
+     /** The call for help that is on the air. */
+     internal var call: Call? = null
+ 
+@@ -135,6 +143,7 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
+         it.state = state
+         it.lastKnown = lastKnown
+         it.combatTicks = combatTicks
++        it.turn = turn
+         it.call = call
+         it.called = called
+     }
+@@ -145,6 +154,7 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
+         add(state)
+         addOptional(lastKnown) { it.digest(this) }
+         add(combatTicks)
++        addOptional(turn) { it.digest(this) }
+         addOptional(call) { it.digest(this) }
+         add(called)
+     }
+@@ -268,6 +278,7 @@ fun Rules.withSquads(): Rules = withPressure()
+         squads.walkOn(world)
+         squads.giveJobs(world)
+         squads.splitLines(world)
++        squads.takeTurns(world)
+         squads.spread(world)
+         squads.kneel(world)
+     }
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/SquadsCodec.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/SquadsCodec.kt
+index 56ac62e7b..9ac74b855 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/SquadsCodec.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/SquadsCodec.kt
+@@ -85,10 +85,16 @@ private fun SaveWriter.squad(squad: Squad) {
+             point(it.at)
+             point(it.peek)
+         }
++        flag(member.went)
+     }
+     choice(squad.state)
+     optional(squad.lastKnown) { contact(it) }
+     int(squad.combatTicks)
++    optional(squad.turn) {
++        long(it.due)
++        long(it.latest)
++        flag(it.first)
++    }
+     optional(squad.call) {
+         long(it.caller)
+         point(it.at)
+@@ -102,6 +108,7 @@ private fun SaveReader.squad() = Squad(id = long(), members = list { member() })
+     it.state = choice(Mood.entries)
+     it.lastKnown = optional { contact() }
+     it.combatTicks = int()
++    it.turn = optional { Turn(due = long(), latest = long(), first = flag()) }
+     it.call = optional { Call(caller = long(), at = point(), contact = contact(), due = long()) }
+     it.called = flag()
+ }
+@@ -113,6 +120,7 @@ private fun SaveReader.member() = Member(id = long(), job = optional { choice(Sq
+     it.voice = choice(Voice.entries)
+     it.words = optional { Heard(at = point(), tick = long(), radius = double(), blur = double()) }
+     it.sent = optional { Spot(cover = long(), at = point(), peek = point()) }
++    it.went = flag()
+ }
+ 
+ private fun SaveWriter.contact(contact: Contact) {
+diff --git a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/ChainTest.kt b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/ChainTest.kt
+index cdfa7b923..74c445de0 100644
+--- a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/ChainTest.kt
++++ b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/ChainTest.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.ai.squads
+ 
++import app.sherdil.ai.fight.fighterOf
+ import app.sherdil.ai.minds.State
+ import app.sherdil.ai.minds.mindOf
+ import app.sherdil.ai.senses.Heard
+@@ -23,6 +24,7 @@ import app.sherdil.rules.SquadRole
+ import app.sherdil.rules.Stage
+ import app.sherdil.rules.TICKS_PER_SECOND
+ import app.sherdil.rules.Vec2
++import app.sherdil.rules.World
+ import app.sherdil.rules.Weapon
+ import app.sherdil.rules.applyHit
+ import app.sherdil.rules.distance
+@@ -415,4 +417,31 @@ class ChainTest {
+         play(world, 2, rules)
+         assertEquals(place, assertIs<State.Alert>(world.state(2)).lastKnown)
+     }
++
++    @Test
++    fun `Squad · a flanker who takes over the line stops going round`() {
++        /** How a flanker goes on after the only other man of the squad has fallen, or after a man of the line has with one left. */
++        fun flanker(vararg kinds: FoeKind): World {
++            val world = gate(1, 2.5, *kinds).facing(1)
++            repeat(600) { if (world.state(1) !is State.Combat) play(world, 1) }
++            play(world, 10)
++            assertNotNull(fighterOf(world, world.foe(1)!!).avoid, "He goes round")
++            assertEquals(SquadRole.FLANK, fighterOf(world, world.foe(1)!!).role)
++            world.foe(2)!!.hp = 0.0
++            play(world, 2)
++            return world
++        }
++        val alone = flanker(FoeKind.DHAAVA, FoeKind.BANDOOKCHI)
++        assertEquals(SquadRole.LINE, fighterOf(alone, alone.foe(1)!!).role)
++        assertNull(fighterOf(alone, alone.foe(1)!!).avoid)
++        play(alone, 200)
++        assertNull(fighterOf(alone, alone.foe(1)!!).avoid)
++
++        // Somebody else still holds the line, so he goes on.
++        val held = flanker(FoeKind.DHAAVA, FoeKind.BANDOOKCHI, FoeKind.BANDOOKCHI)
++        assertEquals(SquadRole.FLANK, fighterOf(held, held.foe(1)!!).role)
++        assertNotNull(fighterOf(held, held.foe(1)!!).avoid)
++        // A man without a squad's job has no role either.
++        assertNull(fighterOf(held, held.foe(2)!!).role)
++    }
+ }
+diff --git a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/SaveTest.kt b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/SaveTest.kt
+index 277137881..0b05cd290 100644
+--- a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/SaveTest.kt
++++ b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/SaveTest.kt
+@@ -41,6 +41,7 @@ class SaveTest {
+             squad.lastKnown = contact(5)
+             squad.call = Call(caller = 11, Vec2(8.0, 9.0), contact(6), due = 900)
+             squad.called = true
++            squad.turn = Turn(due = 95, latest = 99, first = true)
+             for (member in squad.members) {
+                 member.job = SquadRole.COMMAND
+                 member.half = Half.RIGHT
+@@ -49,6 +50,7 @@ class SaveTest {
+                 member.voice = Voice.TOLD
+                 member.words = Heard(Vec2(2.0, 3.0), tick = 41, radius = 25.0, blur = 1.0)
+                 member.sent = Spot(cover = 5, Vec2(4.0, 5.0), Vec2(5.0, 5.0))
++                member.went = true
+             }
+             squads.messages += Message(sender = 11 + index.toLong(), contact(7), sent = 80, due = 140)
+             squads.waiting += Waiting(
+diff --git a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/SpacingTest.kt b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/SpacingTest.kt
+index b914ae2a3..00d5fcd16 100644
+--- a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/SpacingTest.kt
++++ b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/SpacingTest.kt
+@@ -59,6 +59,12 @@ internal fun oneWall(): Scenario {
+     )
+ }
+ 
++/** Plays on, but the first turn never ends: everybody only finds his place, and no half goes forward. TurnTest has the rest. */
++internal fun playPlaces(world: World, ticks: Int) = repeat(ticks) {
++    play(world, 1)
++    for (squad in Squads.of(world).all) if (squad.turn != null) squad.turn = Turn(due = Long.MAX_VALUE, latest = Long.MAX_VALUE, first = true)
++}
++
+ class SpacingTest {
+     private fun gaps(world: World): Map<Long, Double> {
+         val men = world.foes.filter { it.hostile }
+@@ -78,9 +84,9 @@ class SpacingTest {
+         val fights = eachSeed(1L..20L) { seed ->
+             val world = gate(seed, 2.5, *six).facing(seed)
+             repeat(300) { if (Squads.of(world).all.single().state != Mood.ENGAGED) play(world, 1) }
+-            play(world, 150)
++            playPlaces(world, 150)
+             List(600) {
+-                play(world, 1)
++                playPlaces(world, 1)
+                 gaps(world).filterKeys { foughtPlace(world, world.foe(it)!!) != null }.values
+             }
+         }
+@@ -172,7 +178,7 @@ class SpacingTest {
+             val world = scene.copy(cover = cover, foes = men, setups = listOf(SquadPlan(listOf(PlannedSquad(1, men.map { it.id }))))).facing(seed)
+             buildList {
+                 repeat(300) {
+-                    play(world, 1)
++                    playPlaces(world, 1)
+                     val orders = sent(world).values
+                     assertTrue(orders.size <= 1, "One man in a tick, or the search for cover takes too long")
+                     orders.mapTo(this) { spot -> world.cover.first { it.id == spot.cover }.kind }
+@@ -189,6 +195,8 @@ class SpacingTest {
+         change(it)
+         fighterOf(it, it.foe(1)!!).spot = null
+         Squads.of(it).all.single().members[0].job = job
++        // Whose turn it is to fire does not matter here.
++        Squads.of(it).all.single().turn = null
+     }[1L]
+ 
+     @Test
+diff --git a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/SquadStateTest.kt b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/SquadStateTest.kt
+index de830e8c8..29b298b71 100644
+--- a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/SquadStateTest.kt
++++ b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/SquadStateTest.kt
+@@ -22,6 +22,7 @@ class SquadStateTest {
+     private val samples = mapOf<Class<*>, Any>(
+         Contact::class.java to contact,
+         Call::class.java to Call(caller = 1, Vec2(9.0, 9.0), contact, due = 7),
++        Turn::class.java to Turn(due = 3, latest = 4, first = true),
+         Spot::class.java to Spot(cover = 1, Vec2(1.0, 2.0), Vec2(2.0, 2.0)),
+         Heard::class.java to Heard(Vec2(8.0, 8.0), tick = 9, radius = 25.0, blur = 1.0),
+     )
+diff --git a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/TurnTest.kt b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/TurnTest.kt
+new file mode 100644
+index 000000000..612dc260d
+--- /dev/null
++++ b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/TurnTest.kt
+@@ -0,0 +1,160 @@
++package app.sherdil.ai.squads
++
++import app.sherdil.ai.fight.fighterOf
++import app.sherdil.rules.Event
++import app.sherdil.rules.Foe
++import app.sherdil.rules.FoeKind
++import app.sherdil.rules.Shape
++import app.sherdil.rules.Vec2
++import app.sherdil.rules.World
++import app.sherdil.rules.distance
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertNotNull
++import kotlin.test.assertNull
++import kotlin.test.assertTrue
++
++class TurnTest {
++    private val six = Array(6) { FoeKind.BANDOOKCHI }
++    private fun squad(world: World) = Squads.of(world).all.single()
++    private fun member(world: World, foe: Long) = squad(world).members.single { it.id == foe }
++    private fun runs(world: World, foe: Foe) = isOnHisWay(world, foe) && foe.velocity != Vec2(0.0, 0.0)
++    private fun metres(world: World) = world.foes.map { distance(it.pos, world.soldier.pos) }.average()
++
++    /** Plays until the squad fights and its halves take turns. */
++    private fun fight(world: World) = world.also {
++        repeat(600) { if (squad(world).turn?.first != false) play(world, 1) }
++        assertEquals(false, squad(world).turn?.first)
++    }
++
++    private class Minute(val turns: List<Long>, val moving: Int, val late: Int, val both: Int, val nearer: Double, val gaps: List<Double>)
++
++    @Test
++    fun `Squad · halves swap and never both move`() {
++        val minutes = eachSeed(1L..20L) { seed ->
++            val world = gate(seed, 2.5, *six).facing(seed)
++            repeat(300) { if (squad(world).state != Mood.ENGAGED) play(world, 1) }
++            val start = metres(world)
++            var began = 0L
++            var orders = squad(world).members.map { it.order }
++            val turns = mutableListOf<Long>()
++            var moving = 0
++            var late = 0
++            var both = 0
++            val gaps = mutableListOf<Double>()
++            repeat(1_800) { tick ->
++                play(world, 1)
++                val now = squad(world).members
++                if (now.map { it.order } != orders) {
++                    // Every order changes, and only because the turn is over.
++                    if (orders.all { it != null }) assertTrue(now.zip(orders).all { (member, old) -> member.order != old })
++                    if (began > 0) turns += world.tick - began
++                    began = world.tick
++                    orders = now.map { it.order }
++                }
++                for (member in now) assertEquals(member.order == Order.FIRE, fighterOf(world, world.foe(member.id)!!).holds)
++                if (squad(world).turn?.first == false) {
++                    val halves = now.filter { runs(world, world.foe(it.id)!!) }.map { it.order }.toSet()
++                    if (halves.isNotEmpty()) moving++
++                    if (Order.FIRE in halves) late++
++                    if (halves.size == 2) both++
++                }
++                // Men who only search walk in pairs three metres apart, by the rule of N022.
++                if (tick >= 150) for (man in world.foes) if (foughtPlace(world, man) != null) gaps += world.foes.filter { it !== man }.minOf { distance(it.pos, man.pos) }
++            }
++            Minute(turns, moving, late, both, start - metres(world), gaps)
++        }
++        val turns = minutes.flatMap { it.turns }
++        val moving = minutes.sumOf { it.moving }
++        println(
++            "turns: ${turns.size}, ${turns.min()} to ${turns.max()} ticks; ticks in which somebody runs $moving, one of the firing half ${minutes.sumOf { it.late }}, " +
++                "of both halves ${minutes.sumOf { it.both }}, at worst ${minutes.maxOf { it.both.toDouble() / it.moving }} of a minute; nearer by at least ${minutes.minOf { it.nearer }} m",
++        )
++        val gaps = minutes.flatMap { it.gaps }
++        val good = gaps.count { it in 4.0..8.0 }
++        val close = gaps.count { it < 2.0 }
++        println("gaps: $good of ${gaps.size} between 4 and 8 m, nearer than 2 m $close, least ${gaps.min()}")
++        // Those who stay behind to fire may be farther from the others for a moment.
++        assertTrue(good >= 0.8 * gaps.size && close <= 0.03 * gaps.size && gaps.min() >= 0.699)
++        assertTrue(turns.all { it in 90..150 }, "$turns")
++        // They do not all last equally long.
++        assertTrue(turns.toSet().size > 30)
++        for (minute in minutes) {
++            assertTrue(minute.turns.size >= 11, "${minute.turns}")
++            assertTrue(minute.moving >= 50)
++            assertTrue(minute.nearer >= 8.0, "${minute.nearer}")
++        }
++        // A man who had lost the soldier and comes back into the fight first runs to cover, whosever turn it is.
++        assertTrue(minutes.sumOf { it.late } <= 0.05 * moving)
++    }
++
++    @Test
++    fun `Squad · whoever goes forward takes the next cover four to eight metres nearer`() {
++        val bounds = eachSeed(1L..20L) { seed ->
++            val world = fight(gate(seed, 2.5, *six).facing(seed))
++            buildList {
++                repeat(1_200) {
++                    val before = world.foes.associate { it.id to placeOf(world, it) }
++                    val ready = squad(world).members.filter { it.order == Order.MOVE && !it.went }.associate { it.id to it.sent }
++                    play(world, 1)
++                    val threat = squad(world).lastKnown!!.place
++                    for ((id, old) in ready) if (member(world, id).went && member(world, id).sent != old) {
++                        val spot = assertNotNull(member(world, id).sent)
++                        assertTrue(world.cover.any { it.id == spot.cover })
++                        add(distance(before.getValue(id), threat) - distance(spot.at, threat) to distance(spot.at, threat))
++                    }
++                }
++            }
++        }.flatten()
++        println("bounds: ${bounds.size}, ${bounds.minOf { it.first }} to ${bounds.maxOf { it.first }} m, nearest place ${bounds.minOf { it.second }} m")
++        assertTrue(bounds.size >= 100)
++        // The place they know can move a little in the same tick.
++        assertTrue(bounds.all { it.first in 3.9..8.1 && it.second >= 11.9 }, "$bounds")
++    }
++
++    @Test
++    fun `Squad · one man has no turns, and without cover ahead nobody goes`() {
++        val alone = gate(1, 2.5, FoeKind.BANDOOKCHI).facing(1)
++        repeat(600) {
++            play(alone, 1)
++            assertNull(squad(alone).turn)
++            assertEquals(false, fighterOf(alone, alone.foe(1)!!).holds)
++        }
++
++        // There are walls round the gate and then none for thirty metres. The halves still take turns to fire.
++        val scene = gate(2, 2.5, *six).run { copy(cover = cover.filter { (it.shape as Shape.Box).y < 50.0 }) }
++        val world = fight(scene.facing(2))
++        val swaps = mutableSetOf<Long>()
++        repeat(900) {
++            play(world, 1)
++            swaps += squad(world).turn!!.due
++            assertTrue(world.foes.all { it.pos.y < 52.0 })
++        }
++        assertTrue(swaps.size >= 6)
++    }
++
++    @Test
++    fun `Squad · a man on his way goes on when a mate falls`() {
++        var checked = 0
++        for (seed in 1L..20L) {
++            val world = fight(gate(seed, 2.5, *six).facing(seed))
++            repeat(300) { if (world.foes.none { runs(world, it) && member(world, it.id).went }) play(world, 1) }
++            val runner = world.foes.firstOrNull { runs(world, it) && member(world, it.id).went } ?: continue
++            val goal = member(world, runner.id).sent
++            // One of the firing half falls, so the line is divided again.
++            val fallen = squad(world).members.last { it.order == Order.FIRE }
++            world.foe(fallen.id)!!.hp = 0.0
++            play(world, 1)
++            assertNull(fallen.order)
++            assertEquals(goal, fighterOf(world, runner).spot)
++            val place = squad(world).lastKnown!!.place
++            assertEquals(setOf(2, 3), squad(world).members.groupingBy { it.order }.eachCount().filterKeys { it != null }.values.toSet())
++            // Whatever his order is now, he goes on. He may take another place when he has nobody beside him any more, but never one farther back.
++            repeat(150) { if (isOnHisWay(world, runner)) play(world, 1) }
++            assertTrue(!isOnHisWay(world, runner), "Seed $seed")
++            assertTrue(distance(runner.pos, place) <= distance(goal!!.at, place) + AT_COVER_METRES, "Seed $seed: $goal and ${runner.pos}")
++            checked++
++        }
++        assertTrue(checked >= 15, "$checked")
++    }
++}
+diff --git a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/WaitingTest.kt b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/WaitingTest.kt
+index 3bc5115e6..ef4326e94 100644
+--- a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/WaitingTest.kt
++++ b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/WaitingTest.kt
+@@ -63,10 +63,10 @@ class WaitingTest {
+             val men = scenario.foes.map { it.copy(id = it.id + 15) }
+             val world = scenario.copy(foes = ring + men).with(SquadPlan(listOf(PlannedSquad(1, ring.map { it.id }), PlannedSquad(2, men.map { it.id })))).world(seed)
+             for (foe in world.foes) foe.heading = headingOf(soldier - foe.pos)
+-            play(world, 450)
++            playPlaces(world, 450)
+             val near = buildList {
+                 repeat(25) {
+-                    play(world, 30)
++                    playPlaces(world, 30)
+                     for (one in men) add(men.filter { it !== one }.minOf { distance(world.foe(it.id)!!.pos, world.foe(one.id)!!.pos) } in 4.0..8.0)
+                 }
+             }

@@ -376,4 +376,43 @@ class ChainTest {
         assertEquals(1, play(world, 30, rules).only<Told>().count { it.second.receiver == 3L })
         assertEquals(heard, Senses.of(world)[3L].heard)
     }
+
+    @Test
+    fun `Squad · an old report does not replace a sound that a far man has not thought about`() {
+        val own = Vec2(150.0, 90.0)
+        val world = walled("far", man(1, 50.0, 60.0, FoeKind.RADIOWALA), man(2, 150.0, 60.0, FoeKind.RADIOWALA))
+            .with(SquadPlan(listOf(PlannedSquad(1, listOf(1)), PlannedSquad(2, listOf(2))))).world(1)
+        val rules = real.with(Stage.NOISE) { Senses.of(it)[2L].far = it.tick < 100 }
+            .with(Stage.FIRE) { if (it.tick == 60L) it.events += Event.Noise(it.soldier.id, own, radius = 60.0) }
+        play(world, 62, rules)
+        val heard = assertNotNull(Senses.of(world)[2L].heard)
+        val told = play(world, 38, rules).only<Told>().single { it.second.receiver == 2L }.second
+        assertTrue(told.contact.seen < heard.tick)
+        assertEquals(heard, Senses.of(world)[2L].heard)
+        play(world, 2, rules)
+        assertEquals(heard.at, assertIs<State.Alert>(world.state(2)).lastKnown)
+    }
+
+    @Test
+    fun `Squad · a far man goes by an older report when he has dealt with his own sound`() {
+        val world = walled("far", man(2, 150.0, 60.0, FoeKind.RADIOWALA)).with(SquadPlan(listOf(PlannedSquad(2, listOf(2))))).world(1)
+        world.soldier.pos = Vec2(190.0, 10.0)
+        val rules = real.with(Stage.FIRE) { if (it.tick == 25L) it.events += Event.Noise(it.soldier.id, Vec2(150.0, 90.0), radius = 60.0) }
+        // He hears something, looks for its cause and gives up. Only then he is far away.
+        play(world, 60, rules)
+        assertIs<State.Alert>(world.state(2))
+        repeat(6_000) { if (world.state(2) != State.Routine) play(world, 1, rules) }
+        assertEquals(State.Routine, world.state(2))
+        val man = world.foe(2)!!
+        val sense = Senses.of(world)[man]
+        sense.far = true
+        play(world, 5, rules)
+        // Somebody tells him what was seen before that sound.
+        val place = Vec2(120.0, 60.0)
+        val squad = Squads.of(world)[man]!!
+        assertTrue(brief(world, man, squad.members.single(), squad, Contact(place, seen = 18, message = 7)))
+        sense.far = false
+        play(world, 2, rules)
+        assertEquals(place, assertIs<State.Alert>(world.state(2)).lastKnown)
+    }
 }

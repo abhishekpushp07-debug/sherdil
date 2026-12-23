@@ -1,5 +1,6 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.fight.Spot
 import app.sherdil.ai.senses.Heard
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Scenario
@@ -21,6 +22,7 @@ class SquadStateTest {
     private val samples = mapOf<Class<*>, Any>(
         Contact::class.java to contact,
         Call::class.java to Call(caller = 1, Vec2(9.0, 9.0), contact, due = 7),
+        Spot::class.java to Spot(cover = 1, Vec2(1.0, 2.0), Vec2(2.0, 2.0)),
         Heard::class.java to Heard(Vec2(8.0, 8.0), tick = 9, radius = 25.0, blur = 1.0),
     )
 

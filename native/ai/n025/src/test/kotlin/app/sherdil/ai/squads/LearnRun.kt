@@ -1,5 +1,7 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.senses.Noticed
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Rng
 import app.sherdil.rules.ScenarioFoe
@@ -16,7 +18,8 @@ import kotlin.test.assertTrue
 
 /**
  * Man 1 sees the soldier and shouts. Eleven others stand behind a high wall, at any distance from him, and can learn of
- * it only from somebody else. What each should learn, and when, is worked out here from the distances alone.
+ * it only from somebody else. What each should learn, and when, is worked out here from the distances alone. Everybody
+ * learns the place man 1 saw, and whoever learned nothing never stirs.
  */
 class LearnRun {
     private enum class By { SHOUT, RADIO, RELAY }
@@ -74,13 +77,17 @@ class LearnRun {
         val world = scenario.world(seed)
         val shouted = world.tick + 18
         // Once man 1 has called out, the soldier slips away, or the men who come round the wall would see him too and shout themselves.
-        val log = play(world, 19) + run {
+        val log = (play(world, 19) + run {
             world.soldier.pos = Vec2(190.0, 20.0)
-            play(world, 80)
-        }
+            play(world, 60)
+        }).toMutableList()
+        // The report has just been delivered, and a squad forgets again at once when none of its men knows anything.
+        for (squad in Squads.of(world).all) assertEquals(squad.members.any { it.contact != null }, squad.lastKnown != null, "Seed $seed, squad ${squad.id} at the report")
+        log += play(world, 20)
         assertEquals(shouted to 1L, log.only<Shout>().first().let { (tick, shout) -> tick to shout.who })
 
         val want = expected(men, squads, shouted)
+        for ((_, words) in log.only<Told>()) assertEquals(SEEN to shouted, words.contact.place to words.contact.seen, "Seed $seed: what man ${words.receiver} was told")
         val got = log.only<Told>().groupBy { it.second.receiver }.mapValues { (_, told) ->
             val (tick, words) = told.first()
             val shout = log.only<Shout>().find { it.first == tick && it.second.contact.message == words.contact.message }?.second
@@ -88,8 +95,13 @@ class LearnRun {
             if (radio.isNotEmpty()) assertEquals(listOf(RadioStage.START, RadioStage.DONE), radio.map { it.second.stage })
             Learned(tick, if (shout == null) By.RADIO.also { checkNotNull(radio.firstOrNull()) } else if (shout.relays == null) By.SHOUT else By.RELAY)
         }
-        // Whoever holds a contact was told of it. Nobody but man 1 ever saw or heard anything himself.
-        for (member in Squads.of(world).all.flatMap { it.members }.filter { it.id != 1L }) assertEquals(member.id in got, member.contact != null, "Seed $seed, man ${member.id}")
+        assertEquals(got.keys + 1L, log.only<Noticed>().map { it.second.foe }.toSet(), "Seed $seed: the men who noticed anything")
+        // Whoever holds a contact was told of it and is alarmed. Nobody but man 1 ever saw or heard anything himself.
+        for (member in Squads.of(world).all.flatMap { it.members }.filter { it.id != 1L }) {
+            val who = "Seed $seed, man ${member.id}"
+            assertEquals(if (member.id in got) SEEN else null, member.contact?.place, who)
+            assertEquals(member.id !in got, world.state(member.id) == State.Routine, "$who is ${world.state(member.id)}")
+        }
         return men.drop(1).map { Row(distance(shouter.pos, it.pos), squads[it.id] == 1L, it.kind.hasRadio, got[it.id], want[it.id], shouted) }
     }
 
@@ -104,5 +116,10 @@ class LearnRun {
         for (man in reached) known[man.id] = Learned(done, By.RADIO)
         for (man in reached.filter { squads[it.id] != 1L }) for (mate in men) if (hears(man, mate)) known.getOrPut(mate.id) { Learned(done, By.RELAY) }
         return known
+    }
+
+    private companion object {
+        /** Where the soldier stands while man 1 looks at him. */
+        val SEEN = Vec2(50.0, 40.0)
     }
 }

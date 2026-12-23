@@ -1,0 +1,27 @@
+package app.sherdil.ai.squads
+
+import app.sherdil.ai.pressure.withPressure
+import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Player
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Stage
+import app.sherdil.rules.distance
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** Six men at the gate of SpacingTest, without N025. Man 1 has lost the soldier and runs at 4 m/s through man 2, who stands still in the fight. */
+class GateSqueeze {
+    @Test
+    fun `nobody runs through a man who stands still`() {
+        val rules = Rules.BASE.withPressure().with(Stage.INPUT) { it.soldier.hp = Player.HP }
+        val world = gate(19, 2.5, *Array(6) { FoeKind.BANDOOKCHI }).facing(19)
+        play(world, 160, rules)
+        repeat(20) {
+            play(world, 1, rules)
+            val (one, two) = listOf(world.foe(1)!!, world.foe(2)!!)
+            val metres = distance(one.pos, two.pos)
+            // Tick 169: 0.61 m, tick 174: 0.07 m.
+            assertTrue(metres >= 0.699, "Tick ${world.tick}: $metres m, man 1 ${world.state(1)} at ${one.pos}, man 2 ${world.state(2)} at ${two.pos}")
+        }
+    }
+}

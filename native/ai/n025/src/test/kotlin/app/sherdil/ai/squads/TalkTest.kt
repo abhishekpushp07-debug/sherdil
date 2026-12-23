@@ -386,4 +386,18 @@ class TalkTest {
         trial.step(61)
         assertEquals(listOf(true, true, false), trial.squads.all.map { it.lastKnown != null })
     }
+
+    @Test
+    fun `Squad · a vague report about the moment in which he saw the soldier himself does not lead him`() {
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 105.0, 100.0)), listOf(1, 2))
+        trial.step(10)
+        // Both notice him in the same tick. Man 1 only hears him, and man 2 has a glimpse too short to alarm him.
+        trial.think(2, Alarm.SUSPICIOUS)
+        trial.saw(2, trial.world.tick)
+        trial.sense(2).aware = 40.0
+        trial.notices(1, 170.0, 60.0, Notice.ALERT, Why.HEARD)
+        trial.step()
+        assertEquals(listOf(2L), trial.all<Told>().map { it.second.receiver })
+        assertNull(trial.sense(2).heard)
+    }
 }

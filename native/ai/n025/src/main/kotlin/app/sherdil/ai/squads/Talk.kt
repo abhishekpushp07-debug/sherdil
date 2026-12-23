@@ -196,9 +196,9 @@ internal fun brief(world: World, foe: Foe, member: Member, squad: Squad, contact
 
 /** Whether the words send him to their place. Otherwise he saw or heard something better himself. */
 private fun leads(world: World, foe: Foe, member: Member, contact: Contact): Boolean {
-    // At his routine he is done with whatever he saw and heard.
-    if (Minds.of(world)[foe].state == State.Routine) return true
     val sense = Senses.of(world)[foe]
+    // At his routine he is done with whatever he saw and heard. A far man has not thought yet about what still troubles him.
+    if (Minds.of(world)[foe].state == State.Routine && !(sense.far && sense.aware >= Notice.SUSPICIOUS.aware)) return true
     if ((sense.lastSeenTick ?: -1) >= contact.seen) return false
     // What he was told before counts by its contact, and this one beats that already.
     val sound = sense.heard.takeIf { it != member.words } ?: return true

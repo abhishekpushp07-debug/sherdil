@@ -1,0 +1,64 @@
+N025.17, not in the build: a man reminds himself of his place also when it lies inside cover and he goes to the free ground beside it.
+Missing: it needs N022 356dc25c4, which is in sherdil-next since d96a1ee2b (without it the test fails). Next: merge sherdil-next, git apply this file, run :n025:test, commit. All n025 tests passed on 3f8fb7132 + 356dc25c4 with it.
+
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/SquadTable.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/SquadTable.kt
+index 8f4fb2f10..33431b472 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/SquadTable.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/SquadTable.kt
+@@ -13,4 +13,7 @@ object SquadTable {
+ 
+     /** A man on a long way repeats his orders to himself this often, just before a search would end. */
+     const val REMIND_TICKS = 29 * TICKS_PER_SECOND
++
++    /** Free ground is looked for up to 6 m round a place inside cover. The rest is for rounding. */
++    const val BESIDE_METRES = 6.1
+ }
+diff --git a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt
+index ff0fd4412..bec05b900 100644
+--- a/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt
++++ b/native/ai/n025/src/main/kotlin/app/sherdil/ai/squads/Squads.kt
+@@ -14,6 +14,7 @@ import app.sherdil.rules.SquadRole
+ import app.sherdil.rules.Stage
+ import app.sherdil.rules.Vec2
+ import app.sherdil.rules.World
++import app.sherdil.rules.distance
+ import app.sherdil.rules.hostile
+ 
+ /** From the quietest to the most alarmed. */
+@@ -276,8 +277,9 @@ private fun Squads.walkOn(world: World) {
+         val foe = world.foe(member.id)?.takeIf { it.hostile } ?: continue
+         val state = mindOf(world, foe).state as? State.Alert ?: continue
+         val sense = Senses.of(world)[foe]
+-        // He may have met the soldier on the way, or heard something newer. Then he is not going there any more.
+-        if (sense.heard != words || state.lastKnown != words.at || state.points.isNotEmpty()) continue
++        // He may have met the soldier on the way, or heard something newer. Then he is not going there any more. When the
++        // place lies inside cover he goes to the free ground beside it.
++        if (sense.heard != words || distance(state.lastKnown, words.at) > SquadTable.BESIDE_METRES || state.points.isNotEmpty()) continue
+         if (world.tick - words.tick < SquadTable.REMIND_TICKS) continue
+         sense.heard = words.copy(tick = world.tick).also { member.words = it }
+     }
+diff --git a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/WalkOnTest.kt b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/WalkOnTest.kt
+index 7d1b2e4bf..ee0d45a2e 100644
+--- a/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/WalkOnTest.kt
++++ b/native/ai/n025/src/test/kotlin/app/sherdil/ai/squads/WalkOnTest.kt
+@@ -124,6 +124,20 @@ class WalkOnTest {
+         for (id in 1L..2L) assertTrue(distance(world.foe(id)!!.pos, place) < 25.0, "Man $id")
+     }
+ 
++    @Test
++    fun `Squad · he gets to a place that lies inside a crate or a house`() {
++        for (half in listOf(1.0, 3.0, 5.5)) {
++            val world = told(Shape.Box(place.x - half, place.y - half, 2 * half, 2 * half))
++            var nearest = Double.MAX_VALUE
++            repeat(100 * 30) {
++                play(world, 1)
++                nearest = minOf(nearest, distance(world.foe(1)!!.pos, place))
++            }
++            // He believes in the free ground beside it, and that is as near as he can get.
++            assertTrue(nearest < half + 2.0, "$half m: he came no nearer than $nearest m")
++        }
++    }
++
+     @Test
+     fun `Squad · a save on the way changes nothing`() {
+         val world = told()
