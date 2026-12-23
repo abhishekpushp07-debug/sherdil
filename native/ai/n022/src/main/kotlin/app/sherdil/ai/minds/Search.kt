@@ -120,7 +120,7 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
 /** One tick of a look to both sides, which takes so many ticks and then begins again. */
 private fun look(world: World, foe: Foe, mind: Mind, ticks: Int) {
     mind.looked++
-    val aside = sweep(mind.looked % ticks, ticks)
+    val aside = sweep(foe, mind.looked % ticks, ticks)
     face(world, foe, mind.look + if (mind.leftFirst) -aside else aside)
 }
 
