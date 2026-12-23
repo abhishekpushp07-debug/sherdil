@@ -25,6 +25,30 @@ class NightGrassTest {
             .95 * (1 - blend(102, 115))
     }
 
+    @Test fun theFirstSnowbanksCarrySilverSedgeWithVisibleAnchorsInsteadOfLooseSeedHeads() {
+        val data = ByteBuffer.wrap(nightGrass().single().encode()).order(ByteOrder.LITTLE_ENDIAN)
+        val cards = data.int / 4
+        assertTrue("Stay within the original batch", cards <= 2047)
+        val banks = IntArray(2)
+        repeat(cards) { card ->
+            val i = 8 + card * 80
+            fun coordinate(offset: Int) = data.getFloat(i + offset).toDouble()
+            val x = coordinate(40)
+            val z = coordinate(48)
+            val side = x - trail(z)
+            if (z !in 127.0..141.0 || abs(side) > 5.0) return@repeat
+            banks[if (side < 0) 0 else 1]++
+            val root = ((142.5 - z) / 6).coerceIn(0.0, 4.0) - coordinate(44)
+            val silver = data.get(i + 14).toInt() and 255
+            val base = data.get(i + 54).toInt() and 255
+            assertTrue("Keep the dark root in the snow", root in .01.. .031)
+            assertTrue("Light catches the tip", silver >= 100 && silver - base > 40)
+            assertTrue("Breeze", coordinate(0) - x in .025.. .14)
+            assertEquals("Use the continuous blade coverage", 0, data.getShort(i + 16).toInt())
+        }
+        assertTrue("Two sides of the opening track", banks.all { it >= 45 })
+    }
+
     @Test fun winterGrassIsOneBoundedRepeatableBatchWithGroundedRootsAndClearTreads() {
         val encoded = nightGrass().single().encode()
         assertArrayEquals(encoded, nightGrass().single().encode())

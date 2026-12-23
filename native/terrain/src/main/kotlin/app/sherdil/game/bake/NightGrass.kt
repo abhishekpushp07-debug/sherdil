@@ -136,18 +136,33 @@ private class WinterBank {
                 bent && (!open(x0 + dx, z0 + dz) || !open(x1 + dx, z1 + dz))) continue
             if (!clear(minOf(x0, x1), minOf(z0, z1), maxOf(x0, x1) + dx, maxOf(z0, z1) + dz)) continue
             val light = .74 + .38 * random.nextDouble()
+            // Keep the patch's original footprint and random sequence. Only the narrow
+            // centre of a wind-scoured tuft stands proud of the first snowbanks.
+            val frost = !bent && z in 125.6..146.0 && abs(x - nightRoute(z)) < 13
+            val height = if (frost) (.04 + .70 * high).coerceIn(.124, .274) else high
+            val depth = if (frost) .016 + .16 * buried else buried
+            val ax = if (frost) x + (x0 - x) * .52 else x0
+            val az = if (frost) z + (z0 - z) * .52 else z0
+            val bx = if (frost) x + (x1 - x) * .52 else x1
+            val bz = if (frost) z + (z1 - z) * .52 else z1
+            val sway = if (frost) height * (.24 + 2.75 * buried) else dx
+            val drift = .27 * sway
+            if (frost && (!open(ax, az) || !open(bx, bz) || !open(ax + sway, az + drift) || !open(bx + sway, bz + drift) ||
+                !clear(minOf(ax, bx), minOf(az, bz), maxOf(ax, bx) + sway, maxOf(az, bz) + drift))) continue
             // Russet tips turn the isolated stems into last year's dry seed heads.
-            val tip = if (bent) straw(164.0 + 42 * dry, 117.0 + 26 * dry, 61.0 + 16 * dry, light)
+            val tip = if (frost) straw(180.0 + 39 * dry, 176.0 + 24 * dry, 155.0 + 14 * dry, light)
+                else if (bent) straw(164.0 + 42 * dry, 117.0 + 26 * dry, 61.0 + 16 * dry, light)
                 else if (reeds) straw(181.0, 129.0, 69.0, light)
                 else straw(84.0 + 71 * dry, 86.0 + 32 * dry, 48.0 + 19 * dry, light)
-            val base = straw(36.0 + 17 * dry, 38.0 + 5 * dry, 28.0, light)
-            val u = if (reeds) .5f else 0f
-            val y0 = nightLevel(z0)
-            val y1 = nightLevel(z1)
-            val a = mesh.vertex((x0 + dx).toFloat(), (y0 + high).toFloat(), (z0 + dz).toFloat(), tip, u, 0f)
-            val b = mesh.vertex((x1 + dx).toFloat(), (y1 + high).toFloat(), (z1 + dz).toFloat(), tip, u + .5f, 0f)
-            val c = mesh.vertex(x0.toFloat(), (y0 - buried).toFloat(), z0.toFloat(), base, u, 1f)
-            val d = mesh.vertex(x1.toFloat(), (y1 - buried).toFloat(), z1.toFloat(), base, u + .5f, 1f)
+            val base = if (frost) straw(72.0 + 8 * dry, 76.0, 70.0, light)
+                else straw(36.0 + 17 * dry, 38.0 + 5 * dry, 28.0, light)
+            val u = if (reeds && !frost) .5f else 0f
+            val y0 = nightLevel(az)
+            val y1 = nightLevel(bz)
+            val a = mesh.vertex((ax + sway).toFloat(), (y0 + height).toFloat(), (az + drift).toFloat(), tip, u, 0f)
+            val b = mesh.vertex((bx + sway).toFloat(), (y1 + height).toFloat(), (bz + drift).toFloat(), tip, u + .5f, 0f)
+            val c = mesh.vertex(ax.toFloat(), (y0 - depth).toFloat(), az.toFloat(), base, u, 1f)
+            val d = mesh.vertex(bx.toFloat(), (y1 - depth).toFloat(), bz.toFloat(), base, u + .5f, 1f)
             mesh.face(a, c, b)
             mesh.face(b, c, d)
         }
