@@ -73,6 +73,8 @@ internal class NightSession(private val attempt: Attempt) {
     private var east = 0.0
     private var south = 0.0
     private var stance: Stance? = null
+    private var stanceFinger = -1
+    private var proneAt = Long.MAX_VALUE
     private var reloadPressed = false
     private var coverHeld = false
     private var slideUp = false
@@ -160,6 +162,26 @@ internal class NightSession(private val attempt: Attempt) {
         swapRequested = nextWeapon
     }
 
+    /** Motion events and Choreographer share the uptime clock. Only the original finger may release. */
+    fun pressStance(pointer: Int, uptime: Long) {
+        if (previousFrame == null || world.status != Status.PLAYING || stanceFinger >= 0 || proneAt != Long.MAX_VALUE) return
+        stanceFinger = pointer
+        proneAt = uptime + PRONE_HOLD_MS
+    }
+
+    fun releaseStance(pointer: Int, uptime: Long, inside: Boolean) {
+        if (pointer != stanceFinger) return
+        stanceFinger = -1
+        if (!inside || world.status != Status.PLAYING) {
+            proneAt = Long.MAX_VALUE
+        } else if (proneAt != Long.MAX_VALUE && uptime < proneAt) {
+            proneAt = Long.MAX_VALUE
+            toggleCrouch()
+        }
+        // A release just after the threshold can arrive before the matching simulation tick.
+        // Leave that request pending until the tick consumes it.
+    }
+
     fun toggleCrouch() {
         val current = stance ?: world.soldier.change?.to ?: world.soldier.stance
         stance = if (current == Stance.CROUCH) Stance.STAND else Stance.CROUCH
@@ -202,6 +224,12 @@ internal class NightSession(private val attempt: Attempt) {
         var steps = 0
         while (owed >= SECOND && steps < GameClock.MAX_STEPS && world.status == Status.PLAYING) {
             owed -= SECOND
+            // On a slow display only the first tick at or after the deadline gets the input.
+            if (proneAt != Long.MAX_VALUE && (frameNanos - owed / TICKS_PER_SECOND) / 1_000_000L >= proneAt) {
+                proneAt = Long.MAX_VALUE
+                stance = Stance.PRONE
+                sprinting = false
+            }
             attempt.step(controls())
             steps++
             view = attempt.view()
@@ -248,6 +276,8 @@ internal class NightSession(private val attempt: Attempt) {
 
     /** Blur, cancel and resize discard pending gestures, retaining only the fire preference. */
     fun pause() {
+        stanceFinger = -1
+        proneAt = Long.MAX_VALUE
         previousFrame = null
         owed = 0L
         move(0.0, 0.0, 0.0)
@@ -281,5 +311,6 @@ internal class NightSession(private val attempt: Attempt) {
 
     private companion object {
         const val SECOND = 1_000_000_000L
+        const val PRONE_HOLD_MS = 350L
     }
 }

@@ -647,6 +647,7 @@ internal class NightHud(
                 val warning = if (area == Control.MOVE || area == Control.LOOK) edges.idAt(x, y) else null
                 val control = pressControl(area, active(area) != null, warning) ?: return true
                 touches.put(event.getPointerId(index), Touch(control, x, y, warning))
+                if (control == Control.STANCE) session.pressStance(event.getPointerId(index), event.eventTime)
                 if (control == Control.USE) session.use(true)
                 if (control == Control.COVER) session.cover(true)
             }
@@ -654,6 +655,9 @@ internal class NightHud(
                 val touch = touches.get(event.getPointerId(i)) ?: continue
                 val x = event.getX(i) / scale
                 val y = event.getY(i) / scale
+                if (touch.control == Control.STANCE && !buttons.crouch.hitsRound(x, y)) {
+                    session.releaseStance(event.getPointerId(i), event.eventTime, inside = false)
+                }
                 val dx = x - touch.x
                 val dy = y - touch.y
                 val travel = hypot(dx, dy)
@@ -685,11 +689,11 @@ internal class NightHud(
                     thumbY = 0f
                     session.move(0.0, 0.0, camera.yawDegrees)
                 }
+                if (touch.control == Control.STANCE) session.releaseStance(id, event.eventTime, buttons.crouch.hitsRound(x, y))
                 if (touch.control == Control.USE) session.use(false)
                 if (touch.control == Control.COVER) session.cover(false)
                 if (touch.control.releasesOn(controlAt(x, y))) when (touch.control) {
                     Control.SPRINT -> session.toggleSprint()
-                    Control.STANCE -> session.toggleCrouch()
                     Control.RELOAD -> session.reload()
                     Control.SWAP -> session.switchWeapon()
                     Control.FIRE -> session.toggleAutoFire()
@@ -702,7 +706,7 @@ internal class NightHud(
                         if (touch.warning != null) session.faceWarning(touch.warning, camera)
                         else session.selectFigure(camera, scale, x, y)
                     }
-                    Control.USE, Control.COVER -> Unit
+                    Control.STANCE, Control.USE, Control.COVER -> Unit
                 }
             }
             MotionEvent.ACTION_CANCEL -> cancelTouch()
