@@ -189,9 +189,9 @@ private fun sweep(name: String, weapon: Weapon, from: Double) {
 }
 
 /** The whole reload by the real rules, from the request to the hand back on the gun: first standing, then the same moments crouched. */
-private fun load(name: String, weapon: Weapon, from: Double, rounds: Int = 5, shown: List<Int>? = null) {
-    // With chosen ticks there is a man 8 metres ahead, so that he fires as soon as he can.
-    val foes = if (shown == null) emptyList() else range().foes.take(1).map { it.copy(pos = Vec2(30.0, 102.0)) }
+private fun load(name: String, weapon: Weapon, from: Double, rounds: Int = 5, shown: List<Int>? = null, stop: Int? = null) {
+    // With chosen ticks there is a man 8 metres ahead, so that he fires as soon as he can. A roll stops him before that.
+    val foes = if (shown == null || stop != null) emptyList() else range().foes.take(1).map { it.copy(pos = Vec2(30.0, 102.0)) }
     val world = range().copy(foes = foes).world(seed = 7, Options(autoReload = false))
     world.foes.forEach { it.hp = 1e6 }
     world.soldier.hand = Slot.entries.first { it.fits(weapon) }
@@ -202,7 +202,7 @@ private fun load(name: String, weapon: Weapon, from: Double, rounds: Int = 5, sh
     val drawn = shown ?: (0 until LOAD_FRAMES).map { 1 + it * (last - 1) / (LOAD_FRAMES - 1) }
     val cells = listOf(0.0, 1.0).associateWith { mutableListOf<Cell>() }
     for (tick in 1..drawn.last()) {
-        Rules.BASE.step(world, Input(reload = tick == 1))
+        Rules.BASE.step(world, Input(reload = tick == 1, roll = tick == stop, mx = if (tick == stop) 1.0 else 0.0))
         recent.observe(world)
         if (tick !in drawn) continue
         val fired = if (recent.sinceShot == 0L) ", shot" else ""
@@ -235,6 +235,10 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
     "pistol load" to { load("hold-load-pistol", Weapon.PISTOL, from = 320.0) },
     "shotgun load" to { load("hold-load-shotgun", Weapon.SHOTGUN, from = 320.0, rounds = 3) },
     "shell shot" to { load("hold-shell-shot", Weapon.SHOTGUN, from = 320.0, rounds = 0, shown = listOf(9, 12, 14, 16, 17, 18, 19, 20, 21, 24, 28, 34)) },
+    "shell stopped" to { load("hold-shell-stopped", Weapon.SHOTGUN, from = 320.0, rounds = 0, stop = 14, shown = (13..24).toList()) },
+    "belt start" to { load("hold-belt-start", Weapon.LMG, from = 320.0, stop = 999, shown = (2..24 step 2).toList()) },
+    "belt stopped" to { load("hold-belt-stopped", Weapon.LMG, from = 320.0, stop = 60, shown = listOf(59, 62, 64, 66, 67, 68, 69, 70, 71, 72, 73, 75)) },
+    "sniper shot" to { load("hold-sniper-shot", Weapon.SNIPER, from = 40.0, rounds = 0, shown = (42..53).toList()) },
     "sniper load" to { load("hold-load-sniper", Weapon.SNIPER, from = 40.0, rounds = 3) },
     "sniper left" to { load("hold-load-sniper-left", Weapon.SNIPER, from = 320.0, rounds = 3) },
     "belt load" to { load("hold-load-belt", Weapon.LMG, from = 320.0) },

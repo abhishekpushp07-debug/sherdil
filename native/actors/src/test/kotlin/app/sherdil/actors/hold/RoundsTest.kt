@@ -18,11 +18,15 @@ import app.sherdil.rules.Weapon.SNIPER
 import app.sherdil.rules.Weapon.UBGL
 import app.sherdil.rules.reloadTicks
 import kotlin.math.hypot
+import app.sherdil.rules.DT
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /** Shells, cartridges and belts. Ticks count completed ticks, and tick 1 carries the request. */
 class RoundsTest {
@@ -60,6 +64,10 @@ class RoundsTest {
             if (gap(round.at, feed(SNIPER)) < 0.03) assertTrue(frame.bolt > 0.0, "It goes into a closed action on tick $tick")
         }
         for (tick in closed) {
+            // On the first tick of the last stage the bolt has not moved yet, and he has let the cartridge go.
+            val open = (tick downTo 1).first { film[it].bolt == 1.0 } - 1
+            assertTrue(gap(film[open].box!!.at, feed(SNIPER)) < 0.002, "It is ${gap(film[open].box!!.at, feed(SNIPER))} m over the action when the bolt starts to close")
+            assertTrue(gap(film[open].left.at, feed(SNIPER) + partGrip(SNIPER)) < 0.002, "He lets it go above the action")
             assertNull(film[tick].box, "The bolt is over it")
             assertNotNull(film[tick - 1].box, "It lies in the action until the bolt is over it")
         }
@@ -87,6 +95,8 @@ class RoundsTest {
                 if (tick < 180 && belt.at != feed(LMG)) assertTrue(film[tick].lid == 1.0, "A belt goes through the closed cover on tick $tick")
             }
             assertEquals(left > 0, film[1..90].all { it.box != null }, "What is left of the old belt stays in until the middle")
+            val old = film.ticks.filter { film[it].box?.fresh == false }.maxOfOrNull { gap(film[it].box!!.at, feed(LMG)) } ?: 0.0
+            assertEquals(left > 0, old > 0.15, "The old belt with $left rounds comes $old m out")
             assertEquals(support(LMG), film[200].left.at)
         }
     }
@@ -110,14 +120,103 @@ class RoundsTest {
 
     private operator fun Film.get(range: IntRange) = range.map { this[it] }
 
+    private fun givenUp(cut: Int, after: Int) =
+        film(LMG, rounds = 40, reserve = 100, ticks = cut + after) { Input(reload = it == 1, roll = it == cut, mx = if (it == cut) 1.0 else 0.0) }
+
     @Test
-    fun `Belt · a cover that was open when he gave up does not close by itself`() {
-        for (cut in listOf(40, 60, 90)) {
-            val film = film(LMG, rounds = 40, reserve = 100, ticks = cut + 12) { if (it == cut) Input(swap = Slot.SIDE) else Input(reload = it == 1) }
-            val lid = film[cut - 1].lid
-            assertTrue(lid > 0.0)
-            assertTrue((cut..cut + 10).all { film[it].lid == lid }, "Given up on $cut")
-            assertEquals(support(LMG), film[cut + 8].left.at)
+    fun `Belt · when he gives up, his hand shuts the cover before the gun can be steady again`() {
+        val settle = ceil(LMG.settle / DT).toInt()
+        for (cut in 2..91) {
+            val film = givenUp(cut, after = settle)
+            assertEquals(0.0, film[cut + settle].lid, "Given up on $cut")
+            assertTrue(gap(film[cut + settle].left.at, support(LMG)) < 1e-9, "Given up on $cut")
+            for (tick in cut..cut + settle) {
+                val (was, now) = film[tick - 1] to film[tick]
+                assertTrue(abs(now.lid - was.lid) < 0.3, "Given up on $cut, the cover jumps by ${now.lid - was.lid} on tick $tick")
+                if (now.lid != was.lid) assertTrue(gap(now.left.at, lidHinge(feed(LMG), now.lid) * LID_END) < 0.05, "Given up on $cut, the cover moves by itself on tick $tick")
+            }
+        }
+    }
+
+    @Test
+    fun `Belt · he can begin again and give up again while the cover is closing`() {
+        for (again in 41..60) for (cut in again + 1..again + 30 step 3) {
+            // A roll cannot start on every tick, so a swap ends the second try.
+            val film = film(LMG, rounds = 40, reserve = 100, ticks = cut + 20) { Input(reload = it == 1 || it >= again, roll = it == 40, mx = if (it == 40) 1.0 else 0.0, holdFire = true) }
+            for (tick in film.ticks) assertTrue(abs(film[tick].lid - film[tick - 1].lid) < 0.3, "Again on $again: the cover jumps on tick $tick")
+            assertTrue(film.fastest().first < PALM_LIMIT, "Again on $again: ${film.fastest()}")
+        }
+    }
+
+    /** The receiver and the fore-end as the look tool draws them, up to 22 and 40 cm ahead of the grip. */
+    private fun insideLmg(at: Vec3): Boolean {
+        val bore = SOCKETS.getValue(LMG).muzzle.y
+        val receiver = abs(at.x) < 0.02 && at.y in bore - 0.04..bore + 0.02 && at.z in -0.22..0.05
+        val wood = abs(at.x) < 0.021 && at.y in 0.0275..0.0725 && at.z in -0.395..-0.22
+        val barrel = abs(at.x) < 0.009 && abs(at.y - bore) < 0.009 && at.z < -0.22
+        return receiver || wood || barrel
+    }
+
+    @Test
+    fun `Belt · his hand goes round the gun, never through it`() {
+        for (film in listOf(film(LMG, 0, 100, 200), film(LMG, 40, 100, 200)) + (2..91).map { givenUp(it, after = 18) }) {
+            assertEquals(support(LMG), film[0].left.at, "He begins with his hand on the gun")
+            for (tick in film.ticks) for (frame in film.during(tick)) {
+                val at = frame.left.at
+                // The palm rests a little inside the wood it holds.
+                if (gap(at, support(LMG)) > 0.03) assertTrue(!insideLmg(at), "On tick $tick of ${film.ticks.last} the palm is in the gun at $at")
+            }
+        }
+    }
+
+    /** By tick 91, the last on which the rules let him give up, the hand has closed on the old belt. */
+    @Test
+    fun `Belt · the old one stays in the tray when he gives up`() {
+        for (cut in 85..91) {
+            val film = givenUp(cut, after = 18)
+            for (tick in cut..cut + 18) for (frame in film.during(tick)) {
+                assertTrue(gap(frame.box!!.at, feed(LMG)) < 1e-9, "Given up on $cut, the belt is ${gap(frame.box.at, feed(LMG))} m out on tick $tick")
+            }
+        }
+    }
+
+    @Test
+    fun `Belt · an open cover is shut when he fires`() {
+        val world = duel(Options(autoReload = false)).also { it.arm(LMG, 40) }
+        world.soldier.ammo.add(LMG.calibre!!, 100)
+        val recent = Recent(world.soldier.id)
+        var open = false
+        var lid = 0.0
+        repeat(200) {
+            val tick = it + 1
+            Rules.BASE.step(world, Input(reload = tick == 1, roll = tick == 60, mx = if (tick == 60) 1.0 else 0.0, holdFire = tick <= 60))
+            recent.observe(world)
+            val was = lid
+            lid = recent.hands(pouchFrom(LMG))!!.lid
+            open = open || lid == 1.0
+            if (world.events.any { event -> event is Event.Shot && event.who == world.soldier.id }) {
+                assertTrue(open, "He fired before he opened the cover")
+                assertTrue(was == 0.0 && lid == 0.0, "He fires on tick $tick with the cover up")
+                return
+            }
+        }
+        fail("He never fired")
+    }
+
+    @Test
+    fun `Interrupted · a round in his hand goes back to the pouch and never along the gun`() {
+        for (weapon in listOf(SHOTGUN, SNIPER)) for (cut in 2..reloadTicks(weapon) * 2) {
+            val film = film(weapon, rounds = 1, reserve = 3, ticks = cut + 12) { Input(reload = it == 1, roll = it == cut, mx = if (it == cut) 1.0 else 0.0) }
+            for (tick in cut..cut + 12) {
+                val now = film[tick].box
+                if (now != null) assertTrue(now.at.z > feed(weapon).z - 0.05, "$weapon stopped on $cut: the round goes along the fore-end on tick $tick")
+                val was = film[tick - 1].box
+                if (now == null && was != null && gap(was.at, feed(weapon)) > 0.03) {
+                    assertTrue(gap(film[tick].left.at, pouchFrom(weapon)) < 0.01, "$weapon stopped on $cut: the round is gone at ${was.at}")
+                }
+            }
+            assertNull(film[cut + 12].box)
+            assertEquals(support(weapon), film[cut + 12].left.at)
         }
     }
 
@@ -157,10 +256,9 @@ class RoundsTest {
             assertEquals(Vec3.ZERO, film[shot].second.right, "$weapon fires with his hand off the grip")
             assertEquals(0.0, film[shot].second.bolt, "$weapon fires with an open bolt")
             assertTrue((shot + 3 until film.size).all { gap(film[it].second.left.at, support(weapon)) < 1e-9 }, "$weapon is not held again after three ticks")
-            // The sniper may have the next cartridge in his hand by then. It goes home with the hand, and none comes after it.
-            val shown = if (weapon == SHOTGUN) 1 else 3
-            assertTrue((shot + shown until film.size).all { film[it].second.box == null }, "$weapon shows another round")
-            val fastest = film.zipWithNext().maxOf { (a, b) -> maxOf(gap(a.second.left.at, b.second.left.at), gap(a.second.right, b.second.right)) }
+            // The sniper may have the next cartridge in his hand by then. He closes his hand round it.
+            assertTrue((shot + 1 until film.size).all { film[it].second.box == null }, "$weapon shows another round")
+            val fastest = film.zipWithNext().maxOf { (a, b) -> step(a.second, b.second) }
             assertTrue(fastest < PALM_LIMIT, "$weapon: a palm goes $fastest m in a tick")
         }
     }
