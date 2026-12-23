@@ -688,3 +688,15 @@ separate rail inspection has 40 views. The 30 Hz encoding measures
 playback cadence only. NightApproachTest reproduced the approach tape
 byte for byte and matched world fingerprints at the two simulated refresh
 rates. The held-fire run in the exposed yard reached zero health at tick 785.
+
+**Android ridge run.** The debug APK at runtime revision `e86187c34`
+had SHA-256 `3ff419b58dcca453c08e91dc53017a13e01e49e46e91dcdffb492c22e42ba006`.
+On the API 26 software emulator a System UI timeout took focus away
+from the game. After choosing Wait and repeating the mission-entry
+check in the same process, Pehli Raat reported ready and submitted
+three frames. The 960 × 540 screenshot includes system UI and the
+game HUD. Its SHA-256 was
+`7bd702e5ffa01e8fd52b16366a899fb7dbe428060230f19b421b5ac6ae18db9e`.
+The emulator skipped frames. This run establishes a recovered launch
+only. Airplane mode, frame pacing and thermal endurance on a physical
+phone remain unverified.
