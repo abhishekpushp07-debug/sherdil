@@ -4,6 +4,8 @@ import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.withMinds
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
+import app.sherdil.rules.Event
+import app.sherdil.rules.Feed
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Gun
 import app.sherdil.rules.Part
@@ -22,26 +24,38 @@ class Fighter {
     /** While true he stays where he is and covers the others, down for as short a time as he can. */
     var holds = false
 
+    /**
+     * Another phase sets this in every tick in which it needs his hands, to throw something for example. In the next tick
+     * the fight then leaves him standing where he is and clears the mark. Afterwards he goes on, with a new warning before he fires.
+     */
+    var busy = false
+
     /** Whose front he keeps out of while he walks, as he last saw him. */
     var avoid: Avoid? = null
 
+    /** His squad wants one blind burst from him. */
+    internal var blind = false
     internal var route = Route()
     internal var plan: Plan? = null
 
     internal fun copy() = Fighter().also {
         it.spot = spot
         it.holds = holds
+        it.busy = busy
         it.avoid = avoid
         it.route = route.copy()
         it.plan = plan
+        it.blind = blind
     }
 
     internal fun digest(into: Digest) = with(into) {
         addOptional(spot) { it.digest(this) }
         add(holds)
+        add(busy)
         addOptional(avoid) { it.digest(this) }
         route.digest(this)
         addOptional(plan) { it.digest(this) }
+        add(blind)
     }
 }
 
@@ -117,8 +131,14 @@ private class Request(val foe: Long, var wish: Wish) {
 /** What all searches together may spend in one tick, counted in nodes. */
 private const val NODES_PER_TICK = 1500
 
+/** A choice of cover also looks at every place near him, which takes about as long as this many nodes. */
+private const val LOOKING_ROUND = 200
+
 /** Naming the areas of a grid again takes as long as one node for this many cells. */
 private const val CELLS_PER_NODE = 35
+
+/** A reload carries this many metres. */
+private const val RELOAD_NOISE = 5.0
 
 private const val PART = "n023"
 
@@ -129,18 +149,39 @@ class Fighting private constructor() : Part {
 
     /** Everyone who has fought has a gun of his own, and it stays as he left it. */
     private val guns = sortedMapOf<Long, Gun>()
+    /** Ticks left of a reload that someone has begun. Whatever interrupts him, he still has to do the rest. */
+    private val reloads = sortedMapOf<Long, Int>()
     private val requests = ArrayDeque<Request>()
     private val seeker = PathSearch()
 
     /** Whether the seeker holds the first request. A copy starts without that memory and searches the same nodes again. */
     private var seeking = false
 
-    /** Work on the grid that the next search tick must pay for. */
+    /** Work on the grid and on choices of cover that the searches of this tick must pay for. */
     private var owed = 0
+
+    /** Nodes spent on choices and searches in the last tick, for tests and timing. */
+    internal var spentLastTick = 0
+        private set
 
     operator fun get(foe: Foe): Fighter = fighters.getOrPut(foe.id) { Fighter() }
 
     internal fun gunOf(world: World, foe: Foe) = guns.getOrPut(foe.id) { world.newGun(foe.kind.weapon) }
+
+    /** One tick of changing his magazine. True once the gun is full. */
+    internal fun reload(world: World, foe: Foe, gun: Gun): Boolean {
+        val left = reloads[foe.id] ?: seconds(gun.weapon.run { if (feed == Feed.PER_ROUND) reload * magazine else reload }).also {
+            world.events += Event.Noise(foe.id, foe.pos, RELOAD_NOISE)
+        }
+        if (left > 1) {
+            reloads[foe.id] = left - 1
+            return false
+        }
+        reloads -= foe.id
+        gun.rounds = gun.weapon.magazine
+        gun.warned = false
+        return true
+    }
 
     /** His fight is over, so his body and his place are free again. */
     internal fun standDown(foe: Foe) {
@@ -148,6 +189,8 @@ class Fighting private constructor() : Part {
         if (fighter.plan == null) return
         fighter.plan = null
         fighter.spot = null
+        fighter.blind = false
+        fighter.busy = false
         forget(foe)
         foe.posture = Posture.OPEN
         foe.aiming = false
@@ -174,6 +217,14 @@ class Fighting private constructor() : Part {
             it.spent = 0
         }
         seeking = false
+    }
+
+    /** Whether the tick has room for one more choice of cover. If not, he waits for his turn. */
+    internal val canChoose get() = owed + LOOKING_ROUND + FLOOD_NODES <= NODES_PER_TICK
+
+    internal fun choose(world: World, foe: Foe, threat: Vec2): Spot? {
+        owed += LOOKING_ROUND
+        return bestSpot(world, foe, threat) { owed += it }
     }
 
     /** Puts a foe in the queue for a path, hidden from the threat if there is one. A goal in plain reach needs no search. */
@@ -244,6 +295,7 @@ class Fighting private constructor() : Part {
                 this[foe].route.stuck = false
             }
         }
+        spentLastTick = NODES_PER_TICK - left
         return budget - left
     }
 
@@ -262,6 +314,7 @@ class Fighting private constructor() : Part {
         it.owed = owed
         for ((id, fighter) in fighters) it.fighters[id] = fighter.copy()
         for ((id, gun) in guns) it.guns[id] = gun.copy()
+        it.reloads.putAll(reloads)
         for (request in requests) it.requests += request.copy()
     }
 
@@ -278,6 +331,10 @@ class Fighting private constructor() : Part {
             add(gun.bloomIdleTicks)
             add(gun.cooldown)
             add(gun.burstShots)
+        }
+        addAll(reloads.entries) { (id, left) ->
+            add(id)
+            add(left)
         }
         addAll(requests) { it.digest(this) }
         add(owed)
