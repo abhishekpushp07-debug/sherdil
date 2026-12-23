@@ -46,7 +46,7 @@ class Recent(private val who: Long) {
     private val wounds = Wounds(who)
     private val raise = Raise()
     private val duck = Duck()
-    private val drawn = Drawn()
+    private val drawn = DrawnIn()
 
     /**
      * Both hands on the soldier's gun, or null without one. A fraction of 1 means the last completed tick and 0 the one

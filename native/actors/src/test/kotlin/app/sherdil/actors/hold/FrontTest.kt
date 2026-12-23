@@ -206,7 +206,7 @@ class FrontTest {
 
     @Test
     fun `whoever asks twice for one moment sees the same gun`() {
-        val drawn = Drawn()
+        val drawn = DrawnIn()
         assertEquals(0.0, drawn.toward(0.0, 1.0))
         val once = drawn.toward(1.0, 1.5)
         assertTrue(once > 0 && once < 0.2)

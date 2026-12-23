@@ -99,7 +99,7 @@ internal class Duck {
  * How far the gun is drawn in. It remembers what was drawn last, so that the gun never goes faster than a man can move it.
  * Asked twice for one moment it answers the same.
  */
-internal class Drawn {
+internal class DrawnIn {
     private var at: Double? = null
     private var share = 0.0
 
