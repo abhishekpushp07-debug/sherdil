@@ -61,7 +61,7 @@ private val KITS: Map<FoeKind, Kit> = mapOf(
     })),
     FoeKind.BANDOOKCHI to Kit(0x50452f, 0x3d3629, CHEST_RIG, SHORT_SCARF),
     FoeKind.DHAAVA to Kit(0x3c352c, 0x2c2822, BALACLAVA, HOOD_DOWN, bulk = -0.006),
-    FoeKind.GOLABAAZ to Kit(0x564a38, 0x3d382f, SATCHEL, CLOSE_CAP, gear = {
+    FoeKind.GOLABAAZ to Kit(0x564a38, 0x3d382f, SATCHEL, WOOL_CAP, gear = {
         sling(BAND, 1.0, 0.065)
         // Grenades ride on the strap across his chest.
         val (path, out) = across(1.0, 0.030)
@@ -72,7 +72,7 @@ private val KITS: Map<FoeKind, Kit> = mapOf(
         }
     }),
     FoeKind.MACHINEGUN to Kit(0x47423a, 0x35322d, WOOL_CAP, WIDE_SCARF, bulk = BIG, gear = { bandolier(1.0) }),
-    FoeKind.NISHANCHI to Kit(0x3a3427, 0x2e2920, CLOAK, HOOD, BALACLAVA),
+    FoeKind.NISHANCHI to Kit(0x3a3427, 0x2e2920, CLOAK, RAGGED_HOOD, WOOL_CAP, SHORT_SCARF),
     FoeKind.DHAALWALA to Kit(0x403a32, 0x302c26, PLAIN_HELMET, WAISTCOAT, SHORT_SCARF),
     FoeKind.RADIOWALA to Kit(0x4a4030, 0x38322a, SHORT_SCARF, gear = {
         for (side in listOf(1.0, -1.0)) {
@@ -106,7 +106,7 @@ private val KITS: Map<FoeKind, Kit> = mapOf(
         turned(GREY, Vec3(0.0, 1.22, 0.214) - along * 0.52, 0.0 to 40.0, 20.0 to 58.0, 90.0 to 58.0, 100.0 to 50.0, 1000.0 to 50.0, 1000.0 to 56.0, 1040.0 to 56.0, 1040.0 to 42.0, 700.0 to 42.0, axis = along)
         for (k in listOf(0.22, 0.80)) turned(BLACK, Vec3(0.0, 1.22, 0.214) + along * (k - 0.52), 0.0 to 55.0, 35.0 to 55.0, axis = along)
     })),
-    FoeKind.DRONEWALA to Kit(0x40392f, 0x322d26, HOOD_DOWN, CLOSE_CAP, gear = {
+    FoeKind.DRONEWALA to Kit(0x40392f, 0x322d26, HOOD_DOWN, gear = {
         for (side in listOf(1.0, -1.0)) {
             val line = listOf(Vec3(0.090, 1.12, -0.13), Vec3(0.095, 1.28, -0.13), Vec3(0.098, 1.41, -0.06), Vec3(0.098, 1.445, 0.02), Vec3(0.060, 1.40, 0.11), Vec3(0.0, 1.30, 0.13))
             JACKET.drape(through(line.map { Vec3(it.x * side, it.y, it.z) }, 5), 0.002).let { (path, out) -> strap(BAND, path, out, 0.035, 0.004) }
@@ -186,7 +186,7 @@ private fun Mesh.cloth(hex: Int, bulk: Double): Mesh {
 
 /** The machine-gunner is a big man in a padded jacket. */
 private const val BIG = 0.045
-private val HEADWEAR = setOf(WOOL_CAP, CLOSE_CAP, SLACK_CAP, PLAIN_HELMET, HOOD, HEAVY_HELMET)
+private val HEADWEAR = setOf(WOOL_CAP, SLACK_CAP, PLAIN_HELMET, HEAVY_HELMET)
 private val SCARVES = setOf(SCARF, SHORT_SCARF, WIDE_SCARF)
 private val WORK_JACKET_MESH by lazy { sculpted(listOf(WORK_JACKET_PIECE)) }
 private val WORK_TROUSERS_MESH by lazy { sculpted(listOf(WORK_TROUSERS_PIECE)) }
@@ -195,12 +195,22 @@ private val COMMON = PARTS.filterKeys { it.startsWith("boot") || it.startsWith("
 private fun dressed(kit: Kit): Mesh {
     val coated = COAT in kit.worn || TUNIC in kit.worn
     // Skin and hair under a cap, a mask or cloth are never seen.
-    val hidden = listOfNotNull(MASK.takeIf { BALACLAVA in kit.worn }, SCARF_FIELD.takeIf { kit.worn.any { it in SCARVES } }, JACKET)
-    val head = PARTS.getValue("head").without { p -> hidden.minOf { it.at(p) } < -0.002 || kit.worn.any { it in HEADWEAR } && p.y > 1.665 - 0.10 * (p.z + 0.09) && HAIR.at(p) < 0.002 }
+    val hidden = listOfNotNull(MASK.takeIf { BALACLAVA in kit.worn }, JACKET)
+    // The chin moves over a scarf, so the skin goes on well below its edge.
+    val scarf = kit.worn.any { it in SCARVES }
+    val head = PARTS.getValue("head").without { p -> hidden.minOf { it.at(p) } < -0.002 || scarf && SCARF_FIELD.at(p) < -0.002 && p.y < 1.455 || kit.worn.any { it in HEADWEAR } && p.y > 1.665 - 0.10 * (p.z + 0.09) && HAIR.at(p) < 0.010 }
     val parts = COMMON + head + WORK_TROUSERS_MESH.cloth(kit.trousers, kit.bulk * 0.6) +
         listOfNotNull(WORK_JACKET_MESH.takeIf { !coated }?.cloth(kit.jacket, kit.bulk)) + kit.worn.map { it.mesh } +
         MeshBuilder().apply(kit.gear).build() + kit.rigid.map { (bone, work) -> Smith(true, bone.joint).apply(work).build() }
     return merged(parts.filter { it.triangles > 0 })
+}
+
+private val FIRM = setOf(CHEST_RIG, WAISTCOAT, PLATES, GUARDS)
+
+/** The parts of it that a man who lies on them cannot press flat, for the table in Bulk.kt. */
+fun foeFirm(kind: FoeKind): List<Mesh> = KITS.getValue(kind).let { kit ->
+    val loads = if (kind == FoeKind.RADIOWALA || kind == FoeKind.TOPWALA) kit.rigid.map { (bone, work) -> Smith(true, bone.joint).apply(work).build() } else emptyList()
+    listOf(WORK_JACKET_MESH.cloth(kit.jacket, kit.bulk), WORK_TROUSERS_MESH.cloth(kit.trousers, kit.bulk * 0.6), MeshBuilder().apply(kit.gear).build()) + kit.worn.filter { it in FIRM }.map { it.mesh } + loads
 }
 
 private val WARDROBE = FoeKind.entries.associateWith { lazy { dressed(KITS.getValue(it)) } }

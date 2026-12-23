@@ -9,6 +9,7 @@ import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** The end of a won night, on a disk that fails. */
@@ -17,8 +18,9 @@ class WinTest {
     private val reward = Claim(5, "camp_won")
 
     /** Run 5 has a checkpoint and has just been won. */
-    private fun played(begun: Boolean = true) = MemoryFiles().also { disk ->
+    private fun played(lost: String? = null, begun: Boolean = true) = MemoryFiles().also { disk ->
         if (begun) ProfileStore(disk).begin(5)
+        lost?.let(disk.content::remove)
         assertEquals(Saved.Done, CheckpointStore(disk, RECORDS).save(capture(rounds = 5, attempt = 5)))
     }
 
@@ -36,17 +38,22 @@ class WinTest {
 
     @Test
     fun `Win · wherever the disk stops, the night is still offered or all of it is there, and asking again pays it once`() {
-        val steps = FaultyFiles(played(), at = Int.MAX_VALUE, Fault.DIES).also { ProfileStore(it).win() }.steps
-        for (fault in Fault.entries) for (at in 0 until steps) {
-            val disk = played()
-            val case = "$fault at $at of $steps"
-            val said = try { ProfileStore(FaultyFiles(disk, at, fault)).win().pay } catch (_: IOException) { null }
-            assertHonest(disk, case)
-            // When the disk fails after both files have the reward, no call can tell the host. It is in claimed all the same.
-            val untold = said == null && disk.content["profile.save"].contentEquals(disk.content["profile.copy"]) && reward in ProfileStore(disk).open().claimed
-            val paid = said.orEmpty().toList() + ProfileStore(disk).win().pay + ProfileStore(disk).win().pay
-            assertWon(disk, if (untold) paid + reward else paid, case)
+        // One of the two files may have been lost before.
+        for (lost in listOf(null, "profile.save", "profile.copy")) {
+            val steps = FaultyFiles(played(lost), at = Int.MAX_VALUE, Fault.DIES).also { ProfileStore(it).win() }.steps
+            for (fault in Fault.entries) for (at in 0 until steps) assertWonAfter(fault, at, lost)
         }
+    }
+
+    private fun assertWonAfter(fault: Fault, at: Int, lost: String?) {
+        val disk = played(lost)
+        val case = "$fault at $at without $lost"
+        val said = try { ProfileStore(FaultyFiles(disk, at, fault)).win().pay } catch (_: IOException) { null }
+        assertHonest(disk, case)
+        // When the disk fails after both files have the reward, no call can tell the host. It is in claimed all the same.
+        val untold = said == null && disk.content["profile.save"].contentEquals(disk.content["profile.copy"]) && reward in ProfileStore(disk).open().claimed
+        val paid = said.orEmpty().toList() + ProfileStore(disk).win().pay + ProfileStore(disk).win().pay
+        assertWon(disk, if (untold) paid + reward else paid, case)
     }
 
     private fun assertHonest(disk: Files, case: String) {
@@ -102,13 +109,31 @@ class WinTest {
     }
 
     @Test
-    fun `Win · a night of an attempt that the profile does not know pays nothing, so it stays on offer`() {
+    fun `Win · a night of an attempt that the profile does not know pays nothing, and it is over`() {
         val disk = played(begun = false)
-        repeat(2) { assertEquals(Won(izzat = 100, counted = false, emptySet()), ProfileStore(disk).win()) }
+        repeat(2) { assertEquals(Won(izzat = 100, counted = false, later = false, emptySet()), ProfileStore(disk).win()) }
         assertEquals(best, ProfileStore(disk).open().levels.best["camp"])
-        // Its begin had failed, and the host asks for it again too late.
-        ProfileStore(disk).begin(5)
-        assertTrue(offered(disk))
+        assertTrue(!offered(disk))
+    }
+
+    @Test
+    fun `Win · after a lost profile, a won night neither hides nor pushes out the run that he did not finish`() {
+        val disk = MemoryFiles()
+        val profiles = ProfileStore(disk)
+        val store = CheckpointStore(disk, RECORDS, profiles::open)
+        fun play(attempt: Long) {
+            profiles.begin(attempt)
+            assertEquals(Saved.Done, store.save(capture(rounds = attempt.toInt(), attempt = attempt)))
+        }
+        fun offered() = assertIs<Found.Game>(store.offer(Difficulty.JAWAN)).header.attempt
+        play(3)
+        play(5)
+        for (name in listOf("profile.save", "profile.copy")) disk.content.remove(name)
+        profiles.win()
+        assertEquals(3, offered())
+        play(7)
+        profiles.win(7, "ridge", best) { it }
+        assertEquals(3, offered())
     }
 
     @Test
@@ -116,15 +141,16 @@ class WinTest {
         val disk = played()
         for (attempt in 6L..8L) ProfileStore(disk).begin(attempt)
         // Attempt 6 was lost, and nobody tells the profile. The first won night comes after it.
-        repeat(2) { again -> assertEquals(Won(izzat = 90, counted = true, if (again == 0) setOf(reward) else emptySet()), ProfileStore(disk).win()) }
-        val none = Won(izzat = 90, counted = false, emptySet())
+        repeat(2) { again -> assertEquals(Won(izzat = 90, counted = true, later = false, if (again == 0) setOf(reward) else emptySet()), ProfileStore(disk).win()) }
+        val none = Won(izzat = 90, counted = false, later = true, emptySet())
         // Another night of the same mission, with a better time, and one on another level.
         for ((attempt, win) in mapOf(7L to Best(ticks = 5, Difficulty.COMMANDO), 8L to Best(ticks = 4, Difficulty.SHERDIL))) {
             repeat(2) { assertEquals(none, ProfileStore(disk).win(attempt, "camp", win) { error("The izzat of this mission is counted") }) }
             assertEquals(win, ProfileStore(disk).open().levels.best["camp"])
         }
-        assertEquals(setOf(5L, 7L, 8L), ProfileStore(disk).open().counted, "These nights are over, and the lost one is not")
+        repeat(2) { assertEquals(none, ProfileStore(disk).win(77, "camp", best) { error("Nobody knows this attempt") }) }
+        assertEquals(setOf(5L, 7L, 8L, 77L), ProfileStore(disk).open().counted, "These nights are over, and the lost one is not")
         ProfileStore(disk).begin(9)
-        assertEquals(Won(izzat = 91, counted = true, setOf(Claim(9, "ridge_won"))), ProfileStore(disk).win(9, "ridge", best) { it + 1 })
+        assertEquals(Won(izzat = 91, counted = true, later = false, setOf(Claim(9, "ridge_won"))), ProfileStore(disk).win(9, "ridge", best) { it + 1 })
     }
 }

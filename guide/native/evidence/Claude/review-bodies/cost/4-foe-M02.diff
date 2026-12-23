@@ -1,0 +1,27 @@
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/foe/FoeBody.kt b/native/actors/src/main/kotlin/app/sherdil/actors/foe/FoeBody.kt
+index 925b782c5..e20bce6b0 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/foe/FoeBody.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/foe/FoeBody.kt
+@@ -78,7 +78,7 @@ class FoeBody(val id: Long, private val seed: Long = 0) {
+ 
+     /** A share of the way from the tick before to the last one. Null for a foe who was never in the world. */
+     fun sample(fraction: Double): FoeMoment? {
+-        val fall = fall ?: return if (known) living.sample(fraction, walker.sample(fraction)) else null
++        val fall = fall ?: return if (known) living.sample(fraction, walker.sample(fraction, arms = !living.armed)) else null
+         return fall.at(died?.let { (tick - it + fraction) * DT } ?: fall.seconds)
+     }
+ }
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/foe/Living.kt b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Living.kt
+index d92669c99..f8e7e416f 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/foe/Living.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Living.kt
+@@ -58,6 +58,9 @@ internal class Living(private val id: Long) {
+     private var weapon: Weapon? = null
+     private var seen = false
+ 
++    /** Then the hold sets both arms. */
++    val armed get() = weapon != null
++
+     /** Where the gun points, in degrees clockwise from north, going on past 360, and up. */
+     private val heading = Channel(0.0)
+     private val pitch = Channel(0.0)
