@@ -6,6 +6,7 @@ from zipfile import ZipFile
 import numpy as np
 
 from night_rail_contact import intersections, joints, obstacles, rig, route
+from night_stair_feet import NON_LEG
 
 
 def hand_error(pose):
@@ -19,7 +20,7 @@ def hand_error(pose):
     return max(np.linalg.norm(right - gun[:, 3]), np.linalg.norm(left - gun @ [0, .07, -.34, 1]))
 
 
-def check(package, recording, reference):
+def check(package, recording, reference, stair_legs=False):
     with ZipFile(package) as apk:
         skin, faces = rig(apk, "insas")
         scene = obstacles(apk)
@@ -28,7 +29,10 @@ def check(package, recording, reference):
     contacts = 0
     for frame, position, player in route(recording):
         _, before, original = prior[frame - 1]
-        if position != before or (not 255 < frame < 264 and player != original):
+        same = player == original
+        if stair_legs and (251 <= frame <= 259 or 310 <= frame <= 314):
+            same = np.array_equal(joints(player)[NON_LEG], joints(original)[NON_LEG])
+        if position != before or (not 255 < frame < 264 and not same):
             raise ValueError(f"Changed route, shot or pose outside the release at {frame}")
         if not 255 <= frame <= 264:
             continue
@@ -62,5 +66,7 @@ if __name__ == "__main__":
     parser.add_argument("package", type=Path)
     parser.add_argument("recording", type=Path)
     parser.add_argument("--reference", required=True, type=Path, help="Loaded route before the release change")
+    parser.add_argument("--stair-legs", action="store_true",
+                        help="Allow only the leg changes checked separately by night_stair_feet.py")
     args = parser.parse_args()
-    raise SystemExit(check(args.package, args.recording, args.reference))
+    raise SystemExit(check(args.package, args.recording, args.reference, args.stair_legs))
