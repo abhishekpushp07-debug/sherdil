@@ -27,6 +27,7 @@
 | B15 | chowki7-waits8 (seed 8), 222.17 s, then every 6.4 s from 234.37 to at least 260 s | Six men (107, 109, 110, 111, 114, 115) leave cover in the same tick, step out and kneel again within a second. None of them warns or fires between 234 and 262 s | Not found yet; Alert men seem to share one clock | M13 | Open (`WATCH-chowki7-waits8-together.jpg`) |
 | B16 | chowki7-waits (seed 1), 67.6 to 75.9 s, 78.1 s | Men 105 and 106 stand in the same place, to 10 cm, for 205 ticks; later 105 runs through 104. In `varies` 104, 105 and 106 die in one heap for that reason | Nothing keeps two men apart | M13 | Open (`WATCH-chowki7-varies-fall105.jpg`) |
 | B17 | Chowki 7 at `12bc9c5d8`, Jawan, 40 varied starts | A beginner who follows the text wins 10 (at the hut) or 15 (at the marks) of 40; the same beginner in the dark yard wins 30, the open player beside the hut 0 | After the devices are placed no marker leads him on. The text sends him into the light of the hut's lamp, seen from 45 m instead of 22.5 | M19 | Cure being built: marker and text lead to the trench |
+| B18 | first mission, no film | The soldier can bandage himself since `193fe065`, but no text and no moment tells the player. An honest beginner never does it, and the tables must say so | The hint is not planned in any pocket; the bar (N032) and the button (N033) are | M18 asks the lead | Open |
 
 The nights can be played again: probe, patch and starts are in [WATCH-nights](WATCH-nights).
 
