@@ -42,6 +42,7 @@ internal class ChaseCamera {
     private val optic = FieldOptic()
     private var landscape = false
     private val posture = LowStancePose()
+    private val coverLook = CoverLook()
     val assistance = AssistedYaw()
     var fov = 46.0
         private set
@@ -138,17 +139,22 @@ internal class ChaseCamera {
         val low = posture.prone
         val pivot = .90 - .48 * low
         val boom = 1.0 - .30 * low * (1.0 - room)
-        val reach = boom * (yardReach + room * (4.25 * cos(inside) - yardReach))
-        val lift = boom * (yardLift + room * (4.25 * sin(inside) - yardLift))
+        val normalReach = boom * (yardReach + room * (4.25 * cos(inside) - yardReach))
+        val normalLift = boom * (yardLift + room * (4.25 * sin(inside) - yardLift))
         val shoulder = altitude + 1.98 - 1.26 * low
         if (cy > 0) {
             val scale = min(cx, cy) / 360.0
-            optic.observe(world, sinYaw, cosYaw, reach, shoulder, normalFocal / scale,
+            optic.observe(world, sinYaw, cosYaw, normalReach, shoulder, normalFocal / scale,
                 2 * cx / scale, assistance.turning)
             setLens()
         }
         val blend = optic.blend
-        val shift = optic.shoulderSide(reach) * blend
+        // Keep the optic's sight line. For a sustained peek, shorten the arm
+        // about the same pivot so the mountain horizon stays under the finger.
+        val peek = coverLook.advance(world) * (1 - blend) * (1 - room) * (1 - low)
+        val reach = normalReach * (1 - .415 * peek)
+        val lift = normalLift * (1 - .415 * peek)
+        val shift = optic.shoulderSide(normalReach) * blend + .68 * peek
         eyeX = foot.x - sinYaw * reach + cosYaw * shift
         eyeZ = foot.y + cosYaw * reach + sinYaw * shift
         eye = Vec2(eyeX, eyeZ)
