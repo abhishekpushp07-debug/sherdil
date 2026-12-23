@@ -106,11 +106,7 @@ internal fun dropOverflow(world: World) {
         val packed = soldier.bag.map { it.row } + PLAIN_ROUNDS.filter { soldier.ammo[checkNotNull(it.calibre)] > 0 }
         val heaviest = packed.maxBy { it.tenths }
         val enough = (excess + heaviest.tenths - 1) / heaviest.tenths
-        val out = takeOut(soldier, heaviest, enough)
-        // A reload must not go on with nothing to load. A belt past its middle would refuse, but its last rounds never fall:
-        // only 5.56 and 9mm are lighter, a full reserve of both weighs 111 points, and the smallest pack holds 150.
-        if (heaviest.calibre != null && soldier.isLoading(heaviest.calibre) && soldier.ammo[heaviest.calibre] == 0) cancelReload(world)
-        putDown(world, heaviest.id, out)
+        putDown(world, heaviest.id, takeOut(soldier, heaviest, enough))
     }
 }
 
