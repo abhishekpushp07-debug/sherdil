@@ -112,7 +112,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         with trace.open("rb") as source:
             if source.read(4) != b"SDH1":
                 raise ValueError("Regenerate the armoury take with the moving door")
-        limit = 240
+        limit = 360
     if ascent:
         if trace.name != "ascent.bin":
             raise ValueError("Expected the stair take from BunkerEntryTest")

@@ -17,7 +17,7 @@ def snapshots(path, armoury):
             raise ValueError("Expected the hinged armoury take")
         previous = 0.
         gaps = []
-        for frame in range(1, 241 if armoury else 421):
+        for frame in range(1, 361 if armoury else 421):
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
             assert tick == frame and 1 <= people <= 3
             door = door_transform(tape) if armoury else None
@@ -27,6 +27,8 @@ def snapshots(path, armoury):
             if armoury:
                 if not {-3, -1, 203, 240} <= shown:
                     raise ValueError(f"Lost roof, bank or door state at frame {tick}")
+                if tick >= 255 and not set(range(234, 239)) <= shown:
+                    raise ValueError(f"A wall disappeared during the interior turn at {tick}")
                 rot = door[:3, :3]
                 anchor = np.array([55.27, 4., 92.25, 1.])
                 if not (np.allclose(door @ anchor, anchor, atol=2e-5, rtol=0) and
@@ -117,6 +119,6 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path)
     parser.add_argument("tape", type=Path)
-    parser.add_argument("--armoury", action="store_true", help="Probe the 240-frame snowbank recording")
+    parser.add_argument("--armoury", action="store_true", help="Probe the 360-frame snowbank and room recording")
     args = parser.parse_args()
     check(args.apk, args.tape, args.armoury)

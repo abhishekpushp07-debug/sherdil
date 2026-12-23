@@ -56,12 +56,16 @@ class ArmouryPassageTest {
                     val t = ((frame - start).toDouble() / (end - start)).coerceIn(0.0, 1.0)
                     return t * t * (3 - 2 * t)
                 }
-                val look = 310 + 76 * sweep(0, 80) + 148 * sweep(91, 198)
+                val look = 310 + 76 * sweep(0, 80) + 148 * sweep(91, 198) + 60 * sweep(255, 337)
                 camera.turn(Math.IEEEremainder(look - camera.yawDegrees, 360.0), 0.0)
                 camera.follow(world)
                 if (frame >= 199) {
                     assertTrue("Camera above the entrance on $frame", camera.eyeY < 6.25)
                     assertTrue("Missing gable on $frame", camera.showPiece(-3L, world))
+                }
+                if (frame >= 255) {
+                    assertTrue("Wall lost during turn at $frame", (234L..238L).all { camera.showPiece(it, world) })
+                    assertTrue(camera.eyeZ > 92.4 && camera.eyeX < 58.1)
                 }
                 checkNotNull(recorder).write(tape, camera, frame, armoury = true)
             }
@@ -154,6 +158,13 @@ class ArmouryPassageTest {
             game.move(0.0, 0.0, 0.0)
             while (frame < 240) step()
             assertEquals(240, frame)
+            // Continue the same recording. Walk the lens through the physical
+            // opening before turning, with the gable and both jambs still up.
+            go(54.3, 96.75)
+            game.move(0.0, 0.0, 0.0)
+            while (frame < 360) step()
+            assertEquals(360, frame)
+            assertEquals(234.0, camera.yawDegrees, 1e-6)
         }
         return result
     }
