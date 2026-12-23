@@ -19,6 +19,13 @@ Collected by the Claude lead from all machines. Every line comes from a test, a 
 - `soldier.holding` says why his gun is silent: a civilian or a prisoner in the line, and soon darkness. Without a sign for it the silence looks like a fault.
 - When help is called, `HelpCall.eta` gives the seconds until it comes.
 
+## Small things the host calls or draws
+
+- **Warning mark.** `Minds.of(world)[foe].pending` is `Pending(act, ticksLeft)?`, null when no warning runs, and it is saved. Draw the mark while `foe.hostile && pending != null`.
+- **Camera push (decision 74).** 0.15 to 0.2 degrees up for each of the soldier's rounds, back in 3 to 4 ticks. It never moves the aim, never adds up in a burst and can be switched off.
+- **After a won night (N034).** Call `ProfileStore.win` once, when the result screen appears, and again if it throws. Call `ProfileStore.begin` only for a new attempt and `ProfileStore.resume` when he goes on with a save. Show totals from `profile.claimed`.
+- **Save, resume, retry.** The order of the calls stands in the last section of `guide/native/evidence/Claude/N044.md`.
+
 ## Bodies and pictures (N028, N030)
 
 - `Walker` (legs), `Recent` and `hold` (arms and gun) and `FoeBody` (foes) take the finished world once after each tick, and a fraction for each frame between two ticks.
