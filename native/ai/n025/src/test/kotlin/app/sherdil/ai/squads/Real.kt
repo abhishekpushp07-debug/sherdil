@@ -19,8 +19,11 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
 
-/** The game as it is played, but the soldier is never worn down, because a world stands still once he is dead. */
-val real = Rules.BASE.withSquads().with(Stage.INPUT) { it.soldier.hp = Player.HP }
+/**
+ * The game as it is played, but the soldier is never worn down, because a world stands still once he is dead. Many rifles
+ * can take all his health in one tick, so it comes back before the end of the tick too.
+ */
+val real = Rules.BASE.withSquads().with(Stage.INPUT) { it.soldier.hp = Player.HP }.with(Stage.DAMAGE) { it.soldier.hp = Player.HP }
 
 fun Scenario.with(plan: SquadPlan) = copy(setups = listOf(plan))
 
