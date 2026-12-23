@@ -40,3 +40,25 @@ Order of actions (lose, retry, save, quit, load, change of level), made on `a769
 | `RadioFlowTest.kt.txt` | the radio message after a load |
 
 `WinDiskTest.kt.txt`, made on `5e061fa1` of N034: the single write after a won night, stopped at every step, and random evenings on a failing disk.
+
+## On the real parts
+
+Run on `claude/sherdil-next` at `aa5f536e5`, where the store of N034, the codec of N039 and the save, resume and retry of N044 are joined, with `real-parts.diff` on top. Put `RealHost.kt.txt` and `RealFlowTest.kt.txt` as `Host.kt` and `FlowTest.kt` into the tests of `checkpoint-adapter`, folder `flow`.
+
+| What | Result |
+|---|---|
+| Every order of lose, retry, save, quit, load and change of level, from every step | 3,600 runs passed |
+| Random evenings of 40 actions | 300 passed |
+| The same on a disk that fails once or dies in the middle of any action | 600 passed, the game died 1,022 times |
+| `WinDiskTest`: the write after a won night, stopped at every step | 17,572 passed |
+| `WinDiskTest`: random evenings with a failing disk | 3,000 passed |
+
+The tests check the world, the counts and the level of every opened save, that no unfinished run is lost beyond the one older place, that a won night is paid and counts for izzat exactly once, and that a retry is the checkpoint. Two planted faults in the store were both caught: a won run that pushes out an unfinished one, and a new save that goes straight over the old one.
+
+`real-parts.diff` holds what the tests found:
+
+- `stepOf` said 0, "the night is over", for the defence on other levels than the usual one. N044 joins it.
+- `Reward.kt` did not compile. The lead has joined it.
+- A small one: he goes on with an older run, quits before its next save, and is asked again whether he wants the older run. It happened in 22 of 900 random evenings. The change in `CheckpointStore` ends it, and all 138 tests of the module passed with it.
+
+No phone has run any of this, and the players force the night from step to step instead of fighting it.
