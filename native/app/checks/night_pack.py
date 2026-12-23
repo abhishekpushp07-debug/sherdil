@@ -11,7 +11,7 @@ from night_rail_contact import joints, route
 from night_replay import camera, cloth, draw_kit, rig_mesh
 
 
-def inspect(apk, trace, output):
+def inspect(apk, trace, output, reference=None):
     ctx = gl.create_standalone_context(backend="egl")
     width, height = 384, 492
     target = ctx.simple_framebuffer((width * 2, height * 2))
@@ -67,6 +67,18 @@ def inspect(apk, trace, output):
         labels.text((width * (level + .5), height + 30), f"{level}   /   {caption}",
                     fill="#e8ede8", anchor="mm", font=font)
     board.save(output)
+    if reference:
+        old = np.asarray(Image.open(reference).convert("RGB"), dtype=np.int16)
+        now = np.asarray(board, dtype=np.int16)
+        if old.shape != now.shape or not np.array_equal(old[:height, :width], now[:height, :width]):
+            raise ValueError("Unladen soldier changed")
+        # Compare the wearer's back, excluding labels. A different tint alone must not pass.
+        for i in (1, 2, 3):
+            delta = (now - old)[:height, i * width:(i + 1) * width].mean(axis=2)
+            lights, shadows = int((delta > 8).sum()), int((delta < -8).sum())
+            print(f"L{i} highlights {lights}, shadows {shadows}")
+            if min(lights, shadows) < 450:
+                raise ValueError(f"No distinct surface relief at level {i}")
 
 
 if __name__ == "__main__":
@@ -74,5 +86,6 @@ if __name__ == "__main__":
     parser.add_argument("apk", type=Path)
     parser.add_argument("trace", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--against", type=Path, help="Matching loadout sheet before canvas shading")
     args = parser.parse_args()
-    inspect(args.apk, args.trace, args.output)
+    inspect(args.apk, args.trace, args.output, args.against)

@@ -98,6 +98,48 @@ fragment {
         return base * paint;
     }
 
+    // Gear uses its unposed coordinates so the seams travel with the cloth.
+    // The webbing and buckles are physical parts, with their own darker dye.
+    vec3 canvasKit(vec3 base, vec3 p, float pitchM) {
+        vec2 q = p.xy + p.z * vec2(.56, -.37);
+        float wash = dye(q * vec2(16.0, 24.0)) - .5;
+        float weave = dye(q.yx * vec2(83.0, 102.0)) - .5;
+        float fine = 1.0 - smoothstep(.003, .012, pitchM);
+        float fabric = .98 + .36*wash + .26*weave*fine;
+        float x = abs(p.x);
+        float y = p.y + .005*wash;
+        float aa = .002 + pitchM;
+        if (p.y < .093 && p.z > .125) {
+            // Felt roll. The straps pinch its nap and a fold catches light.
+            float cinch = abs(x - .134);
+            float fold = y - .012 + .025*x;
+            float crease = 1.0 - smoothstep(.0, aa + .005, abs(fold));
+            float lip = 1.0 - smoothstep(.0, aa + .004, abs(fold - .006));
+            fabric *= (.79 + .47*smoothstep(.014, .035, cinch)) * (1.0 - .5*crease + .58*lip);
+            return base * fabric * vec3(1.03, .99, .87);
+        }
+        // Light over each lid, a narrow bound edge, and a soft occlusion
+        // band under the lid. Fold the front pocket out around its zipper.
+        float side = smoothstep(.112, .146, x);
+        float edge = y - mix(.271, .221, side) - .46*x*x;
+        float flap = smoothstep(-aa, aa, edge);
+        float occlusion = smoothstep(-.043, .002, edge) * (1.0 - flap);
+        float seam = min(abs(edge - .013), abs(y - mix(.373, .272, side)));
+        float zip = max(abs(y - .203), x - .089);
+        seam = min(seam, abs(zip - .012));
+        float welt = 1.0 - smoothstep(.0, aa + .003, seam);
+        float shade = 1.0 - .56*occlusion - .37*welt;
+        float stitches = smoothstep(.32, .72, fract(87.0*x)) * fine;
+        float sewn = smoothstep(0.0, aa, seam) - smoothstep(aa, aa + .004, seam);
+        float trim = (.21 + .53*stitches) * sewn;
+        float straps = min(abs(x - mix(.088, .165, side)), .04);
+        float contact = (1.0 - smoothstep(.010, .023, straps)) * smoothstep(.21,.26,y);
+        vec3 canvas = base * vec3(1.12, 1.06, .91) * fabric *
+                (shade + trim + .17*flap) * (1.0 - .35*contact);
+        // The dark buckle and strap ends lie above the lid stitching.
+        return mix(base, canvas, smoothstep(.095, .165, base.g));
+    }
+
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
         highp vec3 at = getWorldPosition();
@@ -110,11 +152,13 @@ fragment {
         vec3 footprint = fwidth(cut.xyz);
         float pitchM = max(max(footprint.x, footprint.y), max(footprint.z, 0.001));
         vec3 albedo = getColor().rgb;
-        // SDA1 body alpha is 255, equipment alpha 128. Leave the weapon,
+        // SDA1 body alpha is 255, pack 192, rifle 128. Leave the weapon,
         // gloves, boots and face with their original material response.
         if (getColor().a > 0.8 && pitchM < 0.05 && cut.y > -0.75 && abs(cut.x) < 0.5
                 && (cut.y < 0.45 || cut.w > 0.0)) {
             albedo = mix(fatigues(albedo, cut, pitchM), albedo, smoothstep(0.017, 0.05, pitchM));
+        } else if (getColor().a > .70 && getColor().a < .78 && pitchM < .025) {
+            albedo = mix(canvasKit(albedo, cut.xyz, pitchM), albedo, smoothstep(.008, .025, pitchM));
         }
         vec3 cloth = albedo * light + vec3(0.12,0.15,0.18) * rim;
         material.baseColor = vec4(mix(cloth, vec3(0.39,0.52,0.63), smoothstep(12.0,95.0,length(ray)) * 0.63), 1.0);
