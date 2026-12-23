@@ -1072,3 +1072,35 @@ therefore still shows this route. The debug APK SHA-256 is
 ```sh
 ./gradlew --offline :app:testDebugUnitTest --tests '*SteeringTest' --tests '*CloseHoldTest' --tests '*YardShelterTest' --tests '*LowTrailTest'
 ```
+
+### Close patrol at the middle sandbags
+
+Build 49 at `038ae5c4a` passed 89 cases in 22 suites, the two geometry
+audits, offline audit and debug signature check. Its 34 assets and the
+330-frame approach match build 48. The APK SHA-256 is
+`c32043ab496463ede45ca8d614f28fc056d3763df3f69dec3a2eb048d625a4f5`.
+
+* YardExposureTest follows one shot at tick 310 in two 1,800-tick runs.
+  The exposed player took the first hit at 1,200. The ducked player drew
+  five blind shots and lost no health. The first guard comes within a
+  metre and walks on. His reaction to a close flank still needs review.
+* The skinned body check finds zero contact ticks across 178 player and
+  guard samples and 89 guard pairs. Before the changes, the same route
+  produced ten player contacts and sixteen guard contacts. PlayerContactTest
+  checks that pushing forward stops at a live guard and sliding away works.
+* YardPassTest records ticks 758 through 1117 with a continuous drag.
+  The guards pass at 5.73 s and the closest approach to the player is
+  at 8.03 s. The player and approaching guard have at least 972 and 484
+  visible body pixels respectively, excluding weapons. The maximum frame
+  mean brightness step was 0.57 of 255. This silent desktop replay uses
+  APK assets and Kotlin poses. It omits the Android HUD and shot effects.
+* PistolTurnTest checks both hands on three close prone turns, including
+  the previous 205 mm miss. PickupReachTest covers the exact 2 m limit.
+  FieldPulseTest covers injury, last round and kill feedback requests.
+  Physical feedback, animation feel and frame rate remain device checks.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*YardPassTest' --tests '*YardExposureTest' --tests '*SentryPassTest' --tests '*PlayerContactTest' --tests '*PistolTurnTest' --tests '*PickupReachTest' --tests '*FieldPulseTest'
+python3 -B app/checks/night_exposure.py "$apk" app/build/reports/yard-exposure.bin
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/yard-pass.bin yard.mp4 --yard-pass
+```
