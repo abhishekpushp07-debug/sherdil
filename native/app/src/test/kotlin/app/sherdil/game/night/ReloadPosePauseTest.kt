@@ -5,6 +5,9 @@ import app.sherdil.actors.rig.*
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.chowki7
 import app.sherdil.rules.*
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -32,7 +35,7 @@ class ReloadPosePauseTest {
         val gun = Gun(709L, weapon, rounds = 1)
         val calibre = requireNotNull(weapon.calibre)
         val solver = Recent(man.id)
-        private val patrol: PatrolStart
+        val patrol: PatrolStart
         private var time = 0L
 
         init {
@@ -80,6 +83,35 @@ class ReloadPosePauseTest {
             }
             assertEquals(fingerprint, game.world.fingerprint())
         }
+    }
+
+    @Test fun optionalWeaponStreamKeepsLegacyTraceBytesAndCapturesTheBeltAndLidTogether() {
+        val run = Run(Weapon.LMG)
+        val lens = ChaseCamera().apply { resize(960, 540) }
+        val old = NightRouteRecorder(run.patrol)
+        val stream = ByteArrayOutputStream()
+        val recorder = NightRouteRecorder(run.patrol, DataOutputStream(stream))
+        val original = ByteArrayOutputStream()
+        val updated = ByteArrayOutputStream()
+        var moving = 0
+        repeat(reloadTicks(Weapon.LMG) + 1) { index ->
+            run.step()
+            lens.follow(run.game.world, run.game.view)
+            old.write(DataOutputStream(original), lens, index + 1)
+            recorder.write(DataOutputStream(updated), lens, index + 1)
+            assertArrayEquals(original.toByteArray(), updated.toByteArray())
+            assertEquals(80, stream.size())
+            val data = DataInputStream(stream.toByteArray().inputStream())
+            val box = run.magazine()
+            val action = run.mechanism()
+            repeat(16) { assertEquals(box?.get(it) ?: 0f, data.readFloat(), .0f) }
+            repeat(4) { assertEquals(action?.get(it) ?: 0f, data.readFloat(), .0f) }
+            if (action != null && box != null && box[13] != 0f) moving++
+            original.reset()
+            updated.reset()
+            stream.reset()
+        }
+        assertTrue(moving > 0)
     }
 
     @Test fun cancellingAfterAnInterruptedAkSwingReturnsTheBoxOnceWithoutAddingRounds() {

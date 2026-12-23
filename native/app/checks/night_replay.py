@@ -175,9 +175,27 @@ def yard_visibility(target, poses, joints, equipment, tick):
     return counts
 
 
+def weapon_uniform_frames(path, limit):
+    # Optional recorder sidecar: 16 column-major matrix values and 4 action values per frame.
+    raw = path.read_bytes()
+    stride = 20 * 4
+    if len(raw) % stride or len(raw) < limit * stride:
+        raise ValueError("Weapon uniform sidecar must contain 80 bytes per frame")
+    frames = np.frombuffer(raw, dtype=">f4").reshape(-1, 20)
+    if not np.isfinite(frames).all():
+        raise ValueError("Weapon uniform sidecar contains a non-finite value")
+    return frames[:limit].astype("f4")
+
+
+def set_weapon_uniforms(actors, frame):
+    actors["magazineDelta"].write(frame[:16].tobytes())
+    actors["mechanism"].value = tuple(frame[16:])
+
+
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
            bank=False, rail=False, sights=False, tank_return=False, low_trail=False, yard_pass=False,
-           distant=False, engagement=False, roll=False, flare=False, western=False, inspect_landing=False):
+           distant=False, engagement=False, roll=False, flare=False, western=False, inspect_landing=False,
+           weapon_uniforms=None):
     if inspect_landing and (not engagement or trace.name != "landing.bin"):
         raise ValueError("Use --engagement and GuardLandingTest's landing.bin for the inspection lens")
     if western:
@@ -296,6 +314,8 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
     ctx.enable(gl.DEPTH_TEST)
     ground = material(ctx)
     actors = cloth(ctx)
+    weapon_frames = None if weapon_uniforms is None else weapon_uniform_frames(weapon_uniforms, limit)
+    rest_weapon = np.zeros(20, dtype="f4") if weapon_frames is not None else None
     if engagement or flare:
         from night_shots import ShotLayer
         fire = ShotLayer(ctx)
@@ -487,7 +507,11 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 if western:
                     line.before_actor(target, i)
                 joints.write(pose)
+                if i == 0 and weapon_frames is not None:
+                    set_weapon_uniforms(actors, weapon_frames[frame - 1])
                 level = draw_kit(equipment, weapon, i != 0)
+                if i == 0 and weapon_frames is not None:
+                    set_weapon_uniforms(actors, rest_weapon)
                 if tank_return and not i and level != 1:
                     raise ValueError(f"Missing picked-up field pack at frame {frame}")
             if engagement or flare:
@@ -666,6 +690,8 @@ if __name__ == "__main__":
     parser.add_argument("trace", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--frames", type=int, default=210)
+    parser.add_argument("--weapon-uniforms", type=Path,
+                        help="Optional matching sidecar of 20 big-endian float32 values per frame")
     parser.add_argument("--inspect-landing", action="store_true", help="Inspect the landing from across the snowbank")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--roll-approach", action="store_true",
@@ -702,4 +728,4 @@ if __name__ == "__main__":
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
            opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights, opts.tank_return,
            opts.low_trail, opts.yard_pass, opts.distant, opts.engagement, opts.roll_approach, opts.flare,
-           opts.western_line, opts.inspect_landing)
+           opts.western_line, opts.inspect_landing, weapon_uniforms=opts.weapon_uniforms)

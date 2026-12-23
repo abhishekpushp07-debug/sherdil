@@ -9,7 +9,10 @@ import kotlin.math.asin
 import org.junit.Assert.assertEquals
 
 /** A read-only capture of the same world, joint palette and visible batch IDs as the Android frame. */
-internal class NightRouteRecorder(private val patrol: PatrolStart) {
+internal class NightRouteRecorder(
+    private val patrol: PatrolStart,
+    private val weaponUniforms: DataOutputStream? = null,
+) {
     private val shade = PatrolShadow()
     private val matrix = FloatArray(16)
 
@@ -50,8 +53,16 @@ internal class NightRouteRecorder(private val patrol: PatrolStart) {
         out.write(shadow)
         fun actor(id: Long, gun: String) {
             out.writeUTF(gun)
-            val bones = patrol.pose(id).matrices(world)
+            val rig = patrol.pose(id)
+            val bones = rig.matrices(world)
             while (bones.hasRemaining()) out.writeFloat(bones.get())
+            // This sidecar has one record per main trace frame, for the player only.
+            if (id == man.id && weaponUniforms != null) {
+                val box = rig.magazineDelta
+                val action = rig.mechanism
+                repeat(16) { weaponUniforms.writeFloat(box?.get(it) ?: 0f) }
+                repeat(4) { weaponUniforms.writeFloat(action?.get(it) ?: 0f) }
+            }
         }
         // Keep bare weapon records compatible with earlier route captures.
         val kit = if (man.pack == 0) "" else "+${man.pack}"
