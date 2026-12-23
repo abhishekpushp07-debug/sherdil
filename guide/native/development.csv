@@ -1,3 +1,48 @@
 id,state,build,check,remaining
 N001.28,waiting,17fd2548,USB collection guards verified,Physical offline cold launch and direct observation at final review
 N001.29,checked,18d2b941,native/SUPPORT.md fresh wrapper build ran 120 tasks and three APK signatures verified,Review after N001.28 and repeat on integrated candidate
+N013.01,checked,77d39b4f8,Three aspect classes tested including the 0.75 and 1.35 boundaries,Integrate remaining mission screens
+N013.02,checked,77d39b4f8,Logical short side 720 and long-side clamp covered by JVM tests,Compare final HUD on compact display
+N013.03,checked,77d39b4f8,Insets and four-corner transforms tested across 0.75 through 2.4,Review final safe areas
+N013.04,partial,77d39b4f8,Kotlin tables resolve all anchor rectangles inside the logical view,Reconcile with design2 screens and integrate widgets
+N013.05,checked,77d39b4f8,Pairwise overlap test exercised both control layouts,Repeat when full combat HUD exists
+N013.06,checked,77d39b4f8,Crease exclusion test covers the square anchors,Check fold hardware at final review
+N013.07,checked,77d39b4f8,Button width and reach pass the layout tests,Thumb comfort requires play review
+N013.09,partial,c08177f05,Turn labels pass and the native survey displays phone teda karo,Review all three language renders
+N013.10,checked,77d39b4f8,Turn policy distinguishes mission from menu states,Wire the remaining mission states
+N013.15,partial,c08177f05,Expedition halts callbacks while upright and permits the square aspect,Exercise mission timer and window transitions
+N013.16,checked,c08177f05,Framing tests check vertical field of view and viewport aspect,Inspect the shoulder rig when integrated
+N014.01,checked,ba567b039,East up south round-trip within one millimetre,Verify with final collision model
+N014.02,checked,ba567b039,All boundaries and probes outside the 160 by 220 metre grid covered,Inspect final boundary treatment
+N014.03,partial,ba567b039,Hut west by 30 metres and trench lower than post verified,Confirm provisional landmark positions during integration
+N014.04,checked,ba567b039,Chowki 7 bake reports 8991 samples at 2 metres with heights from -23.594 to 29.600 metres,Recheck after authored route changes
+N014.05,checked,c08177f05,Twisted diagonal tested for the host grid and walked surface,Recheck final simulated root
+N014.06,checked,ba567b039,Both halves of a tilted plane yield upward normals and footing,Review biome-specific footing
+N014.07,checked,ba567b039,All grid mesh vertices and faces match elevation samples,Check the integrated player rig
+N014.08,checked,ba567b039,Shared positions and smoothed normals verified across every patch edge,Review LOD borders if added
+N014.09,partial,ba567b039,Crest and downhill approach assertions cover the post,Wall-slide acceptance requires resolved player movement
+N015.01,partial,993c1f742,Four distinct skyline profiles pass silhouette tests,Export annotated compass sheet
+N015.02,partial,993c1f742,Survey inspected from the post and upper trail,Obtain independent greyscale landmark read
+N015.03,checked,993c1f742,Closed belt test checks buried edges and exclusion from the playable grid,Verify live surface seams at map limits
+N015.04,partial,993c1f742,Split north summit has separate shoulders and crest detail,Review the notch on the integrated hill
+N015.05,partial,993c1f742,West pass visible in the rendered 3D approach,Check the two final climb routes
+N015.06,partial,96a177cb0,Colour tests and offscreen views distinguish woodland rock and snow,Confirm readability under neutral light at phone size
+N015.10,partial,6ec4e9621,Offscreen bearings every 45 degrees plus 360 matched unsplit terrain pixel for pixel,Check continuous orbit in both directions in Android
+N015.11,partial,96a177cb0,Mesh normals and altitude drive snow retention and exposed rock,Review final ledges from close range
+N015.12,partial,02c9cbd99,Multi-scale rock and fracturing applied in map coordinates,Check overhead repeat at three adjacent patches
+N015.14,partial,96a177cb0,Seeded scree placement tests and tread exclusion pass,Check slope mask and building access after integration
+N015.16,partial,96a177cb0,Embedded rocks and directionally projected contact shadows pass host checks,Inspect low views behind blocking rocks
+N015.17,partial,993c1f742,Retention responds to elevation light and local slope,Check sheltered ledges against movement zones
+N015.23,partial,96a177cb0,Filament generates mip chains at upload time,Compare precomputed mip costs and distant shimmer
+N015.24,partial,6ec4e9621,Eight sectors per range preserve all faces and cull at least one third of ridge vertices at eight tested headings,Measure live GPU cost before deciding on lower detail
+N015.25,partial,6ec4e9621,Rendered ridge geometry is isolated from the sampled walking surface,Verify future sight and collision queries
+N016.01,partial,96a177cb0,Repeatable authored grove leaves the post yard and west view open,Overlay both final movement paths
+N016.02,checked,96a177cb0,Test checks every trunk across a steep plane for burial and outward faces,Inspect actual phone presentation
+N016.03,partial,96a177cb0,Bent branch fans layered along trunks with tapered crowns,Inspect side silhouettes at final screen size
+N016.04,partial,96a177cb0,Three cedar growth profiles with independent site seeds,Produce a scale matched silhouette overlay
+N016.05,partial,96a177cb0,Bough atlas regenerated and UV coverage tests passed for all cards,Confirm alpha cutoff on mobile graphics drivers
+N016.08,partial,96a177cb0,Central and west sight exclusions are tested,Replay the two mission movement tapes after integration
+N016.10,partial,96a177cb0,All root sides intersect the steep test fixture,Both directions still need near-ground review
+N016.13,partial,02c9cbd99,Tread clearance verified across the 4608 meadow cards and upper trail tufts,Review the route at crouch height
+N016.23,partial,96a177cb0,Meadow tests bound card count and verify atlas ranges,Profile densest grass together with water spray
+N016.24,partial,96a177cb0,Distant firs are batched on the foothills at reduced geometry cost,Verify apparent size changes along the return
