@@ -15,7 +15,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
-import app.sherdil.rules.onStair
+import app.sherdil.rules.pace
 import app.sherdil.rules.slide
 import app.sherdil.rules.times
 import app.sherdil.rules.turn
@@ -43,9 +43,6 @@ private const val NEAR_METRES = 0.3
 /** walkTo sets off only once he faces his way to within 20 degrees. Until then a man in a fight moves at half his speed. */
 internal const val SET_OFF_ANGLE = PI / 9
 internal const val BACKING = 0.5
-
-/** Nobody hurries on a stair, whatever is behind him. */
-private const val STAIR_SPEED = 1.5
 
 private val AT_REST = Vec2(0.0, 0.0)
 
@@ -108,7 +105,7 @@ fun followPath(world: World, foe: Foe, to: Vec2, speed: Double, raised: Double? 
     if (route.goal != leg.to || route.avoid != fighter.avoid) {
         if (leg.climbs) fighting.climb(world, foe, leg) else fighting.ask(foe, leg.to, threatTo(world, foe))
     }
-    val walk = if (route.stuck) Walk.STUCK else step(world, foe, fighting, leg.to, if (world.onStair(foe.pos, foe.raised)) min(speed, STAIR_SPEED) else speed)
+    val walk = if (route.stuck) Walk.STUCK else step(world, foe, fighting, leg.to, world.pace(foe, speed))
     route.left = foe.pos
     return if (walk == Walk.ARRIVED && leg.to != to) Walk.WALKING else walk
 }

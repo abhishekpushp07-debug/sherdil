@@ -25,7 +25,7 @@ import app.sherdil.rules.Zone
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.floorAt
-import app.sherdil.rules.onStair
+import app.sherdil.rules.pace
 import app.sherdil.save.SaveReader
 import app.sherdil.save.SaveWriter
 import kotlin.math.PI
@@ -66,7 +66,7 @@ class StairTest {
     private fun World.go(foe: Foe, to: Vec2, raised: Double?): Walk {
         val before = foe.pos
         val height = foe.raised
-        val pace = if (onStair(before, height)) 1.5 else foe.kind.speed
+        val pace = pace(foe, foe.kind.speed)
         val walk = followPath(this, foe, to, foe.kind.speed, raised)
         assertEquals(floorAt(foe.pos, foe.raised), foe.raised, "He hangs in the air at ${foe.pos}")
         assertTrue(abs(foe.raised - height) <= stair.step + 1e-9, "From $height to ${foe.raised} at ${foe.pos}")
