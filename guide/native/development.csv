@@ -44,6 +44,7 @@ N015.19,partial,3985af125,CrustTest verifies nine broken deposits have buried op
 N015.23,partial,da7e7c0f5,Filament generates mip chains on launch with near-field bias on oblique gravel and grass,Compare precomputed mip costs and check distant shimmer on device
 N015.24,partial,6ec4e9621,Eight sectors per range preserve all faces and cull at least one third of ridge vertices at eight tested headings,Measure live GPU cost before deciding on lower detail
 N015.25,partial,6ec4e9621,Rendered ridge geometry is isolated from the sampled walking surface,Verify future sight and collision queries
+N015.26,partial,8459220bd,NightVistaTest and host frames at 1280 and 864 by 720 show separate summit and shadow and trail samples in app/checks/README.md,Recheck peak headroom and readability under the Android HUD on the final handset
 N015.27,partial,da7e7c0f5,Host draws triangles and texture payload for eight headings in native/app/checks/README.md with 181 degrees busiest,Collect native driver trace and resident bytes during final profiling
 N015.29,partial,da7e7c0f5,Wide and square host orbits of the upper trail passed pixel parity with culling off and on,Post model and second mission route still required
 N016.01,partial,96a177cb0,Repeatable authored grove leaves the post yard and west view open,Overlay both final movement paths

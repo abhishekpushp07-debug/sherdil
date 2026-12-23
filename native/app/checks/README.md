@@ -112,3 +112,28 @@ At the same camera on build `dce50973e`, the host orbit produced identical full 
 At `3985af125` one static batch adds nine shallow, broken snow deposits, with the same grain and lighting as the rest of the bank. A comparison against the preceding mesh using the same host trace found 4,529 pixels with an absolute luma difference above 8 at frame 1 and 2,402 at frame 90. The upper 220 rows stayed unchanged. Frames 150 and 210 beyond the lip showed no changes above that threshold. Run `CrustTest` for the edge anchoring and tread clearance checks. The geometry is cosmetic.
 
 At `46bd226ab` the asset worker prepares the first patrol and solves its joint palette before the UI receives it. `PatrolStartTest` compares the handoff with an independent cold pose and checks a new run after loss. Filament startup and GPU uploads remain on the engine's owning thread. Recheck startup skips on Android and repeat timing on hardware before drawing a performance conclusion.
+
+### Summit and trail separation
+
+From `native/` use `NightVistaTest` to put the first live patrol behind the actual mission camera. The host stills retain the original pose, terrain and camera but exclude Android controls and text. The 864 × 720 frame has the same aspect ratio as 2176 × 1812 to within 0.1 percent.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*NightVistaTest'
+for width in 1280 864; do
+  python3 -B app/checks/night_replay.py "$apk" "app/build/reports/vista-$width.bin" /tmp/pehli-views --vista "$width"
+done
+```
+
+At `2d4ecf873` the 328° opening view keeps a shadowed rock band between the white summit and the darker trees. The two tread marks remain distinct on the climb. The wide frame leaves very little sky above the rightmost high peak. The 307° view includes the western sun and the turn around the boulder. Use the same camera and inspect both aspect ratios whenever the field of view changes.
+
+For each opening frame the table gives mean 8-bit luma in a 16 × 16 window. The coordinates are the centre, from the top left. Include offsets −8 through +7 in both axes. The weighting is 0.2126 R + 0.7152 G + 0.0722 B on the captured display values.
+
+| Sample | 1280 × 720 | 864 × 720 |
+|---|---|---|
+| Sky just above ridge | (982, 57) 93.2 | (715, 111) 95.5 |
+| Lit snow | (1010, 118) 177.1 | (740, 163) 169.4 |
+| Shaded face | (1030, 158) 71.6 | (758, 185) 73.7 |
+| Wheel track | (778, 611) 129.5 | (513, 623) 117.3 |
+| Snow beside the path | (880, 634) 155.6 | (626, 631) 164.1 |
+
+These are static host samples. They do not measure handset contrast, actual Fold UI clearance, temporal stability or the viewer's judgement.
