@@ -29,9 +29,10 @@ git status --short --branch
 git fetch origin sherdil-2
 git log --left-right --oneline HEAD...origin/sherdil-2
 python3 -B guide/native/queue.py --all
+python3 -B guide/native/develop.py
 ```
 
-1. Choose the earliest eligible pocket assigned to your team. Select a different eligible phase if blocked. Open its `phases/Nxxx.md` section and just the relevant contract, source table or design reference. [pockets.csv](pockets.csv) contains the machine-readable queue. Keep the phase text and CSV in sync.
+1. Choose the earliest feasible implementation assigned to your team. Move to another independent pocket or phase when blocked. Use the separate [development and review queues](QUEUE.md). Open its `phases/Nxxx.md` section and just the relevant contract, source table or design reference. [pockets.csv](pockets.csv) contains the machine-readable queue. Keep the phase text and CSV in sync.
 2. Check that the stated proof can fail with the feature missing, broken or too late. Repair weak or contradictory checks before coding. Log the ID, reason and revised check in the change. Flag any phase with more than five repairs for wider review. Never tune a design number to hide a failure.
 3. Work in a small, reversible change. For TEST, first demonstrate the failing case and then rerun it with a counterexample. RUN exercises an integrated path. SEE, WATCH and HEAR require inspection of the actual output. DEVICE and PLAY require the specified hardware or people. After three failed attempts keep the failure, cause and next step outside the accepted ledger. Continue independent work.
 4. Review the result against its named check. Record a passing change once in `guide/native/ledger/<owner>/<id>.md` following [QUEUE.md](QUEUE.md). Cite the actual build, observed result and independent review evidence. Keep unaccepted work and personal responses private. The queue validates structure and prerequisites. People verify the proof.

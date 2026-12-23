@@ -1,4 +1,12 @@
-# Native implementation queue
+# Native development and acceptance
+
+## Continue coding while final tests wait
+
+The owner will test at the end. Run `python3 -B guide/native/develop.py` for the next provisional Codex task in each first-mission phase. Use `--all` to see later implementation options. Check real code dependencies, keep provisional work isolated, and move to an independent task if an interface is missing. A fixture must be identified and replaced before integrated acceptance. Keep owner decisions, physical tests and release approval for direct review.
+
+Record one row per provisional pocket in [development.csv](development.csv). Use `checked` for a verified software check, `partial` for unfinished implementation and `waiting` for a concrete unresolved dependency. Cite a source commit, a reproducible check or observed failure and the remaining review. Revisit partial and waiting rows when inputs arrive. These rows never enter the reviewed count. Recheck the integrated build and record formal acceptance in prerequisite order only after authentic evidence is available.
+
+## Formal acceptance queue
 
 Run `python3 guide/native/queue.py` with Python 3.10 or later. The script reads `pockets.csv` and the optional `ledger/` directory beside itself. It writes nothing. With an empty ledger, each owner's earliest eligible start is shown. Later pockets wait for the previous pocket in their own phase. A blocked phase leaves other eligible phases available. Exit status 0 means the plan and ledger passed validation. Exit status 2 means a file or validation error made readiness unavailable.
 
@@ -6,7 +14,7 @@ The CSV contains N001.01 through N150.30, thirty pockets in each of 150 phases. 
 
 ## Record reviewed evidence
 
-The implementer gathers the build identifier, actual check and outcome. The assigned team verifies the evidence against the pocket and adds the accepted entry at `ledger/<owner>/<id>.md`. Proposals, failed checks and unreviewed evidence belong elsewhere. For independent work while a prerequisite is missing, run `python3 guide/native/queue.py --all` and select only your own eligible rows. Use these five case-sensitive labels, one per line, with the actual values substituted.
+The implementer gathers the build identifier, actual check and outcome. The assigned team verifies the evidence against the pocket and adds the accepted entry at `ledger/<owner>/<id>.md`. Proposals, failed checks and unreviewed evidence belong elsewhere. For formal review, run `python3 guide/native/queue.py --all` and select only your own eligible rows. Use these five case-sensitive labels, one per line, with the actual values substituted.
 
 - `Build:` Immutable commit or build identifier.
 - `Check:` Command or physical observation and a short result or evidence reference.
