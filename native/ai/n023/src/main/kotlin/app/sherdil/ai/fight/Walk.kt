@@ -52,6 +52,13 @@ fun followPath(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
     return walk
 }
 
+/**
+ * The same for a far man, who lives several ticks at once and outside the fight. A near man has his way one tick after
+ * he asks, so the far man's search begins at once, with what the fighters left of this tick.
+ */
+fun followFarPath(world: World, foe: Foe, to: Vec2, speed: Double): Walk =
+    followPath(world, foe, to, speed).also { Fighting.attach(world).searchOn(world) }
+
 /** One tick along his path. While he waits for a new one he follows the old one as far as it is still free. */
 private fun step(world: World, foe: Foe, fighting: Fighting, to: Vec2, speed: Double): Walk {
     val route = fighting[foe].route

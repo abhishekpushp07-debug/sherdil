@@ -54,7 +54,7 @@ class KillTimeTest {
     @Test
     fun `Range2 · the check names what is missing, unreal, unfinished or too far off`() {
         val dmr = gun("dmr")
-        val said = Measured(shots = 100, hits = 50, seconds = 2.0)
+        val said = Measured(shots = 100, hits = 50, seconds = 2.0, spent = 100)
         fun problems(real: Measured) =
             killTimeProblems(listOf(dmr), dmr.distances.map { KillTimeRow("dmr", it, vest = 0, if (it == 90.0) real else said, said) })
 
@@ -62,19 +62,45 @@ class KillTimeTest {
         assertEquals(listOf("dmr at 90 m, vest 0: hit rate 0.56, expected 0.5"), problems(said.copy(hits = 56)))
         assertEquals(listOf("dmr at 90 m, vest 0: seconds 1.79, expected 2.0"), problems(said.copy(seconds = 1.79)))
         assertEquals(listOf("dmr at 90 m, vest 0: seconds NaN, expected 2.0"), problems(said.copy(seconds = Double.NaN)))
-        assertEquals(listOf("dmr at 90 m, vest 0: hit rate NaN, expected 0.5"), problems(said.copy(shots = 0, hits = 0)))
-        assertEquals(listOf("dmr at 90 m, vest 0: 3 duels never ended"), problems(said.copy(capped = 3)))
+        assertEquals(listOf("dmr at 90 m, vest 0: hit rate NaN, expected 0.5"), problems(said.copy(shots = 0, hits = 0, spent = 0)))
+        assertEquals(listOf("dmr at 90 m, vest 0: 3 duels never ended"), problems(said.copy(timeouts = 3)))
+        assertEquals(listOf("dmr at 90 m, vest 0: spent 99 rounds on 100 shots"), problems(said.copy(spent = 99)))
+        assertEquals(listOf("dmr at 90 m, vest 0: 1 dry events"), problems(said.copy(dry = 1)))
+        assertEquals(listOf("dmr at 90 m, vest 0: 2 reload events"), problems(said.copy(reloads = 2)))
+        val once = dmr.distances.map { KillTimeRow("dmr", it, vest = 0, said, said) }
+        assertEquals(listOf("dmr at 145 m: 2 rows, expected 1"), killTimeProblems(listOf(dmr), once + once.last()))
         assertEquals(3, killTimeProblems(listOf(dmr), emptyList()).size)
         assertEquals("dmr at 45 m: 0 rows, expected 1", killTimeProblems(listOf(dmr), emptyList()).first())
 
         // The tick is for seconds only, so two hits too many in a hundred still count when ten are expected.
         val poor = said.copy(hits = 10)
         assertEquals(1, KillTimeRow("dmr", 90.0, vest = 0, poor.copy(hits = 12), poor).problems.size)
-        assertEquals(3, measure(Weapon.PISTOL, metres = 60.0, trials = 3).capped, "Too far to hit, so no duel ends")
+        assertEquals(3, measure(Weapon.PISTOL, metres = 60.0, trials = 3).timeouts, "Too far to hit, so no duel ends")
         // A kill in a tenth of a second is judged by the tick, because ten percent of it is less than one.
         val quick = said.copy(seconds = 0.1)
         fun off(by: Double) = KillTimeRow("dmr", 90.0, vest = 0, quick.copy(seconds = 0.1 + by), quick).problems.size
         assertEquals(0 to 1, off(0.033) to off(0.034))
+    }
+
+    @Test
+    fun `Range2 · every duel ends in a kill, with a counted supply and no reload`() {
+        for (weapon in listOf(Weapon.INSAS, Weapon.PISTOL)) {
+            val real = measure(weapon, metres = 20.0, trials = 200)
+            assertEquals(200, real.kills)
+            assertTrue(real.hits in 200 until real.shots, "$real")
+            assertEquals(real.shots, real.spent)
+            assertEquals(listOf(0, 0, 0), listOf(real.timeouts, real.dry, real.reloads))
+        }
+        val lost = measure(Weapon.PISTOL, metres = 60.0, trials = 3)
+        assertEquals(0 to 3, lost.kills to lost.timeouts)
+        assertEquals(lost.shots, lost.spent)
+    }
+
+    @Test
+    fun `Range2 · half the authored damage fails every row of that gun`() {
+        val insas = gun("insas")
+        val weak = killTimes(tables, vest = 0, only = "insas").map { it.copy(expected = expect(insas.copy(damage = insas.damage / 2), it.metres)) }
+        assertEquals(listOf("insas at 22.5 m", "insas at 45 m", "insas at 77.5 m"), killTimeProblems(listOf(insas), weak).map { it.substringBefore(",") })
     }
 
     @Test

@@ -21,11 +21,13 @@ import app.sherdil.rules.World
 import app.sherdil.rules.addToBag
 import app.sherdil.rules.Hit
 import app.sherdil.rules.applyHit
+import app.sherdil.rules.distance
 import app.sherdil.rules.plus
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /** Mistakes in the view, the loss and the result that no other test noticed. */
 class BreakScreenTest {
@@ -118,9 +120,11 @@ class BreakScreenTest {
         Night.of(world).spotStates.fill(SpotState.SPENT)
         val rules = Rules.BASE.withMission()
         repeat(600) { rules.step(world, quiet) }
-        assertEquals(west.wait, Night.of(world).orders[ChowkiId.SCOUT])
+        // The men stand in a row across this place, and the scout is at one end of it.
+        fun sentTo(place: Vec2) = distance(place, Night.of(world).orders.getValue(ChowkiId.SCOUT)) < 1.5
+        assertTrue(sentTo(west.wait))
         rules.step(world, quiet)
-        assertEquals(west.hide, Night.of(world).orders[ChowkiId.SCOUT])
+        assertTrue(sentTo(west.hide))
     }
 
     @Test

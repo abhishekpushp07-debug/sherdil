@@ -15,6 +15,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
 import app.sherdil.save.SessionInput
+import app.sherdil.save.inputFrom
 import app.sherdil.save.forgetFingers
 import java.lang.ref.WeakReference
 import kotlin.test.Test
@@ -140,7 +141,7 @@ class LossHostTest {
         retry()
     }
 
-    private fun Attempt.hold(finger: SessionInput) = repeat(20) { step(finger.during(run.toLong())) }
+    private fun Attempt.hold(finger: SessionInput) = repeat(20) { step(world.inputFrom(finger, run.toLong())) }
 
     @Test
     fun `Loss host · a finger that stayed down through the retry does nothing, and a new press works at once`() {

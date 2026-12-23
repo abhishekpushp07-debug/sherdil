@@ -1,8 +1,8 @@
 package app.sherdil.firstnight.tools
 
 import app.sherdil.firstnight.Attempt
+import app.sherdil.firstnight.NIGHT_RULES
 import app.sherdil.firstnight.chowki7
-import app.sherdil.rules.Rules
 import app.sherdil.rules.fingerprint
 import java.io.File
 import kotlin.system.exitProcess
@@ -12,7 +12,7 @@ const val GOLDEN_TICKS = 1800L
 
 /** One minute of Chowki 7: he fetches both devices and places them, and the attack begins. */
 fun goldenNight(legs: List<Leg> = WALK): String {
-    val attempt = Attempt(chowki7(), Rules.BASE, GOLDEN_SEED)
+    val attempt = Attempt(chowki7(), NIGHT_RULES, GOLDEN_SEED)
     val walker = Walker(legs)
     while (attempt.world.tick < GOLDEN_TICKS) attempt.step(walker.next(attempt.world))
     return attempt.world.fingerprint()

@@ -113,17 +113,23 @@ class SearchTest {
     }
 
     @Test
-    fun `Nav · a far foe asks for no path`() {
+    fun `Nav · a far man keeps only his way, and his search waits for the fighters`() {
         val world = largeMap(foes = 2)
         val (far, near) = world.foes
         val fighting = searching(world)
         for (foe in world.foes) fighting.ask(foe, corner)
         fighting[far].holds = true
         Senses.of(world)[far].far = true
+        // The far man asked first.
+        while (fighting.waits(near)) {
+            assertTrue(fighting.waits(far), "He waits until the near man has his way")
+            check(world.tick < 60) { "The near man never got a way" }
+            fight.step(world, Input())
+        }
         repeat(60) { fight.step(world, Input()) }
-        assertNull(fighting.pathOf(far))
-        assertFalse(fighting.waits(far) || fighting[far].holds)
+        assertFalse(fighting[far].holds)
         assertNotNull(fighting.pathOf(near))
+        assertNotNull(fighting.pathOf(far))
     }
 
     @Test
