@@ -29,9 +29,23 @@ class ItemNamesTest {
     @Test
     fun `Loot · names say what the thing is and a wrong id has none`() {
         for ((id, name) in mapOf(
-            "intel" to "Khufia kaagaz", "key" to "Chaabi", "ammo_40mm_ball" to "40mm gola", "ammo_84mm_ball" to "84mm gola",
+            "intel" to "Khufia kaagaz", "key" to "Chaabi", "ammo_40mm_ball" to "40 mm gola", "ammo_84mm_ball" to "84 mm gola",
             "bandage" to "Patti", "pack3" to "Jhola 3", "ammo_5.56_ap" to "5.56 kavach-bhedi goli",
         )) assertEquals(name, itemName(id)?.hinglish)
         for (id in listOf("", "banana", "Bandage", "ammo_9mm_ap")) assertNull(itemName(id), id)
+    }
+
+    @Test
+    fun `Loot · Hinglish names are the names of the design tables`() {
+        val gear = Design.table("gear").asJsonObject
+        val rows = Design.table("weapons").asJsonArray + Design.table("throwables").asJsonArray + gear.need("gear").asJsonArray + gear.need("health").asJsonArray
+        val names = rows.map { it.asJsonObject }.filter { itemRow(it.need("id").asString) != null }
+        assertEquals(12 + 9 + 18 + 7, names.size)
+        for (row in names) assertEquals(row.need("name").asString.lowercase(), itemName(row.need("id").asString)?.hinglish?.lowercase())
+    }
+
+    @Test
+    fun `Loot · a calibre is written with a space`() {
+        for (row in ITEM_ROWS) assertTrue(!Regex("[0-9]mm").containsMatchIn(checkNotNull(itemName(row.id)).toString()), row.id)
     }
 }
