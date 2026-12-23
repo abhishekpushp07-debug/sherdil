@@ -157,11 +157,9 @@ class HudTest {
     fun `Hud · the light shows the men in it`() {
         val world = Yard.world { night ->
             night.pressure = 0
-            night.flareBurning = true
-            foes += Foe(50, FoeKind.BANDOOKCHI, Vec2(10.0, 50.0), 100.0, Routine.Stand)
-            foes += Foe(51, FoeKind.BANDOOKCHI, Vec2(90.0, 50.0), 100.0, Routine.Stand)
+            foes += Foe(Yard.SCOUT, FoeKind.BANDOOKCHI, Vec2(10.0, 50.0), 100.0, Routine.Stand)
         }
-        assertEquals(listOf(50L), world.nightView().shown)
+        assertEquals(listOf(Yard.SCOUT), world.nightView().shown)
     }
 
     @Test

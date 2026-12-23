@@ -57,14 +57,14 @@ fun World.nightView(): NightView {
         devices = soldier.devices,
         button = night.button(this),
         progress = night.holding?.let { night.holdNeeded(this, it) }?.let { night.heldTicks.toDouble() / it } ?: 0.0,
-        flareTicks = if (night.flareBurning) ticksLeft(night.pressure, FLARE_TICKS) else 0,
+        flareTicks = night.flareTicks(this),
         shown = shownByFlare(this),
         goals = Goals(night.lowestHealth, night.cacheFound, night.coverKills),
     )
 }
 
 /** The world already counts the tick that comes next. */
-private fun World.ticksLeft(since: Long?, length: Int) = max(0, checkNotNull(since) + length + 1 - tick).toInt()
+internal fun World.ticksLeft(since: Long?, length: Int) = max(0, checkNotNull(since) + length + 1 - tick).toInt()
 
 private fun World.secondsLeft(since: Long?, seconds: Int) = (ticksLeft(since, ticks(seconds)) + ticks(1) - 1) / ticks(1)
 
