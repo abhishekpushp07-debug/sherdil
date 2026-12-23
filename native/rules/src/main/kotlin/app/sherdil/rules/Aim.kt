@@ -118,7 +118,7 @@ private fun urgency(a: Foe, bandA: Double, b: Foe, bandB: Double, current: Long?
 }
 
 /** Whether he would fire at this man if he stood still: the chance is good enough and nobody he must spare is in the line. */
-private fun wouldShoot(world: World, foe: Foe, gun: Gun) =
+internal fun wouldShoot(world: World, foe: Foe, gun: Gun) =
     aimChance(world, world.soldier, foe, gun.weapon, gait = Gait.STILL, range = gun.range) >= gun.weapon.fireAt &&
         protectedInLine(world, world.soldier.pos, foe.pos) == null
 

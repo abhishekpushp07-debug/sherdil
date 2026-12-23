@@ -1,5 +1,6 @@
 package app.sherdil.rules
 
+import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -190,5 +191,58 @@ class DarkTest {
         }.play()
         assertEquals(0 to Holding.TOO_DARK, why(quiet = false))
         assertEquals(0 to null, why(quiet = true))
+    }
+
+    private val sandbags = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 299.0, 4.0, 0.4)))
+    private val blindly = Input(aad = true, blind = true)
+
+    @Test
+    fun `Dark · only a man he would shoot in the light takes the reason away`() {
+        val farther = north(77.0) + Vec2(12.0, 0.0)
+        fun two(weather: Weather, lamp: Vec2? = null) = world(45.0, weather, lamp, Weapon.CARBINE).also {
+            it.foes += Foe(6, FoeKind.BANDOOKCHI, farther, 1e9, Routine.Stand)
+        }
+        assertFires(two(Weather.CLEAR), "by day at the near man")
+        val lamp = two(Weather.NIGHT, lamp = farther)
+        assertDark(lamp, "with a lit man too far for a good shot")
+        assertEquals(6, lamp.soldier.aim.target)
+        assertEquals(0 to null, lamp.play(input = Input(tap = 6)), "Of a tapped man alone it is not the dark")
+    }
+
+    @Test
+    fun `Dark · blind fire gives its reason whoever is tapped`() {
+        fun two(weather: Weather) = world(50.0, weather, cover = sandbags).also {
+            it.foes += Foe(6, FoeKind.BANDOOKCHI, north(85.0) - Vec2(2.0, 0.0), 1e9, Routine.Stand)
+        }
+        assertFires(two(Weather.CLEAR), "by day at the man it picks itself", blindly.copy(tap = 6))
+        val night = two(Weather.NIGHT)
+        assertDark(night, "at night", blindly.copy(tap = 6))
+        assertEquals(6, night.soldier.aim.target)
+    }
+
+    @Test
+    fun `Dark · what spoils his shot by day too is not the dark`() {
+        fun after(metres: Double, cover: List<ScenarioCover> = emptyList(), input: Input = Input(), next: Input = input, change: (World) -> Unit = {}): Holding? {
+            val world = world(metres, cover = cover)
+            assertDark(world, "at first", input)
+            change(world)
+            return world.play(ticks = 1, input = next).second
+        }
+        assertEquals(null, after(50.0) { it.soldier.gun!!.bloom = 0.5 }, "The kick of the gun")
+        assertEquals(null, after(50.0) { it.soldier.hp = 0.0 }, "His own death")
+        assertEquals(null, after(70.0, sandbags, blindly, next = blindly.copy(mx = 0.5)), "His walk along the cover")
+    }
+
+    @Test
+    fun `Dark · beside a high wall blind fire counts from where he leans out`() {
+        val wall = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(30.3, 299.0, 4.0, 0.4)))
+        val way = Math.toRadians(35.0)
+        fun place(metres: Double, aside: Double = 0.0) = soldier + forward(way) * metres + forward(way + PI / 2) * aside
+        fun ducked(metres: Double) = world(metres, cover = wall).also { it.foes[0].pos = place(metres) }
+        assertEquals(0, ducked(39.93).play(ticks = 25, input = blindly).first, "The gun is farther from him than the body")
+        val near = (-14..14).filter { step ->
+            ducked(50.0).also { it.civilians += Civilian(90, place(6.0, aside = step * 0.1)) }.play(ticks = 25, input = blindly).second == Holding.CIVILIAN
+        }
+        assertEquals((-14..4).toList(), near, "Who stands in the line of the gun")
     }
 }
