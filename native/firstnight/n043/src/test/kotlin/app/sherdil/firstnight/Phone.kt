@@ -91,7 +91,7 @@ internal class Game(private val phone: Phone, val attempt: Attempt, step: Int, p
 
     /** What the profile says about this night. Null until it has answered. */
     var won: Won? = null
-    val izzatLine get() = won?.let { attempt.izzatLine(it.counted) }
+    val izzatLine get() = won?.let { attempt.izzatLine(it.counted, it.later) }
 
     fun tick(touch: Input = Input()) {
         if (attempt.world.status == Status.PLAYING) {

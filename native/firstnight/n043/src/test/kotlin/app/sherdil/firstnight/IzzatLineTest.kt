@@ -28,7 +28,7 @@ class IzzatLineTest {
     @Test
     fun `Izzat line · after a later win the screen says why nothing was added`() {
         val line = Line("Izzat sirf pehli jeet par milti hai.", "इज़्ज़त सिर्फ़ पहली जीत पर मिलती है।", "Honour counts for the first win only.")
-        assertEquals(line, won().izzatLine(counted = false))
+        assertEquals(line, won().izzatLine(counted = false, later = true))
         // Two lines of 32 letters, broken between words.
         for (text in listOf(line.hinglish, line.hindi, line.english)) {
             val first = text.take(33).substringBeforeLast(' ')
@@ -37,18 +37,23 @@ class IzzatLineTest {
     }
 
     @Test
-    fun `Izzat line · after the first win there is none`() = assertNull(won().izzatLine(counted = true))
+    fun `Izzat line · after the first win there is none, also when he has won again since`() {
+        for (later in listOf(false, true)) assertNull(won().izzatLine(counted = true, later))
+    }
+
+    @Test
+    fun `Izzat line · for a night that the profile does not know there is none`() = assertNull(won().izzatLine(counted = false, later = false))
 
     @Test
     fun `Izzat line · after a loss and while he plays there is none`() {
         val night = night()
-        assertNull(night.izzatLine(counted = false))
+        assertNull(night.izzatLine(counted = false, later = true))
         night.world.soldier.hp = 0.0
         night.step(Input())
         assertEquals(Status.LOST, night.world.status)
-        assertNull(night.izzatLine(counted = false))
+        assertNull(night.izzatLine(counted = false, later = true))
     }
 
     @Test
-    fun `Izzat line · in practice there is none`() = assertNull(won(SaveSlot.PRACTICE).izzatLine(counted = false))
+    fun `Izzat line · in practice there is none`() = assertNull(won(SaveSlot.PRACTICE).izzatLine(counted = false, later = true))
 }

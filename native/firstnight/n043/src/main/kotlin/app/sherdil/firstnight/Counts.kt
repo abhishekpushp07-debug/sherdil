@@ -23,5 +23,8 @@ private fun wholeHealth(health: Double) = if (health > 0.0) maxOf(1, health.toIn
 
 private val LATER_WIN = Line("Izzat sirf pehli jeet par milti hai.", "इज़्ज़त सिर्फ़ पहली जीत पर मिलती है।", "Honour counts for the first win only.")
 
-/** One short line under the counts after a later win, when his izzat stays as it was. counted is the profile's answer for this attempt. */
-fun Attempt.izzatLine(counted: Boolean): Line? = LATER_WIN.takeIf { !counted && world.status == Status.WON && slot != SaveSlot.PRACTICE }
+/**
+ * One short line under the counts after a later win, when his izzat stays as it was. Both are the profile's answers: whether this
+ * night counted, and whether another night of this mission did. When neither did, the profile does not know this night.
+ */
+fun Attempt.izzatLine(counted: Boolean, later: Boolean): Line? = LATER_WIN.takeIf { later && !counted && world.status == Status.WON && slot != SaveSlot.PRACTICE }
