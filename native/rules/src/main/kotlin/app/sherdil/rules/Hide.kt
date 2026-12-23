@@ -7,6 +7,7 @@ private const val CLEARANCE = 0.5
 /** A little less than half his width, so a man who already leans on cover can walk away from it. */
 private const val LEANING = 0.3
 private const val ARRIVED = 0.1
+private val STEPS = listOf(-ARRIVED, ARRIVED).flatMap { x -> listOf(-ARRIVED, ARRIVED).map { y -> Vec2(x, y) } }
 
 /** Walks round cover to the nearest place where no living foe could see him crouch, then stays low and holds his fire. */
 val hider: Pilot = { world ->
@@ -21,7 +22,8 @@ val hider: Pilot = { world ->
     while (goal == null) {
         val here = open.filter { it in metres }.minByOrNull(metres::getValue) ?: break
         open -= here
-        if (world.hides(here)) goal = here
+        // He may stop a little short, so a step to any side must hide him too.
+        if (STEPS.all { world.hides(here + it) }) goal = here
         else for (next in open) {
             val length = metres.getValue(here) + distance(here, next)
             if (length >= (metres[next] ?: Double.MAX_VALUE) || solid.any { crossing(here, next, it) != null }) continue
