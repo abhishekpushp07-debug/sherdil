@@ -27,10 +27,14 @@ import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.system.exitProcess
+import java.lang.management.ManagementFactory
 
 private const val WARM_UP = 3_000
 private const val SAMPLES = 3_600
 private const val TURN_TICKS = 90
+
+/** A busy machine takes the thread off its core. This clock then stands still. */
+private val CLOCK = ManagementFactory.getThreadMXBean()
 
 /** The whole game. Nobody dies of his wounds and the rifle never runs out, so the last step is as busy as the first. */
 private val RULES = Rules.BASE.withDirector().with(Stage.END) { world ->
@@ -86,6 +90,7 @@ private class Sampler(private val runner: Thread) {
 private fun time(name: String, scenario: Scenario): Double {
     val world = scenario.world(seed = 1).also { it.soldier.hp = 10_000.0 }
     val times = LongArray(SAMPLES)
+    val own = LongArray(SAMPLES)
     val rng = Rng(5)
     var way = Vec2(0.0, 0.0)
     val sampler = Sampler(Thread.currentThread())
@@ -96,12 +101,15 @@ private fun time(name: String, scenario: Scenario): Double {
         if (world.tick % TURN_TICKS == 0L) way = forward(rng.between(0.0, 2 * PI))
         val input = Input(mx = way.x, my = way.y)
         sampler.on = step >= 0
+        val busy = CLOCK.currentThreadCpuTime
         val start = System.nanoTime()
         RULES.step(world, input)
         val took = System.nanoTime() - start
+        val worked = CLOCK.currentThreadCpuTime - busy
         check(world.status == Status.PLAYING) { "$name: the run ended at tick ${world.tick}, so later samples would be empty" }
         if (step < 0) continue
         times[step] = took
+        own[step] = worked
         val near = world.near()
         check(near <= 24) { "$name: $near men thought fully at once" }
         full += near
@@ -110,15 +118,14 @@ private fun time(name: String, scenario: Scenario): Double {
     }
     sampler.on = false
     sampler.stop()
-    times.sort()
-    fun at(share: Double) = times[ceil(SAMPLES * share).toInt() - 1] / 1e6
+    fun LongArray.at(share: Double) = sorted()[ceil(SAMPLES * share).toInt() - 1] / 1e6
     // An idle world would be a cheap one.
     check(fought >= SAMPLES * minOf(12, world.foes.size / 3) && shots > 0) { "$name: ${fought / SAMPLES} men in combat, $shots shots. The time says nothing about a fight" }
     val total = sampler.seen.values.sum().coerceAtLeast(1)
     val slowest = sampler.seen.entries.sortedByDescending { it.value }.take(5).joinToString { "${it.key} ${it.value * 100 / total}%" }
-    println("%s: men %d, p50 %.3f ms, p99 %.3f ms, max %.3f ms".format(name, world.foes.size, at(0.5), at(0.99), at(1.0)))
+    println("%s: men %d, p50 %.3f ms, p99 %.3f ms, max %.3f ms. Its own processor time: p99 %.3f ms, max %.3f ms".format(name, world.foes.size, times.at(0.5), times.at(0.99), times.at(1.0), own.at(0.99), own.at(1.0)))
     println("   a step, on average: near %.1f, in combat %.1f, enemy shots %.2f. Where the time goes: %s".format(full.toDouble() / SAMPLES, fought.toDouble() / SAMPLES, shots.toDouble() / SAMPLES, slowest))
-    return at(0.99)
+    return times.at(0.99)
 }
 
 private fun World.near() = foes.count { it.hp > 0.0 && !Senses.of(this)[it].far }
