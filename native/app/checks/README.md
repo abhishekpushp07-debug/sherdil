@@ -416,3 +416,29 @@ Using the yard for both branches failed the distance check. The sheltered
 recording starts at tick 716 and enters via the door at frame 199 (6.60 s).
 In this build the door disappears when the interaction resolves and the
 gable cuts away at entry. The latch and a moving door still need work.
+
+### Armoury entry below the lintel
+
+In `c4a07894d` the camera eases in along the entrance aisle while retaining a
+wide view at the snowbank. At the normal pitch the camera now passes under
+the lintel. Looking steeply downward still cuts away an intervening roof.
+The low approach failed at 91.56 m before the change. The 864 × 720 and
+1280 × 720 camera checks and the recorded entry now pass.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*ChaseCameraTest' --tests '*ArmouryPassageTest'
+python3 -B app/checks/night_clearance.py "$apk" app/build/reports/armoury.bin --armoury
+```
+
+In the eight-second host take the door clears at frame 199. The roof formerly
+vanished at 203. The new recording retains it throughout. At 384 × 216 the
+worst foreground obstruction across 240 body poses measured 0.21% at 231.
+The 960 × 540 replay decoded in full. The largest sampled frame mean change
+was 4.08 luma levels out of 255 at 225. A door swing is still missing.
+
+The preceding lighting build opened Pehli Raat in an API 26 x86_64 software
+emulator in the same process and submitted three frames at 960 × 540. Its
+startup skipped frames. The subsequent entry build passed the signature,
+offline, mesh and camera checks on the host. Both APKs contain the same 30
+assets. Repeating the bunker and climb runs after this camera change produced
+byte-identical recordings. These checks leave phone speed and play quality open.
