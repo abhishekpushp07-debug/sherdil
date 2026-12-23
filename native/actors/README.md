@@ -1,6 +1,14 @@
 # Actors
 
-A man, how he bends, and pictures of him. Package `app.sherdil.actors.rig` is plain Kotlin and ships with the game. `src/tools` sculpts and draws on a developer's machine and never ships.
+A man, how he bends, and pictures of him. The packages under `src/main` are plain Kotlin and ship with the game. `src/tools` sculpts and draws on a developer's machine and never ships.
+
+| Package | Holds | Owner |
+|---|---|---|
+| `rig` | skeleton, poses, clothes, helmet, guns, the foes' kit | N018 |
+| `walk` | how he stands, walks, runs and crouches | N019, M09 |
+| `hold` | how he holds, loads and raises each gun | N020, M10 |
+| `foe` | how a foe moves, falls and yields | N020, M02 |
+| `cues` (its own build) | how a foe's body shows what he is about to do | N020, foe bodies |
 
 ```sh
 export LC_ALL=C.UTF-8
@@ -46,7 +54,7 @@ Start and blend from `AT_EASE`, never from a bare `Pose()`. That one is the skel
 
 ### Hold a gun
 
-`heldGun(weapon, gun, hands)` in the tools draws the real mesh, with box and bolt where `Handling` has them. `GUNS` holds each weapon's near mesh (about 1,500 triangles at most) and far mesh (about 300). `soldier.meshIn(slot)` names the mesh for a place on him, or null when it is empty.
+`heldGun(weapon, gun, hands)` in `hold/tools` draws the real mesh, with box and bolt where `Handling` has them. `GUNS` holds each weapon's near mesh (about 1,500 triangles at most) and far mesh (about 300). `soldier.meshIn(slot)` names the mesh for a place on him, or null when it is empty.
 
 Do it in this order. **Any change to the trunk after a reach breaks the hold.** Turn the trunk before the left hand goes to the fore-end.
 
@@ -73,7 +81,11 @@ A knee needs no pole either. It follows the pelvis, standing, prone or supine, a
 
 Every piece is sculpted fine and then thinned to a fixed number of triangles, so the pictures show the mesh the phone will draw. Printed cloth takes its colour from `Surface.colour`, a tiling texture over UVs in metres. Vertex colours only tint and darken it.
 
-A palette already contains the world placement. Leave the entity's transform at identity and move its culling box to the man yourself. The bake (`soldier.glb` with a manifest) and the kit are still to come: helmet, gaiter, plate carrier, packs 1 to 3 and each weapon, as separate meshes on this skeleton.
+A palette already contains the world placement. Leave the entity's transform at identity and move its culling box to the man yourself. Still to come: the bake (`soldier.glb` with a manifest) and packs 1 to 3.
+
+### Dress a foe
+
+`foeItems(kind, pose, placement, gun)` in the tools gives everything drawn of him but his gun. Pass `gun` while he holds it: the shield bearer then holds his shield before it. Without a gun he has no shield, and whoever draws the fall says where that lies. `FoeKind.bulk` says how far his gear stands out, so that a fall can lay him on it. Lantern, satchel, map case, field glasses and tablet slip off a man who goes down and lie beside him.
 
 ## Draw him
 

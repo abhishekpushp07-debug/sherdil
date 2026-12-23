@@ -1,0 +1,46 @@
+package app.sherdil.actors.hold
+
+import app.sherdil.actors.rig.tools.GUNS
+import app.sherdil.rules.Input
+import app.sherdil.rules.Rules
+import app.sherdil.rules.Weapon
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** RED on 7d9a4da6. Both gloves on the drawn metal, and the bolt in the hand that pulls it. */
+class GripDefectTest {
+    @Test
+    fun `palms lie within a centimetre of the metal and no finger goes 5 mm into it`() {
+        val all = Weapon.entries.flatMap(::grips)
+        println(all.joinToString("\n"))
+        val bad = all.filter { it.palm > 10 || it.deep.values.any { deep -> deep > 5 } }
+        assertTrue(bad.isEmpty(), "${bad.size} of ${all.size} hands: \n" + bad.joinToString("\n"))
+    }
+
+    @Test
+    fun `a quarter of every palm lies within a centimetre of the metal`() {
+        val open = Weapon.entries.flatMap(::grips).filter { it.near < 0.25 }
+        assertTrue(open.isEmpty(), "$open")
+    }
+
+    @Test
+    fun `the drawn bolt goes back exactly as far as the hand that pulls it`() {
+        val world = alone().also { it.arm(Weapon.SNIPER, 2) }
+        val recent = Recent(world.soldier.id)
+        val travel = GUNS.getValue(Weapon.SNIPER).travel
+        var start: Double? = null
+        var most = 0.0
+        repeat(40) { tick ->
+            Rules.BASE.step(world, Input(reload = tick == 0))
+            recent.observe(world)
+            val hands = recent.hands(POUCH)!!
+            if (hands.bolt > 0) {
+                val apart = hands.right.z - travel * hands.bolt
+                most = maxOf(most, abs(apart - (start ?: apart.also { start = it })))
+            }
+        }
+        assertTrue(start != null)
+        assertTrue(most < 0.003, "the knob slides ${most * 1000} mm through his hand")
+    }
+}

@@ -7,8 +7,11 @@ import kotlin.math.hypot
 /** The skeleton inside the sculpture. */
 val BOUND = solve(BIND)
 
-/** Which joints a piece may follow. A helmet rides on the head alone. The gaiter and the skin of the neck give way between head and chest. */
-enum class Follows { JACKET, SKIRT, LEGS, HANDS, NECK, HEAD, PELVIS }
+/**
+ * Which joints a piece may follow. A helmet rides on the head alone. What is strapped round the trunk does not go with the arms.
+ * The gaiter and the skin of the neck give way between head and chest.
+ */
+enum class Follows { JACKET, TRUNK, SKIRT, LEGS, HANDS, NECK, HEAD, PELVIS }
 
 /** One rule for every garment: the weights depend only on the place in the sculpted body, so touching cloths move alike. */
 fun skinAt(p: Vec3, follows: Follows): List<Pair<Int, Double>> {
@@ -21,6 +24,7 @@ fun skinAt(p: Vec3, follows: Follows): List<Pair<Int, Double>> {
             trunk(p, 1 - lies, skin, nods = true)
             if (lies > 0) for ((joint, share) in skinAt(p - JACKET.slope(p) * JACKET.at(p).coerceIn(-0.02, 0.02), Follows.JACKET)) skin.add(joint, share * lies)
         }
+        Follows.TRUNK -> hips(p, 1.0, skin)
         Follows.PELVIS -> skin.add(Bone.PELVIS.joint, 1.0)
         Follows.HANDS -> arm(p, sideOf(p), 1.0, skin)
         Follows.LEGS -> {

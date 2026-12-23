@@ -1,0 +1,51 @@
+// Runs in the page. window.probe(request) loads /model.glb through Filament gltfio and draws it.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+window.probe = async ({ names, joints, camera, turns, locals, sun, width, height }) => {
+  await new Promise((ok, bad) => { Filament.init([], ok); setTimeout(() => bad(new Error('Filament wasm did not start')), 30000); });
+  const F = Filament, canvas = document.querySelector('canvas'); canvas.width = width; canvas.height = height;
+  const engine = F.Engine.create(canvas), scene = engine.createScene(), view = engine.createView();
+  const swap = engine.createSwapChain(), renderer = engine.createRenderer(), em = F.EntityManager.get();
+  const eyeEntity = em.create(), cam = engine.createCamera(eyeEntity);
+  view.setCamera(cam); view.setScene(scene); view.setViewport([0, 0, width, height]);
+  renderer.setClearOptions({ clearColor: [0.55, 0.62, 0.7, 1], clear: true });
+  cam.setProjectionFov(camera[6], width / height, 0.05, 100, F.Camera$Fov.VERTICAL);
+  cam.lookAt(camera.slice(0, 3), camera.slice(3, 6), [0, 1, 0]);
+  const light = em.create();
+  F.LightManager.Builder(F.LightManager$Type.SUN).direction(sun).color([1, 0.96, 0.9]).intensity(90000).castShadows(true).build(engine, light);
+  scene.addEntity(light);
+  scene.setIndirectLight(F.IndirectLight.Builder().irradianceSh(1, new Float32Array([0.8, 0.9, 1])).intensity(22000).build(engine));
+  const gl = canvas.getContext('webgl2'), dbg = gl && gl.getExtension('WEBGL_debug_renderer_info');
+  const bytes = new Uint8Array(await (await fetch('/model.glb')).arrayBuffer());
+  const asset = engine.createAssetLoader().createAsset(bytes);
+  if (!asset) throw new Error('Filament refused the GLB');
+  await new Promise(ok => asset.loadResources(ok, null, null, 1));
+  const tm = engine.getTransformManager(), rm = engine.getRenderableManager(), instance = asset.getInstance(), animator = instance.getAnimator();
+  const find = name => asset.getEntitiesByName(name);
+  const world = e => { const i = tm.getInstance(e), m = Array.from(tm.getWorldTransform(i)); i.delete(); return m.slice(12, 15).map(v => +v.toFixed(4)); };
+  const where = () => Object.fromEntries(names.map(n => [n, find(n)]).filter(([, e]) => e.length).map(([n, e]) => [n, world(e[0])]));
+  const renderables = asset.getRenderableEntities(); scene.addEntities(renderables);
+  const parts = renderables.map(e => { const i = rm.getInstance(e), n = rm.getPrimitiveCount(i); i.delete(); return { name: asset.getName(e), primitives: n }; });
+  // The first frames compile shaders, so several are drawn and the last is kept.
+  const draw = async () => { animator.updateBoneMatrices(); for (let i = 0; i < 6; i++) { renderer.render(swap, view); engine.execute(); await sleep(30); }
+    renderer.render(swap, view); engine.execute(); return canvas.toDataURL('image/png'); };
+  // Whole joint matrices as Filament holds them, so that the caller can form the palette and compare it with our own.
+  const frames = () => Object.fromEntries(joints.map(n => { const i = tm.getInstance(find(n)[0]), m = Array.from(tm.getWorldTransform(i)); i.delete(); return [n, m]; }));
+  const rest = { png: await draw(), at: where() };
+  for (const [name, x, y, z] of turns) {
+    const e = find(name); if (!e.length) throw new Error('cannot turn missing node ' + name);
+    const i = tm.getInstance(e[0]), m = Array.from(tm.getTransform(i));
+    const [a, b, c] = [x, y, z].map(v => v * Math.PI / 180), s = Math.sin, k = Math.cos;
+    const r = [k(b) * k(c), k(a) * s(c) + s(a) * s(b) * k(c), s(a) * s(c) - k(a) * s(b) * k(c), 0,
+      -k(b) * s(c), k(a) * k(c) - s(a) * s(b) * s(c), s(a) * k(c) + k(a) * s(b) * s(c), 0,
+      s(b), -s(a) * k(b), k(a) * k(b), 0, 0, 0, 0, 1];
+    const out = r.map((_, n) => [0, 1, 2, 3].reduce((t, j) => t + m[j * 4 + n % 4] * r[(n >> 2) * 4 + j], 0));
+    tm.setTransform(i, out); i.delete();
+  }
+  for (const [name, m] of locals) {
+    const e = find(name); if (!e.length) throw new Error('cannot pose missing node ' + name);
+    const i = tm.getInstance(e[0]); tm.setTransform(i, m); i.delete();
+  }
+  const posed = turns.length + locals.length ? { png: await draw(), at: where() } : null;
+  return { gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'unknown', found: Object.fromEntries(names.map(n => [n, find(n).length])),
+    entities: asset.getEntities().length, skins: instance.getSkinNames().size(), parts, rest, posed, frames: frames() };
+};
