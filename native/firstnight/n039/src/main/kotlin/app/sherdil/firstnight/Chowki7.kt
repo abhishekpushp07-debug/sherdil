@@ -133,17 +133,21 @@ private val LOOT = listOf(
 
 private const val SHELF = 4.0
 private const val LIP = 120.0
-private const val TERRACE_METRES = 3.0
-private const val TERRACE_DROP = 0.5
+private const val FOOT = 141.0
+
+/** A man can walk down edges this low. They are the same distance apart, with level ground between them. */
+private const val EDGE = 0.2
+private const val EDGES = 20
+private const val BETWEEN_EDGES = (FOOT - LIP) / (EDGES - 1)
 
 /** The post stands on a shelf 4 m above the south slope, so a man at the lip has the high ground. */
 private val ZONES = listOf(
     Zone(SIGNAL_HUT.walls, Surface.WOOD, SHELF),
     Zone(Shape.Box(49.5, 92.0, 9.0, 8.0), Surface.WOOD, SHELF),
     Zone(Shape.Box(0.0, 0.0, SIZE.w, LIP), Surface.GROUND, SHELF),
-) + List(7) { step ->
-    Zone(Shape.Box(0.0, LIP + step * TERRACE_METRES, SIZE.w, TERRACE_METRES), Surface.SNOW, SHELF - (step + 1) * TERRACE_DROP)
-} + Zone(Shape.Box(0.0, 141.0, SIZE.w, 79.0), Surface.SNOW, 0.0)
+) + List(EDGES - 1) { index ->
+    Zone(Shape.Box(0.0, LIP + index * BETWEEN_EDGES, SIZE.w, BETWEEN_EDGES), Surface.SNOW, SHELF - (index + 1) * EDGE)
+} + Zone(Shape.Box(0.0, FOOT, SIZE.w, SIZE.h - FOOT), Surface.SNOW, 0.0)
 
 private fun men(first: Long, kinds: List<FoeKind>, at: (Int) -> Vec2) =
     kinds.mapIndexed { index, kind -> ScenarioFoe(first + index, kind, at(index)) }
