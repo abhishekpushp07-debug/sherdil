@@ -7,6 +7,7 @@ import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.plus
 import app.sherdil.rules.times
@@ -73,6 +74,37 @@ class ChangeTest {
             if (air.value > maxOf(steady.getValue(from), steady.getValue(to)) + 40) long += air.value to "$from to $to at $at: $air"
         }
         assertTrue(long.isEmpty(), "Steady flights take $steady. ${long.size} are longer: ${long.sortedBy { -it.first }.take(4)}")
+    }
+
+    @Test fun `he does not float when he goes down or gets up on the move`() {
+        val long = mutableListOf<Pair<Double, String>>()
+        for (gait in moving) {
+            val steady = film(field(), 90) { stick(gait) }.ticks(40, 90).measure.flight().value
+            for (at in 38..60) for (up in listOf(false, true)) {
+                val air = film(field(), at + 40) { stick(gait).copy(stance = if (it < at == up) Stance.CROUCH else Stance.STAND) }.ticks(at - 3, at + 40).measure.flight()
+                if (air.value > steady + 40) long += air.value to "$gait ${if (up) "up" else "down"} at $at: $air"
+            }
+        }
+        assertTrue(long.isEmpty(), "${long.size} of 138 float: ${long.sortedBy { -it.first }.take(6)}")
+    }
+
+    /** How far his neck is ahead of his pelvis, in degrees. Every take here goes east. */
+    private fun trunk(figure: Figure) = (figure[NECK] - figure[PELVIS]).let { Math.toDegrees(kotlin.math.atan2(it.x, it.y)) }
+
+    @Test fun `when he goes down out of a run he puts the front boot down at once and leans back`() {
+        val faults = mutableListOf<String>()
+        for (at in 38..60) {
+            val take = film(field(), at + 20) { stick(Gait.RUN).copy(stance = if (it < at) Stance.STAND else Stance.CROUCH) }
+            val brakes = (at..at + 10).first { (take.atTick(it)[PELVIS] - take.atTick(it - 1)[PELVIS]).length < 0.115 }
+            val after = take.ticks(brakes, brakes + 8).figures
+            for (foot in listOf(LEFT_FOOT, RIGHT_FOOT)) {
+                val hangs = after.count { foot.none(it.loaded::contains) && it[foot[0]].x - it[PELVIS].x > 0.25 } / 8.0
+                if (hangs > 2.5) faults += "from $at ${foot[0]} hangs for $hangs ticks"
+            }
+            val back = trunk(take.atTick(brakes - 1)) - after.minOf(::trunk)
+            if (back !in 6.0..14.0) faults += "from $at he leans back by %.1f degrees, brakes at $brakes".format(back)
+        }
+        assertTrue(faults.isEmpty(), "${faults.size} faults: ${faults.take(12)}")
     }
 
     // N019.09
@@ -178,6 +210,7 @@ class ChangeTest {
         sheet("faster", film(field(), 80) { stick(if (it < 24) Gait.WALK else if (it < 36) Gait.RUN else Gait.SPRINT) }.cells(22))
         sheet("walk-to-run", film(field(), 80) { stick(if (it < 40) Gait.WALK else Gait.RUN) }.cells(37))
         sheet("walk-to-sprint", film(field(), 90) { stick(if (it < 53) Gait.WALK else Gait.SPRINT) }.cells(50))
+        for (up in listOf(false, true)) sheet(if (up) "crouch-to-run" else "run-to-crouch", film(field(), 90) { stick(Gait.RUN).copy(stance = if (it < 45 == up) Stance.CROUCH else Stance.STAND) }.cells(44))
         sheet("release", film(field(), 80) { if (it < 40) stick(Gait.SPRINT) else Input() }.cells(36))
         sheet("sidestep", aiming(Gait.WALK, 90).cells(40, 12), View.entries)
         sheet("backing", aiming(Gait.WALK, 180).cells(40, 12), View.entries)

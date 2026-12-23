@@ -147,6 +147,8 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
         if (walks) {
             // He comes down before the other leg has to let go, and if it is too late for that, as soon as he can.
             if (other.planted) ticks = min(ticks, flown + ticksOver(other)) else if (leg.cycle > other.cycle) ticks = min(ticks, flown + ticksToTurn(leg.foot))
+            // When he brakes, the boot in front of him is there already and comes down at once.
+            if (abs(course.toTurn) < 0.5 && ((leg.foot.at - course.root) dot course.travel) > course.stride.ahead - 0.08) ticks = min(ticks, if (leg.foot.lift > 0.13) 2.0 else 1.0)
         }
         ticks = max(ticks, 0.2)
         fly(terrain, leg, ticks, flown) { landing(terrain, leg.side, (it - flown) * steps) }
@@ -299,7 +301,9 @@ internal class Legs(private val course: Course, terrain: Terrain, from: Handover
         if (course.gait == Gait.STILL) return distance(at, goal) < 0.04
         val gap = at - (course.root + course.moved * ticks)
         val along = gap dot course.travel
-        return along > -0.10 && along < course.stride.ahead + 0.12 && abs(gap dot Vec2(-course.travel.y, course.travel.x)) < 0.30
+        // A runner who lands behind himself must let go too soon, and floats after it.
+        val behind = if (course.goal.stand > 1 || abs(course.toTurn) > 0.5) -0.10 else -0.04
+        return along > behind && along < course.stride.ahead + 0.12 && abs(gap dot Vec2(-course.travel.y, course.travel.x)) < 0.30
     }
 
     /** How high a boot swings. It stays clear of the ground until its last tick, so that it comes down instead of scraping. */

@@ -33,6 +33,9 @@ private const val LEAD_TICKS = 2 / (14 * DT)
 private const val STEP_AHEAD = 0.3
 private const val DIP = 0.45
 
+/** How far he leans back when he brakes, in radians for each metre that his hips run on. Two centimetres of it are only a slower walk. */
+private const val BRAKING = 4.0
+
 /** Moves one body's limbs by what the finished ticks of the world show. It only reads the world. */
 class Walker internal constructor(val id: Long, seed: Long, private val newFloor: () -> Floor) {
     constructor(id: Long, seed: Long = 0) : this(id, seed, ::Floor)
@@ -191,8 +194,10 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
             val drift = Vec2(driftX.at, driftY.at) + legs.cling - forward(course.hips.at) * backAt(course.low.at)
             val bow = bowAt(course.low.at)
             val aside = sway + shift.at
+            // When he brakes, his hips run on ahead of him and he leans back against it.
+            val brakes = course.travel * (BRAKING * max(0.0, (Vec2(driftX.at, driftY.at) dot course.travel) - 0.02))
             // The shoulders stay behind when the hips run on, and go first when he sets off. They take up some of the sway too.
-            val lean = Vec2(leanX.at, leanY.at) - Vec2(driftX.at, driftY.at) * 1.1 - legs.cling * 1.1 - right(course.hips.at) * (aside * 1.2) + forward(course.hips.at) * bow
+            val lean = Vec2(leanX.at, leanY.at) - Vec2(driftX.at, driftY.at) * 1.1 - brakes - legs.cling * 1.1 - right(course.hips.at) * (aside * 1.2) + forward(course.hips.at) * bow
             return Plan(
                 course.root, ground.at, drift, aside, ground.at + course.stride.hips + rise.at + bob - legs.sink, course.hips.at, chest.at, head.at, lean, bow,
                 habits.breath(tick) * 3.0, course.stride.arms, course.stride.elbow, legs.left.foot, legs.right.foot,
