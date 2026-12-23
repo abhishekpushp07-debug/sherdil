@@ -149,10 +149,37 @@ def bank_depth(target, bank, poses, joints, meshes, frame):
     return hidden, int(behind.sum()), int(((guards < 1) & (scene == guards)).sum())
 
 
+def yard_visibility(target, poses, joints, equipment, tick):
+    """Count each body against the finished image, including weapons and other actors."""
+    def depth():
+        return np.frombuffer(target.read(attachment=-1, components=1, dtype="f4"), np.float32)
+
+    finished = depth()
+    pair = 915 <= tick <= 945
+    if len(poses) < (3 if pair else 2):
+        raise ValueError(f"Missing yard patrol at tick {tick}")
+    counts = []
+    for index, pose in enumerate(poses[:3 if pair else 2]):
+        target.clear(depth=1)
+        joints.write(pose)
+        equipment["sentry" if index else "soldier"].render()
+        body = depth()
+        pixels = int(((body < 1.) & (body == finished)).sum())
+        if pixels < (80 if index else 350):
+            raise ValueError(f"Yard actor {index} only has {pixels} visible pixels at tick {tick}")
+        counts.append(pixels)
+    return counts
+
+
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
-           bank=False, rail=False, sights=False, tank_return=False, low_trail=False):
+           bank=False, rail=False, sights=False, tank_return=False, low_trail=False, yard_pass=False):
     ascent = ascent or tank_return
-    route = bunker or ascent or armoury or bank or rail or sights or low_trail
+    route = bunker or ascent or armoury or bank or rail or sights or low_trail or yard_pass
+    if yard_pass:
+        if trace.name != "yard-pass.bin":
+            raise ValueError("Expected YardPassTest's live patrol trace")
+        limit = 360
+        patrol_pixels = []
     if low_trail:
         if trace.name != "low-trail.bin":
             raise ValueError("Expected the live climb from LowTrailTest")
@@ -260,7 +287,8 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             tape.read(4)
         for frame in range(1, limit + 1):
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
-            assert tick == frame and 1 <= people <= 3
+            if tick != frame + (757 if yard_pass else 0) or not 1 <= people <= 3:
+                raise ValueError(f"Invalid tick or actor count at frame {frame}")
             rise = read(tape, ">f")[0] if ascent or rail or sights else 0.0
             if sights:
                 focus = 201 if frame == 1 else 208
@@ -326,6 +354,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             if bank:
                 if 203 not in shown or abs(z - 104.8) > .09 or abs(x - (75. - frame * 22 / limit)) > .16:
                     raise ValueError(f"Left the bank at {frame}")
+            if bank or yard_pass:
                 poses = []
             if tank_return or low_trail:
                 # Save solid scene depth before adding the soldier, his rifle and any other actors.
@@ -347,7 +376,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                         raise ValueError(f"Lost crouch at {frame}")
                     if 188 <= frame <= 205 and not 1.3 <= height_agl <= 1.8:
                         raise ValueError(f"Failed to stand at {frame}")
-                if bank:
+                if bank or yard_pass:
                     poses.append(pose)
                 joints.write(pose)
                 level = draw_kit(equipment, weapon, i != 0)
@@ -401,6 +430,8 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 obscured.append(float(np.mean((body - scene)[body < 1] > .00015)))
             if bank:
                 probes.append(bank_depth(target, snow, poses, joints, equipment, frame))
+            if yard_pass:
+                patrol_pixels.append(yard_visibility(target, poses, joints, equipment, tick))
             if route:
                 # Check every rendered frame, including the cutaway transitions. A
                 # sparse luma grid is sufficient to detect a full-screen exposure flash.
@@ -454,6 +485,13 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                   f"{(blocked > 0).sum()} poses behind snow, {(exposed > 0).sum()} with visible guards")
             if covered.max() > .05 or (blocked > 0).sum() < 10 or (exposed > 0).sum() < 10:
                 raise ValueError("Insufficient guard occlusion or player visibility")
+        if yard_pass:
+            pair = [min(counts[1:]) for counts in patrol_pixels if len(counts) == 3]
+            close = [counts[1] for counts in patrol_pixels[990-758:1016-758]]
+            print(f"Minimum player pixels {min(c[0] for c in patrol_pixels)}, "
+                  f"sentry {min(c[1] for c in patrol_pixels)}, pair {min(pair)}, close pass {min(close)}")
+            if len(pair) != 31 or min(pair) < 250 or min(close) < 800:
+                raise ValueError("The camera lost a sentry during the pass")
         if route:
             print(f"Largest frame mean luma change {peak_step:.2f}/255 at frame {peak_frame}")
             if peak_step > 38:
@@ -467,6 +505,8 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--frames", type=int, default=210)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--yard-pass", action="store_true",
+                      help="Follow the crossing sentries from tick 758 through 1117 in YardPassTest")
     mode.add_argument("--low-trail", action="store_true",
                       help="Follow the first approach, crawl and return to standing in LowTrailTest")
     mode.add_argument("--bunker", action="store_true",
@@ -488,4 +528,4 @@ if __name__ == "__main__":
     opts = parser.parse_args()
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
            opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights, opts.tank_return,
-           opts.low_trail)
+           opts.low_trail, opts.yard_pass)
