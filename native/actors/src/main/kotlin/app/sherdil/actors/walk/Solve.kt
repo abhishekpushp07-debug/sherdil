@@ -139,7 +139,7 @@ private fun leaning(lean: Vec2, share: Double): Vec3 {
 }
 
 /** Poses the whole body so that the loaded parts of the boots stay where they are. */
-internal fun solve(plan: Plan): Moment {
+internal fun solve(plan: Plan, arms: Boolean = true): Moment {
     val boots = Side.entries.map { boot(plan.foot(it)) }
     var hips = hips(plan)
     val drop = Side.entries.filter { plan.foot(it).planted }.maxOfOrNull { tooHigh(hips.of(it), boots[it.ordinal].ankle) } ?: 0.0
@@ -181,8 +181,25 @@ internal fun solve(plan: Plan): Moment {
         }
         pose.bend(toe(side), flex = Math.toDegrees(boot.bend))
     }
-    pose.trunk(plan, model.turn, pelvis.turn)
+    pose.trunk(plan, model.turn, pelvis.turn, arms)
     return Moment(pose, placement, carries(plan.left), carries(plan.right), miss)
+}
+
+/** What [solve] answers as the miss if the other boot is off the ground: only this one can miss its place then. */
+internal fun missOf(plan: Plan, side: Side): Double {
+    val foot = plan.foot(side)
+    if (!foot.planted) return 0.0
+    val boot = boot(foot)
+    val hips = hips(plan)
+    val drop = max(0.0, tooHigh(hips.of(side), boot.ankle))
+    val at = if (drop > 0) hips.pelvis.at - Vec3.UP * drop else hips.pelvis.at
+    val model = Placement(plan.root.at(plan.ground), plan.hips).frame.inverse()
+    val pose = AT_EASE.copy()
+    pose.pelvis = model * at - Bone.PELVIS.rest
+    pose[Bone.PELVIS] = model.turn * hips.pelvis.turn
+    val sole = Frame(boot.ankle - boot.turn * Vec3(0.0, ANKLE.y, 0.0), boot.turn)
+    val knee = forward(plan.hips + 0.72 * turn(plan.hips, foot.yaw)).at(0.0)
+    return max(drop, pose.plantFoot(side, model * sole, pole = model.turn * knee).metres)
 }
 
 /** How far the hip must come down for the leg to reach. */
@@ -210,7 +227,7 @@ private fun carries(foot: Foot): Set<Sole> = when {
     else -> setOf(Sole.TOE)
 }
 
-private fun Pose.trunk(plan: Plan, model: Quat, pelvis: Quat) {
+private fun Pose.trunk(plan: Plan, model: Quat, pelvis: Quat, arms: Boolean) {
     val stride = plan.stride()
     // The shoulders turn against the hips. The three joints of the back share the way evenly.
     val chest = model * attitude(leaning(plan.lean + forward(plan.chest) * plan.stoop, 1.0), right(plan.chest + 0.12 * stride * plan.arms).at(0.0))
@@ -222,7 +239,7 @@ private fun Pose.trunk(plan: Plan, model: Quat, pelvis: Quat) {
     this[Bone.NECK] = neck
     this[Bone.HEAD] = neck
 
-    for (side in Side.entries) {
+    if (arms) for (side in Side.entries) {
         // Each arm goes forward with the opposite leg.
         val free = -side.sign * plan.arms * stride + 0.06
         val swing = free + 0.9 * plan.bow

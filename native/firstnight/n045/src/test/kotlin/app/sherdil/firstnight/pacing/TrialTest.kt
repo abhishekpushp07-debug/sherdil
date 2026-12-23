@@ -13,6 +13,7 @@ import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.ChowkiId
 import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Mission
+import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.Shelf
 import app.sherdil.firstnight.Step
 import app.sherdil.firstnight.withMission
@@ -178,9 +179,23 @@ class TrialTest {
             fun out(time: Int) = time * tenths / 10 + more
             assertRefused(night.copy(steps = night.steps.map { if (it is Step.Plant) it.copy(seconds = out(it.seconds)) else it }), "Preparing", "chowki7_plant")
             assertRefused(night.attack { copy(seconds = out(seconds)) }, "The attack", "chowki7_defend")
-            assertRefused(night.attack { copy(probes = probes.map { if (it.enters > 0) it.copy(enters = out(it.enters)) else it }) }, "A group comes in", "enters")
+            // Beyond the later end it would also advance before it is there.
+            val crossed = night.attack { copy(probes = probes.map { if (it.enters > 0) it.copy(enters = out(it.enters)) else it }) }
+            assertContains(night.trialProblems(crossed).last(), "Group 2 enters: ${out(2100)} instead of 2100")
             assertRefused(night.attack { copy(probes = probes.map { if (it == attack.probes.last()) it.copy(advances = out(it.advances)) else it }) }, "A group advances", "advances")
         }
+        // Ten times this number is a small one again when it is counted in 32 bits.
+        assertRefused(night.copy(steps = night.steps.map { if (it is Step.Plant) it.copy(seconds = 429_496_780) else it }), "Preparing for ever", "chowki7_plant")
+    }
+
+    @Test
+    fun `Trial · no group may advance before it is there`() {
+        val second = attack.probes[1]
+        assertTrue(attack.probes.all { it.advances >= it.enters })
+        fun late(enters: Int, advances: Int) = night.attack { copy(probes = probes.map { if (it == second) it.copy(enters = enters, advances = advances) else it }) }
+        assertRefused(late(enters = 2520, advances = 1680), "It advances before it enters", "Group 2 advances at 1680")
+        assertAllowed(late(enters = 1680, advances = 2520), "It waits a while")
+        assertAllowed(late(enters = 2520, advances = 2520), "It advances at once")
     }
 
     @Test
@@ -193,7 +208,7 @@ class TrialTest {
             val fewest = (item.count * 7 + 9) / 10
             val most = item.count * 13 / 10
             for (count in listOf(fewest, most)) assertAllowed(night.item(item.id) { it.copy(count = count) }, "$count of $item")
-            for (count in listOf(fewest - 1, most + 1)) assertRefused(night.item(item.id) { it.copy(count = count) }, "$count of $item", "Item ${item.id}")
+            for (count in listOf(fewest - 1, most + 1, 429_496_729 + item.count)) assertRefused(night.item(item.id) { it.copy(count = count) }, "$count of $item", "Item ${item.id}")
         }
         for (item in night.scenario.items - aside.toSet()) if (itemRow(item.itemId)!!.stack > 1 || item in fetched) {
             assertRefused(night.item(item.id) { it.copy(count = it.count + 1) }, "One more of $item")
@@ -244,7 +259,7 @@ class TrialTest {
             val (attempt, seen) = calls(night.help(calls), level)
             assertEquals(Status.WON, attempt.world.status, "$level: he has to take the radio, or the night proves nothing")
             assertEquals(emptyList(), seen, "$level with $calls calls")
-            assertTrue(attempt.world.foes.all { man -> night.roster.any { it.id == man.id } }, "$level: a stranger came")
+            assertTrue(attempt.world.foes.all { man -> Night.of(attempt.world).mission.roster.any { it.id == man.id } }, "$level: a stranger came")
         }
         // The same help does come when a guard is a radio man, whom no trial may have, and the soldier stands before him.
         val caller = night.help(1).men { men -> men.map { if (it.id == 101L) it.copy(kind = FoeKind.RADIOWALA) else it } }

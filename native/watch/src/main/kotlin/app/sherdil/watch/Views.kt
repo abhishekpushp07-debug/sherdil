@@ -6,6 +6,7 @@ import app.sherdil.rules.Body
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -70,19 +71,41 @@ private fun Camera.shows(at: Vec3) = (at - eye dot ahead) > 0 && pixel(at, WIDTH
 /** How far the camera of N029.01 stands behind the soldier, in metres along the ground. */
 const val PLAYER_BEHIND = 10.1
 
+/** How far a shot lifts the view, in degrees, and how many ticks later it is back. */
+private const val VIEW_KICK = 0.18
+private const val VIEW_KICK_TICKS = 4
+
+/**
+ * The player's view goes up a little on every shot of his own and comes back at once. Only the picture moves: nobody asks this
+ * for an aim. A new shot starts it again and adds nothing to the old one, so a long burst does not climb.
+ */
+class ViewKick {
+    private var shot: Long? = null
+
+    /** Degrees up. Call it once after every tick. */
+    fun after(world: World): Double {
+        if (world.events.any { it is Event.Shot && it.who == world.soldier.id }) shot = world.tick
+        val since = shot?.let { world.tick - it } ?: return 0.0
+        return VIEW_KICK * maxOf(0.0, 1 - since.toDouble() / VIEW_KICK_TICKS)
+    }
+}
+
 /**
  * What the player sees: the offset of N029.01 and the angle of view of N029.02. Another [behind] brings the camera nearer along
  * the same line, so that the soldier stays in the same place on the picture.
  */
-class Player(private val behind: Double = PLAYER_BEHIND) : View(if (behind == PLAYER_BEHIND) "player" else "player$behind", 1) {
+class Player(private val behind: Double = PLAYER_BEHIND, private val kicks: Boolean = true) :
+    View("player" + (if (behind == PLAYER_BEHIND) "" else "$behind") + if (kicks) "" else "-still", 1) {
     private val swing = Swing(0.15)
+    private val kick = ViewKick()
 
     override fun follow(world: World, men: Map<Long, Man>): Camera {
         val soldier = world.soldier
         val turn = Math.toRadians(swing.toward(men.getValue(soldier.id).heading(soldier)))
         val level = Vec3(sin(turn), 0.0, -cos(turn))
         val eye = world.place(soldier.pos) - level * behind + Vec3.UP * (4.65 * behind / PLAYER_BEHIND)
-        val ahead = level * cos(PI / 19) - Vec3.UP * sin(PI / 19)
+        val down = PI / 19 - if (kicks) Math.toRadians(kick.after(world)) else 0.0
+        val ahead = level * cos(down) - Vec3.UP * sin(down)
         return Camera(eye, eye + ahead * 10.0, height = 2 * 10.0 * PLAYER_SPREAD)
     }
 
@@ -215,6 +238,9 @@ class High(private val camera: Camera, ids: Set<Long>) : View("high" + ids.joinT
     }
 }
 
+/** The world stands still once the fight is won or lost, so the second may never come. */
+fun Take.goesOn(until: Double) = world.status == Status.PLAYING && world.tick < until * TICKS_PER_SECOND
+
 /**
  * The closest high camera that keeps the soldier and every living foe on the picture between the two seconds. It plays the
  * take once to see where they go. With [ids] only those foes count.
@@ -222,12 +248,13 @@ class High(private val camera: Camera, ids: Set<Long>) : View("high" + ids.joinT
 fun high(take: Take, ids: Set<Long>, from: Double, until: Double): High {
     val world = take.world
     val places = mutableListOf<Vec3>()
-    while (world.tick < until * TICKS_PER_SECOND) {
+    while (take.goesOn(until)) {
         take.step()
         if (world.tick < from * TICKS_PER_SECOND) continue
         places += world.place(world.soldier.pos)
         for (foe in world.foes) if (foe.hp > 0 && (ids.isEmpty() || foe.id in ids)) places += world.place(foe.pos)
     }
+    require(places.isNotEmpty()) { "The fight is over before $from s" }
     fun looking(at: Vec3, height: Double) = Camera.around(at, take.side, height, above = 38.0, lens = 20.0)
     val level = looking(Vec3.ZERO, 10.0)
     fun span(axis: Vec3) = places.minOf { it dot axis } to places.maxOf { it dot axis }
@@ -240,14 +267,22 @@ fun high(take: Take, ids: Set<Long>, from: Double, until: Double): High {
     return High(looking(middle, height), ids)
 }
 
-/** A camera that stands still at one side of the place where a man falls. It plays the take once to find it. */
-class Still(override val man: Long, private val camera: Camera) : View("fall$man", 1) {
-    override fun follow(world: World, men: Map<Long, Man>) = camera
+/** A camera that stands still. Its film ends when the man has left the world. */
+class Still(name: String, override val man: Long, private val camera: Camera) : View("$name$man", 1) {
+    override fun follow(world: World, men: Map<Long, Man>) = camera.takeIf { world.foe(man) != null }
 }
 
+/** At one side of the place where a man falls. It plays the take once to find it. */
 fun fall(take: Take, id: Long, until: Double): Still {
     fun foe() = take.world.foe(id)
-    while (take.world.tick < until * TICKS_PER_SECOND && foe().let { it == null || it.hp > 0 }) take.step()
+    while (take.goesOn(until) && foe().let { it == null || it.hp > 0 }) take.step()
     val foe = requireNotNull(foe()) { "Man $id does not come before $until s" }
-    return Still(id, Camera.around(take.world.place(foe.pos) + Vec3.UP * 0.7, Math.toDegrees(foe.heading) + 90, height = 3.2, above = 12.0, lens = 30.0))
+    return Still("fall", id, Camera.around(take.world.place(foe.pos) + Vec3.UP * 0.7, Math.toDegrees(foe.heading) + 90, height = 3.2, above = 12.0, lens = 30.0))
+}
+
+/** Before the place where a man is when the film begins, a little to one side. */
+fun stand(take: Take, id: Long, from: Double): Still {
+    while (take.goesOn(from)) take.step()
+    val foe = requireNotNull(take.world.foe(id)) { "Man $id is not there at $from s" }
+    return Still("stand", id, Camera.around(take.world.place(foe.pos) + Vec3.UP * 0.95, Math.toDegrees(foe.heading) + 45, height = 2.8, above = 10.0, lens = 30.0))
 }

@@ -38,6 +38,7 @@ class Grid private constructor(
     val columns = ceil(size.w).toInt()
     val rows = ceil(size.h).toInt()
     internal val cells get() = open.size
+    private val masonry = pieces.filter { it.id < 0 }
     private val newest = pieces.maxOfOrNull { it.id } ?: -1
 
     /** Whether this change had to name every area again, which takes as long as many nodes of a search. */
@@ -52,13 +53,16 @@ class Grid private constructor(
 
     constructor(size: Size, cover: List<Cover>) : this(cover.map(::Piece), size)
 
+    /** Solid floors and stairs stand first and never change. */
+    internal constructor(world: World) : this(masonry(world) + world.cover.map(::Piece), world.size)
+
     /** A save brings only the pieces and the size. */
     internal constructor(pieces: List<Piece>, size: Size) : this(size, pieces, ceil(size.w).toInt() * ceil(size.h).toInt())
 
     /** The grid after pieces came or went. Only the cells near them are worked out again, because a full build is too slow for one tick. */
     internal fun changed(cover: List<Cover>): Grid {
         val old = pieces.associateBy { it.id }
-        val now = cover.map { old[it.id] ?: Piece(it) }
+        val now = masonry + cover.map { old[it.id] ?: Piece(it) }
         val kept = now.mapTo(hashSetOf()) { it.id }
         val changes = pieces.filter { it.id !in kept } + now.filter { it.id !in old }
         return Grid(size, now, open.copyOf(), exits.copyOf(), areas.copyOf()).also { it.settle(changes, onlyGone = now.size + changes.size == pieces.size) }
@@ -187,7 +191,7 @@ class Grid private constructor(
     fun clear(from: Vec2, to: Vec2) = onMap(from) && onMap(to) && pieces.none { it.touches(from, to) }
 
     /** New cover always has the highest id and stands last, so the count and the newest id show every change. */
-    internal fun matches(world: World) = pieces.size == world.cover.size && !lacks(world)
+    internal fun matches(world: World) = pieces.size == masonry.size + world.cover.size && !lacks(world)
 
     /** True when cover has come since this grid was made. An old path may then run into it. */
     internal fun lacks(world: World) = world.cover.isNotEmpty() && world.cover.last().id > newest

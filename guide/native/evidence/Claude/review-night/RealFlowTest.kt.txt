@@ -1,0 +1,66 @@
+package app.sherdil.checkpoint.flow
+
+import kotlin.random.Random
+import kotlin.test.*
+
+class FlowTest {
+    private fun orders(of: List<Act>): Sequence<List<Act>> =
+        if (of.isEmpty()) sequenceOf(emptyList()) else of.asSequence().flatMap { first -> orders(of - first).map { listOf(first) + it } }
+
+    private val finds = sortedMapOf<String, Pair<Int, String>>()
+    private val seen = sortedMapOf<String, Int>()
+    private var runs = 0
+    private var deaths = 0
+    private var offers = 0
+    private var losses = 0
+
+    private fun note(host: Host) {
+        runs++
+        deaths += host.deaths
+        offers += host.offers
+        losses += host.losses
+        host.found.forEach { (what, how) -> finds.merge(what, 1 to how) { a, b -> a.first + 1 to (if (b.second.length < a.second.length) b.second else a.second) } }
+    }
+
+    private fun judge(name: String) {
+        println("FLOW $name runs $runs offers $offers lost profiles $losses deaths $deaths ends $seen")
+        for ((what, it) in finds) println("FLOW   ${it.first} x $what | ${it.second}")
+        assertEquals(emptyMap(), finds.filterKeys { !it.startsWith("small") })
+    }
+
+    @Test
+    fun `All orders of the six from every step`() {
+        for (from in 0..4) for (order in orders(Act.entries.take(6))) {
+            val host = Host(7)
+            host.act(Act.NEW)
+            repeat(from) { host.act(Act.SAVE) }
+            // Each of them twice in a row as well in every second run.
+            for (act in order) { host.act(Act.TICKS, 2); repeat(1 + runs % 2) { host.act(act) } }
+            host.act(Act.LOAD)
+            seen.merge("${host.where}", 1, Int::plus)
+            note(host)
+        }
+        judge("orders")
+    }
+
+    private fun random(faults: Int, runs: Int) {
+        for (seed in 1..runs) {
+            val random = Random(seed)
+            val host = Host(seed.toLong())
+            repeat(40) {
+                // Small steps are the calls, large ones the bytes of a save.
+                val at = if (random.nextInt(100) >= faults) null else random.nextInt(listOf(12, 60, 3000, 60_000).random(random))
+                host.act(Act.entries.random(random), listOf(0, 1, 2, 3, 17, 60).random(random), at, random.nextBoolean())
+                seen.merge("${host.where}", 1, Int::plus)
+            }
+            host.act(Act.LOAD)
+            note(host)
+        }
+    }
+
+    @Test
+    fun `Random long orders`() { random(0, 300); judge("random") }
+
+    @Test
+    fun `Random long orders on a disk that stops`() { random(40, 600); judge("broken") }
+}

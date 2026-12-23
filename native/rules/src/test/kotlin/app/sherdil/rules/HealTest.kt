@@ -163,6 +163,7 @@ class HealTest {
         val taps = mapOf<String, Pair<Boolean, (World) -> Long>>(
             "a man in sight" to Pair(true) { foe },
             "nobody" to Pair(false) { 9_999 },
+            "a man behind a wall" to Pair(false) { it.addCover(CoverKind.BRICK_WALL, Shape.Box(20.0, 34.0, 20.0, 1.0)); foe },
             "one who gave up" to Pair(false) { it.foes.single().surrendered = true; foe },
             "a civilian" to Pair(false) { it.civilians += Civilian(901, it.soldier.pos + Vec2(1.0, -3.0)); 901 },
         )
@@ -237,6 +238,8 @@ class HealTest {
             Triple("drop", {}, quiet.copy(drop = true)),
             Triple("take a gun", { it.addItem("ak", it.soldier.pos, 1, it.newGun(Weapon.AK, 30)) }, quiet.copy(take = -1)),
             Triple("take a thing", { it.addItem("chai", it.soldier.pos, 1) }, quiet.copy(take = -1)),
+            Triple("put on a vest", { it.addItem("vest2", it.soldier.pos, 1) }, quiet.copy(take = -1)),
+            Triple("fit a part to a gun", { it.soldier[Slot.SIDE] = it.newGun(Weapon.PISTOL, 5); it.addItem(SUPPRESSOR, it.soldier.pos, 1) }, quiet.copy(take = -1)),
         )
         for ((name, setUp, input) in begins) {
             val world = bandaging(wall = true).also(setUp)
@@ -287,6 +290,32 @@ class HealTest {
     }
 
     @Test
+    fun `Heal · with the sprint button held he runs away as soon as the stick is pushed out`() {
+        val world = bandaging()
+        for (push in listOf(0.0, 0.2, 0.4)) {
+            world.play(quiet.copy(my = push, sprint = true))
+            assertNotNull(world.healing, "Push $push")
+        }
+        world.play(quiet.copy(my = 1.0, sprint = true))
+        assertNull(world.healing)
+        assertEquals(Gait.SPRINT, world.soldier.gait)
+    }
+
+    @Test
+    fun `Heal · begun in a sprint from two quick pushes, it goes on while the stick stays out`() {
+        val world = hurt(40.0, "bandage" to 1)
+        val push = quiet.copy(my = 1.0)
+        for (input in listOf(push, quiet, push)) world.play(input)
+        assertEquals(Gait.SPRINT, world.soldier.gait)
+        world.play(push.copy(heal = true))
+        repeat(20) {
+            world.play(push)
+            assertNotNull(world.healing)
+            assertEquals(Gait.WALK, world.soldier.gait)
+        }
+    }
+
+    @Test
     fun `Heal · two quick pushes of the stick are a sprint and break it off, and one long push is not`() {
         val world = bandaging()
         val push = quiet.copy(my = 1.0)
@@ -303,6 +332,68 @@ class HealTest {
         val world = bandaging()
         assertEquals(listOf<Event>(Event.HealRefused(NoHealing.BUSY)), world.play(press))
         assertEquals(89 to 1, world.healing?.ticksLeft to world.count("bandage"))
+    }
+
+    @Test
+    fun `Heal · whatever ends it, pressing again in that same tick does not use a second one`() {
+        for ((name, other) in listOf(
+            "reload" to press.copy(reload = true), "tap" to press.copy(tap = duel().foes.single().id), "drop" to press.copy(drop = true),
+            "sprint" to press.copy(my = 1.0, sprint = true), "swap" to press.copy(swap = Slot.SIDE), "roll" to press.copy(roll = true),
+        )) {
+            val world = bandaging().also { it.soldier.gun!!.rounds = 5 }
+            val events = world.play(other)
+            assertTrue(Event.HealEnded("bandage", done = false) in events && Event.HealRefused(NoHealing.BUSY) in events, "$name: $events")
+            assertEquals(1, world.count("bandage"), name)
+        }
+    }
+
+    @Test
+    fun `Heal · with take in the same tick he heals, and the thing stays where it is until he asks again`() {
+        for (item in listOf("chai", "vest2")) {
+            val world = hurt(40.0, "bandage" to 3).also { it.addItem(item, it.soldier.pos, 1) }
+            val both = press.copy(take = world.items.last().id)
+            assertEquals(listOf<Event>(Event.HealStarted("bandage", 120)), world.play(both), item)
+            repeat(119) { world.play(both) }
+            assertNear(55.0, world.soldier.hp, item)
+            assertEquals(2, world.count("bandage"), item)
+            world.play(quiet)
+            assertTrue(Event.Picked(item, 1) in world.play(quiet.copy(take = both.take)), item)
+        }
+    }
+
+    @Test
+    fun `Heal · whatever he presses together, nothing that heals is ever used for nothing`() {
+        var used = 0
+        for (seed in 1L..60L) {
+            val world = (if (seed % 2 == 0L) behindSandbags(Options()) else duel()).also { for (item in listOf("bandage", "chai", "medkit", "vest1")) it.addItem(item, it.soldier.pos, 2) }
+            val pilot = randomPilot(seed)
+            val rng = Rng(seed)
+            for (tick in 1..900) {
+                if (world.healing == null) world.soldier.hp = 40.0
+                if (world.count("bandage") == 0) addToBag(world.soldier, "bandage", 3)
+                fun things() = Remedy.entries.sumOf { world.count(it.id) } + world.items.filter { item -> Remedy.entries.any { it.id == item.itemId } }.sumOf { it.count }
+                val before = things()
+                val events = world.play(pilot(world).copy(heal = rng.next() < 0.2)).toList()
+                val started = events.count { it is Event.HealStarted }
+                assertEquals(started, before - things(), "Seed $seed, tick $tick: $events")
+                if (started == 0) continue
+                used++
+                val struck = events.any { it is Event.Hit && it.target == world.soldier.id }
+                assertTrue(world.healing != null || struck, "Seed $seed, tick $tick: $events")
+                assertTrue(events.none { it is Event.HealEnded } || struck, "Seed $seed, tick $tick: $events")
+            }
+        }
+        assertTrue(used > 500, "He healed only $used times")
+    }
+
+    @Test
+    fun `Heal · a press that is refused does not give up his reload`() {
+        for ((health, bag) in listOf(100.0 to "bandage", 40.0 to "chai")) {
+            val world = hurt(health, bag to 1).also { it.soldier.gun!!.rounds = 5 }
+            repeat(10) { world.play(quiet.copy(reload = true)) }
+            assertIs<Event.HealRefused>(world.play(press).single())
+            assertIs<Action.Reload>(world.soldier.action)
+        }
     }
 
     @Test

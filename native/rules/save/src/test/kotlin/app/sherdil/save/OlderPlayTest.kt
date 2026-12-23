@@ -4,6 +4,7 @@ import app.sherdil.rules.Action
 import app.sherdil.rules.FireMode
 import app.sherdil.rules.Input
 import app.sherdil.rules.ReloadStage
+import app.sherdil.rules.Remedy
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Stack
@@ -32,6 +33,27 @@ class OlderPlayTest {
             assertNull(world.soldier.action, "$weapon")
             assertEquals(before, world.soldier.gun!!.rounds + world.soldier.ammo[weapon.calibre!!], "$weapon")
         }
+    }
+
+    @Test
+    fun `Older rules · healing with a thing the game no longer has ends, and he keeps the health he has gained`() {
+        val world = opened {
+            it.soldier.hp = 47.0
+            it.soldier.action = Action.Heal("gone", limit = 75.0, left = 9.0, ticksLeft = 60)
+        }
+        repeat(60) { Rules.BASE.step(world, Input(holdFire = true)) }
+        assertEquals(47.0 to null, world.soldier.hp to world.soldier.action)
+    }
+
+    @Test
+    fun `Older rules · a bandage that takes less time today still gives all of its health`() {
+        val world = opened {
+            it.soldier.hp = 47.0
+            it.soldier.action = Action.Heal("bandage", limit = 75.0, left = 9.0, ticksLeft = Remedy.BANDAGE.ticks + 30)
+        }
+        repeat(Remedy.BANDAGE.ticks) { Rules.BASE.step(world, Input(holdFire = true)) }
+        assertEquals(56.0, world.soldier.hp, 1e-9)
+        assertNull(world.soldier.action)
     }
 
     @Test

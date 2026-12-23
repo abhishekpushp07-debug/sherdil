@@ -13,9 +13,12 @@ import app.sherdil.actors.rig.tools.posed
 import app.sherdil.actors.rig.tools.sheet
 import app.sherdil.actors.walk.Moment
 import app.sherdil.actors.walk.Walker
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
@@ -23,8 +26,8 @@ import app.sherdil.rules.Vec2
 private val SPOT = Vec2(20.0, 20.0)
 
 /** One drawing at the end of every tick, from his right side and from ahead. */
-private fun film(name: String, ticks: Int, from: Stance, turns: List<Double> = listOf(90.0, 40.0), before: Int = 0, input: (Int) -> Input) {
-    val world = Scenario("floor", Size(40.0, 40.0), SPOT).world(seed = 7)
+private fun film(name: String, ticks: Int, from: Stance, turns: List<Double> = listOf(90.0, 40.0), before: Int = 0, cover: List<ScenarioCover> = emptyList(), input: (Int) -> Input) {
+    val world = Scenario("floor", Size(40.0, 40.0), SPOT, cover = cover).world(seed = 7)
     world.soldier.stance = from
     val floor = Walker(world.soldier.id, 7)
     floor.observe(world)
@@ -75,6 +78,15 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
     "dive" to { film("floor-dive", 19, Stance.STAND, listOf(90.0), before = 35) { Input(my = -0.8, stance = Stance.PRONE) } },
     "rise" to { film("floor-rise", 19, Stance.PRONE) { Input(stance = Stance.STAND) } },
     "squat" to { film("floor-squat", 19, Stance.PRONE, listOf(90.0)) { Input(stance = Stance.CROUCH) } },
+    // The wall itself is not drawn. Here it is 0.35 m before him.
+    "wall" to {
+        val wall = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(10.0, 19.05, 20.0, 0.6))
+        film("floor-wall", 39, Stance.STAND, listOf(90.0), cover = listOf(wall)) { Input(stance = if (it <= 20) Stance.PRONE else Stance.STAND) }
+    },
+    "tuck" to {
+        val wall = ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(10.0, 18.9, 20.0, 0.6))
+        film("floor-tuck", 24, Stance.PRONE, cover = listOf(wall)) { Input(aad = true) }
+    },
 )
 
 /** Draws the named looks, or all of them. */

@@ -12,6 +12,7 @@ import app.sherdil.actors.rig.smooth
 import app.sherdil.actors.rig.turnX
 import app.sherdil.actors.rig.turnY
 import app.sherdil.actors.rig.turnZ
+import app.sherdil.rules.DT
 import app.sherdil.rules.DUCK_TICKS
 import app.sherdil.rules.Guard
 import app.sherdil.rules.PEEK_TICKS
@@ -52,20 +53,39 @@ fun World.heights(placement: Placement): ((Vec3) -> Double)? {
 
 /**
  * How far the soldier is down behind his cover. He is down on the tick that protects him. He begins to straighten his back
- * on the last tick of his way up, or his helmet would be over the edge before the rules show him, and is done before the first shot.
+ * only when he is up, or his helmet would be over the edge before the rules show him, and is done before the first shot.
+ * When a round is still due on his way down, he stays on the line until it has left.
  */
 internal class Duck {
     private var before: Double? = null
     private var now = 0.0
+    private var late = false
+    private var gun: Long? = null
+    private var rounds = 0
+    private var kept = false
 
     fun advance(soldier: Soldier) {
+        val fired = soldier.gun != null && soldier.gun?.serial == gun && soldier.gun!!.rounds < rounds
+        gun = soldier.gun?.serial
+        rounds = soldier.gun?.rounds ?: 0
         val shelter = soldier.shelter
         // The rules keep the old guard and count its ticks until the change is complete.
         val down = shelter != null && (shelter.guard == Guard.DUCKED) == (shelter.ticks == 0)
-        val waits = shelter != null && shelter.guard == Guard.DUCKED && shelter.ticks < PEEK_TICKS - 1
+        // A round that could have left by now is one that the rules keep back, and it may never come.
+        val fires = down && (fired || !kept && shelter!!.guard == Guard.PEEKING && soldier.firesWithin(DUCK_TICKS - 1 - shelter.ticks))
+        kept = !fired && soldier.firesWithin(0)
+        if (!down) late = false else if (fires) late = true
+        val step = when {
+            fired && down -> -1.0
+            fires -> 0.0
+            // A little early, so that his helmet is no higher than it has to be when the tick that protects him begins.
+            down -> if (late) LATE else 1 / (DUCK_TICKS - 0.4)
+            shelter != null && shelter.guard == Guard.DUCKED -> 0.0
+            else -> -1.0 / (PEEK_TICKS - 1)
+        }
         val first = before == null
         before = now
-        now = (now + if (down) 1.0 / DUCK_TICKS else if (waits) 0.0 else -1.0 / PEEK_TICKS).coerceIn(0.0, 1.0)
+        now = (now + step).coerceIn(0.0, 1.0)
         if (first) {
             now = if (down) 1.0 else 0.0
             before = now
@@ -92,6 +112,15 @@ internal class Drawn {
     }
 }
 
+/** So much of the duck he then makes up in a tick. */
+private const val LATE = 1.0 / 4
+
+/** A round due exactly at the end of a tick belongs to the next one. */
+private const val HAIR = 1e-9
+
+/** Whether a round leaves his gun in the next ticks. The rules let him settle and fire on until the tick on which he is down. */
+private fun Soldier.firesWithin(ticks: Int) = aim.settledOn != null && aim.settle <= ticks && gun!!.let { it.rounds > 0 && it.cooldown < ticks * DT + if (ticks == 0) HAIR else -HAIR }
+
 /** The middle between his shoulders, seen from the bone of his chest. */
 private val SHOULDERS = Vec3(0.0, Bone.UPPER_ARM_R.rest.y, Bone.UPPER_ARM_R.rest.z) - Bone.CHEST.rest
 
@@ -99,11 +128,12 @@ private val SHOULDERS = Vec3(0.0, Bone.UPPER_ARM_R.rest.y, Bone.UPPER_ARM_R.rest
  * Close to his chest a gun needs the least room: a long one lies across him with the muzzle up to his left, below the
  * edge of the lowest cover, and a pistol points up. Found by a search over all guns, standing, crouched and ducked.
  */
-internal fun Pose.close(weapon: Weapon, facing: Quat): Frame {
+internal fun Pose.close(weapon: Weapon, bearing: Double, ducked: Double): Frame {
+    val facing = carried(weapon, bearing, ducked)
     val (at, turn) = when (weapon) {
         Weapon.PISTOL -> Vec3(0.11, -0.14, -0.14) to turnX(50.0)
         Weapon.KHUKRI -> Vec3(0.15, -0.16, -0.12) to turnY(86.0) * turnX(30.0)
-        else -> Vec3(0.26, -0.28, -0.07) to turnY(81.0) * turnX(32.0) * turnZ(6.5)
+        else -> (if (weapon == Weapon.SHOTGUN) Vec3(0.28, -0.27, -0.07) else Vec3(0.26, -0.28, -0.07)) to turnY(81.0) * turnX(32.0) * turnZ(6.5)
     }
     return Frame(frame(Bone.CHEST) * SHOULDERS + facing * at, facing * turn)
 }
@@ -113,6 +143,24 @@ private const val FREE = 0.3
 
 /** So much of the way he draws a gun in or puts it out in a tick. */
 private const val PACE = 0.25
+
+/** Along the cover his hips point beside it, and what he holds goes with him, a long gun only a little or it would meet the wall. */
+private fun Pose.carried(weapon: Weapon, bearing: Double, ducked: Double): Quat {
+    val goes = when (weapon) {
+        Weapon.PISTOL -> 1.0
+        Weapon.KHUKRI -> 0.6
+        // His left arm is too short for the tube when his hips point to the right.
+        Weapon.ROCKET -> mix(0.05, 0.45, smooth(50.0, -50.0, bearing))
+        else -> 0.15
+    }
+    return facing(bearing * (1 - smooth(ducked) * goes))
+}
+
+/** The hand beside the khukri, on its way from [out] to a place before his belly while he is down. */
+internal fun Pose.freeHand(out: Frame, bearing: Double, ducked: Double): Frame {
+    val facing = carried(Weapon.KHUKRI, bearing, ducked)
+    return Frame(mix(out.at, frame(Bone.CHEST) * SHOULDERS + facing * Vec3(-0.13, -0.15, -0.18), smooth(ducked)), slerp(out.turn, facing * turnX(40.0), smooth(ducked)))
+}
 
 /** The gun stays this far above the ground or the edge of a wall and this far before the wall itself, in metres. */
 private const val ABOVE = 0.05

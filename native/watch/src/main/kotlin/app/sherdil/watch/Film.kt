@@ -3,7 +3,6 @@ package app.sherdil.watch
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.cues.Cues
 import app.sherdil.rules.DT
-import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weather
@@ -46,15 +45,14 @@ fun film(take: Take, view: View, from: Double, until: Double, show: (String, Buf
     val watcher = Watcher()
     val cues = Cues()
     val ground = ground(world)
-    var down = 0
     var lying = 0
-    // The soldier is never shown lying dead, so a film ends just after his fall. No camera stays on a dead man either.
-    while (world.tick < until * TICKS_PER_SECOND && down < TICKS_PER_SECOND / 2 && lying < FALL_TICKS) {
+    // The world stands still when the soldier dies, so he is never shown lying dead. No camera stays on a dead man either.
+    while (take.goesOn(until) && lying < FALL_TICKS) {
         take.step()
-        val bodies = listOf(world.soldier) + world.foes
         cues.observe(world)
-        for (body in bodies) men.getOrPut(body.id) { Man(body.id) }.observe(world, cues)
-        if (world.status != Status.PLAYING) down++
+        for (id in listOf(world.soldier.id) + world.foes.map { it.id }) men.getOrPut(id) { Man(id) }
+        // Also those who have left the world.
+        for (man in men.values) man.observe(world, cues)
         if (view.man?.let(world::foe)?.let { it.hp <= 0 } == true) lying++
         val notes = watcher.observe(world)
         val log = tickLog(world, notes, men.getValue(world.soldier.id).landed)
@@ -66,7 +64,7 @@ fun film(take: Take, view: View, from: Double, until: Double, show: (String, Buf
             continue
         }
         val blocks = blocks(world)
-        val dressed = bodies.filter { (world.place(it.pos) - camera.eye).length >= view.nearest }.flatMap { men.getValue(it.id).items(it) }
+        val dressed = men.values.filter { (it.place(world) - camera.eye).length >= view.nearest }.flatMap { it.items(world) }
         val image = Canvas(camera, WIDTH, HEIGHT, if (world.weather == Weather.NIGHT) NIGHT else DAY).run {
             paint(ground)
             shade(blocks + dressed) { x, z -> world.terrain.height(Vec2(x, z)) }
@@ -123,9 +121,11 @@ private fun viewsOf(word: String, start: () -> Take, from: Double, until: Double
     }
     return when {
         word == "close" -> listOf(Shoulder())
+        word == "player-still" -> listOf(Player(kicks = false))
         word.startsWith("player") -> listOf(Player(word.removePrefix("player").ifEmpty { "$PLAYER_BEHIND" }.toDoubleOrNull() ?: return null))
         word.startsWith("high") -> ids("high")?.let { listOf(high(start(), it.toSet(), from, until)) }
         word.startsWith("fall") -> ids("fall")?.map { fall(start(), it, until) }
+        word.startsWith("stand") -> ids("stand")?.map { stand(start(), it, from) }
         word.startsWith("eyes") -> ids("eyes")?.map(::Eyes)
         word.startsWith("follow") -> ids("follow")?.map { Follow(it) }
         word.startsWith("behind") -> ids("behind")?.map { Follow(it, "behind", round = 0.0) }
@@ -150,7 +150,7 @@ fun main(args: Array<String>) {
 
 private fun usage(): Nothing {
     System.err.println("Use: film <${TAKES.keys.joinToString("|")}> <cameras> <from> <until> <folder>, in seconds")
-    System.err.println("Cameras: close, player, player7.5 (nearer), high, high104,105 (fitted to these men), follow104,105 (a film for each, beside him), behind0 and beside0 (near), rear104 (a foe's back), side104 (from 20 m), hands0 (his hands from the left), eyes104 (zoomed), fall104 (standing still where he falls). Join several with +")
+    System.err.println("Cameras: close, player, player-still (without the kick of his shots), player7.5 (nearer), high, high104,105 (fitted to these men), follow104,105 (a film for each, beside him), behind0 and beside0 (near), rear104 (a foe's back), side104 (from 20 m), hands0 (his hands from the left), eyes104 (zoomed), fall104 (standing still where he falls), stand104 (standing still before the place where he is at the start). Join several with +")
     exitProcess(2)
 }
 

@@ -1,6 +1,7 @@
 package app.sherdil.watch
 
 import app.sherdil.actors.cues.Cues
+import app.sherdil.actors.foe.Deed
 import app.sherdil.actors.foe.FoeBody
 import app.sherdil.actors.hold.Handling
 import app.sherdil.actors.hold.Recent
@@ -21,6 +22,7 @@ import app.sherdil.actors.rig.tools.posed
 import app.sherdil.actors.walk.Walker
 import app.sherdil.rules.Body
 import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Weapon
@@ -38,45 +40,56 @@ class Man(val id: Long) {
     private val walker = Walker(id)
     private val recent = Recent(id)
 
+    /** Null for the soldier. */
+    private var kind: FoeKind? = null
+
+    /** A man who was tied has left the world and stays where he is. One who got away is gone. */
+    private var here = true
+
     /** The feet of the soldier that met the ground in the last tick. */
     val landed get() = walker.contacts
 
     fun observe(world: World, cues: Cues) {
         recent.observe(world)
-        if (id == world.soldier.id) walker.observe(world) else foe.observe(world, cues[id])
+        world.foe(id)?.let { kind = it.kind }
+        here = kind == null || world.foe(id) != null || cues[id]?.deed == Deed.TIED
+        if (id == world.soldier.id) walker.observe(world, recent) else foe.observe(world, cues[id])
     }
 
     /** Where his gun points, clockwise from north in degrees. */
     fun heading(body: Body) = if (body is Soldier) recent.aim()!!.heading else Math.toDegrees(body.heading)
 
-    fun items(body: Body): List<Item> = when (body) {
-        is Foe -> foe.sample(1.0)!!.let { moment ->
-            // A shield does not fall with him yet, so a dead man has none.
-            val gun = moment.gun
-            foeItems(body.kind, moment.pose, moment.placement, gun?.frame?.takeIf { body.hp > 0 }) + gun?.let { armed(it.weapon, it.frame, null, up = true) }.orEmpty()
-        }
-        is Soldier -> soldier(body)
+    fun items(world: World): List<Item> {
+        if (!here) return emptyList()
+        val kind = kind ?: return soldier(world)
+        val moment = foe.sample(1.0)!!
+        val gun = moment.gun
+        // A shield does not fall with him yet, so a dead man has none.
+        val shielded = gun?.frame?.takeIf { world.foe(id)?.let { it.hp > 0 } == true }
+        return foeItems(kind, moment.pose, moment.placement, shielded) + gun?.let { armed(it.weapon, it.frame, null) }.orEmpty()
     }
 
-    private fun soldier(body: Soldier): List<Item> {
+    fun place(world: World) = if (kind == null) world.place(world.soldier.pos) else foe.sample(1.0)!!.placement.feet
+
+    private fun soldier(world: World): List<Item> {
+        val body = world.soldier
         val (pose, placement) = walker.sample(1.0).let { it.pose to it.placement }
         val weapon = body.gun?.weapon ?: return SOLDIER.posed(pose, placement)
         val aim = recent.aim()!!
-        val raised = recent.raised()
         val held = hold(
             weapon, pose, if (body.stance == Stance.STAND) 0.0 else 1.0, aim.pitch,
             bearing = Math.IEEEremainder(aim.heading - Math.toDegrees(placement.heading) - pose.hips, 360.0),
-            raised = raised, dip = recent.dip(), kick = recent.kick(),
+            raised = recent.raised(), dip = recent.dip(), kick = recent.kick(), front = recent.front(world, placement),
         )
         val hands = recent.hands(held.pouch)
         val man = if (hands == null) held else held.with(weapon, hands)
-        return SOLDIER.posed(man.pose, placement) + armed(weapon, placement.frame * man.gun, hands, up = raised > 0.9)
+        return SOLDIER.posed(man.pose, placement) + armed(weapon, placement.frame * man.gun, hands)
     }
 
-    /** A flash outlasts the shot, and by then the soldier may have lowered his gun or begun a new aim. It shows only while the gun is [up]. */
-    private fun armed(weapon: Weapon, gun: Frame, hands: Handling?, up: Boolean): List<Item> {
+    /** The flash belongs to the shot, so it shows even when the gun is already on its way down. */
+    private fun armed(weapon: Weapon, gun: Frame, hands: Handling?): List<Item> {
         val muzzle = gun * SOCKETS.getValue(weapon).muzzle
-        val flame = if (up && recent.flashes.isNotEmpty()) FLAMES[recent.sinceShot!!.toInt()].at(gun.copy(at = muzzle)) else null
+        val flame = if (recent.flashes.isNotEmpty()) FLAMES[recent.sinceShot!!.toInt()].at(gun.copy(at = muzzle)) else null
         return heldGun(weapon, gun, hands) + listOfNotNull(flame)
     }
 }
