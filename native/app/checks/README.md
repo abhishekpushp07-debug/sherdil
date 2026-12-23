@@ -1178,3 +1178,27 @@ python3 -B app/checks/night_replay.py "$apk" app/build/reports/engagement.bin fi
 python3 -B app/checks/night_tour.py "$apk" tour.mp4
 python3 -B app/checks/night_replay.py "$apk" app/build/reports/tank-return.bin tank.mp4 --tank-return
 ```
+
+### Sandbag exchange and western light
+
+Run the focused app tests after rebuilding the terrain and the two mobile
+materials when their sources change. Keep the guard files beside the
+corresponding traces. The stone check reads the uncompressed frame 90
+written by the distant replay above.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*CoverFramingTest' \
+    --tests '*DuckPeekTest' --tests '*RollFollowTest' --tests '*EngagementTest' \
+    --tests '*FlareFlightTest' --tests '*FlareLookTest' --tests '*DistantLookTest'
+python3 -B app/checks/night_stone.py "$apk" scope.mp4
+python3 -B app/checks/night_replay.py "$apk" app/build/reports/flare.bin flight.mp4 --flare
+```
+
+The flare clip starts one second before ignition. The westward walk uses
+the actual mission clock with tactics isolated. The camera input in this
+clip is a manual pan. FlareLookTest checks the separate automatic look,
+including the Fold and skipped impact frames. The render compares three
+blocked and two exposed sightlines at the armoury. A visible source must
+change the exposed shots while the roof and walls hide it in the others.
+The host decoder checks geometry and projected pixels. It cannot measure
+handset frame time, device input latency or a player's reaction.
