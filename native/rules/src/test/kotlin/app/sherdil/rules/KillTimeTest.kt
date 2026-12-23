@@ -43,6 +43,10 @@ class KillTimeTest {
         assertEquals(27, rows.size)
         assertTrue(rows.all { " vest 2 " in it.toString() })
         assertEquals(emptyList(), killTimeProblems(tables.guns, rows))
+        // Both sides wear the vest that was asked for.
+        val worn = killTimes(tables, vest = 2, only = "insas", trials = 200)[1]
+        assertEquals(measure(Weapon.INSAS, metres = 45.0, trials = 200, ArmourLevel.TWO), worn.real)
+        assertEquals(expect(insas, metres = 45.0, tables.vests[2]), worn.expected)
         // The check must notice a man who was dressed for only one of the two.
         assertTrue(rows.map { it.copy(expected = expect(gun(it.weapon), it.metres)) }.any { it.problems.isNotEmpty() })
     }
@@ -63,6 +67,10 @@ class KillTimeTest {
         assertEquals(3, killTimeProblems(listOf(dmr), emptyList()).size)
         assertEquals("dmr at 45 m: 0 rows, expected 1", killTimeProblems(listOf(dmr), emptyList()).first())
 
+        // The tick is for seconds only, so two hits too many in a hundred still count when ten are expected.
+        val poor = said.copy(hits = 10)
+        assertEquals(1, KillTimeRow("dmr", 90.0, vest = 0, poor.copy(hits = 12), poor).problems.size)
+        assertEquals(3, measure(Weapon.PISTOL, metres = 60.0, trials = 3).capped, "Too far to hit, so no duel ends")
         // A kill in a tenth of a second is judged by the tick, because ten percent of it is less than one.
         val quick = said.copy(seconds = 0.1)
         fun off(by: Double) = KillTimeRow("dmr", 90.0, vest = 0, quick.copy(seconds = 0.1 + by), quick).problems.size
