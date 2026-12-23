@@ -126,7 +126,7 @@ internal class Carry(id: Long, seed: Long) {
         pose.clamp(Bone.NECK)
         if (now.alert > 0.0) {
             // He keeps his eyes on the place he knows of.
-            val away = slerp(Quat.IDENTITY, facing * pose.frame(Bone.HEAD).turn.inverse(), now.alert)
+            val away = slerp(Quat.IDENTITY, now.look * pose.frame(Bone.HEAD).turn.inverse(), now.alert)
             pose.turnHead(away)
         }
         val pistol = weapon == Weapon.PISTOL
@@ -181,7 +181,7 @@ internal class Carry(id: Long, seed: Long) {
 }
 
 /** What changes from moment to moment. [up] brings the gun from 0 to 1, and [lead] his trunk, head and elbow a little sooner, so that a warning shows at once. */
-internal class Carrying(val up: Double, val lead: Double, val breath: Double, val alert: Double, val dip: Double, val twist: Double, val free: Double, val off: Double, val tuck: Double)
+internal class Carrying(val look: Quat, val up: Double, val lead: Double, val breath: Double, val alert: Double, val dip: Double, val twist: Double, val free: Double, val off: Double, val tuck: Double)
 
 /** Turns the shoulders about his own spine, over still hips, by so many degrees to his left, and gives the motion that whatever goes with his chest makes. */
 internal fun Pose.twist(degrees: Double): Frame {
