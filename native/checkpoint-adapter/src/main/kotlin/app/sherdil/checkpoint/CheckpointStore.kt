@@ -252,8 +252,11 @@ class SaveWorker(private val store: CheckpointStore, private val onSaved: (Captu
     /**
      * Returns at once. The answer comes to onSaved on the worker's thread, and not at all for a capture that was replaced.
      * One that is older than the newest offer is ignored, so a failed one may always be offered again, also from onSaved.
+     * From there it is ignored once the worker is closing.
      */
     fun offer(capture: Capture) = lock.withLock {
+        // A step that is offered again from onSaved while the game closes was already reported as failed.
+        if (closed && Thread.currentThread() === writer) return@withLock
         check(!closed) { "The worker is closed" }
         if (capture.order < newest) return@withLock
         newest = capture.order

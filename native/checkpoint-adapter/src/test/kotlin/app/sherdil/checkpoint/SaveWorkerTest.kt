@@ -4,6 +4,7 @@ import app.sherdil.save.Capture
 import org.junit.jupiter.api.Timeout
 import java.io.IOException
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -94,17 +95,18 @@ class SaveWorkerTest {
         val five = step(5)
         val six = step(6)
         // The disk is full for as long as step 5 is written the first time.
-        var full = true
+        val full = AtomicBoolean(true)
         val results = LinkedBlockingQueue<Pair<Int, Saved>>()
         val real = SlowDisk()
         val files = object : Files by real {
-            override fun create(name: String): Output = real.create(name).also { if (full) throw IOException("The disk is full") }
+            override fun create(name: String): Output = real.create(name).also { if (full.get()) throw IOException("The disk is full") }
         }
         lateinit var worker: SaveWorker
         worker = SaveWorker(CheckpointStore(files, RECORDS)) { capture, result ->
-            results.put(capture.step to result)
             if (result is Saved.Failed) worker.offer(capture)
-            full = false
+            // Before the test hears of it, because the test fills the disk again.
+            full.set(false)
+            results.put(capture.step to result)
         }
         worker.offer(five)
         real.reached.take()
@@ -113,7 +115,7 @@ class SaveWorkerTest {
         assertEquals(5, results.take().first)
         assertEquals(6 to Saved.Done, results.take())
 
-        full = true
+        full.set(true)
         worker.offer(six)
         repeat(2) { real.gates.put(Unit) }
         assertIs<Saved.Failed>(results.take().second)
@@ -147,5 +149,27 @@ class SaveWorkerTest {
         worker = SaveWorker(CheckpointStore(MemoryFiles(), RECORDS)) { _, _ -> worker.close() }
         worker.offer(step(1))
         assertContains(assertFailsWith<IllegalStateException> { worker.close() }.message.orEmpty(), "onSaved")
+    }
+
+    @Test
+    fun `Worker · a failed step that is offered again while the game closes is left alone, and closing goes well`() {
+        val full = object : Files by disk {
+            override fun create(name: String): Output = disk.create(name).also { throw IOException("The disk is full") }
+        }
+        val results = LinkedBlockingQueue<Saved>()
+        lateinit var worker: SaveWorker
+        worker = SaveWorker(CheckpointStore(full, RECORDS)) { capture, result ->
+            results.put(result)
+            worker.offer(capture)
+        }
+        worker.offer(step(1))
+        disk.reached.take()
+        var problem: Throwable? = null
+        val closing = thread { problem = runCatching { worker.close() }.exceptionOrNull() }
+        while (closing.state != Thread.State.WAITING && closing.isAlive) Thread.onSpinWait()
+        disk.gates.put(Unit)
+        closing.join()
+        assertEquals(null, problem)
+        assertIs<Saved.Failed>(results.single())
     }
 }
