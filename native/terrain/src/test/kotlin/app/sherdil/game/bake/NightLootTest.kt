@@ -12,6 +12,67 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NightLootTest {
+    private data class Point(val x: Double, val y: Double, val z: Double, val red: Int, val green: Int, val blue: Int)
+
+    private fun armoury(id: Long): List<List<Point>> {
+        val world = chowki7().withArmouryDoor().start(7L)
+        val item = world.items.single { it.id == id }
+        val data = ByteBuffer.wrap(nightLoot(world).getValue(id).encode()).order(ByteOrder.LITTLE_ENDIAN)
+        val count = data.int
+        val indices = data.int
+        val points = List(count) {
+            val x = data.float - item.pos.x
+            val y = data.float - 4.015
+            val z = data.float - item.pos.y
+            val rgb = data.int
+            data.int
+            Point(x, y, z, rgb and 255, rgb shr 8 and 255, rgb shr 16 and 255)
+        }
+        assertEquals("Item $id touches the timber deck", 0.0, points.minOf { it.y }, .001)
+        return List(indices / 3) { List(3) { points[data.short.toInt() and 65535] } }
+    }
+
+    /** Check for a clear gap through the model as seen from the north door. */
+    private fun List<List<Point>>.openAt(y: Double) = none { tri ->
+        tri.minOf { it.x } <= .04 && tri.maxOf { it.x } >= -.04 &&
+            tri.minOf { it.y } <= y && tri.maxOf { it.y } >= y
+    }
+
+    @Test fun vestHasSeparateShouldersOverChestPouchesAndHelmetHasAWideRim() {
+        val vest = armoury(301)
+        for (side in listOf(-1, 1)) {
+            assertTrue("Raised shoulder", vest.flatten().any { it.x * side > .09 && it.y > .41 })
+            assertTrue("Pouch faces the door", vest.flatten().any { it.x * side > .08 && it.z < -.15 && it.y > .07 })
+        }
+        assertTrue("Open collar", vest.openAt(.395))
+        val helmet = armoury(302).flatten()
+        assertTrue("Overhanging brim", helmet.any { abs(it.x) > .17 && it.y < .11 })
+        assertTrue("Rounded crown", helmet.any { abs(it.x) < .09 && it.y > .215 })
+    }
+
+    @Test fun bothMissionCasesHaveAHandleOpeningAndFrontFacingAmberPanel() {
+        for (id in listOf(303L, 304L)) {
+            val case = armoury(id)
+            val points = case.flatten()
+            assertTrue("Raised carrying bar", points.any { it.y > .35 && abs(it.x) < .15 })
+            assertTrue("Space under carrying bar", case.openAt(.312))
+            assertTrue("Warm panel below the lid", points.any {
+                it.z < -.10 && it.y in .07.. .215 && it.red > 205 && it.green in 95..200 && it.blue < 90
+            })
+        }
+    }
+
+    @Test fun ammunitionTinsHavePairedClaspsAndABrassStripOnTop() {
+        for (id in 307L..309L) {
+            val points = armoury(id).flatten()
+            for (side in listOf(-1, 1)) assertTrue("Front clasps on tin $id", points.any {
+                it.x * side > .10 && it.z < -.12 && it.y in .12.. .22
+            })
+            val brass = points.filter { it.y > .24 && it.red > 185 && it.green > 106 && it.blue < 100 }
+            assertTrue("Multiple exposed cartridges", brass.map { it.x }.distinct().size >= 5)
+        }
+    }
+
     @Test fun onlyAvailablePickupsHaveGeometryAtTheirRulePosition() {
         val world = chowki7().withArmouryDoor().start(7L)
         val hidden = requireNotNull(Night.of(world).mission.cache)

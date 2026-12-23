@@ -62,40 +62,102 @@ private class Pickup(private val item: Item, private val floor: Double) {
         for (i in 1 until sides - 1) mesh.face(top, top + i + 1, top + i)
     }
 
+    private val olive = 0x68704C
+    private val canvas = 0x93805A
+    private val leather = 0x493926
+    private val steel = 0x494F4F
+
+    /** Folded upright on the broad waist belt. The two padded shoulder loops frame open air. */
+    private fun vest() {
+        piece(.0, .462, .19, .246, 0x515842, taper = .94)
+        piece(.18, .443, .153, .23, olive, taper = .72)
+        piece(.061, .495, .085, .232, 0x414936)
+        for (side in listOf(-1, 1)) {
+            val x = side * .118
+            piece(.294, .107, .134, .176, 0x555D41, x, taper = .87)
+            piece(.423, .098, .041, .165, olive, x, taper = .65)
+            piece(.331, .078, .049, .036, canvas, x, -.081)
+            piece(.345, .084, .017, .041, steel, x, -.082)
+        }
+        // Broad flap, small webbing pull and a sewn identification patch facing the door.
+        for (x in listOf(-.132, .0, .132)) {
+            piece(.032, .119, .128, .088, 0x596045, x, -.136, taper = .94)
+            piece(.131, .122, .054, .096, 0x85805A, x, -.136, taper = .90)
+            piece(.09, .026, .067, .016, leather, x, -.18)
+        }
+        piece(.221, .178, .061, .039, 0x3C4231, z = -.101)
+        piece(.232, .148, .039, .012, 0xC2AD79, z = -.12)
+    }
+
+    private fun helmet() {
+        piece(.0, .281, .064, .30, leather, sides = 12)
+        piece(.06, .37, .024, .395, 0x414537, taper = .95, sides = 12)
+        piece(.084, .347, .096, .37, olive, taper = .83, sides = 12)
+        piece(.18, .288, .068, .307, olive, taper = .43, sides = 12)
+        piece(.099, .346, .036, .369, 0x4D5239, taper = .95, sides = 12)
+        for (x in listOf(-.141, .141)) {
+            piece(.012, .043, .11, .067, 0x554B31, x)
+            piece(.026, .049, .025, .073, steel, x)
+        }
+    }
+
+    private fun ammunition(type: String) {
+        val label = when {
+            type.endsWith("subsonic") -> 0x80ABB2
+            type.startsWith("ammo_9mm") -> 0xD4C5A1
+            type.startsWith("ammo_7.62") -> 0xC6814E
+            else -> 0xD7BA75
+        }
+        piece(.0, .418, .166, .226, 0x596044)
+        piece(.164, .437, .048, .243, 0x383F35)
+        piece(.065, .174, .062, .014, label, z = -.116)
+        for (x in listOf(-.149, .149)) {
+            piece(.014, .041, .205, .251, steel, x)
+            piece(.137, .055, .064, .03, 0xA6996E, x, -.13)
+        }
+        piece(.21, .202, .026, .071, 0x34342D, z = -.04)
+        for (x in listOf(-.062, .0, .062)) {
+            piece(.232, .026, .043, .026, 0xE1B552, x, -.04)
+            piece(.275, .021, .021, .021, 0xB97947, x, -.04, taper = .16)
+        }
+    }
+
+    /** Rubber feet, protective ribs and an amber instrument panel under the carrying bar. */
+    private fun equipmentCase() {
+        piece(.0, .455, .04, .254, 0x2E3431)
+        piece(.037, .449, .179, .244, 0x585C4A)
+        piece(.211, .463, .047, .258, 0x353C38)
+        for (side in listOf(-1, 1)) {
+            val x = side * .183
+            piece(.028, .046, .235, .266, 0x353632, x)
+            piece(.172, .051, .06, .036, 0x9F9B80, x, -.13)
+            piece(.21, .024, .036, .014, 0x5F605C, x, -.148)
+            piece(.25, .032, .115, .042, steel, side * .092)
+        }
+        piece(.343, .225, .046, .061, 0x292D2A)
+        piece(.341, .143, .051, .065, 0x937454)
+        piece(.066, .255, .124, .038, 0x272E2E, z = -.126)
+        piece(.083, .207, .092, .011, 0xFFAB38, z = -.148)
+        for (x in listOf(-.034, .034)) piece(.082, .009, .094, .01, steel, x, -.154)
+    }
+
     fun draw() {
-        val olive = 0x68704C
-        val canvas = 0x93805A
-        val leather = 0x493926
-        val steel = 0x494F4F
         val linen = 0xE3D9BE
         val type = item.itemId
         when {
             item.gun != null -> droppedGun(requireNotNull(item.gun).weapon)
-            type.startsWith("ammo_") -> {
-                piece(.0, .32, .137, .18, olive)
-                piece(.137, .33, .032, .193, 0x424837)
-                piece(.169, .13, .006, .077, if (type.endsWith("subsonic")) 0x80ABB2 else 0xD7BA75)
-                for (x in listOf(-.11, .11)) piece(.136, .022, .042, .194, steel, x)
-            }
-            type == "vest1" || type == "pack1" -> {
-                val pack = type == "pack1"
-                val height = if (pack) .23 else .096
-                piece(.0, .43, height, .52, if (pack) canvas else olive, taper = .91)
+            type.startsWith("ammo_") -> ammunition(type)
+            type == "vest1" -> vest()
+            type == "helmet1" -> helmet()
+            type == DEVICE -> equipmentCase()
+            type == "pack1" -> {
+                val height = .23
+                piece(.0, .43, height, .52, canvas, taper = .91)
                 for (side in listOf(-1, 1)) {
-                    piece(height, .066, .021, if (pack) .48 else .60, leather, .135 * side, -.036)
+                    piece(height, .066, .021, .48, leather, .135 * side, -.036)
                     piece(height + .021, .073, .013, .042, 0xBAA478, .135 * side, .12)
                 }
-                piece(height, .18, .046, .26, if (pack) olive else canvas)
-            }
-            type == "helmet1" -> {
-                piece(.0, .31, .032, .34, leather, sides = 10)
-                piece(.032, .30, .092, .33, olive, taper = .84, sides = 10)
-                piece(.124, .252, .066, .277, olive, taper = .52, sides = 10)
-            }
-            type == DEVICE -> {
-                piece(.0, .31, .11, .19, 0x4C5C42, taper = .94)
-                for (side in listOf(-.09, .09)) piece(.108, .024, .015, .19, canvas, side)
-                piece(.11, .083, .006, .06, 0xD0B765)
+                piece(height, .18, .046, .26, olive)
             }
             type == "bandage" || type == "firstaid" -> {
                 val kit = type == "firstaid"
