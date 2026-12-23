@@ -22,6 +22,7 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Player
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
+import app.sherdil.rules.Weapon
 import app.sherdil.rules.hostile
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -110,6 +111,11 @@ internal class NightHud(
     }
     private val wash = Paint()
     private val path = Path()
+    private val insas = Path()
+    private val insasScale = with(lettering) {
+        textSize = AmmoText.titleSize
+        InsasBadge.titleScale(measureText(InsasBadge.title))
+    }
     private val touches = SparseArray<FieldTouch>()
     private var buttons = FieldControls(720f, 720f)
     private val health = HealthBar()
@@ -151,6 +157,15 @@ internal class NightHud(
         helmet.place(w)
         vest.place(w)
         buttons = FieldControls(w, h)
+        val fire = buttons.fire
+        insas.rewind()
+        var started = false
+        InsasBadge.outline { x, y ->
+            if (started) insas.lineTo(fire.left + x, fire.top + y)
+            else insas.moveTo(fire.left + x, fire.top + y)
+            started = true
+        }
+        insas.close()
         wash.shader = LinearGradient(0f, 0f, 0f, 159f, 0xcd07121b.toInt(), Color.TRANSPARENT, Shader.TileMode.CLAMP)
     }
 
@@ -665,8 +680,16 @@ internal class NightHud(
         if (gun == null) {
             label(supply.title, cx, fire.top + 49f, 25f)
         } else {
-            val name = gun.weapon.fieldName.removeSuffix(" " + supply.calibre)
-            fittedLabel(name, cx, fire.top + AmmoText.titleY, AmmoText.titleSize, cream)
+            if (gun.weapon == Weapon.INSAS) {
+                drawPath(insas, ink(gold))
+                lettering.textScaleX = insasScale
+                label(InsasBadge.title, fire.left + InsasBadge.titleLeft + InsasBadge.titleWidth / 2,
+                    fire.top + AmmoText.titleY, AmmoText.titleSize)
+                lettering.textScaleX = 1f
+            } else {
+                val name = gun.weapon.fieldName.removeSuffix(" " + supply.calibre)
+                fittedLabel(name, cx, fire.top + AmmoText.titleY, AmmoText.titleSize, cream)
+            }
             val strip = supply.warningStrip
             if (strip != 0) {
                 drawRoundRect(fire.left + AmmoText.warningInset, fire.top + AmmoText.warningTop,
