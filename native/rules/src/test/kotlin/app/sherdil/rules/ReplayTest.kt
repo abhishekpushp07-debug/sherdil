@@ -72,6 +72,7 @@ class ReplayTest {
             "foe surrender" to { it.foes[1].surrendered = true },
             "foe order" to { it.foes.reverse() },
             "item count" to { it.items[0].count = 9 },
+            "item on a roof" to { it.items[0].raised = 3.0 },
             "item place" to { it.items[0].pos = Vec2(1.0, 1.0) },
             "cover health" to { it.cover[1].hp = 1.0 },
             "cover gone" to { it.removeCover(2) },
