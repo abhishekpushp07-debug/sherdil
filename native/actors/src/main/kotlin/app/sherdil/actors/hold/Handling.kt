@@ -223,7 +223,7 @@ internal fun atWork(gun: Gun) = Work(
 
 private fun reloading(gun: Gun, loading: Loading, from: Work) = when (gun.weapon.feed) {
     Feed.CLOSED_BOLT -> changeBox(gun, loading, from)
-    Feed.PER_ROUND -> if (gun.weapon == Weapon.SNIPER) atWork(gun) else feedShell(gun, loading, from)
+    Feed.PER_ROUND -> if (gun.weapon == Weapon.SNIPER) feedBolt(gun, loading, from) else feedShell(gun, loading, from)
     // The rocket comes in from behind him, which no pose does yet.
     Feed.WHOLE -> if (gun.weapon == Weapon.UBGL) feedShell(gun, loading, from) else atWork(gun)
     Feed.BELT -> atWork(gun)

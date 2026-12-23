@@ -38,6 +38,36 @@ const val BOLT_TRAVEL = 0.08
 /** The right palm on the knob of the bolt. */
 private fun knob(gun: Gun, back: Double) = SOCKETS.getValue(gun.weapon).bolt!! + Vec3(0.015, 0.0, BOLT_TRAVEL * back)
 
+/** The part of the first stage in which his right hand goes to the bolt, and of the middle one that brings the cartridge over the open action. */
+private const val ON_BOLT = 0.4
+private const val OVER = 0.75
+
+/** The right hand opens the bolt while the left one fetches a cartridge, and closes it behind the cartridge. */
+internal fun feedBolt(gun: Gun, loading: Loading, from: Work): Work {
+    val port = SOCKETS.getValue(gun.weapon).feed!! + partGrip(gun.weapon)
+    val over = Reach(port + Vec3(-0.02, 0.05, 0.02))
+    val share = loading.share
+    val open = atWork(gun).copy(right = knob(gun, 1.0), bolt = 1.0, grasp = 1.0, fresh = true, empty = false)
+    return when (loading.stage) {
+        ReloadStage.START -> {
+            val pulled = if (share < ON_BOLT) 0.0 else smooth((share - ON_BOLT) / (1 - ON_BOLT))
+            open.reaching(from, share).copy(
+                right = if (share < ON_BOLT) mix(from.right, knob(gun, 0.0), smooth(share / ON_BOLT)) else knob(gun, pulled),
+                bolt = pulled,
+            )
+        }
+        ReloadStage.MID -> open.copy(
+            part = Part.IN_HAND,
+            left = if (share < OVER) mix(POUCH_REACH, over, starting(share / OVER)) else mix(over, Reach(port), (share - OVER) / (1 - OVER)),
+        )
+        // The cartridge lies in the action until the bolt has gone home over it.
+        ReloadStage.END -> open.copy(
+            left = mix(Reach(port), Reach(port + Vec3(-0.05, -0.05, 0.0)), smooth(share)),
+            right = knob(gun, 1 - share), bolt = 1 - share, part = if (share < 1.0) Part.IN_GUN else Part.UNSEEN,
+        )
+    }
+}
+
 /** The feed cover turns on its front end, this many degrees when it stands open. */
 private const val LID_OPENS = 70.0
 private const val LID_LENGTH = 0.16

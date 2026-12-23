@@ -6,10 +6,13 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weapon.SHOTGUN
+import app.sherdil.rules.Weapon.SNIPER
 import app.sherdil.rules.Weapon.UBGL
 import app.sherdil.rules.reloadTicks
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Shells, cartridges and belts. Ticks count completed ticks, and tick 1 carries the request. */
@@ -38,8 +41,31 @@ class RoundsTest {
     }
 
     @Test
+    fun `Cartridge · the bolt is open for each one and closes over it on the tick of its round`() {
+        val film = film(SNIPER, rounds = 0, reserve = 2, ticks = 90)
+        assertEquals(2, film.appear().size, "One cartridge for each cycle")
+        val closed = film.ticks.filter { film[it].bolt == 0.0 && film[it - 1].bolt > 0.0 }
+        assertEquals(listOf(27, 54), closed)
+        for (tick in film.ticks) for (frame in film.during(tick)) {
+            val round = frame.box ?: continue
+            if (gap(round.at, feed(SNIPER)) < 0.03) assertTrue(frame.bolt > 0.0, "It goes into a closed action on tick $tick")
+        }
+        for (tick in closed) {
+            assertNull(film[tick].box, "The bolt is over it")
+            assertNotNull(film[tick - 1].box, "It lies in the action until the bolt is over it")
+        }
+        // The hand is on the knob whenever the bolt moves.
+        for (tick in film.ticks) if (film[tick].bolt != film[tick - 1].bolt) {
+            val knob = SOCKETS.getValue(SNIPER).bolt!! + Vec3(0.0, 0.0, BOLT_TRAVEL * film[tick].bolt)
+            assertTrue(gap(film[tick].right, knob) < 0.02, "The bolt moves by itself on tick $tick")
+        }
+        assertEquals(Vec3.ZERO, film[90].right)
+        assertEquals(support(SNIPER), film[90].left.at)
+    }
+
+    @Test
     fun `Rounds · no hand jumps, whenever he stops`() {
-        for (weapon in listOf(SHOTGUN, UBGL)) {
+        for (weapon in listOf(SHOTGUN, SNIPER, UBGL)) {
             val rounds = if (weapon.magazine == 1) 0 else 1
             for (cut in listOf(null) + (2..minOf(100, reloadTicks(weapon) * 2)).toList()) {
                 val film = film(weapon, rounds, reserve = minOf(3, weapon.magazine), ticks = (cut ?: (reloadTicks(weapon) * 3)) + 10) {

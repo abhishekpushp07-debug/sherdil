@@ -2,9 +2,12 @@ package app.sherdil.actors.hold
 
 import app.sherdil.actors.hold.tools.AHEAD
 import app.sherdil.actors.hold.tools.Misses
+import app.sherdil.actors.hold.tools.facesOf
+import app.sherdil.actors.hold.tools.gloveOf
 import app.sherdil.actors.hold.tools.skinOf
 import app.sherdil.actors.hold.tools.stand
 import app.sherdil.actors.rig.Bone
+import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.Socket
 import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.solve
@@ -21,7 +24,7 @@ import kotlin.test.assertTrue
 
 /** The reload of a box on the whole solved man, through the real rules. */
 class LoadTest {
-    private val worked = Weapon.entries.filter { it.calibre != null && it != Weapon.ROCKET && it != Weapon.LMG && it != Weapon.SNIPER }
+    private val worked = Weapon.entries.filter { it.calibre != null && it != Weapon.ROCKET && it != Weapon.LMG }
     private val boxed = Weapon.entries.filter { it.feed == Feed.CLOSED_BOLT }
 
     private class Moment(val tick: Int, val man: Hold, val hands: Handling, val crouch: Double) {
@@ -100,6 +103,20 @@ class LoadTest {
             val near = skinOf(moment.man.pose, setOf(Bone.WAIST, Bone.SPINE, Bone.CHEST)).minBy { gap(it.at, moment.palm) }
             val clear = (moment.palm - near.at) dot near.out
             assertTrue(clear > 0.02, "$weapon, crouched $crouched, tick ${moment.tick}: the middle of the hand is $clear m from the cloth")
+        }
+    }
+
+    @Test
+    fun `the hand on the bolt stays out of his face`() {
+        for (pitch in listOf(-30.0, 0.0, 30.0)) for (crouched in listOf(false, true)) {
+            // It is nearest when the bolt is all the way back.
+            val moment = play(Weapon.SNIPER, pitch, crouched = crouched).first { it.hands.bolt == 1.0 }
+            val face = facesOf(moment.man.pose, setOf(Bone.HEAD))
+            val near = skinOf(moment.man.pose, gloveOf(Side.RIGHT)).minOf { point ->
+                val skin = face.map { it.nearest(point.at) }.minBy { gap(it.at, point.at) }
+                if ((point.at - skin.at) dot skin.out < 0) -gap(skin.at, point.at) else gap(skin.at, point.at)
+            }
+            assertTrue(near > 0.005, "$pitch up, crouched $crouched, tick ${moment.tick}: the glove is $near m from his face")
         }
     }
 
