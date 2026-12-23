@@ -5,15 +5,23 @@ import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.ChowkiId
 import app.sherdil.firstnight.DEVICE
 import app.sherdil.firstnight.Night
+import app.sherdil.firstnight.NightEvent
 import app.sherdil.firstnight.SpotState
 import app.sherdil.firstnight.chowki7
 import app.sherdil.firstnight.devices
 import app.sherdil.firstnight.hutHealth
+import app.sherdil.firstnight.shownByFlare
 import app.sherdil.rules.Calibre
 import app.sherdil.rules.Cause
+import app.sherdil.rules.Difficulty
+import app.sherdil.rules.Digest
+import app.sherdil.rules.Event
 import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
+import app.sherdil.rules.Options
+import app.sherdil.rules.Part
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
@@ -22,6 +30,7 @@ import app.sherdil.rules.applyHit
 import app.sherdil.rules.fingerprint
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -36,7 +45,8 @@ private val SPOTS = listOf(ChowkiId.SOUTH_SPOT, ChowkiId.EAST_SPOT)
 private val quiet = Input(holdFire = true)
 
 /** The real night. Nobody thinks in it, so the men stand where they come in and the test decides what happens. */
-private fun night(seed: Long = 7) = Attempt(chowki7(), Rules.BASE.withLossRecord { null }, seed)
+private fun night(difficulty: Difficulty = Difficulty.JAWAN, rules: Rules = Rules.BASE) =
+    Attempt(chowki7(), rules.withLossRecord { null }, seed = 7, Options(difficulty))
 
 private val Attempt.night get() = Night.of(world)
 private val Attempt.stepId get() = night.step?.id?.removePrefix("chowki7_")
@@ -74,6 +84,16 @@ private fun Attempt.playTo(goal: String) {
         }
         else -> error("The step $goal never came")
     }
+}
+
+/** Plays the rest of the night and lights the fire on the roof. */
+private fun Attempt.win() {
+    playTo("mark")
+    world.soldier.pos = Vec2(86.85, 98.05) // On the stair, which leads to the roof.
+    step(quiet)
+    world.soldier.pos = night.mark.at
+    while (world.status == Status.PLAYING) step(quiet.copy(take = ChowkiId.FIRE))
+    assertEquals(Status.WON, world.status)
 }
 
 /** Everything a retry must undo: his place, health, rounds and bag, the ground, the map, the men and the luck. */
@@ -127,11 +147,7 @@ class LossRetryTest {
             attempt.mustReturnHere { assertEquals(step, attempt.stepId) }
         }
         // The night can still be won after ten losses.
-        attempt.world.soldier.pos = Vec2(86.85, 98.05) // On the stair, which leads to the roof.
-        attempt.step(quiet)
-        attempt.world.soldier.pos = attempt.night.mark.at
-        repeat(92) { attempt.step(quiet.copy(take = ChowkiId.FIRE)) }
-        assertEquals(Status.WON, attempt.world.status)
+        attempt.win()
         attempt.retry()
         assertEquals(10, attempt.run)
     }
@@ -251,5 +267,124 @@ class LossRetryTest {
         world.foe(102)!!.pos = Vec2(84.0, 91.0)
         while (stepId == "plant") step(quiet)
         assertEquals("defend", stepId)
+    }
+
+    private val World.fence get() = cover.any { it.id == ChowkiId.WEST_FENCE }
+
+    /** The west group stands in the saddle, where the flare shows it. */
+    private fun Attempt.shown() = shownByFlare(world).filter { it >= ChowkiId.SCOUT }
+
+    @Test
+    fun `Loss retry · after the flare the fence stays open and its light does not come back`() {
+        val attempt = night()
+        attempt.playTo("collect")
+        attempt.mustReturnHere {
+            assertFalse(attempt.world.fence)
+            assertFalse(attempt.night.flareBurning)
+            assertEquals(emptyList(), attempt.shown())
+        }
+        repeat(700) {
+            attempt.step(quiet)
+            assertFalse(attempt.world.events.any { it is NightEvent.FlareUp || it is Event.CoverBroken })
+        }
+        assertFalse(attempt.world.fence)
+    }
+
+    @Test
+    fun `Loss retry · a loss after the flare in the same attack brings back the light and the fence, and both go once more`() {
+        val attempt = night()
+        attempt.playTo("defend")
+        repeat(2) {
+            assertTrue(attempt.world.fence && attempt.night.flareBurning)
+            assertEquals(4, attempt.shown().size)
+            var opened = 0
+            repeat(700) { attempt.step(quiet); opened += attempt.world.events.count { it == Event.CoverBroken(ChowkiId.WEST_FENCE) } }
+            assertEquals(1, opened)
+            assertFalse(attempt.world.fence || attempt.night.flareBurning)
+            attempt.fall()
+            attempt.retry()
+        }
+    }
+
+    @Test
+    fun `Loss retry · on the roof he still has the radio, and it lies nowhere and is not told again`() {
+        val attempt = night()
+        attempt.playTo("mark")
+        val radioAt = assertNotNull(attempt.night.radioAt)
+        attempt.mustReturnHere {
+            assertTrue(attempt.night.radioHeld)
+            assertTrue(attempt.world.items.none { it.id == ChowkiId.RADIO || it.itemId == "radio" })
+        }
+        // He goes back to where it lay and tries to take it again.
+        attempt.world.soldier.pos = radioAt
+        val told = List(3) { listOf(quiet, quiet.copy(take = ChowkiId.RADIO)) }.flatten().flatMap { attempt.step(it); attempt.world.events.toList() }
+        assertTrue(told.none { it is NightEvent.StepDone || it is NightEvent.ClueSeen }, "$told")
+        assertEquals("mark", attempt.stepId)
+        attempt.win()
+    }
+
+    @Test
+    fun `Loss retry · the same failure costs Sherdil the whole night and Jawan only the step`() {
+        for ((difficulty, goesOnAt) in listOf(Difficulty.JAWAN to "defend", Difficulty.SHERDIL to "reach")) {
+            val attempt = night(difficulty)
+            val start = attempt.world.fingerprint()
+            attempt.playTo("defend")
+            val defend = attempt.world.fingerprint()
+            repeat(2) {
+                attempt.playTo("defend")
+                attempt.spoil()
+                attempt.fall()
+                attempt.retry()
+                assertEquals(goesOnAt, attempt.stepId)
+                assertEquals(if (difficulty == Difficulty.SHERDIL) start else defend, attempt.world.fingerprint(), "$difficulty")
+                assertNull(attempt.world.loss)
+            }
+        }
+    }
+
+    /** Stands in for the kill count of N043, which does not exist yet. It counts every man he kills. */
+    private class CoverKills(var count: Int = 0) : Part {
+        override fun copy() = CoverKills(count)
+        override fun digest(into: Digest) = into.add(count)
+    }
+
+    private val World.coverKills get() = parts.getOrPut("goals") { CoverKills() } as CoverKills
+
+    private val counting = Rules.BASE.with(Stage.DAMAGE) { world ->
+        world.coverKills.count += world.events.count { it is Event.Kill && it.who == world.soldier.id }
+    }
+
+    /** He kills this man and is wounded down to this health on the same tick, then heals. */
+    private fun Rules.with(tick: () -> Boolean, man: Long, health: Double) = with(Stage.AI) { world ->
+        if (tick()) {
+            applyHit(world, Hit(man, 1000.0, Cause.BULLET, world.soldier.pos, by = world.soldier.id))
+            applyHit(world, Hit(world.soldier.id, world.soldier.hp - health, Cause.BULLET, world.soldier.pos, by = null))
+        }
+    }.with(Stage.ITEMS) { if (it.soldier.hp > 0.0) it.soldier.hp = 100.0 }
+
+    @Test
+    fun `Loss retry · his lowest health and his kills from cover are those of the checkpoint`() {
+        var first = false
+        var second = false
+        val attempt = night(rules = counting.with({ first }, man = 101, health = 60.0).with({ second }, man = 102, health = 20.0))
+        fun goals() = attempt.world.soldier.lowestHp to attempt.world.coverKills.count
+        attempt.playTo("plant")
+        first = true
+        attempt.step(quiet)
+        first = false
+        assertEquals(60.0 to 1, goals())
+        attempt.playTo("defend")
+        val boundary = attempt.world.fingerprint()
+        repeat(2) {
+            assertEquals(60.0 to 1, goals())
+            second = true
+            attempt.step(quiet)
+            second = false
+            assertEquals(20.0 to 2, goals())
+            attempt.fall()
+            attempt.retry()
+            assertEquals(boundary, attempt.world.fingerprint())
+        }
+        assertEquals(60.0 to 1, goals())
     }
 }
