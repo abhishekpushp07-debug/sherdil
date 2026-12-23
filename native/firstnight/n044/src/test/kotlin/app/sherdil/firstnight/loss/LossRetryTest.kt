@@ -57,7 +57,7 @@ private val SPOTS = listOf(ChowkiId.SOUTH_SPOT, ChowkiId.EAST_SPOT)
 
 private val quiet = Input(holdFire = true)
 
-/** What the host has stored after this night. The test with the real store is in checkpoint-adapter, which this module cannot see. */
+/** What the host has stored after this night. NightPayTest uses the real store. */
 private fun Profile.after(attempt: Attempt, number: Long) = copy(claimed = claimed + setOfNotNull(attempt.claim(number, claimed)))
 
 /** The real night. Nobody thinks in it, so the men stand where they come in and the test decides what happens. */
