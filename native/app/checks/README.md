@@ -1010,3 +1010,38 @@ with look angles 180° apart. Cover cutaways differed on 186 ticks. All
 330 positions, round counts, last shots and world fingerprints matched,
 ending on `b7cda05767e1e1d8` after five shots with 15 rounds left.
 Physical phone performance and human review remain open.
+
+### Selection, grip and first-fight visibility
+
+Build 47 at `4db4eeb30` passed 92 targeted app tests and three
+PackPatrolTest cases with no skips. The offline audit found a single DEX,
+no WebView references and no Internet permission. The signature and both
+geometry audits passed. SHA-256 is
+`f9a33e020809912635f5e2280f5d76a3200f096c12f84d2cbccbc7f61b794a4d`.
+
+* FieldTargetTest starts the turn on the first tick after a tap outside
+  the central third. A central tap used to move the camera 1.322°.
+  AssistedYawTest checks the short arc through north, 90° in 23 or 45
+  ticks, repeated draws and cancellation. It also calibrates the standing
+  outdoor yard camera at six headings. A tap on an edge warning retains
+  its own behaviour.
+* ReloadPauseTest preserves ammo and distinguishes a pending press from
+  a running action. FreshStanceTest covers the first new tap before the
+  resumed clock baseline. The separate host focus checks use Android
+  doubles. Real focus changes and rotation still need a device.
+* In BracedTurnTest the support hand previously missed the rifle by
+  16.04 mm on the reverse turn. The 12 m test now requires both hands
+  within 1 mm, no angular step above 24° and the actual shot along the
+  sight line. Steep close shots and the pistol require separate checks.
+* The loaded return and the low trail match the 46 recordings byte for
+  byte. Of 34 assets only the sentry mesh changed, restricted to RGB on
+  2,973 clothing vertices. The projected torso at frame 240 differed
+  from the yard by 18.6 levels before and 42.9 after. The early views
+  retain covered legs, then both guards appear. These are host visibility
+  checks. Actual incoming fire and the player's response need their own
+  evidence.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*FieldTargetTest' --tests '*AssistedYawTest' --tests '*ReloadPauseTest' --tests '*FreshStanceTest' --tests '*BracedTurnTest' --tests '*LowTrailTest'
+python3 -B app/checks/night_yard.py "$apk" app/build/reports/low-trail.bin
+```
