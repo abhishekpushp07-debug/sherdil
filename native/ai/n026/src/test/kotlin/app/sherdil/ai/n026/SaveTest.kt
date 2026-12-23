@@ -37,7 +37,10 @@ class SaveTest {
             }
             for (man in listOf(sardar, second)) {
                 val at = Vec2(man.toDouble(), 1.0)
-                fleeing[man] = Flight(listOf(at, Vec2(2.0, 2.0), Vec2(3.0, 3.0))).also { it.turnBack(tick = man) }
+                fleeing[man] = Flight(listOf(at, Vec2(2.0, 2.0), Vec2(3.0, 3.0))).also {
+                    it.turnBack(tick = man)
+                    if (man == sardar) it.place = Vec2(4.0, man.toDouble())
+                }
                 prisoners[man] = Prisoner(since = 5 + man, dropped = (6 + man).takeIf { man == sardar }, alone = 7 + man.toInt())
                 tied[man] = TiedMan(at, heading = 1.0 + man)
                 freed[80 + man] = Errand(at, corners = listOf(at, Vec2(7.0, 7.0)), nextTry = 9 + man, wait = 10 + man)
@@ -99,6 +102,7 @@ class SaveTest {
         world.hold(59)
 
         val pressed = checkpoint(world).also { it.forgetFingers() }
+        assertEquals(0.0, tiePrompt(pressed)?.progress, "The ring is empty before the first tick")
         pressed.hold(59)
         assertEquals(1, pressed.foes.size, "The old press does not count")
         pressed.hold(1)
