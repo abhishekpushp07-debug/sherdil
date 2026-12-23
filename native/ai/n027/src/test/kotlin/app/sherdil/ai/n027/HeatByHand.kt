@@ -3,8 +3,11 @@ package app.sherdil.ai.n027
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.squads.Arrived
+import app.sherdil.ai.squads.CallStage
 import app.sherdil.ai.squads.DueSquad
+import app.sherdil.ai.squads.HelpCall
 import app.sherdil.ai.squads.Squads
+import app.sherdil.ai.squads.answer
 import app.sherdil.ai.squads.fairEntry
 import app.sherdil.rules.Event
 import app.sherdil.rules.Rules
@@ -64,6 +67,8 @@ class HeatByHand(private val name: String) {
         val said = Director.of(world).intensity
         assertTrue(abs(heat - said) <= 1e-9, "$name, tick ${world.tick}: the director says $said, by hand it is $heat")
 
+        // Help may come in the tick in which it reaches the map, so it is known from the call. Asking again changes nothing.
+        for (event in world.events) if (event is HelpCall && event.stage == CallStage.SENT) answer(world, event)?.let { due[it.id] = it }
         for (event in world.events) if (event is Arrived) {
             newcomers = newcomers + world.foes.map { it.id }.filter { it !in ids }
             val squad = checkNotNull(due[event.squad]) { "Squad ${event.squad} came unasked" }
