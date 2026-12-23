@@ -380,9 +380,7 @@ class AimTest {
                     Gait.SPRINT -> 0.0
                 }
                 val raw = weapon.accuracy * high * range * steady * moving * (1 - bloom)
-                // This close, the edge of the raised ground hides him from a man who lies down, or who stands less than a metre away.
-                val hidden = weapon == Weapon.KHUKRI && ground > 0.0 && (share == 0.5 || stance == Stance.PRONE)
-                val expected = if (raw == 0.0 || hidden) 0.0 else raw.coerceIn(0.02, 0.95)
+                val expected = if (raw == 0.0) 0.0 else raw.coerceIn(0.02, 0.95)
                 assertEquals(expected, world.chance(weapon, bloom), 1e-12, "${weapon.id} at $metres m, $ground m up, $stance, $gait, bloom $bloom")
             }
         }
