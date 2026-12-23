@@ -24,14 +24,14 @@ private const val HURT = 0.35
 private const val FARTHER_METRES = 6.0
 
 /** Only a man who is left alone this long can see to his wounds. */
-private const val QUIET_TICKS = 8L * TICKS_PER_SECOND
+private const val QUIET_TICKS = 8 * TICKS_PER_SECOND
 
 /** One point of health in so many ticks is five a second. At this part of his full health he fights again. */
-private const val POINT_TICKS = 6L
+private const val POINT_TICKS = 6
 private const val HEALED = 0.6
 
-/** A hurt man: where he is going, or null while he stays down, and the last tick in which he was disturbed or not hidden. */
-internal data class Hurt(val goal: Vec2?, val since: Long)
+/** A hurt man: where he is going, or null while he stays down, and for how many ticks he has been left alone there. While he is not hidden the count stands still. */
+internal data class Hurt(val goal: Vec2?, val quiet: Int)
 
 /** A hurt man begins to dress his wounds. */
 data class PatchesUp(val who: Long) : Event
@@ -42,31 +42,38 @@ internal fun fallBack(world: World) {
     hurt -= hurt.keys - world.foes.filter { canFight(world, it) }.map { it.id }.toSet()
     for (foe in world.foes) {
         val known = quarry(world, foe)
-        if (known != null && foe.hp < HURT * foe.kind.hp && foe.kind.squad != SquadRole.PUSH) hurt[foe.id] = Hurt(coverBehind(world, foe, known), world.tick)
+        if (known != null && foe.hp < HURT * foe.kind.hp && foe.kind.squad != SquadRole.PUSH) hurt[foe.id] = Hurt(coverBehind(world, foe, known), quiet = 0)
         val goal = (hurt[foe.id] ?: continue).goal
         if (goal != null) {
             keep(world, foe)
-            if (followPath(world, foe, goal, foe.kind.speed) != Walk.WALKING) hurt[foe.id] = Hurt(goal = null, world.tick)
+            if (followPath(world, foe, goal, foe.kind.speed) != Walk.WALKING) hurt[foe.id] = Hurt(goal = null, quiet = 0)
             continue
         }
         val threat = Senses.of(world)[foe].clue
-        if (threat != null && isHidden(world, foe.pos, threat)) stayDown(world, foe, threat) else hurt[foe.id] = Hurt(goal = null, world.tick)
+        if (threat == null || !isHidden(world, foe.pos, threat)) continue
+        stayDown(world, foe, threat)
+        patchUp(world, foe)
     }
 }
 
-/** Whoever is down and left alone gets some of his health back and then returns to the fight. */
-internal fun patchUp(world: World) {
+/** After a while without trouble he gets some of his health back, and then returns to the fight. */
+private fun patchUp(world: World, foe: Foe) {
+    val hurt = Pressure.of(world).hurt
+    val quiet = hurt.getValue(foe.id).quiet + 1
+    hurt[foe.id] = Hurt(goal = null, quiet)
+    if (quiet < QUIET_TICKS || quiet % POINT_TICKS != 0) return
+    if (quiet == QUIET_TICKS) world.events += PatchesUp(foe.id)
+    foe.hp = min(foe.hp + 1, HEALED * foe.kind.hp)
+    if (foe.hp >= HEALED * foe.kind.hp) hurt -= foe.id
+}
+
+/** A hit or a round close by, and a hurt man begins his wait again. */
+internal fun startle(world: World) {
     val pressure = Pressure.of(world)
-    for (foe in world.foes) {
-        val hurt = pressure.hurt[foe.id]?.takeIf { it.goal == null } ?: continue
+    for ((who, hurt) in pressure.hurt.toList()) {
         // His strain starts with the next tick when a round has just passed.
-        val disturbed = pressure.strains[foe.id]?.since == world.tick + 1 || world.events.any { it is Event.Hit && it.target == foe.id }
-        if (disturbed) pressure.hurt[foe.id] = hurt.copy(since = world.tick)
-        val quiet = world.tick - hurt.since
-        if (disturbed || quiet < QUIET_TICKS || quiet % POINT_TICKS != 0L) continue
-        if (quiet == QUIET_TICKS) world.events += PatchesUp(foe.id)
-        foe.hp = min(foe.hp + 1, HEALED * foe.kind.hp)
-        if (foe.hp >= HEALED * foe.kind.hp) pressure.hurt -= foe.id
+        val near = pressure.strains[who]?.since == world.tick + 1
+        if (near || world.events.any { it is Event.Hit && it.target == who }) pressure.hurt[who] = hurt.copy(quiet = 0)
     }
 }
 
