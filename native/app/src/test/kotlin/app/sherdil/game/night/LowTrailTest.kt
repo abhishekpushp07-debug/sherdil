@@ -3,8 +3,10 @@ package app.sherdil.game.night
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.distance
+import app.sherdil.rules.fingerprint
 import java.io.DataOutputStream
 import java.io.File
+import java.io.OutputStream
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -14,6 +16,11 @@ class LowTrailTest {
         val patrol = PatrolStart(game)
         val camera = ChaseCamera().apply { resize(960, 540) }
         val recorder = NightRouteRecorder(patrol)
+        val reverse = NightSession()
+        val rear = ChaseCamera().apply { resize(960, 540) }
+        val second = NightRouteRecorder(PatrolStart(reverse))
+        val discard = DataOutputStream(OutputStream.nullOutputStream())
+        var differentCutaways = 0
         val world = game.world
         val man = world.soldier
         val file = File("build/reports/low-trail.bin")
@@ -22,20 +29,27 @@ class LowTrailTest {
         var steps = 0
         val rounds = requireNotNull(man.gun).rounds
         game.frame(0L)
+        reverse.frame(0L)
         DataOutputStream(file.outputStream().buffered()).use { tape ->
             for (frame in 1..330) {
                 val time = frame * 33_333_334L
-                when (frame) {
-                    23, 122, 170 -> game.pressStance(3, time / 1_000_000L)
-                    39, 125, 173 -> game.releaseStance(3, time / 1_000_000L, true)
-                }
                 val was = man.pos
                 val approaching = was.y > 116.42
-                if (approaching) game.move(.185, 1.0, .0) else {
-                    game.move(.0, .0, .0)
-                    game.cover(frame < 295)
+                // The same world-space tape goes to both sessions. Only the
+                // rendering and cover cutaways see the opposing look angles.
+                fun step(session: NightSession) {
+                    when (frame) {
+                        23, 122, 170 -> session.pressStance(3, time / 1_000_000L)
+                        39, 125, 173 -> session.releaseStance(3, time / 1_000_000L, true)
+                    }
+                    if (approaching) session.move(.185, 1.0, .0) else {
+                        session.move(.0, .0, .0)
+                        session.cover(frame < 295)
+                    }
+                    assertEquals(1, session.frame(time))
                 }
-                assertEquals(1, game.frame(time))
+                step(game)
+                step(reverse)
                 assertEquals(Status.PLAYING, world.status)
                 if (frame in 55..124) {
                     assertEquals(Stance.PRONE, man.stance)
@@ -51,12 +65,28 @@ class LowTrailTest {
                 camera.turn(yaw - camera.yawDegrees, .0)
                 camera.follow(world)
                 recorder.write(tape, camera, frame)
+                rear.turn(yaw + 180.0 - rear.yawDegrees, .0)
+                rear.follow(reverse.world)
+                second.write(discard, rear, frame)
+                assertEquals(180.0, (rear.yawDegrees - camera.yawDegrees).mod(360.0), 1e-8)
+                if (world.cover.any { camera.showPiece(it.id, world) != rear.showPiece(it.id, reverse.world) }) {
+                    differentCutaways++
+                }
+                assertEquals("Position on $frame", man.pos, reverse.world.soldier.pos)
+                assertEquals("Ammunition on $frame", man.gun?.rounds, reverse.world.soldier.gun?.rounds)
+                assertEquals("Shots on $frame", game.lastShot, reverse.lastShot)
+                assertEquals("Combat state on $frame", world.fingerprint(), reverse.world.fingerprint())
             }
         }
         assertEquals(70, steps)
+        assertTrue("Both lenses saw the same cover for the entire take", differentCutaways > 0)
         assertTrue("Crawled $crawl m", crawl > 1.2)
         assertTrue("Reached ${man.pos}", man.pos.y in 116.1..116.5)
         assertTrue(game.playerShots > 0)
+        assertEquals(game.playerShots, reverse.playerShots)
+        assertEquals(game.enemyShots, reverse.enemyShots)
         assertEquals(game.playerShots, rounds - requireNotNull(man.gun).rounds)
+        println("Opposite views differ on $differentCutaways ticks, shots=${game.playerShots}, " +
+            "rounds=${man.gun?.rounds}, fingerprint=${world.fingerprint()}")
     }
 }
