@@ -158,7 +158,11 @@ data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Lon
      */
     val content = Digest().apply {
         addAll(steps) { it.digest(this) }
-        addOptional(cache) { add(it) }
+        // The night looks for the hidden thing where the scenario puts it, and a save keeps it where it was.
+        addOptional(cache) { id ->
+            add(id)
+            addOptional(scenario.items.find { it.id == id }) { add(it.pos) }
+        }
     }.value
 
     /** The scenario with everyone and everything that comes later, so their ids are reserved from the start. */
