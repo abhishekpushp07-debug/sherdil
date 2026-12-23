@@ -1,7 +1,10 @@
 package app.sherdil.actors.walk
 
 import app.sherdil.actors.walk.Joint.*
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
+import app.sherdil.rules.Input
+import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Vec2
 import kotlin.math.PI
 import kotlin.math.hypot
@@ -55,6 +58,16 @@ class HurryTest {
         }
     }
 
+    @Test fun `boots never whip through a turn`() = hold(16.0, turns({ it.speed(true, BOOTS) }))
+
+    @Test fun `boots never jerk in a turn`() = hold(600.0, turns({ it.acceleration(true, BOOTS) }))
+
+    @Test fun `boots never jerk when the gait changes`() = hold(600.0, moving.flatMap { from ->
+        Gait.entries.filter { it != from }.flatMap { to ->
+            (40..62).map { at -> change(from, to, 90, at).measure.acceleration(true, BOOTS).let { Case("$from to $to at $at", it.value, it) } }
+        }
+    })
+
     @Test fun `a knee keeps some bend and never folds forwards in a turn`() = hold(-5.0, turns({ it.leastBend() }, -1.0))
 
     @Test fun `his knees follow his toes in a turn`() = hold(45.0, turns({ it.kneeOffToes() }))
@@ -72,5 +85,16 @@ class HurryTest {
                 Case("$gait to $bearing at $at", gaps.max(), "%.3f m at tick %d".format(gaps.max(), gaps.indexOf(gaps.max()) + 1))
             }
         }
+    })
+
+    /** He moves on every bearing while he aims north at a man he does not shoot. */
+    private fun strafes(gait: Gait) = (0 until 360 step 15).map { bearing ->
+        val world = field(middle, listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(50.0, 35.0))))
+        val input: Input = stick(gait, way(bearing)).copy(holdFire = true)
+        "$gait to $bearing" to film(world, 60, 2) { input }.ticks(20, 60).measure
+    }
+
+    @Test fun `his hips stay level while he aims aside or backs away`() = hold(15.0, listOf(Gait.WALK, Gait.RUN).flatMap(::strafes).map { (name, take) ->
+        take.pelvisStep().let { Case(name, it.value, it) }
     })
 }

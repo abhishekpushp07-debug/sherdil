@@ -150,7 +150,7 @@ internal fun solve(plan: Plan): Moment {
         if (foot.planted) miss = max(miss, gap)
         else {
             // An ankle that bends no further lets the heel or the toes hang, so the whole boot goes up by as much.
-            fun sunk() = min(foot.heelY, foot.ballY) - listOf(heel(side), toeTip(side)).minOf { (placement.frame * (pose.frame(it.bone) * it.local.at)).y }
+            fun sunk() = min(foot.heelY, foot.ballY) + foot.lift * 0.7 - listOf(heel(side), toeTip(side)).minOf { (placement.frame * (pose.frame(it.bone) * it.local.at)).y }
             var up = 0.0
             var tries = 0
             while (gap > 1e-3 && sunk() > 5e-4 && tries++ < 6) {

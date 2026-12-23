@@ -102,4 +102,4 @@ internal class Course(body: Body) {
 }
 
 /** The hips turn this far from each boot. */
-private const val HIP_TURN = 0.85
+internal const val HIP_TURN = 0.85

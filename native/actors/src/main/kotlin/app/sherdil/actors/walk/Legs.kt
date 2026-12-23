@@ -101,12 +101,12 @@ internal class Legs(private val course: Course, terrain: Terrain) {
     private fun landing(terrain: Terrain, side: Side, stepsLeft: Double): Foot {
         val stride = course.stride
         val own = right(course.hips.at) * side.sign
-        val place = course.root + course.travel * (stepsLeft * course.stepMetres + stride.ahead) + own * stride.width
+        val place = course.root + course.travel * (stepsLeft * course.stepMetres + stride.ahead) + own * (stride.width + 0.04 * min(1.0, abs(course.twist)))
         // It comes down on its own side of the standing foot. In a turn he rather stands wide than crosses his legs.
         val stands = other(if (side == Side.LEFT) left else right).foot
         val wide = if (stands.planted) (PASS - ((place - stands.at) dot own)).coerceIn(0.0, 0.18) else 0.0
         val at = place + own * wide
-        val yaw = course.hips.at + (course.toTurn + 0.3 * course.twist).coerceIn(-0.9, 0.9)
+        val yaw = course.hips.at + (course.toTurn + 0.3 * course.twist).coerceIn(-0.75, 0.75)
         return print(terrain, at, yaw + side.sign * 0.09)
     }
 
@@ -146,7 +146,7 @@ internal class Legs(private val course: Course, terrain: Terrain) {
         var ticks = flown + (2 - leg.cycle) / steps
         if (walks) {
             // He comes down before the other leg has to let go, and if it is too late for that, as soon as he can.
-            if (other.planted) ticks = min(ticks, flown + ticksOver(other)) else if (leg.cycle > other.cycle) ticks = min(ticks, flown + ticksToTurn(leg.foot, landing(terrain, leg.side, 0.0).yaw))
+            if (other.planted) ticks = min(ticks, flown + ticksOver(other)) else if (leg.cycle > other.cycle) ticks = min(ticks, flown + ticksToTurn(leg.foot))
         }
         ticks = max(ticks, 0.2)
         fly(terrain, leg, landing(terrain, leg.side, (ticks - flown) * steps), ticks, flown)
@@ -160,9 +160,9 @@ internal class Legs(private val course: Course, terrain: Terrain) {
     }
 
     /** A boot that points too far from the hips could not carry him, so it turns before it comes down. */
-    private fun ticksToTurn(foot: Foot, yaw: Double): Double {
-        val over = abs(turn(foot.yaw, yaw) - foot.spin)
-        return if (over > 0.6) sqrt(6 * over / TWIST_DRIVE) else 0.0
+    private fun ticksToTurn(foot: Foot): Double {
+        val over = abs(turn(foot.yaw, course.hips.at)) - HIP_TURN + 0.1
+        return if (over > 0) sqrt(6 * over / TWIST_DRIVE) else 0.0
     }
 
     /** For how many ticks the hip stays within reach of a standing foot. */
@@ -286,7 +286,7 @@ internal class Legs(private val course: Course, terrain: Terrain) {
         fun Vec2.atMost(most: Double) = if (length > most) this * (most / length) else this
         val coast = foot.speed * (ticks * 2 / 3)
         val way = coast + (goal - foot.at - coast).atMost(DRIVE * ticks * ticks / 6)
-        val fastest = max(7.0, 2.5 * course.moved.length / DT) * DT
+        val fastest = max(7.0, 2.27 * course.moved.length / DT) * DT
         return foot.at + way.atMost(fastest * ticks / 1.5)
     }
 
@@ -295,7 +295,7 @@ internal class Legs(private val course: Course, terrain: Terrain) {
         if (course.gait == Gait.STILL) return distance(at, goal) < 0.04
         val gap = at - (course.root + course.moved * ticks)
         val along = gap dot course.travel
-        return along > -0.10 && along < course.stride.ahead + 0.05 && abs(gap dot Vec2(-course.travel.y, course.travel.x)) < 0.30
+        return along > -0.10 && along < course.stride.ahead + 0.12 && abs(gap dot Vec2(-course.travel.y, course.travel.x)) < 0.30
     }
 
     /** How high a boot swings. It stays clear of the ground until its last tick, so that it comes down instead of scraping. */
@@ -306,7 +306,7 @@ internal class Legs(private val course: Course, terrain: Terrain) {
     fun fit(last: Plan, now: Plan, plan: () -> Plan): Plan {
         cling *= 0.75
         // He bends his knees while he turns, so that his feet can stand wide.
-        val deepest = min(DEEPEST, sink + 0.022)
+        val deepest = min(DEEPEST, sink + if (course.goal.stand > 1) 0.018 else 0.010)
         var most = min(sink + 0.01, 0.045 * min(1.0, abs(course.toTurn)))
         for (leg in both) if (leg.planted) {
             val hip = hips(plan()).of(leg.side) + Vec3.UP * sink
@@ -324,15 +324,16 @@ internal class Legs(private val course: Course, terrain: Terrain) {
             while (rock != 0.0 && short() > give && leg.foot.pitch in -1.15..0.45) leg.foot = leg.foot.copy(pitch = leg.foot.pitch + rock, roll = leg.foot.roll + rock)
             if (short() <= deepest) most = max(most, short()) else lift(leg)
         }
-        sink = max(most, sink - 0.015)
+        sink = max(most, sink - 0.010)
         for (leg in both) if (leg.planted) {
             fun misses() = plan().alone(leg.side).misses()
             // His weight stays with a walker's only standing foot until the other one is down.
             val alone = course.goal.stand > 1 && course.gait != Gait.STILL && !other(leg).planted
             val back = leg.foot.at - course.root
             var pulls = 0
-            while (alone && pulls++ < 6 && cling.length < 0.09 && misses()) cling += back * (0.01 / back.length)
-            if (misses()) lift(leg)
+            while (alone && pulls++ < 12 && cling.length < 0.14 && misses()) cling += back * (0.01 / back.length)
+            // On the way through the tick he can be out of reach too, when the heel comes up fast.
+            if (misses() || now.foot(leg.side).planted && blend(last, now, plan(), 0.5).alone(leg.side).misses(0.006)) lift(leg)
         }
         val next = plan()
         return meet(right, now, next, last).let { meet(left, now, it, last) }
@@ -341,7 +342,7 @@ internal class Legs(private val course: Course, terrain: Terrain) {
     /** This plan with the other boot off the ground, so that only one can miss its place. */
     private fun Plan.alone(side: Side) = if (side == Side.LEFT) copy(right = right.copy(planted = false)) else copy(left = left.copy(planted = false))
 
-    private fun Plan.misses() = solve(this).miss > 0.002
+    private fun Plan.misses(most: Double = 0.002) = solve(this).miss > most
 
     /** A boot meets the ground no sooner, and leaves it no later, than its leg can reach. */
     private fun meet(leg: Leg, now: Plan, next: Plan, last: Plan): Plan {
