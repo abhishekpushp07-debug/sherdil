@@ -359,4 +359,48 @@ class RoundThreeTest {
         }
         assertEquals(listOf(0, 1, 2, 3, 4), found, "They break in the first tick")
     }
+
+    @Test
+    fun `Morale · many without a way do not keep one man from finding his`() {
+        val world = field(Vec2(50.0, 0.0))
+        world.soldier.pos = Vec2(50.0, 95.0)
+        for (wall in listOf(box(20.0, 40.0, 60.0, 0.4), box(20.0, 50.0, 60.4, 0.4), box(20.0, 40.0, 0.4, 10.0), box(80.0, 40.0, 0.4, 10.0))) {
+            world.addCover(CoverKind.BRICK_WALL, wall)
+        }
+        val shutIn = List(4) { row -> world.bringIn(*Array(8) { FoeKind.BANDOOKCHI to Vec2(25.0 + 6 * it, 42.0 + 2 * row) }) }
+        val outside = world.bringIn(FoeKind.BANDOOKCHI to Vec2(50.0, 30.0)).single()
+        world.play(1)
+        for (man in shutIn.map { it[0] } + outside) world.lose(man)
+        assertEquals(true, Escaped(outside) in world.play(500))
+    }
+
+    @Test
+    fun `Morale · when his way out is shut in front of him he takes another`() {
+        val door = Vec2(50.0, 20.2)
+        val world = field(door, Vec2(50.0, 99.0))
+        world.addCover(CoverKind.BRICK_WALL, box(0.0, 20.0, 49.85, 0.4))
+        world.addCover(CoverKind.BRICK_WALL, box(50.15, 20.0, 49.85, 0.4))
+        world.soldier.pos = Vec2(5.0, 40.0)
+        val man = world.bringIn(FoeKind.BANDOOKCHI to Vec2(50.0, 30.0)).single()
+        world.play(1)
+        world.lose(man)
+        world.play(30)
+        assertEquals(door, Morale.of(world).fleeing.getValue(man).to)
+        world.addCover(CoverKind.BRICK_WALL, box(49.85, 20.3, 0.3, 0.1))
+        val events = world.play(1500)
+        assertEquals(true, Escaped(man) in events, "He stands at ${world.foe(man)?.pos}")
+    }
+
+    @Test
+    fun `Morale · whoever already stands at a way out needs no place to go to`() {
+        // The slot is too narrow for a body, and no place that he tries in front of it is free. His own is.
+        val world = field(Vec2(50.0, 30.35))
+        world.addCover(CoverKind.BRICK_WALL, box(0.0, 30.0, 49.85, 1.0))
+        world.addCover(CoverKind.BRICK_WALL, box(50.15, 30.0, 49.85, 1.0))
+        world.soldier.pos = Vec2(50.0, 90.0)
+        val man = world.bringIn(FoeKind.BANDOOKCHI to Vec2(50.0, 31.34)).single()
+        world.play(1)
+        world.lose(man)
+        assertEquals(true, Escaped(man) in world.play(10))
+    }
 }
