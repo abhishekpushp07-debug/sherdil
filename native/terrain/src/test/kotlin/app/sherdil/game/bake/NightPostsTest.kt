@@ -232,6 +232,47 @@ class NightPostsTest {
         }
     }
 
+    @Test fun windScouredBankKeepsCrouchCoverWithUnevenShouldersAndBuriedSeams() {
+        val world = chowki7().withArmouryDoor().start(7L)
+        val bank = world.cover.single { it.id == 203L }
+        val box = bank.shape as Shape.Box
+        val faces = nightPosts(world).getValue(bank.id).triangles()
+        val points = faces.flatten()
+        assertTrue("Bank triangle budget", faces.size in 1..448)
+        assertTrue("Keep snow inside collision and below its crest", points.all {
+            it.x in box.x..(box.x + box.w) && it.z in box.y..(box.y + box.h + .00001) && it.y <= 1.0
+        })
+        // A triangle edge above grade must have a neighbour. Each loose
+        // snow clod must be sealed or merge into the ground too.
+        val edges = faces.flatMap { triangle ->
+            triangle.indices.map { i -> setOf(triangle[i], triangle[(i + 1) % 3]) }
+        }.groupingBy { it }.eachCount()
+        assertTrue("A crack in the snow", edges.all { (edge, count) -> count == 2 || edge.all { it.y < .0 } })
+
+        fun surface(x: Double, z: Double): Double {
+            fun area(a: Corner, b: Corner) = (a.x - x) * (b.z - z) - (a.z - z) * (b.x - x)
+            return faces.mapNotNull { (a, b, c) ->
+                val total = area(a, b) + area(b, c) + area(c, a)
+                if (kotlin.math.abs(total) < 1e-9) return@mapNotNull null
+                val u = area(b, c) / total
+                val v = area(c, a) / total
+                val w = 1 - u - v
+                if (minOf(u, v, w) < -1e-7) null else u * a.y + v * b.y + w * c.y
+            }.maxOrNull() ?: error("Missing bank at $x, $z")
+        }
+        val mid = box.y + box.h / 2
+        assertEquals(1.0, surface(box.x + box.w / 2, mid), .0001)
+        for (x in listOf(box.x + .12, box.x + box.w - .12)) {
+            assertTrue("Scoured end at $x", surface(x, mid) in 0.08..0.65)
+        }
+        val run = (0..88).map { box.x + 1.0 + .25 * it }
+        assertTrue("Continuous crouch cover", run.all { surface(it, mid) >= .78 })
+        for (side in listOf(-1, 1)) {
+            val shoulder = run.map { surface(it, mid + side * .35) }
+            assertTrue("Straight flank $side", shoulder.max() - shoulder.min() > .30)
+        }
+    }
+
     @Test fun everyBlockerHasItsOwnGroundedMeshAndDoorsRemainPassable() {
         val world = chowki7().withArmouryDoor().start(1L)
         val ruleHeight = world.terrain.height(Vec2(78.0, 131.0))

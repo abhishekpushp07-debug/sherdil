@@ -747,28 +747,101 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
     }
 
     private fun snowbank(s: Shape.Box, y: Double, h: Double) {
-        val width = 32
+        val sections = 30
         val base = mesh.size
-        for (i in 0..width) {
-            val x = s.x + s.w * i / width
-            val peak = if (i == width / 2) h else h * (.93 + .065 * noise())
-            val mid = s.y + s.h * (.5 + .12 * noise())
-            vertex(Vec3(x, y - .1, s.y), 0x71695D)
-            vertex(Vec3(x, y + peak * .74, s.y + .16), 0xA0ABB3)
-            vertex(Vec3(x, y + peak, mid), 0xE5E4D8)
-            vertex(Vec3(x, y + peak * .78, s.y + s.h - .15), 0xBCC4CA)
-            vertex(Vec3(x, y - .1, s.y + s.h), 0x645E55)
+        val mid = s.y + s.h / 2
+        // Closely spaced sections let the weathered ends fall away without
+        // losing the high spine along the patrol's crouched crossing.
+        for (i in 0..sections) {
+            val end = minOf(i, sections - i)
+            val centre = i == sections / 2
+            val run = when (end) {
+                0 -> .0
+                1 -> .38 + .09 * noise()
+                2 -> .89
+                else -> .89 + (s.w / 2 - .89) * (end - 2) / (sections / 2 - 2) +
+                    if (centre) .0 else .17 * noise()
+            }
+            val x = s.x + if (i > sections / 2) s.w - run else run
+            val crest = h * when {
+                end == 0 -> .135 + .04 * noise()
+                end == 1 -> .65 + .06 * noise()
+                centre -> 1.0
+                else -> .943 + .032 * sin(1.47 * x) + .022 * noise()
+            }
+            val drift = if (centre) .0 else .045 * sin(.83 * x) + .012 * noise()
+            val breadth = if (end == 0) .66 else if (end == 1) .90 else 1.0
+            fun flank(side: Int) {
+                // Wind scallops alternate between a steep lip and a long
+                // apron of dirty snow. Stagger the folds across each section.
+                val gust = .77 * sin(1.62 * x + side * 1.15) + .23 * noise()
+                val toe = .47 + .047 * noise()
+                val shoulder = .286 + .096 * gust + .021 * noise()
+                fun fold(radius: Double, height: Double, colour: Int) {
+                    val sweep = if (end == 0) .0 else .08 * noise()
+                    vertex(Vec3(x + sweep, y + height, mid + side * radius * breadth), colour)
+                }
+                fun ground() = fold(.578 + .021 * noise(), -.09, tone(0x514637, 1 + .16 * noise()))
+                fun earth() = fold(toe, crest * (.22 + .115 * noise()),
+                    tone(if (noise() > .46) 0xA29D89 else 0x776753, 1 + .19 * noise()))
+                fun snow() = fold(shoulder, crest * (.765 + .126 * gust + .045 * noise()),
+                    tone(if (side < 0) 0xACB9C1 else 0xC5CFD1, .99 + .09 * noise()))
+                if (side < 0) {
+                    ground()
+                    earth()
+                    snow()
+                } else {
+                    snow()
+                    earth()
+                    ground()
+                }
+            }
+            flank(-1)
+            vertex(Vec3(x, y + crest, mid + drift), tone(0xE5E8E4, .97 + .06 * noise()))
+            flank(1)
             if (i == 0) continue
-            for (j in 0..3) {
-                val a = base + (i - 1) * 5 + j
-                mesh.face(a, a + 1, a + 5)
-                mesh.face(a + 1, a + 6, a + 5)
+            for (j in 0..5) {
+                val a = base + (i - 1) * 7 + j
+                if (noise() > 0) {
+                    mesh.face(a, a + 1, a + 7)
+                    mesh.face(a + 1, a + 8, a + 7)
+                } else {
+                    mesh.face(a, a + 1, a + 8)
+                    mesh.face(a, a + 8, a + 7)
+                }
             }
         }
-        for (i in 1..3) {
+        for (i in 1..5) {
             mesh.face(base, base + i + 1, base + i)
-            val end = base + 5 * width
+            val end = base + 7 * sections
             mesh.face(end, end + i, end + i + 1)
+        }
+
+        // Spalled clumps of crust collect at the foot of the drift. Each has
+        // a pitched, broken crest and a buried five-sided skirt.
+        fun clump(u: Double, side: Int, size: Double) {
+            val first = mesh.size
+            val half = size * (.86 + .16 * noise())
+            fun chip(dx: Double, out: Double, rise: Double, tint: Int) {
+                vertex(Vec3(s.x + u + dx * half, y + rise, mid + side * out), tint)
+            }
+            chip(-1.0, .50, -.035, 0x695748)
+            chip(-.52, .59, -.046, 0x797063)
+            chip(.62, .58, -.038, 0x978A79)
+            chip(1.0, .46, -.06, 0x756857)
+            chip(-.11, .28, -.08, 0x998D7D)
+            chip(-.34, .48, size * (.90 + .18 * noise()), 0xAFBFC9)
+            chip(.34, .526, size * (.82 + .21 * noise()), 0xD8DFDF)
+            for (i in 0..4) mesh.face(first + i, first + (i + 1) % 5, first + if (i in 1..3) 6 else 5)
+            mesh.face(first + 1, first + 6, first + 5)
+            mesh.face(first + 4, first + 5, first + 6)
+        }
+        for (i in 0..4) {
+            val u = s.w * (.08 + .21 * i) + .75 * noise()
+            val side = if (i % 2 == 0) 1 else -1
+            clump(u, side, .38 + .08 * noise())
+            clump(u - .42, side, .23 + .08 * noise())
+            if (i == 4) clump(u + .47, side, .19)
         }
     }
 
