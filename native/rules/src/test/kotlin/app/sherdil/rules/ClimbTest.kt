@@ -211,6 +211,56 @@ class ClimbTest {
     }
 
     @Test
+    fun `Climb · the limits are exact`() {
+        fun starts(world: World) = world.play(climb).soldier.action is Action.Climb
+        assertTrue(starts(world(CoverKind.SANDBAG_WALL to Shape.Box(26.0, 27.0, 8.0, 2.0))))
+        assertFalse(starts(world(CoverKind.SANDBAG_WALL to Shape.Box(26.0, 26.98, 8.0, 2.02))))
+        for ((metres, free) in listOf(0.69 to false, 0.71 to true)) {
+            assertEquals(free, starts(world().also { it.addFoe(FoeKind.BANDOOKCHI, Vec2(30.0, 28.05 - metres)) }), "Someone $metres m from the landing")
+        }
+        // Past a corner his way is slanted, and he still lands clear of the piece.
+        for (step in 0..20) {
+            val world = world(CoverKind.CRATE to Shape.Box(30.0 + step * 0.03, 28.2, 1.0, 0.8), at = Vec2(29.9, 29.4))
+            if (!starts(world)) continue
+            val to = (world.soldier.action as Action.Climb).way!!.to
+            assertTrue(distance(to, world.cover[0].shape.nearest(to)) >= 0.35 - 1e-9, "$to at step $step")
+        }
+    }
+
+    @Test
+    fun `Climb · one press, one climb, and nothing else on the way`() {
+        val second = CoverKind.SANDBAG_WALL to Shape.Box(26.0, 27.0, 8.0, 0.4)
+        val sideways = world(bags, second).also { it.soldier.heading = 0.9 }
+        val steps = (1..24).flatMap { tick ->
+            sideways.play(Input(climb = true, mx = if (tick == 1) 0.0 else 1.0, holdFire = true))
+            assertEquals(0.0, turn(0.0, sideways.soldier.heading), 1e-9)
+            sideways.events.filterIsInstance<Event.Step>()
+        }
+        assertEquals(emptyList(), steps, "He takes no steps up there")
+        assertNear(Vec2(30.0, 28.05), sideways.play(climb, ticks = 30).soldier.pos, "The next wall needs another press")
+
+        val swapping = world().also { it.soldier[Slot.SIDE] = it.newGun(Weapon.PISTOL) }.play(Input(swap = Slot.SIDE, holdFire = true), ticks = 2)
+        assertTrue(swapping.play(climb).soldier.action is Action.Climb)
+        assertEquals(Slot.LONG0, swapping.play(rest, ticks = 40).soldier.hand, "The climb dropped the swap")
+
+        for (tick in 1..23) {
+            val rolling = world(at = Vec2(30.0, 32.0)).also { startRoll(it, 0.0) }.play(rest, ticks = tick).play(climb)
+            assertFalse(rolling.soldier.action is Action.Climb, "A roll and the rest after it come first, tick $tick")
+        }
+        for (tick in 1..23) {
+            val gone = world().play(climb).play(rest, ticks = tick - 1).also { it.removeCover(1) }
+            assertNear(Vec2(30.0, 28.05), gone.play(rest, ticks = 24 - tick).soldier.pos, "He goes on when the piece breaks at $tick")
+        }
+    }
+
+    @Test
+    fun `Roll · cover far ahead does not make him stop`() {
+        val crate = CoverKind.CRATE to Shape.Box(32.4, 30.5, 1.0, 1.0)
+        val world = world(crate, CoverKind.STONE_WALL_LOW to Shape.Box(36.2, 27.0, 0.4, 6.0)).play(Input(mx = 1.0, roll = true)).play(Input(mx = 1.0), ticks = 14)
+        assertEquals(Guard.OPEN, world.soldier.guard, "The wall is 2.7 m away")
+    }
+
+    @Test
     fun `Climb · without a way it ends where he stands`() {
         // Such a climb comes from a save that did not know the way.
         val open = world(at = Vec2(30.0, 40.0)).also { it.soldier.action = Action.Climb(5) }

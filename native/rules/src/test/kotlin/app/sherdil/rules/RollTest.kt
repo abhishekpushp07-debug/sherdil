@@ -203,6 +203,9 @@ class RollTest {
         // A crate he leaves behind is nearer than the wall he rolled to.
         val wall = CoverKind.STONE_WALL_LOW to Shape.Box(34.1, 27.0, 0.4, 6.0)
         assertEquals(2L, rolled(crate(32.1, north = 30.4), wall).soldier.shelter?.cover)
+        fun wallAt(west: Double) = CoverKind.STONE_WALL_LOW to Shape.Box(west, 27.0, 0.4, 6.0)
+        assertEquals(Guard.OPEN, rolled(crate(32.1, north = 30.4), wallAt(35.5)).soldier.guard, "The next wall is still two metres away")
+        assertEquals(Guard.DUCKED, rolled(crate(34.0)).soldier.guard, "He has not passed this crate a little farther on")
         assertEquals(1L, rolled(crate(32.1, north = 30.4), wall, then = Input()).soldier.shelter?.cover, "Without the stick the nearest is his")
     }
 
