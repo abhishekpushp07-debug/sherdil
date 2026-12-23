@@ -76,7 +76,7 @@ class Recent(private val who: Long) {
         }
         if (world.soldier.id == who) {
             feel(world.soldier)
-            aim.advance(world, shot = sinceShot == 0L)
+            aim.advance(world, lit.lastOrNull()?.takeIf { it.id.tick == tick - 1 }?.shot)
         }
     }
 
@@ -84,7 +84,7 @@ class Recent(private val who: Long) {
     private fun feel(soldier: Soldier) {
         val gun = soldier.gun
         contact = if (gun != null && gun.serial == loadingGun && gun.rounds > roundsBefore) contactOf(gun.weapon) else null
-        work.advance(soldier, wasLoading = gun != null && gun.serial == loadingGun, seated = contact != null)
+        work.advance(soldier, wasLoading = gun != null && gun.serial == loadingGun, seated = contact != null, shot = sinceShot == 0L)
         loadingGun = gun?.serial?.takeIf { soldier.action is Action.Reload }
         roundsBefore = gun?.rounds ?: 0
     }
