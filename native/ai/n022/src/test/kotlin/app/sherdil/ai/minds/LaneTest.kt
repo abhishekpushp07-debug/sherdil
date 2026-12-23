@@ -13,6 +13,7 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.between
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.minus
@@ -100,11 +101,10 @@ class LaneTest {
     @Test
     fun `Lanes · in a corridor for one man the second stands where he starts`() {
         val walls = listOf(Shape.Box(9.0, 19.2, 30.0, 0.4), Shape.Box(9.0, 20.4, 30.0, 0.4))
-        val copy = beat(straight, 1, walls)
+        val copy = beat(straight, 1, walls).copy(level = Difficulty.SHERDIL)
         assertEquals(emptyList(), copy.problems())
         val pair = scenario(listOf(man(3, 10.0, 20.0, Routine.Patrol(straight)), man(5, 8.0, 20.0, Routine.Patrol(straight))), walls)
-        for (scenario in listOf(copy, pair)) {
-            val world = scenario.world(1)
+        for (world in listOf(copy.world(1, Options(difficulty = Difficulty.SHERDIL)), pair.world(1))) {
             world.play(1500)
             assertEquals(Vec2(8.0, 20.0), world.foes[1].pos)
         }
@@ -182,15 +182,14 @@ class LaneTest {
         val needed = listOf(Vec2(19.25, 20.0), Vec2(20.9, 20.3), Vec2(20.0, 30.0), Vec2(30.3, 20.0))
         for (at in needed) {
             val five = men + man(5, at.x, at.y)
-            // A copy of a man who talks has only this duty, and the author did not place him.
             val stands = scenario(five, roster = Roster(listOf(well, bed, gate), work + (5L to Duty.Stand)))
-            assertEquals(emptyList(), stands.problems())
-            // The author put this one there, and he has to say what the man is for.
+            assertEquals(listOf("Foe 5 is told to stand where another man has to be"), stands.problems())
             val idle = scenario(five, roster = Roster(listOf(well, bed, gate), work))
             assertEquals(listOf("Foe 5 has no duty and starts where another man has to be"), idle.problems())
-            // On a harder level he can be a copy. Then he makes room too.
-            val hard = idle.copy(level = Difficulty.SHERDIL)
-            for (world in listOf(stands.world(1), hard.world(1, Options(difficulty = Difficulty.SHERDIL)))) {
+            // On a harder level he can be a copy, and the author did not put him there. Then he makes room.
+            for (plan in listOf(stands, idle).map { it.copy(level = Difficulty.SHERDIL) }) {
+                assertEquals(emptyList(), plan.problems())
+                val world = plan.world(1, Options(difficulty = Difficulty.SHERDIL))
                 world.play(600)
                 assertEquals(listOf(Vec2(19.25, 20.0), Vec2(20.75, 20.0), bed.pos, gate.pos), world.foes.take(4).map { it.pos })
                 val away = world.foes[4].pos
@@ -282,7 +281,7 @@ class LaneTest {
         val near = listOf(Vec2(40.0, 10.0), Vec2(40.7, 10.0))
         val men = listOf(man(1, 20.0, 10.0), man(2, 19.9, 20.0), man(3, 20.1, 20.0)) + near.mapIndexed { index, at -> man(4L + index, at.x, at.y) }
         val duties = mapOf(1L to Duty.Post("well", 0.0)) + (2L..5L).associateWith { Duty.Stand }
-        val world = scenario(men, roster = Roster(listOf(well), duties)).world(1)
+        val world = scenario(men, roster = Roster(listOf(well), duties)).copy(level = Difficulty.SHERDIL).world(1, Options(difficulty = Difficulty.SHERDIL))
         world.play(600)
         assertEquals(near, world.foes.drop(3).map { it.pos })
         val three = world.foes.take(3).map { it.pos }
@@ -299,5 +298,22 @@ class LaneTest {
         world.play(900)
         assertEquals(gate.pos, world.foe(2)!!.pos)
         assertTrue(distance(world.foe(30)!!.pos, gate.pos) in 0.79..1.6)
+    }
+
+    @Test
+    fun `Lanes · no lane runs into a crate between two stops`() {
+        // Beside the author's line on both sides stands a crate. It leaves room for his line only.
+        for (crates in listOf(listOf(Shape.Box(19.0, 20.4, 1.0, 1.0)), listOf(Shape.Box(19.0, 20.4, 1.0, 1.0), Shape.Box(24.0, 18.6, 1.0, 1.0)))) {
+            val world = beat(straight, 1, crates).world(1)
+            val lane = world.mind(world.foes[1]).route
+            for (share in 0..100) {
+                val at = between(lane[0], lane[1], share / 100.0)
+                assertTrue(crates.all { metres(at, it) >= BODY_RADIUS - 1e-9 }, "$lane runs into $crates at $at")
+            }
+            assertTrue(world.touching(3000).size <= 60)
+        }
+        // Where the author's own line needs a way round, the lanes may too.
+        val across = beat(straight, 1, listOf(Shape.Box(18.0, 17.0, 1.0, 6.0))).world(1)
+        assertTrue(across.foes.all { across.mind(it).duty is Duty.Patrol })
     }
 }

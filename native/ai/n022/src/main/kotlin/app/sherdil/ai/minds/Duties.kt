@@ -11,6 +11,7 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.between
 import app.sherdil.rules.contains
 import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
@@ -22,6 +23,7 @@ import app.sherdil.rules.plus
 import app.sherdil.rules.times
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
 
 /** A named spot on the map where men have something to do. */
@@ -125,6 +127,9 @@ private const val LANE_METRES = 0.8
 /** A lane farther from the first one is another beat. */
 private const val FARTHEST_LANE_METRES = 3.0
 
+/** So finely he feels his way along a lane. */
+private const val OPEN_STEP_METRES = 0.2
+
 /** Two men who sit beside each other keep this much room. */
 private const val ELBOW_METRES = 0.8
 
@@ -154,13 +159,24 @@ private fun beside(place: Vec2, from: Vec2, metres: Double, size: Size, cover: L
     return null
 }
 
+/** Whether a body can walk straight from one spot to the other. */
+private fun open(from: Vec2, to: Vec2, size: Size, cover: List<Shape>): Boolean {
+    val steps = ceil(distance(from, to) / OPEN_STEP_METRES).toInt()
+    return (0..steps).all { fits(between(from, to, it / max(1, steps).toDouble()), size, cover.asSequence()) }
+}
+
 /**
- * The beat of a man who walks it with others. The whole beat moves by one step, to the right if there is room, so that on every leg he keeps his distance from the men before him. Null where no lane fits.
+ * The beat of a man who walks it with others. The whole beat moves by one step, to the right if there is room, so that
+ * on every leg he keeps his distance from the men before him. A lane that runs into something between two stops, where
+ * the beat itself does not, counts only when there is no better one. Null where no lane fits.
  */
 private fun lane(stops: List<Vec2>, before: List<List<Vec2>>, size: Size, cover: List<Shape>, taken: List<Vec2>): List<Vec2>? {
     if (before.isEmpty()) return stops
     val ways = stops.indices.map { stops[(it + 1) % stops.size] - stops[it] }.filter { it.length > 0.0 }.map { it * (1 / it.length) }
     val ahead = ways.firstOrNull()?.let { headingOf(it) } ?: 0.0
+    fun next(index: Int) = (index + 1) % stops.size
+    val clear = stops.indices.filter { open(stops[it], stops[next(it)], size, cover) }
+    var blocked: List<Vec2>? = null
     var metres = LANE_METRES
     while (metres <= FARTHEST_LANE_METRES) {
         for (step in 0 until DIRECTIONS) {
@@ -170,11 +186,13 @@ private fun lane(stops: List<Vec2>, before: List<List<Vec2>>, size: Size, cover:
                 val gap = route[0] - other[0]
                 gap.length >= LANE_METRES - 1e-9 && ways.all { abs(it.x * gap.y - it.y * gap.x) >= LANE_METRES - 1e-9 }
             }
-            if (apart && stops.indices.all { free(route[it], stops[it], size, cover, taken) }) return route
+            if (!apart || !stops.indices.all { free(route[it], stops[it], size, cover, taken) }) continue
+            if (clear.all { open(route[it], route[next(it)], size, cover) }) return route
+            blocked = blocked ?: route
         }
         metres += FARTHER_METRES
     }
-    return null
+    return blocked
 }
 
 /** Puts him on a beat with the men before him. This answers false when there is no lane for him. */
@@ -237,9 +255,12 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
         val standing = standing(starts, scenario.size, cover)
         // Nobody chose the start of a copy, so only the scenario as its author wrote it can be wrong here.
         val authored = scenario.level == null
-        if (authored) for ((id, at) in starts) if (id !in duties && standing[id] != at) add("Foe $id has no duty and starts where another man has to be")
+        if (authored) for ((id, at) in starts) if (standing[id] != at) {
+            add(if (id in duties) "Foe $id is told to stand where another man has to be" else "Foe $id has no duty and starts where another man has to be")
+        }
         val taken = (standing.values + footings<Duty.Chat>()).toMutableList()
         val pairs = mutableSetOf<Vec2>()
+        val beats = mutableMapOf<Duty, List<List<Vec2>>>()
         for ((id, duty) in duties.toSortedMap()) {
             if (id !in men) add("Foe $id has a duty but is not in the scenario")
             for (stop in duty.stops) {
@@ -252,8 +273,13 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
             }
             val from = scenario.foes.find { it.id == id }?.pos
             val stops = duty.stops.mapNotNull { stop -> places.find { it.id == stop }?.pos }
-            // A man without a lane of his own is no mistake. He stands where he starts, and so does a copy without room.
-            if (from != null && stops.size == duty.stops.size && duty !is Duty.Patrol && duty != Duty.Stand) {
+            // A copy without room or without a lane of his own is no mistake. He stands where he starts.
+            if (from != null && stops.size == duty.stops.size && duty is Duty.Patrol) {
+                val before = beats[duty].orEmpty()
+                val route = lane(stops, before, scenario.size, cover, taken)
+                if (route != null) beats[duty] = before + listOf(route)
+                else if (authored) add("Foe $id has no lane of his own beside ${duty.points.joinToString(" and ") { "\"$it\"" }}")
+            } else if (from != null && stops.size == duty.stops.size && duty != Duty.Stand) {
                 val route = duty.route(id, from, stops, scenario.size, cover, taken)
                 if (duty is Duty.Chat) {
                     if (!pairs.add(route!!.single())) add("Foe $id has no room to talk at \"${duty.place}\": another pair stands there")
@@ -351,5 +377,8 @@ data class Roster(val places: List<Place>, val duties: Map<Long, Duty>) : Setup 
     }
 }
 
-/** Relieves men in a world that runs already, as a mission does when it gives them new orders. A post or a bed is exactly where it says. */
+/**
+ * Relieves men in a world that runs already, as a mission does when it gives them new orders. A post or a
+ * bed is exactly where it says, whoever is there, so a mission gives each man a place of his own.
+ */
 fun World.assign(roster: Roster) = roster.give(this, Minds.own(this), exact = true)

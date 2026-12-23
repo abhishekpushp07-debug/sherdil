@@ -1,10 +1,12 @@
 package app.sherdil.ai.minds
 
 import app.sherdil.rules.CoverKind
+import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Options
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
@@ -269,8 +271,10 @@ class DutiesTest {
         assertEquals(emptyList(), alone.problems(narrow))
         // The author did not place the copy, so a harder level with him loads all the same.
         val two = narrow.copy(setups = listOf(alone.withMen(emptySet(), mapOf(2L to 1L))))
-        assertEquals(emptyList(), two.problems())
-        val world = two.world(1)
+        assertEquals(listOf("Foe 2 has no lane of his own beside \"gate\" and \"well\""), two.problems(), "The author's own second man")
+        val hard = two.copy(level = Difficulty.SHERDIL)
+        assertEquals(emptyList(), hard.problems())
+        val world = hard.world(1, Options(difficulty = Difficulty.SHERDIL))
         world.play(900)
         assertEquals(hearth.foes[1].pos, world.foes[1].pos)
     }
