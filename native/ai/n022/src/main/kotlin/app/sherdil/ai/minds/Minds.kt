@@ -61,7 +61,10 @@ class Mind {
     /** He could not reach the last point of his route either. */
     internal var balked = false
 
-    /** Ticks he still lies there after he wakes. */
+    /**
+     * More than 0 for a man whom his own duty laid down: ticks until he stands, once he wakes. Only such a man is woken
+     * here, because another phase may blind a man with the same mark.
+     */
     internal var rise = 0
 
     /** Which of the places he searches comes next. */
@@ -226,7 +229,7 @@ internal fun minds(walker: Walker) = Rule { world ->
             mind.slowed = mind.pinned
             mind.pinned = false
             // Whoever is moved by someone else, or runs, is not asleep.
-            if (mind.taken || mind.out) sense.asleep = false
+            if (mind.taken || mind.out) getUp(mind, sense)
         }
         if (!sense.far && foe.hostile && !mind.out) {
             live(world, foe, minds.own(foe), sense, walker)

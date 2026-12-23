@@ -85,11 +85,18 @@ internal fun stay(world: World, foe: Foe, mind: Mind, walker: Walker, pose: Pose
 /** He is blind only while he lies on his bed. On the way there he sees like anyone else. */
 private fun sleep(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
     // Someone may have moved him while he was far away.
-    if (distance(foe.pos, mind.route.single()) > ARRIVAL_METRES) sense.asleep = false
+    if (distance(foe.pos, mind.route.single()) > ARRIVAL_METRES) getUp(mind, sense)
     stay(world, foe, mind, walker, Pose.LIE)
     if (mind.pose != Pose.LIE) return
     sense.asleep = true
-    mind.rise = RISE_TICKS
+    mind.rise = RISE_TICKS + 1
+}
+
+/** Ends the sleep of a man whom his own duty laid down, and of nobody else. */
+internal fun getUp(mind: Mind, sense: Sense) {
+    if (mind.rise == 0) return
+    mind.rise = 0
+    sense.asleep = false
 }
 
 /**
@@ -97,10 +104,9 @@ private fun sleep(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walk
  * that goes on, so that he does nothing else.
  */
 internal fun wakes(foe: Foe, mind: Mind, sense: Sense): Boolean {
-    if (!sense.asleep || mind.state == State.Routine && mind.duty is Duty.Sleep) return false
-    sense.asleep = mind.rise > 0
-    mind.rise--
-    hold(foe, mind, if (sense.asleep) Pose.LIE else Pose.STAND)
+    if (mind.rise == 0 || mind.state == State.Routine && mind.duty is Duty.Sleep) return false
+    if (mind.rise > 1) mind.rise-- else getUp(mind, sense)
+    hold(foe, mind, if (mind.rise > 0) Pose.LIE else Pose.STAND)
     return true
 }
 

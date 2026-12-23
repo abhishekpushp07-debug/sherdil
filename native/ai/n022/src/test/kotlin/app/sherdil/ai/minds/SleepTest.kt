@@ -181,4 +181,26 @@ class SleepTest {
         world.live(120)
         assertEquals(1.5, world.sense().noticeFactor)
     }
+
+    @Test
+    fun `Sleep · a blindfold from another phase stays on, whatever he does`() {
+        val here = Vec2(20.0, 25.0)
+        for (state in listOf(State.Routine, State.Suspicious(here), State.Alert(here), State.Combat(here), State.Lost(here))) {
+            val fates = mapOf<String, (World) -> Unit>(
+                "near" to {}, "far" to { it.sense().far = true }, "taken" to { it.mind().taken = true }, "out" to { it.mind().out = true },
+            )
+            for ((name, fate) in fates) {
+                val world = field(bed)
+                world.play()
+                world.mind().enter(state)
+                world.sense().asleep = true
+                repeat(60) {
+                    fate(world)
+                    world.play()
+                    assertTrue(world.sense().asleep, "$state, $name: someone took it off")
+                    assertTrue(world.foes[0].stance == Stance.STAND, "$state, $name: he lies down")
+                }
+            }
+        }
+    }
 }
