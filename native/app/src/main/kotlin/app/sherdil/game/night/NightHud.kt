@@ -684,7 +684,8 @@ internal class NightHud(
     private fun controlAt(x: Float, y: Float): Control? = buttons.controlAt(x, y, session)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!hasWindowFocus() && event.actionMasked != MotionEvent.ACTION_CANCEL) return true
+        val focused = hasWindowFocus()
+        if (!focused && event.actionMasked != MotionEvent.ACTION_CANCEL) return true
         val index = event.actionIndex
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -695,7 +696,7 @@ internal class NightHud(
                 val warning = if (area == Control.MOVE || area == Control.LOOK) edges.idAt(x, y) else null
                 val control = pressControl(area, active(area) != null, warning) ?: return true
                 touches.put(event.getPointerId(index), FieldTouch(control, x, y, warning, scale))
-                if (control == Control.STANCE) session.pressStance(event.getPointerId(index), event.eventTime)
+                if (control == Control.STANCE) session.pressStance(event.getPointerId(index), event.eventTime, focused)
                 if (control == Control.USE) session.use(true)
                 if (control == Control.COVER) session.cover(true)
             }

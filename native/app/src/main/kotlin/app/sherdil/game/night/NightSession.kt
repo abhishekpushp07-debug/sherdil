@@ -181,8 +181,9 @@ internal class NightSession(private val attempt: Attempt) {
     }
 
     /** Motion events and Choreographer share the uptime clock. Only the original finger may release. */
-    fun pressStance(pointer: Int, uptime: Long) {
-        if (previousFrame == null || world.status != Status.PLAYING || stanceFinger >= 0 || proneAt != Long.MAX_VALUE) return
+    fun pressStance(pointer: Int, uptime: Long, windowFocused: Boolean = previousFrame != null) {
+        // A fresh Android press can precede the first frame after a resize or focus return.
+        if (!windowFocused || world.status != Status.PLAYING || stanceFinger >= 0 || proneAt != Long.MAX_VALUE) return
         stanceFinger = pointer
         proneAt = uptime + PRONE_HOLD_MS
     }
