@@ -14,9 +14,18 @@ internal fun packWeapons(folder: File) {
 }
 
 /** Separate uniforms and firearms for changing equipment without reloading the body. */
-fun main(args: Array<String>) {
-    val folder = File(args.single())
+fun main(args: Array<String>) = bakePatrolAssets(File(args.single()))
+
+internal fun bakePatrolAssets(folder: File) {
     packWeapons(folder)
     folder.resolve("soldier.bin").writeBytes(packPatrol(SOLDIER, Weapon.INSAS, includeWeapon = false))
     folder.resolve("sentry.bin").writeBytes(packPatrol(SOLDIER, Weapon.AK, includeWeapon = false))
+    packFieldKit(folder)
+}
+
+internal fun packFieldKit(folder: File) {
+    for (level in 1..3) {
+        val part = packPatrol(listOf(fieldPack(level)), Weapon.INSAS, includeWeapon = false, kit = true)
+        folder.resolve("ruck$level.bin").writeBytes(part)
+    }
 }

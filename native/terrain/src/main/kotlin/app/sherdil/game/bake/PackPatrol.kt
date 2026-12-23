@@ -34,7 +34,7 @@ fun main(args: Array<String>) {
 }
 
 /** An empty body selects just the weapon. All variants share one palette and vertex format. */
-internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean = true): ByteArray {
+internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean = true, kit: Boolean = false): ByteArray {
     require((body.isNotEmpty() || includeWeapon) && JOINTS < 256)
     val rifle = if (includeWeapon) blockGun(weapon, Frame(Vec3.ZERO)) else emptyList()
     val triangles = body.sumOf { it.triangles } + rifle.sumOf { it.mesh.triangles }
@@ -55,7 +55,8 @@ internal fun packPatrol(body: List<Mesh>, weapon: Weapon, includeWeapon: Boolean
                     vertices.putFloat(p.x.toFloat()).putFloat(p.y.toFloat()).putFloat(p.z.toFloat())
                     vertices.shade(mesh, i, surface, n, weapon == Weapon.AK)
                     if (rigid == null) {
-                        vertices.put(255.toByte())
+                        // The jacket shader must not print its braces on top of worn gear.
+                        vertices.put((if (kit) 192 else 255).toByte())
                         vertices.skin(mesh, i * 4)
                     } else {
                         // Each rifle part is already in grip space. At runtime joint JOINTS is
