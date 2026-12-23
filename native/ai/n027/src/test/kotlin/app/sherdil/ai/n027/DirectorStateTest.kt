@@ -1,8 +1,14 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.ai.fight.FightingCodec
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.n026.MoraleCodec
 import app.sherdil.ai.pressure.Pressure
+import app.sherdil.ai.pressure.PressureCodec
 import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.senses.SensesCodec
 import app.sherdil.ai.squads.Arrived
+import app.sherdil.ai.squads.SquadsCodec
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.FoeKind
@@ -17,6 +23,13 @@ import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.fingerprint
+import app.sherdil.save.Captured
+import app.sherdil.save.PartCodec
+import app.sherdil.save.Place
+import app.sherdil.save.Records
+import app.sherdil.save.SaveReader
+import app.sherdil.save.SaveWriter
+import app.sherdil.save.saveAndOpen
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -27,11 +40,13 @@ class DirectorStateTest {
     private val rules = Rules.BASE.withDirector()
 
     /** Two men stand behind a wall, more than 80 m away. */
-    private fun world(level: Difficulty = Difficulty.JAWAN) = Scenario(
+    private val scenario = Scenario(
         "state", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0),
         cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(100.0, 260.0, 200.0, 1.0))),
         foes = listOf(ScenarioFoe(1, FoeKind.BANDOOKCHI, Vec2(190.0, 300.0)), ScenarioFoe(2, FoeKind.BANDOOKCHI, Vec2(210.0, 300.0))),
-    ).world(seed = 7, Options(level, autoReload = true))
+    )
+
+    private fun world(level: Difficulty = Difficulty.JAWAN) = scenario.world(seed = 7, Options(level, autoReload = true))
 
     @Test
     fun `Fingerprint · level director and lod count`() {
@@ -69,15 +84,18 @@ class DirectorStateTest {
     }
 
     /** He is badly hurt after a hot fight, and a squad waits for the heat to fall. */
+    private fun easing(level: Difficulty) = world(level).also { world ->
+        play(world, until = 60)
+        Director.of(world).intensity = 100.0
+        Director.of(world).lastFight = world.tick
+        world.soldier.hp = 20.0
+        world.expect(Vec2(200.0, 270.0), men = 3)
+    }
+
     @Test
     fun `Director · a snapshot in the middle of an ease makes the same next decision in the same tick`() {
         for (level in Difficulty.entries) {
-            val world = world(level)
-            play(world, until = 60)
-            Director.of(world).intensity = 100.0
-            Director.of(world).lastFight = world.tick
-            world.soldier.hp = 20.0
-            world.expect(Vec2(200.0, 270.0), men = 3)
+            val world = easing(level)
             val snapshots = mutableListOf(world.copy())
             for (tick in listOf(61L, 160L, 359L, 360L, 440L)) {
                 play(world, until = tick)
@@ -95,5 +113,43 @@ class DirectorStateTest {
             val arrival = rest[0].single { it.arrived.isNotEmpty() }.tick
             assertTrue(arrival in 441..959, "$level: the squad came in at tick $arrival")
         }
+    }
+
+    private val codecs = listOf(SensesCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec, DirectorCodec)
+
+    private fun records(codecs: List<PartCodec<*>>) = Records(rules = 1, { Place(scenario) }, codecs)
+
+    /** N022 has no codec yet. This stand-in hands over a copy that never went through the bytes, so it proves nothing about N022. */
+    private class MindsByHand : PartCodec<Minds> {
+        private val copies = mutableListOf<Minds>()
+        override val name = "n022"
+        override val version = 1
+        override fun write(part: Minds, to: SaveWriter) {
+            copies += part.copy()
+            to.int(copies.lastIndex)
+        }
+        override fun read(from: SaveReader, version: Int) = copies[from.int()].copy()
+    }
+
+    @Test
+    fun `Director · a saved run goes on with the same decisions in the same ticks`() {
+        val records = records(codecs + MindsByHand())
+        // Sherdil has no checkpoints.
+        for (level in Difficulty.entries - Difficulty.SHERDIL) {
+            val world = easing(level)
+            for (tick in listOf(61L, 160L, 359L, 440L)) {
+                play(world, until = tick)
+                val opened = records.saveAndOpen(world)
+                assertEquals(world.fingerprint(), opened.fingerprint(), "$level, tick $tick")
+                assertEquals(play(world.copy(), until = 1_000), play(opened, until = 1_000), "$level, from tick $tick")
+            }
+        }
+    }
+
+    /** It turns red when N022 gets its codec. Then use that one above, and drop the stand-in and this test. */
+    @Test
+    fun `Director · only the minds keep a whole run from being saved`() {
+        val refused = records(codecs).capture(easing(Difficulty.JAWAN), attempt = 1, step = 1)
+        assertEquals(Captured.Refused("Part n022 has no codec"), refused)
     }
 }
