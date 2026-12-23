@@ -73,6 +73,7 @@ class World(
 
     /** Lights a circle for this many ticks, beginning with the current one. */
     fun addLight(at: Vec2, radius: Double, ticks: Int) {
+        lights.removeAll { it.until <= tick }
         lights += Light(at, radius, tick + ticks)
     }
 

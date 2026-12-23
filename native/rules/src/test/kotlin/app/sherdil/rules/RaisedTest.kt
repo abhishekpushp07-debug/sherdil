@@ -3,6 +3,7 @@ package app.sherdil.rules
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -85,6 +86,105 @@ class RaisedTest {
         assertEquals(3.0, world.soldier.raised)
     }
 
+    private val lowWall = CoverKind.STONE_WALL_LOW to Shape.Box(50.5, 45.0, 0.4, 10.0)
+
+    /** The two face each other on a flat field. */
+    private fun field(me: Vec2, foe: Vec2, vararg cover: Pair<CoverKind, Shape>, zones: List<Zone> = emptyList()) = Scenario(
+        "field", Size(120.0, 120.0), me, cover.mapIndexed { index, (kind, shape) -> ScenarioCover(kind, shape, 10L + index) },
+        foes = listOf(ScenarioFoe(5, FoeKind.NISHANCHI, foe)), zones = zones,
+    ).world(seed = 7).also { it.foes[0].heading = headingOf(me - foe) }
+
+    private fun World.play(ticks: Int, input: Input) = repeat(ticks) { Rules.BASE.step(this, input) }
+
+    @Test
+    fun `Raised · both floors count, and only the difference makes high ground`() {
+        val world = field(Vec2(34.0, 50.0), Vec2(38.0, 50.0), CoverKind.STONE_WALL_HIGH to Shape.Box(36.9, 45.0, 0.1, 10.0))
+        val (foe, soldier) = world.foes[0].also { it.stance = Stance.PRONE } to world.soldier.also { it.raised = 4.0 }
+        for ((floor, open) in listOf(1.1 to false, 1.0 to true)) {
+            foe.raised = floor
+            assertEquals(open, lineOfSight(world, soldier, foe), "from 4 m to $floor m")
+            assertEquals(open, !bulletPath(world, soldier, foe, penetration = 0).blocked)
+        }
+        // A man who shoots up over his own low wall can hit whoever sees him behind it.
+        val low = field(Vec2(34.0, 50.0), Vec2(38.0, 50.0), CoverKind.STONE_WALL_LOW to Shape.Box(36.9, 45.0, 0.1, 10.0))
+        low.soldier.raised = 3.0
+        low.foes[0].stance = Stance.PRONE
+        assertTrue(hitChance(low, low.foes[0], low.soldier, Weapon.INSAS) > 0.0)
+    }
+
+    @Test
+    fun `Raised · he leans over the edge of a roof as over the edge of a hill`() {
+        val bank = Zone(Shape.Box(20.5, 40.0, 0.4, 20.0), Surface.GROUND, 2.9)
+        val hill = Zone(Shape.Box(19.9, 40.0, 0.2, 20.0), Surface.GROUND, 3.0)
+        fun sees(zones: List<Zone>, roof: Double) = field(Vec2(20.0, 50.0), Vec2(21.3, 50.0), zones = zones).let {
+            it.soldier.raised = roof
+            lineOfSight(it, it.soldier, it.foes[0]) to lineOfSight(it, it.foes[0], it.soldier)
+        }
+        assertEquals(true to true, sees(listOf(hill, bank), roof = 0.0))
+        assertEquals(true to true, sees(listOf(bank), roof = 3.0))
+        assertEquals(false to false, sees(listOf(bank), roof = 2.0), "The bank is above this roof")
+    }
+
+    @Test
+    fun `Raised · only what rises a metre above his feet is cover`() {
+        val high = CoverKind.STONE_WALL_HIGH to lowWall.second
+        for ((wall, roof, covers) in listOf(
+            Triple(lowWall, 0.0, true), Triple(lowWall, 0.1, false), Triple(high, 1.2, true), Triple(high, 1.3, false),
+        )) {
+            val world = field(Vec2(50.0, 50.0), Vec2(80.0, 50.0), wall)
+            assertEquals(covers, coverInReach(world, world.soldier.pos, roof) != null, "${wall.first} from $roof m")
+            world.foes[0].pos = world.soldier.pos
+            world.foes[0].raised = roof
+            assertEquals(covers, insideArc(world, world.foes[0], Vec2(80.0, 50.0)))
+        }
+    }
+
+    @Test
+    fun `Raised · he keeps no shelter that a floor lifts him out of`() {
+        val lifted = field(Vec2(50.0, 50.0), Vec2(80.0, 50.0), lowWall)
+        lifted.play(5, Input(aad = true))
+        assertNotNull(lifted.soldier.shelter)
+        assertEquals(0.0, hitChance(lifted, lifted.foes[0], lifted.soldier, Weapon.INSAS))
+        lifted.soldier.raised = 3.0
+        lifted.play(1, Input(aad = true))
+        assertNull(lifted.soldier.shelter)
+        assertTrue(Event.LeftCover in lifted.events)
+        assertTrue(hitChance(lifted, lifted.foes[0], lifted.soldier, Weapon.INSAS) > 0.0)
+
+        // On a floor of 1 m he walks from a high wall to a low one that joins it.
+        val floor = field(
+            Vec2(50.0, 49.0), Vec2(80.0, 60.0), CoverKind.STONE_WALL_HIGH to Shape.Box(50.5, 45.0, 0.4, 5.0), CoverKind.STONE_WALL_LOW to Shape.Box(50.5, 50.0, 0.4, 10.0),
+        )
+        floor.soldier.raised = 1.0
+        floor.play(5, Input(aad = true))
+        assertEquals(10L, floor.soldier.shelter?.cover)
+        floor.play(120, Input(aad = true, my = 0.5))
+        assertNull(floor.soldier.shelter)
+    }
+
+    @Test
+    fun `Raised · he steps out of cover only for a foe he cannot see over it`() {
+        fun side(roof: Double, foe: Vec2, foeRoof: Double): Int {
+            val world = field(Vec2(49.5, 50.2), foe, CoverKind.HUT_WALL to Shape.Box(50.0, 50.0, 0.4, 6.0))
+            world.soldier.raised = roof
+            world.foes[0].raised = foeRoof
+            world.play(10, Input(aad = true))
+            world.play(30, Input(holdFire = true))
+            return checkNotNull(world.soldier.shelter).side
+        }
+        assertNotEquals(0, side(roof = 0.0, Vec2(80.0, 50.0), foeRoof = 0.0))
+        assertEquals(0, side(roof = 2.0, Vec2(80.0, 50.0), foeRoof = 0.0))
+        assertEquals(0, side(roof = 0.0, Vec2(52.0, 50.0), foeRoof = 9.0))
+    }
+
+    @Test
+    fun `Raised · the hiding bot knows that a man on a roof looks over a low wall`() {
+        val world = field(Vec2(50.0, 50.0), Vec2(60.0, 50.0), CoverKind.STONE_WALL_LOW to Shape.Box(51.0, 45.0, 0.3, 10.0))
+        world.foes[0].raised = 3.0
+        repeat(400) { Rules.BASE.step(world, hider(world)) }
+        assertFalse(world.soldier.stance == Stance.CROUCH && canSee(world, world.foes[0], world.soldier))
+    }
+
     @Test
     fun `Raised · an impossible height is a problem`() {
         for (height in listOf(-0.1, Double.NaN, Double.POSITIVE_INFINITY)) {
@@ -126,6 +226,28 @@ class RaisedTest {
         foe.pos += Vec2(0.0, -0.01)
         assertFalse(world.lit(foe.pos))
         assertFalse(canSee(world, world.soldier, foe))
+    }
+
+    @Test
+    fun `Light · its edge is lit wherever the numbers round`() {
+        val world = night.world(seed = 7)
+        for (step in 10..990) {
+            val at = Vec2(step / 10.0, step / 7.0)
+            world.lights.clear()
+            world.addLight(at + Vec2(0.3, 0.4), radius = 0.5, ticks = 5)
+            assertTrue(world.lit(at), "$at")
+        }
+    }
+
+    @Test
+    fun `Light · a new one clears away those that have ended`() {
+        val world = night.world(seed = 7)
+        val at = Vec2(1.0, 1.0)
+        world.addLight(at, radius = 5.0, ticks = 1)
+        world.addLight(at, radius = 6.0, ticks = 2)
+        Rules.BASE.step(world, Input())
+        world.addLight(at, radius = 7.0, ticks = 1)
+        assertEquals(listOf(6.0, 7.0), world.lights.map { it.radius })
     }
 
     @Test
