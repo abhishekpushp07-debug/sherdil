@@ -53,6 +53,15 @@ internal class FieldTouch(val control: Control, val x: Float, val y: Float, val 
         return distance
     }
 
+    fun finishHeld(game: NightSession, pointer: Int, uptime: Long, inStance: Boolean, cancelled: Boolean): Boolean {
+        if (control == Control.STANCE) game.releaseStance(pointer, uptime, inStance && !cancelled)
+        if (control == Control.USE) {
+            if (cancelled) game.cancelUse() else game.use(false)
+        }
+        if (control == Control.COVER) game.cover(false)
+        return !cancelled
+    }
+
     fun releasesOn(area: Control?, px: Float, py: Float): Boolean {
         if (!control.releasesOn(area)) return false
         return when (control) {
@@ -708,10 +717,10 @@ internal class NightHud(
                     thumbY = 0f
                     session.move(0.0, 0.0, camera.yawDegrees)
                 }
-                if (touch.control == Control.STANCE) session.releaseStance(id, event.eventTime, buttons.crouch.hitsRound(x, y))
-                if (touch.control == Control.USE) session.use(false)
-                if (touch.control == Control.COVER) session.cover(false)
-                if (buttons.release(touch, x, y, session, camera)) when (touch.control) {
+                // Palm rejection can cancel this pointer while the other thumb stays down.
+                val cancelled = event.flags and MotionEvent.FLAG_CANCELED != 0
+                val released = touch.finishHeld(session, id, event.eventTime, buttons.crouch.hitsRound(x, y), cancelled)
+                if (released && buttons.release(touch, x, y, session, camera)) when (touch.control) {
                     Control.SPRINT -> session.toggleSprint()
                     Control.RELOAD -> session.reload()
                     Control.SWAP -> session.switchWeapon()

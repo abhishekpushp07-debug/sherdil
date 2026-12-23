@@ -4,6 +4,7 @@ import app.sherdil.actors.rig.Vec3
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.senses.Senses
 import app.sherdil.firstnight.Attempt
+import app.sherdil.firstnight.ChowkiId
 import app.sherdil.firstnight.DoorOpened
 import app.sherdil.firstnight.NIGHT_RULES
 import app.sherdil.firstnight.NightResult
@@ -108,6 +109,23 @@ internal class NightSession(private val attempt: Attempt) {
         if (held == useDown) return
         useDown = held
         useEdges.addLast(if (held) view.button else null)
+    }
+
+    fun cancelUse() {
+        if (!useDown) return
+        useDown = false
+        // Remove only the unconsumed press. Older taps in this frame still count.
+        if (useEdges.isNotEmpty()) useEdges.removeLast() else interruptUse()
+    }
+
+    private fun interruptUse() {
+        taking = null
+        if (world.status == Status.PLAYING && world.controls.take == ChowkiId.RADIO) {
+            // The mission collects the radio on release. Its blocked press uses the
+            // soldier's own ID, which interrupts a hold without taking anything.
+            useEdges.addLast(world.soldier.id)
+            useEdges.addLast(null)
+        }
     }
 
     fun toggleAutoFire() {
@@ -288,8 +306,8 @@ internal class NightSession(private val attempt: Attempt) {
         swapRequested = null
         enemyTap = null
         useDown = false
-        taking = null
         useEdges.clear()
+        interruptUse()
     }
 
     fun retry() {
