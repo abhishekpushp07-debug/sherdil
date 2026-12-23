@@ -392,5 +392,17 @@ class FlankerTest {
             each()
         }
     }
-}
 
+    @Test
+    fun `Flank · who gets which place does not depend on the order of the list`() {
+        fun goals(reversed: Boolean): Map<Long, Vec2?> {
+            val world = field().also { it.soldier.hand = Slot.KHUKRI; it.soldier.hp = 1e9 }
+            for (x in listOf(53.0, 56.0)) world.man(x, 28.0, FoeKind.DHAAVA).heading = PI
+            if (reversed) world.foes.reverse()
+            world.run(40)
+            return Pressure.of(world).flanks.mapValues { it.value.goal }
+        }
+        assertEquals(2, goals(false).size)
+        assertEquals(goals(false), goals(true))
+    }
+}
