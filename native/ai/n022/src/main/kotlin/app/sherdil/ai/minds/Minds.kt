@@ -193,7 +193,7 @@ class Mind {
     }
 }
 
-class Minds private constructor() : Part {
+class Minds internal constructor() : Part {
     private val byFoe = sortedMapOf<Long, Mind>()
 
     /**
@@ -212,7 +212,7 @@ class Minds private constructor() : Part {
     }
 
     companion object {
-        private const val KEY = "n022"
+        internal const val KEY = "n022"
 
         fun of(world: World) = world.parts[KEY] as Minds? ?: Minds()
 

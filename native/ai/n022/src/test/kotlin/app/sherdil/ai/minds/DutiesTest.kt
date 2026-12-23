@@ -2,6 +2,9 @@ package app.sherdil.ai.minds
 
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Input
+import app.sherdil.rules.InputLog
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.ScenarioFoe
@@ -10,6 +13,7 @@ import app.sherdil.rules.Size
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -155,6 +159,95 @@ class DutiesTest {
                 world.assign(roster)
                 world.play(700)
                 for (a in world.foes) for (b in world.foes) assertTrue(a === b || distance(a.pos, b.pos) > 0.7, "$men men")
+            }
+        }
+    }
+
+    private val hearth = Scenario(
+        "hearth", Size(120.0, 120.0), Vec2(119.0, 119.0), foes = List(7) { ScenarioFoe(it + 1L, FoeKind.PEHREDAR, Vec2(4.0 + 4 * it, 5.0)) },
+        cover = listOf(ScenarioCover(CoverKind.ROCK, Shape.Circle(20.0, 20.0, 0.4))),
+    )
+    private val jobs = Roster(
+        listOf(gate, well, Place("fire", Vec2(20.0, 20.0)), Place("bench", Vec2(30.0, 20.0)), Place("bed", Vec2(30.0, 30.0)), Place("yard", Vec2(12.0, 20.0))),
+        mapOf(
+            1L to Duty.Fire("fire"), 2L to Duty.Work("bench"), 3L to Duty.Sleep("bed"), 4L to Duty.Post("gate", 0.0),
+            5L to Duty.Chat("yard", 6), 6L to Duty.Chat("yard", 5), 7L to Duty.Patrol(listOf("gate", "well")),
+        ),
+    )
+
+    @Test
+    fun `Duties · a scenario brings the duties, and a log refuses other duties`() {
+        val rules = Rules.BASE.withMinds()
+        val scenario = hearth.copy(setups = listOf(jobs))
+        assertEquals(emptyList(), scenario.problems())
+        val live = scenario.world(3)
+        assertEquals(jobs.duties, live.foes.associate { it.id to live.mind(it).duty })
+        val log = InputLog("hearth", seed = 3)
+        repeat(200) {
+            log.record(live, Input())
+            rules.step(live, Input())
+        }
+        assertEquals(live.fingerprint(), log.play(scenario, rules).fingerprint())
+        val others = listOf(emptyList(), listOf(jobs.copy(duties = jobs.duties + (4L to Duty.Post("gate", 0.1)))))
+        for (setups in others) assertFailsWith<IllegalArgumentException> { log.play(hearth.copy(setups = setups), rules) }
+
+        val wrong = hearth.copy(setups = listOf(jobs.copy(duties = mapOf(9L to Duty.Stand))))
+        assertEquals(listOf("Foe 9 has a duty but is not in the scenario"), wrong.problems())
+    }
+
+    @Test
+    fun `Duties · a copy does the work of his original on free ground beside him`() {
+        val copies = (1L..7L).associateBy { it + 10 }
+        val more = hearth.copy(
+            foes = hearth.foes + copies.map { (id, first) -> hearth.foes.first { it.id == first }.let { it.copy(id = id, pos = it.pos + Vec2(0.0, 1.5)) } },
+            setups = listOf(jobs.withMen(emptySet(), copies)),
+        )
+        assertEquals(emptyList(), more.problems())
+        val world = more.world(1)
+        val duties = world.foes.associate { it.id to world.mind(it).duty }
+        assertEquals(jobs.duties, duties.filterKeys { it < 10 })
+        for ((id, first) in copies) if (first !in 5L..6L) assertEquals(duties[first], duties[id])
+        // Two men talk. A third has nobody to answer him, so he stands near them where he began.
+        assertEquals(listOf<Duty?>(Duty.Stand, Duty.Stand), listOf(duties[15L], duties[16L]))
+        assertEquals(emptyList(), world.play(900).filterIsInstance<Changed>(), "Nobody disturbs them")
+        val still = world.foes.filter { world.mind(it).duty !is Duty.Patrol }
+        for (a in still) for (b in still) assertTrue(a === b || distance(a.pos, b.pos) > 0.7, "${a.id} and ${b.id} stand in each other")
+        assertEquals(gate.pos, world.foes.first { it.id == 4L }.pos, "The author's own man keeps the place itself")
+    }
+
+    @Test
+    fun `Duties · a patrol that passes by takes nobody's place`() {
+        // There is room for one man between these walls.
+        val walls = listOf(Shape.Box(29.0, 29.0, 0.6, 2.0), Shape.Box(30.4, 29.0, 0.6, 2.0), Shape.Box(29.6, 29.0, 0.8, 0.6), Shape.Box(29.6, 30.4, 0.8, 0.6))
+        val closet = hearth.copy(cover = walls.map { ScenarioCover(CoverKind.BRICK_WALL, it) })
+        val bed = Place("bed", Vec2(30.0, 30.0))
+        val passes = Roster(listOf(gate, bed), mapOf(1L to Duty.Patrol(listOf("bed", "gate")), 2L to Duty.Sleep("bed")))
+        val world = closet.copy(setups = listOf(passes)).world(1)
+        assertEquals(listOf(bed.pos), world.mind(world.foes[1]).route)
+        val two = passes.copy(duties = passes.duties + (3L to Duty.Sleep("bed")))
+        assertEquals(listOf("Foe 3 finds no free ground within 1.5 m of \"bed\""), two.problems(closet))
+    }
+
+    @Test
+    fun `Duties · a level with too many copies is explained`() {
+        val copies = (11L..30L).associateWith { 1L }
+        val more = hearth.copy(
+            foes = hearth.foes + copies.keys.map { ScenarioFoe(it, FoeKind.PEHREDAR, Vec2(it.toDouble(), 10.0)) },
+            setups = listOf(jobs.withMen(emptySet(), copies)),
+        )
+        val problems = more.problems()
+        assertTrue(problems.isNotEmpty() && problems.all { it.endsWith("finds no free ground within 1.5 m of \"fire\"") }, "$problems")
+    }
+
+    @Test
+    fun `Duties · a man who is taken out leaves no duty behind`() {
+        for (gone in listOf(setOf(5L), setOf(6L), setOf(5L, 6L), setOf(1L, 7L))) {
+            val fewer = hearth.copy(foes = hearth.foes.filter { it.id !in gone }, setups = listOf(jobs.withMen(gone, emptyMap())))
+            assertEquals(emptyList(), fewer.problems())
+            val world = fewer.world(1)
+            for (foe in world.foes) {
+                val alone = foe.id in 5L..6L && gone.any { it in 5L..6L }
+                assertEquals(if (alone) Duty.Stand else jobs.duties[foe.id], world.mind(foe).duty)
             }
         }
     }
