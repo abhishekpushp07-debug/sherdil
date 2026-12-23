@@ -72,9 +72,9 @@ internal fun advanceReload(world: World) {
         return
     }
     val chambered = if (gun.weapon.feed == Feed.CLOSED_BOLT && gun.rounds > 0) 1 else 0
-    val room = gun.weapon.magazine + chambered - gun.rounds
+    val room = maxOf(0, gun.weapon.magazine + chambered - gun.rounds)
     val oneByOne = gun.weapon.feed == Feed.PER_ROUND
-    gun.rounds += soldier.ammo.take(calibre, if (oneByOne) minOf(1, room) else maxOf(0, room))
+    gun.rounds += soldier.ammo.take(calibre, if (oneByOne) minOf(1, room) else room)
     if (oneByOne && gun.rounds < gun.weapon.magazine && soldier.ammo[calibre] > 0) {
         soldier.action = Action.Reload(gun.serial, ReloadStage.START, total)
         return

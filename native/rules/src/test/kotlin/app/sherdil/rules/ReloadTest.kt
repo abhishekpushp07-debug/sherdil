@@ -413,4 +413,15 @@ class ReloadTest {
         assertEquals(listOf<Event>(Event.ReloadDone(Weapon.INSAS)), world.events)
         assertEquals(21 to 13, world.soldier.gun!!.rounds to world.soldier.ammo[Calibre.MM556])
     }
+
+    @Test
+    fun `Reload · an overfull gun finishes with the rounds it has`() {
+        for (weapon in listOf(Weapon.SHOTGUN, Weapon.SNIPER, Weapon.INSAS, Weapon.LMG)) {
+            val world = armed(weapon, rounds = weapon.magazine + 2, reserve = 10)
+            world.soldier.action = Action.Reload(world.soldier.gun!!.serial, ReloadStage.END, ticksLeft = 1)
+            assertEquals(listOf<Event>(Event.ReloadDone(weapon)), world.play(Input(holdFire = true)), weapon.id)
+            assertNull(world.soldier.action, weapon.id)
+            assertEquals(weapon.magazine + 2 to 10, world.soldier.gun!!.rounds to world.soldier.ammo[weapon.calibre!!], weapon.id)
+        }
+    }
 }
