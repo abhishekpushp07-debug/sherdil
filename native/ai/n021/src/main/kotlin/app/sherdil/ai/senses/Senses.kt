@@ -14,6 +14,7 @@ import kotlin.math.max
 /**
  * A sound a foe remembers. Blur is how many metres the place may be off, and 0 means he knows it exactly. A blurred
  * place can lie inside a wall or on his own side of it, so coming within blur of it is near enough.
+ * A radius of 0 means a round he felt and did not hear. Later phases tell the two apart by it, so no sound may have it.
  */
 data class Heard(val at: Vec2, val tick: Long, val radius: Double, val blur: Double)
 
@@ -181,4 +182,4 @@ private fun warn(world: World) = Senses.of(world).updateThreats(world)
 
 /** Adds eyes and ears to every foe. They listen at the end of a tick, after every step and shot of that tick. */
 fun Rules.withSenses(): Rules =
-    with(Stage.SENSES, ::watch).with(Stage.END, ::makeNoise).with(Stage.END, ::hear).with(Stage.END, ::warn)
+    with(Stage.SENSES, ::watch).with(Stage.END, ::makeNoise).with(Stage.END, ::hear).with(Stage.END, ::feel).with(Stage.END, ::warn)
