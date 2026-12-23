@@ -14,11 +14,15 @@ import android.view.MotionEvent
 import android.view.View
 import app.sherdil.firstnight.ChowkiId
 import app.sherdil.firstnight.DEVICE
+import app.sherdil.firstnight.Floor
+import app.sherdil.firstnight.Night
+import app.sherdil.firstnight.NightView
 import app.sherdil.firstnight.SpotState
 import app.sherdil.firstnight.Step
 import app.sherdil.rules.Action
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Guard
+import app.sherdil.rules.Item
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
@@ -32,6 +36,33 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+internal data class FieldObjective(val title: String, val at: Vec2?, val raised: Double)
+
+/** Draw the next destination on its own surface. Only the mission floor unlocks the signal. */
+internal fun fieldObjective(view: NightView, floor: Floor, rise: Double, device: Item? = null): FieldObjective {
+    val step = view.step
+    if (step is Step.Mark) {
+        val roof = floor == Floor.ROOF
+        // The mission still names the stair foot on the way up. Guide the eye to the top
+        // without changing what the player can interact with on the exterior treads.
+        val climbing = floor == Floor.OUTSIDE && rise > 0.0
+        return FieldObjective(if (roof) "Light the signal" else "Reach the roof",
+            if (roof || climbing) step.at else view.target, if (roof || climbing) 3.0 else 0.0)
+    }
+    val title = when (step) {
+        is Step.Reach -> "Reach the armoury"
+        is Step.Plant -> if (device != null) "Pick up claymores" else "Plant the claymores"
+        is Step.Defend -> when {
+            device != null -> "Find a claymore"
+            view.target != null -> "Finish planting"
+            else -> "Hold the signal hut"
+        }
+        is Step.Collect -> "Recover the radio"
+        else -> "Chowki 7"
+    }
+    return FieldObjective(title, device?.pos ?: view.target, device?.raised ?: 0.0)
+}
 
 /** One overlay and one hit map. Positions below use a 720-unit short side in either orientation. */
 internal class NightHud(
@@ -217,18 +248,7 @@ internal class NightHud(
         ) {
             world.items.asSequence().filter { it.itemId == DEVICE }.minByOrNull { distance(man.pos, it.pos) }
         } else null
-        val next = when (step) {
-            is Step.Reach -> "Reach the armoury"
-            is Step.Plant -> if (device != null) "Pick up claymores" else "Plant the claymores"
-            is Step.Defend -> when {
-                device != null -> "Find a claymore"
-                mission.target != null -> "Finish planting"
-                else -> "Hold the signal hut"
-            }
-            is Step.Collect -> "Recover the radio"
-            is Step.Mark -> if (man.raised > 0.0) "Light the signal" else "Reach the roof"
-            else -> "Chowki 7"
-        }
+        val objective = fieldObjective(mission, Night.of(world).floor, man.raised, device)
         val progress = when (step) {
             is Step.Reach -> "01"
             is Step.Plant -> "02"
@@ -238,7 +258,7 @@ internal class NightHud(
         }
         drawRect(24f, 25f, 29f, 88f, ink(gold))
         label("CHOWKI 7    /    $progress   OF   05", 44f, 44f, 21f, gold, Paint.Align.LEFT)
-        label(next, 43f, 82f, 30f, cream, Paint.Align.LEFT)
+        label(objective.title, 43f, 82f, 30f, cream, Paint.Align.LEFT)
         val clock = mission.secondsLeft
         val hut = mission.hutHealth
         if (clock != null) {
@@ -274,8 +294,8 @@ internal class NightHud(
         drawLine(x + 157.5f, 62f, x + 157.5f, 76f, ink(panel, 3f))
         drawRect(x, 83f, x + 2.1f * man.stamina.toFloat(), 87f, ink(gold))
 
-        val target = device?.pos ?: mission.target ?: return@with
-        val point = camera.project(target.x, snowHeight(target.y) + man.raised + 1.7, target.y)
+        val target = objective.at ?: return@with
+        val point = camera.project(target.x, snowHeight(target.y) + objective.raised + 1.7, target.y)
         val sx = point.x / scale
         val sy = point.y / scale
         val here = point.depth > 0 && sx in 53f..w - 53f && sy in 147f..h - 170f
