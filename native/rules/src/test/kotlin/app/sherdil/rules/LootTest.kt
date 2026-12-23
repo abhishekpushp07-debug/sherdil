@@ -737,4 +737,14 @@ class LootTest {
         assertEquals(fallen, pile.count)
         assertEquals(pile.id, offeredItem(world)?.id)
     }
+
+    @Test
+    fun `Loot · the exact edge of 80 percent in tenths`() {
+        val soldier = world().soldier
+        for (it in Calibre.entries) soldier.ammo.take(it, 150)
+        soldier.ammo.add(Calibre.MM762, 100)
+        assertTrue(!soldier.overloaded)
+        soldier.ammo.add(Calibre.MM9, 1)
+        assertTrue(soldier.overloaded)
+    }
 }
