@@ -25,7 +25,8 @@ class LevelsTest {
 
     @Test
     fun `Levels · the chosen level and the best wins stay through every other change of the profile`() {
-        profiles.save(Profile(Language.HINDI, levels = LevelBook(Difficulty.COMMANDO)))
+        profiles.chooseLanguage(Language.HINDI)
+        profiles.chooseLevel(Difficulty.COMMANDO)
         assertEquals(emptySet(), profiles.recordWin("camp", slow))
         val kept = LevelBook(Difficulty.COMMANDO, mapOf("camp" to slow))
         profiles.begin(5)
@@ -37,18 +38,20 @@ class LevelsTest {
     }
 
     @Test
-    fun `Levels · a settings screen that was opened before a win does not take the record away`() {
-        val old = profiles.open()
+    fun `Levels · choosing one thing leaves the others as they are, in whatever order he does it`() {
+        profiles.chooseLevel(Difficulty.COMMANDO)
         profiles.recordWin("camp", slow)
-        profiles.save(old.copy(levels = old.levels.copy(chosen = Difficulty.RANGROOT, best = mapOf("camp" to Best(1, 0)))))
-        assertEquals(LevelBook(Difficulty.RANGROOT, mapOf("camp" to slow)), profiles.open().levels)
+        profiles.chooseLanguage(Language.HINDI)
+        assertEquals(Language.HINDI to LevelBook(Difficulty.COMMANDO, mapOf("camp" to slow)), profiles.open().run { language to levels })
+        profiles.chooseLevel(Difficulty.RANGROOT)
+        assertEquals(Language.HINDI to LevelBook(Difficulty.RANGROOT, mapOf("camp" to slow)), profiles.open().run { language to levels })
     }
 
     @Test
     fun `Levels · a win that reached one file, or lost one of the two, is never older than before and can be told again`() {
         for (lost in listOf(null, "profile.save", "profile.copy")) {
             disk.content.clear()
-            profiles.save(Profile(levels = LevelBook(Difficulty.COMMANDO)))
+            profiles.chooseLevel(Difficulty.COMMANDO)
             profiles.recordWin("camp", slow)
             assertFailsWith<IOException> { half().recordWin("camp", fast) }
             lost?.let(disk.content::remove)
