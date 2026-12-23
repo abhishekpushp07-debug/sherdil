@@ -1,13 +1,19 @@
 package app.sherdil.rules
 
 import app.sherdil.rules.scenarios.SCENARIOS
+import app.sherdil.rules.tools.BENCH_RULES
+import app.sherdil.rules.tools.SAMPLES
+import app.sherdil.rules.tools.WARM_UP
+import app.sherdil.rules.tools.coverPilot
 import app.sherdil.rules.tools.goldenProblems
 import app.sherdil.rules.tools.p99
 import app.sherdil.rules.tools.parseSeeds
 import app.sherdil.rules.tools.playRows
+import app.sherdil.rules.tools.shortFight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class ToolsTest {
@@ -26,9 +32,11 @@ class ToolsTest {
         val rows = playRows("range", parseSeeds("1-3"), "random", maxTicks = 60)
         assertEquals(3, rows.size)
         rows.forEachIndexed { index, row ->
-            assertTrue(Regex("range seed ${index + 1}: playing, 60 ticks, fingerprint [0-9a-f]{16}").matches(row), row)
+            assertTrue(Regex("range seed ${index + 1}: playing, 60 ticks, fingerprint [0-9a-f]{16}, kills \\d+ hp 100").matches(row), row)
         }
-        assertEquals(3, rows.map { it.takeLast(16) }.toSet().size)
+        assertEquals(3, rows.map { it.substringAfter("fingerprint ") }.toSet().size)
+        val fought = playRows("range", parseSeeds("1"), "idle", maxTicks = 1800).single()
+        assertTrue(fought.endsWith(", kills 2 hp 100"), fought)
         assertEquals(rows, playRows("range", parseSeeds("1-3"), "random", maxTicks = 60))
         assertFailsWith<IllegalArgumentException> { playRows("nowhere", parseSeeds("1"), "random", maxTicks = 60) }
         assertFailsWith<IllegalArgumentException> { playRows("range", parseSeeds("1"), "nobody", maxTicks = 60) }
@@ -41,6 +49,15 @@ class ToolsTest {
         assertEquals(listOf("range random 2: expected bb, got b0"), goldenProblems(right, right.toMutableList().also { it[1] = "range random 2 b0" }))
         assertEquals(listOf("range random 3: expected cc, got nothing"), goldenProblems(right, right.dropLast(1)))
         assertEquals(listOf("range random 3: expected nothing, got cc"), goldenProblems(right.dropLast(1), right))
+    }
+
+    @Test
+    fun `Golden · two results for one run never hide each other`() {
+        val right = listOf("range random 1 aa", "range random 2 bb")
+        val both = listOf("range random 2 b0") + right
+        assertEquals(listOf("range random 2: expected b0 and bb, got bb"), goldenProblems(both, right))
+        assertEquals(listOf("range random 2: expected bb, got b0 and bb"), goldenProblems(right, both))
+        assertEquals(listOf("range random 2: expected b0 and bb, got b0 and bb"), goldenProblems(both, both))
     }
 
     @Test
@@ -57,5 +74,40 @@ class ToolsTest {
         assertEquals(99, p99(LongArray(100) { 100L - it }))
         assertEquals(990, p99(LongArray(1000) { it + 1L }))
         assertEquals(5, p99(longArrayOf(5)))
+    }
+
+    @Test
+    fun `Bench · the runner meets cover and shoots while he is timed`() {
+        val world = SCENARIOS.getValue("crowd")().world(seed = 1)
+        val pilot = coverPilot(1)
+        val bumps = mutableSetOf<Boolean>()
+        val gaits = mutableSetOf<Gait>()
+        var shooting = 0
+        repeat(WARM_UP + SAMPLES) { tick ->
+            val input = pilot(world)
+            BENCH_RULES.step(world, input)
+            if (tick < WARM_UP) return@repeat
+            assertNotNull(world.soldier.gun, "His hands are empty on tick $tick")
+            gaits += world.soldier.gait
+            if (world.soldier.bumped) bumps += input.sprint
+            if (world.events.any { it is Event.Shot }) shooting++
+        }
+        assertEquals(Status.PLAYING, world.status)
+        assertEquals(setOf(true, false), bumps)
+        assertTrue(gaits.containsAll(listOf(Gait.RUN, Gait.SPRINT)))
+        // Fewer than one tick in a hundred would never show in the p99.
+        assertTrue(shooting > SAMPLES / 100, "He fires on only $shooting timed ticks")
+    }
+
+    @Test
+    fun `Tools · every golden fight loads the rifle and ends with the pistol`() {
+        for (seed in 1L..5L) {
+            val events = mutableListOf<Event>()
+            val world = shortFight(seed) { events += it.events }
+            assertTrue(Event.ReloadDone(Weapon.INSAS) in events, "Seed $seed never loads the rifle")
+            assertEquals(7, events.count { it is Event.Shot && it.weapon == Weapon.INSAS }, "Seed $seed")
+            assertTrue(events.any { it is Event.Shot && it.weapon == Weapon.PISTOL }, "Seed $seed never fires the pistol")
+            assertEquals(Slot.SIDE, world.soldier.hand)
+        }
     }
 }

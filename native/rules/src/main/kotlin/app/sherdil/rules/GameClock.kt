@@ -17,7 +17,8 @@ class GameClock(private val rules: Rules, val world: World) {
 
     /**
      * Plays the time since the last frame. Each finished tick is handed over before the next one begins, so a pause
-     * or an end during a slow frame stops play at that tick.
+     * or an end during a slow frame stops play at that tick. Read its events there: the next tick clears them, so a host
+     * that looks only after the frame misses shots.
      *
      * It asks for the input once for each tick it really plays, just before that tick, and names the tick. A host that
      * queues its taps and hands out one at a time therefore neither loses a quick tap nor sends it twice.

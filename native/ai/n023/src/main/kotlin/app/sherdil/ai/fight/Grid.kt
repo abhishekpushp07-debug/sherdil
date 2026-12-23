@@ -40,6 +40,10 @@ class Grid private constructor(
     internal val cells get() = open.size
     private val newest = pieces.maxOfOrNull { it.id } ?: -1
 
+    /** Whether this change had to name every area again, which takes as long as many nodes of a search. */
+    internal var renamed = false
+        private set
+
     private constructor(size: Size, pieces: List<Piece>, cells: Int) : this(size, pieces, BooleanArray(cells), ByteArray(cells), IntArray(cells)) {
         for (cell in 0 until cells) open[cell] = onMap(centre(cell))
         for (cell in 0 until cells) exits[cell] = waysOut(cell, emptyList())
@@ -54,10 +58,10 @@ class Grid private constructor(
         val now = cover.map { old[it.id] ?: Piece(it) }
         val kept = now.mapTo(hashSetOf()) { it.id }
         val changes = pieces.filter { it.id !in kept } + now.filter { it.id !in old }
-        return Grid(size, now, open.copyOf(), exits.copyOf(), areas.copyOf()).also { it.settle(changes) }
+        return Grid(size, now, open.copyOf(), exits.copyOf(), areas.copyOf()).also { it.settle(changes, onlyGone = now.size + changes.size == pieces.size) }
     }
 
-    private fun settle(changes: List<Piece>) {
+    private fun settle(changes: List<Piece>, onlyGone: Boolean = false) {
         for (change in changes) {
             val near = pieces.filter(change::isNear)
             eachCellNear(change) { cell ->
@@ -69,10 +73,23 @@ class Grid private constructor(
             val near = pieces.filter(change::isNear)
             eachCellNear(change) { exits[it] = waysOut(it, near) }
         }
-        nameAreas()
+        if (!onlyGone || !changes.all(::joinsOneArea)) nameAreas()
+    }
+
+    /** A piece that goes usually opens ground beside one area only. Then the new cells take its name. */
+    private fun joinsOneArea(gone: Piece): Boolean {
+        val cells = buildList { eachCellNear(gone) { if (open[it]) add(it) } }
+        val area = cells.firstOrNull { areas[it] != 0 }?.let { areas[it] } ?: return false
+        if (cells.any { areas[it] != 0 && areas[it] != area }) return false
+        do {
+            val joined = cells.filter { cell -> areas[cell] == 0 && (0 until 8).any { leads(cell, it) && areas[neighbour(cell, it)] == area } }
+            for (cell in joined) areas[cell] = area
+        } while (joined.isNotEmpty())
+        return cells.none { areas[it] == 0 }
     }
 
     private fun nameAreas() {
+        renamed = true
         areas.fill(0)
         val waiting = IntArray(cells)
         var area = 0
@@ -127,13 +144,37 @@ class Grid private constructor(
 
     /** The cells a man at this place can step to, his own and the eight round it. None if no man can stand there. */
     internal fun cellsAround(at: Vec2): List<Int> {
-        if (!clear(at, at)) return emptyList()
+        if (!onMap(at)) return emptyList()
+        val near = pieces.filter { it.isNear(at) }
+        return if (near.any { it.touches(at, at) }) emptyList() else cellsAround(at) { to -> near.none { it.touches(at, to) } }
+    }
+
+    /** The cells into which a man can step who stands a little inside cover. The engine can leave one there in a tight corner. */
+    internal fun cellsOut(at: Vec2): List<Int> {
+        val (inside, beside) = pieces.filter { it.isNear(at) }.partition { it.touches(at, at) }
+        return cellsAround(at) { to -> beside.none { it.touches(at, to) } && inside.none { it.isCrossed(at, to) } }
+    }
+
+    internal fun cellsNear(from: Vec2) = cellsAround(from).ifEmpty { cellsOut(from) }
+
+    /** His own cell if it will do, or else its neighbours. */
+    internal fun ends(at: Vec2, cells: List<Int>) = cellAt(at).let { own -> if (own in cells) listOf(own) else cells }
+
+    internal fun startsAt(from: Vec2) = ends(from, cellsNear(from))
+
+    internal fun endsAt(to: Vec2) = ends(to, cellsAround(to))
+
+    /** Whether there is any way at all between two places. */
+    internal fun joins(from: Vec2, to: Vec2): Boolean {
+        val far = cellsAround(to)
+        return clear(from, to) || cellsNear(from).any { cell -> far.any { area(it) == area(cell) } }
+    }
+
+    private inline fun cellsAround(at: Vec2, isFree: (Vec2) -> Boolean): List<Int> = buildList {
         val middle = cellAt(at)
-        return buildList {
-            for (row in middle / columns - 1..middle / columns + 1) for (column in middle % columns - 1..middle % columns + 1) {
-                val cell = row * columns + column
-                if (isOpen(column, row) && clear(at, centre(cell))) add(cell)
-            }
+        for (row in middle / columns - 1..middle / columns + 1) for (column in middle % columns - 1..middle % columns + 1) {
+            val cell = row * columns + column
+            if (isOpen(column, row) && isFree(centre(cell))) add(cell)
         }
     }
 
@@ -161,6 +202,9 @@ internal class Piece(cover: Cover) {
     /** Whether the other piece could touch a step that starts near this one. Such steps reach less than four metres out. */
     fun isNear(other: Piece) = other.left < right + 4 && other.right > left - 4 && other.top < bottom + 4 && other.bottom > top - 4
 
+    /** Whether a man at this place could touch the piece with one step to a neighbouring cell. */
+    fun isNear(at: Vec2) = at.x > left - 2 && at.x < right + 2 && at.y > top - 2 && at.y < bottom + 2
+
     /** Whether a body would overlap this piece anywhere on a straight walk. */
     fun touches(from: Vec2, to: Vec2): Boolean {
         if (max(from.x, to.x) + ROOM <= left || min(from.x, to.x) - ROOM >= right) return false
@@ -172,6 +216,9 @@ internal class Piece(cover: Cover) {
                 gap(Vec2(left, bottom), from, to) < ROOM || gap(Vec2(right, bottom), from, to) < ROOM
         }
     }
+
+    /** Whether the line itself, without a body, runs into the piece. */
+    fun isCrossed(from: Vec2, to: Vec2) = crossing(from, to, shape) != null
 
     private fun gapToBox(at: Vec2) = distance(at, Vec2(at.x.coerceIn(left, right), at.y.coerceIn(top, bottom)))
 }

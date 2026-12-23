@@ -15,7 +15,8 @@ interface Terrain {
 
     /**
      * How far along the line it first comes down to this height above the ground, looking only from start to end, or null.
-     * Both ends are above sea level. This answer samples the ground, so a terrain with sharp edges needs its own.
+     * Both ends are above sea level. This answer samples the ground every quarter metre, so it is slow and can miss a sharp edge.
+     * Zones have an exact answer below, and a mountain mesh needs its own too.
      */
     fun meets(from: Vec2, fromZ: Double, to: Vec2, toZ: Double, above: Double, start: Double = 0.0, end: Double = 1.0): Double? {
         val steps = max(1, ceil(distance(from, to) * (end - start) / SAMPLE_METRES).toInt())
@@ -31,24 +32,31 @@ interface Terrain {
     }
 }
 
-/** Shorter shares of a line than this are only rounding between two shapes that share an edge. */
-private const val SLIVER = 1e-12
-
 class ZoneTerrain(zones: List<Zone>) : Terrain {
+    /** Copies of a world share this list, so it never changes. It is read by index, because an iterator is garbage every time. */
     private val zones = zones.toList()
     override val level = this.zones.all { it.ground == 0.0 }
-    override fun height(at: Vec2) = zones.find { at in it.shape }?.ground ?: 0.0
-    override fun surface(at: Vec2) = zones.find { at in it.shape }?.surface ?: Surface.GROUND
+    private val highest = this.zones.maxOfOrNull { it.ground }?.coerceAtLeast(0.0) ?: 0.0
+    override fun height(at: Vec2) = zoneAt(at)?.ground ?: 0.0
+    override fun surface(at: Vec2) = zoneAt(at)?.surface ?: Surface.GROUND
+
+    private fun zoneAt(at: Vec2): Zone? {
+        for (index in zones.indices) if (at in zones[index].shape) return zones[index]
+        return null
+    }
 
     /** Goes from one change of ground to the next, so no ridge is too narrow. Flat ground lies between them. */
     override fun meets(from: Vec2, fromZ: Double, to: Vec2, toZ: Double, above: Double, start: Double, end: Double): Double? {
+        // Nothing on the map is as high as the lowest part of the line.
+        if (min(fromZ + (toZ - fromZ) * start, fromZ + (toZ - fromZ) * end) > highest + above + HAIR) return null
         val dx = to.x - from.x
         val dy = to.y - from.y
         var t = start
         while (true) {
             var ground = 0.0
             var next = end
-            if (!level) for (zone in zones) {
+            if (!level) for (index in zones.indices) {
+                val zone = zones[index]
                 val enter = zone.shape.enter(from, dx, dy)
                 val leave = zone.shape.leave(from, dx, dy)
                 if (leave - enter <= SLIVER || leave <= t + SLIVER) continue

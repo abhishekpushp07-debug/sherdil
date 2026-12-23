@@ -1,9 +1,13 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.minds.Changed
+import app.sherdil.ai.minds.Why
+import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Notice
-import app.sherdil.ai.senses.Noticed
+import app.sherdil.ai.senses.Sense
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.ScenarioCover
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Surface
@@ -14,6 +18,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class TalkTest {
+    private fun pair() = Trial(field(man(1, 100.0, 100.0), man(2, 105.0, 100.0)), listOf(1, 2))
+
     private fun shouters(trial: Trial) = trial.all<Shout>().map { (tick, shout) -> tick to shout.who }
 
     @Test
@@ -73,7 +79,7 @@ class TalkTest {
 
     @Test
     fun `Squad · a shout alerts mates within twenty five metres`() {
-        // Man 1 shouts. The next four can hear him, and the others are too far, dead, surrendered, far from the fight or strangers.
+        // Man 1 shouts. The next four can hear him, and so can man 10, who is far from the fight. The others are too far, dead, surrendered or strangers.
         val trial = Trial(
             field(
                 man(1, 100.0, 100.0), man(2, 124.0, 100.0), man(3, 125.0, 100.0), man(4, 115.0, 120.0), man(5, 100.0, 90.0),
@@ -90,11 +96,14 @@ class TalkTest {
         trial.notices(1, 150.0, 90.0)
         trial.step()
         val contact = Contact(Vec2(150.0, 90.0), seen = 0, message = 1)
-        assertEquals((2L..5L).map { 0L to Told(contact, sender = 1, receiver = it, squad = 1, tick = 0) }, trial.all<Told>())
-        assertEquals((1L..5L).toList(), (1L..11L).filter { trial.member(it).contact == contact })
+        val hearers = (2L..5L) + 10L
+        assertEquals(hearers.map { 0L to Told(contact, sender = 1, receiver = it, squad = 1, tick = 0) }, trial.all<Told>())
+        assertEquals(listOf(1L) + hearers, (1L..11L).filter { trial.member(it).contact == contact })
+        // His mind runs again once the director brings him near.
+        trial.sense(10).far = false
         trial.step()
-        assertEquals((2L..5L).toList(), (2L..11L).filter { trial.alarm(it) == Alarm.ALERT })
-        assertEquals(setOf(70.0), (2L..5L).map { trial.sense(it).aware }.toSet())
+        assertEquals(hearers, (2L..11L).filter { trial.alarm(it) == Alarm.ALERT })
+        assertEquals(setOf(70.0), hearers.map { trial.sense(it).aware }.toSet())
 
         // Nobody passes the shout on, so the man at 26 m, who is 2 m from a woken one, hears nothing. Nor does he later by walking up.
         trial.step(30)
@@ -200,11 +209,164 @@ class TalkTest {
         val trial = Trial(field(man(1, 100.0, 100.0), man(2, 120.0, 100.0), man(3, 140.0, 100.0)), listOf(1, 2, 3))
         trial.notices(1, 150.0, 90.0)
         trial.step(30)
-        // The senses report every man they make alert, also this one, who was only told.
-        assertEquals(listOf(2L, 2L), trial.all<Noticed>().map { it.second.foe }.filter { it != 1L })
+        // The minds report every man who turns alert, also this one, who was only told.
+        assertEquals(listOf(1L to 2L), trial.all<Changed>().map { (tick, change) -> tick to change.who }.filter { it.second != 1L })
         assertEquals(listOf(0L to 1L), shouters(trial))
         assertEquals(listOf(2L), trial.all<Told>().map { it.second.receiver })
         assertEquals(listOf(Alarm.ALERT, Alarm.ROUTINE), listOf(trial.alarm(2), trial.alarm(3)))
         assertNull(trial.member(3).contact)
+    }
+
+    @Test
+    fun `Squad · a clear place replaces a vague one`() {
+        // Man 3 sees the soldier and reports by radio. Before that arrives, man 1 hears a sound elsewhere and shouts.
+        val trial = Trial(
+            field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 110.0, 100.0), man(3, 200.0, 100.0, FoeKind.RADIOWALA)), listOf(1, 2), listOf(3),
+        )
+        trial.notices(3, 150.0, 90.0)
+        trial.step(10)
+        trial.notices(1, 170.0, 60.0, Notice.ALERT, Why.HEARD)
+        trial.step(50)
+        val vague = trial.member(2).contact
+        assertEquals(listOf(Vec2(170.0, 60.0), 10L, 15.0), listOf(vague?.place, vague?.seen, vague?.blur))
+        trial.step()
+        for (contact in listOf(trial.member(1).contact, trial.member(2).contact, trial.squads.all.first().lastKnown)) {
+            assertEquals(listOf(Vec2(150.0, 90.0), 0L, 0.0), listOf(contact?.place, contact?.seen, contact?.blur))
+        }
+    }
+
+    @Test
+    fun `Squad · news waits for a man who has not thought about it yet`() {
+        val trial = Trial(field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 200.0, 100.0, FoeKind.RADIOWALA)), listOf(1), listOf(2))
+        trial.notices(1, 150.0, 90.0)
+        trial.step(61)
+        val told = trial.all<Told>().single().second.contact
+        // He was told, and in the same moment the fight moved far away from him.
+        trial.sense(2).far = true
+        trial.step(5)
+        assertEquals(told, trial.member(2).contact)
+        assertEquals(Alarm.ROUTINE, trial.alarm(2))
+    }
+
+    @Test
+    fun `Squad · a man who calmed down only to suspicion shouts at the next alarm`() {
+        // He is squad 2, so a shout that names the foe or a fixed squad shows.
+        val trial = Trial(field(man(1, 250.0, 100.0), man(5, 100.0, 100.0)), listOf(1), listOf(5))
+        trial.notices(5, 150.0, 90.0)
+        trial.step()
+        trial.think(5, Alarm.SUSPICIOUS)
+        trial.step()
+        trial.notices(5, 160.0, 90.0)
+        trial.step()
+        assertEquals(listOf(2L, 2L), trial.all<Shout>().map { it.second.squad })
+    }
+
+    @Test
+    fun `Squad · a man who has shouted stays quiet when he is told`() {
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 110.0, 100.0)), listOf(1, 2))
+        trial.notices(1, 150.0, 90.0)
+        trial.step()
+        trial.notices(2, 151.0, 90.0)
+        trial.step()
+        assertEquals(Contact(Vec2(151.0, 90.0), seen = 1, message = 2), trial.member(1).contact)
+        trial.notices(1, 152.0, 90.0)
+        trial.step()
+        assertEquals(listOf(1L, 2L), trial.all<Shout>().map { it.second.who })
+    }
+
+    @Test
+    fun `Squad · two shouts at once tell a mate once`() {
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 110.0, 100.0), man(3, 105.0, 105.0)), listOf(1, 2, 3))
+        trial.notices(1, 150.0, 90.0)
+        trial.notices(2, 151.0, 90.0)
+        trial.step()
+        assertEquals(listOf(3L to 1L), trial.all<Told>().map { it.second.receiver to it.second.contact.message })
+        assertEquals(1, trial.member(3).contact?.message)
+    }
+
+    @Test
+    fun `Squad · a man who was told shouts once he is sure`() {
+        val trial = pair()
+        trial.notices(1, 150.0, 90.0)
+        trial.step(3)
+        trial.notices(2, 152.0, 90.0, why = Why.CONFIRMED)
+        trial.step()
+        assertEquals(listOf(1L, 2L), trial.all<Shout>().map { it.second.who })
+    }
+
+    @Test
+    fun `Squad · a shout tells what alarmed him and not an older place`() {
+        // He once saw the soldier elsewhere, and now hears him.
+        val ears = pair()
+        ears.step(10)
+        ears.saw(1, 2)
+        Sense::class.java.getDeclaredField("lastSeen").apply { isAccessible = true }.set(ears.sense(1), Vec2(50.0, 50.0))
+        ears.notices(1, 170.0, 60.0, Notice.ALERT, Why.HEARD)
+        ears.step()
+        assertEquals(Vec2(170.0, 60.0), ears.all<Shout>().single().second.contact.place)
+
+        // He once heard something vague, and now sees the soldier.
+        val eyes = pair()
+        eyes.step(10)
+        eyes.heard(1, 170.0, 60.0, tick = 2)
+        eyes.notices(1, 150.0, 90.0)
+        eyes.step()
+        assertEquals(Contact(Vec2(150.0, 90.0), seen = 10, message = 1), eyes.all<Shout>().single().second.contact)
+    }
+
+    @Test
+    fun `Squad · news waits in the second alarm as in the first`() {
+        val trial = Trial(field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 200.0, 100.0, FoeKind.RADIOWALA)), listOf(1), listOf(2))
+        trial.notices(1, 150.0, 90.0)
+        trial.step(63)
+        assertEquals(Alarm.ALERT, trial.alarm(2))
+        for (id in 1L..2L) trial.think(id, Alarm.ROUTINE)
+        trial.step(2)
+        assertEquals(null, trial.member(2).contact)
+
+        trial.notices(1, 160.0, 90.0)
+        trial.step(61)
+        trial.sense(2).far = true
+        trial.step(5)
+        assertEquals(160.0, trial.member(2).contact?.place?.x)
+    }
+
+    @Test
+    fun `Squad · newer news replaces older news even when it is vague`() {
+        val trial = pair()
+        trial.notices(1, 150.0, 90.0)
+        trial.step(20)
+        trial.think(2, Alarm.ROUTINE)
+        trial.step()
+        trial.notices(2, 170.0, 60.0, Notice.ALERT, Why.HEARD)
+        trial.step()
+        assertEquals(listOf(170.0, 170.0), trial.squads.all.single().members.map { it.contact?.place?.x })
+        assertEquals(170.0, trial.squads.all.single().lastKnown?.place?.x)
+    }
+
+    @Test
+    fun `Squad · vague news stays vague and old for everyone who is told`() {
+        val trial = Trial(
+            field(man(1, 100.0, 100.0), man(2, 105.0, 100.0, FoeKind.RADIOWALA), man(3, 100.0, 200.0, FoeKind.SARDAR)),
+            listOf(1, 2), listOf(3),
+        )
+        trial.step(10)
+        trial.notices(1, 170.0, 60.0, Notice.ALERT, Why.HEARD)
+        trial.step(70)
+        val news = Heard(Vec2(170.0, 60.0), tick = 10, radius = 25.0, blur = 15.0)
+        assertEquals(listOf<Heard?>(news, news), listOf(2L, 3L).map { trial.sense(it).heard })
+        assertEquals(listOf<Double?>(15.0, 15.0), listOf(2L, 3L).map { trial.member(it).contact?.blur })
+    }
+
+    @Test
+    fun `Squad · a far man keeps the news when the man who shouted dies`() {
+        val trial = Trial(field(man(1, 100.0, 100.0), man(2, 105.0, 100.0)), listOf(1, 2))
+        trial.sense(2).far = true
+        trial.notices(1, 150.0, 90.0)
+        trial.step()
+        assertEquals(150.0, trial.member(2).contact?.place?.x)
+        trial.world.foe(1)!!.hp = 0.0
+        trial.step(5)
+        assertEquals(150.0, trial.member(2).contact?.place?.x)
     }
 }

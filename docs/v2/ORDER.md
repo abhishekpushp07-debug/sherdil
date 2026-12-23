@@ -11,7 +11,7 @@ Each line defines what a system may change. Slots marked `pending` in `src/core2
 5. `noise` records sounds that nearby foes may hear.
 6. `senses` updates what each foe can see or hear.
 7. `ai` chooses foe actions and updates routines.
-8. `aim` updates target selection and aim.
+8. `aim` updates target selection and aim, and turns the soldier to his target.
 9. `fire` spends ammunition and records shots.
 10. `damage` applies hits to fighters and cover.
 11. `items` updates inventory and items on the ground.

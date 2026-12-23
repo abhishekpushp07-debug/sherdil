@@ -1,5 +1,7 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.pressure.withPressure
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
@@ -11,20 +13,41 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.hostile
 
-enum class Mood { CALM, ENGAGED, SEARCHING }
+/** From the quietest to the most alarmed. */
+enum class Mood { CALM, SEARCHING, ENGAGED }
 
-/** Where the soldier was, the tick he was noticed there, and the message that carried the news. */
-data class Contact(val place: Vec2, val seen: Long, val message: Long) {
+/**
+ * Where the soldier was, the tick he was noticed there, and the message that carried the news. The blur is how many
+ * metres the place may be off when he was only heard.
+ */
+data class Contact(val place: Vec2, val seen: Long, val message: Long, val blur: Double = 0.0) {
+    /** Newer news replaces older news, and a clear place always replaces a vague one. */
+    internal fun beats(held: Contact?) = held == null || beats(held.seen, held.blur)
+    internal fun beats(tick: Long, vague: Double) = seen > tick || blur == 0.0 && vague > 0.0
+
     internal fun digest(into: Digest) = with(into) {
         add(place)
         add(seen)
         add(message)
+        add(blur)
     }
 }
+
+/** The two halves of the line, as its men see the soldier in front of them. */
+enum class Half { LEFT, RIGHT }
+
+/** What a man on the line does now: he shoots from where he is, or he goes forward. */
+enum class Order { FIRE, MOVE }
 
 class Member internal constructor(val id: Long, job: SquadRole?) {
     /** Null while he is dead, surrendered or far from the fight. */
     var job = job
+        internal set
+
+    /** Null unless he stands on the line of a squad that fights, and knows where the soldier is. */
+    var half: Half? = null
+        internal set
+    var order: Order? = null
         internal set
 
     /** What this man was told or called out himself. He acts on this and on his own senses, never on the squad's contact. */
@@ -33,6 +56,8 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
     internal var voice = Voice.QUIET
 
     internal fun copy() = Member(id, job).also {
+        it.half = half
+        it.order = order
         it.contact = contact
         it.voice = voice
     }
@@ -40,6 +65,8 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
     internal fun digest(into: Digest) = with(into) {
         add(id)
         add(job)
+        add(half)
+        add(order)
         addOptional(contact) { it.digest(this) }
         add(voice)
     }
@@ -58,24 +85,24 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
     var combatTicks = 0
         internal set
 
-    /** Only a shout or a radio report comes through here. Older news never replaces newer news. */
+    /** The call for help that is on the air. */
+    internal var call: Call? = null
+
+    /** It has called, and does not call again. */
+    internal var called = false
+
+    /** Only a shout or a radio report comes through here. */
     internal fun learn(contact: Contact) {
-        if (contact.seen > (lastKnown?.seen ?: -1)) lastKnown = contact
+        if (contact.beats(lastKnown)) lastKnown = contact
     }
 
-    /** The most alarmed man near the fight sets the mood. The squad forgets only when every man is back at his routine. */
-    internal fun settleMood(highest: Alarm, forget: Boolean) {
-        val now = when {
-            highest >= Alarm.COMBAT -> Mood.ENGAGED
-            highest == Alarm.ALERT -> Mood.SEARCHING
-            else -> Mood.CALM
-        }
-        if (now == Mood.ENGAGED && state == Mood.ENGAGED) combatTicks++
-        state = now
-        if (forget) {
+    /** The most alarmed man near the fight sets the mood. The squad forgets when it is over for every man. */
+    internal fun settle(mood: Mood, over: Boolean) {
+        if (mood == Mood.ENGAGED && state == Mood.ENGAGED) combatTicks++
+        state = mood
+        if (over) {
             lastKnown = null
             combatTicks = 0
-            for (member in members) member.contact = null
         }
     }
 
@@ -83,6 +110,8 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
         it.state = state
         it.lastKnown = lastKnown
         it.combatTicks = combatTicks
+        it.call = call
+        it.called = called
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -91,6 +120,8 @@ class Squad internal constructor(val id: Long, val members: List<Member>) {
         add(state)
         addOptional(lastKnown) { it.digest(this) }
         add(combatTicks)
+        addOptional(call) { it.digest(this) }
+        add(called)
     }
 }
 
@@ -105,8 +136,11 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     /** Radio reports that have not arrived yet, oldest first. */
     internal val messages = mutableListOf<Message>()
 
-    /** When the newest contact that went out by radio was seen. Everyone with a radio has it, so nobody sends it again. */
+    /** When the newest contact that went out by radio was seen. Every radio man has had it since, so nobody sends it again. */
     internal var aired = -1L
+
+    /** The places the author chose where men may join the fight. */
+    val entries: List<EntryPoint> get() = plan.entries
 
     /** In id order. */
     val all: Collection<Squad> get() = byId.values
@@ -168,17 +202,29 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     }
 }
 
-/** The foes who can take part, by id: alive, not surrendered, and near enough to be played in full. */
-internal fun activeFoes(world: World): Map<Long, Foe> {
-    val senses = Senses.of(world)
-    return world.foes.filter { it.hostile && !senses[it].far }.associateBy { it.id }
+/** The foes who are still in this, by id: alive, not surrendered, and not running for an exit. */
+internal fun presentFoes(world: World): Map<Long, Foe> {
+    val minds = Minds.of(world)
+    return world.foes.filter { it.hostile && !minds[it].out }.associateBy { it.id }
 }
 
-/** Squads that talk and act together. Add this after the rules for senses, minds and fighting. */
-fun Rules.withSquads(minds: FoeMinds = NoMinds): Rules = this
+/** Those of them who are near enough to act. */
+internal fun activeFoes(world: World): Map<Long, Foe> {
+    val senses = Senses.of(world)
+    return presentFoes(world).filterValues { !senses[it].far }
+}
+
+/** Squads that talk and act together, on top of pressure. */
+fun Rules.withSquads(): Rules = withPressure()
     .with(Stage.AI) { world ->
         val squads = Squads.own(world)
         squads.enlist(world)
         squads.giveJobs(world)
+        squads.splitLines(world)
+        squads.kneel(world)
     }
-    .with(Stage.DAMAGE) { world -> Squads.of(world).talk(world, minds) }
+    .with(Stage.DAMAGE) { world ->
+        val squads = Squads.of(world)
+        squads.talk(world)
+        squads.callForHelp(world)
+    }

@@ -3,12 +3,15 @@ package app.sherdil.ai.minds
 import app.sherdil.rules.DT
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
+import app.sherdil.rules.FoeKind
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
+import app.sherdil.rules.length
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
 import app.sherdil.rules.slide
 import app.sherdil.rules.times
 import app.sherdil.rules.turn
@@ -23,82 +26,133 @@ enum class Walk { WALKING, ARRIVED, STUCK }
 /** Brings a foe one tick closer to a place, at so many metres per second. A path finder can stand in for [walkTo]. */
 typealias Walker = (World, Foe, Vec2, Double) -> Walk
 
-/** How a walk is going: metres gained on the goal, and ticks spent, since the last sign of progress. */
-internal data class Progress(val to: Vec2, val gained: Double, val ticks: Int, val tick: Long, val arrived: Boolean) {
+/**
+ * How a walk is going: metres gained on the goal, and ticks spent, since the last sign of progress. At is where the
+ * last step left him, so a man who stands elsewhere begins anew. Around is a spot beside something in his way.
+ */
+internal data class Progress(
+    val to: Vec2, val at: Vec2, val gained: Double = 0.0, val ticks: Int = 0, val around: Vec2? = null, val arrived: Boolean = false,
+) {
     fun digest(into: Digest) = with(into) {
         add(to)
+        add(at)
         add(gained)
         add(ticks)
-        add(tick)
+        addOptional(around) { add(it) }
         add(arrived)
     }
 }
 
-private const val ARRIVAL_METRES = 0.3
+internal const val ARRIVAL_METRES = 0.3
 private const val STUCK_METRES = 0.2
 private const val STUCK_TICKS = 3 * TICKS_PER_SECOND
 
 /** A goal that shifts by more than this in one tick is another goal. A man he follows never moves so fast. */
 private const val NEW_GOAL_METRES = 0.5
 
-/** Less than this in one tick is no progress. */
-private const val HALTED_METRES = 0.001
+/** This close to a place he stands on it. */
+internal const val ON_IT_METRES = 0.001
 
-/** Half a turn takes a second. */
-private const val TURN_PER_TICK = PI / TICKS_PER_SECOND
+/** A step that is cut to less than this share of its length is blocked. */
+private const val BLOCKED_SHARE = 0.1
+
+/** He looks for a way round only so far to each side. Anything wider is a wall. */
+private const val ASIDE_STEPS = 10
+private const val ASIDE_STEP_METRES = 0.1
+
+/** The way ahead must be free for this far before he goes round. */
+private const val AHEAD_METRES = 0.3
+
+/** Ticks between two looks for a way round. */
+private const val ASIDE_EVERY = 10
+
+/** Radians a second. A machine gunner is so slow that the soldier can walk round behind him. */
+private const val TURN = 4 * PI / 3
+private const val MACHINEGUN_TURN = PI / 3
 
 /** He sets off once he faces his way to within 20 degrees, so he never walks backwards. */
 private const val SET_OFF_ANGLE = PI / 9
 
 internal val AT_REST = Vec2(0.0, 0.0)
 
-/** Turns him towards a heading for one tick. */
-internal fun face(foe: Foe, heading: Double) {
+/** Turns him towards a heading for one tick, at half his speed while rounds keep him down. */
+fun face(world: World, foe: Foe, heading: Double) {
     val rest = turn(foe.heading, heading)
-    foe.heading = if (abs(rest) <= TURN_PER_TICK) heading else foe.heading + sign(rest) * TURN_PER_TICK
+    val mind = Minds.of(world)[foe]
+    val speed = if (foe.kind == FoeKind.MACHINEGUN) MACHINEGUN_TURN else TURN
+    val most = speed * DT * if (mind.pinned || mind.slowed) 0.5 else 1.0
+    foe.heading = if (abs(rest) <= most) heading else foe.heading + sign(rest) * most
 }
 
 /**
- * Walks straight towards a place for one tick, turning at a human rate and sliding along whatever is in the way.
- * ARRIVED means within 0.3 m. STUCK means less than 0.2 m of progress in 3 s, and the next call then tries afresh.
+ * Walks straight towards a place for one tick. He turns at a human rate, looks where he walks, slides along whatever he
+ * touches and goes round a crate or a tree. ARRIVED means within 0.3 m. STUCK means less than 0.2 m of progress in 3 s
+ * of walking, and the next call then tries afresh.
  */
 fun walkTo(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
     val mind = mindOf(world, foe)
-    val before = distance(foe.pos, to)
-    var progress = mind.progress
+    val from = foe.pos
+    val before = distance(from, to)
     foe.velocity = AT_REST
+    var progress = mind.progress
     // He stays where he arrived, so he does not shuffle about for the last few centimetres.
     if (progress != null && progress.arrived && progress.to == to && before <= ARRIVAL_METRES) return Walk.ARRIVED
-    if (progress == null || progress.arrived || world.tick - progress.tick > 1 || distance(progress.to, to) > NEW_GOAL_METRES) {
-        progress = Progress(to, gained = 0.0, ticks = 0, tick = world.tick, arrived = false)
+    if (progress == null || progress.arrived || progress.at != from || distance(progress.to, to) > NEW_GOAL_METRES) {
+        progress = Progress(to, from)
     }
 
-    if (before > 0.0) {
-        val way = to - foe.pos
-        face(foe, headingOf(way))
-        if (abs(turn(foe.heading, headingOf(way))) <= SET_OFF_ANGLE) {
-            val from = foe.pos
-            foe.pos = slide(world, from, way * (min(speed * DT, before) / before)).end
-            foe.velocity = (foe.pos - from) * TICKS_PER_SECOND.toDouble()
+    var around = progress.around?.takeIf { distance(from, it) > ON_IT_METRES }
+    val way = (around ?: to) - from
+    val length = way.length
+    var blocked = false
+    var ready = true
+    if (length > 0.0) {
+        val step = min(speed * DT, length)
+        val end = slide(world, from, way * (step / length)).end
+        blocked = distance(from, end) < step * BLOCKED_SHARE
+        val heading = headingOf(if (blocked) way else end - from)
+        face(world, foe, heading)
+        ready = abs(turn(foe.heading, heading)) <= SET_OFF_ANGLE
+        if (ready && !blocked) {
+            foe.pos = end
+            foe.velocity = (end - from) * TICKS_PER_SECOND.toDouble()
         }
+        // Until he has turned he cannot tell what is in his way.
+        blocked = blocked && ready
+        if (blocked) around = if (around == null && progress.ticks % ASIDE_EVERY == 0) wayRound(world, from, way * (1 / length)) else null
     }
 
     // Measured against this tick's goal, so a goal that moves away does not hide that he walks well.
     val left = distance(foe.pos, to)
-    val gain = before - left
-    val gained = progress.gained + gain
-    val ticks = progress.ticks + 1
     // He walks right onto the place, and stops short of it only where something is in the way.
-    val arrived = left < HALTED_METRES || left <= ARRIVAL_METRES && gain < HALTED_METRES
+    val arrived = left < ON_IT_METRES || blocked && left <= ARRIVAL_METRES
+    val gained = progress.gained + before - left
+    // A slow man who still turns round is not stuck.
+    val ticks = if (ready) progress.ticks + 1 else progress.ticks
     mind.progress = when {
-        arrived -> Progress(to, 0.0, 0, world.tick, arrived = true)
-        gained >= STUCK_METRES -> Progress(to, 0.0, 0, world.tick, arrived = false)
+        arrived -> Progress(to, foe.pos, arrived = true)
+        gained >= STUCK_METRES -> Progress(to, foe.pos, around = around)
         ticks >= STUCK_TICKS -> null
-        else -> Progress(to, gained, ticks, world.tick, arrived = false)
+        else -> Progress(to, foe.pos, gained, ticks, around)
     }
     return when {
         arrived -> Walk.ARRIVED
         mind.progress == null -> Walk.STUCK
         else -> Walk.WALKING
     }
+}
+
+/** The nearest spot to his right or left from which the way ahead is free, or null in front of a wall. */
+private fun wayRound(world: World, from: Vec2, ahead: Vec2): Vec2? {
+    fun free(at: Vec2) = fits(at, world.size, world.cover.asSequence().map { it.shape })
+    var right = true
+    var left = true
+    for (step in 1..ASIDE_STEPS) {
+        val aside = Vec2(-ahead.y, ahead.x) * (step * ASIDE_STEP_METRES)
+        right = right && free(from + aside)
+        if (right && free(from + aside + ahead * AHEAD_METRES)) return from + aside
+        left = left && free(from - aside)
+        if (left && free(from - aside + ahead * AHEAD_METRES)) return from - aside
+    }
+    return null
 }

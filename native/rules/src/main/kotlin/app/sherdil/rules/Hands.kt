@@ -82,6 +82,16 @@ internal fun advanceReload(world: World) {
     world.events += Event.ReloadDone(gun.weapon)
 }
 
+/** His last rounds can fall when he takes a smaller pack. Then he has nothing left to load, so even a belt past its middle ends here. */
+internal fun endEmptyReload(world: World) {
+    val soldier = world.soldier
+    val reload = soldier.action as? Action.Reload ?: return
+    val weapon = soldier.gun?.takeIf { it.serial == reload.gun }?.weapon ?: return
+    if (weapon.calibre?.let { soldier.ammo[it] } != 0) return
+    soldier.action = null
+    world.events += Event.ReloadCancelled(weapon)
+}
+
 // Changing guns
 
 /** How long it takes to draw this weapon. The lightest gun takes the shortest time and the heaviest the longest. */
@@ -129,11 +139,11 @@ fun putGun(soldier: Soldier, gun: Gun): Boolean {
 /** With the option on, a long gun that has just run dry gives way to a loaded pistol while there is still someone to shoot. */
 internal fun drawOnDry(world: World) {
     val soldier = world.soldier
-    if (!world.options.autoSidearm || world.controls.holdFire || world.controls.reload) return
-    val gun = soldier.gun ?: return
-    if (soldier.hand == Slot.SIDE || soldier.action != null || Event.Dry(gun.weapon) !in world.events) return
+    if (!world.options.autoSidearm || world.controls.reload || soldier.gun?.rounds != 0) return
+    // His own shot in this tick was the last. Event.Dry does not say whose gun it was, and an empty gun he chose to hold stays in his hand.
+    if (world.events.none { it is Event.Shot && it.who == soldier.id }) return
     if ((soldier[Slot.SIDE]?.rounds ?: 0) == 0) return
-    // The last round may have killed his target, so look again.
+    // It may have killed his target, so look again.
     if (bestTarget(world) != null) startSwap(world, Slot.SIDE)
 }
 

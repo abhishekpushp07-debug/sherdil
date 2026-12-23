@@ -78,7 +78,11 @@ sealed interface Action {
     /** The serial names the gun he is loading, so a reload never carries over to another one. */
     data class Reload(val gun: Long, val stage: ReloadStage, override val ticksLeft: Int) : Action
 
-    data class Roll(val heading: Double, override val ticksLeft: Int) : Action
+    /** He gets up into the last stance. */
+    data class Roll(val heading: Double, override val ticksLeft: Int, val then: Stance = Stance.STAND) : Action
+
+    /** Getting up after a roll. He can walk, and nothing else. */
+    data class Recover(override val ticksLeft: Int) : Action
     data class Climb(override val ticksLeft: Int) : Action
 }
 
@@ -95,6 +99,9 @@ class Aim {
     var tapped: Long? = null
     var tappedHiddenTicks = 0
 
+    /** Where the soldier last saw him. */
+    var tappedAt: Vec2? = null
+
     /** The next target or gun must settle from the beginning. */
     fun unsettle() {
         settle = 0
@@ -109,6 +116,7 @@ class Aim {
         it.settledGun = settledGun
         it.tapped = tapped
         it.tappedHiddenTicks = tappedHiddenTicks
+        it.tappedAt = tappedAt
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -118,8 +126,12 @@ class Aim {
         addOptional(settledGun) { add(it) }
         addOptional(tapped) { add(it) }
         add(tappedHiddenTicks)
+        addOptional(tappedAt) { add(it) }
     }
 }
+
+/** Why the soldier holds his fire although his target is good enough to shoot. */
+enum class Holding { CIVILIAN }
 
 /** The soldier the player controls. */
 class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
@@ -148,6 +160,12 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         private set
     var aim = Aim()
         private set
+
+    /** The least health he has had in this run, so that healing cannot hide a close call. */
+    var lowestHp = hp
+
+    /** What stopped him from shooting this tick, so the player can be told. */
+    var holding: Holding? = null
 
     /** The level of the pack on his back. Zero is no pack. */
     var pack = 0
@@ -184,6 +202,8 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         guns.forEachIndexed { slot, gun -> it.guns[slot] = gun?.copy() }
         it.ammo = ammo.copy()
         it.aim = aim.copy()
+        it.lowestHp = lowestHp
+        it.holding = holding
         it.pack = pack
         bag.mapTo(it.bag) { stack -> stack.copy() }
     }
@@ -205,8 +225,9 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
             when (it) {
                 is Action.Swap -> { add(0); add(it.to) }
                 is Action.Reload -> { add(1); add(it.gun); add(it.stage) }
-                is Action.Roll -> { add(2); add(it.heading) }
+                is Action.Roll -> { add(2); add(it.heading); add(it.then) }
                 is Action.Climb -> add(3)
+                is Action.Recover -> add(4)
             }
             add(it.ticksLeft)
         }
@@ -215,6 +236,8 @@ class Soldier(id: Long, pos: Vec2, hp: Double) : Body(id, pos, hp) {
         for (gun in guns) addOptional(gun) { it.digest(this) }
         ammo.digest(this)
         aim.digest(this)
+        add(lowestHp)
+        add(holding)
         add(pack)
         addAll(bag) { it.digest(this) }
     }
@@ -276,7 +299,10 @@ class Civilian(val id: Long, var pos: Vec2) {
  * A vest or a helmet that was worn keeps the durability it has left. Null means it is new.
  */
 class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val gun: Gun? = null, val left: Double? = null) {
-    fun copy() = Item(id, itemId, pos, count, gun?.copy(), left)
+    /** He has just put it down, so walking over it does not take it back before he has been away. */
+    var held = false
+
+    fun copy() = Item(id, itemId, pos, count, gun?.copy(), left).also { it.held = held }
 
     internal fun digest(into: Digest) = with(into) {
         add(id)
@@ -285,6 +311,7 @@ class Item(val id: Long, val itemId: String, var pos: Vec2, var count: Int, val 
         add(count)
         addOptional(gun) { it.digest(this) }
         addOptional(left) { add(it) }
+        add(held)
     }
 }
 
@@ -368,6 +395,10 @@ interface Event {
     data object Tired : Event
     data object Ducked : Event
     data object Peeked : Event
+    data object LeftCover : Event
+
+    /** Someone was aiming at the soldier and lost him when he rolled. */
+    data object LockBroken : Event
     data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double) : Event
 
     data class Noise(val who: Long, val at: Vec2, val radius: Double) : Event
@@ -424,8 +455,26 @@ enum class Weather(val sight: Double) {
     CLEAR(1.0), DUSK(0.8), NIGHT(0.5), FOG(0.6), BLIZZARD(0.4), STORM(0.4)
 }
 
-/** How hard the enemy is. Damage scales whatever a foe does to the soldier. From design2/difficulty.json. */
-enum class Difficulty(val damage: Double) { RANGROOT(0.35), JAWAN(0.5), COMMANDO(0.7), SHERDIL(0.9) }
+/**
+ * How hard the enemy is. Damage scales whatever a foe does to the soldier, reaction the seconds before a foe's first shot,
+ * and skill how well he shoots. From design2/difficulty.json.
+ */
+enum class Difficulty(val damage: Double, val reaction: Double, val skill: Double) {
+    RANGROOT(0.35, 1.4, 0.8),
+    JAWAN(0.5, 1.0, 1.0),
+    COMMANDO(0.7, 0.8, 1.15),
+    SHERDIL(0.9, 0.65, 1.25),
+}
+
+/** Seconds before a foe's first shot, and his skill. */
+data class Tuned(val react: Double, val skill: Double)
+
+private val TUNED = FoeKind.entries.map { kind ->
+    Difficulty.entries.map { level -> Tuned(kind.react * level.reaction, kind.skill * level.skill) }
+}
+
+/** The only place where the level changes how a foe fights. */
+fun tuned(kind: FoeKind, difficulty: Difficulty): Tuned = TUNED[kind.ordinal][difficulty.ordinal]
 
 /** What the player chose before the run. The two easier levels reload an empty gun by themselves. */
 data class Options(

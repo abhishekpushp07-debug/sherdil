@@ -9,11 +9,15 @@ import app.sherdil.rules.Part
 import app.sherdil.rules.Rule
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.headingOf
 import app.sherdil.rules.hostile
+import app.sherdil.rules.minus
 
 /** What the body shows. The renderer draws it. */
-enum class Pose { STAND, WALK, SIT, WARM, LIE, TALK, WORK, AIM, POINT }
+enum class Pose { STAND, WALK, SIT, WARM, LIE, TALK, WORK, AIM, POINT, KNEEL }
 
 /** What goes on in one foe's head. */
 class Mind {
@@ -26,19 +30,105 @@ class Mind {
      * the next tick and clears the mark. His state still follows what he knows.
      */
     var taken = false
+
+    /**
+     * A later phase sets this in every tick in which rounds keep the man down. He then turns at half his speed until the
+     * next tick is over. N022 clears the mark when it reads it.
+     */
+    var pinned = false
+
+    /** He was pinned when this tick began. A later phase may still turn him after N022 has cleared the mark. */
+    internal var slowed = false
+
+    /** He runs for an exit and is done with all this. N022 leaves him alone, like a man who surrendered. */
+    var out = false
+
+    /** His job, or null when he has the simple routine of his scenario. */
+    var duty: Duty? = null
+        internal set
+
+    /** Where his job takes him, in order. */
+    var route: List<Vec2> = emptyList()
+        internal set
+
+    /** Which point of his route he walks to, or stands at. */
+    var leg = 0
+        internal set
+
+    /** Where he looks when he stands at his place. He looks to both sides of it. */
+    internal var facing = 0.0
+
+    /** He could not reach the last point of his route either. */
+    internal var balked = false
+
+    /** Which of the places he searches comes next. */
+    internal var point = 0
+
+    /** The direction he looks in, and for how many ticks he has looked. */
+    internal var look = 0.0
+    internal var looked = 0
+
+    /** Ticks left of the wait he is in, or null when it has not begun. It moves only while he is near. */
+    internal var ticksLeft: Int? = null
+
+    /** He is where his state sends him, or as close as he can get. */
+    internal var there = false
     internal var pending: Pending? = null
     internal var progress: Progress? = null
 
     /** The last tick in which he was near and able to act, so a gap shows that he was far away. */
     internal var thoughtTick = -1L
 
-    /** The tick of the last noise he dealt with. */
+    /** The tick of the newest noise he dealt with. */
     internal var noiseTick = -1L
+
+    /** Whatever he waited for in the state before does not count in this one. */
+    internal fun enter(next: State) {
+        state = next
+        ticksLeft = null
+        leave()
+        balked = false
+        point = 0
+        looked = 0
+    }
+
+    /** He is not at his place any more, so he has to walk there and begins that walk anew. */
+    internal fun leave() {
+        there = false
+        progress = null
+    }
+
+    /** He begins to look round from where he stands. */
+    internal fun lookRound(heading: Double) {
+        there = true
+        look = heading
+        looked = 0
+    }
+
+    /** Lets one tick of a wait pass. The length is asked for only when the wait begins. */
+    internal inline fun waits(length: () -> Int): Boolean {
+        val left = (ticksLeft ?: length()) - 1
+        ticksLeft = left
+        return left > 0
+    }
 
     internal fun copy() = Mind().also {
         it.state = state
         it.pose = pose
         it.taken = taken
+        it.pinned = pinned
+        it.slowed = slowed
+        it.out = out
+        it.duty = duty
+        it.route = route
+        it.leg = leg
+        it.facing = facing
+        it.balked = balked
+        it.point = point
+        it.look = look
+        it.looked = looked
+        it.ticksLeft = ticksLeft
+        it.there = there
         it.pending = pending
         it.progress = progress
         it.thoughtTick = thoughtTick
@@ -49,6 +139,19 @@ class Mind {
         state.digest(this)
         add(pose)
         add(taken)
+        add(pinned)
+        add(slowed)
+        add(out)
+        addOptional(duty) { it.digest(this) }
+        addAll(route) { add(it) }
+        add(leg)
+        add(facing)
+        add(balked)
+        add(point)
+        add(look)
+        add(looked)
+        addOptional(ticksLeft) { add(it) }
+        add(there)
         addOptional(pending) { it.digest(this) }
         addOptional(progress) { it.digest(this) }
         add(thoughtTick)
@@ -94,40 +197,76 @@ internal fun minds(walker: Walker) = Rule { world ->
     val minds = Minds.own(world)
     for (foe in world.foes) {
         val sense = senses[foe]
-        when {
-            sense.far -> {}
-            foe.hostile -> live(world, foe, minds.own(foe), sense, walker)
-            // Whatever he announced will not happen any more.
-            else -> minds[foe].pending = null
+        val mind = minds[foe]
+        if (!sense.far) {
+            mind.slowed = mind.pinned
+            mind.pinned = false
         }
+        if (!sense.far && foe.hostile && !mind.out) {
+            live(world, foe, minds.own(foe), sense, walker)
+            continue
+        }
+        // Whoever moves him instead does so in a later rule.
+        foe.velocity = AT_REST
+        // A far man still means to do what he announced. The others never will.
+        if (!sense.far) mind.pending = null
     }
 }
 
 /** One tick of one man who is near and free to act. */
 private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walker) {
-    val back = world.tick - mind.thoughtTick > 1
+    settle(foe, mind)
+    // A gap means that he was far away until now. A man without any earlier tick may just have arrived instead.
+    val gap = world.tick - mind.thoughtTick > 1
+    val back = gap && mind.thoughtTick >= 0
     val free = back || !mind.taken
-    val missed = sense.heard?.takeIf { back && it.tick > mind.noiseTick }
+    // Men can pass on old sounds by turns, and only something newer than all of them is news.
+    val noise = sense.heard?.takeIf { it.tick > mind.noiseTick }
+    val sight = (sense.lastSeenTick ?: -1) > mind.thoughtTick
+    // Whoever moves him may use walkTo too, and then the memory of that walk is still needed.
+    if (back) mind.leave() else if (mind.taken) mind.there = false
     mind.taken = false
     mind.thoughtTick = world.tick
-    mind.noiseTick = sense.heard?.tick ?: mind.noiseTick
+    mind.noiseTick = noise?.tick ?: mind.noiseTick
 
     countDown(world, foe, mind)
     if (free) foe.velocity = AT_REST
-    val change = changeOf(foe.id, mind.state, sense, missed)
+    val change = reconsider(world, foe, mind, sense, news = sight || noise != null, missed = noise.takeIf { gap })
     if (change != null) {
-        // His body follows on the next tick, so a later phase may already move him on this one.
-        mind.state = change.to
+        mind.enter(change.to)
         world.events += change
-    } else if (free) {
-        act(mind)
+    } else if (free && !back) {
+        // After a change, or a time far away, his body follows one tick later, so a later phase can take him first.
+        act(world, foe, mind, walker)
+    }
+}
+
+/** Metres per second with the weapon up. */
+internal const val SEARCH_SPEED = 1.8
+
+/** Shows a pose, and brings his body to the height that goes with it, so sight and shots find him where he is drawn. */
+internal fun hold(foe: Foe, mind: Mind, pose: Pose) {
+    mind.pose = pose
+    foe.stance = when (pose) {
+        Pose.LIE -> Stance.PRONE
+        Pose.SIT, Pose.WARM, Pose.KNEEL -> Stance.CROUCH
+        Pose.STAND, Pose.WALK, Pose.TALK, Pose.WORK, Pose.AIM, Pose.POINT -> Stance.STAND
     }
 }
 
 /** What he does about what he believes. */
-private fun act(mind: Mind) {
-    mind.pose = when (mind.state) {
-        State.Routine, is State.Suspicious -> Pose.STAND
-        is State.Alert, is State.Combat, is State.Lost -> Pose.AIM
+private fun act(world: World, foe: Foe, mind: Mind, walker: Walker) {
+    when (val state = mind.state) {
+        State.Routine -> work(world, foe, mind, walker)
+        is State.Suspicious -> goAndLook(world, foe, mind, state, walker)
+        is State.Alert -> search(world, foe, mind, state, walker)
+        is State.Combat -> {
+            hold(foe, mind, Pose.AIM)
+            if (state.lastKnown != foe.pos) face(world, foe, headingOf(state.lastKnown - foe.pos))
+        }
+        is State.Lost -> {
+            hold(foe, mind, Pose.AIM)
+            if (!mind.there) mind.there = walker(world, foe, state.lastKnown, SEARCH_SPEED) != Walk.WALKING
+        }
     }
 }

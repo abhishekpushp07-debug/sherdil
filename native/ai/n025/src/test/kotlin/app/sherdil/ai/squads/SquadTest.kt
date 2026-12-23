@@ -3,6 +3,7 @@ package app.sherdil.ai.squads
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
+import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
@@ -17,6 +18,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class SquadTest {
@@ -31,7 +33,7 @@ class SquadTest {
     fun `Squad · members are grouped on load`() {
         val scenario = men(8, 7, 6, 5, 4, 3, 2, 1)
         val plan = SquadPlan(squads = listOf(PlannedSquad(20, listOf(7, 4, 6, 5)), PlannedSquad(10, listOf(3, 1, 2))))
-        val world = scenario.world(seed = 1, plan = plan)
+        val world = scenario.with(plan).world(1)
         val squads = Squads.of(world)
         assertEquals(mapOf(10L to listOf(1L, 2L, 3L), 20L to listOf(4L, 5L, 6L, 7L), 21L to listOf(8L)), ids(squads))
         assertEquals(listOf(10L, 20L, 21L), squads.all.map { it.id })
@@ -45,7 +47,7 @@ class SquadTest {
         val copy = world.copy()
         assertEquals(world.fingerprint(), copy.fingerprint())
         assertNotSame(squads.all.first(), Squads.of(copy).all.first())
-        assertNotEquals(world.fingerprint(), scenario.world(1, SquadPlan(plan.squads.take(1))).fingerprint())
+        assertNotEquals(world.fingerprint(), scenario.with(SquadPlan(plan.squads.take(1))).world(1).fingerprint())
 
         // With no plan each man is his own squad. Looking changes nothing, and the rules keep them from the first tick.
         val bare = men(3, 1).world(seed = 1)
@@ -67,7 +69,7 @@ class SquadTest {
             bad.problems(scenario),
         )
         assertEquals(emptyList(), plan.problems(scenario))
-        assertFailsWith<IllegalArgumentException> { scenario.world(1, bad) }
+        assertFailsWith<IllegalArgumentException> { scenario.with(bad).world(1) }
     }
 
     @Test
@@ -102,7 +104,54 @@ class SquadTest {
                 edge(8, Double.NaN, 1.0), edge(9, 11.0, 11.0),
             ),
         )
-        assertFailsWith<IllegalArgumentException> { scenario.world(1, SquadPlan(entries = listOf(edge(9, 30.0, 20.0)))) }
-        assertNotEquals(scenario.world(1, SquadPlan()).fingerprint(), scenario.world(1, SquadPlan(entries = good.toList())).fingerprint())
+        assertFailsWith<IllegalArgumentException> { scenario.with(SquadPlan(entries = listOf(edge(9, 30.0, 20.0)))).world(1) }
+        assertEquals(good.toList(), Squads.of(scenario.with(SquadPlan(entries = good.toList())).world(1).copy()).entries)
+        assertNotEquals(scenario.with(SquadPlan()).world(1).fingerprint(), scenario.with(SquadPlan(entries = good.toList())).world(1).fingerprint())
+    }
+
+    @Test
+    fun `Squad · a copy and the rules keep the planned squads`() {
+        // A copy knows each man's squad, and the rules keep the planned squads for good.
+        val planned = men(3, 2, 1).with(SquadPlan(listOf(PlannedSquad(10, listOf(1, 2, 3))))).world(7, Options(autoSidearm = true))
+        assertEquals(7, planned.seed)
+        assertEquals(Options(autoSidearm = true), planned.options)
+        val copied = planned.copy()
+        assertEquals(10, Squads.of(copied)[copied.foe(2)!!]?.id)
+        val kept = Squads.of(planned)
+        Rules.EMPTY.withSquads().step(planned, Input())
+        assertSame(kept, Squads.of(planned))
+        assertEquals(mapOf(10L to listOf(1L, 2L, 3L)), ids(Squads.of(planned)))
+    }
+
+    @Test
+    fun `Squad · every kind of entry is checked and counts in the state`() {
+        // Every kind of entry is checked against cover, and every fact of an entry counts in the fingerprint.
+        val yard = men().copy(cover = listOf(ScenarioCover(CoverKind.CRATE, Shape.Box(10.0, 10.0, 2.0, 2.0))))
+        for (kind in EntryKind.entries) {
+            assertTrue("Entry 1 is inside cover" in SquadPlan(entries = listOf(EntryPoint(1, Vec2(11.0, 11.0), kind))).problems(yard), "$kind")
+        }
+        val door = EntryPoint(1, Vec2(30.0, 30.0), EntryKind.DOOR)
+        val prints = listOf(door, door.copy(id = 2), door.copy(pos = Vec2(31.0, 30.0)), door.copy(kind = EntryKind.VEHICLE))
+            .map { yard.with(SquadPlan(entries = listOf(it))).world(1).fingerprint() }
+        assertEquals(4, prints.toSet().size)
+    }
+
+    @Test
+    fun `Squad · squads follow the men of a level`() {
+        val plan = SquadPlan(listOf(PlannedSquad(10, listOf(3, 1, 2)), PlannedSquad(20, listOf(4))), listOf(EntryPoint(1, Vec2(30.0, 30.0), EntryKind.DOOR)))
+        assertEquals(plan, plan.withMen(emptySet(), emptyMap()))
+        // Man 4 was alone, so his squad is gone with him. Man 5 is in no squad, and so is his copy.
+        assertEquals(plan.copy(squads = listOf(PlannedSquad(10, listOf(3, 2)))), plan.withMen(setOf(1, 4), emptyMap()))
+        val grown = plan.copy(squads = listOf(PlannedSquad(10, listOf(3, 1, 2, 60, 62)), PlannedSquad(20, listOf(4, 61))))
+        assertEquals(grown, plan.withMen(emptySet(), mapOf(62L to 1L, 61L to 4L, 60L to 3L, 63L to 5L)))
+        assertEquals(grown, plan.withMen(emptySet(), mapOf(60L to 3L, 61L to 4L, 62L to 1L, 63L to 5L)))
+
+        // With fewer men the scenario still builds, and with more the copy of a mate hears the shout.
+        val scenario = walled("level", man(1, 50.0, 60.0), man(2, 74.0, 60.0), man(3, 80.0, 60.0)).with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2, 3)))))
+        val fewer = scenario.copy(foes = scenario.foes.take(2), setups = scenario.setups.map { it.withMen(setOf(3), emptyMap()) }).world(1)
+        assertEquals(mapOf(1L to listOf(1L, 2L)), ids(Squads.of(fewer)))
+        val more = scenario.copy(foes = scenario.foes + man(4, 72.0, 60.0), setups = scenario.setups.map { it.withMen(emptySet(), mapOf(4L to 2L)) }).world(1)
+        assertEquals(mapOf(1L to listOf(1L, 2L, 3L, 4L)), ids(Squads.of(more)))
+        assertEquals(listOf(2L, 4L), play(more, 60).only<Told>().map { it.second.receiver })
     }
 }

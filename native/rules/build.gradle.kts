@@ -13,8 +13,11 @@ val tools by sourceSets.creating {
     runtimeClasspath += sourceSets.main.get().output
 }
 configurations[tools.implementationConfigurationName].extendsFrom(configurations.implementation.get())
+// The kill time check holds the trigger itself, so it needs the inside of the rules as the tests do.
+kotlin.target.compilations.run { getByName("tools").associateWith(getByName("main")) }
 
 dependencies {
+    tools.implementationConfigurationName("com.google.code.gson:gson:2.11.0")
     testImplementation(tools.output)
     testImplementation(kotlin("test"))
     testImplementation("com.google.code.gson:gson:2.11.0")
@@ -62,13 +65,25 @@ toolTask("goldenRecord", "Records the canonical replays again, on purpose", "Gol
     args("golden.txt")
 }
 
-toolTask("bench", "Fails when a step of the crowd takes 4 ms or more at p99", "BenchKt")
+toolTask("bench", "Fails when a step of the crowd with 200 walking enemies takes 4 ms or more at p99", "BenchKt")
+
+toolTask("killTime", "Compares hit rates and kill times with the design: --args=\"insas --vest 2 --check\"", "KillTimeKt") {
+    systemProperty("repo", rootDir.resolve("../..").canonicalPath)
+}
 
 toolTask("picture", "Draws a scenario from above into build/: --args=\"range 60\"", "PictureKt") {
     systemProperty("java.awt.headless", "true")
 }
 
+toolTask("armour", "Draws the soldier's health, vest and helmet before and after two hits into build/armour.png", "ArmourPictureKt") {
+    systemProperty("java.awt.headless", "true")
+}
+
 toolTask("lootPicture", "Draws things of every tier and the load into build/lootground.png", "LootPictureKt") {
+    systemProperty("java.awt.headless", "true")
+}
+
+toolTask("ammoPicture", "Draws the rifle with 4 and with 6 rounds into build/", "AmmoPictureKt") {
     systemProperty("java.awt.headless", "true")
 }
 

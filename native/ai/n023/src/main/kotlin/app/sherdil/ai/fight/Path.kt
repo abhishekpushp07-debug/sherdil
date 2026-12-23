@@ -62,8 +62,8 @@ fun findPath(world: World, from: Vec2, to: Vec2, avoid: Avoid): Path? = PathSear
 }
 
 /** Whole numbers keep every sum exact. 99 to 70 is the root of two to within 0.01 percent. */
-private const val STRAIGHT = 70
-private const val SLANTED = 99
+internal const val STRAIGHT = 70
+internal const val SLANTED = 99
 
 /** The way back from a cell where the search began. */
 private const val START: Byte = 8
@@ -79,6 +79,9 @@ private const val COS_FRONT = 0.5
 
 /** One look costs the budget as much as this many nodes. The evidence of N023.04 has the measurement. */
 private const val LOOK = 2
+
+/** Beginning a search costs as much as this many nodes, even when the answer is known at once. */
+internal const val BEGINNING = 25
 
 /**
  * One A-star search that can stop after any node and go on later. It keeps its memory for the next search.
@@ -117,7 +120,7 @@ internal class PathSearch {
     private var looked = 0
     private var inView = 0
 
-    /** Nodes opened since the beginning, and looks at their own price. */
+    /** Nodes opened so far, with the beginning and every look at their own price. */
     var spent = 0
         private set
     var finished = false
@@ -131,7 +134,7 @@ internal class PathSearch {
         this.to = to
         this.threat = threat
         this.avoid = avoid
-        spent = 0
+        spent = BEGINNING
         finished = false
         path = null
         findEnds()
@@ -144,16 +147,13 @@ internal class PathSearch {
     }
 
     private fun findEnds() {
-        val near = grid.cellsAround(from)
+        val near = grid.cellsNear(from)
         val far = grid.cellsAround(to)
-        starts = ends(from, near.filter { cell -> far.any { grid.area(it) == grid.area(cell) } })
-        goals = ends(to, far.filter { cell -> near.any { grid.area(it) == grid.area(cell) } })
+        starts = grid.ends(from, near.filter { cell -> far.any { grid.area(it) == grid.area(cell) } })
+        goals = grid.ends(to, far.filter { cell -> near.any { grid.area(it) == grid.area(cell) } })
         goalCell = grid.cellAt(to)
         leeway = if (goalCell in goals) 0 else 1
     }
-
-    /** His own cell if it will do, or else its neighbours. */
-    private fun ends(at: Vec2, cells: List<Int>) = grid.cellAt(at).let { own -> if (own in cells) listOf(own) else cells }
 
     private fun openAll(stage: Stage, longest: Int) {
         this.stage = stage
@@ -287,7 +287,7 @@ internal class PathSearch {
 }
 
 /** Reached cells, cheapest first. Equal ones go by distance to the goal and then by cell, so every run agrees. */
-private class Frontier {
+internal class Frontier {
     private var keys = LongArray(256)
     private var cells = IntArray(256)
     private var size = 0

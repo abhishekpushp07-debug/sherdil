@@ -13,7 +13,7 @@ import kotlin.math.max
 
 /**
  * A sound a foe remembers. Blur is how many metres the place may be off, and 0 means he knows it exactly. A blurred
- * place can lie inside a wall, so coming within blur of it is near enough.
+ * place can lie inside a wall or on his own side of it, so coming within blur of it is near enough.
  */
 data class Heard(val at: Vec2, val tick: Long, val radius: Double, val blur: Double)
 
@@ -118,12 +118,24 @@ class Senses : Part {
 
     operator fun get(id: Long): Sense = byFoe.getOrPut(id) { Sense() }
 
-    /** The foes the player should be warned of, by id, lowest first. */
-    val threats: List<Long> get() = TODO("N021.29")
+    /** The foes the player should be warned of when the last tick ended, by id, lowest first. */
+    var threats: List<Long> = emptyList()
+        private set
+
+    /** Finds who is a threat at the end of a tick, and tells once about everyone who no longer is. */
+    internal fun updateThreats(world: World) {
+        // This asks for every foe in the world, so any memory beyond their number belongs to someone who is gone.
+        val now = world.foes.filter { this[it].aware >= Notice.SUSPICIOUS.aware && it.hostile }.map { it.id }.sorted()
+        if (byFoe.size > world.foes.size) byFoe.keys.retainAll(world.foes.map { it.id }.toSet())
+        if (now == threats) return
+        for (id in threats - now.toSet()) world.events += Forgot(id)
+        threats = now
+    }
 
     override fun copy() = Senses().also {
         for ((id, sense) in byFoe) it.byFoe[id] = sense.copy()
         it.rolling = rolling
+        it.threats = threats
     }
 
     /** Asking about a foe may give him an empty memory. That is not a change, so empty ones are left out. */
@@ -133,6 +145,7 @@ class Senses : Part {
             sense.digest(this)
         }
         add(rolling)
+        addAll(threats) { add(it) }
     }
 
     companion object {
@@ -152,16 +165,20 @@ class Senses : Part {
  * nothing to a foe who is dead or gave up.
  */
 fun raise(world: World, foe: Foe, level: Notice, at: Vec2) {
-    if (foe.hostile) learn(world, foe, max(Senses.of(world)[foe].aware, level.aware), at)
+    if (!foe.hostile) return
+    val sense = Senses.of(world)[foe]
+    learn(world, foe, sense, max(sense.aware, level.aware), at)
 }
 
 /** Something new about this place makes a foe this aware, and he tells each level he passes on the way up. */
-internal fun learn(world: World, foe: Foe, aware: Double, at: Vec2) {
-    val sense = Senses.of(world)[foe]
+internal fun learn(world: World, foe: Foe, sense: Sense, aware: Double, at: Vec2) {
     for (level in Notice.entries) if (sense.aware < level.aware && level.aware <= aware) world.events += Noticed(foe.id, level, at)
     sense.aware = aware
     sense.unseenTicks = 0
 }
 
+private fun warn(world: World) = Senses.of(world).updateThreats(world)
+
 /** Adds eyes and ears to every foe. They listen at the end of a tick, after every step and shot of that tick. */
-fun Rules.withSenses(): Rules = with(Stage.SENSES, ::watch).with(Stage.END, ::makeNoise).with(Stage.END, ::hear)
+fun Rules.withSenses(): Rules =
+    with(Stage.SENSES, ::watch).with(Stage.END, ::makeNoise).with(Stage.END, ::hear).with(Stage.END, ::warn)

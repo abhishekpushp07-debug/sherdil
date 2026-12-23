@@ -14,11 +14,14 @@ class MindGuardTest {
     private val here = Vec2(3.0, 4.0)
     private val there = Vec2(5.0, 6.0)
 
-    private val walk = Progress(here, gained = 0.1, ticks = 3, tick = 5, arrived = false)
+    private val walk = Progress(here, at = here, gained = 0.1, ticks = 3)
 
     /** Example values for fields that can be null or hold a richer type. */
     private val samples = mapOf<Class<*>, Any>(
         State::class.java to State.Combat(here),
+        java.lang.Integer::class.java to 9,
+        Duty::class.java to Duty.Sleep("bed"),
+        List::class.java to listOf(here),
         Pending::class.java to Pending(Act.BURST, 3),
         Progress::class.java to walk,
     )
@@ -56,7 +59,7 @@ class MindGuardTest {
     fun `Mind · every part of a state counts in the fingerprint`() {
         val states = listOf(
             State.Routine,
-            State.Suspicious(here), State.Suspicious(there),
+            State.Suspicious(here), State.Suspicious(there), State.Suspicious(here, blur = 1.0),
             State.Alert(here), State.Alert(there), State.Alert(here, listOf(here)), State.Alert(here, listOf(there)),
             State.Combat(here), State.Combat(there),
             State.Lost(here), State.Lost(there),
@@ -67,10 +70,26 @@ class MindGuardTest {
     }
 
     @Test
+    fun `Mind · every part of a duty counts in the fingerprint`() {
+        val duties = listOf(
+            null, Duty.Stand,
+            Duty.Patrol(listOf("a", "b")), Duty.Patrol(listOf("ab")), Duty.Patrol(listOf("a", "b"), 0.0), Duty.Patrol(listOf("a", "b"), 3.0),
+            Duty.Post("a", 0.0), Duty.Post("b", 0.0), Duty.Post("a", 1.0),
+            Duty.Fire("a"), Duty.Fire("b"), Duty.Sleep("a"), Duty.Sleep("b"), Duty.Work("a"), Duty.Work("b"),
+            Duty.Chat("a", 1), Duty.Chat("b", 1), Duty.Chat("a", 2),
+        )
+        assertEquals(Duty::class.java.declaredClasses.toSet(), duties.mapNotNull { it?.javaClass }.toSet(), "A duty has no example")
+        assertEquals(duties.size, duties.map { duty -> field(here).also { it.mind().duty = duty }.fingerprint() }.toSet().size)
+    }
+
+    @Test
     fun `Mind · every part of a warning and a walk counts in the fingerprint`() {
         fun prints(changes: List<(Mind) -> Unit>) = changes.map { change -> field(here).also { change(it.mind()) }.fingerprint() }
         val warnings = listOf(Pending(Act.BURST, 3), Pending(Act.BURST, 4), Pending(Act.RUSH, 3))
-        val walks = listOf(walk, walk.copy(to = there), walk.copy(gained = 0.2), walk.copy(ticks = 4), walk.copy(tick = 6), walk.copy(arrived = true))
+        val walks = listOf(
+            walk, walk.copy(to = there), walk.copy(at = there), walk.copy(gained = 0.2), walk.copy(ticks = 4),
+            walk.copy(around = here), walk.copy(around = there), walk.copy(arrived = true),
+        )
         val all = prints(warnings.map { value -> { it.pending = value } }) + prints(walks.map { value -> { it.progress = value } })
         assertEquals(warnings.size + walks.size, all.toSet().size)
     }

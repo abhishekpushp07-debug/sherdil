@@ -1,5 +1,6 @@
 package app.sherdil.save
 
+import app.sherdil.rules.Difficulty
 import app.sherdil.rules.World
 
 sealed interface Captured {
@@ -8,12 +9,21 @@ sealed interface Captured {
 }
 
 /** A world frozen after a completed tick. The live world plays on without touching it, so any thread may write it. */
-class Capture internal constructor(internal val world: World, val attempt: Long, val step: Int) : Captured
+class Capture internal constructor(internal val world: World, internal val map: Long, val attempt: Long, val step: Int) : Captured
 
 enum class Mode { CAMPAIGN, PRACTICE, ROYALE }
 
-/** Decides when one attempt saves: in the campaign, at a change of step, and never on Sherdil. */
+/**
+ * Decides when one attempt saves: once at every change of step, and only in the campaign below Sherdil.
+ * A host saves only through this, because Records.capture does not know the mode.
+ */
 class StepSaves(private val records: Records, private val mode: Mode, private val attempt: Long, private var step: Int) {
     /** Call it from the clock's onTick, after every tick. Null means that this tick has nothing to save. */
-    fun afterTick(world: World, step: Int): Captured? = TODO("N034.07")
+    fun afterTick(world: World, step: Int): Captured? {
+        if (mode != Mode.CAMPAIGN || world.options.difficulty == Difficulty.SHERDIL || step == this.step) return null
+        val captured = records.capture(world, attempt, step)
+        // A refused step has no save yet, so the next tick tries again.
+        if (captured is Capture) this.step = step
+        return captured
+    }
 }

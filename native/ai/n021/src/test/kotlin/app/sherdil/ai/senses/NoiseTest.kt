@@ -1,13 +1,16 @@
 package app.sherdil.ai.senses
 
-import app.sherdil.rules.Action
 import app.sherdil.rules.Calibre
+import app.sherdil.rules.Cover
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
@@ -15,10 +18,14 @@ import app.sherdil.rules.Status
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
+import app.sherdil.rules.Weather
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -100,24 +107,41 @@ class NoiseTest {
     }
 
     @Test
-    fun `Noise · a roll is heard once, where it began`() {
-        val world = duel(30.0).also { it.foes[0].heading = 0.0 }
-        assertEquals(emptyList(), noises(world, 1))
-        world.soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
-        val roll = Event.Noise(world.soldier.id, SOLDIER_AT, 14.0)
-        assertEquals(listOf(2L to roll), noises(world, 1))
+    fun `Noise · a roll is heard once, a step from where it began`() {
+        for ((kind, light) in listOf(FoeKind.BANDOOKCHI to Weather.CLEAR, FoeKind.PEHREDAR to Weather.NIGHT, FoeKind.BHAARI to Weather.FOG)) {
+            val world = duel(12.0, kind, weather = light).also { it.foes[0].heading = 0.0 }
+            val east = Input(mx = 1.0, roll = true)
+            assertEquals(emptyList(), noises(world, 1))
 
-        // A copy in the middle of a roll knows that this one was already heard, and so does the fingerprint.
-        val copy = world.copy()
-        assertEquals(emptyList(), noises(copy, 5))
-        val fresh = world.copy()
-        fresh.parts.remove("n021")
-        assertNotEquals(world.fingerprint(), fresh.also { Senses.of(it) }.fingerprint())
+            // He has moved a little before anyone listens. The foe hears that place and no later one.
+            val heard = noises(world, 1, east)
+            val at = world.soldier.pos
+            assertEquals(3.5 / 15, distance(SOLDIER_AT, at), 1e-9)
+            assertEquals(listOf(2L to Event.Noise(0, at, 14.0)), heard)
+            assertEquals(at, world.sense.heard?.at, "$kind")
 
-        world.soldier.action = null
-        assertEquals(emptyList(), noises(world, 5))
-        world.soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
-        assertEquals(listOf(8L to roll), noises(world, 5))
+            // A copy in the middle of a roll knows that this one was already heard, and so does the fingerprint.
+            assertEquals(emptyList(), noises(world.copy(), 5, east))
+            val fresh = world.copy()
+            fresh.parts.remove("n021")
+            assertNotEquals(world.fingerprint(), fresh.also { Senses.of(it) }.fingerprint())
+
+            // Holding the button through the roll and the rest makes no more noise. A new press after it does.
+            val rest = Input(roll = true)
+            assertEquals(emptyList(), noises(world, 15 + 9 - 1, rest))
+            assertEquals(null, world.soldier.action)
+            assertEquals(emptyList(), noises(world, 5, rest) + noises(world, 1))
+            val second = noises(world, 1, rest)
+            assertEquals(listOf(32L to Event.Noise(0, world.soldier.pos, 14.0)), second)
+            // Pressing again and again is heard only when the rest is over, so on the first press after 24 ticks.
+            val presses = (1..26).flatMap { noises(world, 1, Input(roll = it % 2 == 0)) }
+            assertEquals(listOf(56L), presses.map { it.first })
+        }
+
+        // Without stamina he does not roll, so there is nothing to hear.
+        val tired = duel(12.0, FoeKind.DHAAVA).also { it.soldier.stamina = 0.0 }
+        assertEquals(emptyList(), noises(tired, 1, Input(roll = true)))
+        assertEquals(null, tired.soldier.action)
     }
 
     private fun noise(at: Vec2, radius: Double, who: Long = 0) = Event.Noise(who, at, radius)
@@ -148,6 +172,7 @@ class NoiseTest {
         val friends = listener(5.0)
         val friend = friends.addFoe(FoeKind.PEHREDAR, Vec2(12.0, 10.0))
         friends.hears(noise(spot, 80.0, who = friend), noise(spot, 80.0, who = 3))
+        friends.hears(Event.Step(friend, spot, Surface.GROUND, 14.0))
         friends.foes[1].hp = 0.0
         friends.hears(noise(spot, 80.0, who = friend))
         assertEquals(null, friends.sense.heard)
@@ -168,19 +193,39 @@ class NoiseTest {
     }
 
     @Test
-    fun `Noise · the larger noise wins a tick and a later one replaces it`() {
-        val near = Vec2(50.0, 218.0)
-        val loud = noise(Vec2(50.0, 200.0), 80.0)
-        val quiet = noise(near, 14.0)
-        for (order in listOf(arrayOf(loud, quiet), arrayOf(quiet, loud), arrayOf(loud, noise(near, 80.0)))) {
-            val world = duel(30.0)
+    fun `Noise · he follows what is loudest at his ear`() {
+        // The foe stands at (50, 220). Loudness at the ear is the radius divided by the metres, and never by less than 1.
+        fun step(metres: Double, radius: Double) = Event.Step(0, Vec2(50.0, 220.0 + metres), Surface.GROUND, radius)
+        fun shot(metres: Double, radius: Double) = noise(Vec2(50.0, 220.0 - metres), radius)
+        class Case(val winner: Event, val loser: Event, val aware: Double, val kind: FoeKind, val asleep: Boolean = false)
+        val cases = listOf(
+            // The louder sound is farther away.
+            Case(shot(40.0, 150.0), step(2.0, 2.5), 70.0, FoeKind.BANDOOKCHI),
+            Case(step(6.0, 20.0), step(2.0, 2.5), 35.0, FoeKind.MACHINEGUN),
+            // Running feet close by drown a distant shot, which still alarms him.
+            Case(step(2.0, 14.0), shot(20.0, 80.0), 70.0, FoeKind.PEHREDAR),
+            // Nothing gets louder than at one metre.
+            Case(step(0.2, 3.0), step(1.0, 2.5), 35.0, FoeKind.RADIOWALA),
+            // A sleeper misses the feet, so he follows the shot.
+            Case(shot(20.0, 80.0), step(8.0, 14.0), 70.0, FoeKind.SARDAR, asleep = true),
+        )
+        for (case in cases) for (order in listOf(arrayOf(case.winner, case.loser), arrayOf(case.loser, case.winner))) {
+            val world = duel(30.0, case.kind).also { it.sense.asleep = case.asleep }
             world.hears(*order)
-            assertEquals(Heard(loud.at, 0, 80.0, 0.0), world.sense.heard)
-            world.hears()
-            assertEquals(0L, world.sense.heard?.tick)
-            world.hears(quiet)
-            assertEquals(Heard(near, 2, 14.0, 0.0), world.sense.heard)
+            val place = when (val sound = case.winner) { is Event.Step -> sound.at; else -> (sound as Event.Noise).at }
+            assertEquals(place, world.sense.heard?.at, "${case.kind} of ${order.toList()}")
+            assertEquals(case.aware, world.sense.aware)
+            assertTrue(world.events.filterIsInstance<Noticed>().all { it.at == place })
         }
+
+        // The first of two equal sounds wins. A later tick replaces what he remembers, even with a quieter sound.
+        val world = duel(30.0)
+        world.hears(step(1.0, 3.0), step(0.5, 3.0))
+        assertEquals(Vec2(50.0, 221.0), world.sense.heard?.at)
+        world.hears()
+        assertEquals(0L, world.sense.heard?.tick)
+        world.hears(step(2.0, 2.5))
+        assertEquals(Heard(Vec2(50.0, 222.0), 2, 2.5, 0.0), world.sense.heard)
     }
 
     @Test
@@ -257,6 +302,116 @@ class NoiseTest {
         Rules.BASE.with(Stage.NOISE) { it.events += noise(SOLDIER_AT, 80.0) }.withSenses().step(world, Input())
         assertEquals(Status.LOST, world.status)
         assertEquals(null, world.sense.heard)
+    }
+
+    @Test
+    fun `Noise · a pickup is heard once, where he stands`() {
+        val pickup = Event.Noise(0, SOLDIER_AT, 8.0)
+        val quiet = Input(holdFire = true)
+        for ((name, gun) in listOf("bandage" to null, "ak" to Weapon.AK)) {
+            val world = duel(30.0, FoeKind.DHAAVA, weather = Weather.NIGHT)
+            val thing = world.addItem(name, Vec2(50.0, 251.0), gun = gun?.let { world.newGun(it) })
+            assertEquals(emptyList(), noises(world, 5, quiet))
+            assertEquals(listOf(6L to pickup), noises(world, 10, quiet.copy(take = thing)), name)
+        }
+
+        // Walking over two kinds of rounds takes both in one tick, and that is one noise. What does not fit makes none.
+        val world = duel(30.0)
+        world.soldier[Slot.LONG0] = world.newGun(Weapon.INSAS)
+        world.soldier[Slot.SIDE] = world.newGun(Weapon.PISTOL)
+        for (rounds in listOf("ammo_9mm_ball", "ammo_5.56_ball")) world.addItem(rounds, SOLDIER_AT, count = 10)
+        assertEquals(listOf(1L to pickup), noises(world, 10, quiet))
+        assertEquals(10, world.soldier.ammo[Calibre.MM556])
+        world.soldier.ammo.add(Calibre.MM556, Calibre.MM556.carry)
+        val more = world.addItem("ammo_5.56_ball", SOLDIER_AT, count = 10)
+        assertEquals(emptyList(), noises(world, 10, quiet.copy(take = more)))
+    }
+
+    @Test
+    fun `Noise · a whisper behind a stone wall has no exact place`() {
+        // Half the diagonal of a square of 6 m.
+        val blur = 3 * sqrt(2.0)
+        /** The foe stands at (50, 220) and the noise comes from the south of a wall. */
+        fun behind(kind: CoverKind, wallAt: Double, sound: Event, foe: FoeKind = FoeKind.BANDOOKCHI, light: Weather = Weather.CLEAR) =
+            duel(30.0, foe, listOf(Cover(50, kind, Shape.Box(40.0, wallAt, 20.0, 0.4), kind.hp)), light).also { it.hears(sound) }
+        fun whisper(at: Vec2) = Event.Step(0, at, Surface.GROUND, 2.5)
+
+        for ((kind, light) in listOf(FoeKind.BANDOOKCHI to Weather.CLEAR, FoeKind.NISHANCHI to Weather.NIGHT, FoeKind.BHAARI to Weather.FOG)) {
+            val at = Vec2(50.0, 222.0)
+            val world = behind(CoverKind.STONE_WALL_HIGH, 221.0, whisper(at), kind, light)
+            val heard = checkNotNull(world.sense.heard)
+            assertEquals(Heard(Vec2(51.0, 225.0), 0, 2.5, blur), heard)
+            assertTrue(distance(at, heard.at) <= heard.blur)
+            // He is suspicious of that rough place, and he has nothing to aim at.
+            assertEquals(listOf<Event>(Noticed(3, Notice.SUSPICIOUS, heard.at)), world.events.filterIsInstance<Noticed>())
+            assertEquals(heard.at, world.sense.clue)
+            assertEquals(null, world.sense.lastSeen)
+            assertFalse(world.sense.seesNow)
+            // Another whisper from the same square sounds just the same to him.
+            assertEquals(heard, behind(CoverKind.STONE_WALL_HIGH, 221.0, whisper(Vec2(49.0, 222.2)), kind, light).sense.heard)
+        }
+
+        // Without a wall he knows the exact place. A shot behind a wall is as unclear as a whisper.
+        val far = Vec2(50.0, 230.0)
+        assertEquals(Heard(far, 0, 80.0, 0.0), duel(30.0).also { it.hears(noise(far, 80.0)) }.sense.heard)
+        assertEquals(blur, behind(CoverKind.HUT_WALL, 225.0, noise(far, 80.0)).sense.heard?.blur)
+        // Footsteps are near the ground and his ears are not, so a low wall muffles only what is close behind it.
+        assertEquals(blur, behind(CoverKind.STONE_WALL_LOW, 229.0, noise(far, 14.0)).sense.heard?.blur)
+        assertEquals(0.0, behind(CoverKind.STONE_WALL_LOW, 221.0, noise(far, 14.0)).sense.heard?.blur)
+
+        // The last square of a map can reach past its edge, but no foe is sent there.
+        val wall = Cover(50, CoverKind.HUT_WALL, Shape.Box(78.0, 290.0, 20.0, 0.4), CoverKind.HUT_WALL.hp)
+        val edge = duel(30.0, cover = listOf(wall), size = Size(98.0, 296.0))
+        edge.hears(noise(Vec2(97.5, 295.5), 150.0))
+        assertEquals(Heard(Vec2(98.0, 296.0), 0, 150.0, blur), edge.sense.heard)
+    }
+
+    @Test
+    fun `Noise · a shot hides what is far quieter at that ear`() {
+        // The foe stands at (50, 220) and his friend, number 100, beside him.
+        fun step(metres: Double, radius: Double, who: Long = 0) = Event.Step(who, Vec2(50.0, 220.0 + metres), Surface.GROUND, radius)
+        fun shot(metres: Double, radius: Double, who: Long = 100) = noise(Vec2(50.0, 220.0 - metres), radius, who)
+        fun listen(kind: FoeKind, light: Weather, vararg sounds: Event) = duel(30.0, kind, weather = light).also {
+            assertEquals(100L, it.addFoe(FoeKind.DHAAVA, Vec2(48.0, 220.0)))
+            it.hears(*sounds)
+        }
+        fun World.knows(what: Vec2?, aware: Double) {
+            assertEquals(what, sense.heard?.at)
+            assertEquals(aware, sense.aware)
+            assertEquals(if (what == null) emptyList() else listOf(what), events.filterIsInstance<Noticed>().filter { it.foe == 3L }.map { it.at }.distinct())
+        }
+
+        for ((kind, light) in listOf(FoeKind.PEHREDAR to Weather.CLEAR, FoeKind.NISHANCHI to Weather.NIGHT, FoeKind.BHAARI to Weather.BLIZZARD)) {
+            // His friend fires beside him, so running feet are lost. Which came first does not matter.
+            listen(kind, light, step(2.0, 14.0), shot(2.0, 80.0)).knows(null, 0.0)
+            listen(kind, light, shot(2.0, 80.0), step(2.0, 14.0)).knows(null, 0.0)
+            // Exactly 3 times quieter is lost, 6 against 2, and a little louder is not.
+            listen(kind, light, shot(10.0, 60.0), step(5.0, 10.0)).knows(null, 0.0)
+            listen(kind, light, shot(10.0, 60.0), step(5.0, 10.1)).knows(Vec2(50.0, 225.0), 35.0)
+            // A far blast hides nothing near him.
+            listen(kind, light, shot(140.0, 150.0), step(2.0, 2.5)).knows(Vec2(50.0, 222.0), 35.0)
+            // The soldier's own shot hides feet too, and then the shot is the clue.
+            listen(kind, light, step(2.0, 2.5), shot(20.0, 80.0, who = 0)).knows(Vec2(50.0, 200.0), 70.0)
+            // A shot is never hidden, however loud his friend is. The feet of the man who fired it still are.
+            listen(kind, light, shot(1.0, 80.0), shot(40.0, 80.0, who = 0)).knows(Vec2(50.0, 180.0), 70.0)
+            listen(kind, light, step(2.0, 14.0), shot(1.0, 80.0), shot(40.0, 80.0, who = 0)).knows(Vec2(50.0, 180.0), 70.0)
+            listen(kind, light, shot(1.0, 80.0), shot(39.0, 40.0, who = 0)).knows(Vec2(50.0, 181.0), 70.0)
+            listen(kind, light, shot(1.0, 80.0), shot(39.0, 39.9, who = 0)).knows(null, 0.0)
+            // Only a shot or a blast is loud enough for this. The feet of a friend and a door are not.
+            listen(kind, light, step(1.0, 39.0, who = 100), step(2.0, 2.5)).knows(Vec2(50.0, 222.0), 35.0)
+            listen(kind, light, shot(1.0, 39.0), step(2.0, 2.5)).knows(Vec2(50.0, 222.0), 35.0)
+            listen(kind, light, shot(1.0, 40.0), step(2.0, 2.5)).knows(null, 0.0)
+        }
+
+        // It works for one tick and for one ear.
+        val world = duel(30.0)
+        world.addFoe(FoeKind.SARDAR, Vec2(50.0, 240.0))
+        val feet = Event.Step(0, Vec2(50.0, 238.0), Surface.GROUND, 20.0)
+        world.hears(noise(Vec2(50.0, 218.0), 80.0, who = 3), feet)
+        world.knows(null, 0.0)
+        assertEquals(feet.at, Senses.of(world)[100].heard?.at)
+        world.hears(feet)
+        world.knows(feet.at, 35.0)
     }
 }
 

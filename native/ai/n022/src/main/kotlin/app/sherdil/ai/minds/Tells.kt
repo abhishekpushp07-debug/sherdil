@@ -1,5 +1,6 @@
 package app.sherdil.ai.minds
 
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -31,11 +32,17 @@ internal data class Pending(val act: Act, val ticksLeft: Int) {
  * seconds are over. He finishes one warning before the next, so this answers false while another is running.
  */
 fun startTell(world: World, foe: Foe, act: Act, seconds: Double): Boolean {
+    if (!foe.hostile || Senses.of(world)[foe].far) return false
     val mind = mindOf(world, foe)
-    if (!foe.hostile || mind.pending != null) return false
+    if (mind.out || mind.pending != null) return false
     mind.pending = Pending(act, (seconds * TICKS_PER_SECOND).roundToInt())
     world.events += Tell(foe.id, act, foe.pos, seconds)
     return true
+}
+
+/** Takes a running warning back, so that he does not do what he announced. */
+fun cancelTell(world: World, foe: Foe) {
+    Minds.of(world)[foe].pending = null
 }
 
 /** Lets one tick of his warning pass. */

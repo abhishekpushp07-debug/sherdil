@@ -1,14 +1,22 @@
 package app.sherdil.firstnight
 
+import app.sherdil.rules.Calibre
+import app.sherdil.rules.InputLog
 import app.sherdil.rules.Options
+import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.ScenarioItem
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Slot
+import app.sherdil.rules.Soldier
+import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.addToBag
 import app.sherdil.rules.contains
+import app.sherdil.rules.script
 
 enum class StepKind(val id: String) {
     REACH("reach"),
@@ -33,12 +41,12 @@ data class Spot(val id: Long, val at: Vec2, val heading: Double)
 
 /**
  * Men who come together. Ticks count from the start of the attack.
- * They wait at the first place until they advance, then go for the goal.
+ * They wait at the first place until they advance, then go for the goal. A group that hides leaves that place when the light dies.
  */
-data class Probe(val men: List<ScenarioFoe>, val enters: Int, val wait: Vec2, val advances: Int, val goal: Vec2)
+data class Probe(val men: List<ScenarioFoe>, val enters: Int, val wait: Vec2, val advances: Int, val goal: Vec2, val hide: Vec2 = wait)
 
-/** A hut with two floors in one outline. The stair is a gap in the walls that leads only to the roof. */
-data class Hut(val walls: Shape.Box, val floor: Shape.Box, val stair: Shape.Box)
+/** A hut with two floors in one outline. The stair is a gap in the walls that leads only to the roof, and its foot is outside. */
+data class Hut(val walls: Shape.Box, val floor: Shape.Box, val stair: Shape.Box, val foot: Vec2)
 
 /** One thing to do. The id is the key of its words. */
 sealed interface Step {
@@ -53,7 +61,10 @@ sealed interface Step {
         override val kind get() = StepKind.PLANT
     }
 
-    data class Defend(override val id: String, val hut: Hut, val probes: List<Probe>, val seconds: Int) : Step {
+    /** The flare lights a part of the map when the attack begins. The fence falls when it burns out. */
+    data class Defend(
+        override val id: String, val hut: Hut, val probes: List<Probe>, val seconds: Int, val flare: Shape.Circle, val fence: Long,
+    ) : Step {
         override val kind get() = StepKind.DEFEND
     }
 
@@ -78,8 +89,19 @@ internal fun ticks(seconds: Int) = seconds * TICKS_PER_SECOND
 
 private val LENGTHS = 3..6
 
-/** A map and the chain of steps to play on it. Men of a probe are not in the scenario, because they come later. */
-data class Mission(val scenario: Scenario, val steps: List<Step>) {
+/** What the guard of a half abandoned post has left: one rifle and 60 rounds. The bare scenario gives more. */
+private fun dress(man: Soldier) {
+    man[Slot.SIDE] = null
+    for (calibre in Calibre.entries) man.ammo.take(calibre, man.ammo[calibre])
+    man.ammo.add(Calibre.MM556, 40)
+    addToBag(man, "bandage", 2)
+}
+
+/**
+ * A map and the chain of steps to play on it. Men of a probe are not in the scenario, because they come later.
+ * The cache is the hidden thing worth finding.
+ */
+data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Long? = null) {
     /** Everyone he can meet, from the first tick to the last. */
     val roster = scenario.foes + steps.filterIsInstance<Step.Defend>().flatMap { it.probes }.flatMap { it.men }
 
@@ -92,11 +114,15 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
     /** Everything that stops this mission from being played, in words an author can act on. */
     fun problems(): List<String> = whole.problems() + markerProblems() + buildList {
         if (steps.size !in LENGTHS) add("A mission has ${LENGTHS.first} to ${LENGTHS.last} steps, not ${steps.size}")
+        if (cache != null && scenario.items.none { it.id == cache }) add("There is no hidden thing $cache")
         steps.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys.forEach { add("Step $it is there twice") }
         for (step in steps) when (step) {
             is Step.Reach -> if (step.at !in scenario.size) add("Step ${step.id} is outside the map")
             is Step.Plant -> if (step.spots.isEmpty()) add("Step ${step.id} has no spots")
-            is Step.Defend -> if (step.probes.any { it.men.isEmpty() }) add("Step ${step.id} has a group with no men")
+            is Step.Defend -> {
+                if (step.probes.any { it.men.isEmpty() }) add("Step ${step.id} has a group with no men")
+                if (scenario.cover.none { it.id == step.fence }) add("Step ${step.id} has no fence ${step.fence}")
+            }
             is Step.Collect -> if (roster.none { it.id == step.scout }) add("Nobody has the scout's id ${step.scout}")
             else -> {}
         }
@@ -131,7 +157,17 @@ data class Mission(val scenario: Scenario, val steps: List<Step>) {
         world.foes.removeAll { man -> scenario.foes.none { it.id == man.id } }
         world.items.removeAll { thing -> scenario.items.none { it.id == thing.id } }
         world.parts[Night.NAME] = Night(this)
-        world.parts[Kit.NAME] = Kit().also { it.add("bandage", 2) }
+        dress(world.soldier)
+        return world
+    }
+
+    /** Plays a recorded run again from the right start. The rules come without the mission's own, as in an attempt. */
+    fun replay(log: InputLog, rules: Rules): World {
+        require(log.scenario == scenario.id) { "This log is for ${log.scenario}, not ${scenario.id}" }
+        val world = start(log.seed, log.options)
+        val night = rules.withNight()
+        val pilot = script(*log.entries.toTypedArray())
+        while (world.tick < log.end && world.status == Status.PLAYING) night.step(world, pilot(world))
         return world
     }
 }

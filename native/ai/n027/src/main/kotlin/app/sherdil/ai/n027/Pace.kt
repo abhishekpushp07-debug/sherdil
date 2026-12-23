@@ -1,5 +1,7 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.ai.pressure.Pressure
+import app.sherdil.ai.squads.DueSquad
 import app.sherdil.rules.DT
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
@@ -56,16 +58,29 @@ class Director : Part {
     /** The tick when the last ease began. */
     internal var easedAt: Long? = null
 
+    /** The last tick lived by each far foe who is behind the others, by id. */
+    internal val lived = sortedMapOf<Long, Long>()
+
+    /** Whoever was hit in the last tick, by id. */
+    internal val wounded = sortedSetOf<Long>()
+
     override fun copy() = Director().also {
         it.intensity = intensity
         it.lastFight = lastFight
         it.easedAt = easedAt
+        it.lived += lived
+        it.wounded += wounded
     }
 
     override fun digest(into: Digest) = with(into) {
         add(intensity)
         add(lastFight)
         addOptional(easedAt) { add(it) }
+        addAll(wounded) { add(it) }
+        addAll(lived.entries) { (id, tick) ->
+            add(id)
+            add(tick)
+        }
     }
 
     companion object {
@@ -75,10 +90,12 @@ class Director : Part {
     }
 }
 
+internal fun fighting(world: World) = world.foes.count { threatOf(world, it) == Threat.FIGHTING }
+
 /** Harm to the soldier and men who fight him heat the fight. Quiet cools it. */
-internal fun feel(world: World, below: Below) {
+internal fun feel(world: World) {
     val director = Director.of(world)
-    val fighters = world.foes.count { below.threatOf(world, it) == Threat.FIGHTING }
+    val fighters = fighting(world)
     val harm = world.events.sumOf { if (it is Event.Hit && it.target == world.soldier.id) it.damage else 0.0 }
     if (fighters > 0 || harm > 0.0) director.lastFight = world.tick
     val hurt = director.intensity + harm
@@ -92,10 +109,10 @@ internal fun mayArrive(world: World, squad: DueSquad) = !squad.optional ||
     mood(Director.of(world).intensity) != Mood.HOT || world.tick - squad.since >= Heat.LONGEST_WAIT_TICKS
 
 /** On the easier levels a badly hurt soldier gets a pause in which nobody starts a new push. */
-internal fun ease(world: World, below: Below) {
+internal fun ease(world: World) {
     val director = Director.of(world)
     val rested = director.easedAt?.let { world.tick - it >= Ease.APART_TICKS } ?: true
     if (rested && world.options.difficulty.row.eases && world.soldier.hp < Ease.BELOW_HEALTH) director.easedAt = world.tick
     // The enemies read this from their next tick on.
-    below.holdPushes(world, director.easedAt?.let { world.tick - it < Ease.TICKS } ?: false)
+    Pressure.of(world).hold = director.easedAt?.let { world.tick - it < Ease.TICKS } ?: false
 }
