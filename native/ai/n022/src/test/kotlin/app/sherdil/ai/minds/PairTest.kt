@@ -20,6 +20,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PairTest {
@@ -347,5 +348,16 @@ class PairTest {
             world.play(40)
             assertEquals(runs, world.mind(world.second).runs, "$metres m")
         }
+    }
+
+    @Test
+    fun `Search · with a new place behind him nobody counts his old way`() {
+        val world = field(Vec2(30.0, 30.0))
+        world.play()
+        world.mind().enter(State.Alert(Vec2(45.0, 30.0)))
+        world.play(60)
+        assertTrue(world.mind().way!!.x > 0.0)
+        world.mind().enter(State.Alert(Vec2(15.0, 30.0)))
+        assertNull(world.mind().way)
     }
 }

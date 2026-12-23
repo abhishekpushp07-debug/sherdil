@@ -2,6 +2,7 @@ package app.sherdil.ai.minds
 
 import app.sherdil.ai.minds.scenarios.camp
 import app.sherdil.rules.BODY_RADIUS
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
@@ -97,5 +98,18 @@ class CampTest {
             assertTrue(close.all { it < 60 }, "$copies copies: two men are in each other at $close")
             assertTrue(far.values.all { it > 25.0 }, "Somebody does not walk the whole beat: $far")
         }
+    }
+
+    @Test
+    fun `Camp · the soldier can walk out of his corner, and the crate is the bench`() {
+        val world = camp().world(seed = 1)
+        val worker = world.place(world.on<Duty.Work>().single())
+        assertTrue(world.cover.any { it.kind == CoverKind.CRATE && metres(worker, it.shape) < 0.6 }, "He works at nothing")
+        repeat(600) {
+            val at = world.soldier.pos
+            // First along the wall to the gap, and then through it.
+            if (at.y > 30.0) rules.step(world, Input(mx = if (at.x < 39.0) 1.0 else 0.0, my = if (at.x < 39.0) 0.0 else -1.0, holdFire = true))
+        }
+        assertTrue(world.soldier.pos.y <= 30.0, "He is still at ${world.soldier.pos}")
     }
 }
