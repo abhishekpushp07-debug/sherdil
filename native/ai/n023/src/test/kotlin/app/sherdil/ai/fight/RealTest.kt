@@ -5,6 +5,8 @@ import app.sherdil.ai.minds.Changed
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.minds.withMinds
+import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.raise
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
 import app.sherdil.rules.Event
@@ -154,5 +156,55 @@ class RealTest {
             if ((index + 1) % 10 == 0) assertTrue(pause >= foe.kind.weapon.reload * 30, "He refills in $pause ticks")
             else assertTrue(pause in 24 + 15..48 + 15 + 12, "pause $pause")
         }
+    }
+
+    @Test
+    fun `Real · a man walking his patrol breaks it off for the same fight`() {
+        for (seed in 1L..10L) {
+            val route = listOf(Vec2(14.0, 38.0), Vec2(46.0, 38.0))
+            val world = Scenario(
+                "walk", Size(60.0, 60.0), soldier = Vec2(46.0, 12.0), cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(20.0, 33.0, 3.0, 0.8))),
+                foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, route[0], Routine.Patrol(route))),
+            ).world(seed)
+            val foe = world.foes.single()
+            var walked = 0.0
+            var combat = false
+            var hidden = false
+            world.play(60.0, rules) { events ->
+                if (!combat) walked = distance(foe.pos, route[0])
+                combat = combat || events.any { it is Changed && it.to is State.Combat }
+                hidden = hidden || foe.stance == Stance.CROUCH
+                if (events.any { it is Event.Shot }) assertTrue(hidden, "seed $seed")
+                world.soldier.hp < Player.HP
+            }
+            assertTrue(walked > 1.0, "seed $seed: he walked $walked m before he noticed")
+            assertTrue(combat && hidden && world.soldier.hp < Player.HP, "seed $seed: $combat $hidden")
+        }
+    }
+
+    @Test
+    fun `Real · a patrol and a search go round a wall`() {
+        val route = listOf(Vec2(20.0, 38.0), Vec2(20.0, 44.0))
+        val world = Scenario(
+            "wall", Size(60.0, 60.0), soldier = Vec2(58.0, 2.0),
+            cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(14.0, 41.0, 12.0, 0.4)), ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(0.0, 20.0, 60.0, 0.4))),
+            foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, route[0], Routine.Patrol(route))),
+        ).world(seed = 1)
+        val foe = world.foes.single()
+        val visits = route.map { 0 }.toMutableList()
+        world.play(90.0, rules) {
+            for ((index, place) in route.withIndex()) if (distance(foe.pos, place) < 0.31) visits[index]++
+            visits.all { it > 0 } && distance(foe.pos, route[0]) < 0.31 && world.tick > 600
+        }
+        assertTrue(visits.all { it > 0 }, "$visits")
+        // Someone tells him of a place on the other side.
+        val place = Vec2(20.0, if (foe.pos.y < 41) 43.5 else 38.5)
+        raise(world, foe, Notice.ALERT, place)
+        var nearest = 100.0
+        world.play(20.0, rules) {
+            nearest = minOf(nearest, distance(foe.pos, place))
+            false
+        }
+        assertTrue(nearest < 0.6, "He came no nearer than $nearest m")
     }
 }

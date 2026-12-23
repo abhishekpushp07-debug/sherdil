@@ -9,6 +9,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
 import kotlin.math.PI
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -77,7 +78,7 @@ private fun watch(world: World, foe: Foe, mind: Mind, walker: Walker) {
     if (!settled(world, foe, mind, walker)) return
     hold(foe, mind, Pose.STAND)
     val more = mind.waits { SWEEP_TICKS }
-    face(world, foe, mind.facing + sweep(SWEEP_TICKS - mind.ticksLeft!!, SWEEP_TICKS))
+    face(world, foe, mind.facing + sweep(foe, SWEEP_TICKS - mind.ticksLeft!!, SWEEP_TICKS))
     if (!more) mind.ticksLeft = null
 }
 
@@ -87,7 +88,7 @@ private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Do
         if (walk == Walk.WALKING) return
         if (walk == Walk.STUCK && !mind.balked) {
             // One blocked point costs him that point. After two in a row he rests, so he does not push at walls all day.
-            nextLeg(mind)
+            nextLeg(foe, mind)
             mind.balked = true
             return
         }
@@ -99,19 +100,23 @@ private fun patrol(world: World, foe: Foe, mind: Mind, walker: Walker, pause: Do
     hold(foe, mind, Pose.STAND)
     val ticks = (pause * TICKS_PER_SECOND).roundToInt()
     val waits = mind.waits { ticks }
-    if (ticks > 0) face(world, foe, mind.facing + sweep(ticks - mind.ticksLeft!!, ticks))
-    if (!waits) nextLeg(mind)
+    if (ticks > 0) face(world, foe, mind.facing + sweep(foe, ticks - mind.ticksLeft!!, ticks))
+    if (!waits) nextLeg(foe, mind)
 }
 
-private fun nextLeg(mind: Mind) {
+private fun nextLeg(foe: Foe, mind: Mind) {
     mind.leg = (mind.leg + 1) % mind.route.size
-    mind.there = false
+    // With one point he is there already. A new start would make each look begin where the last one ended.
+    mind.there = distance(foe.pos, mind.route[mind.leg]) <= ON_IT_METRES
     mind.balked = false
     mind.ticksLeft = null
 }
 
-/** One look to the right, one to the left and back to the middle. */
-internal fun sweep(tick: Int, ticks: Int) = LOOK_ANGLE * sin(2 * PI * tick / ticks)
+/**
+ * One look to the right, one to the left and back to the middle. In a short time, or when he turns slowly, he looks less
+ * far aside, so that he can follow it and ends in the middle.
+ */
+internal fun sweep(foe: Foe, tick: Int, ticks: Int) = min(LOOK_ANGLE, foe.turnPerTick * ticks / (2 * PI)) * sin(2 * PI * tick / ticks)
 
 /**
  * Lets a calm man who is far away go on with his job for so many ticks at once, on the same path and with the same

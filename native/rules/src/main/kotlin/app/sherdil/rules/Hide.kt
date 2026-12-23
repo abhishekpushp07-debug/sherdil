@@ -39,7 +39,13 @@ val hider: Pilot = { world ->
     }
 }
 
-private fun World.hides(at: Vec2) = foes.none { it.hp > 0.0 && lineOfSight(this, it.pos, it.eyes, at, Stance.CROUCH.row.eyes) }
+private fun World.hides(at: Vec2): Boolean {
+    val man = Soldier(soldier.id, at, soldier.hp).also {
+        it.stance = Stance.CROUCH
+        it.raised = soldier.raised
+    }
+    return foes.none { it.hp > 0.0 && lineOfSight(this, it, man) }
+}
 
 private fun Shape.grown(by: Double): Shape = when (this) {
     is Shape.Circle -> Shape.Circle(x, y, r + by)
