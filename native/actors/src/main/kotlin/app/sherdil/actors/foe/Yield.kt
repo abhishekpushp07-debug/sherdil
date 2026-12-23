@@ -227,7 +227,7 @@ internal class Yield(private val seed: Long) {
 
         private fun lower(pose: Pose, local: Frame) {
             val inGun = local.inverse() * palm(Side.RIGHT).local
-            pose.reachHand(Side.RIGHT, Frame(if (near[Side.RIGHT.ordinal]) Vec3(0.21, 0.86, -0.20) else Vec3(0.33, 0.84, -0.02), turnY(-6.0) * turnX(-38.0)) * inGun, Vec3(0.5, -0.1, 1.0))
+            pose.reachHand(Side.RIGHT, (if (near[Side.RIGHT.ordinal]) Frame(Vec3(0.12, 0.92, -0.30), turnY(25.0) * turnX(-48.0)) else Frame(Vec3(0.33, 0.84, -0.02), turnY(-6.0) * turnX(-38.0))) * inGun, Vec3(0.5, -0.1, 1.0))
         }
 
         private fun raised() = AT_EASE.copy().also { pose ->
@@ -515,8 +515,7 @@ internal class Yield(private val seed: Long) {
 }
 
 private fun near(side: Side, home: Frame, cover: List<Cover>) = listOf(0.35, 0.48, 0.6).any { x ->
-    val at = (home * Vec3(side.sign * x, 0.0, -0.05)).let { Vec2(it.x, it.z) }
-    cover.any { it.shape.has(at) }
+    listOf(-0.05, -0.4).any { z -> (home * Vec3(side.sign * x, 0.0, z)).let { Vec2(it.x, it.z) }.let { at -> cover.any { it.shape.has(at) } } }
 }
 
 /** A gun that falls out of his hands, goes on by up to [away] and comes to lie on its side. */

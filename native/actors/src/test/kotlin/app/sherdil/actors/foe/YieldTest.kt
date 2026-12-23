@@ -247,7 +247,7 @@ class YieldTest {
             val seen = Measure(man.take, cover = cover)
             val end = Measure(man.take.takeLast(3), cover = cover)
             val up = Measure(man.take.subList(110, 120), cover = cover)
-            for ((what, worst) in listOf("hands up" to up.inside(), "sitting" to end.inside(), "gun in him" to end.gunInMan(), "sunk" to seen.sunk())) {
+            for ((what, worst) in listOf("all" to if (where == "ahead") up.inside() else seen.inside(), "hands up" to up.inside(), "sitting" to end.inside(), "gun in him" to end.gunInMan(), "sunk" to seen.sunk())) {
                 assertTrue(worst.value < 15, "wall $where, $seed: $what $worst")
             }
             assertTrue(seen.pastLimits().value < 1 && seen.kick(gun = false).value < 2.5, "wall $where, $seed")
