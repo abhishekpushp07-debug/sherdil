@@ -1,5 +1,10 @@
 # Landscape textures
 
+Sherdil’s floral wool runner is an original procedural design inspired by
+Kashmiri namda embroidery. Run `python3 -B materials/runner.py` from `app/`
+to rebuild its two mirrored dye masks. They occupy the alpha channel of
+the clamped foliage map. The RGB cutouts remain independent.
+
 These original 1K diffuse maps from [Poly Haven](https://polyhaven.com/license) are dedicated to the public domain under CC0. They are packaged locally. The application downloads nothing.
 
 | Map | Creator | File |

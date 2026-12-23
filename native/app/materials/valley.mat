@@ -511,9 +511,28 @@ fragment {
                                     float joint = smoothstep(.01,.58,border + .08*grain);
                                     // The doorway interrupts the perimeter shadow.
                                     tint *= mix(.48 + .52*joint, 1.0, pool);
-                                    tint *= yardShadow(pos.xz);
+                                    float footprint = yardShadow(pos.xz);
+                                    tint *= footprint;
                                     vec3 fibres = texture(materialParams_timber,wood.yx*vec2(1.0,.42),-.5).rgb;
                                     tint *= .61 + .88*fibres.g;
+                                    // The runner follows the entry aisle. Its 2.24 by 4.48 m
+                                    // footprint stops before the stores on all three sides.
+                                    highp vec2 rug = abs(pos.xz - vec2(54.3,95.55));
+                                    highp float edge = min(1.12 - rug.x, 2.24 - rug.y) + .013*grain;
+                                    if (edge > -.045) {
+                                        highp vec2 uv = rug / 2.24;
+                                        // Keep the two mirrored dye fields inside their atlas halves.
+                                        uv.x = clamp(uv.x,.008,.492);
+                                        float red = texture(materialParams_bough,uv,-.45).a;
+                                        float ivory = texture(materialParams_bough,uv+vec2(.5,.0),-.45).a;
+                                        vec3 wool = mix(vec3(.102,.139,.164),vec3(.389,.139,.101),red);
+                                        wool = mix(wool,vec3(.66,.53,.37),ivory);
+                                        float nap = .88 + age*.51 + grain*.20 + .37*(fibres.g - .46);
+                                        float cover = smoothstep(-.004,.009,edge);
+                                        col *= 1.0 - .47*smoothstep(-.045,.0,edge);
+                                        col = mix(col,wool*nap,cover);
+                                        tint = mix(tint,footprint,cover);
+                                    }
                                 }
                             }
                             col *= mix(tint, 1.0, smoothstep(7.0,22.0,dist));

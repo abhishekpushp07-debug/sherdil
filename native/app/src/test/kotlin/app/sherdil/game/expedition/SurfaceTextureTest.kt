@@ -37,6 +37,7 @@ class SurfaceTextureTest {
             "bough.r8" to ByteArray(count) { it.toByte() },
             "sedge.r8" to ByteArray(count) { (it / 256).toByte() },
             "spruce.r8" to ByteArray(count) { (it xor (it / 256)).toByte() },
+            "runner.r8" to ByteArray(count) { (it * 43 + 11).toByte() },
         )
         val map = foliageMasks { name ->
             object : ByteArrayInputStream(planes.getValue(name)) {
@@ -55,12 +56,12 @@ class SurfaceTextureTest {
             assertEquals(i % 256, map.pixels[4 * i].toInt() and 255)
             assertEquals(i / 256, map.pixels[4 * i + 1].toInt() and 255)
             assertEquals((i % 256) xor (i / 256), map.pixels[4 * i + 2].toInt() and 255)
-            assertEquals(255, map.pixels[4 * i + 3].toInt() and 255)
+            assertEquals((i * 43 + 11) and 255, map.pixels[4 * i + 3].toInt() and 255)
         }
     }
 
     @Test fun eachFoliageMaskMustFillExactlyOnePlane() {
-        for (bad in listOf("bough.r8", "sedge.r8", "spruce.r8")) {
+        for (bad in listOf("bough.r8", "sedge.r8", "spruce.r8", "runner.r8")) {
             fun malformed(delta: Int) = foliageMasks { name ->
                 ByteArrayInputStream(ByteArray(256 * 256 + if (name == bad) delta else 0))
             }

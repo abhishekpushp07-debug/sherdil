@@ -16,9 +16,13 @@ def audit(path):
             assert data, key
             return data
 
-        for name in ("grain", "bough", "relief", "sedge", "spruce"):
+        for name in ("grain", "bough", "relief", "sedge", "spruce", "runner"):
             field = get(name + ".r8")
             assert len(field) == 256 * 256 and max(field) - min(field) > 96, name
+            if name == "runner":
+                halves = [b"".join(field[i:i+128] for i in range(start, len(field), 256))
+                          for start in (0, 128)]
+                assert halves[0] != halves[1] and all(min(h) < 16 and max(h) > 220 for h in halves)
         for name in ("aerial_rocks_02", "cliff_side", "grass_ground", "rocky_trail",
                      "snow_01", "snow_03", "rough_wood", "old_stone_wall"):
             image = get(name + ".jpg")

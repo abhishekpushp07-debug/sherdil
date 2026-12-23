@@ -42,13 +42,13 @@ internal fun grainRelief(grain: ByteArray, relief: ByteArray): SurfaceTexture {
     return SurfaceTexture("grain", 256, 256, pixels, 2)
 }
 
-/** Three clamp-to-edge silhouettes, each kept in its own linear channel through mip generation. */
+/** Independent linear masks. The spare alpha plane carries the armoury textile. */
 internal fun foliageMasks(open: (String) -> InputStream): SurfaceTexture {
     val side = 256
     val pixels = ByteBuffer.allocateDirect(side * side * 4).order(ByteOrder.nativeOrder())
     val chunk = ByteArray(4096)
     // Only one source is open at a time. Absolute writes leave the upload position at zero.
-    for ((channel, name) in listOf("bough.r8", "sedge.r8", "spruce.r8").withIndex()) {
+    for ((channel, name) in listOf("bough.r8", "sedge.r8", "spruce.r8", "runner.r8").withIndex()) {
         DataInputStream(open(name)).use { input ->
             var offset = channel
             repeat(side * side / chunk.size) {
@@ -61,7 +61,6 @@ internal fun foliageMasks(open: (String) -> InputStream): SurfaceTexture {
             require(input.read() == -1) { "Unexpected bytes in $name" }
         }
     }
-    for (i in 3 until pixels.limit() step 4) pixels.put(i, 255.toByte())
     return SurfaceTexture("bough", side, side, pixels, 4)
 }
 

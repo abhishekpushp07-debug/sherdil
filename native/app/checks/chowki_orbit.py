@@ -70,9 +70,8 @@ def upload(ctx, program, apk, stream, mission=False):
     grain[::2], grain[1::2] = asset("grain.r8"), asset("relief.r8")
     textures["grain"] = ctx.texture((256, 256), 2, bytes(grain))
     foliage = bytearray(256 * 256 * 4)
-    for channel, name in enumerate(("bough", "sedge", "spruce")):
+    for channel, name in enumerate(("bough", "sedge", "spruce", "runner")):
         foliage[channel::4] = asset(name + ".r8")
-    foliage[3::4] = b"\xff" * (256 * 256)
     textures["bough"] = ctx.texture((256, 256), 4, foliage)
     for name, w, h in (("canopy", 512, 704), ("trailLight", 768, 1152)):
         textures[name] = ctx.texture((w, h), 1, stream.read(w*h))

@@ -11,3 +11,4 @@ python3 -B materials/relief.py
 python3 -B materials/bough.py
 python3 -B materials/spruce.py
 python3 -B materials/sedge.py
+python3 -B materials/runner.py
