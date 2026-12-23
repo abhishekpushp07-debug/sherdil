@@ -9,12 +9,19 @@ import app.sherdil.rules.Gait
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weather
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.headingOf
+import app.sherdil.rules.length
+import app.sherdil.rules.minus
+import app.sherdil.rules.slide
+import app.sherdil.rules.times
 import java.lang.reflect.Modifier
 import kotlin.math.PI
 import kotlin.test.Test
@@ -397,5 +404,59 @@ class SensesTest {
         val before = world.fingerprint()
         for (foe in world.foes) Senses.of(world)[foe].aware
         assertEquals(before, world.fingerprint())
+    }
+
+    @Test
+    fun `Senses · a pursuer first checks where he last saw him`() {
+        val walls = listOf(Shape.Box(52.0, 240.0, 20.0, 0.4), Shape.Box(5.0, 270.0, 12.0, 0.4), Shape.Box(84.0, 270.0, 12.0, 0.4))
+            .mapIndexed { index, shape -> Cover(50L + index, CoverKind.STONE_WALL_HIGH, shape, CoverKind.STONE_WALL_HIGH.hp) }
+        // Nobody hunts in the rules yet, so this one walks to his clue and stops there.
+        val hunt = GAME.with(Stage.AI) { world ->
+            val foe = world.foes[0]
+            val sense = Senses.of(world)[foe]
+            val way = (sense.clue ?: foe.pos) - foe.pos
+            if (!sense.seesNow && way.length > 0.2) {
+                foe.heading = headingOf(way)
+                foe.pos = slide(world, foe.pos, way * (0.1 / way.length)).end
+            }
+        }
+        class Chase(val lastSeen: Vec2, val path: List<Vec2>)
+
+        /** He runs behind the first wall in plain view and hides somewhere else without a sound. */
+        fun chase(kind: FoeKind, light: Weather, stance: Stance, hideout: Vec2, noise: Event? = null): Chase {
+            val world = duel(20.0, kind, walls, light)
+            hunt.play(world, 3)
+            assertTrue(world.sense.seesNow)
+            while (world.sense.seesNow) hunt.step(world, Input(mx = 0.8))
+            val lastSeen = checkNotNull(world.sense.lastSeen)
+            world.soldier.pos = hideout
+            world.soldier.stance = stance
+            val path = (1..600).map { tick ->
+                val rules = if (tick == 60 && noise != null) hunt.with(Stage.NOISE) { it.events += noise } else hunt
+                rules.step(world, Input())
+                assertFalse(world.sense.seesNow, "$kind saw him in his hideout")
+                world.foes[0].pos
+            }
+            assertEquals(lastSeen, world.sense.lastSeen)
+            return Chase(lastSeen, path)
+        }
+
+        val west = Vec2(10.0, 272.0)
+        val east = Vec2(90.0, 272.0)
+        for ((kind, light, stance) in listOf(
+            Triple(FoeKind.BANDOOKCHI, Weather.CLEAR, Stance.STAND),
+            Triple(FoeKind.PEHREDAR, Weather.FOG, Stance.CROUCH),
+            Triple(FoeKind.DHAAVA, Weather.CLEAR, Stance.PRONE),
+        )) {
+            val chase = chase(kind, light, stance, west)
+            assertTrue(distance(chase.path.last(), chase.lastSeen) <= 0.2, "$kind stopped at ${chase.path.last()}")
+            assertTrue(distance(chase.lastSeen, SOLDIER_AT) in 3.0..8.0, "${chase.lastSeen}")
+            assertEquals(chase.path, chase(kind, light, stance, east).path, "$kind knew where he went")
+
+            // A stone that lands later is a newer clue, wherever the soldier is.
+            val stone = Vec2(44.0, 238.0)
+            val lured = chase(kind, light, stance, west, Event.Noise(0, stone, 12.0))
+            assertTrue(distance(lured.path.last(), stone) <= 0.2, "$kind stopped at ${lured.path.last()}")
+        }
     }
 }
