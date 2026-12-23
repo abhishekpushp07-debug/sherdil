@@ -25,6 +25,7 @@ internal class ChapterSound(private val operation: Int) {
     private var wantsBed = true
     private var previousStep = -1
     private var previousReport: Baaz.Report? = null
+    private var lastLedgeTick = -1
     private var previousRounds = 0
     private var warned = false
 
@@ -60,6 +61,10 @@ internal class ChapterSound(private val operation: Int) {
         if (live && phase != previousStep) {
             if (operation == 2 && phase == 3) enqueue(BELL)
             if (operation == 3 && phase == 1) enqueue(CLIFF)
+        }
+        if (chapter is Rasad && chapter.ledgeShot && chapter.slideTick != lastLedgeTick) {
+            lastLedgeTick = chapter.slideTick
+            enqueue(LEDGE)
         }
         if (operation == 4 && chapter is Baaz) {
             val report = chapter.lastReport
@@ -175,6 +180,7 @@ private const val SNIPER = 2
 private const val CRISIS = 3
 private const val BELT = 4
 private const val RIFLE = 5
+private const val LEDGE = 6
 private const val RATE = ChapterSound.RATE
 private val waveTable = FloatArray(2048) { sin(2 * PI * it / 2048).toFloat() }
 private fun wave(phase: Int) = waveTable[phase ushr 21]
@@ -192,6 +198,7 @@ private object ChapterClips {
         ChapterClip(crisis(), .48f, .54f, 372, .10f),
         ChapterClip(CombatCues.synthesize(CombatCue.LMG), .37f, .36f, 1883, .12f),
         ChapterClip(CombatCues.synthesize(CombatCue.DMR), .42f, .38f, 2320, .14f),
+        ChapterClip(CombatCues.synthesize(CombatCue.AK), .23f, .43f, 2176, .15f),
     )
 
     private fun bell(): FloatArray {

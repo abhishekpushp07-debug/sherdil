@@ -6,6 +6,7 @@ import app.sherdil.actors.rig.JOINTS
 import app.sherdil.game.campaign.Feature
 import app.sherdil.game.campaign.ChapterSound
 import app.sherdil.game.campaign.routeProp
+import app.sherdil.game.campaign.airborneRock
 import app.sherdil.game.campaign.routeScenery
 import app.sherdil.game.campaign.routeTerrain
 import app.sherdil.rules.Weapon
@@ -166,6 +167,7 @@ internal class ValleyData(
                 // Build offline on the asset worker. Skip the outpost and its two lighting atlases.
                 val terrain = routeTerrain(operation)
                 for (kind in Feature.entries) routeProp(kind)
+                if (operation == 3) airborneRock()
                 val maps = listOf(grainRelief(bytes("grain.r8"), bytes("relief.r8")),
                     foliageMasks { assets.open("materials/$it") }, color("meadow", "grass_ground"),
                     color("gravel", "rocky_trail", 1), color("cliff", "cliff_side"),

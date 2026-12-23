@@ -28,7 +28,7 @@ internal class ChapterCast(val patrol: PatrolStart) {
         var used = false
     }
 
-    private class Marker(val kind: FoeKind, val at: Vec2) {
+    private class Marker(val kind: FoeKind, val at: Vec2, val lift: Double = .0) {
         var used = false
     }
 
@@ -39,12 +39,17 @@ internal class ChapterCast(val patrol: PatrolStart) {
     private val markers = ArrayList<Marker>()
     private val glints = ArrayList<Vec2>()
     private val nearestHero = compareBy<Marker> { distance(it.at, hero.pos) }
-    private val observeScene = SceneSink { kind, x, y, _ ->
-        if (x.isFinite() && y.isFinite()) when (kind) {
-            Feature.GUARD -> markers.add(Marker(FoeKind.BANDOOKCHI, point(x, y)))
-            Feature.SNIPER -> markers.add(Marker(FoeKind.NISHANCHI, point(x, y)))
-            Feature.GLINT -> glints.add(point(x, y))
-            else -> Unit
+    private val observeScene = object : SceneSink {
+        override fun put(kind: Feature, x: Double, y: Double, scale: Double) =
+            elevated(kind, x, y, scale, .0, .0)
+
+        override fun elevated(kind: Feature, x: Double, y: Double, scale: Double, lift: Double, roll: Double) {
+            if (x.isFinite() && y.isFinite()) when (kind) {
+                Feature.GUARD -> markers.add(Marker(FoeKind.BANDOOKCHI, point(x, y), lift))
+                Feature.SNIPER -> markers.add(Marker(FoeKind.NISHANCHI, point(x, y), lift))
+                Feature.GLINT -> glints.add(point(x, y))
+                else -> Unit
+            }
         }
     }
     private val sniper: Foe
@@ -130,10 +135,39 @@ internal class ChapterCast(val patrol: PatrolStart) {
 
         Rules.EMPTY.step(world, Input())
         if (chapter is Baaz) observeDuel(chapter, reply, speed)
+        if (chapter is Rasad && chapter.ledgeShot) {
+            val gunner = roster.firstOrNull { it.visible && it.body.raised > .0 }?.body
+            if (gunner != null) incoming(gunner, gunner.pos, hero.pos, chapter.ledgeDamage)
+        }
         started = true
         // Force all visible rigs to see every settled tick, even if Filament has no frame to submit.
         patrol.pose(hero.id)
-        if (chapter is Baaz) patrol.session.bursts.observe(world)
+        if (chapter is Baaz || chapter is Rasad) patrol.session.bursts.observe(world)
+        if (chapter is Rasad) {
+            val age = chapter.slideTick - Rockslide.IMPACT
+            if (age in 0..14 && age % 2 == 0) {
+                for (i in 0..4) {
+                    val east = 77.8 + 1.26 * i + .14 * (age % 5)
+                    val south = 392.85 + .057 * age - .12 * i
+                    patrol.session.bursts.groundDebris(world.tick - 1, 100 + i, east, south)
+                }
+            }
+        }
+    }
+
+    private fun incoming(shooter: Foe, from: Vec2, at: Vec2, damage: Int) {
+        val gun = shooter.kind.weapon
+        world.events += Event.Shot(shooter.id, gun, from, at, hero.id)
+        if (damage > 0) {
+            world.events += Event.Hit(shooter.id, hero.id, at, damage.toDouble(),
+                Cause.BULLET, from, gun, null, false)
+        } else {
+            // A passing round bites into the ground in front of the protected player.
+            val side = if (from.x < at.x) -.88 else .88
+            val impact = Vec2(at.x + side, at.y - 1.75)
+            world.events += Event.Miss(shooter.id, gun, hero.id, impact)
+            world.events += Event.Impact(impact, null)
+        }
     }
 
     /** Mirror resolved chapter events in the pose world. Never run a second combat simulation. */
@@ -142,18 +176,7 @@ internal class ChapterCast(val patrol: PatrolStart) {
         if (started && report != null && report.serial > lastReport) {
             val from = point(report.sourceEast, report.sourceNorth)
             val at = point(report.listenerEast, report.listenerNorth)
-            val gun = sniper.kind.weapon
-            world.events += Event.Shot(sniper.id, gun, from, at, hero.id)
-            if (report.damage > 0) {
-                world.events += Event.Hit(sniper.id, hero.id, at, report.damage.toDouble(),
-                    Cause.BULLET, from, gun, null, false)
-            } else {
-                // A passing round bites into the ground in front of the protected player.
-                val side = if (from.x < at.x) -.88 else .88
-                val impact = Vec2(at.x + side, at.y - 1.75)
-                world.events += Event.Miss(sniper.id, gun, hero.id, impact)
-                world.events += Event.Impact(impact, null)
-            }
+            incoming(sniper, from, at, report.damage)
         }
         lastReport = report?.serial ?: 0
 
@@ -197,10 +220,11 @@ internal class ChapterCast(val patrol: PatrolStart) {
         val travel = marker.at - body.pos
         val sniper = marker.kind == FoeKind.NISHANCHI
         body.pos = marker.at
+        body.raised = marker.lift
         body.velocity = if (continuing) travel * (1.0 / DT) else zero
         body.stance = if (sniper) Stance.CROUCH else Stance.STAND
-        body.aiming = sniper
-        if (!continuing || sniper) body.heading = headingOf(hero.pos - body.pos)
+        body.aiming = sniper || marker.lift > .0
+        if (!continuing || body.aiming) body.heading = headingOf(hero.pos - body.pos)
         else if (travel.length > .001) body.heading = headingOf(travel)
         marker.used = true
         slot.used = true

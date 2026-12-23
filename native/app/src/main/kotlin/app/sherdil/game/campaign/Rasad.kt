@@ -19,6 +19,10 @@ internal class Rasad : Chapter {
 
     private var elapsed = 0
     private var phaseTicks = 0
+    val slideTick get() = if (step == 1) phaseTicks else -1
+    val ledgeShot get() = step == 1 && (phaseTicks == 29 || phaseTicks > 0 && phaseTicks % 150 == 0)
+    var ledgeDamage = 0
+        private set
     private var living = COLUMN_SIZE
     private var lead = -2.0
     private var caches = 0
@@ -173,9 +177,11 @@ internal class Rasad : Chapter {
                 if (arrived == living && near(0.0, DEPOT, 3.5)) result = Result.WON
             }
         }
-        if ((step == 1 || step == 3) && phaseTicks % 150 == 0 && phaseTicks > 0 &&
-            abs(x) < 6.0 && !input.low && (step == 1 || y > 68.0)
-        ) hp -= 18
+        // A warning shot opens the ambush. Subsequent volleys punish standing on the road.
+        val exposed = abs(x) < 6.0 && !input.low
+        ledgeDamage = if (ledgeShot && phaseTicks >= 150 && exposed) min(18, hp.coerceAtLeast(0)) else 0
+        hp -= ledgeDamage
+        if (step == 3 && phaseTicks % 150 == 0 && phaseTicks > 0 && exposed && y > 68.0) hp -= 18
         hp = hp.coerceAtLeast(0)
         if (living < MIN_MULES || hp == 0) result = Result.LOST
     }
@@ -315,10 +321,9 @@ internal class Rasad : Chapter {
         if (caches and 1 == 0) out.put(Feature.CACHE, -10.0, 13.0)
         if (caches and 2 == 0) out.put(Feature.CACHE, 10.0, 77.0)
         if (!charge) out.put(Feature.LOOT, -8.0, 32.0)
+        if (step <= 1) Rockslide.scene(slideTick, out) else Rockslide.cliff(out)
         if (step == 1) {
-            out.put(Feature.ROCK, 0.0, 39.0, 3.1)
-            out.put(Feature.ROCK, 3.0, 40.0, 1.8)
-            out.put(Feature.GUARD, 9.0, 44.0)
+            out.elevated(Feature.GUARD, 9.0, 44.0, 1.0, Rockslide.LEDGE, .0)
             if (fuse > 0) out.put(Feature.DANGER, 0.0, 39.0, BLAST_RADIUS)
         }
         if (blast > 0) out.put(Feature.BLAST, 0.0, 39.0, 2.6)

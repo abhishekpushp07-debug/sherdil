@@ -88,7 +88,7 @@ internal class ValleyRenderer(data: ValleyData) {
                 } else {
                     route = RouteLayer(engine, scene, instance, ::entity, releases::addFirst)
                 }
-                if (data.operation == 0 || data.operation == 4) {
+                if (data.operation == 0 || data.operation in 3..4) {
                     shots = ShotLayer(engine, scene, data.mission.shots, ::entity, releases::addFirst)
                 }
             } else {

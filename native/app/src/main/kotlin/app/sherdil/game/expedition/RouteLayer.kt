@@ -4,6 +4,8 @@ import app.sherdil.game.campaign.ChapterRun
 import app.sherdil.game.campaign.Feature
 import app.sherdil.game.campaign.SceneSink
 import app.sherdil.game.campaign.routeProp
+import app.sherdil.game.campaign.airborneRock
+import app.sherdil.game.campaign.rockTransform
 import app.sherdil.game.campaign.routeDressing
 import com.google.android.filament.*
 import com.google.android.filament.VertexBuffer.AttributeType
@@ -67,6 +69,17 @@ internal class RouteLayer(
 
     private val pools = arrayOfNulls<Pool>(Feature.entries.size)
     private val matrix = FloatArray(16).apply { this[15] = 1f }
+    private val airborne = FloatArray(16)
+    private var movingRocks: Pool? = null
+
+    override fun elevated(kind: Feature, x: Double, y: Double, scale: Double, lift: Double, roll: Double) {
+        if (kind != Feature.ROCK || lift == .0 && roll == .0) return put(kind, x, y, scale)
+        if (y - north !in -10.0..75.0) return
+        val pool = movingRocks ?: Pool(airborneRock()).also { movingRocks = it }
+        rockTransform(airborne, x, y, scale, lift, roll)
+        engine.transformManager.setTransform(pool.next(), airborne)
+    }
+
     private var east = .0
     private var north = .0
 
@@ -94,5 +107,6 @@ internal class RouteLayer(
         chapter.scene(this)
         routeDressing(run.operation, north, this)
         for (pool in pools) pool?.end()
+        movingRocks?.end()
     }
 }

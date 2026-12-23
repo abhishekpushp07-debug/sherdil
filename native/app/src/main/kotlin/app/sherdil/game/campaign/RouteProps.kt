@@ -311,8 +311,29 @@ private fun PropMesh.tree() {
     }
 }
 
-private fun PropMesh.rock() {
-    shadow(.99, .77)
+private val looseStone by lazy { PropMesh().apply { rock(false) }.batch() }
+
+internal fun airborneRock(): Batch = looseStone
+
+/** Roll about the centre of the rock. Its contact disc is reserved for the settled mesh. */
+internal fun rockTransform(matrix: FloatArray, x: Double, y: Double, scale: Double, lift: Double, roll: Double) {
+    val c = cos(roll)
+    val s = sin(roll)
+    val pivot = .58 * scale
+    matrix.fill(0f)
+    matrix[0] = (scale * c).toFloat()
+    matrix[1] = (scale * s).toFloat()
+    matrix[4] = -matrix[1]
+    matrix[5] = matrix[0]
+    matrix[10] = scale.toFloat()
+    matrix[12] = (80.0 + x + pivot * s).toFloat()
+    matrix[13] = (lift + pivot * (1 - c)).toFloat()
+    matrix[14] = (430.0 - y).toFloat()
+    matrix[15] = 1f
+}
+
+private fun PropMesh.rock(landed: Boolean = true) {
+    if (landed) shadow(.99, .77)
     val offsets = doubleArrayOf(1.02, .86, 1.0, .88, 1.04, .93, .82, .95, .88)
     fun rim(row: Int, column: Int): Point {
         val i = column % offsets.size

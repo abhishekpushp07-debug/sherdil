@@ -54,6 +54,11 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
     private var previous: World? = null
     private var completed = -1L
 
+    /** Reuse the bounded ground-debris pass, independent of shots and hit markers. */
+    fun groundDebris(tick: Long, ordinal: Int, east: Double, south: Double) {
+        active.emit(BurstKind.MISS, tick, ordinal, Vec3(east, .04, south), surface = Surface.GROUND)
+    }
+
     fun finishFrame() {
         cases.finishFrame()
         for (i in active.indices) active[i].age++

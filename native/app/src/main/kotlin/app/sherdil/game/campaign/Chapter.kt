@@ -38,6 +38,10 @@ internal enum class Feature {
 internal fun interface SceneSink {
     /** Use scale 1 for normal-size objects. DANGER/SAFE/TRACK use scale as radius in metres. */
     fun put(kind: Feature, x: Double, y: Double, scale: Double)
+
+    /** Map and HUD consumers need just the ground projection. */
+    fun elevated(kind: Feature, x: Double, y: Double, scale: Double, lift: Double, roll: Double) =
+        put(kind, x, y, scale)
 }
 
 internal fun SceneSink.put(kind: Feature, x: Double, y: Double) = put(kind, x, y, 1.0)
