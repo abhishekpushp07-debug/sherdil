@@ -100,12 +100,19 @@ class NoiseTest {
     }
 
     @Test
-    fun `Noise · a roll is heard once, where it began`() {
+    fun `Noise · a roll is heard once, a step from where it began`() {
         val world = duel(30.0).also { it.foes[0].heading = 0.0 }
         assertEquals(emptyList(), noises(world, 1))
         world.soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
-        val roll = Event.Noise(world.soldier.id, SOLDIER_AT, 14.0)
-        assertEquals(listOf(2L to roll), noises(world, 1))
+        // He moves before anyone listens: 3.5 metres in 15 ticks.
+        fun assertHeard(tick: Long, from: Vec2, heard: List<Pair<Long, Event>>) {
+            val (at, noise) = heard.single()
+            noise as Event.Noise
+            assertEquals(Triple(tick, world.soldier.id, 14.0), Triple(at, noise.who, noise.radius))
+            assertEquals(from.x, noise.at.x, 1e-9)
+            assertEquals(from.y - 3.5 / 15, noise.at.y, 1e-9)
+        }
+        assertHeard(2, SOLDIER_AT, noises(world, 1))
 
         // A copy in the middle of a roll knows that this one was already heard, and so does the fingerprint.
         val copy = world.copy()
@@ -116,8 +123,9 @@ class NoiseTest {
 
         world.soldier.action = null
         assertEquals(emptyList(), noises(world, 5))
+        val second = world.soldier.pos
         world.soldier.action = Action.Roll(heading = 0.0, ticksLeft = 15)
-        assertEquals(listOf(8L to roll), noises(world, 5))
+        assertHeard(8, second, noises(world, 5))
     }
 
     private fun noise(at: Vec2, radius: Double, who: Long = 0) = Event.Noise(who, at, radius)
@@ -148,6 +156,7 @@ class NoiseTest {
         val friends = listener(5.0)
         val friend = friends.addFoe(FoeKind.PEHREDAR, Vec2(12.0, 10.0))
         friends.hears(noise(spot, 80.0, who = friend), noise(spot, 80.0, who = 3))
+        friends.hears(Event.Step(friend, spot, Surface.GROUND, 14.0))
         friends.foes[1].hp = 0.0
         friends.hears(noise(spot, 80.0, who = friend))
         assertEquals(null, friends.sense.heard)

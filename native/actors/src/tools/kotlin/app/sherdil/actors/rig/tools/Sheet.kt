@@ -47,6 +47,6 @@ fun watch(
     name: String, seconds: Double, frames: Int, columns: Int = 6, width: Int = 300, height: Int = 420, light: Light = Light(),
     camera: (Double) -> Camera, scene: (Double) -> List<Item>,
 ): File = sheet(name, columns, List(frames) { i ->
-    val time = seconds * i / (frames - 1)
+    val time = if (frames == 1) 0.0 else seconds * i / (frames - 1)
     Cell("%.2f s".format(time), draw(scene(time), camera(time), width, height, light))
 })

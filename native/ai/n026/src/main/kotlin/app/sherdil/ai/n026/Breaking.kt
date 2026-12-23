@@ -20,8 +20,8 @@ import kotlin.math.abs
 /** Ways out along the edge keep a man's own width from it. */
 private const val EDGE = 0.35
 
-/** This close to the way out he is through it. */
-private const val AT_EXIT = 1.0
+/** This close to a way out or a shelter, a man is there. */
+internal const val ARRIVED = 1.0
 
 /** A man gives up only to a soldier who is this near. */
 private const val CORNERED = 20.0
@@ -146,7 +146,7 @@ internal fun Morale.runAway(world: World, below: Below) {
                 flight.turnBack(world.tick)
             }
         }
-        if (distance(foe.pos, flight.to) <= AT_EXIT) escape(world, foe)
+        if (distance(foe.pos, flight.to) <= ARRIVED) escape(world, foe)
     }
 }
 

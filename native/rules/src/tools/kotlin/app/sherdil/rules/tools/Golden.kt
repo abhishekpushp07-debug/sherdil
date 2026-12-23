@@ -1,20 +1,39 @@
 package app.sherdil.rules.tools
 
+import app.sherdil.rules.Calibre
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Status
+import app.sherdil.rules.World
+import app.sherdil.rules.fighter
+import app.sherdil.rules.fingerprint
 import app.sherdil.rules.run
 import app.sherdil.rules.scenarios.SCENARIOS
+import app.sherdil.rules.scenarios.range
 import java.io.File
 import kotlin.system.exitProcess
 
 private const val TICKS = 900L
 
-/** Every small scenario with every pilot, on five seeds. The crowd is for timing. */
+/** Every small scenario with every pilot but the fighter, on five seeds. The crowd is for timing. */
 private fun goldenRows(): List<String> = (SCENARIOS - "crowd").flatMap { (name, scenario) ->
-    PILOTS.flatMap { (pilot, player) ->
+    (PILOTS - "fighter").flatMap { (pilot, player) ->
         (1L..5L).map { seed ->
             "$name $pilot $seed ${scenario().run(seed, Rules.BASE, player(seed), TICKS).fingerprint}"
         }
     }
+} + (1L..5L).map { "range fighter $it ${shortFight(it).fingerprint()}" }
+
+/** The fighter on the range with seven rounds for his rifle, so he has to load it once and then turn to the pistol. */
+fun shortFight(seed: Long, watch: (World) -> Unit = {}): World {
+    val world = range().world(seed)
+    val soldier = world.soldier
+    checkNotNull(soldier.gun).rounds = 3
+    soldier.ammo.take(Calibre.MM556, soldier.ammo[Calibre.MM556] - 4)
+    while (world.tick < TICKS && world.status == Status.PLAYING) {
+        Rules.BASE.step(world, fighter(world))
+        watch(world)
+    }
+    return world
 }
 
 /** Names every run whose fingerprint differs from the recorded one. */

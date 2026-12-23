@@ -1,5 +1,6 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.pressure.withPressure
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
@@ -20,7 +21,8 @@ enum class Mood { CALM, SEARCHING, ENGAGED }
  */
 data class Contact(val place: Vec2, val seen: Long, val message: Long, val blur: Double = 0.0) {
     /** Newer news replaces older news, and a clear place always replaces a vague one. */
-    internal fun beats(held: Contact?) = held == null || seen > held.seen || blur == 0.0 && held.blur > 0.0
+    internal fun beats(held: Contact?) = held == null || beats(held.seen, held.blur)
+    internal fun beats(tick: Long, vague: Double) = seen > tick || blur == 0.0 && vague > 0.0
 
     internal fun digest(into: Digest) = with(into) {
         add(place)
@@ -115,8 +117,11 @@ class Squads private constructor(private val plan: SquadPlan) : Part {
     /** Radio reports that have not arrived yet, oldest first. */
     internal val messages = mutableListOf<Message>()
 
-    /** When the newest contact that went out by radio was seen. Nobody sends news as old again, although a radio man who was far then missed it. */
+    /** When the newest contact that went out by radio was seen. Every radio man has had it since, so nobody sends it again. */
     internal var aired = -1L
+
+    /** The places the author chose where men may join the fight. */
+    val entries: List<EntryPoint> get() = plan.entries
 
     /** In id order. */
     val all: Collection<Squad> get() = byId.values
@@ -184,8 +189,8 @@ internal fun activeFoes(world: World): Map<Long, Foe> {
     return world.foes.filter { it.hostile && !senses[it].far }.associateBy { it.id }
 }
 
-/** Squads that talk and act together. Add this after the rules for senses, minds and fighting. */
-fun Rules.withSquads(): Rules = this
+/** Squads that talk and act together, on top of pressure. */
+fun Rules.withSquads(): Rules = withPressure()
     .with(Stage.AI) { world ->
         val squads = Squads.own(world)
         squads.enlist(world)

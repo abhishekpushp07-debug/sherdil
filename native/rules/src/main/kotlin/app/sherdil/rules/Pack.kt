@@ -76,7 +76,7 @@ internal fun takeIntoPack(world: World, item: Item) {
 }
 
 /** Takes up to this many units out of the bag or the reserve and answers with how many came out. The last stack empties first. */
-private fun takeOut(soldier: Soldier, row: ItemRow, count: Int): Int {
+internal fun takeOut(soldier: Soldier, row: ItemRow, count: Int): Int {
     if (row.calibre != null) return soldier.ammo.take(row.calibre, count)
     var left = count
     for (index in soldier.bag.indices.reversed()) {
@@ -91,7 +91,9 @@ private fun takeOut(soldier: Soldier, row: ItemRow, count: Int): Int {
 }
 
 /** Loose rounds of one calibre are one pile, so they leave the reserve as plain ones. */
-private val PLAIN_ROUNDS = Calibre.entries.associateWith { checkNotNull(itemRow("ammo_${it.id}_ball")) }
+private val PLAIN_ROUNDS = Calibre.entries.map { checkNotNull(itemRow("ammo_${it.id}_ball")) }
+
+internal fun plainRounds(calibre: Calibre) = PLAIN_ROUNDS[calibre.ordinal]
 
 /** After a change to a smaller pack, the heaviest units fall until the rest fits. In a tie the bag goes before the reserve. */
 internal fun dropOverflow(world: World) {
@@ -99,7 +101,7 @@ internal fun dropOverflow(world: World) {
     while (true) {
         val excess = soldier.carriedTenths - packCapacity(soldier.pack) * 10
         if (excess <= 0) return
-        val packed = soldier.bag.map { it.row } + PLAIN_ROUNDS.values.filter { soldier.ammo[checkNotNull(it.calibre)] > 0 }
+        val packed = soldier.bag.map { it.row } + PLAIN_ROUNDS.filter { soldier.ammo[checkNotNull(it.calibre)] > 0 }
         val heaviest = packed.maxBy { it.tenths }
         val enough = (excess + heaviest.tenths - 1) / heaviest.tenths
         putDown(world, heaviest.id, takeOut(soldier, heaviest, enough))
