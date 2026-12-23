@@ -12,7 +12,6 @@ import android.graphics.Typeface
 import android.util.SparseArray
 import android.view.MotionEvent
 import android.view.View
-import app.sherdil.firstnight.ChowkiId
 import app.sherdil.firstnight.DEVICE
 import app.sherdil.firstnight.Floor
 import app.sherdil.firstnight.Night
@@ -50,18 +49,20 @@ internal fun fieldObjective(view: NightView, floor: Floor, rise: Double, device:
         return FieldObjective(if (roof) "Light the signal" else "Reach the roof",
             if (roof || climbing) step.at else view.target, if (roof || climbing) 3.0 else 0.0)
     }
+    // The nearby action can belong to optional loot. Only a required device can redirect the marker.
+    val supply = device?.takeIf { it.itemId == DEVICE && (step is Step.Plant || step is Step.Defend) }
     val title = when (step) {
         is Step.Reach -> "Reach the armoury"
-        is Step.Plant -> if (device != null) "Pick up claymores" else "Plant the claymores"
+        is Step.Plant -> if (supply != null) "Pick up claymores" else "Plant the claymores"
         is Step.Defend -> when {
-            device != null -> "Find a claymore"
+            supply != null -> "Find a claymore"
             view.target != null -> "Finish planting"
             else -> "Hold the signal hut"
         }
         is Step.Collect -> "Recover the radio"
         else -> "Chowki 7"
     }
-    return FieldObjective(title, device?.pos ?: view.target, device?.raised ?: 0.0)
+    return FieldObjective(title, supply?.pos ?: view.target, supply?.raised ?: 0.0)
 }
 
 /** One overlay and one hit map. Positions below use a 720-unit short side in either orientation. */
@@ -465,9 +466,10 @@ internal class NightHud(
         val color = if (enabled) green else gold
         label(if (enabled) "AUTO" else "HOLD", fire.right - 51f, fire.top + 37f, 23f, color)
         label("FIRE", fire.right - 51f, fire.top + 62f, 20f)
-        if (mission.button != null) {
+        val prompt = session.fieldPrompt()
+        if (prompt != null) {
             drawRoundRect(use, 16f, 16f, ink(gold))
-            label(actionTitle(), use.centerX(), use.centerY() + 8f, 23f, dark)
+            label(prompt, use.centerX(), use.centerY() + 8f, 23f, dark)
             val pct = mission.progress.toFloat().coerceIn(0f, 1f)
             if (pct > 0f) drawRect(use.left + 10f, use.bottom - 15f, use.left + 10f + (use.width() - 20f) * pct, use.bottom - 9f, ink(dark))
         }
@@ -483,23 +485,6 @@ internal class NightHud(
         symbol(if (on) gold else cream)
         label(title, 0f, 40f, 21f)
         restore()
-    }
-
-    private fun actionTitle(): String = when (val id = mission.button) {
-        ChowkiId.SOUTH_SPOT, ChowkiId.EAST_SPOT -> "Hold to plant"
-        ChowkiId.FIRE -> "Hold to light"
-        ChowkiId.RADIO -> "Take radio"
-        else -> when (world.items.find { it.id == id }?.itemId) {
-            "claymore" -> "Claymore"
-            "bandage" -> "Bandage"
-            "firstaid" -> "First aid"
-            "vest1" -> "Take vest"
-            "helmet1" -> "Helmet"
-            "pack1" -> "Take pack"
-            "ak" -> "Take AK"
-            "pistol" -> "Take pistol"
-            else -> "Pick up"
-        }
     }
 
     private fun ending(c: Canvas) = with(c) {

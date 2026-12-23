@@ -15,6 +15,16 @@ class SignalObjectiveTest {
     private val night = Night.of(session.world)
     private val mark = session.view.copy(step = night.mark, target = STAIR_FOOT)
 
+    @Test fun anOfferedCacheCannotReplaceAnyMissionMarkerEvenWhenMistakenForASupply() {
+        val cache = session.world.items.single { it.id == night.mission.cache }
+        assertEquals(310L, cache.id)
+        for (step in night.mission.steps) {
+            val view = session.view.copy(step = step, button = cache.id)
+            val goal = fieldObjective(view, Floor.OUTSIDE, 0.0)
+            assertEquals(goal, fieldObjective(view, Floor.OUTSIDE, 0.0, cache))
+        }
+    }
+
     @Test fun courtyardAndRoomPointToTheFootWhileOnlyTheRoofOffersTheSignal() {
         for (floor in listOf(Floor.OUTSIDE, Floor.ROOM)) {
             val approach = fieldObjective(mark, floor, 0.0)

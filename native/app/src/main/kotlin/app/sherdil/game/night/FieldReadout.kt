@@ -1,7 +1,34 @@
 package app.sherdil.game.night
 
+import app.sherdil.firstnight.ChowkiId
+import app.sherdil.firstnight.DEVICE
+import app.sherdil.firstnight.Night
+import app.sherdil.rules.SUPPRESSOR
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.TICKS_PER_SECOND
+
+/** Only name a hidden item once the mission has counted the search, even if it did not fit. */
+internal fun NightSession.fieldPrompt(): String? {
+    val id = view.button ?: return null
+    if (!view.goals.cacheFound && id == Night.of(world).mission.cache) return "Search"
+    return when (id) {
+        ChowkiId.SOUTH_SPOT, ChowkiId.EAST_SPOT -> "Hold to plant"
+        ChowkiId.FIRE -> "Hold to light"
+        ChowkiId.RADIO -> "Take radio"
+        else -> when (world.items.find { it.id == id }?.itemId) {
+            DEVICE -> "Claymore"
+            SUPPRESSOR -> "Suppressor"
+            "bandage" -> "Bandage"
+            "firstaid" -> "First aid"
+            "vest1" -> "Take vest"
+            "helmet1" -> "Helmet"
+            "pack1" -> "Take pack"
+            "ak" -> "Take AK"
+            "pistol" -> "Take pistol"
+            else -> "Pick up"
+        }
+    }
+}
 
 internal data class Ammunition(
     val title: String,
