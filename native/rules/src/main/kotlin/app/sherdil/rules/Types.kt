@@ -123,7 +123,10 @@ class Aim {
     var tapped: Long? = null
     var tappedHiddenTicks = 0
 
-    /** Where the soldier last saw him. */
+    /** The foe he keeps facing while a new magazine goes in, when he has no target. */
+    var watched: Long? = null
+
+    /** Where the soldier last saw the one he chose or watches. */
     var tappedAt: Vec2? = null
 
     /** The next target or gun must settle from the beginning. */
@@ -140,6 +143,7 @@ class Aim {
         it.settledGun = settledGun
         it.tapped = tapped
         it.tappedHiddenTicks = tappedHiddenTicks
+        it.watched = watched
         it.tappedAt = tappedAt
     }
 
@@ -150,6 +154,7 @@ class Aim {
         addOptional(settledGun) { add(it) }
         addOptional(tapped) { add(it) }
         add(tappedHiddenTicks)
+        addOptional(watched) { add(it) }
         addOptional(tappedAt) { add(it) }
     }
 }
