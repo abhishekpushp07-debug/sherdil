@@ -41,7 +41,7 @@ val Found.rounds get() = assertIs<Found.Game>(this).world.soldier.gun!!.rounds
 /** The real disk, with the way a desktop has to sync a folder. */
 fun disk(folder: File): Files = DiskFiles(folder) { FileChannel.open(it.toPath(), StandardOpenOption.READ).use { open -> open.force(true) } }
 
-private val OWNERS = listOf(SensesCodec, MindsCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec, DirectorCodec)
+val OWNERS = listOf(SensesCodec, MindsCodec, FightingCodec, PressureCodec, SquadsCodec, MoraleCodec, DirectorCodec)
 
 /** The owners' codecs, and a stand-in for each part that has none. */
 fun codecsFor(world: World, owners: List<PartCodec<*>> = OWNERS) = owners + (world.parts.keys - owners.map { it.name }.toSet()).map(::StandInCodec)
