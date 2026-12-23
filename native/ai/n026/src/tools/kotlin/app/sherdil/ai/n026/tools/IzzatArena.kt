@@ -11,14 +11,17 @@ import app.sherdil.ai.pressure.throwGrenade
 import app.sherdil.ai.squads.PlannedSquad
 import app.sherdil.ai.squads.SquadPlan
 import app.sherdil.rules.Cause
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Guard
 import app.sherdil.rules.Hit
 import app.sherdil.rules.Holding
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioFoe
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Vec2
@@ -27,6 +30,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
 import app.sherdil.rules.distance
 import app.sherdil.rules.distanceToLine
+import app.sherdil.rules.guard
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
 
@@ -47,8 +51,8 @@ private const val CLOSE = 1.5
 /** The launchers are no part of this. They never fire by themselves, and their blast is no aimed round. */
 private val GUNS = Weapon.entries.filter { it.firstMode != null && it.rpm > 0.0 }
 
-/** What the player's finger does while the gun fires by itself. */
-private enum class Finger(val on: Long?) { NONE(null), ON_THE_PRISONER(PRISONER), ON_THE_MAN_BEHIND_HIM(BEHIND) }
+/** What the player's finger does while the gun fires by itself. For blind fire he ducks behind sandbags. */
+private enum class Finger(val on: Long?) { NONE(null), BLIND(null), ON_THE_PRISONER(PRISONER), ON_THE_MAN_BEHIND_HIM(BEHIND) }
 
 /** The soldier's guns and his blade never hurt a man who gave up. His grenade does, and it costs him. */
 internal fun izzatArena(): String {
@@ -66,7 +70,7 @@ internal fun izzatArena(): String {
         sentStraightAtHim(seed)
         grenade(seed)
     }
-    println("Rounds within $CLOSE m of the prisoner: " + close.entries.joinToString { (gun, rounds) -> "${gun.id}: $rounds" })
+    println("Rounds aimed past him within $CLOSE m: " + close.entries.joinToString { (gun, rounds) -> "${gun.id}: $rounds" })
     println("Ticks in which the soldier held his fire for him: $held")
     println("Grenades that hurt him: $SEEDS, and izzat 75 after each")
     return "checked $SEEDS"
@@ -125,15 +129,19 @@ private fun burst(seed: Long, gun: Weapon, finger: Finger): Burst {
     // Two gunmen who aim by turns keep a slow gun turning between them: the sniper's rifle needs 1.6 s to settle, and never fired in 6 s
     // at a chance of 0.9. So the second one is there only when the finger is on him.
     if (finger != Finger.ON_THE_MAN_BEHIND_HIM) world.foes.removeAll { it.id == BEHIND }
+    val blind = finger == Finger.BLIND
+    if (blind) world.addCover(CoverKind.SANDBAG_WALL, Shape.Box(48.0, 49.0, 4.0, 0.4))
     val hp = world.foe(PRISONER)!!.hp
     var close = 0
     var held = 0
     repeat(BURST_TICKS) { now ->
-        scene.step(Input(tap = finger.on.takeIf { now % 2 == 0 }))
+        scene.step(Input(tap = finger.on.takeIf { now % 2 == 0 }, aad = blind, blind = blind))
         for (shot in world.events.filterIsInstance<Event.Shot>().filter { it.who == world.soldier.id }) {
+            check((world.soldier.guard == Guard.DUCKED) == blind) { "Seed $seed, ${gun.id}, finger $finger: he fired while ${world.soldier.guard}" }
             check(shot.target == BESIDE) { "Seed $seed, ${gun.id}, finger $finger: he fired at man ${shot.target}" }
             if (distanceToLine(PLACES.getValue(PRISONER), shot.from, shot.to) <= CLOSE) close++
         }
+        check(world.soldier.aim.target != PRISONER) { "Seed $seed, ${gun.id}, finger $finger: he aims at the prisoner" }
         if (world.soldier.holding == Holding.PRISONER) held++
         spared(seed, "${gun.id}, finger $finger", scene, hp)
     }

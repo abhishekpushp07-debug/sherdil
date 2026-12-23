@@ -29,19 +29,25 @@ class CallerTest {
     private fun Trial.calls() = all<HelpCall>().map { (tick, call) -> Triple(tick, call.caller, call.stage) }
 
     @Test
-    fun `Squad · nobody calls while the squad only searches`() {
-        val trial = callers(man(1, 100.0, 100.0), man(2, 200.0, 100.0, FoeKind.RADIOWALA))
-        trial.notices(1, 150.0, 90.0)
-        trial.fight(250, 1)
-        assertEquals(249, trial.squads.all.single().combatTicks)
-        trial.member(2).contact = trial.member(1).contact
-        repeat(5) {
-            for (id in 1L..2L) trial.think(id, Alarm.ALERT, Vec2(150.0, 90.0))
-            trial.step()
+    fun `Squad · a search alone brings no call, but one that is due goes out in it`() {
+        fun searching(fought: Int, ticks: Int) = callers(man(1, 100.0, 100.0), man(2, 200.0, 100.0, FoeKind.RADIOWALA)).also { trial ->
+            trial.notices(1, 150.0, 90.0)
+            trial.fight(fought, 1)
+            // The radio man learns of it only now, when nobody sees the soldier any more.
+            trial.member(2).contact = trial.member(1).contact
+            repeat(ticks) {
+                for (id in 1L..2L) trial.think(id, Alarm.ALERT, Vec2(150.0, 90.0))
+                trial.step()
+            }
         }
-        assertEquals(emptyList(), trial.calls())
-        trial.fight(1, 1)
-        assertEquals(listOf(Triple(255L, 2L, CallStage.START)), trial.calls())
+        // They fought for 239 ticks, one too few, and then searched for far longer than that. One more tick of fighting is enough.
+        val short = searching(fought = 240, ticks = 300)
+        assertEquals(239, short.squads.all.single().combatTicks)
+        assertEquals(emptyList(), short.calls())
+        short.fight(2, 1)
+        assertEquals(listOf(2L to CallStage.START), short.calls().map { it.second to it.third })
+        // They fought long enough, so he calls in the first tick of the search.
+        assertEquals(listOf(Triple(250L, 2L, CallStage.START)), searching(fought = 250, ticks = 5).calls())
     }
 
     @Test
