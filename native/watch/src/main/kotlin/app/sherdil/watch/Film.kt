@@ -51,7 +51,7 @@ fun film(take: Take, view: View, from: Double, until: Double, show: (String, Buf
         take.step()
         cues.observe(world)
         for (id in listOf(world.soldier.id) + world.foes.map { it.id }) men.getOrPut(id) { Man(id) }
-        // Also those who have left the world: a man who was tied stays where he is.
+        // Also those who have left the world.
         for (man in men.values) man.observe(world, cues)
         if (view.man?.let(world::foe)?.let { it.hp <= 0 } == true) lying++
         val notes = watcher.observe(world)

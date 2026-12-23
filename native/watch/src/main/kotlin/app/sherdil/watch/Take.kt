@@ -4,6 +4,7 @@ import app.sherdil.ai.minds.scenarios.camp
 import app.sherdil.ai.n026.tools.breakingScene
 import app.sherdil.ai.n026.tools.steadyPlayer
 import app.sherdil.ai.n027.withDirector
+import app.sherdil.ai.senses.Senses
 import app.sherdil.firstnight.FirstNight
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Difficulty
@@ -28,6 +29,8 @@ import app.sherdil.rules.Terrain
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** A run of the real game that plays the same way every time. The high camera stands [side] degrees clockwise from north. */
 class Take(val name: String, val seed: Long, val world: World, val side: Double, val step: () -> Unit)
@@ -61,6 +64,8 @@ val TAKES: Map<String, () -> Take> = mapOf(
     "camp" to { fight("camp", 1, camp().world(1), 150.0) { Input(holdFire = true) } },
     // Man 1 is the first kind in the table of the rules, man 12 the last.
     "kinds" to { fight("kinds", 1, everyKind(), 170.0) { Input(holdFire = true) } },
+    // He turns from one target to the next, first on his feet and from 7 s on crouched. Nobody shoots back.
+    "targets" to { ring().let { world -> Take("targets", 1, world, 170.0) { Rules.BASE.step(world, allAround(world)) } } },
     // Pehli Raat. One player holds his fire until they are within 25 metres, the other shoots as soon as he sees them.
     "chowki7-waits" to { night("chowki7-waits", 1, waits = true) },
     "chowki7-waits8" to { night("chowki7-waits8", 8, waits = true) },
@@ -91,6 +96,22 @@ private fun everyKind() = World(
     seed = 1, Size(70.0, 120.0), Soldier(0, Vec2(35.0, 115.0), Player.HP), nextId = 100,
     foes = FoeKind.entries.mapIndexed { i, kind -> Foe(i + 1L, kind, Vec2(5.0 + 5 * i, 20.0), kind.hp, Routine.Stand) },
 )
+
+/** Four men in a half circle twelve metres before the soldier, 50 degrees apart, who can take a great deal. */
+private fun ring() = World(
+    seed = 1, Size(40.0, 40.0), Soldier(0, Vec2(20.0, 25.0), Player.HP).also { it[Slot.LONG0] = Gun(9, Weapon.INSAS) }, nextId = 10,
+    foes = listOf(-75.0, -25.0, 25.0, 75.0).mapIndexed { i, side ->
+        val turn = Math.toRadians(side)
+        Foe(i + 1L, FoeKind.BANDOOKCHI, Vec2(20 + 12 * sin(turn), 25 - 12 * cos(turn)), 5000.0, Routine.Stand)
+    },
+).also { Senses.of(it) } // Filming reads their senses. Without this only the filmed world would have that empty part.
+
+/** A second and a half for each man: from left to right, back in long turns, then the same crouched. */
+private fun allAround(world: World): Input {
+    val turn = (world.tick / 45).toInt()
+    val order = listOf(1L, 2L, 3L, 4L, 1L)
+    return Input(tap = order[turn % order.size].takeIf { world.tick % 45 == 0L }, stance = if (world.tick < 210) Stance.STAND else Stance.CROUCH)
+}
 
 /** One soldier behind a low wall twenty metres long, and nobody else. */
 private fun wall(options: Options = Options()) = Scenario(
