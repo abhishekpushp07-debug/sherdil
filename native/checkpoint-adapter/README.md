@@ -7,6 +7,7 @@ game around it, so these rules are the host's.
 
 - `DiskFiles` needs a function that syncs a folder, because Java alone has none. On Android open the folder, call `fsync` on it
   and close it. Throw an `IOException` when that fails. Without it a power cut may undo a save that was reported as done.
+- When you make the folder yourself, make it before the first save and sync the folder above it too.
 
 ## Paying results
 
@@ -20,9 +21,9 @@ game around it, so these rules are the host's.
 - A result is never paid twice. In two rare cases it is never paid:
   - One file is lost while only the other one had the new result, or the disk fails right after both have it.
   - The game ends after the answer and before the host has stored the payment.
-
 - A phone backup must hold both profile files or neither of them. One old file beside a new one looks like a save that
-  stopped half way, and that pays again.
+  stopped half way, and that pays again. Payments that you store
+  somewhere else belong in the same backup.
 
 ## Attempts
 
@@ -45,11 +46,9 @@ game around it, so these rules are the host's.
   number. Make a `SessionInput` only when a finger touches or leaves the screen, and take the controls of every tick from
   `world.inputFrom(latest, session)`, with null before the first touch. Until then he stays behind cover if he hid there.
 - Opening never changes a file. `Found` says what there is, and only the player decides about saves that cannot be opened.
-
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
   stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
   knows leave the bag. A changed map does not open.
-
 - When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player. Call `startFresh()` only when he
   chooses it. It deletes nothing. `CouldNotRead` is no reason to begin again, so offer to try once more.
 
