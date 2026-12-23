@@ -87,7 +87,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
             val written = look(waiting(LATEST))
             if (written !is Reading.Opened) throw IOException("The new save cannot be read again: $written")
             makeRoom(there, written.header)
-            files.rename(waiting(LATEST), LATEST)
+            files.move(waiting(LATEST), LATEST)
             Saved.Done
         }
     } catch (problem: Throwable) {
@@ -101,7 +101,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
         fun move(from: String, to: String) {
             // Only a whole save may be written over. A newer game or the player may still want the others.
             if (there[to].let { it != null && it !is Reading.Opened }) files.setAside(to)
-            files.rename(from, to)
+            files.move(from, to)
             there[to] = there.remove(from)!!
         }
         if (there[PREVIOUS]?.isOther() == true) move(PREVIOUS, EARLIER)
@@ -120,8 +120,17 @@ class CheckpointStore(private val files: Files, private val records: Records) {
         return records.read(files.read(name)).also { if (it is Reading.CouldNotLook) throw IOException(it.reason) }
     }
 
-    /** The player chose to begin again. The saves that were in the way are moved aside and kept. */
-    fun startFresh(): Unit = TODO("N034.25")
+    /**
+     * The player chose to begin again, although there are saves that cannot be opened. They are kept under other names, so
+     * the game can save again. Whole saves stay where they are.
+     */
+    fun startFresh(): Saved = try {
+        val there = GENERATIONS.keys.associateWith(::look)
+        for ((name, reading) in there) if (reading != null && reading !is Reading.Opened) files.setAside(name)
+        Saved.Done
+    } catch (problem: IOException) {
+        Saved.Failed(Notice.SAVE_FAILED, problem.toString())
+    }
 
     private companion object {
         const val LATEST = "checkpoint.save"
@@ -164,7 +173,8 @@ class ProfileStore(private val files: Files) {
 
     /**
      * Records a result and answers with the results to pay now. An attempt that this profile does not know gets nothing,
-     * because nobody can tell what it was paid. The README names the two rare cases in which a result is never paid.
+     * because nobody can tell what it was paid. When this throws, keep the result and claim it again until it answers, because it
+     * may have reached no file. The README names the two rare cases in which a result is never paid.
      */
     @Synchronized
     fun claim(claim: Claim): Set<Claim> {
