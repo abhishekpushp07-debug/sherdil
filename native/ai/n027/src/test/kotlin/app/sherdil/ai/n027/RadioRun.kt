@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
  * him, so that the difference is the healing alone. Both obey a warning after 0.35 to 0.7 s, like a person.
  */
 class RadioRun {
-    private class Fight(val lived: Boolean, val called: Boolean, val arrivals: Int, val seconds: Double, val peaks: Int, val first: Boolean, val paused: Boolean, val met: Boolean, val second: Double, val good: Boolean, val card: Boolean, val begunHealing: Int, val healed: Int, val broken: Int, val print: String) {
+    private class Fight(val lived: Boolean, val called: Boolean, val arrivals: Int, val seconds: Double, val peaks: Int, val first: Boolean, val paused: Boolean, val met: Boolean, val second: Double, val good: Boolean, val card: Boolean, val low: Boolean, val begunHealing: Int, val healed: Int, val broken: Int, val print: String) {
         val long get() = seconds >= LONG_ENOUGH
     }
 
@@ -61,6 +61,7 @@ class RadioRun {
         if (who == Who.HEALS) world.withBandages()
         val pilot: Pilot = strong(seed).let { if (who == Who.HEALS) Healer(it) else it }
         var (begunHealing, healed, broken) = List(3) { 0 }
+        var low = false
         val authored = world.foes.map { it.id }.toSet()
         // The watch fails when a call goes unanswered or help comes that nobody called.
         val rules = HeatByHand("Seed $seed").beside(Rules.BASE.withDirector())
@@ -78,6 +79,7 @@ class RadioRun {
             if (begun >= 0 && (fighters.isNotEmpty() || hurt)) ended = world.tick
             if (world.events.any { it is HelpCall && it.stage == CallStage.SENT }) called = true
             arrivals += world.events.count { it is Arrived }
+            if (world.status == Status.PLAYING && world.soldier.hp < 60.0) low = true
             begunHealing += world.events.count { it is Event.HealStarted }
             for (event in world.events) if (event is Event.HealEnded) if (event.done) healed++ else broken++
             val heat = Director.of(world).intensity
@@ -94,7 +96,7 @@ class RadioRun {
             if (help) second = maxOf(second, heat)
             before = heat
         }
-        return Fight(world.status == Status.PLAYING, called, arrivals, if (begun < 0) 0.0 else (ended - begun) / TICKS_PER_SECOND.toDouble(), peaks, first, paused, met, second, good, card, begunHealing, healed, broken, world.fingerprint())
+        return Fight(world.status == Status.PLAYING, called, arrivals, if (begun < 0) 0.0 else (ended - begun) / TICKS_PER_SECOND.toDouble(), peaks, first, paused, met, second, good, card, low, begunHealing, healed, broken, world.fingerprint())
     }
 
     private fun show(name: String, fights: List<Fight>) {
@@ -108,7 +110,7 @@ class RadioRun {
         if (met.isNotEmpty()) println("highest heat while help fought him: a quarter under %.0f, half under %.0f, a quarter over %.0f".format(met[met.size / 4], met[met.size / 2], met[met.size * 3 / 4]))
         val helped = fights.filter { it.arrivals > 0 }
         println("by the bare words of the card, over 60 and later under 25: ${helped.count { it.card }} of the ${helped.size} where help came. He lived in ${long.count { it.good && it.lived }} of the good ones")
-        println("healing begun ${fights.sumOf { it.begunHealing }} times in ${fights.count { it.begunHealing > 0 }} fights, done ${fights.sumOf { it.healed }}, broken off ${fights.sumOf { it.broken }}. He lived in ${fights.count { it.lived }} of ${fights.size} fights")
+        println("he fell below 60 health and lived on in ${fights.count { it.low }} fights, healing begun ${fights.sumOf { it.begunHealing }} times in ${fights.count { it.begunHealing > 0 }} fights, done ${fights.sumOf { it.healed }}, broken off ${fights.sumOf { it.broken }}. He lived in ${fights.count { it.lived }} of ${fights.size} fights")
         println("SHARE $name: good ${long.count { it.good }} of ${long.size} long fights, ${if (2 * long.count { it.good } > long.size) "most" else "NOT most"}")
     }
 
@@ -129,7 +131,7 @@ class RadioRun {
         println("arena radio: OK checked ${measured.values.sumOf { it.size }}")
     }
 
-    @Ignore("Most long fights have no second peak made by help: 1 of 10 and 1 of 13 at 7828f1d8. Measure again after the dash of M13 and the bandages of M18")
+    @Ignore("Most long fights have no second peak made by help: 2 of 24 and 1 of 30 before decisions 80 and 82. Measure again when both are in")
     @Test
     fun `Run · most long fights breathe with help by radio`() {
         for (men in lineUps.keys) {
