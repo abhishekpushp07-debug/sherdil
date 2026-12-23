@@ -1,0 +1,447 @@
+package app.sherdil.actors.foe
+
+import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.rig.*
+import app.sherdil.rules.Cause
+import app.sherdil.rules.Cover
+import app.sherdil.rules.Rng
+import app.sherdil.rules.Size
+import app.sherdil.rules.Stance
+import app.sherdil.rules.Vec2
+import app.sherdil.rules.length
+import kotlin.math.PI
+import kotlin.math.acos
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sign
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** What killed him. [from] points from him to where it came from. */
+class Blow(val from: Vec2, val head: Boolean, val cause: Cause)
+
+/** The ground and what stands on it round a man who falls. */
+class Yard(val height: (Vec2) -> Double, val cover: List<Cover>, val size: Size)
+
+private const val GRAVITY = 9.81
+private const val STEP = 1 / 240.0
+
+/** For this long his legs still slow him down. */
+private const val GIVES_WAY = 0.28
+
+/** A part of him that can lie on the ground: an egg that rides on a bone. */
+private class Egg(val bone: Bone, val at: Vec3, val half: Vec3)
+
+private val TRUNK = listOf(
+    Egg(Bone.PELVIS, Vec3(0.0, -0.02, 0.01), Vec3(0.210, 0.13, 0.142)),
+    Egg(Bone.SPINE, Vec3(0.0, 0.06, -0.02), Vec3(0.175, 0.14, 0.135)),
+    Egg(Bone.CHEST, Vec3(0.0, 0.07, -0.025), Vec3(0.175, 0.13, 0.142)),
+    Egg(Bone.UPPER_ARM_R, Vec3(-0.01, -0.02, 0.0), Vec3(0.08, 0.08, 0.08)),
+    Egg(Bone.UPPER_ARM_L, Vec3(0.01, -0.02, 0.0), Vec3(0.08, 0.08, 0.08)),
+)
+private val HEAD = Egg(Bone.HEAD, Vec3(0.0, 0.057, -0.008), Vec3(0.083, 0.124, 0.112))
+/** The hips roll like a wheel of this radius. */
+private const val ROLLS = 0.05
+/** So far a boot is off the ground while it turns over. */
+private const val CLEAR = 0.03
+/** An ankle this close to its place is there. */
+private const val REACHED = 0.002
+private val SIGNS = doubleArrayOf(1.0, -1.0)
+private const val HEEL_UP = 40.0
+private const val KNEE = 0.078
+private const val ELBOW = 0.062
+private const val WRIST = 0.050
+
+/** The corners of a boot, on the foot and on its toes. */
+private val HEEL_POINTS = listOf(-0.045, 0.045).flatMap { x -> listOf(Vec3(x, -0.10, 0.065), Vec3(x, -0.10, -0.12), Vec3(x, 0.0, 0.07)) }
+private val TOE_POINTS = listOf(-0.05, 0.05).flatMap { x -> listOf(Vec3(x, -0.04, -0.075), Vec3(x, 0.03, -0.07)) }
+
+/** One way to go down, in his own axes at the moment he dies: +x to his right and -z ahead. */
+private class Way(
+    /** Where the hips come down, from where they are now. */
+    val hips: Vec3,
+    /** The way his back points as he lies, from hips to head. */
+    val spine: Vec3,
+    /** 0 on his back, 90 on his right side, 180 on his chest, -90 on his left side. */
+    val roll: Double,
+)
+
+/**
+ * How one man falls. All of it is settled when he dies, so any moment can be asked for in any order.
+ * His boots stay in their prints, his hips drop between them and the place where he will lie, and the trunk topples after them.
+ * Everything is reckoned in the model space of the start, where the ground is a height over x and z.
+ */
+class Fall(private val start: FoeMoment, velocity: Vec2, stance: Stance, blow: Blow?, private val yard: Yard, seed: Long) {
+    private val rng = Rng(seed)
+    private val home = start.placement.frame
+    private val way = choose()
+    private val from = start.pose
+    private val lower = if (way.roll > 0) Side.RIGHT else Side.LEFT
+    private val limp = limp()
+    private val hipsFrom = from.frame(Bone.PELVIS)
+    private val normal = normal(hipsFrom.at + way.hips)
+    private val speed = (home.turn.inverse() * Vec3(velocity.x, 0.0, velocity.y))
+    private val feet = Side.entries.map { Foot(it) }
+    private val end = lie()
+    private val hipsTo = end.frame(Bone.PELVIS)
+
+    /** When his hips, his shoulders and at last his head and hands are down. */
+    private val hipsDown = fallTime(hipsFrom.at.y - hipsTo.at.y)
+    private val shouldersDown = hipsDown + 0.24
+    val seconds = shouldersDown + 0.20
+
+    private val slips = 0.16 + 0.08 * rng.next()
+    private val gun = start.gun?.let { Dropped(it) }
+    private val still = moment(seconds)
+
+    fun at(seconds: Double) = when {
+        seconds <= 0.0 -> start
+        seconds >= this.seconds -> still
+        else -> moment(seconds)
+    }
+
+    private fun moment(t: Double): FoeMoment {
+        val pose = pose(t)
+        return FoeMoment(pose, start.placement, gun?.at(t, pose))
+    }
+
+    private fun choose(): Way {
+        val side = if (rng.next() < 0.5) 1.0 else -1.0
+        val spine = Vec3(side, 0.0, -0.25 + 0.3 * rng.next()).unit()
+        // Far enough from the nearer boot for that knee to fold.
+        val boots = Side.entries.map { start.pose.frame(foot(it)).at }
+        val near = if (side > 0) boots.maxOf { it.x } else boots.minOf { it.x }
+        val hips = start.pose.frame(Bone.PELVIS).at
+        val at = Vec3(near + side * (0.50 + 0.05 * rng.next()), 0.0, (boots[0].z + boots[1].z) / 2 + 0.06 + 0.08 * rng.next())
+        return Way(Vec3(at.x - hips.x, 0.0, at.z - hips.z), spine, side * (80 + 10 * rng.next()))
+    }
+
+    /** The ground in model space. */
+    private fun ground(x: Double, z: Double) = (home * Vec3(x, 0.0, z)).let { yard.height(Vec2(it.x, it.z)) - home.at.y }
+
+    private fun normal(at: Vec3): Vec3 {
+        val reach = 0.3
+        return Vec3(ground(at.x - reach, at.z) - ground(at.x + reach, at.z), 2 * reach, ground(at.x, at.z - reach) - ground(at.x, at.z + reach)).unit()
+    }
+
+    /** How far the lowest point of a part is above the ground. */
+    private fun gap(frame: Frame, egg: Egg): Double {
+        val n = frame.turn.inverse() * normal
+        val low = Vec3(egg.half.x * egg.half.x * n.x, egg.half.y * egg.half.y * n.y, egg.half.z * egg.half.z * n.z)
+        return gap(frame * (egg.at - low * (1 / sqrt(low dot n))))
+    }
+
+    private fun gap(p: Vec3, radius: Double = 0.0) = p.y - radius / normal.y - ground(p.x, p.z)
+
+    private fun Pose.trunkGap() = TRUNK.minOf { gap(frame(it.bone), it) }
+
+    /** The attitude of a body whose strength has gone: bowed, chin down, arms hanging. */
+    private fun limp() = from.copy().apply {
+        val aside = Math.toDegrees((way.spine.x)) / 57.3
+        for (bone in listOf(Bone.WAIST, Bone.SPINE, Bone.CHEST)) bend(bone, flex = 13.0, aside = 6 * aside)
+        bend(Bone.NECK, flex = 22.0, aside = 8 * aside)
+        bend(Bone.HEAD, flex = 14.0, aside = 6 * aside)
+        for (side in Side.entries) {
+            this[clavicle(side)] = Quat.IDENTITY
+            bend(upperArm(side), flex = 22.0 + 12 * rng.next(), aside = 14.0 + 8 * rng.next())
+            bend(forearm(side), flex = 30.0 + 15 * rng.next(), twist = 20.0)
+            bend(hand(side), flex = 12.0)
+            relax(side)
+        }
+    }
+
+    private fun Pose.relax(side: Side) {
+        curl(side, Digit.THUMB, 10.0)
+        for (digit in Digit.entries.drop(1)) curl(side, digit, 18.0 + 3 * digit.ordinal, 28.0, 16.0)
+    }
+
+    /** How he lies in the end. */
+    private fun lie(): Pose {
+        val pose = limp.copy()
+        for (bone in listOf(Bone.WAIST, Bone.SPINE, Bone.CHEST)) pose.bend(bone, flex = 9.0, twist = -lower.sign * 8)
+        val along = (way.spine - normal * (way.spine dot normal)).unit()
+        val across = along cross normal
+        val roll = way.roll * PI / 180
+        // On his right side his front looks to the left of the way his back points.
+        val front = normal * cos(roll) - across * sin(roll)
+        var tilt = 0.0
+        val spot = hipsFrom.at + way.hips
+        pose.pelvis = spot - Bone.PELVIS.rest
+        repeat(6) {
+            val turn = Quat.about(across, tilt) * Quat.aligning(Vec3.UP, Vec3.FORWARD, along, front)
+            pose[Bone.PELVIS] = turn
+            val hips = gap(pose.frame(Bone.PELVIS), TRUNK[0])
+            val chest = TRUNK.drop(2).minOf { gap(pose.frame(it.bone), it) }
+            tilt -= (chest - hips) / 0.42
+            pose.pelvis -= Vec3(0.0, pose.trunkGap(), 0.0)
+        }
+        // The head sinks until it touches the ground.
+        layHead(pose)
+        for (side in Side.entries) {
+            val shoulder = pose.frame(upperArm(side)).at
+            val under = side == lower
+            val spread = if (under) front * 0.42 + along * 0.18 else front * 0.40 - along * 0.10
+            val hand = shoulder + spread
+            val wrist = Vec3(hand.x, ground(hand.x, hand.z) + WRIST / normal.y, hand.z)
+            pose.rest(side, wrist, (along * -0.6 + front * 0.2).unit())
+            pose.layHand(side)
+        }
+        for (foot in feet) foot.lie(pose, front)
+        return pose
+    }
+
+    private fun layHead(pose: Pose) {
+        var low = -1.0
+        var high = 1.0
+        repeat(12) {
+            val droop = (low + high) / 2
+            pose.bend(Bone.NECK, flex = 10.0, aside = droop * 20 * lower.sign, twist = 0.0)
+            pose.bend(Bone.HEAD, flex = 6.0, aside = droop * 20 * lower.sign, twist = 0.0)
+            if (gap(pose.frame(Bone.HEAD), HEAD) > 0) low = droop else high = droop
+        }
+    }
+
+    /** Bends the wrist until the fingertips touch the ground, as far as a wrist goes. */
+    private fun Pose.layHand(side: Side) {
+        var low = -70.0
+        var high = 70.0
+        fun tips(flex: Double): Double {
+            bend(hand(side), flex = flex)
+            return gap(frame(hand(side)) * Vec3(0.0, -0.16, 0.0), 0.022)
+        }
+        // Which way brings the tips up depends on how the palm lies.
+        val sign = if (tips(20.0) > tips(-20.0)) 1 else -1
+        repeat(12) { ((low + high) / 2).let { if (tips(sign * it) < 0) low = it else high = it } }
+        tips(sign * high)
+    }
+
+    /** Puts a wrist somewhere with the elbow toward [pole], or as much higher as the ground asks. */
+    private fun Pose.rest(side: Side, wrist: Vec3, pole: Vec3) {
+        reachWrist(side, wrist, pole)
+        liftJoint({ gap(frame(forearm(side)).at, ELBOW) }) { reachWrist(side, wrist, pole + normal * it) }
+    }
+
+    /** Turns an elbow or a knee up just so far that it clears the ground. */
+    private inline fun liftJoint(gap: () -> Double, turnUp: (Double) -> Unit) {
+        if (gap() >= 0) return
+        var low = 0.0
+        var high = 4.0
+        repeat(12) {
+            val middle = (low + high) / 2
+            turnUp(middle)
+            if (gap() < 0) low = middle else high = middle
+        }
+        turnUp(high)
+    }
+
+    /** Lifts an arm that would enter the ground. The shoulder stays as it is, so an arm that is just clear does not move. */
+    private fun Pose.liftArm(side: Side) {
+        val elbow = frame(forearm(side)).at
+        val hand = frame(hand(side))
+        val under = min(gap(hand.at, WRIST), gap(hand * Vec3(0.0, -0.16, 0.0), 0.022))
+        if (under >= 0 && gap(elbow, ELBOW) >= 0) return
+        val girdle = frame(clavicle(side))
+        val shoulder = girdle * upperArm(side).offset
+        val aim = hand.at + Vec3(0.0, max(0.0, -under), 0.0) - shoulder
+        val pole = elbow - mix(shoulder, hand.at, 0.5)
+        fold(side, girdle.turn, aim, pole)
+        liftJoint({ gap(frame(forearm(side)).at, ELBOW) }) { fold(side, girdle.turn, aim, pole + normal * (it * 0.2)) }
+    }
+
+    /** Folds the arm so that the wrist is at [aim] from the shoulder. The forearm keeps its roll and the hand its bend. */
+    private fun Pose.fold(side: Side, girdle: Quat, aim: Vec3, pole: Vec3) {
+        val upper = forearm(side).offset
+        val lower = hand(side).offset
+        val square = (aim dot aim).coerceAtMost(ARM_REACH * ARM_REACH * 0.999)
+        val flex = acos(((square - (upper dot upper) - (lower dot lower)) / (2 * upper.length * lower.length)).coerceIn(-1.0, 1.0))
+        val hinge = turnX(Math.toDegrees(flex))
+        this[forearm(side)] = hinge * this[forearm(side)].twistAbout(Vec3.UP)
+        this[upperArm(side)] = girdle.inverse() * Quat.aligning(upper + hinge * lower, -Vec3.FORWARD, aim, pole)
+        clamp(upperArm(side))
+    }
+
+    /** One leg. The ball of the boot keeps its place while the boot rolls over onto its side. */
+    private inner class Foot(val side: Side) {
+        private val shin = from.frame(shin(side))
+        private val boot = from.frame(foot(side))
+        private val ball = boot * toe(side).offset
+        private val pole = from.frame(thigh(side)).turn * Vec3.FORWARD
+        private val straight = max(LEG_REACH * 0.998, (boot.at - hipsFrom * thigh(side).offset).length)
+        private var restPole = pole
+        private var restTurn = boot.turn
+
+        /** Finds how the leg rests: the knee on the ground in front of him, the boot rolled over with the shin. */
+        fun lie(pose: Pose, front: Vec3) {
+            pose.bend(toe(side))
+            repeat(5) {
+                val hip = pose.frame(Bone.PELVIS) * thigh(side).offset
+                val axis = (ankle(restTurn, pose[toe(side)]) - hip).unit()
+                val out = (front - axis * (front dot axis)).unit()
+                val down = (axis cross out).let { if (it dot normal > 0) -it else it }
+                val print = ankle(restTurn, pose[toe(side)])
+                fun knee(angle: Double): Double {
+                    restPole = out * cos(angle) + down * sin(angle)
+                    val miss = pose.reachAnkle(side, print, restPole)
+                    val gap = gap(pose.frame(shin(side)).at, KNEE)
+                    return 4 * miss + if (gap < 0) -3 * gap else gap
+                }
+                var best = 0.0
+                for (step in doubleArrayOf(PI / 8, PI / 32, PI / 128)) best = (-4..4).map { best + it * step }.minBy(::knee)
+                knee(best)
+                pose.bend(foot(side), flex = -22.0)
+                restTurn = pose.frame(foot(side)).turn
+            }
+            put(pose, restTurn, restPole)
+        }
+
+        /** Sets the leg with the boot turned like this, resting on whatever point of it is lowest. */
+        fun put(pose: Pose, turn: Quat, pole: Vec3, clear: Double = 0.0) {
+            var boot = turn
+            repeat(2) {
+                val hip = pose.frame(Bone.PELVIS) * thigh(side).offset
+                val leg = ankle(boot, pose[toe(side)]) + Vec3.UP * clear - hip
+                val ankle = if (leg.length > straight) hip + leg.unit() * straight else hip + leg
+                val way = pose.reachable(hip, ankle, pole)
+                liftJoint({ gap(pose.frame(shin(side)).at, KNEE) }) { pose.reachAnkle(side, ankle, way + normal * it) }
+                pose[foot(side)] = pose.frame(shin(side)).turn.inverse() * turn
+                pose.clamp(foot(side))
+                // An ankle that could not turn so far leaves the boot otherwise, and it has to stand on another point.
+                boot = pose.frame(foot(side)).turn
+            }
+        }
+
+        /** Sets the leg and answers with the knee's direction: [pole], or the nearest one to it with which the hip lets the ankle get there. */
+        private fun Pose.reachable(hip: Vec3, ankle: Vec3, pole: Vec3): Vec3 {
+            val before = reachAnkle(side, ankle, pole)
+            if (before < REACHED) return pole
+            val axis = (ankle - hip).unit()
+            fun turned(angle: Double) = Quat.about(axis, angle) * pole
+            var best = 0.0
+            var least = before
+            for (step in 1..8) for (sign in SIGNS) {
+                if (least < REACHED) break
+                val miss = reachAnkle(side, ankle, turned(sign * step * 0.2))
+                if (miss < least) { least = miss; best = sign * step * 0.2 }
+            }
+            if (least < REACHED) {
+                var near = best - best.sign * 0.2
+                repeat(8) { ((near + best) / 2).let { if (reachAnkle(side, ankle, turned(it)) > REACHED) near = it else best = it } }
+            }
+            return turned(best).also { reachAnkle(side, ankle, it) }
+        }
+
+        /** Where the ankle is when the boot rests on its lowest point with the ball over its print. */
+        private fun ankle(turn: Quat, toes: Quat): Vec3 {
+            val offset = toe(side).offset
+            val low = min(HEEL_POINTS.minOf { (turn * (it - offset)).y }, TOE_POINTS.minOf { (turn * (toes * it)).y })
+            return Vec3(ball.x, max(ground(ball.x, ball.z) - low, 0.0), ball.z) - turn * offset
+        }
+
+        fun move(pose: Pose, t: Double) {
+            val roll = smooth(hipsDown - 0.25, shouldersDown, t)
+            val swing = smooth(0.0, hipsDown, t)
+            // A boot that rolls over comes off the ground a little, or its toe would scrape. His heels
+            // come up as the knees give way, and the toes stay flat until then.
+            val heel = HEEL_UP * smooth(0.0, 0.7 * hipsDown, t)
+            val turn = slerp(boot.turn * turnX(-heel), restTurn, roll)
+            pose[toe(side)] = slerp(from[toe(side)] * turnX(heel), end[toe(side)], roll)
+            // The knee on the side he falls to swings out of the way of the other.
+            val out = if (way.spine.x * side.sign > 0) way.spine * (sin(PI * swing) * 0.7) else Vec3.ZERO
+            put(pose, turn, mix(pole, restPole, swing) + out, clear = CLEAR * sin(PI * roll))
+        }
+    }
+
+    private fun dropped(t: Double): Double {
+        val jerk = GRAVITY / GIVES_WAY
+        if (t < GIVES_WAY) return jerk * t * t * t / 6
+        val on = t - GIVES_WAY
+        return jerk * GIVES_WAY.pow(3) / 6 + GRAVITY * GIVES_WAY / 2 * on + GRAVITY * on * on / 2
+    }
+
+    private fun fallTime(drop: Double): Double {
+        var t = 0.0
+        while (dropped(t) < drop) t += 1.0 / 240
+        return max(t, 0.25)
+    }
+
+    private fun pose(t: Double): Pose {
+        val gives = smooth(0.0, 0.35, t)
+        // The trunk topples faster and faster, and the ground stops it.
+        val topple = toppled((t - 0.12) / (shouldersDown - 0.12))
+        val last = smooth(hipsDown, seconds, t)
+        // Head and hands arrive last, but the arm he falls on goes down with the trunk.
+        val shares = Mask { if (it == Bone.NECK || it == Bone.HEAD || it.side != null && it.side != lower) last else topple }
+        val pose = from.blend(limp, gives)
+        pose.blend(end, 1.0, shares, into = pose)
+        pose[Bone.PELVIS] = slerp(hipsFrom.turn, hipsTo.turn, topple)
+
+        val u = (t / hipsDown).coerceAtMost(1.0)
+        val carried = speed * (hipsDown * u * (1 - u) * (1 - u))
+        // Once down he rolls over the ground, so the hips still travel as far as they have to turn.
+        val toTurn = (hipsTo.turn * pose[Bone.PELVIS].inverse()).toRotationVector()
+        val rolls = (toTurn cross normal) * (ROLLS * smooth(0.0, hipsDown, t))
+        val across = mix(hipsFrom.at, hipsTo.at, smooth(0.0, 1.0, u.pow(1.4))) + carried - rolls
+        val height = hipsFrom.at.y - dropped(t)
+        pose.pelvis = Vec3(across.x, softMax(height, hipsTo.at.y), across.z) - Bone.PELVIS.rest
+        val under = pose.trunkGap()
+        if (under < 0) pose.pelvis -= Vec3(0.0, under, 0.0)
+        for (foot in feet) foot.move(pose, t)
+        for (side in Side.entries) pose.liftArm(side)
+        return pose
+    }
+
+    private fun toppled(u: Double) = when {
+        u <= 0 -> 0.0
+        u >= 1 -> 1.0
+        else -> u * u * (1 + 0.5 * (1 - u))
+    }
+
+    private fun softMax(a: Double, b: Double, soft: Double = 0.02) = (a + b + sqrt((a - b) * (a - b) + soft * soft)) / 2
+
+    /** The gun: in his right hand at first, then falling, then flat on the ground. */
+    private inner class Dropped(val carried: Carried) {
+        private val local = from.frame(Bone.HAND_R).inverse() * (home.inverse() * carried.frame)
+        private val loose = held(slips)
+
+        /** He lets go of it with the speed and the spin that his hand gave it. */
+        private val speed: Vec3
+        private val spin: Vec3
+        private val flat: Frame
+        private val lands: Double
+
+        init {
+            val before = held(slips - STEP)
+            speed = (loose.at - before.at) * (1 / STEP)
+            spin = (loose.turn * before.turn.inverse()).toRotationVector() * (1 / STEP)
+            val ahead = loose.turn * Vec3.FORWARD
+            val way = Vec3(ahead.x, 0.0, ahead.z).let { if (it.length < 0.1) Vec3.FORWARD else it.unit() }
+            val side = if ((loose.turn * Vec3.RIGHT).y < 0) -1.0 else 1.0
+            val n = normal(loose.at)
+            val turn = Quat.aligning(Vec3.FORWARD, Vec3.RIGHT * side, (way - n * (way dot n)).unit(), n)
+            val at = loose.at + way * 0.15 - this@Fall.way.spine * 0.25
+            flat = Frame(Vec3(at.x, ground(at.x, at.z) + 0.03, at.z), turn)
+            val drop = max(0.02, loose.at.y - flat.at.y)
+            lands = slips + (speed.y + sqrt(speed.y * speed.y + 2 * GRAVITY * drop)) / GRAVITY
+        }
+
+        private fun held(t: Double) = pose(t).frame(Bone.HAND_R) * local
+
+        fun at(t: Double, pose: Pose): Carried {
+            val frame = when {
+                t <= slips -> pose.frame(Bone.HAND_R) * local
+                t >= lands -> flat
+                else -> {
+                    val on = t - slips
+                    val u = on / (lands - slips)
+                    val still = on * (1 - u) * (1 - u)
+                    val across = mix(loose.at, flat.at, u * u * (3 - 2 * u)) + speed * still
+                    val height = loose.at.y + speed.y * on - GRAVITY * on * on / 2
+                    Frame(Vec3(across.x, height, across.z), slerp(Quat.ofRotationVector(spin * still) * loose.turn, flat.turn, u * u * (3 - 2 * u)))
+                }
+            }
+            return Carried(carried.weapon, home * frame)
+        }
+    }
+}

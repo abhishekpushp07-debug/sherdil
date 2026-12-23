@@ -1,11 +1,17 @@
 package app.sherdil.actors.foe.tools
 
+import app.sherdil.actors.foe.Carried
+import app.sherdil.actors.foe.Fall
 import app.sherdil.actors.foe.FoeBody
 import app.sherdil.actors.foe.FoeMoment
+import app.sherdil.actors.foe.Yard
 import app.sherdil.actors.hold.SOCKETS
+import app.sherdil.actors.hold.hold
 import app.sherdil.actors.hold.tools.blockGun
+import app.sherdil.actors.rig.AT_EASE
 import app.sherdil.actors.rig.Bone
 import app.sherdil.actors.rig.Frame
+import app.sherdil.actors.rig.Placement
 import app.sherdil.actors.rig.Quat
 import app.sherdil.actors.rig.Surface
 import app.sherdil.actors.rig.Vec3
@@ -32,6 +38,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Soldier
+import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
@@ -172,8 +179,21 @@ fun shot(kind: FoeKind = FoeKind.BANDOOKCHI, seconds: Double = 1.6): List<FoeMom
     }.flatten()
 }
 
+/** A man at the middle of the map who stands and aims to the north. */
+fun aiming(weapon: Weapon = Weapon.AK): FoeMoment {
+    val held = hold(weapon, AT_EASE, crouch = 0.0, pitch = 0.0, bearing = 0.0)
+    val placement = Placement(Vec3(30.0, 0.0, 30.0))
+    return FoeMoment(held.pose, placement, Carried(weapon, placement.frame * held.gun))
+}
+
+/** The fall of [aiming], shot by nobody in particular. */
+fun fall(seed: Long, ground: Ground = Ground()) =
+    Fall(aiming(), Vec2(0.0, 0.0), Stance.STAND, null, Yard(ground.height, ground.cover, Size(60.0, 60.0)), seed)
+
 private val LOOKS: Map<String, () -> Unit> = mapOf(
     "today" to { shot().let { take -> film("foe-today", 1.6) { take[(it * 60).toInt().coerceAtMost(take.lastIndex)] } } },
+    "side" to { fall(9).let { film("foe-side", it.seconds) { t -> it.at(t) } } },
+    "side ends" to { ends("foe-side-ends", (1L..12L).map { "seed $it" to fall(it).at(9.0) }) },
     "ends" to { ends("foe-ends", FoeKind.entries.map { it.name.lowercase() to shot(it).last() }) },
 )
 
