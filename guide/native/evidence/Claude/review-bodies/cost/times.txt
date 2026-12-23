@@ -1,0 +1,32 @@
+-- before
+== 1 + 15 men, load 7.947265625
+  cues, a tick           ms p50 0.002 p99 0.004 max 0.005 | KB p50 1.9 p99 2.1
+  observe, a tick        ms p50 0.258 p99 0.363 max 0.431 | KB p50 705.4 p99 979.3
+  soldier, a frame       ms p50 0.035 p99 0.045 max 0.055 | KB p50 76.5 p99 96.5
+  foes, a frame          ms p50 0.367 p99 0.452 max 0.494 | KB p50 883.9 p99 1033.0
+  palettes, a frame      ms p50 0.040 p99 0.044 max 0.055 | KB p50 61.1 p99 61.1
+  all at 30 a second     ms p50 0.705 p99 0.837 max 0.990 | KB p50 1725.4 p99 2078.5
+-- after
+== 1 + 15 men, load 9.14453125
+  cues, a tick           ms p50 0.001 p99 0.002 max 0.004 | KB p50 1.9 p99 2.1
+  observe, a tick        ms p50 0.098 p99 0.151 max 0.257 | KB p50 295.8 p99 400.9
+  soldier, a frame       ms p50 0.024 p99 0.033 max 0.039 | KB p50 48.0 p99 66.5
+  foes, a frame          ms p50 0.270 p99 0.327 max 0.350 | KB p50 600.4 p99 687.3
+  palettes, a frame      ms p50 0.034 p99 0.036 max 0.044 | KB p50 65.2 p99 65.2
+  all at 30 a second     ms p50 0.428 p99 0.508 max 0.610 | KB p50 1015.0 p99 1152.8
+-- before
+== 1 + 30 men, load 12.54052734375
+  cues, a tick           ms p50 0.003 p99 0.004 max 0.006 | KB p50 3.6 p99 4.0
+  observe, a tick        ms p50 0.476 p99 0.656 max 1.108 | KB p50 1284.1 p99 1641.9
+  soldier, a frame       ms p50 0.039 p99 0.052 max 0.064 | KB p50 74.7 p99 100.8
+  foes, a frame          ms p50 0.683 p99 0.859 max 0.899 | KB p50 1590.6 p99 1924.6
+  palettes, a frame      ms p50 0.076 p99 0.084 max 0.098 | KB p50 118.3 p99 118.3
+  all at 30 a second     ms p50 1.290 p99 1.574 max 2.072 | KB p50 3080.8 p99 3610.4
+-- after
+== 1 + 30 men, load 14.7890625
+  cues, a tick           ms p50 0.003 p99 0.004 max 0.005 | KB p50 3.6 p99 4.0
+  observe, a tick        ms p50 0.205 p99 0.340 max 0.804 | KB p50 552.9 p99 717.3
+  soldier, a frame       ms p50 0.029 p99 0.043 max 0.050 | KB p50 48.3 p99 74.6
+  foes, a frame          ms p50 0.533 p99 0.672 max 0.696 | KB p50 1138.6 p99 1355.1
+  palettes, a frame      ms p50 0.066 p99 0.071 max 0.090 | KB p50 114.4 p99 114.4
+  all at 30 a second     ms p50 0.846 p99 1.062 max 1.560 | KB p50 1866.2 p99 2160.7

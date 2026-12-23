@@ -1,0 +1,36 @@
+package app.sherdil.actors.walk
+
+import app.sherdil.actors.rig.*
+import app.sherdil.rules.*
+import kotlin.math.*
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** The rules let him roll from his belly. His body has to go with him. */
+class RollFromBellyTest {
+    private fun roll(cover: List<ScenarioCover>, wait: Int, look: (Int, World, Solved) -> Unit) {
+        val world = Scenario("roll", Size(60.0, 60.0), Vec2(30.0, 30.0), cover = cover, foes = listOf(ScenarioFoe(5, FoeKind.PEHREDAR, Vec2(5.0, 5.0)))).world(seed = 7)
+        val walker = Walker(world.soldier.id)
+        fun step(input: Input) { Rules.BASE.step(world, input.copy(holdFire = true)); walker.observe(world) }
+        repeat(wait) { step(Input(stance = if (it == 0) Stance.PRONE else null)) }
+        repeat(60) { step(Input(roll = it == 0, my = if (it == 0) 1.0 else 0.0)); look(it + 1, world, walker.sample(1.0).let { m -> solve(m.pose, m.placement) }) }
+    }
+
+    @Test fun `his body goes with him when he rolls from his belly`() {
+        val far = listOf(8, 14, 60).associateWith { wait ->
+            var worst = 0.0
+            roll(emptyList(), wait) { _, world, man -> worst = max(worst, man[Bone.PELVIS].at.let { distance(Vec2(it.x, it.z), world.soldier.pos) }) }
+            worst
+        }
+        assertTrue(far.values.all { it < 0.6 }, "Metres from his place, by ticks since he began to lie down: $far")
+    }
+
+    @Test fun `his boots stay out of the ground when that roll ends behind a wall`() {
+        var worst = 0.0
+        var at = 0
+        roll(listOf(ScenarioCover(CoverKind.STONE_WALL_HIGH, app.sherdil.rules.Shape.Box(25.0, 30.36, 10.0, 0.5))), 60) { tick, _, man ->
+            for (toe in listOf(Socket.TOE_L, Socket.TOE_R)) if (-man[toe].at.y > worst) { worst = -man[toe].at.y; at = tick }
+        }
+        assertTrue(worst < 0.03, "%.2f m under the ground, %d ticks after he began".format(worst, at))
+    }
+}

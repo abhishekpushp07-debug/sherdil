@@ -1,0 +1,62 @@
+package app.sherdil.watch
+
+import app.sherdil.rules.*
+import java.io.File
+import java.util.*
+import kotlin.test.Test
+
+/** An hour in which men die and as many come, so that about fifteen live at any time and hundreds pass through. */
+class ChurnTest {
+    private fun size(any: Any): Long {
+        val seen = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>()); val todo = ArrayDeque<Any>().also { it.add(any) }; var n = 0L
+        while (todo.isNotEmpty()) {
+            val it = todo.removeLast()
+            if (it is World || it is Class<*> || it is Enum<*> || it is Thread || !seen.add(it)) continue
+            n++
+            if (it is Map<*, *>) { n += 2 * it.size; it.forEach { (a, b) -> a?.let(todo::add); b?.let(todo::add) }; continue }
+            if (it is Collection<*>) { n += it.size; it.forEach { x -> if (x != null) todo.add(x) }; continue }
+            if (it.javaClass.name.startsWith("java.")) continue
+            if (it is Array<*>) { it.forEach { x -> if (x != null) todo.add(x) }; continue }
+            if (it.javaClass.isArray) { n += java.lang.reflect.Array.getLength(it) / 2; continue }
+            var c: Class<*>? = it.javaClass
+            while (c != null) { for (f in c.declaredFields) if (!f.type.isPrimitive && f.modifiers and java.lang.reflect.Modifier.STATIC == 0) try { f.isAccessible = true; f.get(it)?.let(todo::add) } catch (_: Exception) {}; c = c.superclass }
+        }
+        return n
+    }
+
+    @Test
+    fun `Men come and go`() {
+        val file = File("build/churn.txt"); file.parentFile.mkdirs(); file.writeText("")
+        val seed = 3L
+        val world = field(seed); arm(world, seed)
+        val fingers = Fingers(seed); val bodies = Bodies(null); val r = Random(5)
+        val hour = (System.getenv("LONG") ?: "108000").toLong()
+        val every = (System.getenv("EVERY") ?: "180").toLong()
+        val clear = System.getenv("CLEAR") == "1"
+        var ruled = 0L; var drawn = 0L; var sampled = 0L; var samples = 0; var came = 0; var died = 0
+        while (world.tick < hour) {
+            care(world)
+            val a = System.nanoTime()
+            RULES.step(world, fingers.next(world).copy(holdFire = true))
+            val b = System.nanoTime()
+            if (world.tick % every == 0L) {
+                world.foes.firstOrNull { it.hp > 0 && !it.surrendered }?.let { applyHit(world, Hit(it.id, 1e4, Cause.BULLET, world.soldier.pos, world.soldier.id, Weapon.INSAS)); died++ }
+            }
+            // What the rules may do with the dead one day: take them out of the world after a while.
+            if (clear && world.foes.count { it.hp <= 0 } > 20) world.foes.remove(world.foes.first { it.hp <= 0 })
+            while (world.foes.count { it.hp > 0 && !it.surrendered } < 15) { world.addFoe(FoeKind.entries[r.nextInt(FoeKind.entries.size)], listOf(Vec2(2.0, 2.0), Vec2(118.0, 118.0), Vec2(118.0, 2.0))[r.nextInt(3)]); came++ }
+            val c = System.nanoTime()
+            bodies.observe(world)
+            val d = System.nanoTime()
+            ruled += b - a; drawn += d - c
+            if (world.tick % 30 == 0L) { bodies.look(world, 1.0, 0.0, null); sampled += System.nanoTime() - d; samples++ }
+            if (world.tick % (hour / 12) == 0L) {
+                System.gc(); val heap = Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() } / 1_000_000
+                val men = bodies.cues.javaClass.declaredFields.first { Map::class.java.isAssignableFrom(it.type) }.let { it.isAccessible = true; (it.get(bodies.cues) as Map<*, *>).size }
+                val dead = world.foes.filter { it.hp <= 0 }
+                file.appendText("tick %6d came %4d died %4d in the world %4d dead %4d | men in cues %4d objects %6d | bodies %4d objects %8d (one dead %d) | world parts %s items %d | heap %d MB | a tick: rules %.0f us, bodies observe %.0f us, one frame %.0f us\n".format(world.tick, came, died, world.foes.size, dead.size, men, size(bodies.cues), bodies.foes.size, size(bodies.foes), dead.firstOrNull()?.let { size(bodies.foes.getValue(it.id)) } ?: 0, world.parts.entries.joinToString { it.key + "=" + size(it.value) }, world.items.size, heap, ruled / 1e3 / (hour / 12), drawn / 1e3 / (hour / 12), sampled / 1e3 / samples))
+                ruled = 0; drawn = 0; sampled = 0; samples = 0
+            }
+        }
+    }
+}

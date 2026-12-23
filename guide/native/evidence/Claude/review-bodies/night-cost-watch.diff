@@ -1,0 +1,26 @@
+diff --git a/native/watch/build.gradle.kts b/native/watch/build.gradle.kts
+index ab8bc00e0..1c1d18f11 100644
+--- a/native/watch/build.gradle.kts
++++ b/native/watch/build.gradle.kts
+@@ -47,3 +47,8 @@ tasks.register<JavaExec>("film") {
+     systemProperty("java.awt.headless", "true")
+     maxHeapSize = "4g"
+ }
++
++tasks.register<JavaExec>("cost") {
++    classpath = sourceSets.test.get().runtimeClasspath
++    mainClass = "app.sherdil.watch.NightCostKt"
++}
+diff --git a/native/watch/src/main/kotlin/app/sherdil/watch/NightPlayer.kt b/native/watch/src/main/kotlin/app/sherdil/watch/NightPlayer.kt
+index 559040964..654126b34 100644
+--- a/native/watch/src/main/kotlin/app/sherdil/watch/NightPlayer.kt
++++ b/native/watch/src/main/kotlin/app/sherdil/watch/NightPlayer.kt
+@@ -71,7 +71,7 @@ private class Hands(private val attempt: Attempt) {
+ }
+ 
+ private suspend fun SequenceScope<Input>.go(me: Hands, to: Vec2) {
+-    for (corner in me.way(to)) for (tick in 1..900) {
++    for (corner in me.way(to)) for (tick in 1..2_400) {
+         val way = corner - me.at
+         if (way.length < 0.15) break
+         // The stick eases off for the last step.

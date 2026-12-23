@@ -28,3 +28,19 @@ Sound: no NaN and no exception. Two runs of the same input are equal to the last
 | A palm more than 1 cm off the gun | 3,670 | 1,352 |
 
 `Man.kt` in `native/watch` did not pass it at that commit; `claude/sherdil-next` does since `5629f93d7`. `LongTest` passes it now, so it needs `e0a9547d3` or later.
+
+## Rolling, climbing, giving up, and an hour of coming and going
+
+On `claude/sherdil-next` at `bfcaf65f0`. Not told to the owners yet, because the pause came first. The tests go into the package `walk` of `native/actors`, `ActsTest` and `ChurnTest` into `native/watch`.
+
+| # | Find | Owner | Test |
+|---|---|---|---|
+| 8 | A roll from the belly leaves the drawn body up to 3.77 m behind, every time. The rules allow that roll. | N006 | `RollFromBellyTest`, red. `repair-roll-from-belly-on-bfcaf65f0.diff` makes it green, at most 0.41 m, and all tests of `walk` passed with it. Rolling straight into a wall can still leave 0.86 m. |
+| 9 | Climbing with his back or side to the cover: a boot jumps up to 1.09 m in one tick and goes 0.32 m above his hips. | N019, `Over.kt` | `ClimbBootTest`, red. Facing the cover it is 0.56 m, over the limit of the test too, so the owner chooses the limit. `climb-0.36-180.png`, and `climb-0.36-0.png` facing it. |
+| 10 | A roll over a sharp drop of 1 m: boots 0.4 to 1.0 m in the ground. | N006, N019.24 | none |
+| 11 | A foe on a roof falls or sits 3 m down through it. No map puts one there yet. `FoeBody.kt` and `Yield.kt` read the bare terrain height and leave out `raised`. | N007 | `ActsTest`, the lines ROOF |
+| 12 | When a man is tied, a knee jumps up to 30 mm in the first tick. | N007 | `ActsTest` |
+
+Sound: rolls from standing and crouched, on slopes and against a wall. The body stands on top of a cover, no longer 1 m too low. Giving up, being tied and taking up arms again, 158 scenes. An hour with about 15 living men and 600 dead: no leak, and drawing took no longer at its end.
+
+Not checked: giving up during a throw, a reload or a fall, or while he lies or sits. The soldier who dies while he climbs. The real walls of Chowki 7.
