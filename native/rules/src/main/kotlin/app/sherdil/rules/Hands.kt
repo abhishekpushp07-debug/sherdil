@@ -138,19 +138,21 @@ fun putGun(soldier: Soldier, gun: Gun): Boolean {
     return true
 }
 
-/** With the option on, a long gun that has just run dry gives way to a loaded pistol while there is someone the pistol can reach. */
+/** With the option on, a long gun that has just run dry gives way to a loaded pistol if that can reach the man he will aim it at. */
 internal fun drawOnDry(world: World) {
     val soldier = world.soldier
     if (!world.options.autoSidearm || world.controls.reload || soldier.gun?.rounds != 0) return
     // His own shot in this tick was the last. Event.Dry does not say whose gun it was, and an empty gun he chose to hold stays in his hand.
     if (world.events.none { it is Event.Shot && it.who == soldier.id }) return
     val pistol = soldier[Slot.SIDE]?.takeIf { it.rounds > 0 }?.weapon ?: return
-    if (world.visible.any { id -> world.foe(id)?.let { inReach(world, it, pistol) } == true }) startSwap(world, Slot.SIDE)
+    // A draw makes him forget his target, but not one the player tapped.
+    val next = (soldier.aim.tapped ?: bestTarget(world, pistol, current = null))?.let(world::foe) ?: return
+    if (inReach(world, next, pistol)) startSwap(world, Slot.SIDE)
 }
 
 /** Whether he would fire this gun at him from where he is, once he stands still. */
 private fun inReach(world: World, foe: Foe, weapon: Weapon) =
-    foe.hostile && distance(world.soldier.pos, foe.pos) <= weapon.sight.limit &&
+    distance(world.soldier.pos, foe.pos) <= weapon.sight.limit &&
         aimChance(world, world.soldier, foe, weapon, gait = Gait.STILL) >= weapon.fireAt
 
 // The ground

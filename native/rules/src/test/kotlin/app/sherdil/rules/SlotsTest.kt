@@ -229,17 +229,26 @@ class SlotsTest {
             far.assertReloads()
         }
 
-        // He has the far man in his sights when another steps out near him.
-        val two = duel(Options(autoSidearm = true)).also { it.ahead(33.0) }
-        repeat(30) { two.play(Input(holdFire = true)) }
-        val near = two.addFoe(FoeKind.BANDOOKCHI, Vec2(33.0, 25.0)).also { two.foe(it)!!.hp = 1e6 }
-        two.soldier.gun!!.rounds = 1
-        assertTrue(two.play().any { it is Event.Shot && it.target == 1L }, "The last rifle round goes to the far man")
-        two.assertDrawsAndFires("A near man beside a far one", at = near)
+        // He has the far man in his sights when another steps out twenty metres away.
+        // At 39 metres no pistol round can hit, so he passes the far man over, unless the player chose him.
+        for (metres in listOf(33.0, 39.0)) for (why in listOf("seen first", "aiming at him", "tapped")) {
+            val two = duel(Options(autoSidearm = true)).also { it.ahead(metres) }
+            two.foes[0].aiming = why == "aiming at him"
+            repeat(30) { two.play(Input(holdFire = true, tap = if (why == "tapped" && it == 0) 1 else null)) }
+            val near = two.addFoe(FoeKind.BANDOOKCHI, Vec2(33.0, 20.2)).also { two.foe(it)!!.hp = 1e6 }
+            two.soldier.gun!!.rounds = 1
+            assertTrue(two.play().any { it is Event.Shot && it.target == 1L }, "The last rifle round goes to the far man")
+            val name = "A near man beside one $metres metres away, $why"
+            if (why == "seen first" || why == "aiming at him" && metres == 39.0) two.assertDrawsAndFires(name, at = near)
+            else {
+                assertNull(two.soldier.action, name)
+                two.assertReloads()
+            }
+        }
     }
 
     private fun World.assertReloads() {
-        repeat(reloadTicks(Weapon.INSAS)) { play(Input(holdFire = true)) }
+        repeat(reloadTicks(Weapon.INSAS) + 1) { play(Input(holdFire = true)) }
         assertEquals(Slot.LONG0 to 20, soldier.hand to soldier.gun!!.rounds)
     }
 
