@@ -28,6 +28,7 @@ internal class NightBurst(
     val incoming: Vec3? = null,
     val material: CoverMaterial? = null,
     val surface: Surface? = null,
+    val blood: Boolean = false,
 ) {
     var to = to
         internal set
@@ -39,6 +40,8 @@ internal class NightBurst(
 
 /** Observe after simulation and pose sampling, including every catch-up tick. No display clock. */
 internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
+    var bloodEnabled = true
+    var contact: ((Event.Hit) -> Vec3?)? = null
     private val active = ArrayList<NightBurst>()
     val effects: List<NightBurst> get() = active
 
@@ -98,10 +101,12 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
                 }
                 is Event.Hit -> {
                     val target = visibleBody(world, event.target) ?: return@forEachIndexed
-                    val end = bodyPoint(event.at, target, event.head)
+                    val end = contact?.invoke(event) ?: bodyPoint(event.at, target, event.head)
                     val tracer = takeRound(event.who, event.weapon, event.target)
                     tracer?.to = end
-                    active += NightBurst(BurstKind.HIT, tick, ordinal, end, incoming = tracer?.from)
+                    val enemy = target !== world.soldier && world.foe(event.target)?.surrendered == false
+                    active += NightBurst(BurstKind.HIT, tick, ordinal, end, incoming = tracer?.from,
+                        blood = bloodEnabled && enemy)
                 }
                 is Event.Miss -> {
                     val target = visibleBody(world, event.target) ?: return@forEachIndexed

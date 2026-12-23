@@ -173,7 +173,9 @@ def yard_visibility(target, poses, joints, equipment, tick):
 
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
            bank=False, rail=False, sights=False, tank_return=False, low_trail=False, yard_pass=False,
-           distant=False, engagement=False, roll=False, flare=False, western=False):
+           distant=False, engagement=False, roll=False, flare=False, western=False, inspect_landing=False):
+    if inspect_landing and (not engagement or trace.name != "landing.bin"):
+        raise ValueError("Use --engagement and GuardLandingTest's landing.bin for the inspection lens")
     if western:
         from night_western import WesternLine
         line = WesternLine()
@@ -192,9 +194,18 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         tumble = []
         obscured = []
     if engagement:
-        if trace.name != "engagement.bin":
-            raise ValueError("Expected EngagementTest's two-way exchange")
+        if trace.name not in ("engagement.bin", "landing.bin"):
+            raise ValueError("Expected the cover exchange or guard landing")
         limit = 210
+        from zlib import crc32
+        stamp = trace.with_name(trace.stem + "-marks.bin").read_bytes()
+        if len(stamp) != 32 * limit + 4 or int.from_bytes(stamp[-4:], "big") != crc32(trace.read_bytes()):
+            raise ValueError("Ground contacts do not match this patrol trace")
+        marks = np.frombuffer(stamp[:-4], dtype=">f4").reshape(limit, 2, 4)
+        if not np.isfinite(marks).all() or np.any(marks[:, :, 3] < 0):
+            raise ValueError("Invalid guard landing coordinates")
+        if trace.stem == "landing" and not np.array_equal(marks[:, 0, 3], np.maximum(0, np.arange(limit) - 122)):
+            raise ValueError("Expected guard contact clock to start at frame 124")
     if yard_pass:
         if trace.name != "yard-pass.bin":
             raise ValueError("Expected YardPassTest's live patrol trace")
@@ -339,7 +350,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                     raise ValueError(f"Unexpected projection at {frame}")
                 previous_fov = fov
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
-            if tick != frame + (757 if yard_pass else 0) or not 1 <= people <= (11 if western else 3):
+            if tick != frame + (757 if yard_pass else 0) or not 1 <= people <= (11 if western else 7 if engagement else 3):
                 raise ValueError(f"Invalid tick or actor count at frame {frame}")
             if western and people != len(line.ids) + 1:
                 raise ValueError(f"Unmatched patrol poses at {frame}")
@@ -381,8 +392,22 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 shadow += tiles
             textures["patrolShade"].write(shadow)
             eye = (ex, ey, ez)
+            if engagement:
+                for slot, stamp in enumerate(marks[frame - 1]):
+                    ground[f"deathMark{slot}"].value = tuple(stamp)
+            closeup = inspect_landing and 119 <= frame <= 173
+            if closeup:
+                # Reverse angle for inspection only. The in-game eye stays behind the bank.
+                # Track the landing without moving either the guard or the cover.
+                t = min(1., max(0., (frame - 126) / 28.))
+                t = t*t*(3.-2.*t)
+                eye = (75.41, 6.40, 104.17)
+                dx, dy, dz = 74.57-.42*t-eye[0], 4.90-.65*t-eye[1], 102.35-.10*t-eye[2]
+                yaw = np.degrees(np.arctan2(dx, -dz))
+                pitch = np.degrees(np.arctan2(dy, np.hypot(dx, dz)))
+                fov = 49.
             matrix = camera(eye, yaw, pitch, width / height)
-            if distant or western:
+            if distant or western or closeup:
                 # Use the recorded vertical lens. Preserve camera position, near and far planes.
                 matrix[:2] *= np.tan(np.radians(23.)) / np.tan(np.radians(fov / 2))
             for program in (ground, actors):
@@ -547,6 +572,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             if (frame in {1, 90, 150, limit} or (route and frame % (30 if bunker or bank else 15) == 0)
                     or (roll and frame in (46, 49, 51, 52, 53, 55, 58, 64, 69))
                     or (engagement and frame in (19, 79, 81, 83, 122, 123, 124, 125, 126, 169, 203))
+                    or (engagement and trace.stem == "landing" and frame in (130, 135, 139, 144, 149, 156, 159))
                     or (western and frame in (110, 121, 156, 173, 176))
                     or (distant and frame in (65, 69, 74))):
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
@@ -627,6 +653,7 @@ if __name__ == "__main__":
     parser.add_argument("trace", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--frames", type=int, default=210)
+    parser.add_argument("--inspect-landing", action="store_true", help="Inspect the landing from across the snowbank")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--roll-approach", action="store_true",
                       help="Run across the slope, roll and turn uphill in RollApproachTest")
@@ -661,4 +688,5 @@ if __name__ == "__main__":
     opts = parser.parse_args()
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
            opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights, opts.tank_return,
-           opts.low_trail, opts.yard_pass, opts.distant, opts.engagement, opts.roll_approach, opts.flare, opts.western_line)
+           opts.low_trail, opts.yard_pass, opts.distant, opts.engagement, opts.roll_approach, opts.flare,
+           opts.western_line, opts.inspect_landing)

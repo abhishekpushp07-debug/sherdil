@@ -10,6 +10,8 @@ material {
         { type : float, name : evening },
         { type : float4, name : flare, precision : high },
         { type : float4, name : soundRing, precision : high },
+        { type : float4, name : deathMark0, precision : high },
+        { type : float4, name : deathMark1, precision : high },
         { type : float4, name : guardBoots, precision : high },
         { type : float2, name : boots },
         { type : float2, name : deckBoots },
@@ -150,6 +152,24 @@ fragment {
         float end = max(84. - at.z, at.z - 136.);
         float gap = 1.5 - abs(at.z - 118.);
         return smoothstep(-.08, .08, max(at.y - top, max(end, gap)));
+    }
+
+    // X/Y/Z is the recorded landing point. Zero W clears the slot.
+    // The stain follows the ground shading and never changes mesh coverage.
+    float deathStain(highp vec3 at, highp vec4 mark, vec2 grain) {
+        highp float tick = mark.w - 1.0;
+        highp vec3 d = at - mark.xyz;
+        if (tick <= 15.0 || tick >= 900.0 || abs(d.y) > .13 ||
+                max(abs(d.x),abs(d.z)) > .42) return 0.0;
+        float settled = smoothstep(15.0,27.0,tick);
+        highp vec2 edges = vec2(d.x + .46*d.z, d.z - .38*d.x);
+        highp vec2 radii = mix(vec2(.095,.062),vec2(.31,.215),settled);
+        highp vec2 q = edges / radii;
+        float basin = dot(q,q) + .23*grain.x + .13*grain.y;
+        float ragged = 1.0 - smoothstep(.55,1.12,basin);
+        float core = 1.0 - smoothstep(.13,.74,basin);
+        return mix(.49,.79,core) * ragged * smoothstep(15.0,20.0,tick)
+            * (1.0 - smoothstep(870.0,900.0,tick));
     }
 
     void material(inout MaterialInputs material) {
@@ -378,6 +398,14 @@ fragment {
                     light = min(1.15, light * (1.04 + .46*wind + .14*moss));
                 }
                 col = mix(field, trail, path) * light;
+                if (night && layer > .599 && layer < .609) {
+                    if (materialParams.deathMark0.w > 0.0 || materialParams.deathMark1.w > 0.0) {
+                        float stain = max(deathStain(pos,materialParams.deathMark0,grainPair),
+                            deathStain(pos,materialParams.deathMark1,grainPair));
+                        vec3 absorbed = vec3(.20,.052,.046) * (.56 + .64*col.g);
+                        col = mix(col, absorbed, stain);
+                    }
+                }
                 float shade = texture(materialParams_canopy, xz / vec2(160.0, 220.0)).r;
                 highp vec2 uv = night ? xz / vec2(160.0, 220.0) : (xz - vec2(56.0, 0.0)) / vec2(48.0, 72.0);
                 float contact = texture(materialParams_trailLight, uv).r;

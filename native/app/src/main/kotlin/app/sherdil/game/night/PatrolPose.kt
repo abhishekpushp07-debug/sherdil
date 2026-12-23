@@ -38,6 +38,8 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var packed = false
     private var weaponFrame: Frame? = null
+    private var sentry: GuardSample? = null
+    private var reaction: GuardImpact? = null
     private var gait: World? = null
 
     // Walker plants heels and toes separately, before it solves the knees and hips.
@@ -194,10 +196,27 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
 
     // Use FoeBody's walker and grip solver directly so an N022 search has
     // a distinct ready position without solving either arm a second time.
+    fun lastGuard(world: World): GuardSample {
+        check(!player)
+        if (!packed) matrices(world)
+        return checkNotNull(sentry)
+    }
+
+    fun flinch(hit: GuardImpact) {
+        reaction = hit
+    }
+
+    fun settle(sample: GuardSample) {
+        pack(sample.pose, sample.place, sample.gun)
+    }
+
     private fun guard(world: World, pose: Pose, ground: Placement): FloatBuffer {
         val foe = checkNotNull(world.foe(id))
         val place = if (foe.raised == 0.0) ground else ground.copy(feet = ground.feet + Vec3.UP * foe.raised)
-        if (foe.surrendered || foe.hp <= 0.0) return pack(pose, place, null)
+        if (foe.surrendered) {
+            sentry = GuardSample(pose, place, null)
+            return pack(pose, place, null)
+        }
         val weapon = foe.kind.weapon
         val raised = when {
             foe.aiming -> 1.0
@@ -217,7 +236,12 @@ internal class PatrolPose(private val id: Long, private val player: Boolean) {
         }
         val bearing = Math.toDegrees(Math.IEEEremainder(foe.heading - place.heading, 2 * Math.PI)) - pose.hips
         val held = hold(weapon, pose, if (foe.stance == Stance.STAND) 0.0 else 1.0, pitch, bearing, raised)
-        return pack(held.pose, place, place.frame * held.gun)
+        val hit = reaction
+        val live = if (hit == null) held.pose else hit.recoil(held.pose, (world.tick - hit.tick).toInt())
+        val gun = if (live === held.pose) held.gun else
+            live.frame(Bone.CHEST) * held.pose.frame(Bone.CHEST).inverse() * held.gun
+        sentry = GuardSample(live, place, place.frame * gun)
+        return pack(live, place, place.frame * gun)
     }
 
     private fun pack(pose: Pose, place: Placement, gun: Frame?): FloatBuffer {

@@ -19,6 +19,7 @@ def material(context):
         "highp ": "",
         "materialParams.evening": "evening", "materialParams.boots": "boots",
         "materialParams.deckBoots": "deckBoots", "materialParams.flare": "flare",
+        "materialParams.deathMark0": "deathMark0", "materialParams.deathMark1": "deathMark1",
         "materialParams.soundRing": "soundRing", "materialParams.guardBoots": "guardBoots",
         "void material(inout MaterialInputs material)": "void main()",
         "prepareMaterial(material);": "",
@@ -55,7 +56,7 @@ def material(context):
         out vec4 pixel;
         uniform float evening;
         uniform vec4 flare;
-        uniform vec4 soundRing, guardBoots;
+        uniform vec4 soundRing, guardBoots, deathMark0, deathMark1;
         uniform vec2 boots, deckBoots;
         uniform vec3 eye;
         uniform sampler2D materialParams_grain, materialParams_patrolShade, materialParams_trailLight,

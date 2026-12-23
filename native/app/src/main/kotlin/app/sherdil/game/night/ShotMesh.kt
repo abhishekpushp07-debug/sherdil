@@ -180,6 +180,24 @@ internal class ShotMesh {
 
     private fun impact(e: NightBurst, p: Vec3, seed: Double) {
         val body = e.kind == BurstKind.HIT
+        if (body && e.blood) {
+            val dx = (e.incoming?.x ?: p.x) - p.x
+            val dz = (e.incoming?.z ?: p.z) - p.z
+            val length = sqrt(dx*dx + dz*dz)
+            val x = if (length < .001) cos(6.28*seed) else dx / length
+            val z = if (length < .001) sin(6.28*seed) else dz / length
+            val age = e.age
+            val drift = .071 + .023 * age
+            val r = .098 + .019 * age
+            val h = .025 * age - .00545 * age * age
+            val alpha = 232 * (6 - age) / 6
+            disc(p.x + drift*x, p.y + h, p.z + drift*z, r, .74*r, 0x85221f, alpha)
+            disc(p.x + drift*x - .05*z, p.y + h*.52, p.z + drift*z + .05*x,
+                .67*r, .57*r, 0x5e100f, alpha)
+            chip(p, x*.83 + z*1.52, z*.83 - x*1.52, 1.32 + seed, age, .018, 0x8c231b)
+            chip(p, x*1.10 - z*1.82, z*1.10 + x*1.82, .83 - seed, age, .014, 0x631310)
+            return
+        }
         if (!body && e.surface != null) return groundImpact(e, p, e.surface, seed)
         val metal = e.material == CoverMaterial.STEEL || e.material == CoverMaterial.TIN
         val tint = when {

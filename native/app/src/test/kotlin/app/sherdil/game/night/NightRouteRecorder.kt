@@ -23,7 +23,7 @@ internal class NightRouteRecorder(private val patrol: PatrolStart) {
         out.writeInt(index)
         for (value in doubleArrayOf(lens.eyeX, lens.eyeY, lens.eyeZ, lens.yawDegrees,
             Math.toDegrees(asin(lens.forwardY)), man.pos.x, man.pos.y)) out.writeFloat(value.toFloat())
-        out.writeInt(visible.size + 1)
+        out.writeInt(visible.size + 1 + patrol.falls.bodies.size)
         if (climbing) out.writeFloat(man.raised.toFloat())
         val door = patrol.session.armouryLeaf
         if (armoury) {
@@ -57,6 +57,11 @@ internal class NightRouteRecorder(private val patrol: PatrolStart) {
         val kit = if (man.pack == 0) "" else "+${man.pack}"
         actor(man.id, requireNotNull(man.gun).weapon.id + kit)
         for (foe in visible) actor(foe.id, foe.kind.weapon.id)
+        for (down in patrol.falls.bodies) {
+            out.writeUTF(down.foe.kind.weapon.id)
+            val bones = down.rig.matrices(world)
+            while (bones.hasRemaining()) out.writeFloat(bones.get())
+        }
         assertEquals(before, world.fingerprint())
     }
 }

@@ -8,6 +8,7 @@ import app.sherdil.rules.World
  * cross the handoff. The worker never ticks the game or touches a Filament object.
  */
 internal class PatrolStart(val session: NightSession = NightSession()) {
+    val falls = GuardFalls()
     private val bodies = mutableMapOf<Long, PatrolPose>()
     private val roster = ArrayList<Foe>()
     private var current: World? = null
@@ -18,6 +19,7 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
         observe(world)
         for (body in bodies.values) body.matrices(world)
         session.afterTick = ::observe
+        session.bursts.contact = falls::point
         session.muzzle = { id ->
             val now = session.world
             if (id == now.soldier.id || id in now.visible && now.foe(id)?.let { it.hp > 0 } == true)
@@ -28,6 +30,7 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
     private fun observe(world: World) {
         if (world !== current || world.tick < observed) {
             bodies.clear()
+            falls.clear()
             roster.clear()
             current = world
         }
@@ -39,13 +42,14 @@ internal class PatrolStart(val session: NightSession = NightSession()) {
             roster.clear()
             roster.addAll(world.foes)
         }
-        for (i in roster.indices) if (roster[i].hp <= 0.0) bodies.remove(roster[i].id)
         val hero = world.soldier.id
         bodies.getOrPut(hero) { PatrolPose(hero, true) }.observe(world)
         for (id in world.visible) {
             val foe = world.foe(id) ?: continue
             if (foe.hp > 0) bodies.getOrPut(id) { PatrolPose(id, false) }.observe(world)
         }
+        falls.observe(world, bodies)
+        for (i in roster.indices) if (roster[i].hp <= 0.0) bodies.remove(roster[i].id)
         observed = world.tick
     }
 

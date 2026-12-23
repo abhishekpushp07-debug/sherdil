@@ -207,7 +207,17 @@ internal class ValleyRenderer(data: ValleyData) {
                 TextureSampler.MagFilter.LINEAR, TextureSampler.WrapMode.CLAMP_TO_EDGE))
         }
 
+        private val mark = FloatArray(4)
+        private var hadMarks = true
         private fun cast() {
+            val show = start.session.bursts.bloodEnabled && start.falls.bodies.isNotEmpty()
+            if (show || hadMarks) {
+                for (i in 0..1) {
+                    start.falls.mark(i, show, mark)
+                    landscape.setParameter(if (i == 0) "deathMark0" else "deathMark1", mark[0], mark[1], mark[2], mark[3])
+                }
+                hadMarks = show
+            }
             val pixels = shadow.draw(start)
             val guards = shadow.boots
             landscape.setParameter("guardBoots", guards[0], guards[1], guards[2], guards[3])
@@ -325,7 +335,7 @@ internal class ValleyRenderer(data: ValleyData) {
             if (world === current && world.tick == lastTick) return
             val manager = engine.renderableManager
             var next = 0
-            fun submit(id: Long, weapon: Weapon?) {
+            fun submit(id: Long, weapon: Weapon?, fallen: app.sherdil.game.night.PatrolPose? = null) {
                 // A missing gun collapses in the pose. Its slot is kept for the next pickup.
                 val held = weapon?.takeIf { it in weapons } ?: Weapon.INSAS
                 if (next == draws.size) {
@@ -339,7 +349,7 @@ internal class ValleyRenderer(data: ValleyData) {
                     equipped[next] = held
                 }
                 if (next >= active) manager.setLayerMask(draw, 255, 1)
-                val pose = start.pose(id).matrices(world)
+                val pose = (fallen ?: start.pose(id)).matrices(world)
                 if (next == 0) {
                     left.update(world, pose)
                     right.update(world, pose)
@@ -358,6 +368,10 @@ internal class ValleyRenderer(data: ValleyData) {
             for (id in world.visible) {
                 val foe = world.foe(id) ?: continue
                 if (foe.hp > 0) submit(id, foe.kind.weapon)
+            }
+            for (i in start.falls.bodies.indices) {
+                val down = start.falls.bodies[i]
+                submit(down.foe.id, down.foe.kind.weapon, down.rig)
             }
             for (i in next until active) manager.setLayerMask(draws[i], 255, 0)
             active = next

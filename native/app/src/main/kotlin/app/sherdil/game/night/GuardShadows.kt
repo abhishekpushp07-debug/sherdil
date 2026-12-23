@@ -47,11 +47,18 @@ internal class GuardShadows {
         }
         if (first != null) tile(patrol, first, 0)
         if (second != null) tile(patrol, second, 1)
+        // Keep live guards first. Give spare tiles to the most recent landings.
+        var slot = if (first == null) 0 else if (second == null) 1 else 2
+        for (i in patrol.falls.bodies.lastIndex downTo 0) {
+            if (slot == 2) break
+            val dead = patrol.falls.bodies[i]
+            if (dead.foe.raised == .0) tile(patrol, dead.foe, slot++, dead.rig)
+        }
         return pixels
     }
 
-    private fun tile(patrol: PatrolStart, foe: Foe, slot: Int) {
-        val mask = guard.drawGuard(patrol.session.world, patrol.pose(foe.id), foe)
+    private fun tile(patrol: PatrolStart, foe: Foe, slot: Int, pose: PatrolPose = patrol.pose(foe.id)) {
+        val mask = guard.drawGuard(patrol.session.world, pose, foe)
         boots[2 * slot] = foe.pos.x.toFloat()
         boots[2 * slot + 1] = foe.pos.y.toFloat()
         for (row in 0 until PatrolShadow.HEIGHT / 2) {
