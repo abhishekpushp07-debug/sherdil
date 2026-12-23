@@ -31,7 +31,7 @@ internal data class Orders(
 
 internal enum class Feature {
     HOUSE, SCHOOL, TRUCK, TREE, ROCK, WALL, BRIDGE, CACHE, LOOT, NEST, GLINT,
-    GUARD, SNIPER, FAMILY, MULE, GUN, SIGNAL, BLAST, DANGER, SAFE, TRACK,
+    GUARD, SNIPER, FAMILY, MULE, GUN, FIRING_GUN, SIGNAL, BLAST, DANGER, SAFE, TRACK,
 }
 
 internal fun interface SceneSink {

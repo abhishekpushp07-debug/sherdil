@@ -33,6 +33,8 @@ internal class Rasad : Chapter {
         private set
     private var nextRoundAt = 0
     private val belt get() = BELT - roundsFired
+    val mounted get() = step == 2 && fordTicks > 0 && near(-4.0, 59.0, 2.5)
+    private val flash get() = mounted && fordTicks + 3 == nextRoundAt
 
     override val stars: Int
         get() = if (result != Result.WON) 0 else
@@ -201,6 +203,12 @@ internal class Rasad : Chapter {
     }
 
     private fun move(input: Orders) {
+        // While firing, step in behind the grip. Releasing the gun immediately restores movement.
+        if (input.act && mounted && belt > 0) {
+            x += (-4.38 - x).coerceIn(-.16, .16)
+            y += (58.26 - y).coerceIn(-.16, .16)
+            return
+        }
         val dx = input.east.coerceIn(-1.0, 1.0)
         val dy = input.north.coerceIn(-1.0, 1.0)
         val pace = (if (input.low) 3.4 else 6.4) / (HZ * hypot(dx, dy).coerceAtLeast(1.0))
@@ -255,7 +263,7 @@ internal class Rasad : Chapter {
         }
         if (blast > 0) out.put(Feature.BLAST, 0.0, 39.0, 2.6)
         out.put(Feature.WALL, -7.0, 58.0)
-        out.put(Feature.GUN, -4.0, 59.0)
+        out.put(if (flash) Feature.FIRING_GUN else Feature.GUN, -4.0, 59.0)
         out.put(Feature.BRIDGE, 0.0, 65.0, 1.5)
         if (step == 2 && rushing) {
             val approach = (fordTicks % WAVE_PERIOD - WAVE_WARN).toDouble() / (WAVE_HIT - WAVE_WARN)

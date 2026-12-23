@@ -64,7 +64,12 @@ class RasadTest {
         val game = Rasad()
         game.escortAndClearSlide()
         game.walkTo(-4.0, 59.0)
-        repeat(60 * 30) { game.tick(Orders(act = true)) }
+        var flashes = 0
+        repeat(60 * 30) {
+            game.tick(Orders(act = true))
+            game.scene { kind, _, _, _ -> if (kind == Feature.FIRING_GUN) flashes++ }
+        }
+        assertEquals(game.roundsFired, flashes)
         assertEquals(Result.LOST, game.result)
         assertEquals(2, game.step)
         assertEquals(204, game.roundsFired)

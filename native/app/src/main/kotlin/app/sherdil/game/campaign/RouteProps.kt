@@ -29,9 +29,10 @@ private val props by lazy {
             Feature.NEST -> PropMesh().apply { nest() }.batch()
             Feature.FAMILY -> PropMesh().apply { family() }.batch()
             Feature.MULE -> PropMesh().apply { mule() }.batch()
-            Feature.GUN -> PropMesh().apply {
+            Feature.GUN, Feature.FIRING_GUN -> PropMesh(yaw = .51).apply {
                 shadow(.82, .93)
                 mount(0.0, 0.0, 0.0)
+                if (Feature.entries[index] == Feature.FIRING_GUN) muzzle()
             }.batch()
             else -> null
         }
@@ -65,7 +66,9 @@ private val shadowInk = Ink(0x3d443d)
 private val cliff = Ink(0x807c73, 80)
 private val pine = Ink(0x486049, 100)
 
-private class PropMesh {
+private class PropMesh(yaw: Double = .0) {
+    private val c = cos(yaw)
+    private val s = sin(yaw)
     private val points = ByteBuffer.allocate(15_000 * 20).order(ByteOrder.nativeOrder())
     private val faces = ByteBuffer.allocate(15_000 * 2).order(ByteOrder.nativeOrder())
     private val low = doubleArrayOf(Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE)
@@ -88,9 +91,9 @@ private class PropMesh {
     }
 
     private fun point(at: Point, color: Ink, u: Int = 0, v: Int = 0) {
-        coordinate(0, at.x)
+        coordinate(0, at.x * c - at.z * s)
         coordinate(1, at.y)
-        coordinate(2, at.z)
+        coordinate(2, at.x * s + at.z * c)
         points.put((color.rgb shr 16).toByte()).put((color.rgb shr 8).toByte()).put(color.rgb.toByte())
         points.put(color.tag.toByte()).putShort(u.toShort()).putShort(v.toShort())
         count++
@@ -474,6 +477,17 @@ private fun PropMesh.mount(x: Double, y: Double, z: Double) {
     box(x - .207, y + .72, z + .03, .256, .283, .32, Ink(0x636650))
     box(x, y + .88, z + .46, .137, .108, .29, cedar.shade(.84))
     for (side in listOf(-1, 1)) box(x + side * .119, y + .78, z + .438, .05, .18, .071, iron)
+}
+
+private fun PropMesh.muzzle() {
+    val tip = Point(.0, 1.057, -1.09)
+    val light = Ink(0xffedab)
+    shaft(tip, Point(.0, 1.07, -1.53), .115, .006, light, 6)
+    for (i in 0..4) {
+        val a = i * 2.0 * PI / 5
+        shaft(tip, Point(.19 * cos(a), 1.06 + .19 * sin(a), -1.31), .054, .0, Ink(0xffac43), 4)
+    }
+    shaft(Point(.0, 1.09, -2.3), Point(.0, 1.13, -4.9), .021, .008, light, 4)
 }
 
 private fun PropMesh.family() {

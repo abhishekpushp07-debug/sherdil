@@ -67,6 +67,8 @@ internal class ChapterCast(val patrol: PatrolStart) {
         hero.pos = at
         hero.velocity = if (steady) travel * (1.0 / DT) else zero
         hero.stance = if (orders.low) Stance.CROUCH else Stance.STAND
+        val onGun = chapter is Rasad && chapter.mounted && orders.act
+        hero.hand = if (onGun) GunSlot.LONG1 else GunSlot.LONG0
         hero.hp = chapter.hp.toDouble()
         val speed = hero.velocity.length
         hero.gait = when {
@@ -74,7 +76,10 @@ internal class ChapterCast(val patrol: PatrolStart) {
             orders.low || speed <= Player.WALK -> Gait.WALK
             else -> Gait.RUN
         }
-        if (speed >= .05) hero.heading = headingOf(travel)
+        if (onGun) {
+            hero.heading = .51
+            hero.stance = Stance.CROUCH
+        } else if (speed >= .05) hero.heading = headingOf(travel)
         started = true
 
         markers.clear()
