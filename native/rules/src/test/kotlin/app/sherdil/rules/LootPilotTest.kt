@@ -100,4 +100,22 @@ class LootPilotTest {
         }
         assertEquals("", stalls.joinToString("; ") { it.take(90) })
     }
+
+    @Test
+    fun `Loot · he goes on past worn gear that hides a bandage`() {
+        val here = Vec2(12.0, 6.0)
+        val world = loot().copy(items = listOf(ScenarioItem(1, "vest3", Vec2(7.0, 6.0)), ScenarioItem(2, "vest1", here), ScenarioItem(3, "bandage", here), ScenarioItem(4, "intel", Vec2(17.0, 6.0)))).world(seed = 1)
+        repeat(300) { Rules.BASE.step(world, lootPilot(world)) }
+        assertEquals(setOf("bandage", "intel"), world.soldier.bag.map { it.itemId }.toSet(), "at ${world.soldier.pos}")
+    }
+
+    @Test
+    fun `Loot · the test player leaves what he put down`() {
+        val world = loot().copy(items = emptyList()).world(seed = 1)
+        world.soldier.bag += Stack("bandage", 2)
+        Rules.BASE.step(world, Input(dropPack = DropPack("bandage", 1)))
+        repeat(5) { Rules.BASE.step(world, lootPilot(world)) }
+        assertEquals(1, world.items.single().count)
+        assertEquals(1, world.soldier.bag.single().count)
+    }
 }

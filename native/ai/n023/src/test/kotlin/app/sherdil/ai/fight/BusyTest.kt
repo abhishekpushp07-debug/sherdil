@@ -92,4 +92,19 @@ class BusyTest {
         world.play(1)
         assertTrue(distance(at, foe.pos) > 0.1, "He runs on in the next tick")
     }
+
+    @Test
+    fun `Combat · a mark from before the fight does not delay it`() {
+        fun start(marked: Boolean): Long {
+            val world = until(Step.RUN).also { it.foes[0].hp = 0.0; it.play(1) }
+            val foe = world.foe(world.addFoe(FoeKind.BANDOOKCHI, Vec2(30.0, 30.0)))!!
+            world.play(2)
+            fighterOf(world, foe).busy = marked
+            world.play(1)
+            assertEquals(false, fighterOf(world, foe).busy)
+            while (fighterOf(world, foe).plan == null) world.play(1)
+            return world.tick
+        }
+        assertEquals(start(marked = false), start(marked = true))
+    }
 }

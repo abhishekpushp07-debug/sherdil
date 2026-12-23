@@ -1,5 +1,6 @@
 package app.sherdil.checkpoint
 
+import app.sherdil.ai.minds.Changed
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
@@ -23,6 +24,7 @@ import app.sherdil.rules.World
 import app.sherdil.rules.headingOf
 import app.sherdil.save.assertSameWorld
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
@@ -74,14 +76,17 @@ class EnemyMemoryTest {
     }
 
     @Test
-    fun `Memory · the search ends on the same tick as it would have without loading`() {
+    fun `Memory · the hunt goes on and ends on the same ticks as it would have without loading`() {
         val live = hunted()
         val loaded = savedAndOpened(yard, live)
+        val changes = mutableListOf<Changed>()
         repeat(60 * 30) {
             for (world in listOf(live, loaded)) world.play(1)
             assertEquals(live.events, loaded.events)
+            changes += loaded.events.filterIsInstance<Changed>()
         }
         assertSameWorld(live, loaded)
-        assertEquals(State.Routine, mindOf(loaded, loaded.foes[0]).state)
+        // The guard stopped looking for him where he saw him last. Whether he then gives up or finds him is up to the enemies.
+        assertContains(changes.map { it.who to it.from::class }, 5L to State.Lost::class)
     }
 }

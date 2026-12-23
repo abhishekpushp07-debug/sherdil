@@ -418,6 +418,21 @@ class FlankTest {
         assertEquals(listOf(181L, 421L), throwsAt(world, 500).map { it.second })
         assertEquals(place, world.foes[0].pos)
 
+        // Here his only cover lies within the reach of a grenade, and he is on his way there when he throws.
+        for (awake in 70L..170L step 20) {
+            val rocks = field().also { it.piece(CoverKind.SANDBAG_WALL, 10.0, 50.6, 90.0, 51.2) }
+            for (x in listOf(44.0, 49.0, 54.0)) rocks.piece(CoverKind.ROCK, x, 44.0, x + 2, 45.0)
+            val thrower = rocks.man(50.0, 33.0, FoeKind.GOLABAAZ)
+            Senses.of(rocks)[thrower].asleep = true
+            var nearest = 99.0
+            val events = siege(rocks, 400, seen = 1) { tick ->
+                Senses.of(this)[thrower].asleep = tick < awake
+                nearest = minOf(nearest, distance(thrower.pos, soldier.pos))
+            }.map { it.second }
+            assertTrue(events.any { it is Exploded } && nearest < 7.0, "Awake at $awake: he throws and ends at a rock, $nearest m away")
+            assertTrue(events.none { it is Event.Hit && it.target == thrower.id }, "Awake at $awake: a grenade of his hits him")
+        }
+
         // The cover is on the other side, so this man sees him duck and has to turn to him first.
         val beside = field().also { it.piece(CoverKind.SANDBAG_WALL, 10.0, 50.6, 90.0, 51.2) }
         val watcher = beside.man(70.0, 30.0, FoeKind.GOLABAAZ)
@@ -497,24 +512,26 @@ class FlankTest {
         val rules = Rules.BASE.withPressure()
 
         val world = hunted()
-        assertEquals(null, planFlank(world, world.foes[0]), "He has not seen anybody yet")
+        assertEquals(null, remembered(world, world.foes[0]), "He has not seen anybody yet")
         repeat(90) { rules.step(world, stand) }
-        val plan = checkNotNull(planFlank(world, world.foes[0]))
-        assertTrue(world.surprises(plan.goal, known, facing = 0.0))
+        val front = checkNotNull(remembered(world, world.foes[0]))
+        val from = world.foes[0].pos
+        val goal = checkNotNull(flankGoal(world, from, front.at, front.heading))
+        assertTrue(world.surprises(goal, known, facing = 0.0))
         fun Path.ahead() = places().count { inFrontArc(known, 0.0, it) && distance(it, known) <= 20.0 }
-        assertTrue(checkNotNull(findPath(gridOf(world), world.foes[0].pos, plan.goal)).ahead() > 0, "The straight way crosses his front")
-        val route = checkNotNull(findPath(world, world.foes[0].pos, plan.goal, plan.avoid))
+        assertTrue(checkNotNull(findPath(gridOf(world), world.foes[0].pos, goal)).ahead() > 0, "The straight way crosses his front")
+        val route = checkNotNull(findPath(world, world.foes[0].pos, goal, front))
         assertEquals(0, route.ahead())
-        assertEquals(plan.goal, route.points.last())
+        assertEquals(goal, route.points.last())
 
         // The soldier leaves and turns where nobody sees it.
         world.addCover(CoverKind.BRICK_WALL, Shape.Box(30.0, 30.0, 35.0, 0.5))
         repeat(3) { rules.step(world, stand) }
-        val before = planFlank(world, world.foes[0])
+        val before = remembered(world, world.foes[0])
         world.soldier.pos = Vec2(45.0, 55.0)
         world.soldier.heading = PI
         repeat(3) { rules.step(world, stand) }
-        assertEquals(before, planFlank(world, world.foes[0]), "He plans with what he remembers")
-        assertEquals(plan.avoid, before?.avoid)
+        assertEquals(before, remembered(world, world.foes[0]), "He plans with what he remembers")
+        assertEquals(front, before)
     }
 }

@@ -86,7 +86,7 @@ class StatesTest {
         assertEquals(State.Alert(spot), after(70.0, from = State.Suspicious(seen)))
         assertEquals(State.Combat(seen), after(100.0, from = State.Suspicious(spot)))
         assertEquals(State.Combat(seen), after(100.0, from = State.Alert(spot)))
-        assertEquals(State.Alert(spot, points = listOf(spot)), after(50.0, from = State.Alert(spot)), "He does not calm down by himself")
+        assertEquals(State.Alert(spot), after(50.0, from = State.Alert(spot)), "He does not calm down by himself")
         assertEquals(State.Combat(seen), after(100.0, from = State.Combat(seen)), "He is in the fight already")
         assertEquals(State.Combat(seen), after(70.0, from = State.Combat(seen)))
     }

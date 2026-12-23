@@ -1,9 +1,11 @@
 package app.sherdil.ai.n027
 
+import app.sherdil.ai.fight.followPath
+import app.sherdil.ai.minds.walkRoutine
+import app.sherdil.ai.n026.withMorale
 import app.sherdil.ai.squads.Squads
 import app.sherdil.ai.squads.arrive
 import app.sherdil.ai.squads.fairEntry
-import app.sherdil.ai.squads.withSquads
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
@@ -12,15 +14,11 @@ import app.sherdil.rules.World
 /** Lets a calm man live so many ticks of his routine at once, looking for nobody. */
 internal typealias Stroll = (World, Foe, Int) -> Unit
 
-/** A man with a routine stands still until N022 has its walkRoutine, near or far. */
-private val STAND_STILL: Stroll = { _, _, _ -> }
-
 /**
  * The whole enemy, with a director who decides when foes arrive and who thinks fully. A damage rule added after it
- * would run after the arrivals and could open a wall in front of them. Two phases are still missing in this chain:
- * N023, because withPressure stands on withMinds, and N026, because withMorale asks for an argument.
+ * would run after the arrivals and could open a wall in front of them.
  */
-fun Rules.withDirector(): Rules = withSquads().direct(STAND_STILL)
+fun Rules.withDirector(): Rules = withMorale().direct { world, foe, ticks -> walkRoutine(world, foe, ticks, ::followPath) }
 
 /** The director's own rules. Foes must have heard the tick's noises before he wakes them at its end. */
 internal fun Rules.direct(stroll: Stroll): Rules = this

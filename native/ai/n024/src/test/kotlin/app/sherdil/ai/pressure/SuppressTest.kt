@@ -2,25 +2,30 @@ package app.sherdil.ai.pressure
 
 import app.sherdil.ai.minds.face
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Body
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
-import app.sherdil.rules.Hit
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Stage
-import app.sherdil.rules.Vec2
 import app.sherdil.rules.Stance
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
 import app.sherdil.rules.applyHit
+import app.sherdil.rules.between
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.hitChance
+import app.sherdil.rules.length
 import app.sherdil.rules.shootAt
+import app.sherdil.rules.turn
 import kotlin.math.PI
+import kotlin.math.max
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -94,6 +99,8 @@ class SuppressTest {
         // Those who are fired at outlive the test, because a dead man feels nothing.
         init {
             for (target in listOf(east, north)) target.hp = 10_000.0
+            // And nobody goes looking for the one who fires.
+            for (foe in world.foes) Senses.of(world)[foe].asleep = true
         }
 
         private val rules = Rules.BASE.with(Stage.FIRE) { it.shots() }.withPressure()

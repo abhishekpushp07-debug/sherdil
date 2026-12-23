@@ -1,0 +1,66 @@
+package app.sherdil.actors.rig.tools
+
+import app.sherdil.actors.rig.*
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.min
+
+private val LEG = BOUND[Bone.THIGH_R]
+private val KNEE = -Bone.SHIN_R.offset.y
+
+private val HIPS = Limb(
+    MODEL,
+    Section(0.850, 0.105, 0.100, z = 0.018), Section(0.890, 0.165, 0.123, z = 0.016), Section(0.945, 0.171, 0.125, z = 0.012),
+    Section(1.010, 0.156, 0.112, z = 0.005), Section(1.080, 0.146, 0.104),
+)
+private val LEGS = Limb(
+    LEG,
+    Section(0.020, 0.074, 0.100, x = -0.004, z = 0.004), Section(-0.060, 0.096, 0.108, x = 0.000, z = 0.008), Section(-0.140, 0.097, 0.106, x = 0.004, z = 0.003),
+    Section(-0.240, 0.088, 0.097, x = 0.003, z = -0.003), Section(-0.340, 0.077, 0.083, z = -0.003), Section(-KNEE, 0.069, 0.077, z = -0.002),
+    Section(-KNEE - 0.055, 0.066, 0.072, z = 0.006), Section(-KNEE - 0.125, 0.071, 0.078, z = 0.020), Section(-KNEE - 0.200, 0.067, 0.073, z = 0.024),
+    Section(-KNEE - 0.265, 0.070, 0.076, z = 0.026), Section(-KNEE - 0.300, 0.066, 0.072, z = 0.027), Section(-KNEE - 0.322, 0.052, 0.058, z = 0.028),
+)
+
+private val KNEES = listOf(11, 12).map { Creases(it, 9, KNEE - 0.09..KNEE + 0.09, PI, 0.8, -0.04..0.04, 0.009..0.015, 0.003..0.0070) }
+private val SHINS = listOf(13, 14).map { Creases(it, 7, KNEE - 0.05..KNEE + 0.18, 0.0, 1.6, -0.075..0.075, 0.009..0.015, 0.002..0.0045, 0.5..1.0) }
+private val BLOUSE = listOf(15, 16).map { Creases(it, 11, KNEE + 0.20..KNEE + 0.31, 0.0, 3.1, -0.045..0.045, 0.008..0.013, 0.003..0.0065, 0.5..1.2) }
+private val GROIN = listOf(17, 18).map { Creases(it, 6, -0.02..0.12, -0.5, 0.7, 0.03..0.09, 0.010..0.016, 0.003..0.0055, 0.6..1.1) }
+private val SEAT = listOf(19, 20).map { Creases(it, 7, 0.06..0.30, PI - 0.3, 0.6, -0.10..-0.03, 0.012..0.020, 0.0025..0.005, 0.5..1.0) }
+
+private const val POCKET = 0.27
+
+val TROUSERS = Field { p ->
+    val q = p.onRight()
+    val leg = LEG.inverse() * q
+    val down = -leg.y
+    val d = join(HIPS.at(q), LEGS.at(q), 0.035)
+    if (abs(d) > 0.03) return@Field d
+    val side = if (p.x > 0) 0 else 1
+    val angle = around(leg)
+    var cloth = 1.2 * lie(p + Vec3(3.0, 0.0, 0.0))
+    cloth += KNEES[side].at(down, angle) + SHINS[side].at(down, angle) + BLOUSE[side].at(down, angle)
+    cloth += (GROIN[side].at(down, angle) + SEAT[side].at(down, angle)) * smooth(0.0, 0.02, q.x)
+    cloth += sewn(pocket(angle, down), 0.0085) + sewn(panel(turned(angle - PI / 2) * 0.09, down - POCKET + 0.058, 0.062, 0.022), 0.004)
+    cloth += sewn(kneePatch(angle, down), 0.0030)
+    d - cloth
+}
+
+private fun pocket(angle: Double, down: Double) = panel(turned(angle - PI / 2) * 0.09, down - POCKET, 0.058, 0.078)
+private fun kneePatch(angle: Double, down: Double) = panel(turned(angle) * 0.075, down - KNEE - 0.005, 0.062, 0.085, 0.02)
+
+private fun trouserColour(p: Vec3, normal: Vec3): Vec3 {
+    val leg = LEG.inverse() * p.onRight()
+    val angle = around(leg)
+    val line = min(stitched(pocket(angle, -leg.y)), min(stitched(kneePatch(angle, -leg.y)), stitched(turned(angle - PI / 2) * 0.09)))
+    val mud = 0.5 * smooth(0.42, 0.18, p.y + 0.12 * hills(p * 15.0)) + 0.25 * bell(leg.y + KNEE, 0.06) * smooth(0.0, -0.05, leg.z)
+    return mix(LIGHT, Vec3(1.25, 1.10, 0.95), mud) * line
+}
+
+/** Each leg is one roll with its seam inside. */
+private val TROUSERS_CUT: Cut = { middle, normal ->
+    val side = if (middle.x < 0) Side.LEFT else Side.RIGHT
+    val leg = BOUND[thigh(side)].inverse()
+    rolled(0.088, -PI / 2 * side.sign) { leg * it }(middle, normal)
+}
+
+val TROUSERS_PIECE = Piece("trousers", Surface.CAMOUFLAGE, 0.008, 3200, Vec3(-0.31, 0.16, -0.17), Vec3(0.31, 1.11, 0.19), Follows.LEGS, ::trouserColour, TROUSERS_CUT, TROUSERS)

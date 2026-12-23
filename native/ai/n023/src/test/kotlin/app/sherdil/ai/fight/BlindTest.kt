@@ -32,12 +32,12 @@ class BlindTest {
     /** The far side of the brick wall. Nobody sees the soldier there. */
     private val gone = Vec2(50.0, 5.0)
 
-    private fun duel(seed: Long, vararg more: ScenarioCover, zones: List<Zone> = emptyList()) = Scenario(
+    private fun duel(seed: Long, vararg more: ScenarioCover, zones: List<Zone> = emptyList(), kind: FoeKind = FoeKind.BANDOOKCHI) = Scenario(
         "blind", Size(60.0, 60.0), old,
         cover = listOf(
             ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(29.0, 33.0, 3.0, 0.8)), ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(44.0, 9.0, 12.0, 1.0)),
         ) + more,
-        foes = listOf(ScenarioFoe(100, FoeKind.BANDOOKCHI, Vec2(30.0, 37.0))), zones = zones,
+        foes = listOf(ScenarioFoe(100, kind, Vec2(30.0, 37.0))), zones = zones,
     ).world(seed)
 
     private fun World.play(ticks: Int, each: (List<Event>) -> Unit = {}) = repeat(ticks) {
@@ -46,11 +46,11 @@ class BlindTest {
     }
 
     /** He has fought from his cover, and then the soldier slips away while he is down. */
-    private fun slipped(seed: Long, holds: Boolean = false): World = duel(seed).also { world ->
+    private fun slipped(seed: Long, holds: Boolean = false, kind: FoeKind = FoeKind.BANDOOKCHI): World = duel(seed, kind = kind).also { world ->
         val foe = world.foes[0]
         world.soldier.hp = 1e6
         while (Fighting.of(world)[foe].plan?.step != Step.DOWN || world.tick < 100) {
-            check(world.tick < 400)
+            check(world.tick < 1200)
             world.play(1)
         }
         fighterOf(world, foe).holds = holds
@@ -211,6 +211,28 @@ class BlindTest {
             val usual = outcomes { shootAt(it, it.foes[0], gun.weapon, it.soldier, chance = 0.05, gun = gun.serial) }
             assertEquals(2, usual.size, "One for the body and one for the head")
             assertEquals(usual, outcomes { blindRound(it, it.foes[0], gun, old) })
+        }
+    }
+
+    @Test
+    fun `Combat · a soldier who shows himself during the warning ends the blind burst too`() {
+        for (kind in listOf(FoeKind.BANDOOKCHI, FoeKind.MACHINEGUN)) for (ordered in listOf(false, true)) {
+            val name = "$kind ordered $ordered"
+            val world = slipped(3, kind = kind)
+            val foe = world.foes[0]
+            if (ordered) fireBlind(world, foe)
+            while (Fighting.of(world)[foe].plan?.step != Step.TELL) {
+                check(world.tick < 2000)
+                if (ordered) world.believes(foe, old)
+                world.play(1)
+            }
+            assertTrue(fighterOf(world, foe).plan!!.blind, name)
+            world.soldier.pos = Vec2(30.0, 9.0)
+            world.play(4)
+            world.soldier.pos = gone
+            world.play(1)
+            assertEquals(0, fighterOf(world, foe).plan?.sprayed, name)
+            world.play(25) { events -> assertTrue(events.none { it is BlindShot }, "$name: tick ${world.tick}") }
         }
     }
 }
