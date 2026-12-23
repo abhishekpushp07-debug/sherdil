@@ -29,8 +29,11 @@ data class DueSquad(
     }
 }
 
-/** A squad came in. The place is where its first man stands: the entry itself, unless that was taken. */
-data class Arrived(val squad: Long, val at: Vec2) : Event
+/**
+ * A squad came in. The place is where its first man stands: the entry itself, unless that was taken. The contact is that
+ * of the call that brought it, or null when no call did.
+ */
+data class Arrived(val squad: Long, val at: Vec2, val call: Contact? = null) : Event
 
 /** A squad on the due list, with the men who will come. */
 internal data class Waiting(
@@ -58,6 +61,7 @@ fun expectSquad(world: World, kinds: List<FoeKind>, caller: Vec2, entries: List<
 
 /**
  * The only way a squad comes in. It puts one man on each spot, takes the squad off the due list and reports [Arrived].
+ * Men who were called know the place their caller gave, and nothing newer. Men nobody called know nothing.
  * A squad that is not on the list, because it has already come, changes nothing.
  */
 fun arrive(world: World, squad: DueSquad, spots: List<Vec2>) {
@@ -65,6 +69,9 @@ fun arrive(world: World, squad: DueSquad, spots: List<Vec2>) {
     val waiting = squads.waiting.find { it.id == squad.id } ?: return
     require(spots.size == waiting.kinds.size) { "Squad ${squad.id} has ${waiting.kinds.size} men, but ${spots.size} spots" }
     squads.waiting -= waiting
-    squads.add(Squad(squad.id, waiting.kinds.zip(spots) { kind, spot -> Member(world.addFoe(kind, spot), kind.squad) }))
-    world.events += Arrived(squad.id, spots.first())
+    val came = Squad(squad.id, waiting.kinds.zip(spots) { kind, spot -> Member(world.addFoe(kind, spot), kind.squad) })
+    squads.add(came)
+    // They know what their caller radioed. Where the soldier has gone since then they do not know.
+    if (waiting.call != null) for (man in came.members) brief(world, checkNotNull(world.foe(man.id)), man, came, waiting.call)
+    world.events += Arrived(squad.id, spots.first(), waiting.call)
 }
