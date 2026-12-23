@@ -5,9 +5,11 @@ import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
+import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.test.Test
@@ -155,9 +157,10 @@ class WaitsTest {
         val foe = world.foes[0]
         val start = foe.pos
         world.play()
-        assertEquals(PI / 30, abs(foe.heading), 1e-9, "Nobody turns at once")
-        world.play(29)
-        assertEquals(29 * PI / 30, abs(foe.heading), 1e-9)
+        assertEquals(8 * PI / 180, abs(foe.heading), 1e-9, "Nobody turns at once")
+        world.play(19)
+        assertEquals(160 * PI / 180, abs(foe.heading), 1e-9)
+        world.play(10)
         assertEquals(start, foe.pos, "In a fight his feet belong to the fighting rules")
         world.play(60)
         assertEquals(1.8 * 2, distance(start, foe.pos), 0.1)
@@ -171,6 +174,21 @@ class WaitsTest {
         world.play(30 + 100)
         val tick = List(60) { world.play(); world.mind().progress }
         assertEquals(1, tick.toSet().size, "He goes on trying")
+    }
+
+    @Test
+    fun `States · a man who was far away gets a fresh try at a wall`() {
+        val world = fighting(at = Vec2(20.0, 10.0))
+        world.addCover(CoverKind.BRICK_WALL, Shape.Box(15.0, 10.6, 10.0, 0.4))
+        world.play(30)
+        world.play(80)
+        world.sense().far = true
+        world.play(100)
+        world.sense().far = false
+        world.play(1 + 60)
+        assertTrue(!world.mind().there, "He gave up at once")
+        world.play(35)
+        assertTrue(world.mind().there)
     }
 
     @Test
@@ -227,6 +245,91 @@ class WaitsTest {
             assertEquals(State.Alert(new), world.mind().state)
             assertEquals(State.Routine, world.nextChange()?.second?.to)
             assertEquals(null, world.nextChange(), "Old news does not start another search")
+        }
+    }
+
+    @Test
+    fun `States · old reports told again by turns do not keep a search alive`() {
+        val newer = Heard(spot, 100, 25.0, 0.0)
+        val older = Heard(spot, 50, 25.0, 0.0)
+        for (from in listOf(State.Alert(spot), State.Suspicious(spot))) {
+            val world = field(spot)
+            world.play(200)
+            world.mind().enter(from)
+            val changes = List(1500) { tick ->
+                world.sense().heard = if (tick % 2 == 0) newer else older
+                world.play()
+            }.flatten()
+            assertEquals(1, changes.size, "$from")
+        }
+    }
+
+    @Test
+    fun `States · a wait takes the same ticks however often he is far away`() {
+        for (from in listOf(State.Alert(spot), State.Suspicious(spot), State.Combat(spot), State.Lost(spot))) for (seed in 1L..10L) {
+            fun ticks(gaps: Boolean): Int {
+                val chance = Random(seed)
+                val world = field(spot, seed = seed)
+                world.play()
+                world.mind().enter(from)
+                for (tick in 1..2000) {
+                    if (gaps && chance.nextInt(20) == 0) {
+                        world.sense().far = true
+                        assertEquals(emptyList(), world.play(1 + chance.nextInt(60)))
+                        world.sense().far = false
+                    }
+                    if (world.play().isNotEmpty()) return tick
+                }
+                error("$from never ends")
+            }
+            assertEquals(ticks(gaps = false), ticks(gaps = true), "$from, seed $seed")
+        }
+    }
+
+    @Test
+    fun `States · a noise he missed while far begins the look and the search again`() {
+        for ((from, least) in listOf(State.Alert(spot) to 899, State.Suspicious(spot) to 239)) {
+            val world = field(spot)
+            world.play()
+            world.mind().enter(from)
+            world.play(least - 10)
+            world.sense().far = true
+            world.play(5)
+            world.sense().hear(world, Vec2(20.5, 20.0))
+            world.play(99)
+            world.sense().far = false
+            assertEquals(emptyList(), world.play(least), "$from")
+            assertEquals(1, world.play(460).size, "$from")
+        }
+    }
+
+    @Test
+    fun `States · a noise far off in the middle of a look waits for him to get there`() {
+        // Another phase holds his feet, so only the test moves him.
+        val held = RULES.with(Stage.AI) { world -> world.mind().taken = true }
+        val world = field(spot)
+        world.mind().enter(State.Suspicious(spot))
+        world.play(100, held)
+        world.sense().hear(world, Vec2(30.0, 20.0))
+        assertEquals(emptyList(), world.play(600, held))
+        world.foes[0].pos = Vec2(29.0, 20.0)
+        assertEquals(1, world.play(400, held).size)
+    }
+
+    @Test
+    fun `States · with real eyes one fight ends in one loss, one search and one return`() {
+        val rules = Rules.BASE.withMinds()
+        for (seed in 1L..20L) {
+            val world = field(Vec2(20.0, 30.0), seed = seed, soldier = spot)
+            world.addCover(CoverKind.BRICK_WALL, Shape.Box(40.0, 40.0, 16.0, 0.5))
+            while (world.mind().state !is State.Combat) world.play(1, rules)
+            // He is gone at once, while awareness is still full.
+            world.soldier.pos = Vec2(48.0, 41.5)
+            val changes = List(3600) { tick -> world.play(1, rules).filterIsInstance<Changed>().map { tick + 1 to it.why } }.flatten()
+            assertEquals(listOf(Why.LOST_SIGHT, Why.SLIPPED_AWAY, Why.GAVE_UP), changes.map { it.second }, "Seed $seed")
+            assertEquals(listOf(30, 210), changes.take(2).map { it.first })
+            assertTrue(changes[2].first - 210 in 900..1350)
+            assertEquals(20.0 to 20.0, world.sense().base to world.sense().aware)
         }
     }
 
