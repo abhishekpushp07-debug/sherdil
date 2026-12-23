@@ -102,8 +102,8 @@ class HandsAdverseTest {
             }
             is Action.Roll -> if (action.ticksLeft !in 1..ROLL_TICKS) return "A roll has ${action.ticksLeft} ticks left"
             is Action.Recover -> if (action.ticksLeft !in 1..RECOVER_TICKS) return "He gets up for ${action.ticksLeft} more ticks"
+            is Action.Climb -> if (action.way == null || action.ticksLeft !in 1..CLIMB_TICKS) return "Nothing here starts $action"
             null -> Unit
-            else -> return "Nothing here starts $action"
         }
         return problem()
     }
