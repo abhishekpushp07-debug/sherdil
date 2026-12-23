@@ -134,21 +134,25 @@ internal class ShotMesh {
         val profile = GunLight.of(e.source?.weapon)
         val muzzle = if (e.source?.flash == false) .2 else 1.0
         val size = (.83 + .34 * seed) * fade * (profile?.scale ?: 1.0) * muzzle
-        disc(p.x, p.y, p.z, .235 * size, .19 * size, 0xff842e, (114 * fade).toInt())
+        disc(p.x, p.y, p.z, .184 * size, .156 * size, 0xff842e, (81 * fade).toInt())
         val dx = e.to.x - e.from.x
         val dy = e.to.y - e.from.y
         val dz = e.to.z - e.from.z
         val length = sqrt(dx * dx + dy * dy + dz * dz)
         if (length > .001) {
-            val t = minOf(.20, .37 * size / length)
-            val spread = (seed - .5) * .21 * size
+            val t = minOf(.45, .255 * size / length)
+            val spread = (seed - .5) * .15 * size
             ribbon(p.x, p.y, p.z, p.x + dx * t, p.y + dy * t, p.z + dz * t,
-                .089 * size, .018 * size, 0xffb23f, 248, 122)
+                .054 * size, .013 * size, 0xffb23f, 248, 122)
             ribbon(p.x, p.y, p.z, p.x + dx * t * .55 - dz / length * spread,
-                p.y + dy * t * .55 + .07 * size, p.z + dz * t * .55 + dx / length * spread,
-                .046 * size, .009 * size, 0xffdc81, 225, 85)
+                p.y + dy * t * .55 + .052 * size, p.z + dz * t * .55 + dx / length * spread,
+                .032 * size, .006 * size, 0xffdc81, 225, 85)
         }
-        disc(p.x, p.y, p.z, .089 * size, .074 * size, 0xfff6bc, 249)
+        // Keep the hot part just outside the steel. The softer halo stays
+        // centred at the socket and follows the gun through the next tick.
+        val front = if (length > .001) minOf(.30, .049 * size / length) else .0
+        disc(p.x + dx * front, p.y + dy * front, p.z + dz * front,
+            .052 * size, .043 * size, 0xfff6bc, 249)
     }
 
     private fun tracer(e: NightBurst, p: Vec3) {

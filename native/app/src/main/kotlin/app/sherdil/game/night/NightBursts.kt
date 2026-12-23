@@ -131,6 +131,18 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
                     val surface = if (contact != null && material == null) world.terrain.surface(event.at) else null
                     val end = missPoint(event.at, tracer, material != null)
                     tracer?.to = end
+                    if (material != null && tracer != null && tracer.kind == BurstKind.TRACER &&
+                        (end - tracer.from).length < .50) {
+                        // The flash precedes its tracer, unless that slot was already recycled.
+                        for (i in active.lastIndex downTo 0) {
+                            val light = active[i]
+                            if (light.tick != tick || light.ordinal < tracer.ordinal) break
+                            if (light.ordinal == tracer.ordinal && light.kind == BurstKind.FLASH) {
+                                light.to = end
+                                break
+                            }
+                        }
+                    }
                     active.emit(BurstKind.MISS, tick, ordinal, end, incoming = tracer?.from,
                         material = material, surface = surface)
                 }

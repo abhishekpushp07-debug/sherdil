@@ -66,12 +66,52 @@ class WeaponEffectsTest {
     }
 
     @Test fun suppressionLeavesAOneFifthFlashAndTheImpactButNoVisibleTrace() {
-        for (weapon in Weapon.entries.filter { it.firstMode != null && Gun(1, it).takes(SUPPRESSOR) }) {
+        val choices = Weapon.entries.filter { it.firstMode != null && Gun(1, it).takes(SUPPRESSOR) }
+        assertEquals(4, choices.size)
+        for (weapon in choices) {
             val standard = record(Gun(1, weapon), real = true)
             val quiet = record(Gun(2, weapon).apply { attachments = listOf(SUPPRESSOR) }, real = true)
             assertEquals(listOf(BurstKind.FLASH, BurstKind.MISS), quiet.map { it.kind })
             assertEquals(start, quiet.last().incoming)
             assertEquals(.2, flashWidth(quiet) / flashWidth(standard), .0002)
         }
+    }
+
+    @Test fun hotCoreSitsBeyondTheBoreAndCannotCrossANearObstruction() {
+        val flash = record(Gun(3, Weapon.AK)).single { it.kind == BurstKind.FLASH }
+        val ray = (flash.to - flash.from).unit()
+        fun offset(): Double {
+            assertEquals(4, mesh.write(listOf(flash), lens, buffer))
+            val glow = (vertex(0) + vertex(3)) * .5
+            val core = (vertex(12) + vertex(15)) * .5
+            assertTrue((glow - start).length < .00003)
+            val along = (core - start) dot ray
+            assertTrue((core - start - ray * along).length < .00003)
+            return along
+        }
+        val first = offset()
+        assertTrue("light centred inside muzzle: $first", first in .025.. .085)
+        flash.age = 1
+        assertTrue(offset() in .01..first)
+        flash.to = start + ray * .015
+        assertTrue(offset() in .0001.. .014)
+    }
+
+    @Test fun anInterceptImmediatelyInFrontOfTheMuzzleBoundsThePlumeToo() {
+        val pool = NightBursts { start }
+        guard.pos = Vec2(player.pos.x, player.pos.y - 15.0)
+        world.visible += guard.id
+        Rules.EMPTY.step(world, Input())
+        val intercept = Vec2(player.pos.x, player.pos.y - .040)
+        val shot = Event.Shot(player.id, Weapon.AK, player.pos, guard.pos, guard.id)
+        world.events += shot
+        world.events += Event.Miss(player.id, shot.weapon, guard.id, intercept)
+        world.events += Event.Impact(intercept, CoverMaterial.STONE)
+        pool.observe(world)
+        val light = pool.effects.single { it.kind == BurstKind.FLASH }
+        val end = pool.effects.single { it.kind == BurstKind.MISS }.from
+        assertEquals(end, light.to)
+        assertEquals(4, mesh.write(listOf(light), lens, buffer))
+        assertTrue(((vertex(6) + vertex(7)) * .5).z > end.z)
     }
 }
