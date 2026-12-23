@@ -67,7 +67,9 @@ val Soldier.guard get() = shelter?.guard ?: Guard.OPEN
 class Reach(val piece: Cover, val front: Vec2)
 
 /** The nearest piece whose edge is within reach. The lowest id wins a tie. */
-fun coverInReach(world: World, at: Vec2): Reach? {
+fun coverInReach(world: World, at: Vec2): Reach? = nearestInReach(world, at) { true }?.let { Reach(it, it.frontFrom(at)) }
+
+private inline fun nearestInReach(world: World, at: Vec2, fits: (Cover) -> Boolean): Cover? {
     var best: Cover? = null
     var least = 0.0
     val reach = COVER_REACH + ROUNDING
@@ -76,14 +78,14 @@ fun coverInReach(world: World, at: Vec2): Reach? {
         val y = at.y + side * reach
         for (piece in world.grid.along(Vec2(at.x - reach, y), Vec2(at.x + reach, y))) {
             val gap = distance(at, piece.shape.nearest(at))
-            if (gap > reach) continue
+            if (gap > reach || !fits(piece)) continue
             if (best == null || gap < least - ROUNDING || gap <= least + ROUNDING && piece.id < best.id) {
                 best = piece
                 least = gap
             }
         }
     }
-    return best?.let { Reach(it, it.frontFrom(at)) }
+    return best
 }
 
 /** One metre from there towards the nearest point of the piece, or towards its middle from inside. */
@@ -111,8 +113,8 @@ internal fun takeCover(world: World) {
     val held = world.controls.aad
     val old = soldier.shelter
     val shelter = if (old == null) {
-        val reach = (if (held) coverInReach(world, soldier.pos) else null) ?: return
-        Shelter(reach.piece.id, headingOf(reach.front), Guard.DUCKED, before = soldier.stance, mark = soldier.aim.target)
+        val reach = (if (held && soldier.action !is Action.Roll) coverInReach(world, soldier.pos) else null) ?: return
+        Shelter(reach.piece.id, headingOf(reach.front), Guard.DUCKED, before = soldier.change?.to ?: soldier.stance, mark = soldier.aim.target)
     } else old.after(held).copy(mark = soldier.aim.target ?: old.mark)
     val ducked = shelter.guard == Guard.DUCKED
     if (old?.guard != shelter.guard) world.events += if (ducked) Event.Ducked else Event.Peeked
@@ -121,26 +123,30 @@ internal fun takeCover(world: World) {
     soldier.stance = if (ducked) Stance.CROUCH else Stance.STAND
 }
 
-/** The stick takes him along his cover or away from it. When it rests he steps out past the edge, or back. */
+/**
+ * The stick takes him along his cover or away from it. When it rests he steps out past the edge. A stick held into the
+ * wall is not at rest, or he would slip round the end. The held button always brings him back.
+ */
 internal fun followCover(world: World) {
     val soldier = world.soldier
     val shelter = soldier.shelter ?: return
     // Wherever he walks to is his new place, so he never comes back through a wall.
-    if (soldier.gait == Gait.STILL) stepAside(world, shelter) else settleAt(world, shelter)
+    val resting = world.controls.aad || Vec2(world.controls.mx, world.controls.my).length < Stick.WALK
+    if (soldier.gait != Gait.STILL) settleAt(world, shelter) else if (resting) stepAside(world, shelter)
     soldier.shelter?.let { if (it.guard == Guard.DUCKED) soldier.heading = it.heading }
 }
 
-/** Makes where he stands his place behind cover: his own piece, or the next one if it joins on or he holds the button. */
+/** Makes where he stands his place behind the same cover, along all pieces that join on. The held button takes other cover when that ends. */
 private fun settleAt(world: World, shelter: Shelter) {
     val soldier = world.soldier
     val old = world.cover.find { it.id == shelter.cover }
-    val next = coverInReach(world, soldier.pos)?.piece?.takeIf { world.controls.aad || old != null && touching(old.shape, it.shape) }
-    val piece = next ?: old?.takeIf { distance(soldier.pos, it.shape.nearest(soldier.pos)) <= COVER_REACH + ROUNDING }
+    val piece = nearestInReach(world, soldier.pos) { old != null && touching(old.shape, it.shape) }
+        ?: if (world.controls.aad) nearestInReach(world, soldier.pos) { true } else null
     if (piece == null) leaveCover(world, shelter)
     else soldier.shelter = shelter.copy(cover = piece.id, heading = headingOf(piece.frontFrom(soldier.pos)), side = 0, lean = Vec2(0.0, 0.0))
 }
 
-private fun leaveCover(world: World, shelter: Shelter) {
+internal fun leaveCover(world: World, shelter: Shelter) {
     val soldier = world.soldier
     soldier.shelter = null
     world.events += Event.LeftCover
@@ -164,27 +170,29 @@ private fun Shelter.after(held: Boolean): Shelter {
     val wish = if (held) Guard.DUCKED else Guard.PEEKING
     return when {
         wish == guard -> copy(ticks = 0)
-        ticks + 1 < changeTicks(wish) -> copy(ticks = ticks + 1)
+        ticks + 1 < (if (wish == Guard.PEEKING) PEEK_TICKS else DUCK_TICKS) -> copy(ticks = ticks + 1)
         else -> copy(guard = wish, ticks = 0)
     }
 }
-
-private fun changeTicks(to: Guard) = if (to == Guard.PEEKING) PEEK_TICKS else DUCK_TICKS
 
 /** Takes him out past the edge of high cover while he is up, and back again while he ducks. */
 private fun stepAside(world: World, shelter: Shelter) {
     val soldier = world.soldier
     val up = !world.controls.aad
     val side = if (up) bestSide(world, shelter) else 0
-    val left = shelter.aside(side) - shelter.lean
+    // How far out he may be follows how far up he is, so tapping the button never keeps him out there under protection.
+    val risen = if (shelter.guard == Guard.PEEKING) 1.0 else shelter.ticks.toDouble() / PEEK_TICKS
+    val wanted = shelter.aside(side) * risen
+    val left = wanted - shelter.lean
     if (left.length < ROUNDING) return
-    val pace = STEP_ASIDE / changeTicks(if (up) Guard.PEEKING else Guard.DUCKED)
+    val goingBack = wanted.length < shelter.lean.length
+    val pace = STEP_ASIDE / if (goingBack) DUCK_TICKS else PEEK_TICKS
     val step = if (left.length > pace) left * (pace / left.length) else left
     val moved = slide(world, soldier.pos, step).end - soldier.pos
     soldier.pos += moved
     soldier.velocity += moved * TICKS_PER_SECOND.toDouble()
     // When something blocks the way back, his place is where he stands now.
-    if (!up && distance(moved, step) > ROUNDING) settleAt(world, shelter)
+    if (!up && moved.length < ROUNDING) settleAt(world, shelter)
     else soldier.shelter = shelter.copy(side = side, lean = shelter.lean + moved)
 }
 
@@ -241,25 +249,29 @@ private fun standing(world: World, shelter: Shelter, side: Int): Soldier {
 internal fun blindFire(world: World, gun: Gun): Boolean {
     val soldier = world.soldier
     val shelter = soldier.shelter?.takeIf { it.guard == Guard.DUCKED && world.controls.blind } ?: return false
-    if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || soldier.handsBusy || !soldier.actionAllowsAim) return false
+    if (world.controls.holdFire || gun.rounds <= 0 || soldier.hp <= 0.0 || !soldier.actionAllowsAim) return false
     val risen = standing(world, shelter, bestSide(world, shelter))
-    fun chance(foe: Foe) = if (!foe.hostile || distance(risen.pos, foe.pos) > gun.weapon.sight.limit) 0.0
-    else hitChance(world, risen, foe, gun.weapon, gun.bloom, soldier.gait)
+    fun chance(foe: Foe) =
+        if (!foe.hostile || distance(risen.pos, foe.pos) > gun.weapon.sight.limit || !canSee(world, risen, foe)) 0.0
+        else hitChance(world, risen, foe, gun.weapon, gun.bloom, soldier.gait)
 
     var target = shelter.mark?.let(world::foe)?.takeIf { chance(it) > 0.0 }
     if (target == null) {
         var least = Double.MAX_VALUE
         for (foe in world.foes) {
             val metres = distance(risen.pos, foe.pos)
-            if (metres >= least || chance(foe) <= 0.0 || !canSee(world, risen, foe)) continue
+            if (metres >= least || chance(foe) <= 0.0) continue
             target = foe
             least = metres
         }
     }
     // The gun asks for the same standing chance as ever. Only the rounds go wide.
-    val standing = chance(target ?: return false)
-    if (standing < gun.weapon.fireAt) return false
-    fireOn(world, gun, risen, target, standing * BLIND)
+    if (target == null || aimChance(world, risen, target, gun.weapon, gun.bloom, soldier.gait) < gun.weapon.fireAt) return false
+    if (civilianInLine(world, risen.pos, target.pos)) {
+        soldier.holding = Holding.CIVILIAN
+        return false
+    }
+    fireOn(world, gun, risen, target, chance(target) * BLIND)
     return true
 }
 

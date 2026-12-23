@@ -7,7 +7,6 @@ import app.sherdil.rules.FoeKind
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Options
 import app.sherdil.rules.Rng
-import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Scenario
 import app.sherdil.rules.ScenarioCover
@@ -28,7 +27,7 @@ class AdverseReplayDirectorTest {
     private fun men(count: Int) = Scenario(
         "men", Size(200.0, 200.0), soldier = Vec2(100.0, 150.0),
         cover = listOf(ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(60.0, 100.0, 80.0, 1.0))),
-        foes = List(count) { ScenarioFoe(1L + it, FoeKind.BANDOOKCHI, Vec2(20.0 + it % 10 * 15.0, 120.0 + it / 10 * 10.0), Routine.Stand) },
+        foes = List(count) { ScenarioFoe(1L + it, FoeKind.BANDOOKCHI, Vec2(20.0 + it % 10 * 15.0, 120.0 + it / 10 * 10.0), always = it == 2 || it == 10) },
     )
 
     /** Squads come due at fixed ticks, so the log needs nothing else. */
@@ -39,8 +38,7 @@ class AdverseReplayDirectorTest {
     @Test
     fun `Director · a log rebuilt from its entries replays on every level, arrivals and all`() {
         for (level in Difficulty.entries) for (seed in 1L..5L) {
-            val named = setOf(3L, 11L)
-            val scenario = men(20).atLevel(seed, level, named)
+            val scenario = men(20).atLevel(seed, level)
             val world = scenario.world(seed, Options(level))
             val log = InputLog(scenario.id, seed, options = Options(level))
             val pilot = randomPilot(seed + 50)
@@ -53,7 +51,7 @@ class AdverseReplayDirectorTest {
             }
             assertTrue(world.foes.size > scenario.foes.size, "Squads arrived")
             val rebuilt = InputLog(log.scenario, log.seed, log.entries.map { it.first to it.second.copy() }, log.end, log.options.copy())
-            val again = men(20).atLevel(rebuilt.seed, rebuilt.options.difficulty, named)
+            val again = men(20).atLevel(rebuilt.seed, rebuilt.options.difficulty)
             assertEquals(scenario, again)
             assertEquals(prints.last(), rebuilt.play(again, rules).fingerprint(), "$level, seed $seed")
             // A log cut short ends at the same place on the way.
@@ -80,7 +78,7 @@ class AdverseReplayDirectorTest {
             val scaled = authored.atLevel(seed, level)
             assertEquals(emptyList(), scaled.problems())
             assertEquals(men(20), authored)
-            assertEquals(authored.copy(foes = emptyList()), scaled.copy(foes = emptyList()), "Only the men change")
+            assertEquals(authored.copy(foes = emptyList(), level = level), scaled.copy(foes = emptyList()), "Only the men change")
             assertEquals(listOf(16, 20, 23, 25)[level.ordinal], scaled.foes.size)
             assertEquals(authored.foes.filter { it in scaled.foes }, scaled.foes.filter { it in authored.foes }, "In the authored order")
             assertEquals(null, scaled.world(seed, Options(level)).problem())

@@ -184,4 +184,68 @@ class RadioTest {
             assertEquals(if (tick == 0) 0 else 1, sent(silent).size)
         }
     }
+
+    @Test
+    fun `Squad · a report is finished before the radio man takes over`() {
+        // The Sardar sees him first. The radio man joins in while the Sardar is on the air. Ids run against the ranks.
+        val trial = Trial(
+            field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 180.0, 100.0, FoeKind.SARDAR), man(5, 100.0, 250.0, FoeKind.SARDAR)),
+            listOf(1, 2), listOf(5),
+        )
+        fun play(ticks: Int) = repeat(ticks) {
+            trial.step()
+            for ((tick, radio) in trial.all<Radio>()) {
+                if (tick == trial.world.tick - 1) assertEquals(trial.world.foe(radio.sender)!!.pos, radio.at, "The call comes from where the sender stands")
+            }
+        }
+        play(4)
+        trial.notices(2, 150.0, 90.0)
+        play(20)
+        trial.notices(1, 160.0, 95.0)
+        play(200)
+        val radios = trial.all<Radio>()
+        assertEquals(
+            listOf(4L to 2L, 64L to 2L, 64L to 1L, 124L to 1L),
+            radios.map { (tick, radio) -> tick to radio.sender },
+        )
+        assertEquals(listOf(4L, 4L, 24L, 24L), radios.map { it.second.contact.seen })
+        assertEquals(listOf(150.0, 150.0, 160.0, 160.0), radios.map { it.second.contact.place.x })
+    }
+
+    @Test
+    fun `Squad · the radio man goes first whatever his id`() {
+        val trial = Trial(field(man(1, 100.0, 100.0, FoeKind.RADIOWALA), man(2, 105.0, 100.0, FoeKind.SARDAR), man(3, 110.0, 100.0)), listOf(1, 2, 3))
+        trial.notices(3, 150.0, 90.0)
+        trial.step()
+        assertEquals(listOf(1L), trial.all<Radio>().map { it.second.sender })
+    }
+
+    @Test
+    fun `Squad · a report keeps the place it began with`() {
+        val trial = Trial(
+            field(man(1, 110.0, 100.0), man(2, 100.0, 100.0, FoeKind.RADIOWALA), man(5, 100.0, 250.0, FoeKind.SARDAR)),
+            listOf(1, 2), listOf(5),
+        )
+        trial.notices(1, 150.0, 90.0)
+        trial.step(20)
+        trial.think(1, Alarm.ROUTINE)
+        trial.step()
+        trial.notices(1, 160.0, 90.0)
+        trial.step(41)
+        assertEquals(150.0, trial.member(5).contact?.place?.x)
+        assertEquals(160.0, trial.member(2).contact?.place?.x)
+    }
+
+    @Test
+    fun `Squad · every fact of a report on its way is part of the state`() {
+        val trial = Trial(field(man(2, 100.0, 100.0, FoeKind.RADIOWALA)), listOf(2))
+        trial.notices(2, 150.0, 90.0)
+        trial.step()
+        val whole = trial.squads.messages.single()
+        val prints = listOf(whole, whole.copy(sender = 9), whole.copy(due = whole.due + 1), whole.copy(sent = whole.sent + 1)).map {
+            trial.squads.messages[0] = it
+            trial.world.fingerprint()
+        }
+        assertEquals(4, prints.toSet().size)
+    }
 }

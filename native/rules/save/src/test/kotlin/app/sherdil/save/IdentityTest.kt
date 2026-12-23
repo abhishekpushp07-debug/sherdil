@@ -6,14 +6,13 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
-import app.sherdil.rules.scenarios.range
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class IdentityTest {
     @Test
     fun `Identity · after loading, the next two things get the numbers they would have had`() {
-        val live = range().world(seed = 7) // The highest id is 9.
+        val live = played(ticks = 1) // The highest id is 9.
         live.addFoe(FoeKind.DHAAVA, Vec2(20.0, 20.0)) // 10
         live.addItem("ak", Vec2(20.0, 30.0), gun = live.newGun(Weapon.AK)) // the gun is 11 and the item 12
         live.addCover(CoverKind.CRATE, Shape.Box(5.0, 5.0, 1.0, 1.0)) // 13

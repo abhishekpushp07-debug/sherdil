@@ -13,6 +13,7 @@ import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
+import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.InputLog
 import app.sherdil.rules.Options
@@ -34,7 +35,9 @@ import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weather
 import app.sherdil.rules.World
 import app.sherdil.rules.Zone
+import app.sherdil.rules.applyHit
 import app.sherdil.rules.contains
+import app.sherdil.rules.damageAt
 import app.sherdil.rules.damageCover
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
@@ -71,6 +74,14 @@ class DirectorTest {
             val authored = Tuned(man.number("react") * level.number("reaction"), man.number("skill") * level.number("skill"))
             assertEquals(authored, tuned(kind, difficulty), "$kind on $difficulty")
         }
+
+        // An AK near enough to do its full damage, against a soldier without armour.
+        val costs = Difficulty.entries.map { level ->
+            val world = field(level = level)
+            applyHit(world, Hit(world.soldier.id, damageAt(Weapon.AK, 20.0), Cause.BULLET, from = north(20.0), by = 1, Weapon.AK))
+            100.0 - world.soldier.hp
+        }
+        listOf(11.9, 17.0, 23.8, 30.6).zip(costs) { cost, lost -> assertEquals(cost, lost, 1e-9) }
     }
 
     /** Men on a grid with a wall beside each and a beat to walk, then an intel man, a radio man and a leader. */
@@ -82,14 +93,14 @@ class DirectorTest {
         foes = List(extras) {
             val at = Vec2(it % 10 * 10.0 + 5.0, it / 10 * 10.0 + 5.0)
             ScenarioFoe(1L + it, FoeKind.BANDOOKCHI, at, Routine.Patrol(listOf(at, Vec2(at.x, at.y + 3.0))))
-        } + ScenarioFoe(INTEL, FoeKind.BANDOOKCHI, Vec2(20.0, 80.0)) +
+        } + ScenarioFoe(INTEL, FoeKind.BANDOOKCHI, Vec2(20.0, 80.0), always = true) +
             ScenarioFoe(902, FoeKind.RADIOWALA, Vec2(40.0, 80.0)) + ScenarioFoe(903, FoeKind.SARDAR, Vec2(60.0, 80.0)),
     )
 
     @Test
     fun `Director · enemy numbers scale by level`() {
         val named = setOf(INTEL, 902L, 903L)
-        fun Scenario.at(level: Difficulty, seed: Long = 7) = atLevel(seed, level, setOf(INTEL)).world(seed, Options(level))
+        fun Scenario.at(level: Difficulty, seed: Long = 7) = atLevel(seed, level).world(seed, Options(level))
         fun extras(count: Int) = Difficulty.entries.map { level -> camp(count).at(level).foes.count { it.id !in named } }
         assertEquals(listOf(16, 20, 23, 25), extras(20))
         assertEquals(listOf(8, 10, 12, 13), extras(10))
@@ -116,7 +127,9 @@ class DirectorTest {
         assertTrue(men.distinct().size > 5, "The seed chooses who stays")
         assertEquals(camp.world(7).fingerprint(), camp.at(Difficulty.JAWAN).fingerprint(), "The standard level changes nothing")
 
-        assertFailsWith<IllegalArgumentException> { camp.atLevel(7, Difficulty.JAWAN, named = setOf(12_345L)) }
+        // Scaling twice would count the copies again, even for the same level.
+        for (level in Difficulty.entries) assertFailsWith<IllegalArgumentException> { camp.atLevel(7, Difficulty.JAWAN).atLevel(7, level) }
+        assertFailsWith<IllegalArgumentException> { camp.atLevel(7, Difficulty.JAWAN).world(7, Options(Difficulty.SHERDIL)) }
     }
 
     @Test
@@ -148,7 +161,7 @@ class DirectorTest {
         )
         val boxedIn = Vec2(10.0, 10.0)
         for (seed in 1L..20L) {
-            val world = scenario(boxedIn, Vec2(40.0, 30.0)).atLevel(seed, Difficulty.SHERDIL).world(seed)
+            val world = scenario(boxedIn, Vec2(40.0, 30.0)).atLevel(seed, Difficulty.SHERDIL).world(seed, Options(Difficulty.SHERDIL))
             assertEquals(3, world.foes.size)
             assertEquals(2.0, distance(Vec2(40.0, 30.0), world.foes.last().pos), 1e-9)
         }
@@ -195,17 +208,19 @@ class DirectorTest {
 
         val boulder = field(CoverKind.BOULDER to Shape.Circle(200.0, 100.0, 5.0), CoverKind.BOULDER to Shape.Circle(200.0, 20.0, 5.0))
         check(boulder, mapOf(north(95.0) to false, north(100.0) to false, north(180.0) to false, north(106.0) to true))
-        // He stands at the edge of a bank. Low cover below it hides a man from someone a little higher, yet he looks out over it.
-        val bank = Scenario(
+        // Low cover on a bank hides a man from someone a little higher, yet he looks out over it.
+        // A bank whose edge is further out hides him by itself.
+        fun bank(edge: Double) = Scenario(
             "bank", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0),
             cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(150.0, 175.4, 100.0, 1.0))),
             zones = listOf(
-                Zone(Shape.Box(100.0, 199.0, 200.0, 31.0), Surface.GROUND, ground = 2.9),
+                Zone(Shape.Box(100.0, edge, 200.0, 230.0 - edge), Surface.GROUND, ground = 2.9),
                 Zone(Shape.Box(150.0, 175.0, 100.0, 2.0), Surface.GROUND, ground = 0.7),
             ),
         ).world(seed = 7)
-        assertFalse(lineOfSight(bank, bank.soldier.pos, 1.6, north(26.0), 1.6))
-        check(bank, mapOf(north(26.0) to false))
+        bank(edge = 190.0).let { assertFalse(lineOfSight(it, it.soldier.pos, 1.6, north(26.0), 1.6)) }
+        check(bank(edge = 190.0), mapOf(north(26.0) to false))
+        check(bank(edge = 180.0), mapOf(north(26.0) to true))
     }
 
     @Test
