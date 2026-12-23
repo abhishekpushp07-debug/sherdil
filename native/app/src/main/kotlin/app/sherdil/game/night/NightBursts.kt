@@ -5,6 +5,7 @@ import app.sherdil.actors.rig.Vec3
 import app.sherdil.rules.Body
 import app.sherdil.rules.CoverMaterial
 import app.sherdil.rules.Event
+import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
@@ -26,6 +27,7 @@ internal class NightBurst(
     internal val flashSource: Event.Shot? = null,
     val incoming: Vec3? = null,
     val material: CoverMaterial? = null,
+    val surface: Surface? = null,
 ) {
     var to = to
         internal set
@@ -109,10 +111,13 @@ internal class NightBursts(private val muzzle: (Long) -> Vec3? = { null }) {
                         (target !== world.soldier || distance(target.pos, event.at) > 2.0)
                     ) return@forEachIndexed
                     val impact = world.events.getOrNull(ordinal + 1) as? Event.Impact
-                    val material = impact?.takeIf { it.at == event.at }?.material
+                    val contact = impact?.takeIf { it.at == event.at }
+                    val material = contact?.material
+                    val surface = if (contact != null && material == null) world.terrain.surface(event.at) else null
                     val end = missPoint(event.at, tracer, material != null)
                     tracer?.to = end
-                    active += NightBurst(BurstKind.MISS, tick, ordinal, end, incoming = tracer?.from, material = material)
+                    active += NightBurst(BurstKind.MISS, tick, ordinal, end, incoming = tracer?.from,
+                        material = material, surface = surface)
                 }
                 else -> Unit
             }

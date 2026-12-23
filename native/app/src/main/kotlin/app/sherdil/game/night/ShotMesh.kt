@@ -5,6 +5,7 @@ import app.sherdil.firstnight.NightView
 import app.sherdil.firstnight.Step
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.CoverMaterial
+import app.sherdil.rules.Surface
 import java.nio.ByteBuffer
 import kotlin.math.cos
 import kotlin.math.sin
@@ -179,13 +180,14 @@ internal class ShotMesh {
 
     private fun impact(e: NightBurst, p: Vec3, seed: Double) {
         val body = e.kind == BurstKind.HIT
+        if (!body && e.surface != null) return groundImpact(e, p, e.surface, seed)
         val metal = e.material == CoverMaterial.STEEL || e.material == CoverMaterial.TIN
         val tint = when {
             body -> 0x332c29
             metal -> 0xa7a39b
             e.material == CoverMaterial.WOOD -> 0xc09368
             e.material == CoverMaterial.STONE -> 0xb5b1a9
-            e.material == CoverMaterial.ICE || (e.material == null && p.z > 118.5) -> 0xe9f3ff
+            e.material == CoverMaterial.ICE -> 0xe9f3ff
             else -> 0xc4ae89
         }
         val age = e.age
@@ -202,6 +204,15 @@ internal class ShotMesh {
         val x = p.x + dx * t
         val z = p.z + dz * t
         disc(x + lift * side * .6, p.y + lift, z + lift * .16, w, w * .87, tint, alpha)
+        if (!body && (e.material == CoverMaterial.WOOD || e.material == CoverMaterial.STONE)) {
+            val timber = e.material == CoverMaterial.WOOD
+            val length = sqrt(dx * dx + dz * dz)
+            val back = (if (timber) 2.7 else 1.68) / length.coerceAtLeast(.001)
+            val turn = side * .42
+            chip(p, (dx - dz * turn) * back, (dz + dx * turn) * back, 1.65 + seed,
+                age, if (timber) .009 else .014, if (timber) 0xd7a570 else 0x847f79)
+            return
+        }
         disc(x - lift * .42, p.y + lift * .43, z - lift * side, w * .78, w * .55, tint, alpha * 3 / 4)
         if (metal && age < 3) {
             val d = (age + 1) * .074
@@ -209,6 +220,55 @@ internal class ShotMesh {
             ribbon(x, p.y, z, x + d * side, high, z + d * .55, .014, .006, 0xffd285, 101, 238)
             ribbon(x, p.y, z, x - d, high - d * .72, z - d * side, .012, .005, 0xffaa54, 86, 209)
         }
+    }
+
+    private fun groundImpact(e: NightBurst, p: Vec3, surface: Surface, seed: Double) {
+        val age = e.age
+        val snow = surface == Surface.SNOW
+        val wood = surface == Surface.WOOD
+        val fade = 6 - age
+        // A low patch follows the rendered shelf, even on a slope. Its centre
+        // remains the exact miss while the powder and fragments drift away.
+        val size = (.115 + .022 * age) * (.88 + .24 * seed)
+        val shade = if (snow) 0x506985 else 0x2c211b
+        for (row in 0..1) {
+            val z = p.z + if (row == 0) -size else size
+            val base = snowHeight(z) + .009
+            edge(p.x, base, z, size * .85, .0, .0, shade, 182 * fade / 6, if (row == 0) 0 else -1)
+        }
+        // A blind local miss must not expose its owner's bearing.
+        val dx = p.x - (e.incoming?.x ?: p.x)
+        val dz = p.z - (e.incoming?.z ?: p.z)
+        val length = sqrt(dx * dx + dz * dz)
+        val x = if (length < .001) cos(6.28 * seed) else dx / length
+        val z = if (length < .001) sin(6.28 * seed) else dz / length
+        val spread = (.105 + .043 * age) * (.90 + .21 * seed)
+        val rise = (.092 + .069 * age - .0038 * age * age) * (if (snow) 1.56 else 1.0)
+        val drift = .064 + (.053 + .037 * seed) * age
+        val powder = when {
+            snow -> 0xd3e4fa
+            wood -> 0xb38350
+            else -> 0xb99062
+        }
+        // Narrow at the hole, diffuse at the crest. Keep the spray on the
+        // incoming line whichever way the player turns during the burst.
+        ribbon(p.x, p.y, p.z, p.x + x * drift, p.y + 2.35 * rise, p.z + z * drift,
+            spread * .38, spread * 1.72, powder, 236 * fade / 6, 125 * fade / 6)
+        val debris = if (snow) 0xecf6ff else if (wood) 0xc59155 else 0xc69b6c
+        chip(p, x * 1.48 - z * 2.16, z * 1.48 + x * 2.16, 3.4 + seed, age, .025, debris)
+        chip(p, x * .43 + z * 2.72, z * .43 - x * 2.72, 2.7 - .7 * seed, age, .024,
+            if (snow) 0xb7cee4 else 0x31251c)
+    }
+
+    // Draw only the distance travelled during this frame. Recover both ends
+    // from the same launch velocity, so dropped frames don't stretch the chip.
+    private fun chip(p: Vec3, vx: Double, vz: Double, vy: Double, age: Int, width: Double, tint: Int) {
+        val a = (age + .18) / TICKS_PER_SECOND
+        val b = (age + 1.14) / TICKS_PER_SECOND
+        val alpha = 242 * (6 - age) / 6
+        ribbon(p.x + vx * a, p.y + vy * a - 4.905 * a * a, p.z + vz * a,
+            p.x + vx * b, p.y + vy * b - 4.905 * b * b, p.z + vz * b,
+            width, width * .52, tint, alpha * 2 / 3, alpha)
     }
 
     private fun disc(x: Double, y: Double, z: Double, w: Double, h: Double, tint: Int, alpha: Int) {
