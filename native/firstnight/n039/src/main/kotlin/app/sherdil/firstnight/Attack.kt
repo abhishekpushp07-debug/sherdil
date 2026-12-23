@@ -1,6 +1,12 @@
 package app.sherdil.firstnight
 
 import app.sherdil.ai.minds.Minds
+import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Heard
+import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.Senses
+import app.sherdil.ai.senses.raise
 import app.sherdil.ai.squads.fairPoint
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -23,7 +29,12 @@ private const val HUT_LOSS = 4
 private const val HUT_METRES = 4.0
 
 internal val FLARE_TICKS = ticks(20)
+
+/** Metres. Loud enough to notice, and not so loud that it alarms anyone. */
+private const val FLARE_NOISE = 20.0
 private const val ROOM_TO_STAND = 1.0
+private const val BURNERS = 2
+private const val GUARD_METRES = 3.0
 
 /** More than the elbow room of a post in N022, or the second man would be sent to the ground beside his place. */
 private const val ROW_METRES = 0.9
@@ -38,6 +49,7 @@ internal fun Night.attack(world: World) {
         // It goes up after everyone has looked, so the first tick they see by it is the next one.
         world.addLight(Vec2(defend.flare.x, defend.flare.y), defend.flare.r, FLARE_TICKS + 1)
         world.events += NightEvent.FlareUp
+        startle(world)
     }
     if (since == FLARE_TICKS) burnOut(world)
     for (probe in defend.probes) if (since >= probe.enters) send(world, probe, since)
@@ -70,6 +82,19 @@ fun shownByFlare(world: World): List<Long> = with(Night.of(world)) {
     world.foes.filter { it.id in west && it.hostile && it.pos in defend.flare }.map { it.id }
 }
 
+/**
+ * The flare tells the guards that something is wrong, but not where he is, so each of them looks round at his own place.
+ * Nobody who attacks has come yet, so none of them is held up.
+ */
+private fun startle(world: World) {
+    for (foe in world.foes) {
+        val mind = mindOf(world, foe)
+        if (!foe.hostile || mind.out || mind.state != State.Routine) continue
+        Senses.of(world)[foe].heard = Heard(foe.pos, world.tick, FLARE_NOISE, blur = 0.0)
+        raise(world, foe, Notice.SUSPICIOUS, foe.pos)
+    }
+}
+
 private fun Night.send(world: World, probe: Probe, since: Int) {
     val goal = when {
         since >= probe.advances -> probe.goal
@@ -87,14 +112,29 @@ private fun Night.send(world: World, probe: Probe, since: Int) {
             world.foes += Foe(man.id, man.kind, at, man.kind.hp, man.routine).also { it.heading = headingOf(goal - at) }
             world.events += NightEvent.Entered(man.id)
         }
-        givenOrders[man.id] = beside(goal, index - (probe.men.size - 1) / 2.0)
+    }
+    val first = if (goal == probe.goal) burners(world, probe) else probe.men.map { it.id }
+    probe.men.forEachIndexed { index, man ->
+        if (world.foes.none { it.id == man.id }) return@forEachIndexed
+        val back = if (man.id in first) 0.0 else GUARD_METRES
+        givenOrders[man.id] = beside(goal, index - (probe.men.size - 1) / 2.0, back)
     }
 }
 
-/** Men of one group stand in a row along the wall of the hut, so that all of them have room. */
-private fun Night.beside(goal: Vec2, places: Double): Vec2 {
-    val way = goal - defend.hut.walls.nearest(goal)
-    return goal + Vec2(-way.y, way.x) * (places * ROW_METRES / way.length)
+/**
+ * Two men of a group burn the hut and the others guard them. Whoever is at it stays, and when he falls, gives up or runs
+ * away the next one moves up. A man who takes up arms again later finds his place taken and stands guard.
+ */
+private fun Night.burners(world: World, probe: Probe): List<Long> {
+    val minds = Minds.of(world)
+    val able = probe.men.map { it.id }.filter { id -> world.foe(id).let { it != null && it.hp > 0.0 && it.hostile && !minds[it].out } }
+    return able.sortedByDescending { id -> orders[id]?.let(::isAtHut) ?: false }.take(BURNERS)
+}
+
+/** Each man of a group has his own place in a row along the wall of the hut, and the guards stand behind that row. */
+private fun Night.beside(goal: Vec2, places: Double, back: Double): Vec2 {
+    val way = (goal - defend.hut.walls.nearest(goal)).let { it * (1 / it.length) }
+    return goal + way * back + Vec2(-way.y, way.x) * (places * ROW_METRES)
 }
 
 /** The director's rule for a fair entry, and a place that nobody stands on. */
@@ -103,6 +143,9 @@ private fun mayEnter(world: World, at: Vec2) =
 
 /** Near enough to do the hut harm. */
 internal fun Night.isAtHut(at: Vec2) = metresFrom(defend.hut.walls, at) <= HUT_METRES
+
+/** A post at the hut or around it. Its man keeps his back to the hut. */
+internal fun Night.isAround(at: Vec2) = metresFrom(defend.hut.walls, at) <= HUT_METRES + GUARD_METRES
 
 private fun metresFrom(box: Shape.Box, at: Vec2) = distance(at, box.nearest(at))
 
