@@ -2,6 +2,7 @@ package app.sherdil.ai.pressure
 
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
+import app.sherdil.ai.minds.Tell
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Body
 import app.sherdil.rules.Cause
@@ -392,5 +393,69 @@ class SuppressTest {
         assertEquals(45, ticks(0.6))
         assertEquals(90, ticks(0.0, FoeKind.MACHINEGUN))
         assertTrue(ticks(1.0, FoeKind.MACHINEGUN) in 179..181, "Rounding may cost him a tick")
+    }
+
+    /** A rifleman behind a low rock fights a soldier in the open. From his first shot on he feels this strain. */
+    private inner class Pinning(seed: Long, private val strain: Double) {
+        val world = field(seed = seed)
+        val man = world.man(50.0, 25.0)
+        val rules = Rules.BASE.withPressure()
+        private var begun = false
+
+        init {
+            world.piece(CoverKind.ROCK, 49.0, 25.8, 51.0, 26.8)
+            man.heading = PI
+            world.soldier.hp = 1e9
+            repeat(400) { if (!begun) step() }
+        }
+
+        fun step(feels: Double = strain) {
+            if (begun) Pressure.of(world).strains[man.id] = Strain(feels, since = world.tick)
+            rules.step(world, Input(holdFire = true))
+            begun = begun || world.events.any { it is Event.Shot && it.who == man.id }
+        }
+
+        fun fires() = world.events.any { it is Event.Shot && it.who == man.id }
+    }
+
+    @Test
+    fun `Suppress · pinned foe halves accuracy and waits`() {
+        /** The share of hits among the other rounds of the first burst of many men. */
+        fun hits(strain: Double): Double {
+            var shots = 0
+            var hits = 0
+            for (seed in 1L..1000L) with(Pinning(seed, strain)) {
+                repeat(20) {
+                    step()
+                    shots += world.events.count { it is Event.Shot && it.who == man.id }
+                    hits += world.events.count { it is Event.Hit && it.target == world.soldier.id }
+                }
+            }
+            assertTrue(shots > 1000, "He finishes his burst: $shots rounds")
+            return hits.toDouble() / shots
+        }
+        val calm = hits(0.59)
+        assertEquals(0.5, hits(0.6) / calm, 0.05, "Half as many hits")
+
+        for (seed in 1L..10L) {
+            val pinned = Pinning(seed, 0.6)
+            val free = Pinning(seed, 0.59)
+            repeat(40) { pinned.step(); free.step() }
+            var answers = 0
+            repeat(240) {
+                pinned.step()
+                free.step()
+                assertEquals(Stance.CROUCH, pinned.man.stance, "Seed $seed, tick ${pinned.world.tick}: he stays down")
+                assertTrue(pinned.world.events.none { it is Event.Shot && it.who == pinned.man.id || it is Tell }, "Seed $seed, tick ${pinned.world.tick}")
+                if (free.fires()) answers++
+            }
+            assertTrue(answers > 0, "Seed $seed: who is not pinned fires on")
+            var rises = false
+            repeat(150) {
+                pinned.step(feels = 0.0)
+                rises = rises || pinned.fires()
+            }
+            assertTrue(rises, "Seed $seed: he fires again when the rounds stop")
+        }
     }
 }
