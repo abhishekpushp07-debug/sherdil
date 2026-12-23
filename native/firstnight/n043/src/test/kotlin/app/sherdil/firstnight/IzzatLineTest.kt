@@ -9,20 +9,19 @@ import kotlin.test.assertNull
 
 class IzzatLineTest {
     private companion object {
-        val almost by lazy {
+        val onTheRoof by lazy {
             collecting().also {
                 it.take(ChowkiId.RADIO)
                 it.toTheFire()
-                it.hold(ChowkiId.FIRE, 89)
             }
         }
     }
 
     private fun night(slot: SaveSlot = SaveSlot.CAMPAIGN) =
-        almost.run { Attempt(night.mission, Rules.BASE, world.copy(), attempt.sitting.copy(), slot = slot) }
+        onTheRoof.run { Attempt(night.mission, Rules.BASE, world.copy(), attempt.sitting.copy(), slot = slot) }
 
     private fun won(slot: SaveSlot = SaveSlot.CAMPAIGN) = night(slot).also {
-        it.step(Input(take = ChowkiId.FIRE, holdFire = true))
+        repeat(90) { _ -> it.step(Input(take = ChowkiId.FIRE, holdFire = true)) }
         assertEquals(Status.WON, it.world.status)
     }
 

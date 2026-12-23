@@ -43,9 +43,8 @@ class EndingTest {
         val night = collecting()
         night.take(ChowkiId.RADIO)
         night.toTheFire()
-        night.hold(ChowkiId.FIRE, 89)
-        // Each plays on by himself from here. The host steps while he still plays, too.
-        return heard.map { Host(night.twin(), it) }.onEach { it.step() }
+        // Each plays on by himself from here. A copied night starts its holds again, so each holds alone. The host steps while he still plays, too.
+        return heard.map { Host(night.twin().apply { hold(ChowkiId.FIRE, 89) }, it) }.onEach { it.step() }
     }
 
     private fun List<Host>.win() = also {
