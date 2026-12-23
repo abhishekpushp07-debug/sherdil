@@ -1,0 +1,53 @@
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/foe/Living.kt b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Living.kt
+index d92669c99..61286b4c8 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/foe/Living.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Living.kt
+@@ -1,6 +1,7 @@
+ package app.sherdil.actors.foe
+ 
+ import app.sherdil.actors.hold.AIM_RANGES
++import app.sherdil.actors.hold.AimRange
+ import app.sherdil.actors.hold.hips
+ import app.sherdil.actors.hold.hold
+ import app.sherdil.actors.rig.Bone
+@@ -143,18 +144,19 @@ internal class Living(private val id: Long) {
+     fun sample(fraction: Double, moment: Moment): FoeMoment {
+         val placement = moment.placement
+         val jolt = jolts.at(tick - 1 + fraction)
+-        val point = heading.at(fraction)
++        val weapon = weapon
++        val point = if (weapon == null) heading.at(fraction) else within(AIM_RANGES.getValue(weapon), Math.toDegrees(placement.heading) + moment.pose.hips, heading.at(fraction))
+         val give = jolt?.let {
+             val aim = Math.toRadians(point).let { way -> Vec3(StrictMath.sin(way), 0.0, -StrictMath.cos(way)) }
+             val toModel = placement.frame.turn.inverse()
+             Give(it, toModel * aim, toModel, upright.at(fraction))
+         }
+-        val weapon = weapon ?: return FoeMoment(moment.pose.moved(0.0, give).also { give?.nod(it) }, placement, null)
++        if (weapon == null) return FoeMoment(moment.pose.moved(0.0, give).also { give?.nod(it) }, placement, null)
+         val range = AIM_RANGES.getValue(weapon)
+         val bearing = short(Math.toDegrees(placement.heading) + moment.pose.hips, point)
+         // His arms reach only so far round, so his hips go first and his feet stay.
+         val over = bearing - bearing.coerceIn(range.least + ROOM, range.most - ROOM)
+-        val legs = moment.pose.moved(over.coerceIn(-PIVOT, PIVOT), give)
++        val legs = moment.pose.moved(over.coerceIn(-PIVOT, PIVOT) * raised.at(fraction).coerceIn(0.0, 1.0), give)
+         // A tilt turns his hips a little too, and the gun must not follow that.
+         val reach = short(Math.toDegrees(placement.heading) + legs.hips, point).coerceIn(range.least + ROOM / 2, range.most - ROOM / 2)
+         val up = pitch.at(fraction) + if (jolt == null) 0.0 else jolt.climb - jolt.dip * loose.at(fraction)
+@@ -167,6 +169,17 @@ internal class Living(private val id: Long) {
+ /** The short way round from one heading to another, in degrees. */
+ private fun short(from: Double, to: Double) = Math.IEEEremainder(to - from, 360.0)
+ 
++/**
++ * Where the gun points for a man whose hips face [hips]. While his hips are nearly turned away from the place, the gun comes back
++ * before his chest, little by little, so it never swings from one end of his reach to the other when the short way changes sides.
++ */
++private fun within(range: AimRange, hips: Double, point: Double): Double {
++    val middle = (range.least + range.most) / 2
++    val off = short(hips + middle, point)
++    val most = (range.most - range.least) / 2 - ROOM + PIVOT
++    return if (abs(off) <= most) point else hips + middle + off.coerceIn(-most, most) * (180 - abs(off)) / (180 - most)
++}
++
+ /** The same feet under hips that are turned clockwise by so many degrees and give way to a jolt. */
+ private fun Pose.moved(degrees: Double, give: Give?): Pose {
+     if (abs(degrees) < 1e-6 && give == null) return this
