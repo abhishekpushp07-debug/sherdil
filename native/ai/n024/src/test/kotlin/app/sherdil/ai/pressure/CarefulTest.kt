@@ -4,6 +4,7 @@ import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Guard
 import app.sherdil.rules.Input
 import app.sherdil.rules.Pilot
+import app.sherdil.rules.Rng
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stance
 import app.sherdil.rules.Vec2
@@ -45,6 +46,25 @@ class CarefulTest {
         dropGrenade(idler, by = 9, Vec2(51.0, 50.0))
         idler.play(idle, 120)
         assertEquals(37.5, idler.soldier.hp, 1e-9, "The second difficulty halves a blast of 125")
+    }
+
+    @Test
+    fun `Flank · the bot finds the door of a hut`() {
+        val rng = Rng(3)
+        repeat(60) {
+            // Six metres each way, with a door of two metres in the south.
+            val world = field(Vec2(rng.between(47.6, 52.4), rng.between(47.6, 52.4)))
+            world.piece(CoverKind.BRICK_WALL, 46.8, 46.8, 53.2, 47.0)
+            world.piece(CoverKind.BRICK_WALL, 46.8, 47.0, 47.0, 53.2)
+            world.piece(CoverKind.BRICK_WALL, 53.0, 47.0, 53.2, 53.2)
+            world.piece(CoverKind.BRICK_WALL, 47.0, 53.0, 49.0, 53.2)
+            world.piece(CoverKind.BRICK_WALL, 51.0, 53.0, 53.0, 53.2)
+            val from = world.soldier.pos
+            val at = Vec2(rng.between(47.5, 52.5), rng.between(47.5, 52.5))
+            dropGrenade(world, by = 9, at)
+            world.play(careful(idle), 120)
+            assertEquals(100.0, world.soldier.hp, "From $from, with a grenade at $at, he ends at ${world.soldier.pos}")
+        }
     }
 
     @Test

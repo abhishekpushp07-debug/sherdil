@@ -1,5 +1,7 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.minds.Act
+import app.sherdil.ai.minds.Tell
 import app.sherdil.rules.Cause
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
@@ -34,6 +36,32 @@ class RealTest {
 
     /** The soldier shows himself for two seconds and then holds the button. */
     private val ducks: Pilot = { Input(aad = it.tick >= 60, holdFire = true) }
+
+    @Test
+    fun `Real · from the warning until the grenade leaves his hand he neither moves nor fires`() {
+        for (seed in 1L..5L) {
+            val world = sandbags.world(seed)
+            val rules = Rules.BASE.withPressure()
+            // He stands up now and then, so there is somebody to shoot at as well.
+            val pilot: Pilot = { Input(aad = it.tick >= 60 && it.tick % 100 !in 0..13, holdFire = true) }
+            var start: Vec2? = null
+            var throws = 0
+            while (world.tick < 1000 && world.status == Status.PLAYING) {
+                rules.step(world, pilot(world))
+                val man = world.foes[0]
+                start?.let {
+                    assertEquals(it, man.pos, "Seed $seed, tick ${world.tick}")
+                    assertTrue(world.events.none { event -> event is Event.Shot && event.who == thrower }, "Seed $seed, tick ${world.tick}")
+                }
+                if (world.events.any { it is Tell && it.act == Act.THROW }) start = man.pos
+                if (world.events.any { it is Danger }) {
+                    start = null
+                    throws++
+                }
+            }
+            assertTrue(throws > 0, "Seed $seed")
+        }
+    }
 
     @Test
     fun `Real · whoever stays behind his cover gets a grenade, and whoever leaves its circle does not feel it`() {
