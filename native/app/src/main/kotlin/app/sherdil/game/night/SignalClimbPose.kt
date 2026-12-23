@@ -67,10 +67,19 @@ internal fun signalClimbPose(base: Pose, place: Placement, body: Soldier): Pose 
             val around = if (inside) (.26 * (track.z / .020).coerceIn(-1.0, 1.0) - track.z) * lift else .0
             val offset = body.pos.y - 98.05
             val toward = (if (inside) track.z else -track.z) * sign(offset)
-            val rail = (offset - offset.coerceIn(-.03, .03)) * easeStep((toward - .010) / .015)
+            // Hold the outside foot clear until the hips turn away from the rail.
+            val release = if (!inside && offset * forward.z < .0) smooth(-.030, -.005, toward)
+                else smooth(.010, .025, toward)
+            val rail = (offset - offset.coerceIn(-.03, .03)) * release
             val inward = rail * (if (inside) lift else 1.0 - lift)
-            val treadOffset = mix(track.x, track.x.coerceIn(.025, .05), across)
-            track = Vec3(treadOffset, .0, track.z + across * (around - inward))
+            // Shift weight from toe to heel as the hips turn across the tread.
+            // The outside sole pivots first. Fade this shift as the foot lifts.
+            val pivot = if (inside) .13 else -.32
+            val roll = (1 - lift) * easeStep(1 - abs(forward.x - pivot) / .40)
+            val ahead = if (inside) .040 * roll else .0
+            val lateral = side.sign * roll * (if (inside) .090 else -.060)
+            val treadOffset = mix(track.x, track.x.coerceIn(.025, .05) + ahead, across)
+            track = Vec3(treadOffset, .0, track.z + across * (around - inward + lateral))
         }
         // Going up he pushes off the toe with the heel clear. Going down the heel catches
         // the narrow tread first. Follow the hips, even when the rifle points sideways.
