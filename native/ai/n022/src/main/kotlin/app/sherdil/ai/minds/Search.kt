@@ -6,6 +6,8 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.between
+import app.sherdil.rules.crossing
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.length
@@ -42,14 +44,19 @@ private const val SCAN_TICKS = 4 * TICKS_PER_SECOND
 /**
  * Where a man looks for someone he lost: first the last known place, and then behind the cover round it, nearest first.
  * Behind means the side away from the searcher, because from where he stands he sees the other one.
+ * A place that he passes on the way to the first is left out.
  */
 fun searchPoints(world: World, lastKnown: Vec2, searcher: Vec2): List<Vec2> {
     val shapes = world.cover.map { it.shape }
     val behind = shapes.filter { metres(lastKnown, it) <= SEARCH_METRES }.mapNotNull { behind(it, lastKnown, searcher) }
-        .filter { fits(it, world.size, shapes.asSequence()) }
+        .filter { !passes(searcher, lastKnown, it, shapes) }
         .sortedBy { distance(lastKnown, it) }
     val points = mutableListOf(lastKnown)
-    for (point in behind) if (points.size < MOST_POINTS && points.all { distance(it, point) >= APART_METRES }) points += point
+    // Whether a body fits is the slow question, and a shot can raise it for 200 men at once. So it comes last.
+    for (point in behind) {
+        if (points.size == MOST_POINTS) break
+        if (points.all { distance(it, point) >= APART_METRES } && fits(point, world.size, shapes.asSequence())) points += point
+    }
     return points
 }
 
@@ -63,8 +70,7 @@ internal fun towards(foe: Foe, at: Vec2) = if (at == foe.pos) foe.heading else h
 internal fun goAndLook(world: World, foe: Foe, mind: Mind, state: State.Suspicious, walker: Walker) {
     if (mind.there) {
         hold(foe, mind, Pose.STAND)
-        mind.looked++
-        face(world, foe, mind.look + sweep(mind.looked % SCAN_TICKS, SCAN_TICKS))
+        look(world, foe, mind, SCAN_TICKS)
         return
     }
     if (mind.looked < STARTLED_TICKS) {
@@ -79,35 +85,58 @@ internal fun goAndLook(world: World, foe: Foe, mind: Mind, state: State.Suspicio
 /** One tick of a search with the weapon up. The time in his state ends it, not the last place. */
 internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walker: Walker) {
     hold(foe, mind, Pose.AIM)
-    val points = state.points.ifEmpty { searchPoints(world, state.lastKnown, foe.pos).also { mind.state = state.copy(points = it) } }
-    val point = points[mind.point]
+    val points = state.points
+    val point = if (points.isEmpty()) state.lastKnown else points[mind.point]
+    val setOff = mind.setOff ?: foe.pos.also { mind.setOff = it }
     if (!mind.there) {
         val walk = walker(world, foe, point, SEARCH_SPEED)
         if (walk == Walk.WALKING) return
-        mind.there = true
+        // Only now does he need the other places. On the way each new sound would change them all.
+        if (points.isEmpty()) mind.state = state.copy(points = searchPoints(world, state.lastKnown, setOff))
         // Where he cannot get to he at least looks.
-        if (mind.looked == 0) mind.look = if (walk == Walk.STUCK) towards(foe, point) else backOfCover(world, foe)
+        mind.lookRound(if (walk == Walk.STUCK) towards(foe, point) else backOfCover(world, foe))
         return
     }
     val ticks = if (points.size == 1) SCAN_TICKS else GLANCE_TICKS
-    mind.looked++
-    // Behind cover he watches the place where someone would lie. At the last known place he looks to both sides.
-    face(world, foe, if (mind.point == 0) mind.look + sweep(mind.looked, ticks) else mind.look)
+    look(world, foe, mind, ticks)
     if (mind.looked < ticks) return
-    mind.looked = 0
-    if (points.size == 1) {
-        // With nowhere else to go he looks over the open ground, one quarter after the other.
-        mind.look = turn(0.0, mind.look + PI / 2)
-    } else {
-        mind.point = (mind.point + 1) % points.size
+    if (mind.point < points.lastIndex) {
+        mind.point++
         mind.there = false
+        return
     }
+    // From here he sees the cover from another side, so his next round does not repeat the last one.
+    val next = searchPoints(world, state.lastKnown, foe.pos)
+    if (points.size == 1 && next.size == 1) {
+        // With nowhere else to go he looks over the open ground, one quarter after the other.
+        mind.lookRound(turn(0.0, mind.look + PI / 2))
+        return
+    }
+    mind.state = state.copy(points = next)
+    mind.point = 0
+    mind.there = false
+}
+
+/** One tick of a look to both sides, which takes so many ticks and then begins again. His time starts when he faces the middle. */
+private fun look(world: World, foe: Foe, mind: Mind, ticks: Int) {
+    if (mind.looked == 0 && foe.heading != mind.look) return face(world, foe, mind.look)
+    mind.looked++
+    face(world, foe, mind.look + sweep(foe, mind.looked % ticks, ticks))
 }
 
 /** The heading to the cover beside him, or the one he has when there is none. */
 private fun backOfCover(world: World, foe: Foe): Double {
     val near = world.cover.minByOrNull { metres(foe.pos, it.shape) }?.shape ?: return foe.heading
     return if (metres(foe.pos, near) <= BESIDE_METRES) headingOf(middle(near, foe.pos) - foe.pos) else foe.heading
+}
+
+/** On a straight way to the last known place he comes close to this point, and no cover hides it from him there. */
+private fun passes(from: Vec2, to: Vec2, point: Vec2, shapes: List<Shape>): Boolean {
+    val way = to - from
+    if (way.length == 0.0) return false
+    val share = ((point.x - from.x) * way.x + (point.y - from.y) * way.y) / (way.length * way.length)
+    val nearest = between(from, to, share.coerceIn(0.0, 1.0))
+    return distance(nearest, point) < APART_METRES && shapes.none { crossing(nearest, point, it) != null }
 }
 
 /** The spot on the far side of a piece, or null when the piece is too long to look behind it from here. */

@@ -53,6 +53,15 @@ class ToolsTest {
     }
 
     @Test
+    fun `Golden · two results for one run never hide each other`() {
+        val right = listOf("range random 1 aa", "range random 2 bb")
+        val both = listOf("range random 2 b0") + right
+        assertEquals(listOf("range random 2: expected b0 and bb, got bb"), goldenProblems(both, right))
+        assertEquals(listOf("range random 2: expected bb, got b0 and bb"), goldenProblems(right, both))
+        assertEquals(listOf("range random 2: expected b0 and bb, got b0 and bb"), goldenProblems(both, both))
+    }
+
+    @Test
     fun `Bench · the crowd has 200 foes and 400 items`() {
         val crowd = SCENARIOS.getValue("crowd")()
         assertEquals(200 to 400, crowd.foes.size to crowd.items.size)

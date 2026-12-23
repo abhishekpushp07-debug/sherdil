@@ -59,6 +59,8 @@ fun cancelReload(world: World): Boolean {
 fun freeHands(world: World) = world.soldier.action == null || cancelReload(world)
 
 internal fun advanceReload(world: World) {
+    // Something between two ticks may have emptied his reserve.
+    endEmptyReload(world)
     val soldier = world.soldier
     val reload = soldier.action as? Action.Reload ?: return
     if (soldier.hp <= 0.0) return
