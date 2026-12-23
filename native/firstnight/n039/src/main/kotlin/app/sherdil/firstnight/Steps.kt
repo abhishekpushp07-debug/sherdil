@@ -10,13 +10,11 @@ import app.sherdil.rules.ScenarioItem
 import app.sherdil.rules.Shape
 import app.sherdil.rules.Slot
 import app.sherdil.rules.Soldier
-import app.sherdil.rules.Status
 import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.addToBag
 import app.sherdil.rules.contains
-import app.sherdil.rules.script
 
 enum class StepKind(val id: String) {
     REACH("reach"),
@@ -46,7 +44,9 @@ data class Spot(val id: Long, val at: Vec2, val heading: Double)
 data class Probe(val men: List<ScenarioFoe>, val enters: Int, val wait: Vec2, val advances: Int, val goal: Vec2, val hide: Vec2 = wait)
 
 /** A hut with two floors in one outline. The stair is a gap in the walls that leads only to the roof, and its foot is outside. */
-data class Hut(val walls: Shape.Box, val floor: Shape.Box, val stair: Shape.Box, val foot: Vec2)
+data class Hut(val walls: Shape.Box, val floor: Shape.Box, val stair: Shape.Box, val foot: Vec2) {
+    val middle = Vec2(walls.x + walls.w / 2, walls.y + walls.h / 2)
+}
 
 /** One thing to do. The id is the key of its words. */
 sealed interface Step {
@@ -165,10 +165,6 @@ data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Lon
     /** Plays a recorded run again from the right start. The rules come without the mission's own, as in an attempt. */
     fun replay(log: InputLog, rules: Rules): World {
         require(log.scenario == scenario.id) { "This log is for ${log.scenario}, not ${scenario.id}" }
-        val world = start(log.seed, log.options)
-        val night = rules.withNight()
-        val pilot = script(*log.entries.toTypedArray())
-        while (world.tick < log.end && world.status == Status.PLAYING) night.step(world, pilot(world))
-        return world
+        return log.play(start(log.seed, log.options), rules.withNight())
     }
 }

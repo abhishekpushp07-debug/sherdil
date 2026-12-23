@@ -40,7 +40,8 @@ game around it, so these rules are the host's.
 - Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, tell
   him that it is a save of another run, and never open it silently.
 - After opening a game for the player, call `world.forgetFingers()` before the first tick. Give every play session its own
-  number, and pass all touch input through `SessionInput.during`.
+  number. Make a `SessionInput` only when a finger touches or leaves the screen, and take the controls of every tick from
+  `world.inputFrom(latest, session)`, with null before the first touch. Until then he stays behind cover if he hid there.
 - Opening never changes a file. `Found` says what there is, and only the player decides about saves that cannot be opened.
 
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and

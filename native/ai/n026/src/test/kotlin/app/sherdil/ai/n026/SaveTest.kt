@@ -36,7 +36,7 @@ class SaveTest {
             for (man in listOf(sardar, second)) {
                 val at = Vec2(man.toDouble(), 1.0)
                 fleeing[man] = Flight(listOf(at, Vec2(2.0, 2.0), Vec2(3.0, 3.0))).also { it.turnBack(tick = man) }
-                prisoners[man] = Prisoner(since = 5 + man, dropped = 6 + man, alone = 7 + man.toInt())
+                prisoners[man] = Prisoner(since = 5 + man, dropped = (6 + man).takeIf { man == sardar }, alone = 7 + man.toInt())
                 tied[man] = TiedMan(at, heading = 1.0 + man)
                 freed[80 + man] = Errand(at, corners = listOf(at, Vec2(7.0, 7.0)), nextTry = 9 + man)
                 intel[man] = "bridge $man"
