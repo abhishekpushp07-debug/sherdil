@@ -190,7 +190,8 @@ internal fun queues(world: World, foe: Foe, to: Vec2): Boolean {
     return world.foes.any {
         val gap = it.pos - foe.pos
         val his = minds[it]
-        if (it === foe || gap.length >= WAIT_METRES || gap.x * way.x + gap.y * way.y <= 0.0) false
+        // A man who has got where he wanted only turns round there, and is in nobody's row.
+        if (it === foe || his.there || gap.length >= WAIT_METRES || gap.x * way.x + gap.y * way.y <= 0.0) false
         else {
             val goes = his.way ?: his.goal?.let { goal -> goal - it.pos } ?: it.velocity
             val along = goes.x * way.x + goes.y * way.y

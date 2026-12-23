@@ -152,6 +152,8 @@ class Mind {
         ticksLeft = null
         point = 0
         setOff = null
+        // The new place may lie the other way.
+        way = null
         if (there || next is State.Alert) looked = 0
         there = false
     }

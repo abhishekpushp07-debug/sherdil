@@ -358,9 +358,13 @@ class PairTest {
         world.play()
         world.mind().enter(State.Alert(Vec2(45.0, 30.0)))
         world.play(60)
-        assertTrue(world.mind().way!!.x > 0.0)
-        world.mind().enter(State.Alert(Vec2(15.0, 30.0)))
-        assertNull(world.mind().way)
+        // Whether he begins a new search or only hears something new in this one.
+        for (change in listOf<Mind.() -> Unit>({ enter(State.Alert(Vec2(15.0, 30.0))) }, { follow(State.Alert(Vec2(15.0, 30.0))) })) {
+            val twin = world.copy()
+            assertTrue(twin.mind().way!!.x > 0.0)
+            twin.mind().change()
+            assertNull(twin.mind().way)
+        }
     }
 
     @Test

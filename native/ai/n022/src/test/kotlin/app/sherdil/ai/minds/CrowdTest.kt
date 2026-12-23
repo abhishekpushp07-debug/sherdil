@@ -140,4 +140,40 @@ class CrowdTest {
         }
         assertTrue(bad == 0, "$report")
     }
+
+    @Test
+    fun `Crowd · whoever has looked round once looks on, also when another man stands close by`() {
+        val spot = Vec2(30.0, 30.0)
+        for (men in listOf(3, 5)) for (seed in 1L..10L) {
+            val chance = Random(seed)
+            val world = field(*Array(men) { Vec2(24 + 12 * chance.nextDouble(), 10 + 6 * chance.nextDouble()) })
+            world.play()
+            for (foe in world.foes) world.mind(foe).enter(State.Alert(spot))
+            // They come to the place, and the time of their search is not over.
+            world.play(560)
+            val turned = mutableMapOf<Long, Double>()
+            repeat(35) {
+                val before = world.foes.map { it.heading }
+                world.play()
+                world.foes.forEachIndexed { index, foe -> turned.merge(foe.id, abs(turn(before[index], foe.heading)), Double::plus) }
+            }
+            for (foe in world.foes) if (world.mind(foe).state is State.Alert && !world.mind(foe).covers) {
+                assertTrue(turned.getValue(foe.id) > 0.1, "$men men, seed $seed: foe ${foe.id} stands ${distance(foe.pos, spot)} m from the place and does not look round")
+            }
+        }
+    }
+
+    @Test
+    fun `Crowd · a man who waited in a row goes to his new place at once`() {
+        val world = field(Vec2(30.0, 25.0), Vec2(30.0, 20.0), Vec2(30.0, 12.0))
+        world.play()
+        for (foe in world.foes) world.mind(foe).enter(State.Alert(Vec2(30.0, 30.0)))
+        world.play(560)
+        val lone = world.foes.first { world.mind(it).partner == null }
+        val at = lone.pos
+        // The others stand behind him now, on the way that he has walked until here.
+        world.sense(lone).hear(world, Vec2(30.0, 10.0))
+        world.play(150)
+        assertTrue(distance(at, lone.pos) > 3.0, "He moved only ${distance(at, lone.pos)} m")
+    }
 }
