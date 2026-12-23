@@ -53,7 +53,7 @@ val SOCKETS: Map<Weapon, Sockets> = mapOf(
     Weapon.PISTOL to Sockets(
         rake = 12.0,
         muzzle = at(0.15, 0.07),
-        support = Frame(at(0.02, -0.02, -0.012), turnY(-35.0) * turnX(-12.0)),
+        support = Frame(at(0.02, -0.02, 0.004), turnY(-18.0) * turnX(-12.0)),
         sight = SightLine(rear = at(-0.04, 0.085), front = at(0.14, 0.085)),
         feed = at(-0.01, -0.06),
         bolt = at(-0.03, 0.075),
@@ -72,11 +72,11 @@ val SOCKETS: Map<Weapon, Sockets> = mapOf(
         rake = 25.0,
         muzzle = at(0.68, 0.06),
         butt = at(-0.32, -0.045),
-        support = under(0.32, 0.03),
+        support = under(0.33, 0.03),
         sight = SightLine(rear = at(0.02, 0.085), front = at(0.66, 0.085)),
         feed = at(0.13, 0.02),
         // The pump.
-        bolt = at(0.32, 0.03),
+        bolt = at(0.33, 0.03),
     ),
     Weapon.INSAS to Sockets(
         rake = 18.0,
@@ -109,7 +109,7 @@ val SOCKETS: Map<Weapon, Sockets> = mapOf(
         rake = 15.0,
         muzzle = at(0.92, 0.09),
         butt = at(-0.32, 0.04),
-        support = under(0.31, 0.05),
+        support = under(0.315, 0.05),
         sight = SightLine(rear = at(0.06, 0.17), front = at(0.84, 0.17)),
         feed = at(0.17, 0.12),
         bolt = at(0.10, 0.08, 0.05),
@@ -127,7 +127,7 @@ val SOCKETS: Map<Weapon, Sockets> = mapOf(
         rake = 22.0,
         muzzle = at(0.86, 0.08),
         butt = at(-0.34, 0.02),
-        support = under(0.285, 0.055),
+        support = under(0.30, 0.055),
         sight = SightLine(rear = at(-0.04, 0.15), front = at(0.32, 0.15)),
         // Rounds go in one by one through the open action.
         feed = at(0.13, 0.095, 0.01),

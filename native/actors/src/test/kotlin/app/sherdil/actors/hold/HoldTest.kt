@@ -1,5 +1,6 @@
 package app.sherdil.actors.hold
 
+import app.sherdil.actors.hold.tools.Gloves
 import app.sherdil.actors.hold.tools.Misses
 import app.sherdil.actors.hold.tools.SHOULDERED
 import app.sherdil.actors.hold.tools.STEEPEST
@@ -29,6 +30,9 @@ import kotlin.test.assertTrue
 
 /** The farthest an elbow may go in a tick of a fast sweep. The turn of the body alone takes about 2 cm. */
 private const val ELBOW_LIMIT = 0.03
+
+/** Gloves and flesh give this much where two hands press, in millimetres. It is mostly one thumb root on the other. */
+private const val GLOVES_GIVE = 12.0
 
 class HoldTest {
     private val bearings = generateSequence(SWEEP.start) { it + 1 }.takeWhile { it <= SWEEP.endInclusive }
@@ -88,6 +92,7 @@ class HoldTest {
             val missed = Misses(weapon, hold)
             assertTrue(missed.leftMm < 1.0, "$said $missed")
             assertTrue(missed.leftDegrees < 27, "$said $missed")
+            assertTrue(missed.leftElbow < 155, "$said his left arm is ${missed.leftElbow} degrees straight")
         }
     }
 
@@ -125,7 +130,8 @@ class HoldTest {
             assertTrue(aside.length < 0.001, "$said the rear sight is ${aside.length} m off the line")
             assertTrue((rear - eye) dot along in 0.05..0.45, "$said the rear sight is ${(rear - eye) dot along} m ahead of his eye")
             assertTrue(hold.pose[Bone.HEAD].degreesTo(Pose().also { it[Bone.HEAD] = hold.pose[Bone.HEAD]; it.clamp(Bone.HEAD) }[Bone.HEAD]) < 0.01, said)
-            assertTrue(Misses(weapon, hold).faceDegrees < 42, "$said his face is turned away")
+            val missed = Misses(weapon, hold)
+            assertTrue(missed.faceDown < 26 && missed.faceAside < 20, "$said $missed")
         }
     }
 
@@ -154,6 +160,29 @@ class HoldTest {
     }
 
     @Test
+    fun `he holds on wherever his hips let him aim`() {
+        for (weapon in SHOULDERED + Weapon.PISTOL) for (hips in listOf(-60.0, 0.0, 20.0, 60.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) {
+            val range = aimFromHips(weapon)
+            for (from in listOf(range.start, (range.start + range.endInclusive) / 2, range.endInclusive)) {
+                // The feet of a turned man turn with him, and only the hips matter to the arms.
+                val legs = stand(hips = hips)
+                val hold = if (weapon == Weapon.PISTOL) pistol(legs, 0.0, pitch, hips + from) else shoulder(weapon, legs, 0.0, pitch, hips + from)
+                val missed = Misses(weapon, hold)
+                assertTrue(missed.rightMm < 1.0 && missed.leftMm < 1.0 && missed.eyeMm < 1.0, "$weapon, hips $hips, aim $from from them, $pitch up: $missed")
+            }
+        }
+    }
+
+    @Test
+    fun `the support palm presses on the firing hand and neither glove goes into the other`() {
+        for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) {
+            val gloves = Gloves(pistol(stand(crouch), crouch, pitch, 0.0))
+            assertTrue(gloves.touching > 0.3 && gloves.fingersTouching > 0.1, "crouch $crouch, $pitch up: $gloves")
+            assertTrue(gloves.palmDeep < GLOVES_GIVE && gloves.fingersDeep < GLOVES_GIVE, "crouch $crouch, $pitch up: $gloves")
+        }
+    }
+
+    @Test
     fun `both thumbs stay clear of the pistol's slide`() {
         for (crouch in listOf(0.0, 1.0)) for (pitch in listOf(-STEEPEST, 0.0, STEEPEST)) for (bearing in listOf(-30.0, 0.0, 55.0)) {
             val hold = pistol(stand(crouch), crouch, pitch, bearing)
@@ -177,7 +206,7 @@ class HoldTest {
             val said = "crouch $crouch, ${pitch * 5} up, $bearing right: $missed"
             assertTrue(missed.rightMm < 1.0 && missed.leftMm < 1.0 && missed.eyeMm < 1.0, said)
             assertTrue(missed.rightDegrees < 20 && missed.leftDegrees < 20, said)
-            assertTrue(missed.faceDegrees < 5, said)
+            assertTrue(abs(missed.faceDown) < 5 && missed.faceAside < 5, said)
         }
     }
 

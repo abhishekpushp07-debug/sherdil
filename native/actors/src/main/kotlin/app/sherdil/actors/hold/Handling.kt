@@ -166,4 +166,4 @@ private fun steps(ticks: Int, from: Vec3, vararg legs: Pair<Vec3, Int>): Vec3 {
     return at
 }
 
-private fun smooth(share: Double) = share * share * (3 - 2 * share)
+internal fun smooth(share: Double) = share * share * (3 - 2 * share)

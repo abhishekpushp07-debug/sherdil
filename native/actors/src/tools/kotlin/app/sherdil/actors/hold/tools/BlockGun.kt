@@ -40,9 +40,15 @@ fun blockGun(weapon: Weapon, gun: Frame): List<Item> {
             add(bar(on(-0.05, bore - 0.015), it + Vec3(0.0, 0.0, -0.02), 0.035, 0.05, WOOD))
             add(block(it + Vec3(0.0, 0.0, -0.01), Vec3(0.042, 0.125, 0.02), STEEL).at(gun))
         }
-        for (end in sockets.sight!!.run { listOf(rear, front) }) {
-            add(block(Vec3(end.x, (bore + end.y) / 2, end.z), Vec3(0.006, end.y - bore, 0.006), STEEL).at(gun))
-            add(block(end, Vec3(0.010, 0.010, 0.010), MARK).at(gun))
+        val (rear, front) = sockets.sight!!
+        fun post(end: Vec3) = add(block(Vec3(end.x, (bore + end.y - 0.006) / 2, end.z), Vec3(0.004, end.y - 0.006 - bore, 0.004), STEEL).at(gun))
+        post(front)
+        add(block(front, Vec3(0.006, 0.012, 0.006), MARK).at(gun))
+        post(rear)
+        // A square ring, so that the front sight shows through the rear one.
+        for (side in listOf(-1, 1)) {
+            add(block(rear + Vec3(side * 0.007, 0.0, 0.0), Vec3(0.002, 0.016, 0.004), MARK).at(gun))
+            add(block(rear + Vec3(0.0, side * 0.007, 0.0), Vec3(0.012, 0.002, 0.004), MARK).at(gun))
         }
     }
 }

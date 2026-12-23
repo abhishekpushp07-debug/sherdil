@@ -43,8 +43,17 @@ private const val LEAN = 14.0
 private const val LOWERED = 35.0
 private const val LOWEST = -60.0
 
+/** How far his back turns either way, in degrees. */
+private const val BACK_TURNS = 45.0
+
+/**
+ * Where he can aim from, in degrees clockwise from the way his hips face. Past either end the back cannot follow and a
+ * hand comes off the gun, so the legs have to turn first. For a stock the best place is about 35 to the left of the hips.
+ */
+fun aimFromHips(weapon: Weapon) = (if (weapon == Weapon.PISTOL) PISTOL_BLADE else BLADE).let { -BACK_TURNS - it..BACK_TURNS - it }
+
 /** How the back shares a turn or a bend: as much as each joint can give. */
-private val BACK = listOf(Bone.WAIST to 12 / 45.0, Bone.SPINE to 15 / 45.0, Bone.CHEST to 18 / 45.0)
+private val BACK = listOf(Bone.WAIST to 12 / BACK_TURNS, Bone.SPINE to 15 / BACK_TURNS, Bone.CHEST to 18 / BACK_TURNS)
 
 /**
  * Raises a gun with a stock. Crouch goes from 0 for standing to 1. Pitch is up and bearing is clockwise from the way the model faces, both in degrees.
@@ -58,24 +67,31 @@ fun shoulder(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing:
     val sockets = SOCKETS.getValue(weapon)
     val facing = turnY(-bearing)
     val pose = legs.turned(crouch, pitch, bearing, BLADE, LEAN)
-    val barrel = (pitch - LOWERED * (1 - raised)).coerceAtLeast(minOf(pitch, LOWEST))
+    // He starts gently and comes to rest on the sights.
+    val up = smooth(raised)
+    val barrel = (pitch - LOWERED * (1 - up)).coerceAtLeast(minOf(pitch, LOWEST))
     val level = facing * turnX(barrel)
     val aim = level * turnZ(CANT)
-    val gun = Frame(pose.frame(Bone.CHEST) * BUTT_REST - aim * sockets.butt!!, aim)
-    pose.lookAlong(Frame(gun * sockets.sight!!.rear, level))
-    if (raised < 1.0) {
+    val chest = pose.frame(Bone.CHEST)
+    val gun = Frame(chest * BUTT_REST - aim * sockets.butt!!, aim)
+    pose.lookAlong(chest, Frame(gun * sockets.sight!!.rear, level))
+    if (up < 1.0) {
         // Until the sights are up he looks over them, and his head comes down to them on the way.
         val (neck, head) = pose[Bone.NECK] to pose[Bone.HEAD]
         pose.face(facing * turnX(pitch))
-        pose[Bone.NECK] = slerp(pose[Bone.NECK], neck, raised)
-        pose[Bone.HEAD] = slerp(pose[Bone.HEAD], head, raised)
+        pose[Bone.NECK] = slerp(pose[Bone.NECK], neck, up)
+        pose[Bone.HEAD] = slerp(pose[Bone.HEAD], head, up)
     }
     pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * Vec3(1.0, -0.6, 0.2))
     pose.reachHand(Side.LEFT, gun * sockets.support!!, facing * Vec3(-0.25, -1.0, 0.1))
     pose.closeRight()
     pose.cradle()
+    pose.layThumb(Side.LEFT, aim * Vec3(-0.05, 0.0, -1.0))
     return Hold(pose, gun)
 }
+
+/** With a pistol the chest nearly faces the target. */
+private const val PISTOL_BLADE = 8.0
 
 /** How far ahead of his eye the rear sight of a pistol is, in metres. Both elbows keep a small bend. */
 private const val PISTOL_REACH = 0.42
@@ -85,14 +101,17 @@ fun pistol(legs: Pose, crouch: Double, pitch: Double, bearing: Double): Hold {
     val sockets = SOCKETS.getValue(Weapon.PISTOL)
     val facing = turnY(-bearing)
     val aim = facing * turnX(pitch)
-    val pose = legs.turned(crouch, pitch, bearing, blade = 8.0, lean = 8.0)
+    val pose = legs.turned(crouch, pitch, bearing, PISTOL_BLADE, lean = 8.0)
     pose.face(aim)
     val eye = pose.frame(Bone.HEAD) * AIMING_EYE
     val gun = Frame(eye + aim * (Vec3.FORWARD * PISTOL_REACH - sockets.sight!!.rear), aim)
     pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * Vec3(0.6, -1.0, 0.0))
     pose.reachHand(Side.LEFT, gun * sockets.support!!, facing * Vec3(-0.6, -1.0, 0.0))
     pose.closeRight()
-    pose.cover(aim * Vec3(-0.25, -0.5, -1.0))
+    pose.cover()
+    // The right thumb goes round the back of the grip and then ahead. The left one lies along the frame below it.
+    pose.layThumb(Side.RIGHT, aim * Vec3(-1.0, 0.0, -0.3), aim * Vec3(-0.1, -0.4, -1.0))
+    pose.layThumb(Side.LEFT, aim * Vec3(-0.15, -0.4, -1.0), aim * Vec3(0.0, 0.0, -1.0))
     return Hold(pose, gun)
 }
 
@@ -128,7 +147,6 @@ private fun Pose.closeRight() {
 
 /** The left hand makes a cradle for the fore-end. */
 private fun Pose.cradle() {
-    curl(Side.LEFT, Digit.THUMB, 5.0)
     curl(Side.LEFT, Digit.INDEX, 5.0, 60.0, 40.0)
     curl(Side.LEFT, Digit.MIDDLE, 22.0, 60.0, 40.0)
     curl(Side.LEFT, Digit.RING, 38.0, 60.0, 40.0)
@@ -136,12 +154,17 @@ private fun Pose.cradle() {
 }
 
 /** The left hand closes over the right one, and its thumb points ahead under the slide. */
-private fun Pose.cover(ahead: Vec3) {
+private fun Pose.cover() {
     for (digit in listOf(Digit.INDEX, Digit.MIDDLE, Digit.RING, Digit.LITTLE)) curl(Side.LEFT, digit, 55.0, 60.0, 35.0)
-    curl(Side.LEFT, Digit.THUMB, 0.0)
-    val root = knuckle(Side.LEFT, Digit.THUMB, 1)
-    val straight = knuckle(Side.LEFT, Digit.THUMB, 2).offset
-    val hand = frame(root.parent!!).turn
-    this[root] = Quat.aligning(straight, Vec3.UP, hand.inverse() * ahead, Vec3.UP)
-    clamp(root)
+}
+
+/** Points the root of a thumb one way and the rest of it another, as far as the joints turn. */
+private fun Pose.layThumb(side: Side, root: Vec3, rest: Vec3 = root) {
+    for (number in 1..3) {
+        val bone = knuckle(side, Digit.THUMB, number)
+        val straight = if (number < 3) knuckle(side, Digit.THUMB, number + 1).offset else bone.offset
+        val way = if (number == 1) root else rest
+        this[bone] = Quat.aligning(straight, Vec3.UP, frame(bone.parent!!).turn.inverse() * way, Vec3.UP)
+        clamp(bone)
+    }
 }

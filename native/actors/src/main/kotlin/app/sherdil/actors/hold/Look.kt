@@ -13,11 +13,14 @@ private val REACH = listOf(-30.0..35.0, -20.0..20.0, -35.0..35.0, -30.0..30.0, -
 /** Near the answer for most guns, so a few steps are enough. */
 private val START = doubleArrayOf(30.0, 12.0, -13.0, -12.0, -16.0, -12.0)
 
-/** What a degree of a face turned down, aside or tilted costs, against a millimetre between the eye and the line. */
-private val CROOKED = Vec3(0.06, 0.06, 0.04)
+/**
+ * What a degree of a face turned down, aside or tilted costs, against a millimetre between the eye and the line. A face
+ * turned down looks at the ground, so he would sooner tilt it.
+ */
+private val CROOKED = Vec3(0.15, 0.06, 0.03)
 private const val BEND = 0.02
-private const val STEPS = 8
-private const val SWEEPS = 40
+private const val STEPS = 4
+private const val SWEEPS = 12
 
 /**
  * Brings the aiming eye onto the line that runs along -z through the sight, with the head as straight as that allows.
@@ -25,7 +28,7 @@ private const val SWEEPS = 40
  * Six angles have to meet two lengths and three tilts. Each step solves for the least sum of squares inside the
  * joints' limits.
  */
-internal fun Pose.lookAlong(sight: Frame) {
+internal fun Pose.lookAlong(chest: Frame, sight: Frame) {
     val angles = START.copyOf()
     fun turn() {
         bend(Bone.NECK, angles[0], angles[1], angles[2])
@@ -36,7 +39,7 @@ internal fun Pose.lookAlong(sight: Frame) {
 
     fun miss(): DoubleArray {
         turn()
-        val head = frame(Bone.HEAD)
+        val head = chest * Frame(Bone.NECK.offset, this[Bone.NECK]) * Frame(Bone.HEAD.offset, this[Bone.HEAD])
         val eye = sight.inverse() * (head * AIMING_EYE)
         val tilt = (sight.turn.inverse() * head.turn).toRotationVector() * Math.toDegrees(1.0)
         return doubleArrayOf(eye.x * 1000, eye.y * 1000, tilt.x * CROOKED.x, tilt.y * CROOKED.y, tilt.z * CROOKED.z)
