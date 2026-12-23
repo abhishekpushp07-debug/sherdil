@@ -25,7 +25,8 @@ class PreparationTest {
 
     private fun Soldier.kit() = listOf(bag.map { it.itemId to it.count }, Calibre.entries.map { ammo[it] }, gun?.rounds, vest, helmet, pack)
 
-    private val southGroup = (chowki7().steps[2] as Step.Defend).probes[0].men.map { it.id }
+    /** The first group, the second and the one that comes at once but waits in the west. */
+    private val groups = (chowki7().steps[2] as Step.Defend).probes.map { probe -> probe.men.map { it.id } }
 
     @Test
     fun `Supplies · two starts lay out the same 26 things, and taking one leaves the other night alone`() {
@@ -113,7 +114,8 @@ class PreparationTest {
         night.waitUntil(began + 1900)
         assertEquals(listOf(began), night.ticksOf(NightEvent.FlareUp))
         assertEquals(listOf(began), night.ticksOf(NightEvent.StepDone("chowki7_plant")))
-        for (man in southGroup) assertEquals(1, night.ticksOf(NightEvent.Entered(man)).size, "Man $man came once")
+        val entered = night.log.mapNotNull { (_, event) -> (event as? NightEvent.Entered)?.foe }
+        assertEquals(groups[0] + groups[2], entered.sorted(), "The second group is not due yet, and nobody comes twice")
         return night
     }
 
@@ -121,7 +123,7 @@ class PreparationTest {
     fun `Clock · both devices down at 42 s start the first group and the defence on that tick`() {
         val night = clocked(lastPlacement = 42 * 30)
         val began = checkNotNull(night.night.pressure)
-        for (man in southGroup) assertEquals(listOf(began), night.ticksOf(NightEvent.Entered(man)))
+        for (man in groups[0]) assertEquals(listOf(began), night.ticksOf(NightEvent.Entered(man)))
         night.waitUntil(began + 6300)
         assertEquals("chowki7_defend", night.night.step?.id)
         night.step()

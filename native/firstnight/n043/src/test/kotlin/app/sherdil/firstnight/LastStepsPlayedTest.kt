@@ -75,6 +75,7 @@ class LastStepsPlayedTest {
             assertFalse(early.night.radioHeld)
         }
         assertEquals(beside, night.night.radioAt)
+        assertEquals(ChowkiId.RADIO, night.attempt.view().button)
         night.take(ChowkiId.RADIO)
         assertEquals("chowki7_mark", night.night.step?.id)
     }
@@ -151,5 +152,23 @@ class LastStepsPlayedTest {
     fun `Goals · each goal of a finished night stands by itself`() {
         with(goals(health = 39.0, kills = 5)) { assertEquals(listOf(false, true, false), listOf(healthKept, coverKillsDone, cacheFound)) }
         with(goals(health = 40.0, kills = 4)) { assertEquals(listOf(true, false, false), listOf(healthKept, coverKillsDone, cacheFound)) }
+    }
+
+    @Test
+    fun `Goals · one press on the hidden crate with a full bag is a discovery, and the thing stays there`() {
+        val night = Played()
+        while (night.man.carriedWeight < packCapacity(night.man.pack)) addToBag(night.man, "bandage", 1)
+        night.walk(Vec2(100.0, 126.0), Vec2(112.5, 121.0))
+        val hidden = night.world.items.single { it.itemId == "att_suppressor" }
+        assertFalse(night.attempt.view().goals.cacheFound, "He has only come near")
+        val before = listOf(hidden.id, hidden.pos, hidden.count)
+        assertEquals(hidden.id, night.attempt.view().button)
+        repeat(2) {
+            night.take(hidden.id)
+            assertTrue(night.attempt.view().goals.cacheFound)
+            val still = night.world.items.single { it.itemId == "att_suppressor" }
+            assertEquals(before, listOf(still.id, still.pos, still.count))
+        }
+        assertEquals(2, night.log.count { it.second is Event.PackRefused })
     }
 }
