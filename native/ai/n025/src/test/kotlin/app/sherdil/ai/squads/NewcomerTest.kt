@@ -130,4 +130,38 @@ class NewcomerTest {
         play(world, 30, rules)
         for (man in men) assertTrue(assertNotNull(member(world, man).contact).seen > call.contact.seen, "Man $man")
     }
+
+    private val gate = Vec2(200.0, 100.0)
+
+    /** Two men come in at tick 20 with this news from their caller. */
+    private fun arrived(news: Contact) = Trial(field()).also {
+        it.step(20)
+        it.squads.waiting += Waiting(7, Vec2(100.0, 100.0), listOf(gate), List(2) { FoeKind.BANDOOKCHI }, since = 20, optional = true, call = news)
+        arrive(it.world, it.squads.due.single(), listOf(gate, Vec2(201.0, 100.0)))
+    }
+
+    @Test
+    fun `Squad · newcomers who were told do not call out what they were told`() {
+        val trial = arrived(Contact(Vec2(150.0, 90.0), seen = 1, message = 9))
+        trial.step(5)
+        assertEquals(listOf(Alarm.ALERT, Alarm.ALERT), trial.world.foes.map { trial.alarm(it.id) })
+        assertEquals(emptyList(), trial.all<Shout>())
+    }
+
+    @Test
+    fun `Squad · newer news leads a newcomer on, although it is from before he came`() {
+        val trial = arrived(Contact(Vec2(150.0, 90.0), seen = 1, message = 9))
+        trial.step(5)
+        val man = trial.world.foes[0]
+        val squad = trial.squads[man]!!
+        assertEquals(true, brief(trial.world, man, squad.members[0], squad, Contact(Vec2(170.0, 60.0), seen = 10, message = 12)))
+        assertEquals(Vec2(170.0, 60.0), trial.sense(man.id).heard?.at)
+    }
+
+    @Test
+    fun `Squad · a call that was vague stays vague for the newcomers`() {
+        val news = Contact(Vec2(150.0, 90.0), seen = 1, message = 9, blur = 15.0)
+        val trial = arrived(news)
+        assertEquals(List(2) { news to 15.0 }, trial.world.foes.map { trial.member(it.id).contact to trial.sense(it.id).heard?.blur })
+    }
 }

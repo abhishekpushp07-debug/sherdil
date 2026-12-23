@@ -60,4 +60,12 @@ class RadioPilotTest {
         riflemen.play(3)
         assertEquals(7L, base(riflemen).tap)
     }
+
+    @Test
+    fun `Squad · the pilot changes nothing but the target`() {
+        val world = field(man(1, 150.0, 270.0, FoeKind.RADIOWALA)).world(1)
+        val base = Input(mx = 0.5, my = -0.5, sprint = true, holdFire = true)
+        repeat(3) { Rules.BASE.step(world, Input(holdFire = true)) }
+        assertEquals(base.copy(tap = 1), radioPilot { base }(world))
+    }
 }

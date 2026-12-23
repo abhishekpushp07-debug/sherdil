@@ -22,6 +22,9 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class SquadTest {
+    private val help = Reinforcements(List(2) { listOf(FoeKind.DHAAVA) }, cap = 2)
+    private val doors = listOf(EntryPoint(1, Vec2(10.0, 10.0), EntryKind.DOOR), EntryPoint(2, Vec2(280.0, 10.0), EntryKind.DOOR))
+
     private fun men(vararg ids: Long) = Scenario(
         "men", Size(100.0, 100.0), Vec2(50.0, 95.0),
         foes = ids.map { ScenarioFoe(it, FoeKind.BANDOOKCHI, Vec2(it * 5.0, 10.0)) },
@@ -172,5 +175,11 @@ class SquadTest {
         val prints = listOf(null, two, two.copy(cap = 2), two.copy(optional = false), two.copy(squads = two.squads.reversed()), two.copy(squads = listOf(two.squads.flatten())))
             .map { yard.with(SquadPlan(entries = door, reinforcements = it)).world(1).fingerprint() }
         assertEquals(prints.size, prints.toSet().size)
+    }
+
+    @Test
+    fun `Squad · a level keeps the help and the entries`() {
+        val plan = SquadPlan(listOf(PlannedSquad(1, listOf(1, 2))), doors, help)
+        assertEquals(plan.copy(squads = listOf(PlannedSquad(1, listOf(1)))), plan.withMen(setOf(2), emptyMap()))
     }
 }

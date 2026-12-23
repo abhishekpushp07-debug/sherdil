@@ -1,5 +1,6 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.fight.Spot
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.mindOf
@@ -61,12 +62,20 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
     /** What tell() last put into his senses. Anything else there he heard himself. */
     internal var words: Heard? = null
 
+    /** The last cover his squad sent him to. If he left it, it was no good for him. */
+    internal var sent: Spot? = null
+
+    /** For so many ticks he has stood on his way because a mate is ahead of him. */
+    internal var waited = 0
+
     internal fun copy() = Member(id, job).also {
         it.half = half
         it.order = order
         it.contact = contact
         it.voice = voice
         it.words = words
+        it.sent = sent
+        it.waited = waited
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -82,6 +91,12 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
             add(it.radius)
             add(it.blur)
         }
+        addOptional(sent) {
+            add(it.cover)
+            add(it.at)
+            add(it.peek)
+        }
+        add(waited)
     }
 }
 
@@ -258,6 +273,8 @@ fun Rules.withSquads(): Rules = withPressure()
         squads.walkOn(world)
         squads.giveJobs(world)
         squads.splitLines(world)
+        squads.spread(world)
+        squads.keepBehind(world)
         squads.kneel(world)
     }
     .with(Stage.DAMAGE) { world ->

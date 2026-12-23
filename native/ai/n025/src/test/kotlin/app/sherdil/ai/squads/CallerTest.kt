@@ -7,9 +7,13 @@ import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Vec2
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /** Who calls, and when. The men are in combat whenever the test says so, and nobody can hit the soldier. */
 class CallerTest {
+    private val help = Reinforcements(List(2) { listOf(FoeKind.DHAAVA) }, cap = 2)
+    private val doors = listOf(EntryPoint(1, Vec2(10.0, 10.0), EntryKind.DOOR), EntryPoint(2, Vec2(280.0, 10.0), EntryKind.DOOR))
+
     private fun callers(vararg men: ScenarioFoe, squads: List<List<Long>> = listOf(men.map { it.id })) = Trial(
         field(*men).with(SquadPlan(
             squads.mapIndexed { index, ids -> PlannedSquad(index + 1L, ids) },
@@ -96,5 +100,29 @@ class CallerTest {
         trial.fight(245, 1, 2)
         assertEquals(listOf(Triple(240L, 1L, CallStage.START), Triple(240L, 2L, CallStage.START)), trial.calls())
         assertEquals(listOf(Pose.KNEEL, Pose.KNEEL), trial.world.foes.map { mindOf(trial.world, it).pose })
+    }
+
+    @Test
+    fun `Squad · help may use every entry of the map`() {
+        val trial = Trial(field(man(1, 100.0, 100.0, FoeKind.RADIOWALA)).with(SquadPlan(listOf(PlannedSquad(1, listOf(1))), doors, help)).world(1))
+        val call = HelpCall(CallStage.SENT, squad = 1, caller = 1, at = Vec2(100.0, 100.0), Contact(Vec2(150.0, 90.0), seen = 1, message = 9))
+        assertEquals(doors.map { it.pos }, answer(trial.world, call)?.entries)
+    }
+
+    @Test
+    fun `Squad · the Sardar calls when the radio man has given up`() {
+        val trial = Trial(
+            field(man(1, 105.0, 100.0, FoeKind.RADIOWALA), man(2, 100.0, 100.0, FoeKind.SARDAR))
+                .with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2))), doors, help)).world(1),
+        )
+        trial.notices(2, 150.0, 90.0)
+        repeat(242) {
+            if (it == 100) trial.think(1, Alarm.ROUTINE)
+            trial.think(2, Alarm.COMBAT, Vec2(150.0, 90.0))
+            trial.step()
+        }
+        assertEquals(Alarm.ROUTINE, trial.alarm(1))
+        assertNull(trial.member(1).contact)
+        assertEquals(listOf(Triple(240L, 2L, CallStage.START)), trial.all<HelpCall>().map { (tick, call) -> Triple(tick, call.caller, call.stage) })
     }
 }
