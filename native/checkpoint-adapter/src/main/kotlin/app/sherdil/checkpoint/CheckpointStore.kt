@@ -22,7 +22,11 @@ sealed interface Found {
     data object Nothing : Found
 
     /** The world still has the fingers that were on the screen. The README of this module says what to do before the first tick. */
-    data class Game(val header: Header, val world: World, val from: Generation, val sitting: Part? = null) : Found
+    data class Game(
+        val header: Header, val world: World, val from: Generation, val sitting: Part? = null,
+        /** The run of a newer save whose mission has been changed since. Show Notice.MISSION_CHANGED before you offer this one. */
+        val changed: Header? = null,
+    ) : Found
 
     /** A save belongs to a newer game. */
     data object TooNew : Found
@@ -120,7 +124,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
             when {
                 // The silent one may be newer, so nothing older is offered in its place.
                 silent.isNotEmpty() -> {}
-                reading is Reading.Opened -> return Found.Game(reading.header, reading.world, generation, reading.sitting)
+                reading is Reading.Opened -> return Found.Game(reading.header, reading.world, generation, reading.sitting, (first as? Reading.MapChanged)?.header)
                 reading is Reading.TooNew -> return Found.TooNew
                 reading is Reading.CouldNotLook -> return Found.CouldNotRead(reading.reason)
                 first == null -> first = reading
