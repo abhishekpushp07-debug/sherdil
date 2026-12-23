@@ -11,6 +11,7 @@ import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.length
 import app.sherdil.rules.minus
+import app.sherdil.rules.pace
 import app.sherdil.rules.plus
 import app.sherdil.rules.slide
 import app.sherdil.rules.times
@@ -115,14 +116,16 @@ fun walkTo(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
     var blocked = false
     var ready = true
     if (length > 0.0) {
-        val step = min(speed * DT, length)
-        val end = slide(world, from, way * (step / length)).end
+        val step = min(world.pace(foe, speed) * DT, length)
+        val moved = slide(world, from, way * (step / length), foe.raised)
+        val end = moved.end
         blocked = distance(from, end) < step * BLOCKED_SHARE
         val heading = headingOf(if (blocked) way else end - from)
         face(world, foe, mind.guard ?: heading)
         ready = mind.guard != null || abs(turn(foe.heading, heading)) <= SET_OFF_ANGLE
         if (ready && !blocked) {
             foe.pos = end
+            foe.raised = moved.raised
             foe.velocity = (end - from) * TICKS_PER_SECOND.toDouble()
         }
         // Until he has turned he cannot tell what is in his way.

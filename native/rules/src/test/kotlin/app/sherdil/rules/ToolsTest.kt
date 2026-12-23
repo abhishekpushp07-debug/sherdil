@@ -1,6 +1,7 @@
 package app.sherdil.rules
 
 import app.sherdil.rules.scenarios.SCENARIOS
+import app.sherdil.rules.scenarios.range
 import app.sherdil.rules.tools.BENCH_RULES
 import app.sherdil.rules.tools.SAMPLES
 import app.sherdil.rules.tools.WARM_UP
@@ -10,6 +11,7 @@ import app.sherdil.rules.tools.limitOf
 import app.sherdil.rules.tools.p99
 import app.sherdil.rules.tools.parseSeeds
 import app.sherdil.rules.tools.playRows
+import app.sherdil.rules.tools.nightRange
 import app.sherdil.rules.tools.shortFight
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -110,6 +112,21 @@ class ToolsTest {
             assertTrue(events.any { it is Event.Shot && it.weapon == Weapon.PISTOL }, "Seed $seed never fires the pistol")
             assertEquals(Slot.SIDE, world.soldier.hand)
         }
+    }
+
+    @Test
+    fun `Tools · darkness and the lamp both change the golden night`() {
+        /** Metres to each target when he first fires at it. */
+        fun reach(scenario: Scenario, seed: Long) = mutableMapOf<Long, Double>().also { reach ->
+            shortFight(seed, scenario) { world ->
+                val at = world.soldier.aim.target ?: return@shortFight
+                if (world.events.any { it is Event.Shot }) reach.putIfAbsent(at, distance(world.soldier.pos, checkNotNull(world.foe(at)).pos))
+            }
+        }
+        val far = 6L
+        val early = (1L..5L).filter { seed -> reach(nightRange(), seed).getValue(far) > 40.0 }
+        assertTrue(early.isNotEmpty(), "Under the lamp he fires at the second target from afar on some seed")
+        for (seed in early) assertTrue((reach(nightRange().copy(lamps = emptyList()), seed)[far] ?: 0.0) < 40.0, "Seed $seed fires as far without the lamp")
     }
 
     @Test

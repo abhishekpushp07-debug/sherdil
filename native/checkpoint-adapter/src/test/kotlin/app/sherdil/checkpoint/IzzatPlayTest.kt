@@ -43,7 +43,7 @@ class IzzatPlayTest {
         val harm = deeds(grenade = true)
         val tied = deeds(grenade = false)
         assertEquals(100, profiles().open().izzat)
-        fun win(attempt: Long, mission: String, deeds: List<Deed>) = profiles().win(attempt, mission, Best(ticks = 80, kills = 0)) { izzatAfter(it, deeds) }
+        fun win(attempt: Long, mission: String, deeds: List<Deed>) = profiles().win(attempt, mission, Best(ticks = 80)) { izzatAfter(it, deeds) }
         for (attempt in 1L..3L) profiles().begin(attempt)
         repeat(2) { assertEquals(75 to true, win(1, "yard", harm).run { izzat to counted }) }
         assertEquals(75 to false, win(2, "yard", tied).run { izzat to counted }, "A second won night of the same mission")

@@ -414,6 +414,63 @@ class TakeCoverTest {
     }
 
     @Test
+    fun `Cover · on his way down he starts no shot`() {
+        val duck = Input(aad = true)
+        fun World.shots(input: Input) = play(input).events.count { it is Event.Shot && it.who == soldier.id }
+        fun up(kind: CoverKind, weapon: Weapon): World {
+            val world = world(Vec2(29.7, 29.0), kind to Shape.Box(28.0, 28.0, 2.0, 0.4), foe = Vec2(29.7, 10.0))
+            world.soldier[Slot.LONG0] = world.newGun(weapon, rounds = 1000)
+            world.foes[0].hp = 1e9
+            world.play(duck)
+            while (world.shots(Input()) == 0) assertTrue(world.tick < 60, "He never fires")
+            return world
+        }
+        for (kind in listOf(CoverKind.SANDBAG_WALL, CoverKind.STONE_WALL_HIGH)) for (weapon in listOf(Weapon.AK, Weapon.INSAS, Weapon.LMG)) {
+            repeat(20) { burst ->
+                val about = "$kind, ${weapon.id}, $burst ticks into a burst"
+                val world = up(kind, weapon).play(Input(), ticks = burst)
+                val blind = world.copy()
+                val heading = world.soldier.heading
+                for (tick in 1..DUCK_TICKS) {
+                    assertEquals(0, world.shots(duck), "$about, tick $tick of going down")
+                    val down = tick == DUCK_TICKS
+                    assertEquals(if (down) Guard.DUCKED else Guard.PEEKING, world.soldier.guard, about)
+                    if (!down) assertEquals(heading, world.soldier.heading, 1e-9, about)
+                    val rounds = blind.shots(Input(aad = true, blind = true))
+                    if (!down) assertEquals(0, rounds, "$about, tick $tick with the blind button")
+                }
+                assertTrue((1..30).sumOf { blind.shots(Input(aad = true, blind = true)) } > 0, "$about: blind once he is down")
+                for (tick in 1 until PEEK_TICKS) assertEquals(0, world.shots(Input()), "$about, tick $tick of rising")
+            }
+        }
+        // Letting go in time: he settles again from the start and then fires.
+        for (held in 1 until DUCK_TICKS) {
+            val world = up(CoverKind.SANDBAG_WALL, Weapon.AK)
+            repeat(held) { assertEquals(0, world.shots(duck)) }
+            assertNull(world.soldier.aim.settledOn)
+            repeat(settleTicks(Weapon.AK) - 1) { assertEquals(0, world.shots(Input()), "Let go after $held ticks, tick $it") }
+            assertTrue(world.shots(Input()) > 0, "Let go after $held ticks")
+            assertEquals(Guard.PEEKING, world.soldier.guard)
+        }
+    }
+
+    @Test
+    fun `Cover · on his way down he does not blame the dark`() {
+        val world = Scenario(
+            id = "dark", size = Size(60.0, 100.0), soldier = Vec2(30.0, 79.0), weather = Weather.NIGHT,
+            cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 78.0, 4.0, 0.4), id = 1)),
+            foes = listOf(ScenarioFoe(9, FoeKind.BANDOOKCHI, Vec2(30.0, 79.0 - 41.0))),
+        ).world(seed = 7).play(Input(aad = true)).play(Input(), ticks = 20)
+        assertEquals(Holding.TOO_DARK, world.soldier.holding, "Up, it is the dark")
+        for (blind in listOf(false, true)) {
+            val man = world.copy()
+            repeat(DUCK_TICKS - 1) { assertNull(man.play(Input(aad = true, blind = blind)).soldier.holding, "Blind $blind, tick $it") }
+            val then = if (blind) Holding.TOO_DARK else null
+            assertEquals(then, man.play(Input(aad = true, blind = blind)).soldier.holding, "Blind $blind, down")
+        }
+    }
+
+    @Test
     fun `Cover · peeking halves enemy hit chance`() {
         fun peeking(kind: CoverKind, wall: Shape, foe: Vec2) = world(Vec2(29.7, 29.0), kind to wall, foe = foe)
             .play(Input(aad = true, holdFire = true)).play(Input(holdFire = true), ticks = 10)

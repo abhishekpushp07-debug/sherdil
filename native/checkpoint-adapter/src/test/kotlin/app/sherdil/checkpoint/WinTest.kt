@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 /** The end of a won night, on a disk that fails. */
 class WinTest {
-    private val best = Best(ticks = 900, kills = 7, Difficulty.COMMANDO)
+    private val best = Best(ticks = 900, Difficulty.COMMANDO)
     private val reward = Claim(5, "camp_won")
 
     /** Run 5 has a checkpoint and has just been won. */
@@ -119,7 +119,7 @@ class WinTest {
         repeat(2) { again -> assertEquals(Won(izzat = 90, counted = true, if (again == 0) setOf(reward) else emptySet()), ProfileStore(disk).win()) }
         val none = Won(izzat = 90, counted = false, emptySet())
         // Another night of the same mission, with a better time, and one on another level.
-        for ((attempt, win) in mapOf(7L to Best(ticks = 5, kills = 9, Difficulty.COMMANDO), 8L to Best(ticks = 4, kills = 0, Difficulty.SHERDIL))) {
+        for ((attempt, win) in mapOf(7L to Best(ticks = 5, Difficulty.COMMANDO), 8L to Best(ticks = 4, Difficulty.SHERDIL))) {
             repeat(2) { assertEquals(none, ProfileStore(disk).win(attempt, "camp", win) { error("The izzat of this mission is counted") }) }
             assertEquals(win, ProfileStore(disk).open().levels.best["camp"])
         }

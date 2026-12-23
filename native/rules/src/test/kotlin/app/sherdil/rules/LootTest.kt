@@ -427,6 +427,54 @@ class LootTest {
     }
 
     @Test
+    fun `Loot · what he puts down out of the bag can be taken back into it at once`() {
+        for (id in listOf("bandage", "frag", "radio", "intel", "claymore")) {
+            val world = world()
+            val bag = world.soldier.bag
+            bag.clear()
+            addToBag(world.soldier, id, 2)
+            rules.step(world, drop(id, 1))
+            assertEquals(listOf(id to 1) to listOf(id to 1), world.stacks() to world.items.map { it.itemId to it.count })
+            rules.step(world, Input())
+            val lying = checkNotNull(offeredItem(world))
+            rules.step(world, Input(take = lying.id))
+            assertEquals(listOf(Event.Picked(id, 1)), world.trades(), id)
+            assertEquals(2 to 0, bag.sumOf { it.count } to world.items.size, id)
+        }
+    }
+
+    @Test
+    fun `Loot · whatever he puts down on a roof stays on the roof`() {
+        fun roof(act: (World) -> Input): World = world().also {
+            it.soldier.raised = 3.0
+            it.soldier.bag.clear()
+            rules.step(it, act(it))
+        }
+        fun swap(worn: String, found: String) = roof { world ->
+            rules.step(world, Input(take = world.addItem(worn, world.soldier.pos, raised = 3.0)))
+            rules.step(world, Input())
+            Input(take = world.addItem(found, world.soldier.pos, raised = 3.0))
+        }
+        val dropped = mapOf(
+            "vest1" to swap("vest1", "vest2"), "helmet1" to swap("helmet1", "helmet2"), "pack2" to swap("pack2", "pack1"),
+            "bandage" to roof { addToBag(it.soldier, "bandage", 2); drop("bandage", 1) },
+            "ammo_5.56_ball" to roof { drop("ammo_5.56_ball", 30) },
+            // It falls out because the smaller pack cannot hold it.
+            "medkit" to roof { world ->
+                world.soldier.pack = 3
+                addToBag(world.soldier, "medkit", 16)
+                Input(take = world.addItem("pack1", world.soldier.pos, raised = 3.0))
+            },
+        )
+        for ((id, world) in dropped) {
+            assertTrue(world.items.any { it.itemId == id }, "$id was put down: ${world.ground()}")
+            assertEquals(setOf(3.0), world.items.map { it.raised }.toSet(), id)
+            world.soldier.raised = 0.0
+            assertNull(offeredItem(world), "$id is out of reach from the room below")
+        }
+    }
+
+    @Test
     fun `Loot · he must go more than one and a half metres away first`() {
         for ((away, left) in listOf(1.5 to 1, 1.51 to 0)) {
             val world = world()

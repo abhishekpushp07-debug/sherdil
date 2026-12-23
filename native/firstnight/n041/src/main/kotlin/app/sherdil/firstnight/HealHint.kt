@@ -15,12 +15,21 @@ import app.sherdil.save.SaveWriter
 
 private const val HURT_BELOW = 60.0
 private const val QUIET_TICKS = 2L * TICKS_PER_SECOND
-private const val SHOWINGS = 2
+private const val ROUNDS = 2
+private const val ROUND_TICKS = 12 * TICKS_PER_SECOND
+private const val REST_TICKS = 30L * TICKS_PER_SECOND
 
-/** Tells him that he can bandage himself, when he is hurt and safe enough to do it. A retry takes it back with the world. */
+/**
+ * Tells him that he can bandage himself, when he is hurt and safe enough to do it. A hit or a step out of cover only stops
+ * the clock of a round, so he always gets the whole time to read it. A retry takes it back with the world.
+ */
 class HealHint : Part {
     internal var shown = false
-    internal var showings = 0
+
+    /** The rounds that are used up, the ticks of the one that runs, and when the last one ended. */
+    internal var rounds = 0
+    internal var ticks = 0
+    internal var ended: Long? = null
     internal var lastHit: Long? = null
 
     /** He has healed himself once, so there is nothing left to tell. */
@@ -31,22 +40,28 @@ class HealHint : Part {
         if (world.events.any { it is Event.HealStarted }) learned = true
         if (world.events.any { it is Event.Hit && it.target == soldier.id }) lastHit = world.tick
         val quiet = lastHit?.let { world.tick - it >= QUIET_TICKS } ?: true
-        val wanted = !learned && quiet && soldier.shelter != null && soldier.hp < HURT_BELOW && soldier.bag.any { it.itemId == Remedy.BANDAGE.id }
-        if (wanted && !shown && showings == SHOWINGS) return
-        if (wanted && !shown) showings++
-        shown = wanted
+        val rested = ended?.let { world.tick - it > REST_TICKS } ?: true
+        shown = !learned && rounds < ROUNDS && rested && quiet && soldier.shelter != null && soldier.hp < HURT_BELOW && soldier.bag.any { it.itemId == Remedy.BANDAGE.id }
+        if (!shown || ++ticks < ROUND_TICKS) return
+        rounds++
+        ticks = 0
+        ended = world.tick
     }
 
     override fun copy() = HealHint().also {
         it.shown = shown
-        it.showings = showings
+        it.rounds = rounds
+        it.ticks = ticks
+        it.ended = ended
         it.lastHit = lastHit
         it.learned = learned
     }
 
     override fun digest(into: Digest) = with(into) {
         add(shown)
-        add(showings)
+        add(rounds)
+        add(ticks)
+        addOptional(ended) { add(it) }
         addOptional(lastHit) { add(it) }
         add(learned)
     }
@@ -68,7 +83,9 @@ object HealHintCodec : PartCodec<HealHint> {
 
     override fun write(part: HealHint, to: SaveWriter) = with(to) {
         flag(part.shown)
-        int(part.showings)
+        int(part.rounds)
+        int(part.ticks)
+        optional(part.ended) { long(it) }
         optional(part.lastHit) { long(it) }
         flag(part.learned)
     }
@@ -76,7 +93,9 @@ object HealHintCodec : PartCodec<HealHint> {
     override fun read(from: SaveReader, version: Int) = HealHint().apply {
         with(from) {
             shown = flag()
-            showings = int()
+            rounds = int()
+            ticks = int()
+            ended = optional { long() }
             lastHit = optional { long() }
             learned = flag()
         }

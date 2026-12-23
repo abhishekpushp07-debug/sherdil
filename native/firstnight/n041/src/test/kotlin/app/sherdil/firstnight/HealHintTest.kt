@@ -32,7 +32,16 @@ class HealHintTest {
         }
         val shown get() = world.healHint != null
 
-        fun step(ticks: Int = 1, input: Input = COVER) = apply { repeat(ticks) { rules.step(world, input) } }
+        /** On how many ticks he has seen it. */
+        var shownFor = 0
+            private set
+
+        fun step(ticks: Int = 1, input: Input = COVER) = apply {
+            repeat(ticks) {
+                rules.step(world, input)
+                if (shown) shownFor++
+            }
+        }
 
         fun hit(target: Long = man.id) = apply {
             hit = target
@@ -71,23 +80,32 @@ class HealHintTest {
         assertTrue(hit.hit(102).shown, "Somebody else was hit")
     }
 
-    @Test
-    fun `Hint · it goes when he is hit or leaves the cover, and comes back once and never again`() {
-        for ((name, disturb) in listOf<Pair<String, Hurt.() -> Unit>>("hit" to { hit().step(60) }, "left" to { leaveAndReturn() })) {
-            val night = Hurt().step(2)
-            assertTrue(night.shown, name)
-            if (name == "hit") assertFalse(night.copyOfHit(), "It stays although he is hit")
-            night.disturb()
-            assertTrue(night.shown, "$name once")
-            night.step(300)
-            assertTrue(night.shown, "It stays as long as he does")
-            night.disturb()
-            assertFalse(night.shown, "$name twice")
-            assertFalse(night.step(300).shown)
-        }
+    /** Steps until it changes, and returns how many ticks that took. */
+    private fun Hurt.untilItChanges(): Int {
+        val before = shown
+        for (tick in 1..2000) if (step().shown != before) return tick
+        return 0
     }
 
-    private fun Hurt.copyOfHit() = Hurt().step(2).hit().shown
+    @Test
+    fun `Hint · it stays for 12 s, rests for 30 s, stays for 12 s more and never comes again`() {
+        val night = Hurt()
+        assertEquals(listOf(1, 360, 900, 360, 0), List(5) { night.untilItChanges() })
+    }
+
+    @Test
+    fun `Hint · a hit or a step out of cover sends it away, but he still gets the rest of its 12 s`() {
+        val hit = Hurt().step(100)
+        assertFalse(hit.hit().shown, "It stays although he is hit")
+        assertEquals(60, hit.untilItChanges())
+        assertEquals(360 - 100, hit.untilItChanges())
+
+        val left = Hurt().step(100).leaveAndReturn()
+        assertTrue(left.shown)
+        val used = left.shownFor
+        assertTrue(used in 101..110, "$used ticks")
+        assertEquals(360 - used + 1, left.untilItChanges())
+    }
 
     @Test
     fun `Hint · once he has begun to heal himself it never comes back, not even when he is broken off`() {
@@ -132,7 +150,9 @@ class HealHintTest {
     @Test
     fun `Hint · a save keeps all of it`() = assertPartIsSaved(HealHintCodec, HealHint().apply {
         shown = true
-        showings = 1
+        rounds = 1
+        ticks = 7
+        ended = 30
         lastHit = 40
         learned = true
     })

@@ -30,7 +30,12 @@ private val SEAT = listOf(19, 20).map { Creases(it, 7, 0.06..0.30, PI - 0.3, 0.6
 
 private const val POCKET = 0.27
 
-val TROUSERS = Field { p ->
+val TROUSERS = trousers(field = true)
+
+/** The same cut for work, without pockets on the thighs and patches on the knees. */
+val WORK_TROUSERS = trousers(field = false)
+
+private fun trousers(field: Boolean) = Field { p ->
     val q = p.onRight()
     val leg = LEG.inverse() * q
     val down = -leg.y
@@ -42,8 +47,10 @@ val TROUSERS = Field { p ->
     var cloth = 1.2 * lie(p + Vec3(3.0, 0.0, 0.0))
     cloth += KNEES[side].at(down, angle) + SHINS[side].at(down, angle) + BLOUSE[side].at(down, angle)
     cloth += (GROIN[side].at(down, angle) + SEAT[side].at(down, angle)) * smooth(0.0, 0.02, q.x)
-    cloth += sewn(pocket(angle, down), 0.0085) + sewn(panel(turned(angle - PI / 2) * 0.09, down - POCKET + 0.058, 0.062, 0.022), 0.004)
-    cloth += sewn(kneePatch(angle, down), 0.0030)
+    if (field) {
+        cloth += sewn(pocket(angle, down), 0.0085) + sewn(panel(turned(angle - PI / 2) * 0.09, down - POCKET + 0.058, 0.062, 0.022), 0.004)
+        cloth += sewn(kneePatch(angle, down), 0.0030)
+    }
     d -= cloth
     // Tucked cloth keeps clear of the jacket. Below the hem the jacket has no say.
     if (p.y > 0.86) d = max(d, JACKET.at(Vec3(p.x, max(p.y, 0.905), p.z)) + tucked(p))
@@ -56,12 +63,13 @@ private fun tucked(p: Vec3) = 0.007 + 0.010 * smooth(0.02, 0.08, p.z) + 0.050 * 
 private fun pocket(angle: Double, down: Double) = panel(turned(angle - PI / 2) * 0.09, down - POCKET, 0.058, 0.078)
 private fun kneePatch(angle: Double, down: Double) = panel(turned(angle) * 0.075, down - KNEE - 0.005, 0.062, 0.085, 0.02)
 
-private fun trouserColour(p: Vec3, normal: Vec3): Vec3 {
+private fun trouserColour(field: Boolean): (Vec3, Vec3) -> Vec3 = { p, _ ->
     val leg = LEG.inverse() * p.onRight()
     val angle = around(leg)
-    val line = min(stitched(pocket(angle, -leg.y)), min(stitched(kneePatch(angle, -leg.y)), stitched(turned(angle - PI / 2) * 0.09)))
+    val seam = stitched(turned(angle - PI / 2) * 0.09)
+    val line = if (field) min(stitched(pocket(angle, -leg.y)), min(stitched(kneePatch(angle, -leg.y)), seam)) else seam
     val mud = 0.5 * smooth(0.42, 0.18, p.y + 0.12 * hills(p * 15.0)) + 0.25 * bell(leg.y + KNEE, 0.06) * smooth(0.0, -0.05, leg.z)
-    return mix(LIGHT, Vec3(1.25, 1.10, 0.95), mud) * line
+    mix(LIGHT, Vec3(1.25, 1.10, 0.95), mud) * line
 }
 
 /** Each leg is one roll with its seam inside. */
@@ -71,4 +79,8 @@ private val TROUSERS_CUT: Cut = { middle, normal ->
     rolled(0.088, -PI / 2 * side.sign) { leg * it }(middle, normal)
 }
 
-val TROUSERS_PIECE = Piece("trousers", Surface.CAMOUFLAGE, 0.008, 2500, Vec3(-0.31, 0.16, -0.17), Vec3(0.31, 1.11, 0.19), Follows.LEGS, ::trouserColour, TROUSERS_CUT, TROUSERS)
+private fun trouserPiece(name: String, surface: Surface, field: Boolean) =
+    Piece(name, surface, 0.008, 2500, Vec3(-0.31, 0.16, -0.17), Vec3(0.31, 1.11, 0.19), Follows.LEGS, trouserColour(field), TROUSERS_CUT, if (field) TROUSERS else WORK_TROUSERS)
+
+val TROUSERS_PIECE = trouserPiece("trousers", Surface.CAMOUFLAGE, field = true)
+val WORK_TROUSERS_PIECE = trouserPiece("work trousers", Surface.CANVAS, field = false)

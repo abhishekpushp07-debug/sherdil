@@ -90,6 +90,7 @@ class SuppressTest {
         val beside = world.man(51.0, 30.0)
         val north = world.man(51.0, 10.0)
         val soldier = world.soldier.id
+        private val places = world.foes.associate { it.id to it.pos }
         private var shots: World.() -> Unit = {}
 
         // Those who are fired at outlive the test, because a dead man feels nothing.
@@ -105,6 +106,8 @@ class SuppressTest {
         fun step(ticks: Int = 1, shots: World.() -> Unit = {}) = repeat(ticks) {
             this.shots = if (it == 0) shots else ({})
             rules.step(world, Input(holdFire = true))
+            // Men who hear shots would dash away, and then the rounds fly elsewhere.
+            for (foe in world.foes) foe.pos = places.getValue(foe.id)
         }
 
         fun World.past(who: Body, rounds: Int = 1, weapon: Weapon = Weapon.AK) = repeat(rounds) {

@@ -4,17 +4,12 @@ import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Options
 import app.sherdil.rules.Status
 import app.sherdil.rules.fingerprint
-import app.sherdil.save.PartCodec
-import java.io.File
-import java.util.zip.ZipFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class FirstNightTest {
-    /** Parts of the night that nobody can save yet. The list only ever gets shorter: this one is Night. */
-    private val unsaved = setOf("n039")
-
     @Test
     fun `First night · it plays tick for tick to its end like the night put together by hand`() {
         for (options in listOf(Options(), Options(Difficulty.SHERDIL))) {
@@ -32,9 +27,8 @@ class FirstNightTest {
     }
 
     @Test
-    fun `First night · it is the first mission the home screen lists, and starts under the id it has there`() {
-        assertEquals(FirstNight.attempt(seed = 1).world.scenarioId, MISSIONS.first().scenario.id)
-        assertEquals(MISSIONS, MISSIONS.distinctBy { it.scenario.id })
+    fun `First night · the home screen lists this very night, with the door`() {
+        assertSame(FirstNight.mission, MISSIONS.single())
     }
 
     @Test
@@ -53,30 +47,15 @@ class FirstNightTest {
     }
 
     @Test
-    fun `First night · every part of it can be saved, except the ones still waiting for their codec`() {
+    fun `First night · every part of it can be saved, and there is no codec for anything else`() {
         // A won night to its end, because some parts could come only with the last steps.
         val night = Shelf(FirstNight.attempt(seed = 1))
-        val parts = mutableSetOf<String>()
+        val parts = mutableListOf<String>()
         while (night.playing) {
             night.step()
-            parts += night.attempt.world.parts.keys
+            parts += night.attempt.world.parts.keys - parts.toSet()
         }
         assertEquals(Status.WON, night.attempt.world.status)
-        val saved = FirstNight.codecs.map { it.name }
-        assertEquals(saved.distinct(), saved)
-        assertEquals(unsaved, parts - saved.toSet(), "These parts have no codec. Shorten the list when one gets it")
-        assertEquals(emptySet(), saved.toSet() - parts, "These codecs are for parts that no night has")
-        assertEquals(saved.toSet(), built().map { it.name }.toSet() intersect parts, "A codec exists, but FirstNight does not list it")
+        assertEquals(parts.sorted(), FirstNight.codecs.map { it.name }.sorted())
     }
-
-    /** Every codec in the game's own classes, found by the end of its name. */
-    private fun built(): List<PartCodec<*>> = System.getProperty("java.class.path").split(File.pathSeparator).map(::File).flatMap { place ->
-        when {
-            place.isDirectory -> place.walk().map { it.relativeTo(place).invariantSeparatorsPath }.toList()
-            place.isFile -> ZipFile(place).use { zip -> zip.entries().asSequence().map { it.name }.toList() }
-            else -> emptyList()
-        }
-    }.filter { it.startsWith("app/sherdil/") && it.endsWith("Codec.class") && '$' !in it }
-        .map { Class.forName(it.removeSuffix(".class").replace('/', '.')) }
-        .mapNotNull { type -> type.fields.find { it.name == "INSTANCE" }?.get(null) as? PartCodec<*> }
 }

@@ -37,6 +37,7 @@ class FingerprintTest {
         is Long -> value + 1
         is Double -> value + 1
         is String -> value + "x"
+        is Boolean -> !value
         is Vec2 -> value.copy(x = value.x + 1)
         is Enum<*> -> value.javaClass.enumConstants.first { it != value }
         else -> error("Teach this test to change a ${value.javaClass.simpleName}")
@@ -95,7 +96,7 @@ class FingerprintTest {
     fun `Fingerprint · morale surrender and izzat deeds count`() {
         check { Morale.of(it) }
         val expected = """
-            Deed.kind Deed.who Errand.corners Errand.nextTry Errand.shelter Errand.wait Flight.nextTry Flight.place Flight.way Flight.ways
+            Deed.kind Deed.who Errand.corners Errand.nextTry Errand.shelter Errand.wait Flight.calledOff Flight.nextTry Flight.place Flight.way Flight.ways
             Morale.done Morale.fleeing Morale.freed Morale.intel Morale.prisoners Morale.sardars Morale.squadOf Morale.squads Morale.tied Morale.tying
             Prisoner.alone Prisoner.dropped Prisoner.since
             SquadNerve.lastCrossfire SquadNerve.lastShock SquadNerve.morale SquadNerve.remembered SquadNerve.size SquadNerve.stands
