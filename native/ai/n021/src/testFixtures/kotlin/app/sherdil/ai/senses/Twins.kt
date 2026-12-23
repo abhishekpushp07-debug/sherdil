@@ -138,6 +138,8 @@ private class Twins(private val rules: Rules, private val seed: Long, private va
     /** He shows himself to some of them and shoots. Nothing kills him, but rounds and grenades hurt and frighten both sides. */
     private fun fight() {
         val soldier = world.soldier
+        // Asking for the senses makes them, so both twins must have them before they part.
+        Senses.of(world)
         for (foe in world.foes) foe.heading = rng.between(-PI, PI)
         // In a small fight he can stay behind his cover for a long time before anyone comes round it.
         if (small) for (foe in world.foes.drop(3)) foe.hp = 0.0
