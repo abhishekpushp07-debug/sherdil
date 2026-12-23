@@ -35,7 +35,7 @@ private const val DIP = 0.45
 
 /** Moves one body's limbs by what the finished ticks of the world show. It only reads the world. */
 class Walker internal constructor(val id: Long, seed: Long, private val newFloor: () -> Floor) {
-    constructor(id: Long, seed: Long = 0) : this(id, seed, ::Floor)
+    constructor(id: Long, seed: Long = 0) : this(id, seed, ::Behind)
 
     private val habits = Habits(id, seed)
 
@@ -116,7 +116,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
         /** The end of the last tick. */
         val handover: Handover get() = now.let { end ->
             val hips = end.root + end.drift + right(end.hips) * end.sway
-            Handover(end.left, end.right, hips.at(end.height), end.hips, end.lean, end.bow) { solve(end) }
+            Handover(end.left, end.right, hips.at(end.height), end.hips, end.lean, end.bow, end) { solve(end) }
         }
 
         val landed: List<Pair<Side, Vec3>> get() = legs.landed

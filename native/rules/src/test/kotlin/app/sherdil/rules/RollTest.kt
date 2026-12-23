@@ -271,6 +271,21 @@ class RollTest {
         assertTrue(moved > 500, "$moved")
     }
 
+    @Test
+    fun `Roll · something nearer farther on does not take him from the wall he runs along`() {
+        val wall = CoverKind.STONE_WALL_HIGH to Shape.Box(25.0, 30.5, 20.0, 0.4)
+        val crate = CoverKind.CRATE to Shape.Box(34.8, 28.6, 1.0, 1.0)
+        val world = world(wall, crate).play(Input(mx = 1.0, roll = true)).play(Input(mx = 1.0), ticks = 14)
+        assertEquals(1L, world.soldier.shelter?.cover)
+    }
+
+    @Test
+    fun `Roll · cover far ahead does not make him stop`() {
+        val crate = CoverKind.CRATE to Shape.Box(32.4, 30.5, 1.0, 1.0)
+        val world = world(crate, CoverKind.STONE_WALL_LOW to Shape.Box(36.2, 27.0, 0.4, 6.0)).play(Input(mx = 1.0, roll = true)).play(Input(mx = 1.0), ticks = 14)
+        assertEquals(Guard.OPEN, world.soldier.guard, "The wall is 2.7 m away")
+    }
+
     private fun clear(world: World) = world.cover.all { piece -> (0 until 64).all { world.soldier.pos + forward(it * PI / 32) * 0.349 !in piece.shape } }
 
     @Test
