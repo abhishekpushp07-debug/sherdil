@@ -239,6 +239,27 @@ class FireTest {
     }
 
     @Test
+    fun `Fire · no round is meant for a man who fell in the middle of the burst`() {
+        for (fall in listOf<(Foe) -> Unit>({ it.hp = 0.0 }, { it.surrendered = true })) {
+            val world = lane().apply { foes += Foe(6, FoeKind.BANDOOKCHI, Vec2(22.0, 285.0), 1e9, Routine.Stand) }
+            assertEquals(listOf(11), world.shots(11), "The first round of a burst")
+            val targets = mutableListOf<Pair<Int, Long>>()
+            for (tick in 1..30) {
+                Rules.BASE.with(Stage.AI) { fall(it.foes[0]) }.step(world, Input())
+                targets += world.events.filterIsInstance<Event.Shot>().map { tick to it.target }
+            }
+            assertEquals(setOf(6L), targets.map { it.second }.toSet())
+            assertTrue(targets.first().first >= 11, "He settles on the next man first, and fired on tick ${targets.first().first}")
+        }
+
+        // Several rounds can be due in one tick. The one that kills is the last.
+        val late = gun(Weapon.CARBINE, FireMode.AUTO).also { it.cooldown = -1.0 }
+        assertEquals(1, trigger(late, held = true) { false })
+        late.cooldown = -1.0
+        assertTrue(trigger(late, held = true) > 1)
+    }
+
+    @Test
     fun `Fire · a trial asks for another chance and distance and nothing else changes`() {
         fun trial(metres: Double, fireAt: Double, limit: Double, input: Input = Input(), change: (World) -> Unit = {}): Int {
             val world = lane(metres)
