@@ -108,6 +108,41 @@ class ClimbTest {
     }
 
     @Test
+    fun `Climb · without a way it ends where he stands`() {
+        // Such a climb comes from a save that did not know the way.
+        val open = world(at = Vec2(30.0, 40.0)).also { it.soldier.action = Action.Climb(5) }
+        open.play(Input(my = -1.0, holdFire = true), ticks = 4)
+        assertEquals(Action.Climb(1), open.soldier.action)
+        open.play(Input(my = -1.0, holdFire = true))
+        assertNull(open.soldier.action)
+        assertEquals(Vec2(30.0, 40.0), open.soldier.pos)
+        assertEquals(Stance.STAND, open.play(rest, ticks = 30).soldier.stance)
+
+        val onTop = world().also {
+            it.soldier.pos = Vec2(30.0, 28.6)
+            it.soldier.action = Action.Climb(5)
+        }.play(rest, ticks = 5)
+        assertNull(onTop.soldier.action)
+        assertTrue(onTop.cover[0].shape.gap(onTop.soldier.pos) >= 0.35 - 1e-9, "He gets off the sandbags to ${onTop.soldier.pos}")
+    }
+
+    @Test
+    fun `Climb · out of breath on top, he still gets down`() {
+        val world = world().also { it.soldier.stamina = 0.9 }.play(climb)
+        val tired = (2..24).filter { Event.Tired in world.play(rest).events }
+        assertEquals(listOf(5), tired, "A fifth of a point each tick")
+        assertNear(Vec2(30.0, 28.05), world.soldier.pos)
+        assertNull(world.soldier.action)
+        assertEquals(0.0, world.soldier.stamina)
+        assertEquals(EXHAUSTED_TICKS - 19, world.soldier.lockTicks)
+        assertFalse(startRoll(world, 0.0), "He cannot roll")
+        world.play(rest)
+        assertRefused(world.also { it.soldier.heading = PI }, "Nor climb back")
+        assertTrue(Event.Tired in world.events)
+        assertTrue(world.play(rest, ticks = 30).also { it.soldier.heading = PI }.play(climb).soldier.action is Action.Climb, "Until he has rested")
+    }
+
+    @Test
     fun `Climb · whatever happens on the other side, he never ends inside a piece`() {
         // A crate comes down on the landing while he is on his way.
         val taken = Shape.Box(29.5, 27.4, 1.0, 0.9)

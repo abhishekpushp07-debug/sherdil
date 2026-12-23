@@ -65,11 +65,19 @@ private fun Way.open(world: World): Boolean {
     return world.holds(to) && world.foes.none { it.hp > 0.0 && taken(it.pos) } && world.civilians.none { taken(it.pos) }
 }
 
-/** Takes him one step along his way. When the far side is no longer free he turns back to where he came from. */
 internal fun moveClimb(world: World) {
+    val climb = world.soldier.action as? Action.Climb ?: return
+    climb.way?.let { follow(world, it, climb) }
+    // Turning back has changed how long he still needs.
+    val left = world.soldier.action?.ticksLeft ?: return
+    if (left <= 1) comeClear(world)
+}
+
+/** Takes him one step along his way. When the far side is no longer free he turns back to where he came from. */
+private fun follow(world: World, planned: Way, begun: Action.Climb) {
     val soldier = world.soldier
-    var climb = soldier.action as? Action.Climb ?: return
-    var way = climb.way ?: return
+    var way = planned
+    var climb = begun
     val done = CLIMB_TICKS - climb.ticksLeft
     if (!way.back && !way.open(world)) {
         way = way.copy(from = way.to, to = way.from, back = true)
@@ -81,16 +89,15 @@ internal fun moveClimb(world: World) {
     soldier.velocity = (spot - soldier.pos) * TICKS_PER_SECOND.toDouble()
     soldier.heading = headingOf(way.to - way.from)
     soldier.pos = spot
-    if (climb.ticksLeft <= 1) comeClear(world)
 }
 
 internal fun advanceClimb(world: World) {
     val soldier = world.soldier
     val climb = soldier.action as? Action.Climb ?: return
-    val way = climb.way ?: return
     if (climb.ticksLeft > 1) soldier.action = climb.copy(ticksLeft = climb.ticksLeft - 1)
     else {
         soldier.action = null
-        if (way.then != soldier.stance) soldier.change = StanceChange(way.then, CROUCH_TICKS)
+        val then = climb.way?.then ?: Stance.STAND
+        if (then != soldier.stance) soldier.change = StanceChange(then, CROUCH_TICKS)
     }
 }

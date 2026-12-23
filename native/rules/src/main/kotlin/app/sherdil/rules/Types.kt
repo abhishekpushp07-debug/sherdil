@@ -84,7 +84,7 @@ sealed interface Action {
     /** Getting up after a roll. He can walk, and nothing else. */
     data class Recover(override val ticksLeft: Int) : Action
 
-    /** Without a way he stays where he is until someone ends the climb. */
+    /** Without a way, as in a save that did not know it, he waits where he is until the time is up. */
     data class Climb(override val ticksLeft: Int, val way: Way? = null) : Action
 }
 

@@ -35,7 +35,7 @@ internal val Soldier.stanceAfter: Stance get() {
 }
 
 /** A roll or a climb carries him, so neither the stick nor cover moves him. */
-internal val Soldier.carried get() = action is Action.Roll || (action as? Action.Climb)?.way != null
+internal val Soldier.carried get() = action is Action.Roll || action is Action.Climb
 
 /** The way he pushes the stick, or the way he faces when it rests. */
 internal fun pushedHeading(world: World): Double {
