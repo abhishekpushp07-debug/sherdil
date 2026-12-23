@@ -21,6 +21,9 @@ import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
 import app.sherdil.rules.reloadTicks
 
+/** A place above the ground. */
+internal data class Above(val at: Vec2, val raised: Double)
+
 /** What one foe does in the fight. */
 class Fighter {
     /**
@@ -55,6 +58,9 @@ class Fighter {
     /** When he last heard a shot. His ears remember only the newest sound, and a call from a mate would replace it. */
     internal var shotAt: Long? = null
 
+    /** Where he last saw the soldier, while that was above the ground. */
+    internal var above: Above? = null
+
     /** What he does under far shots, between two places. */
     internal var dash: Dash? = null
 
@@ -68,6 +74,7 @@ class Fighter {
         it.plan = plan
         it.tried = tried
         it.shotAt = shotAt
+        it.above = above
         it.dash = dash
         it.blind = blind
     }
@@ -84,6 +91,11 @@ class Fighter {
         addOptional(tried) { it.digest(this) }
         addOptional(shotAt) { add(it) }
         addOptional(dash) { it.digest(this) }
+        // On level ground his print stays as it was before there were floors.
+        above?.let {
+            add(it.at)
+            add(it.raised)
+        }
     }
 }
 
@@ -291,6 +303,13 @@ class Fighting internal constructor() : Part {
     internal fun spotOf(foe: Foe) = fighters[foe.id]?.spot
 
     internal fun gridFor(world: World) = grid?.takeIf { it.matches(world) } ?: Grid(world)
+
+    /** Remembers how high the soldier stood when he saw him. */
+    internal fun watch(world: World, foe: Foe) {
+        if (!Senses.of(world)[foe].seesNow) return
+        val soldier = world.soldier
+        if (soldier.raised > 0.0) this[foe].above = Above(soldier.pos, soldier.raised) else fighters[foe.id]?.above = null
+    }
 
     /** Remembers when he last heard a shot, as long as it matters. */
     internal fun listen(world: World, foe: Foe) {
@@ -586,7 +605,10 @@ fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world
     val active = world.foes.filter { it.hostile && !senses[it].far && !minds[it].out && fighting.isArmed(it) }.sortedBy { it.id }
     val (far, near) = world.foes.filter { it.hostile }.partition { senses[it].far && !minds[it].out && fighting.isArmed(it) }
     fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id }, walk = (far + near).mapTo(hashSetOf()) { it.id }, far.mapTo(hashSetOf()) { it.id })
-    for (foe in active) fighting.listen(world, foe)
+    for (foe in active) {
+        fighting.watch(world, foe)
+        fighting.listen(world, foe)
+    }
     for (foe in active.sortedBy { fighting.turn(world, it) }) fight(world, fighting, foe)
     fighting.search(world)
 }

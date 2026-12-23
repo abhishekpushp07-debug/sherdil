@@ -28,6 +28,7 @@ import app.sherdil.rules.plus
 import app.sherdil.rules.times
 import app.sherdil.rules.tuned
 import kotlin.math.PI
+import kotlin.math.abs
 
 /** The Shot just before this in the same tick was fired blind, at the last place he knew. */
 data class BlindShot(val who: Long, val at: Vec2) : Event
@@ -52,9 +53,14 @@ fun fireBlind(world: World, foe: Foe): Boolean {
     return true
 }
 
+/** Someone who stands openly at the old place, as high as he saw him there. */
+private fun standIn(world: World, foe: Foe, at: Vec2) = Soldier(world.soldier.id, at, world.soldier.hp).also {
+    it.raised = Fighting.of(world).fighters[foe.id]?.above?.takeIf { above -> distance(above.at, at) <= HIT_METRES }?.raised ?: 0.0
+}
+
 /** His chance to hit someone who still stands openly at the old place. Zero when he cannot even see that place. */
 internal fun blindChance(world: World, foe: Foe, gun: Gun, at: Vec2): Double =
-    hitChance(world, foe, Soldier(world.soldier.id, at, world.soldier.hp), gun.weapon, gun.bloom) *
+    hitChance(world, foe, standIn(world, foe, at), gun.weapon, gun.bloom) *
         tuned(foe.kind, world.options.difficulty).skill * BLIND * steadiness(world, foe)
 
 /** One round at the old place. It always draws four numbers, so nothing gives away where the soldier really is. */
@@ -73,8 +79,9 @@ internal fun blindRound(world: World, foe: Foe, gun: Gun, at: Vec2) {
         world.events += Event.Miss(foe.id, weapon, soldier.id, place)
         world.events += Event.Impact(place, material)
     }
-    val near = distance(soldier.pos, at) <= HIT_METRES && soldier.hp > 0.0
-    val there = if (near) soldier else Soldier(soldier.id, at, soldier.hp)
+    val old = standIn(world, foe, at)
+    val near = distance(soldier.pos, at) <= HIT_METRES && abs(soldier.raised - old.raised) < FLOOR_METRES && soldier.hp > 0.0
+    val there = if (near) soldier else old
     val end = there.pos
     val damage = damageAt(weapon, distance(foe.pos, end), heightFactor(world, foe, there))
     if (!good || damage <= 0.0) {
