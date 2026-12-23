@@ -7,6 +7,8 @@ material {
     requires : [ color, uv0 ],
     flipUV : false,
     parameters : [
+        { type : float, name : evening },
+        { type : float2, name : boots },
         { type : sampler2d, name : grain },
         { type : sampler2d, name : relief },
         { type : sampler2d, name : bough },
@@ -15,6 +17,7 @@ material {
         { type : sampler2d, name : spruce },
         { type : sampler2d, name : sedge },
         { type : sampler2d, name : meadow },
+        { type : sampler2d, name : snowpack },
         { type : sampler2d, name : gravel },
         { type : sampler2d, name : cliff },
         { type : sampler2d, name : scree }
@@ -34,6 +37,7 @@ fragment {
         float dist = length(ray);
         vec3 dir = normalize(ray);
         vec3 col = getColor().rgb;
+        bool night = materialParams.evening > 0.5;
         float layer = getColor().a;
         float opacity = 1.0;
         float sun = max(0.0, dot(dir, normalize(vec3(-0.88, 0.36, -0.20))));
@@ -80,9 +84,23 @@ fragment {
                 highp vec2 xz = pos.xz;
                 highp float z = pos.z - 54.0;
                 highp float route = 80.0 + 6.4 * sin(z * 0.091) + 1.7 * sin(z * 0.173);
+                if (night) {
+                    // Skirt the rock at 78,131 and enter through the gap in the sandbags.
+                    route = 78.65 + 1.86 * smoothstep(116.0,130.0,pos.z)
+                        + 1.43 * sin((pos.z-136.0) * 0.132) * smoothstep(136.0,146.0,pos.z)
+                        - 0.95 * (1.0 - smoothstep(102.0,115.0,pos.z));
+                }
                 float moss = variation(xz * 0.045);
                 float grit = variation(xz.yx * 0.45);
                 float offset = abs(pos.x - route + 0.34 * moss);
+                if (night) {
+                    // A branch across the yard ends at the north door of the armoury.
+                    float fork = length(vec2(pos.x-clamp(pos.x,54.0,84.0),pos.z-90.55 + moss * 0.44));
+                    // Keep the footpath in the alley between the north door and snowbank.
+                    float alley = length(vec2(pos.x-clamp(pos.x,59.9,77.7),pos.z-101.45 + moss * 0.20));
+                    float turn = length(vec2(pos.x-59.9,pos.z-clamp(pos.z,90.55,101.45)));
+                    offset = min(min(offset, fork), min(alley,turn));
+                }
                 float width = 1.14 + 0.44 * moss + 0.12 * grit;
                 // Preserve oblique grain even on drivers with no anisotropic filtering.
                 // Fade the bias away beyond walking distance to keep distant stones stable.
@@ -100,16 +118,44 @@ fragment {
                 vec3 field = mix(grass * vec3(0.787,1.067,0.813), outcrop * vec3(0.94,0.95,1.02), rock) + rasp;
                 float frost = col.b - 0.64 * moss - 0.36 * grit - 0.43 * rock;
                 float snow = smoothstep(0.66, 0.87, frost) * (1.0 - smoothstep(39.0, 61.0, pos.z));
-                field = mix(field, vec3(0.779,0.852,0.93) + 0.18 * grit + 0.09 * rasp, snow);
+                if (night) {
+                    float drift = (col.b - col.r) * 1.05 + moss * 0.64 + grit * 0.28;
+                    snow = smoothstep(0.02,0.33,drift + 0.24 * smoothstep(113.0,138.0,pos.z));
+                    field = mix(outcrop * vec3(1.12,1.17,1.16), trail, 0.21) + 0.12 * grit + 0.16 * moss;
+                    path = 1.0 - smoothstep(width - 0.38, width + 0.45,
+                        offset + (outcrop.g - 0.35) * 0.59 + 0.22 * grit);
+                }
+                if (!night) field = mix(field, vec3(0.779,0.852,0.93) + 0.18 * grit + 0.09 * rasp, snow);
                 float worn = 1.0 - smoothstep(0.06, 0.37, abs(offset - 0.48));
                 trail = mix(trail, vec3(0.52,0.435,0.346), 0.15 + worn * 0.13);
                 trail *= 0.92 + 0.51 * moss + 0.18 * grit + 0.12 * worn - bank * 0.16;
                 trail += (pebbles - 0.405) * (0.36 + 0.77 * bank);
                 trail += (trail - vec3(0.54,0.416,0.31)) * (0.24 * crisp);
                 trail += vec3(0.041,0.055,0.044) * max(grit,0.0);
+                if (night) {
+                    // The scan of boot prints is oriented along the route. A second scan of
+                    // trampled snow and exposed grass keeps the bank ragged at ankle scale.
+                    highp vec2 track = vec2(pos.x - route, pos.z);
+                    vec3 prints = texture(materialParams_snowpack, track * vec2(0.44,0.43), -0.76 * crisp).rgb;
+                    vec3 powder = vec3(0.824,0.886,0.944) + (prints - 0.77) * 0.93 + grit * 0.096;
+                    vec3 crust = grass * vec3(0.95,1.04,1.14) + (outcrop - 0.35) * 0.165;
+                    float exposed = clamp(0.54 + 1.42 * moss + 0.27 * grit + 0.46 * bank, 0.04, 0.95);
+                    field = mix(field, mix(powder,crust,exposed), snow);
+                    float slush = smoothstep(0.26,0.84,grass.r + 0.33 * grit - 0.57 * worn - 0.071 * bank);
+                    vec3 crushed = mix(trail * vec3(0.87,0.92,1.0),prints * vec3(0.93,0.98,1.05),slush);
+                    trail = mix(trail, crushed * (1.0 - worn * 0.16), snow);
+                    light = min(1.12, light * 1.11);
+                }
                 col = mix(field, trail, path) * light;
                 float shade = texture(materialParams_canopy, xz / vec2(160.0, 220.0)).r;
-                float contact = texture(materialParams_trailLight, (xz - vec2(56.0, 0.0)) / vec2(48.0, 72.0)).r;
+                highp vec2 uv = night ? xz / vec2(160.0, 220.0) : (xz - vec2(56.0, 0.0)) / vec2(48.0, 72.0);
+                float contact = texture(materialParams_trailLight, uv).r;
+                if (night) {
+                    highp vec2 foot = xz - materialParams.boots;
+                    highp vec2 shadow = (foot - vec2(0.49,0.11)) * vec2(0.89,2.73);
+                    contact *= 0.63 + 0.37 * smoothstep(0.0,1.0,dot(shadow,shadow));
+                    contact *= 0.57 + 0.43 * smoothstep(0.0,0.24,dot(foot,foot));
+                }
                 col *= mix(vec3(0.71,0.78,0.92),vec3(1.0),contact) * (0.47 + 0.53 * contact);
                 col *= mix(vec3(0.79,0.87,1.1),vec3(1.085,1.025,0.919),shade) * (0.27 + 0.73 * shade);
             } else if (layer < 0.73) {
@@ -137,6 +183,7 @@ fragment {
                 float crack = texture(materialParams_scree, fault * 0.69).g - 0.31;
                 float granite = texture(materialParams_cliff, vec2(pos.x + pos.z * 0.46, pos.y) * 0.69).g - 0.30;
                 float stem = smoothstep(0.015, 0.107, col.g - col.b);
+                if (night) stem = max(stem, 0.62);
                 col = mix(col + crack * 0.72 + granite * 0.31 + 0.21 * (texture(materialParams_relief, fault * 0.71).r - 0.50), col, stem);
                 col *= 0.96 + 0.18 * variation(fault * 0.34);
             }
@@ -147,6 +194,16 @@ fragment {
         }
         // The same warm shaft reaches the pass, trees and nearer crags.
         col += vec3(0.20,0.118,0.045) * pow(sun, 50.0);
+        if (night) {
+            vec3 blueHour = col * vec3(0.61,0.74,0.87) + vec3(0.018,0.028,0.049);
+            col = mix(blueHour, col * vec3(1.0,0.87,0.76), 0.83 * sunset);
+            if (layer > 0.45) {
+                highp vec2 d1 = pos.xz - vec2(60.0,93.0);
+                highp vec2 d2 = pos.xz - vec2(84.0,91.5);
+                float lamp = 1.0 / (1.0 + 0.28 * min(dot(d1,d1), dot(d2,d2)));
+                col += lamp * vec3(0.50,0.26,0.06);
+            }
+        }
         material.baseColor = vec4(clamp(col, 0.0, 1.0), opacity);
     }
 }

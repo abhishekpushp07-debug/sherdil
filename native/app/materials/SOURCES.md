@@ -8,3 +8,5 @@ These original 1K diffuse maps from [Poly Haven](https://polyhaven.com/license) 
 | [cliff_side](https://polyhaven.com/a/cliff_side) | James Ray Cock, Jenelle van Heerden, Dario Barresi | [JPG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_diff_1k.jpg) |
 | [grass_ground](https://polyhaven.com/a/grass_ground) | Charlotte Baglioni | [JPG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_diff_1k.jpg) |
 | [rocky_trail](https://polyhaven.com/a/rocky_trail) | Amal Kumar | [JPG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_trail/rocky_trail_diff_1k.jpg) |
+| [snow_01](https://polyhaven.com/a/snow_01) | Rob Tuytel | [JPG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_01/snow_01_diff_1k.jpg) |
+| [snow_03](https://polyhaven.com/a/snow_03) | Rob Tuytel | [JPG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_03/snow_03_diff_1k.jpg) |

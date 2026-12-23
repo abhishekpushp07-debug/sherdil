@@ -1,0 +1,81 @@
+"""Verify the scene id table, placements and skeletal buffers of the actual Pehli Raat APK."""
+from collections import Counter
+from io import BytesIO
+from math import isfinite
+from pathlib import Path
+from struct import Struct
+from zipfile import ZipFile
+import argparse
+
+
+def read(stream, layout):
+    frame = Struct(layout)
+    return frame.unpack(stream.read(frame.size))
+
+
+def audit(path):
+    with ZipFile(path) as apk:
+        stream = BytesIO(apk.read("assets/landscape/pehli.bin"))
+        assert stream.read(4) == b"SDN1"
+        heights = read(stream, ">8991f")
+        assert set(heights) == {i / 2 for i in range(9)}
+        assert heights[69 * 81 + 40] == 1 and heights[70 * 81 + 40] == .5
+        assert heights[48 * 81 + 27] == 4
+        for size in (512 * 704, 768 * 1152):
+            plane = stream.read(size)
+            assert len(plane) == size and min(plane) < 175 and max(plane) == 255
+        count, = read(stream, ">I")
+        assert 5 <= count <= 112
+        ids = set()
+        layers = Counter()
+        tris = 0
+        for _ in range(count):
+            key, *box = read(stream, ">q6f")
+            if key:
+                assert key not in ids
+                ids.add(key)
+            assert all(map(isfinite, box)) and min(box[3:]) > 0
+            n, k = read(stream, "<II")
+            assert 3 <= n <= 65535 and 3 <= k <= 393210 and k % 3 == 0
+            tris += k // 3
+            mesh_layers = set()
+            for x, y, z, layer in Struct("<3f3xB4x").iter_unpack(stream.read(20 * n)):
+                assert all(abs(p - box[i]) <= box[i+3] for i, p in enumerate((x, y, z)))
+                mesh_layers.add(layer)
+                if layer == 155 and 0 <= x <= 160 and 0 <= z <= 220:
+                    assert abs(y - max(0, min(4, (142.5 - z) / 6))) < 1e-5
+            assert len(mesh_layers) == 1
+            layers[mesh_layers.pop()] += 1
+            assert max(read(stream, f"<{k}H")) < n
+        assert not stream.read(1)
+        assert {-3, -2, -1, 200, 201, 202, 215, 230, 237, 240, 10303, 10304} <= ids
+        assert 10310 not in ids and sum(key >= 10000 for key in ids) == 25
+        assert {0, 85, 155, 176, 205, 232, 255} == layers.keys()
+        assert layers[85] == 24 and layers[232] >= 9
+        assert len(apk.read("assets/materials/patrol.filamat")) > 1024
+        for name in ("snow_01", "snow_03"):
+            assert apk.read("assets/materials/" + name + ".jpg").startswith(b"\xff\xd8")
+        parts = [name for name in apk.namelist() if name.startswith("assets/patrol/") and name.endswith(".bin")]
+        assert len(parts) == 13
+        for part in parts:
+            data = BytesIO(apk.read(part))
+            assert data.read(4) == b"SDA1"
+            joints, n, k = read(data, ">III")
+            assert joints == 69 and 3 <= n <= 65535 and 3 <= k <= 393210 and k % 3 == 0
+            body = Path(part).stem in {"soldier", "sentry"}
+            for x, y, z, alpha, *skin in Struct("<3f3xB4B4H").iter_unpack(data.read(n * 28)):
+                assert all(map(isfinite, (x, y, z))) and sum(skin[4:]) == 65535
+                if body:
+                    assert alpha == 255 and max(skin[:4]) < joints - 1
+                else:
+                    assert alpha == 128 and skin[0] == joints - 1 and skin[4] == 65535
+            assert max(read(data, f"<{k}H")) < n and not data.read(1)
+        return f"{count} landscape batches, {tris} triangles, {len(parts)} separate patrol meshes"
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("Run without Python optimization to enable assertions")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk", type=Path)
+    print(audit(parser.parse_args().apk))

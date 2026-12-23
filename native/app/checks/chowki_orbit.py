@@ -17,6 +17,7 @@ def material(context):
     body = path.read_text().split("fragment {")[1].strip()[:-1]
     adapters = {
         "highp ": "",
+        "materialParams.evening": "evening", "materialParams.boots": "boots",
         "void material(inout MaterialInputs material)": "void main()",
         "prepareMaterial(material);": "",
         "getUserWorldPosition()": "world",
@@ -49,14 +50,16 @@ def material(context):
         in vec3 world;
         in vec4 tint;
         out vec4 pixel;
+        uniform float evening;
+        uniform vec2 boots;
         uniform vec3 eye;
         uniform sampler2D materialParams_grain, materialParams_relief, materialParams_trailLight,
             materialParams_spruce, materialParams_sedge, materialParams_meadow, materialParams_gravel,
-            materialParams_scree, materialParams_cliff, materialParams_bough, materialParams_canopy;
+            materialParams_snowpack, materialParams_scree, materialParams_cliff, materialParams_bough, materialParams_canopy;
     """ + body)
 
 
-def upload(ctx, program, apk, stream):
+def upload(ctx, program, apk, stream, mission=False):
     def asset(name):
         return apk.read("assets/materials/" + name)
 
@@ -65,20 +68,25 @@ def upload(ctx, program, apk, stream):
         textures[name] = ctx.texture((256, 256), 1, asset(name + ".r8"))
     for name, w, h in (("canopy", 512, 704), ("trailLight", 768, 1152)):
         textures[name] = ctx.texture((w, h), 1, stream.read(w*h))
-    for name, jpg in (("meadow", "grass_ground"), ("gravel", "rocky_trail"),
-                      ("cliff", "cliff_side"), ("scree", "aerial_rocks_02")):
+    photos = [("meadow", "snow_03" if mission else "grass_ground"), ("gravel", "rocky_trail"),
+              ("cliff", "cliff_side"), ("scree", "aerial_rocks_02")]
+    if mission:
+        photos.append(("snowpack", "snow_01"))
+    for name, jpg in photos:
         with Image.open(io.BytesIO(asset(jpg + ".jpg"))) as image:
             side = 1024 if name == "gravel" else 512
             image.draft("RGB", (side, side))
             textures[name] = ctx.texture(image.size, 3, image.convert("RGB").tobytes())
     for unit, (name, texture) in enumerate(textures.items()):
         texture.build_mipmaps()
-        if name in ("meadow", "gravel"):
+        if name in ("meadow", "gravel", "snowpack"):
             texture.anisotropy = 4.0
         if name in ("canopy", "bough", "spruce", "sedge", "trailLight"):
             texture.repeat_x = texture.repeat_y = False
         texture.use(unit)
         program["materialParams_" + name].value = unit
+        if not mission and name == "meadow":
+            program["materialParams_snowpack"].value = unit
     return textures
 
 
@@ -107,22 +115,25 @@ def mip_bytes(texture):
         w, h = max(1, w//2), max(1, h//2)
 
 
-def orbit(path, directory, width, height):
+def orbit(path, directory, width, height, mission=False):
     context = gl.create_standalone_context(backend="egl")
     target = context.simple_framebuffer((width, height))
     target.use()
     context.enable(gl.DEPTH_TEST)
     program = material(context)
     batches = []
-    with ZipFile(path) as apk, apk.open("assets/landscape/chowki7.bin") as stream:
+    name = "pehli" if mission else "chowki7"
+    with ZipFile(path) as apk, apk.open(f"assets/landscape/{name}.bin") as stream:
         compiled = Path(__file__).resolve().parents[1] / "src/main/assets/materials/valley.filamat"
         if compiled.read_bytes() != apk.read("assets/materials/valley.filamat"):
             raise RuntimeError("Use matching APK and material revisions")
-        if stream.read(4) != b"SDV3":
+        if stream.read(4) != (b"SDN1" if mission else b"SDV3"):
             raise RuntimeError("Regenerate the landscape")
         heights = np.frombuffer(stream.read(81*111*4), dtype=">f4").reshape((111, 81))
-        textures = upload(context, program, apk, stream)
+        textures = upload(context, program, apk, stream, mission)
         for _ in range(int.from_bytes(stream.read(4), "big")):
+            if mission:
+                stream.read(8)  # Live entity id, zero for the static terrain
             bounds = np.array(struct.unpack(">6f", stream.read(24)))
             n, k = struct.unpack("<II", stream.read(8))
             vertices = context.buffer(stream.read(n*20))
@@ -134,13 +145,23 @@ def orbit(path, directory, width, height):
     # Walk starts on the southeast triangle of cell (39,26) with u=.55 and v=.50.
     ne, sw, se = heights[26, 40], heights[27, 39], heights[27, 40]
     eye = np.array([79.1, se + .45*(sw-se) + .50*(ne-se) + 1.72, 53.0])
+    bearing, pitch = 316, 7
+    if mission:
+        bearing, pitch = 328, 12-180/19
+        angle = math.radians(10 - pitch)
+        reach = 6.7 * math.cos(angle)
+        eye = np.array([80.0 - math.sin(math.radians(bearing)) * reach,
+                        0.75 + .9 + 6.7 * math.sin(angle),
+                        138.0 + math.cos(math.radians(bearing)) * reach])
+        program["evening"].value = 1.0
+        program["boots"].value = (80., 138.)
     program["eye"].value = tuple(eye)
     directory.mkdir(exist_ok=True, parents=True)
     start = None
     visits = []
     storage = sum(mip_bytes(texture) for texture in textures.values())
     for turn in range(0, 361, 45):
-        matrix = camera(eye, 316+turn, 7, width/height)
+        matrix = camera(eye, bearing+turn, pitch, width/height)
         program["m"].write(np.ascontiguousarray(matrix.T, dtype="f4").tobytes())
         planes = np.concatenate([matrix[3]+matrix[:3], matrix[3]-matrix[:3]])
         images = []
@@ -155,7 +176,7 @@ def orbit(path, directory, width, height):
                 triangles += count
             images.append(target.read(components=3, alignment=1))
         if turn < 360:
-            visits.append(f"{(316+turn)%360},{draws},{triangles},{storage}")
+            visits.append(f"{(bearing+turn)%360},{draws},{triangles},{storage}")
         frame = images[0]
         pixels = np.frombuffer(frame, dtype=np.uint8).reshape(-1, 3)
         if images[1] != frame or np.any(np.all(pixels == [255, 0, 255], axis=1)):
@@ -176,5 +197,6 @@ if __name__ == "__main__":
     parser.add_argument("apk", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--size", default="640x360")
+    parser.add_argument("--mission", action="store_true")
     args = parser.parse_args()
-    orbit(args.apk, args.output, *map(int, args.size.split("x")))
+    orbit(args.apk, args.output, *map(int, args.size.split("x")), mission=args.mission)

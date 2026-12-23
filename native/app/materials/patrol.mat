@@ -1,0 +1,46 @@
+material {
+    name : Patrol,
+    shadingModel : unlit,
+    doubleSided : true,
+    requires : [color, custom0, custom1],
+    variantFilter : [skinning],
+    parameters : [
+        { type : sampler2d, name : joints, precision : high }
+    ]
+}
+// Four RGBA32F texels per joint, columns in the same order as the rig palette.
+// Explicit vertex fetches avoid large bone uniform arrays on 256-vector ES3 drivers.
+vertex {
+    highp vec3 posed(highp int joint, highp vec4 local) {
+        highp mat4 bone = mat4(
+            texelFetch(materialParams_joints, ivec2(0, joint), 0),
+            texelFetch(materialParams_joints, ivec2(1, joint), 0),
+            texelFetch(materialParams_joints, ivec2(2, joint), 0),
+            texelFetch(materialParams_joints, ivec2(3, joint), 0));
+        return (bone * local).xyz;
+    }
+    void materialVertex(inout MaterialVertexInputs material) {
+        highp vec4 local = vec4(getPosition().xyz, 1.0);
+        highp ivec4 ids = ivec4(getCustom0() * 255.0 + 0.5);
+        highp vec4 weights = getCustom1();
+        highp vec3 p = posed(ids.x, local) * weights.x;
+        if (weights.y > 0.0) p += posed(ids.y, local) * weights.y;
+        if (weights.z > 0.0) p += posed(ids.z, local) * weights.z;
+        if (weights.w > 0.0) p += posed(ids.w, local) * weights.w;
+        material.worldPosition = getWorldFromModelMatrix() * vec4(p, 1.0);
+    }
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        highp vec3 at = getWorldPosition();
+        highp vec3 face = normalize(cross(dFdx(at), dFdy(at)));
+        highp vec3 ray = getWorldCameraPosition() - at;
+        float key = max(0.0, dot(face, normalize(vec3(-0.88, 0.36, -0.20))));
+        float rim = pow(1.0 - abs(dot(normalize(ray), face)), 3.0);
+        vec3 light = vec3(0.82,0.91,1.04) + vec3(0.46,0.31,0.19) * key;
+        vec3 cloth = getColor().rgb * light + vec3(0.12,0.15,0.18) * rim;
+        material.baseColor = vec4(mix(cloth, vec3(0.39,0.52,0.63), smoothstep(12.0,95.0,length(ray)) * 0.63), 1.0);
+    }
+}
