@@ -1097,12 +1097,12 @@ class MoraleTest {
 
     @Test
     fun `Morale · tying yields intel once`() {
-        val men = squad(1, size = 6)
-        val (knows, silent, running, dead, tiedBefore) = men
-        squad(2, size = 3)
+        val foes = List(9) { ScenarioFoe(it + 1L, FoeKind.BANDOOKCHI, Vec2(40.0 + it, 30.0)) }
+        val squads = SquadPlan(listOf(PlannedSquad(1, (1L..6L).toList()), PlannedSquad(2, (7L..9L).toList())))
+        val (knows, silent, running, dead, tiedBefore) = foes.map { it.id }
+        world = Scenario("intel", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = foes, setups = listOf(squads, Knowledge(mapOf(knows to "bridge")))).world(7)
         // Behind a long wall nobody can hit the soldier, which would undo his knots.
         world.addCover(CoverKind.BRICK_WALL, Shape.Box(0.0, 40.0, 100.0, 1.0))
-        Morale.of(world).intel[knows] = "bridge"
         for (man in listOf(knows, silent, tiedBefore)) {
             world.foe(man)!!.surrendered = true
             world.foe(man)!!.pos = Vec2(50.0, 49.0)

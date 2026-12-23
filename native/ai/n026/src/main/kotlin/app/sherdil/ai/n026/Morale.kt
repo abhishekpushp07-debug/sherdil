@@ -204,8 +204,8 @@ class Morale : Part {
     /** False when this deed is already written down. */
     internal fun record(deed: Deed) = done.add(deed)
 
-    /** What the mission wants a man to tell, by his id. The mission fills this in when it builds the world. */
-    val intel = sortedMapOf<Long, String>()
+    /** What a man tells, by his id. It comes from [Knowledge] and never changes. */
+    internal val intel = sortedMapOf<Long, String>()
 
     operator fun get(squad: Long): SquadNerve? = squads[squad]
 
