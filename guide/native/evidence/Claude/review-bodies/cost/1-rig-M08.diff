@@ -1,0 +1,143 @@
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/rig/Limits.kt b/native/actors/src/main/kotlin/app/sherdil/actors/rig/Limits.kt
+index fe48dda49..312f89bde 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/rig/Limits.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/rig/Limits.kt
+@@ -26,10 +26,17 @@ class Swing(val x: Span, val spin: Span, val z: Span) : Limits {
+ 
+     override fun clamp(turn: Quat): Quat {
+         val swing = Quat.arc(DOWN, turn * DOWN)
+-        return hold(swing) * turnY(spin.hold(rollBetween(swing, turn)))
++        return hold(swing) * (still ?: turnY(spin.hold(rollBetween(swing, turn))))
+     }
+ 
++    /** The one roll of a joint that cannot roll. */
++    private val still = if (spin.low == spin.high) turnY(spin.low) else null
++
++    /** A swing whose half angle has a cosine above this stays inside the box whichever way it goes. */
++    private val easy = minOf(-x.low, x.high, -z.low, z.high).let { if (it > 0) cos(it * PI / 360) + 1e-9 else 2.0 }
++
+     private fun hold(swing: Quat): Quat {
++        if (swing.w > easy) return swing
+         val short = swing.toRotationVector() * (180 / PI)
+         val held = box(short)
+         if ((held - short).length < 1e-9) return swing
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/rig/Math.kt b/native/actors/src/main/kotlin/app/sherdil/actors/rig/Math.kt
+index 423a83108..ce5e7e4a1 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/rig/Math.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/rig/Math.kt
+@@ -44,8 +44,10 @@ data class Quat(val x: Double, val y: Double, val z: Double, val w: Double) {
+     )
+ 
+     operator fun times(v: Vec3): Vec3 {
+-        val t = (vector cross v) * 2.0
+-        return v + t * w + (vector cross t)
++        val tx = (y * v.z - z * v.y) * 2.0
++        val ty = (z * v.x - x * v.z) * 2.0
++        val tz = (x * v.y - y * v.x) * 2.0
++        return Vec3(v.x + tx * w + (y * tz - z * ty), v.y + ty * w + (z * tx - x * tz), v.z + tz * w + (x * ty - y * tx))
+     }
+ 
+     fun inverse() = Quat(-x, -y, -z, w)
+@@ -55,16 +57,16 @@ data class Quat(val x: Double, val y: Double, val z: Double, val w: Double) {
+ 
+     /** The part of this turn that spins about a unit [axis]. What is left, `this * twist.inverse()`, only swings the axis. */
+     fun twistAbout(axis: Vec3): Quat {
+-        val along = vector dot axis
++        val along = x * axis.x + y * axis.y + z * axis.z
+         if (along * along + w * w < 1e-12) return IDENTITY
+         return Quat(axis.x * along, axis.y * along, axis.z * along, w).unit()
+     }
+ 
+     /** The turn as an axis scaled by its angle in radians, always the short way round. */
+     fun toRotationVector(): Vec3 {
+-        val q = if (w < 0) Quat(-x, -y, -z, -w) else this
+-        val sine = q.vector.length
+-        return if (sine < 1e-9) q.vector * 2.0 else q.vector * (2 * atan2(sine, q.w) / sine)
++        val sine = sqrt(x * x + y * y + z * z)
++        val by = if (sine < 1e-9) 2.0 else 2 * atan2(sine, abs(w)) / sine
++        return if (w < 0) Vec3(-x * by, -y * by, -z * by) else Vec3(x * by, y * by, z * by)
+     }
+ 
+     /** The angle between two attitudes, in degrees. */
+@@ -79,10 +81,9 @@ data class Quat(val x: Double, val y: Double, val z: Double, val w: Double) {
+ 
+         /** The shortest turn from one unit direction to another. */
+         fun arc(from: Vec3, to: Vec3): Quat {
+-            val axis = from cross to
+             val w = 1 + (from dot to)
+             if (w < 1e-9) return about(if (abs(from.x) < 0.9) from cross Vec3.RIGHT else from cross Vec3.UP, PI)
+-            return Quat(axis.x, axis.y, axis.z, w).unit()
++            return Quat(from.y * to.z - from.z * to.y, from.z * to.x - from.x * to.z, from.x * to.y - from.y * to.x, w).unit()
+         }
+ 
+         /** The turn that takes the first pair of directions to the second. Each second direction only fixes the roll. */
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/rig/Palette.kt b/native/actors/src/main/kotlin/app/sherdil/actors/rig/Palette.kt
+index 59f562f5d..a9ffc4057 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/rig/Palette.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/rig/Palette.kt
+@@ -26,7 +26,7 @@ private val HELPER_BIND = Helper.entries.map { BIND[it.at] }
+ private val HELPER_AXIS = HELPER_BIND.map { it * Vec3.UP }
+ 
+ private val INVERSE_BIND: List<Frame> = solve(BIND).let { bind ->
+-    Bone.entries.map { bind[it].inverse() } + Helper.entries.map { Frame(bind[it.at].at, bind.turn(it)).inverse() }
++    Bone.entries.map { bind[it].inverse() } + Helper.entries.map { Frame(bind[it.at].at, bind.limb(it).turn(it)).inverse() }
+ }
+ 
+ /**
+@@ -37,6 +37,7 @@ fun palette(solved: Solved, out: FloatArray) {
+     require(out.size == PALETTE_FLOATS) { "A palette holds $PALETTE_FLOATS floats" }
+     val f = solved.frames
+     val moved = DoubleArray(7)
++    var limb: Limb? = null
+     for (joint in 0 until JOINTS) {
+         val inverse = INVERSE_BIND[joint]
+         if (joint < Bone.entries.size) {
+@@ -45,7 +46,9 @@ fun palette(solved: Solved, out: FloatArray) {
+         } else {
+             val helper = Helper.entries[joint - Bone.entries.size]
+             val o = helper.at.ordinal * 7
+-            val turn = solved.turn(helper)
++            // The helpers of one limb follow each other and share how it moved.
++            if (limb?.at != helper.at) limb = solved.limb(helper)
++            val turn = limb!!.turn(helper)
+             compose(f[o], f[o + 1], f[o + 2], turn.x, turn.y, turn.z, turn.w, inverse.at, inverse.turn, moved, 0)
+         }
+         write(moved, out, joint * JOINT_FLOATS)
+@@ -54,12 +57,19 @@ fun palette(solved: Solved, out: FloatArray) {
+ 
+ fun palette(pose: Pose, placement: Placement = Placement()) = FloatArray(PALETTE_FLOATS).also { palette(solve(pose, placement), it) }
+ 
+-private fun Solved.turn(helper: Helper): Quat {
+-    val parent = this[helper.at.parent!!].turn
++private class Limb(val at: Bone, val parent: Quat, val bind: Quat, val moved: Quat, val twist: Quat)
++
++private fun Solved.turn(bone: Bone) = (bone.ordinal * 7).let { Quat(frames[it + 3], frames[it + 4], frames[it + 5], frames[it + 6]) }
++
++private fun Solved.limb(helper: Helper): Limb {
++    val parent = turn(helper.at.parent!!)
+     // Measured from the sculpted attitude, a twist stays well defined even with the arm straight up.
+     val bind = HELPER_BIND[helper.ordinal]
+-    val moved = parent.inverse() * this[helper.at].turn * bind.inverse()
+-    val twist = moved.twistAbout(HELPER_AXIS[helper.ordinal])
++    val moved = parent.inverse() * turn(helper.at) * bind.inverse()
++    return Limb(helper.at, parent, bind, moved, moved.twistAbout(HELPER_AXIS[helper.ordinal]))
++}
++
++private fun Limb.turn(helper: Helper): Quat {
+     val turn = when (helper) {
+         Helper.SHOULDER_R, Helper.SHOULDER_L, Helper.ELBOW_R, Helper.ELBOW_L -> half(moved * twist.inverse())
+         // A raised arm may roll by a right angle. Shoulder, top and middle share it, or the sleeve would wring itself thin.
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/rig/Pose.kt b/native/actors/src/main/kotlin/app/sherdil/actors/rig/Pose.kt
+index a9e28b8b5..10b05a532 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/rig/Pose.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/rig/Pose.kt
+@@ -59,6 +59,9 @@ class Pose private constructor(var pelvis: Vec3, private val turns: Array<Quat>)
+ 
+     /** One bone in model space, for posing. [solve] does all of them at once. */
+     fun frame(bone: Bone): Frame = bone.parent.let { if (it == null) root(this) else hang(frame(it), bone, this) }
++
++    /** The turn of that frame alone. */
++    fun turn(bone: Bone): Quat = bone.parent.let { if (it == null) this[bone] else turn(it) * this[bone] }
+ }
+ 
+ /** Blends the bend of an elbow and the roll of its forearm apart. Together they would tilt the arm off its hinge on the way. */

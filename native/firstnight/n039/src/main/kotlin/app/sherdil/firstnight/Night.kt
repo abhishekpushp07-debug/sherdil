@@ -1,6 +1,8 @@
 package app.sherdil.firstnight
 
 import app.sherdil.ai.minds.mindOf
+import app.sherdil.ai.senses.Notice
+import app.sherdil.ai.senses.Noticed
 import app.sherdil.firstnight.loss.Post
 import app.sherdil.firstnight.loss.withLossRecord
 import app.sherdil.rules.Action
@@ -89,6 +91,9 @@ class Night(val mission: Mission, internal val seed: Long = 0) : Part {
     /** Where each man who has come is sent. It says nothing about the soldier. A man who has fallen keeps his entry, so he never comes back. */
     val orders: Map<Long, Vec2> get() = givenOrders
     internal val givenOrders = TreeMap<Long, Vec2>()
+
+    /** He has been in the trench since the game sent him there, or a man has seen him since. From then on his place is his own choice. */
+    internal var choosesPlace = false
     var postHeld = false
         internal set
     var radioAt: Vec2? = null
@@ -137,6 +142,7 @@ class Night(val mission: Mission, internal val seed: Long = 0) : Part {
         it.spotStates += spots
         it.hutLoss = hutLoss
         it.givenOrders.putAll(orders)
+        it.choosesPlace = choosesPlace
         it.postHeld = postHeld
         it.radioAt = radioAt
         it.scoutAt = scoutAt
@@ -160,6 +166,7 @@ class Night(val mission: Mission, internal val seed: Long = 0) : Part {
             add(foe)
             add(goal)
         }
+        add(choosesPlace)
         add(postHeld)
         addOptional(radioAt) { add(it) }
         addOptional(scoutAt) { add(it) }
@@ -218,12 +225,19 @@ private fun playMission(world: World) {
     if (before === night.reach && distance(world.soldier.pos, night.reach.at) <= ARRIVAL_METRES) night.arrived = world.tick
     if (night.step === night.plant && (night.ready || world.tick - night.arrived!! >= ticks(night.plant.seconds))) night.pressure = world.tick
     if (night.step === night.defend) night.attack(world)
+    if (night.sentTo(world) != null) night.choosesPlace = night.isSettled(world)
     if (world.status != Status.PLAYING) return
     night.health = world.soldier.hp
     if (night.step === before) return
     world.events += NightEvent.StepDone(checkNotNull(before).id)
     if (night.step == null) world.status = Status.WON
 }
+
+/** The trench, from the moment the attack has begun and he has nothing left to place until he chooses his own place. */
+internal fun Night.sentTo(world: World) = defend.trench.takeIf { step === defend && !choosesPlace && (ready || world.soldier.devices == 0) }
+
+private fun Night.isSettled(world: World) = world.soldier.pos in checkNotNull(defend.trench) ||
+    world.events.any { it is Noticed && it.level == Notice.SEEN }
 
 private fun Night.noteGoals(world: World) {
     val soldier = world.soldier

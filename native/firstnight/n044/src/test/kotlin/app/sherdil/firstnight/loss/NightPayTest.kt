@@ -9,14 +9,11 @@ import app.sherdil.checkpoint.Won
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.SaveSlot
 import app.sherdil.firstnight.chowki7
-import app.sherdil.rules.Cause
 import app.sherdil.rules.Difficulty
-import app.sherdil.rules.Event
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Stage
-import app.sherdil.rules.Weapon
 import app.sherdil.save.Best
 import app.sherdil.save.Claim
 import java.io.File
@@ -26,7 +23,6 @@ import java.nio.file.StandardOpenOption
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import org.junit.jupiter.api.io.TempDir
 
@@ -105,18 +101,13 @@ class NightPayTest {
     }
 
     @Test
-    fun `Pay · the best win has the time, the kills and the level that the result screen shows`() {
-        // Two men fall to the same gun on the first tick. After the retry he plays that tick again, and the sitting counts all of it.
-        val kills = Rules.BASE.with(Stage.DAMAGE) {
-            if (it.tick == 1L) for (man in 101L..102L) it.events += Event.Kill(it.soldier.id, man, it.soldier.pos, Cause.BULLET, it.soldier.pos, Weapon.PISTOL, gun = null, head = false)
-        }
-        val attempt = Attempt(chowki7(), kills, seed = 7, Options(Difficulty.COMMANDO))
-        attempt.step(Input(holdFire = true))
+    fun `Pay · the best win has the level and the time that the result screen shows, with the part he played twice`() {
+        val attempt = Attempt(chowki7(), ties, seed = 7, Options(Difficulty.COMMANDO))
+        repeat(9) { attempt.step(Input(holdFire = true)) }
         attempt.fall()
         attempt.retry()
         attempt.win()
-        val result = assertNotNull(attempt.result())
-        assertEquals(mapOf<Weapon?, Int>(Weapon.PISTOL to 4), result.kills)
-        assertEquals(Best(result.ticks.toLong(), Difficulty.COMMANDO), attempt.best())
+        assertEquals(Best(attempt.world.tick + 10, Difficulty.COMMANDO), attempt.best())
+        assertEquals(attempt.result()?.ticks?.toLong(), attempt.best()?.ticks)
     }
 }

@@ -62,6 +62,7 @@ private fun SaveWriter.mind(mind: Mind) {
     }
     long(mind.thoughtTick)
     long(mind.noiseTick)
+    long(mind.newsTick)
     optional(mind.alarmTick) { long(it) }
 }
 
@@ -96,6 +97,7 @@ private fun SaveReader.mind() = Mind().also {
     it.progress = optional { Progress(point(), point(), double(), int(), optional { point() }, flag()) }
     it.thoughtTick = long()
     it.noiseTick = long()
+    it.newsTick = long()
     it.alarmTick = optional { long() }
 }
 

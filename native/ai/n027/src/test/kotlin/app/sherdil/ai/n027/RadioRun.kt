@@ -30,15 +30,16 @@ import kotlin.test.assertTrue
  *   shorter one no second peak could come by radio. The run stops at the 180 s of the card. After a call in the
  *   first 90 s even the latest help is in by then: 60 s on its way and the 30 s that heat may hold it back.
  * - A peak is heat above 60. A pause is heat under 25 for 5 s together, the quiet that the director itself waits for.
- * - A fight is good when it has a peak, then a pause, then a peak that begins while a man who came by radio fights him.
+ * - A fight is good when it has a peak, then a pause, then a peak that begins while a man who came by radio fights him. It does
+ *   not ask that he lives.
  *
  * The line-ups are the two that .18 had before. The first choice of player was the one from CoverRun who sits behind sandbags
- * and ducks only to reload. He gave no fight at all: from the bags he shoots all six at 45 to 63 m, farther than they see, and
- * nobody calls. So the player is the strong one, v14, who goes looking and heeds only the warnings of men he sees. The hunter
- * who played .18 before is shown beside him. The definition was not changed.
+ * and ducks only to reload. In the first run he gave no fight: from the bags he shot all six at 45 to 63 m, farther than they see.
+ * So the strong player v14, who was meant only to be shown beside him, took his place after that run. He goes looking and heeds
+ * only the warnings of men he sees. The hunter who played .18 before is shown beside him. The definition was not changed.
  */
 class RadioRun {
-    private class Fight(val lived: Boolean, val called: Boolean, val arrivals: Int, val seconds: Double, val peaks: Int, val first: Boolean, val paused: Boolean, val met: Boolean, val second: Double, val good: Boolean, val print: String) {
+    private class Fight(val lived: Boolean, val called: Boolean, val arrivals: Int, val seconds: Double, val peaks: Int, val first: Boolean, val paused: Boolean, val met: Boolean, val second: Double, val good: Boolean, val card: Boolean, val print: String) {
         val long get() = seconds >= LONG_ENOUGH
     }
 
@@ -64,6 +65,7 @@ class RadioRun {
         val rules = HeatByHand("Seed $seed").beside(Rules.BASE.withDirector())
         var (begun, ended) = List(2) { -1L }
         var (called, first, paused, met, good) = List(5) { false }
+        var card = false
         var (arrivals, peaks, calm) = List(3) { 0 }
         var second = 0.0
         var before = 0.0
@@ -83,12 +85,13 @@ class RadioRun {
                 if (paused && help) good = true
                 first = true
             }
+            if (first && heat < Heat.CALM_UP_TO) card = true
             calm = if (heat < Heat.CALM_UP_TO) calm + 1 else 0
             if (first && calm >= PAUSE_TICKS) paused = true
             if (help) second = maxOf(second, heat)
             before = heat
         }
-        return Fight(world.status == Status.PLAYING, called, arrivals, if (begun < 0) 0.0 else (ended - begun) / TICKS_PER_SECOND.toDouble(), peaks, first, paused, met, second, good, world.fingerprint())
+        return Fight(world.status == Status.PLAYING, called, arrivals, if (begun < 0) 0.0 else (ended - begun) / TICKS_PER_SECOND.toDouble(), peaks, first, paused, met, second, good, card, world.fingerprint())
     }
 
     private fun show(name: String, fights: List<Fight>) {
@@ -100,6 +103,8 @@ class RadioRun {
         println("long enough: ${long.size}, ${line(long)}")
         val met = long.filter { it.met }.map { it.second }.sorted()
         if (met.isNotEmpty()) println("highest heat while help fought him: a quarter under %.0f, half under %.0f, a quarter over %.0f".format(met[met.size / 4], met[met.size / 2], met[met.size * 3 / 4]))
+        val helped = fights.filter { it.arrivals > 0 }
+        println("by the bare words of the card, over 60 and later under 25: ${helped.count { it.card }} of the ${helped.size} where help came. He lived in ${long.count { it.good && it.lived }} of the good ones")
         println("SHARE $name: good ${long.count { it.good }} of ${long.size} long fights, ${if (2 * long.count { it.good } > long.size) "most" else "NOT most"}")
     }
 
@@ -121,7 +126,7 @@ class RadioRun {
         println("arena radio: OK checked ${measured.values.sumOf { it.size }}")
     }
 
-    @Ignore("Not true today: 2 of 18 and 1 of 22 long fights. Help seldom makes a second peak. Measure again after the dash of M13 and the bandages of M18")
+    @Ignore("Most long fights have no second peak made by help: 1 of 10 and 1 of 13 at 7828f1d8. Measure again after the dash of M13 and the bandages of M18")
     @Test
     fun `Run · most long fights breathe with help by radio`() {
         for (men in lineUps.keys) {

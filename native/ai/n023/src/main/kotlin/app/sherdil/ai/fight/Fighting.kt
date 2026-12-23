@@ -290,7 +290,7 @@ class Fighting internal constructor() : Part {
     /** The place someone has claimed. Asking does not make a fighter of him. */
     internal fun spotOf(foe: Foe) = fighters[foe.id]?.spot
 
-    internal fun gridFor(world: World) = grid?.takeIf { it.matches(world) } ?: Grid(world.size, world.cover)
+    internal fun gridFor(world: World) = grid?.takeIf { it.matches(world) } ?: Grid(world)
 
     /** Remembers when he last heard a shot, as long as it matters. */
     internal fun listen(world: World, foe: Foe) {
@@ -300,7 +300,7 @@ class Fighting internal constructor() : Part {
 
     /** Follows the cover. Men whose path new cover may block, and men who had no path at all, ask again. */
     internal fun refresh(world: World) {
-        val old = grid ?: Grid(world.size, world.cover)
+        val old = grid ?: Grid(world)
         grid = old
         if (old.matches(world)) return
         val now = old.changed(world.cover)
@@ -324,6 +324,10 @@ class Fighting internal constructor() : Part {
     internal fun mayLook(world: World, foe: Foe) =
         owed == 0 || owed + FLOOD_NODES <= NODES_PER_TICK && owed + FLOOD_NODES + lookingRound(world, foe) <= NODES_PER_TICK
 
+    /** Whether a man who has a place already may look for a better one. That is only when nobody without a place needs the time. */
+    internal fun mayGlance(world: World) =
+        owed == 0 && world.foes.none { mate -> mate.hp > 0.0 && fighters[mate.id]?.plan.let { it != null && it.spot == null } }
+
     /** Whether there is time for one more choice of cover, and he has a reason to look. If not, he waits. */
     internal fun mayChoose(world: World, foe: Foe, threat: Vec2) =
         mayLook(world, foe) && this[foe].tried.let { it == null || world.tick - it.tick >= LOOK_AGAIN_TICKS || changed > it.tick || distance(threat, it.threat) >= LOOK_AGAIN_METRES }
@@ -346,10 +350,17 @@ class Fighting internal constructor() : Part {
         return spot
     }
 
+    internal fun chooseSooner(world: World, foe: Foe, threat: Vec2, now: Spot, seconds: Double): Spot? {
+        owed += lookingRound(world, foe)
+        return soonerSpot(world, foe, threat, now, seconds) { owed += it }
+    }
+
     /** Puts a foe in the queue for a path, hidden from the threat if there is one. A goal in plain reach needs no search. */
     internal fun ask(foe: Foe, to: Vec2, danger: Vec2? = null) {
-        // In the open under far shots only the shortest way is quick enough.
-        val threat = danger.takeUnless { this[foe].dash?.runs == true }
+        // Only the shortest way to cover is quick enough, and in the open under far shots. Whoever was sent may take his time.
+        val fighter = this[foe]
+        val toCover = fighter.avoid == null && fighter.plan?.own == true && fighter.plan?.spot?.at == to
+        val threat = danger.takeUnless { toCover || fighter.dash?.runs == true }
         val route = this[foe].route
         route.goal = to
         route.avoid = this[foe].avoid
@@ -367,6 +378,15 @@ class Fighting internal constructor() : Part {
                 if (waiting.from == null) waiting.wish = wish
             }
         }
+    }
+
+    /** Gives him his way over floors and stairs at once. */
+    internal fun climb(world: World, foe: Foe, leg: Leg) {
+        withdraw(foe.id)
+        val route = this[foe].route
+        route.goal = leg.to
+        route.avoid = this[foe].avoid
+        answer(foe, climb(world, foe, leg) { owed += it })
     }
 
     internal fun waits(foe: Foe) = requests.any { it.foe == foe.id }

@@ -168,4 +168,30 @@ class FlashTest {
             assertEquals(1, kills, "$weapon after $shots shots")
         }
     }
+
+    /**
+     * No gun fires faster than every second tick yet, and then one flash is gone before the next round. So these rounds leave on
+     * four ticks in a row, some of them through a suppressor.
+     */
+    @Test
+    fun `Flash · quiet and loud rounds of one burst each keep to themselves`() {
+        for (pattern in 1..14) {
+            val world = duel().also { it.arm(Weapon.SMG) }
+            val gun = world.soldier.gun!!
+            fun loud(round: Int) = pattern shr round and 1 == 1
+            val burst = Rules.BASE.with(Stage.FIRE) {
+                val round = it.tick.toInt()
+                gun.attachments = if (round < 4 && !loud(round)) listOf(SUPPRESSOR) else emptyList()
+                if (round < 4) shootAt(it, it.soldier, Weapon.SMG, it.foes[0], chance = 1.0, gun = gun)
+            }
+            val recent = Recent(world.soldier.id)
+            for (tick in 0..6) {
+                burst.step(world, Input(holdFire = true))
+                recent.observe(world)
+                val lit = (0..3).filter { loud(it) && tick - it in 0 until FLASH_TICKS }.map { it.toLong() }
+                assertEquals(lit, recent.flashes.map { it.id.tick }, "Loud rounds ${(0..3).filter(::loud)}, tick $tick")
+                assertEquals(maxOf(0L, tick - 3L), recent.sinceShot)
+            }
+        }
+    }
 }
