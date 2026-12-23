@@ -26,8 +26,15 @@ import kotlin.math.min
 /** This close he is there. Walking onto a place never leaves a larger rest. */
 internal const val THERE_METRES = 0.001
 
-/** After the last far shot he stays down for so long. Then he goes to look, as his mind wants. */
-private const val STAY_LOW_TICKS = 6 * TICKS_PER_SECOND
+/**
+ * After the last far shot nobody walks about for so long. Then he goes to look, as his mind wants. Everyone waits a little
+ * longer or shorter by his id, so they do not all come out together.
+ */
+private const val WARY_TICKS = 13 * TICKS_PER_SECOND
+private const val SPREAD_TICKS = 4 * TICKS_PER_SECOND
+
+/** Has no common factor with the spread, so neighbours in the list come out well apart. */
+internal const val SPREAD_STEP = 37
 
 /** walkTo is content this close to a place, and that is not close enough for a corner. */
 private const val NEAR_METRES = 0.3
@@ -46,16 +53,31 @@ internal fun threatTo(world: World, foe: Foe) = when (val state = Minds.of(world
     else -> null
 }
 
-/** He heard a shot a moment ago, from farther away than he can see. He cannot fire back, so he takes cover from it. */
+/**
+ * He heard a shot a moment ago, from farther away than he can see. He cannot fire back, so he takes cover from it. Whoever
+ * could see a standing man there looks for him and answers, even though a man who lies low is seen only from nearby.
+ */
 internal fun isShotAtFromAfar(world: World, foe: Foe): Boolean {
     val state = Minds.of(world)[foe].state as? State.Alert ?: return false
-    val shot = Senses.of(world)[foe].heard?.takeIf { it.radius >= Hearing.ALARM_METRES && world.tick - it.tick < STAY_LOW_TICKS } ?: return false
-    return distance(foe.pos, state.lastKnown) > visionRange(world, foe, shot.at)
+    return isUnderFarFire(world, foe, state.lastKnown)
+}
+
+/** Somebody fired a moment ago, and from where he is he would not see even a standing man at that place. */
+internal fun isUnderFarFire(world: World, foe: Foe, place: Vec2) =
+    shotHeard(world, foe) != null && distance(foe.pos, place) > visionRange(world, foe, place)
+
+/** The tick of the last shot he heard, or null when it was too long ago to matter. */
+internal fun shotHeard(world: World, foe: Foe): Long? {
+    val fighter = Fighting.of(world).fighters[foe.id]
+    val stays = WARY_TICKS + (foe.id * SPREAD_STEP).mod(SPREAD_TICKS)
+    val heard = Senses.of(world)[foe].heard?.takeIf { it.radius >= Hearing.ALARM_METRES }?.tick
+    return listOfNotNull(heard, fighter?.shotAt).maxOrNull()?.takeIf { world.tick - it < stays }
 }
 
 /**
  * Walks one tick towards a place, round whatever stands in the way. It can take the place of walkTo.
- * ARRIVED means exactly there. STUCK means that there is no way, or that he makes no progress on it and tries again.
+ * ARRIVED means exactly there, or beside it when somebody else stands on it. In a fight such a place is STUCK for him.
+ * STUCK also means that there is no way, or that he makes no progress on it and tries again. He walks through nobody.
  */
 fun followPath(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
     val fighting = Fighting.attach(world)
@@ -65,6 +87,11 @@ fun followPath(world: World, foe: Foe, to: Vec2, speed: Double): Walk {
     if (distance(foe.pos, to) <= THERE_METRES) {
         fighting.forget(foe)
         return Walk.ARRIVED
+    }
+    if (fighter.route.goal == to && isKeptFrom(world, foe, to, fighter.route)) {
+        if (fighter.plan == null) return Walk.ARRIVED
+        fighting.forget(foe)
+        return Walk.STUCK
     }
     // Somebody else moved him, so his old way may no longer begin here.
     if (fighter.route.left.let { it != null && it != foe.pos }) fighting.forget(foe)
@@ -88,18 +115,28 @@ private fun step(world: World, foe: Foe, fighting: Fighting, to: Vec2, speed: Do
     val points = route.path?.points ?: return Walk.WALKING
     // He may have walked on while the search ran, so he goes back to its first place only where he must.
     if (route.next == 0 && points.size > 1 && (foe.pos == points[0] || gridOf(world).clear(foe.pos, points[1]))) route.next = 1
+    // Somebody may stand on this corner, so he goes on to the next as soon as he can.
+    if (route.crowded > 0) points.getOrNull(route.next + 1)?.let { if (gridOf(world).clear(foe.pos, it)) route.next++ }
     val corner = points.getOrNull(route.next) ?: return Walk.WALKING
     if (fighting.waits(foe) && !gridOf(world).clear(foe.pos, corner)) return Walk.WALKING
-    val rest = distance(foe.pos, corner)
-    if (rest > NEAR_METRES && fighting[foe].plan != null && abs(turn(foe.heading, headingOf(corner - foe.pos))) > SET_OFF_ANGLE) {
-        // Nobody waits in the open until he has turned round. He backs along his way meanwhile.
-        face(world, foe, headingOf(corner - foe.pos))
-        sidestep(world, foe, corner, min(1.0, speed * BACKING * DT / rest))
-        return Walk.WALKING
+    val from = foe.pos
+    val rest = distance(from, corner)
+    val turns = rest > NEAR_METRES && fighting[foe].plan != null && abs(turn(foe.heading, headingOf(corner - from))) > SET_OFF_ANGLE
+    val walk = when {
+        rest <= NEAR_METRES -> Walk.ARRIVED
+        turns -> Walk.WALKING
+        else -> walkTo(world, foe, corner, speed)
     }
-    val walk = if (rest <= NEAR_METRES) Walk.ARRIVED else walkTo(world, foe, corner, speed)
-    // He takes the last bit without turning, so he neither cuts the corner nor stops short.
-    val halted = walk == Walk.ARRIVED && !sidestep(world, foe, corner, min(1.0, speed * DT / rest))
+    var halted = false
+    if (turns) {
+        // Nobody waits in the open until he has turned round. He backs along his way meanwhile.
+        face(world, foe, headingOf(corner - from))
+        sidestep(world, foe, corner, min(1.0, speed * BACKING * DT / rest))
+    } else if (walk == Walk.ARRIVED) {
+        // He takes the last bit without turning, so he neither cuts the corner nor stops short.
+        halted = !sidestep(world, foe, corner, min(1.0, speed * DT / rest))
+    }
+    keepApart(world, foe, from, corner, route)
     if (halted || walk == Walk.STUCK) {
         route.goal = null
         return Walk.STUCK
