@@ -89,8 +89,12 @@ def inspect_trench(target, deferred, width, height, subject):
     print(f"Clear lateral separation {gap}px")
 
 
-def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None):
+def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False):
     width, height = (vista or trench, 720) if (vista or trench) else (960, 540)
+    if ascent:
+        if trace.name != "ascent.bin":
+            raise ValueError("Expected the stair take from BunkerEntryTest")
+        limit = 135
     if trench:
         if trace.name not in {f"trench-{cover}-{width}.bin" for cover in (200, 202)}:
             raise ValueError("Use the matching width from BunkerEntryTest")
@@ -144,12 +148,23 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None):
         "+faststart", "-n", str(output)
     ], stdin=subprocess.PIPE)
     last_y = None
+    last_rise = 0.0
+    risers = 0
     peak_step, peak_frame = 0.0, 0
     with BytesIO(trace.read_bytes()) as tape, writer as encoder:
         for frame in range(1, limit + 1):
             tick, ex, ey, ez, yaw, pitch, x, z, people = read(tape, ">I7fI")
             assert tick == frame and 1 <= people <= 3
-            if bunker or trench:
+            rise = read(tape, ">f")[0] if ascent else 0.0
+            if ascent:
+                if not last_rise <= rise <= min(3., last_rise + .09001):
+                    raise ValueError(f"Unexpected stair jump at frame {frame}")
+                if 0.0 < rise < 3.0:
+                    risers += 1
+                if rise == 3.0 and last_rise < rise:
+                    print(f"Reached the signal roof at frame {frame} after {risers} intermediate samples")
+                last_rise = rise
+            if bunker or trench or ascent:
                 # BunkerEntryTest captures the live cutaways and items after each game tick.
                 count, = read(tape, ">I")
                 if not 1 <= count <= 128:
@@ -163,12 +178,13 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None):
             for program in (ground, actors):
                 program["eye"].value = eye
                 program["m"].write(np.ascontiguousarray(matrix.T, dtype="f4").tobytes())
-            ground["boots"].value = (x, z)
+            # ValleyRenderer disables the flat shadow and wall aperture above grade.
+            ground["boots"].value = (x, z) if rise == 0.0 else (-500., -500.)
             planes = np.concatenate([matrix[3] + matrix[:3], matrix[3] - matrix[:3]])
             target.clear(1, 0, 1, 1, depth=1)
             deferred = []
             for box, vao, key in batches:
-                if (bunker or trench) and key and key not in shown:
+                if (bunker or trench or ascent) and key and key not in shown:
                     continue
                 if not np.any(planes[:, :3] @ box[:3] + planes[:, 3] + np.abs(planes[:, :3]) @ box[3:] < 0):
                     if trench and (key in (-3, -2, 240) or 230 <= key <= 238):
@@ -185,7 +201,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None):
                 subject = ("armoury", "signal")[frame - 1] if limit == 2 else None
                 inspect_trench(target, deferred, width, height, subject)
             pixels = target.read(components=3, alignment=1)
-            if bunker:
+            if bunker or ascent:
                 # Check every rendered frame, including the cutaway transitions. A
                 # sparse luma grid is sufficient to detect a full-screen exposure flash.
                 rgb = np.frombuffer(pixels, dtype=np.uint8).reshape(height, width, 3)[::6, ::6]
@@ -204,7 +220,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None):
                 else:
                     still.save(output.with_name(f"{output.stem}-{subject}.png"))
                 continue
-            if frame in {1, 90, 150, limit} or (bunker and frame % 30 == 0):
+            if frame in {1, 90, 150, limit} or (bunker and frame % 30 == 0) or (ascent and frame % 15 == 0):
                 still = Image.frombytes("RGB", (width, height), pixels, "raw", "RGB", 0, -1)
                 still.save(output.with_name(f"{output.stem}-{frame}.png"))
             encoder.stdin.write(pixels)
@@ -212,12 +228,14 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None):
             if tape.read(1):
                 raise RuntimeError("Unexpected view count")
             return
-        if bunker and tape.read(1):
-            raise RuntimeError("Unexpected bunker frame count")
+        if (bunker or ascent) and tape.read(1):
+            raise RuntimeError("Unexpected route frame count")
+        if ascent and (last_rise != 3. or risers < 40):
+            raise RuntimeError("The route skipped the stair or missed the roof")
         encoder.stdin.close()
         if encoder.wait():
             raise RuntimeError("Movie encoding failed")
-        if bunker:
+        if bunker or ascent:
             print(f"Largest frame mean luma change {peak_step:.2f}/255 at frame {peak_frame}")
             if peak_step > 38:
                 raise ValueError("Check the cutaway or exposure at that frame")
@@ -232,9 +250,11 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--bunker", action="store_true",
                       help="Replay all 420 frames from BunkerEntryTest, respecting the recorded visible set")
+    mode.add_argument("--ascent", action="store_true",
+                      help="Replay the 135-tick continuous stair take recorded after leaving the signal room")
     mode.add_argument("--trench", type=int, choices=[1280, 864],
                       help="Save a still from cover, or both ends of the west square-screen pan")
     mode.add_argument("--vista", type=int, choices=[1280, 864],
                         help="Draw the four 720-unit NightVistaTest stills into the output directory")
     opts = parser.parse_args()
-    replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker, opts.trench)
+    replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker, opts.trench, opts.ascent)
