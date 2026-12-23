@@ -24,6 +24,8 @@
 | B12 | Chowki 7 at `f61b5e348` with `c7ab3580`, Jawan, 20 nights each | Nothing reaches a man who stays in the trench: 0 flanks, 0 grenades, 0 rushes that arrive | N024 `quarry()` wants a place the man SAW; in the dark they only hear him | Lead to decide, M14 | Open |
 | B13 | same nights | The player in the open wins 18 of 20; 192 of 227 dead attackers never saw him | Gun 40 m, eyes 22.5 m | M13 (decision 59) | Open |
 | B14 | same nights | The planted devices never go off for the shelf, the tank and the one who knows the map | Nobody comes within 12 m and their 60 degree cone | M19 | Open |
+| B15 | chowki7-waits8 (seed 8), 222.17 s, then every 6.4 s from 234.37 to at least 260 s | Six men (107, 109, 110, 111, 114, 115) leave cover in the same tick, step out and kneel again within a second. None of them warns or fires between 234 and 262 s | Not found yet; Alert men seem to share one clock | M13 | Open (`WATCH-chowki7-waits8-together.jpg`) |
+| B16 | chowki7-waits (seed 1), 67.6 to 75.9 s, 78.1 s | Men 105 and 106 stand in the same place, to 10 cm, for 205 ticks; later 105 runs through 104. In `varies` 104, 105 and 106 die in one heap for that reason | Nothing keeps two men apart | M13 | Open (`WATCH-chowki7-varies-fall105.jpg`) |
 
 The nights can be played again: probe, patch and starts are in [WATCH-nights](WATCH-nights).
 
@@ -34,7 +36,7 @@ Judged twice: at `c24de689`, and at `0972334e` with M02's raise (`ab622492`) and
 | # | Film and second | What is seen | Cause | Owner | State |
 |---|---|---|---|---|---|
 | M1 | follow0, 7.40 to 9.03 s and every crouch | The crouched soldier floats and treads on the spot, no boot on the ground. **Spoils the fight** | In `Legs.fit()` the loop that raises the heel is off for `Gait.STILL`, so the whole boot is lifted | M09, M01 | **Repaired behind cover**, `399d942f`: 0 of 2,040 samples without a loaded boot, before 893. M09 repairs the open ground |
-| M2 | all | The dead stay on their feet. **Spoils the fight** | No fall exists | M02 | First fall being connected |
+| M2 | all | The dead stay on their feet. **Spoils the fight** | No fall exists | M02 | **They fall** since `4a1222a02` (`WATCH-breaking-fall1.jpg`). Being judged |
 | M3 | follow7, 6.17 s | A foe's gun jumps between belly and shoulder in one frame, 35 degrees, 41 times. **Spoils the fight** | Foes have no raise | M02 | **Repaired**, `ab622492`: 0 jumps over 15 degrees, before 42 |
 | M4 | player, 7.17 s | A warning at 20 m can hardly be noticed: the man is 36 to 50 of 720 pixels high | The raise takes one frame and there is no other sign | M02 for the raise; Codex for a sign on the screen (N032) and a sound (N031) | Better: he raises over 9 ticks. Still lost at real size, needs the sign |
 | M5 | follow0, 6.30 to 6.73 s and 7.43 to 9.07 s | The rifle goes through the sandbags, 215 of 361 ticks | `hold` knows nothing of cover, and he stands 0.8 m from it | M10, M01 | Open: now 239 of 361 ticks, but less deep, 27 percent of the gun, before 44 |
@@ -56,3 +58,5 @@ Judged twice: at `c24de689`, and at `0972334e` with M02's raise (`ab622492`) and
 Pictures of M1, M5, M9 and M6, from top to bottom: [WATCH-faults-soldier.jpg](WATCH-faults-soldier.jpg). Pictures of M13, M5, M10 with M12, and M9 at `0972334e`: [WATCH-faults-soldier2.jpg](WATCH-faults-soldier2.jpg).
 
 **Good, leave it alone:** planted boots slide at most 0.08 cm, steps fit the speed, heel strike and toe-off are right, feet step round in a turn, the hips follow the gun, and the right palm stays on the grip in every frame.
+
+**Which night the chowki7 sheets show:** `FirstNight` on Jawan at `e6da438d9`, before the armoury door, decision 58 and the new map of M19 were merged. The fan of lines in the first picture of each `high` sheet, and the pixel height in some `player` captions, are faults of the film tool.
