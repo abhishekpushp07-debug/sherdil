@@ -2,6 +2,7 @@ package app.sherdil.ai.n026
 
 import app.sherdil.ai.pressure.Exploded
 import app.sherdil.ai.squads.Arrived
+import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.DT
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Event
@@ -69,6 +70,9 @@ data class TookUpArms(val who: Long) : Event
 /** The soldier hurt a man who had given himself up. It is said once for each man in a run. */
 data class Harmed(val who: Long) : Event
 
+/** As wide as a man. */
+private const val MIDDLE = 2 * BODY_RADIUS
+
 /** Where the soldier stood when he hit someone. */
 private data class Stand(val tick: Long, val at: Vec2)
 
@@ -87,6 +91,8 @@ class SquadNerve(val size: Int) {
     /** The soldier hit one of them. True when he has now hit them from two sides, at most once in three seconds. */
     internal fun crossfire(tick: Long, from: Vec2, centre: Vec2): Boolean {
         stands.removeAll { tick - it.tick > Nerve.CROSSFIRE_TICKS }
+        // Someone in their middle stands on no side of them, and a small step there would look like a walk around them.
+        if (distance(from, centre) < MIDDLE) return false
         val heading = headingOf(from - centre)
         val twoSides = stands.any { abs(turn(headingOf(it.at - centre), heading)) >= Nerve.CROSSFIRE_ANGLE - ROUNDING }
         stands += Stand(tick, from)
@@ -135,6 +141,9 @@ class Morale : Part {
     /** The squad of every man ever seen, because a man who is gone still belonged somewhere. */
     private val squadOf = sortedMapOf<Long, Long>()
 
+    /** Every Sardar ever seen, for the same reason. */
+    private val sardars = sortedSetOf<Long>()
+
     internal val fleeing = sortedMapOf<Long, Flight>()
 
     /** Everyone who raised his hands and was not armed again, tied and fallen men too. Someone who was a prisoner from the start is not listed. */
@@ -163,6 +172,7 @@ class Morale : Part {
     /** Runs before anyone fires, so a man who falls on the first tick still counts in his squad's size. */
     internal fun enrol(world: World, rosters: List<Roster>) {
         rosters.forEach(::enrol)
+        for (foe in world.foes) if (foe.kind == FoeKind.SARDAR) sardars += foe.id
         // Someone no roster has ever listed stands alone.
         for (foe in world.foes) if (foe.hostile && foe.id !in squadOf) enrol(Roster(-foe.id - 1, listOf(foe.id)))
     }
@@ -177,7 +187,7 @@ class Morale : Part {
         // Sorted by squad once, because a crowd can hold as many squads as men.
         val menOf = world.foes.filter { it.hostile }.groupBy { squadOf[it.id] }
         // His squad already paid for a man when he gave up.
-        fun fought(man: Long) = world.foe(man)?.surrendered != true
+        fun fought(man: Long) = !(world.foe(man)?.surrendered ?: (man in prisoners))
         val fallenOf = world.events.filterIsInstance<Event.Kill>().filter { fought(it.target) }.groupBy { squadOf[it.target] }
         val hitsOn = world.events.filterIsInstance<Event.Hit>().filter { it.who == world.soldier.id && fought(it.target) }.groupBy { squadOf[it.target] }
         val blasts = world.events.filterIsInstance<Exploded>().filter { it.by == world.soldier.id }
@@ -186,7 +196,7 @@ class Morale : Part {
             val men = menOf[id].orEmpty()
             val fighters = men.filter { it.id !in fleeing }
             val fallen = fallenOf[id].orEmpty()
-            var cost = fallen.sumOf { if (world.foe(it.target)?.kind == FoeKind.SARDAR) Nerve.SARDAR else Nerve.DEATH / squad.size }
+            var cost = fallen.sumOf { if (it.target in sardars) Nerve.SARDAR else Nerve.DEATH / squad.size }
             val hit = hitsOn[id]?.first()
             if (hit != null && squad.crossfire(world.tick, world.soldier.pos, centreOf(fighters) ?: hit.at)) cost += Nerve.CROSSFIRE
             // The men a blast has just killed were in it too.
@@ -230,6 +240,7 @@ class Morale : Part {
     override fun copy() = Morale().also {
         for ((id, squad) in squads) it.squads[id] = squad.copy()
         it.squadOf += squadOf
+        it.sardars += sardars
         for ((man, flight) in fleeing) it.fleeing[man] = flight.copy()
         it.prisoners += prisoners
         it.tying = tying
@@ -248,6 +259,7 @@ class Morale : Part {
             add(man)
             add(squad)
         }
+        addAll(sardars) { add(it) }
         addAll(fleeing.entries) { (man, flight) ->
             add(man)
             flight.digest(this)

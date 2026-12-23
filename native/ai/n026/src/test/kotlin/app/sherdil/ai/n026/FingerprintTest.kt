@@ -14,7 +14,7 @@ import kotlin.test.assertNotEquals
 class FingerprintTest {
     /** A world in which every field of the part holds something. */
     private fun world() = field().also { world ->
-        val man = world.addFoe(FoeKind.BANDOOKCHI, Vec2(40.0, 30.0))
+        val man = world.addFoe(FoeKind.SARDAR, Vec2(40.0, 30.0))
         with(Morale.of(world)) {
             enrol(world, listOf(Roster(1, listOf(man))))
             get(1)!!.crossfire(tick = 3, from = Vec2(40.0, 10.0), centre = Vec2(40.0, 30.0))
@@ -95,7 +95,7 @@ class FingerprintTest {
         check { Morale.of(it) }
         val expected = """
             Deed.kind Deed.who Flight.nextTry Flight.way Flight.ways
-            Morale.done Morale.fleeing Morale.freed Morale.intel Morale.prisoners Morale.squadOf Morale.squads Morale.tied Morale.tying
+            Morale.done Morale.fleeing Morale.freed Morale.intel Morale.prisoners Morale.sardars Morale.squadOf Morale.squads Morale.tied Morale.tying
             Prisoner.alone Prisoner.dropped Prisoner.since
             SquadNerve.lastCrossfire SquadNerve.morale SquadNerve.remembered SquadNerve.size SquadNerve.stands
             Stand.at Stand.tick TiedMan.heading TiedMan.pos Tying.ticks Tying.who

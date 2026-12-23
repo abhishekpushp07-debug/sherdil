@@ -56,7 +56,7 @@ internal class Flight(private val ways: List<Vec2>, private var way: Int = 0, pr
     }
 }
 
-/** Away from the soldier the nearest comes first. The rest follow, the widest of him first. */
+/** One he already stands in comes first, then the nearest away from the soldier. The rest follow, the widest of him first. */
 private fun waysOut(world: World, below: Below, foe: Foe): List<Vec2> {
     val (w, h) = world.size
     val x = foe.pos.x.coerceIn(EDGE, w - EDGE)
@@ -64,7 +64,7 @@ private fun waysOut(world: World, below: Below, foe: Foe): List<Vec2> {
     val exits = below.exits(world).ifEmpty { listOf(Vec2(x, EDGE), Vec2(w - EDGE, y), Vec2(x, h - EDGE), Vec2(EDGE, y)) }
     val soldier = headingOf(world.soldier.pos - foe.pos)
     fun angle(exit: Vec2) = abs(turn(soldier, headingOf(exit - foe.pos)))
-    val (away, towards) = exits.partition { angle(it) >= PI / 2 - ROUNDING }
+    val (away, towards) = exits.partition { distance(foe.pos, it) <= ARRIVED || angle(it) >= PI / 2 - ROUNDING }
     return away.sortedBy { distance(foe.pos, it) } + towards.sortedByDescending(::angle)
 }
 
@@ -136,17 +136,16 @@ internal fun Morale.runAway(world: World, below: Below) {
             giveUp(world, below, foe)
             continue
         }
-        if (!flight.waits(world.tick)) {
-            if (below.run(world, foe, flight.to)) foe.posture = Posture.OPEN
-            else if (cornered(world, foe)) {
-                giveUp(world, below, foe)
-                continue
-            } else {
-                foe.velocity = STILL
-                flight.turnBack(world.tick)
-            }
+        if (flight.waits(world.tick)) continue
+        if (below.run(world, foe, flight.to)) {
+            foe.posture = Posture.OPEN
+            // Only a man who could walk there is out, not one who stands on the wrong side of a wall.
+            if (distance(foe.pos, flight.to) <= ARRIVED) escape(world, foe)
+        } else if (cornered(world, foe)) giveUp(world, below, foe)
+        else {
+            foe.velocity = STILL
+            flight.turnBack(world.tick)
         }
-        if (distance(foe.pos, flight.to) <= ARRIVED) escape(world, foe)
     }
 }
 
