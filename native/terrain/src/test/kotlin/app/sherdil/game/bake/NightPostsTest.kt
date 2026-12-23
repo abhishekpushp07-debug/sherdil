@@ -16,8 +16,10 @@ import org.junit.Test
 
 class NightPostsTest {
     private data class Corner(
-        val x: Double, val y: Double, val z: Double, val r: Int, val g: Int, val b: Int, val finish: Int,
-    )
+        val x: Double, val y: Double, val z: Double, val r: Int, val g: Int, val b: Int, val u: Int,
+    ) {
+        val finish get() = (u + 3277) / 6554
+    }
 
     private fun Geometry.triangles(): List<List<Corner>> {
         val data = ByteBuffer.wrap(encode()).order(ByteOrder.LITTLE_ENDIAN)
@@ -28,8 +30,8 @@ class NightPostsTest {
             val y = data.float.toDouble()
             val z = data.float.toDouble()
             val rgb = data.int
-            val finish = ((data.int and 65535) + 3277) / 6554
-            Corner(x, y - nightLevel(z), z, rgb and 255, rgb shr 8 and 255, rgb shr 16 and 255, finish)
+            val u = data.int and 65535
+            Corner(x, y - nightLevel(z), z, rgb and 255, rgb shr 8 and 255, rgb shr 16 and 255, u)
         }
         return List(indices / 3) { List(3) { points[data.short.toInt() and 65535] } }
     }
@@ -98,6 +100,24 @@ class NightPostsTest {
             assertEquals("Keep both 25 mm overhangs on ${wall.id}", width, across.max() - across.min(), .00002)
             assertEquals("Exactly one top surface on ${wall.id}", length * width, area, .0001)
         }
+    }
+
+    @Test fun zincCoversThePressedTankAndPitchedCrownOnly() {
+        val world = chowki7().withArmouryDoor().start(7L)
+        val site = world.cover.single { it.id == ChowkiId.TANK }.shape as Shape.Circle
+        val faces = nightPosts(world).getValue(ChowkiId.TANK).triangles()
+        fun radius(p: Corner) = kotlin.math.hypot(p.x - site.x, p.z - site.y)
+        var sides = 0
+        var caps = 0
+        for (face in faces) {
+            val panel = face.all { it.y in .499..1.826 && radius(it) > 1.47 }
+            val crown = face.all { it.y in 1.824..2.111 } && face.any { radius(it) < .01 }
+            if (panel) sides++
+            if (crown) caps++
+            for (point in face) assertEquals("Zinc finish at $point", panel || crown, point.u == 53739)
+        }
+        assertEquals("Seven folds and the two rim faces", 9 * 16 * 2, sides)
+        assertEquals("Sloped cover", 16, caps)
     }
 
     @Test fun tankRestsOnFourBuriedFeetAndKeepsItsFoldedShellInsideSteelCover() {
@@ -492,6 +512,8 @@ class NightPostsTest {
                     assertEquals("Fitted slate at the signal door", 18350, u)
                 } else if (kind == CoverKind.STONE_WALL_HIGH && finish == 3) {
                     assertEquals("Fieldstone on $id", 20971, u) // .32 in normalized ushort
+                } else if (id == ChowkiId.TANK && u == 53739) {
+                    assertEquals("Zinc stays in the metal family", 8, finish)
                 } else {
                     assertTrue("Unknown finish $u", finish in 0..9 && kotlin.math.abs(u - finish * 6553.5) <= 1)
                 }

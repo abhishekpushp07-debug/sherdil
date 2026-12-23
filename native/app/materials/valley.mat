@@ -494,10 +494,36 @@ fragment {
                         col *= mix(vec3(.65,.72,.80),vec3(1.03,1.01,.98),ice);
                         col *= 1.0 - .47*flueShadow(pos);
                     }
-                } else if (finish < .85) {
+                } else if (finish < .81) {
                     // A thin reflected edge distinguishes metal from weathered timber.
                     float glint = pow(1.0 - min(1.0,abs(dot(n,dir))),4.0);
                     col = col * (.72 + .42*key + .60*variation(wall * 1.12)) + vec3(.32,.37,.39)*glint;
+                } else if (finish < .85) {
+                    // Folded zinc and the sloping cover. Leave the hatch, straps
+                    // and support frame in the plain iron finish.
+                    highp vec2 delta = pos.xz - vec2(110.,117.);
+                    if (n.y > .90) {
+                        float crust = texture(materialParams_snowpack,pos.xz*.65,-.53).g - .77;
+                        float frost = smoothstep(.51,1.24,length(delta) + 1.24*crust + .24*delta.x);
+                        col = mix(col*.72,vec3(.884,.916,.938) + .61*crust,.91*frost);
+                    } else {
+                        highp float rise = pos.y - 4.;
+                        float pit = texture(materialParams_scree,wall*.72,-.48).g - .32;
+                        float stain = variation(wall*vec2(.47,.129));
+                        float edge = dot(delta,normalize(vec2(n.z,-n.x))) - .208;
+                        float lap = 1.0 - smoothstep(.005,.014,abs(edge + .034));
+                        float boltY = .34*(fract((rise-.488)/.34) - .5);
+                        float head = 1.0 - smoothstep(.012,.023,length(vec2(edge,boltY)));
+                        float rust = 1.0 - smoothstep(.008,.071,abs(edge) + .14*stain + .11*pit);
+                        float shade = 1.0 - smoothstep(.04,.097,abs(rise-1.69));
+                        float oxide = smoothstep(.17,.57,.42*rust + .48*stain - .55*pit);
+                        float band = 1.0 - smoothstep(.096,.116,abs(rise-1.345) + .056*pit + .021*stain);
+                        float paint = smoothstep(-.17,.056,pit + .34*stain);
+                        col = mix(col,vec3(.89,.188,.108),.88*band*paint);
+                        col = mix(col,vec3(.38,.202,.112),.79*oxide);
+                        col *= (.76 + .37*key + .43*stain + .54*pit)*(1.0 - .49*lap - .18*shade);
+                        col += head*(vec3(.205,.174,.141) + 16.0*boltY);
+                    }
                 } else {
                     // Cedar treads. Fold the grain over the nose of the board.
                     highp float stepId = floor((pos.y - 4.0)*4.0 + .5);

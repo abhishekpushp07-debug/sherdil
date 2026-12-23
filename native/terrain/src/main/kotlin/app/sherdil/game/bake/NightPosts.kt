@@ -38,6 +38,7 @@ private const val BRASS = 0xBD7F43
 private const val SLATE = 0x70695E
 private const val STONE_CORE = 0x47403B
 private const val FIELDSTONE_FINISH = .32f
+private const val ZINC_FINISH = .82f
 private const val STAIR_PLANK = 0x886644
 private val south = -Vec3.FORWARD
 
@@ -920,20 +921,20 @@ private class PostBuilder(id: Long, kind: CoverKind?) {
         val floor = ring(.365, radius - .02, 0x292723)
         for (i in 1 until sides - 1) mesh.face(floor, floor + i, floor + i + 1)
         join(floor, ring(.50, radius - .02, 0x79533D))
-        var edge = ring(.50, radius - .02, 0x87928A)
+        var edge = ring(.50, radius - .02, 0x87928A, ZINC_FINISH)
         for (i in 1..7) {
-            val fold = if (i % 2 == 0) ring(.50 + .17 * i, radius - .065, 0xAFB6AC)
-                else ring(.50 + .17 * i, radius - .115, 0x687573)
+            val fold = if (i % 2 == 0) ring(.50 + .17 * i, radius - .065, 0xAFB6AC, ZINC_FINISH)
+                else ring(.50 + .17 * i, radius - .115, 0x687573, ZINC_FINISH)
             join(edge, fold)
             edge = fold
         }
-        val lip = ring(1.745, radius, 0x292E2D)
+        val lip = ring(1.745, radius, 0x292E2D, ZINC_FINISH)
         join(edge, lip)
-        join(lip, ring(1.825, radius, 0x665349))
+        join(lip, ring(1.825, radius, 0x665349, ZINC_FINISH))
 
         // Pitched cover with a rolled edge and an overlapping inspection lid.
-        val eave = ring(1.825, radius, 0x89928F, .6f)
-        val apex = vertex(base + Vec3.UP * (h - .09), 0xC6C6AF, .6f)
+        val eave = ring(1.825, radius, 0x89928F, ZINC_FINISH)
+        val apex = vertex(base + Vec3.UP * (h - .09), 0xC6C6AF, ZINC_FINISH)
         for (i in outward.indices) mesh.face(apex, eave + (i + 1) % sides, eave + i)
         val neck = ring(h - .195, .35, IRON, stride = 2)
         val lid = ring(h, .38, 0x918570, stride = 2)
