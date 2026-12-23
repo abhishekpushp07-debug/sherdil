@@ -132,7 +132,7 @@ private const val PISTOL_REACH = 0.42
 
 /** To be loaded, a pistol comes this much nearer, this much lower and this far up at the muzzle. In metres and degrees. */
 private val PISTOL_IN = Vec3(0.02, -0.18, 0.19)
-private const val PISTOL_UP = 25.0
+internal const val PISTOL_UP = 25.0
 
 /**
  * Raises the pistol in both hands. The head stays upright and the gun comes to the eye. Dip goes from 0 to 1, where he

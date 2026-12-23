@@ -124,6 +124,19 @@ These settle questions where a card was silent or two cards disagreed. Each one 
 38. **Foes act on what they know.** Every phase of `native/ai` runs `assertNoCheating(rules)`. The grenade goes to the place where a man saw him last, whether he is still there or not. The one exception: a prisoner stays while the soldier watches him, even if he does not know it, because that only helps the player. (N021 to N027)
 39. **The hips follow the gun.** While he aims, Walker keeps the hips inside `AIM_RANGES` of N020 and crosses his feet or steps back instead. (N019)
 40. **The pistol's reach counts his gait.** The automatic sidearm draws only when he could hit as he moves now. (N009)
+41. **A muzzle flash is only a picture.** It gives nobody away in the first night. The groups come out of cover about 35 m away instead, because a rifleman sees 22.5 m in the dark. (N039)
+42. **He shoots at a man he may shoot.** That means nobody protected is in the line and a steady aim reaches `fire_at`. Such a man comes before all others; a tapped man always stays the target. (N008)
+43. **New owners.** M11 takes N041, M04 takes N043, M05 builds `native/watch`, a film tool that shows a real fight, M06 reviews `native/ai` as a whole and M02 `native/rules`.
+44. **A dropped gun holds the rounds that were left in it**, at most one magazine, for the dead and for a man who gives up alike. `drops` on `FoeKind` says which gun a kind leaves behind. (M16 builds it in the rules, N073 reads it)
+45. **Men behind cover stay down about 15 s after the last shot**, then they come out, not all in the same second. (N023)
+46. **The bodies of the foes** are a gap in the plan: no pocket says how a man falls, aims, reloads or gives up. M02 builds `app.sherdil.actors.foe`, falls first.
+47. **The phone may have Android 8.** `native/rules/gradlew -p native/android-api check` looks through everything that goes into the game for calls it does not know. Run it before you publish code that uses a new Java function.
+48. **A burst that has begun is finished.** If he ducks after the first round, the others go to the place where he was seen last. This adds to 35 and replaces S013.17 in this one point. (N023)
+49. **Men who are outranged leave the light.** Shot at from beyond their sight they take cover, prefer the darker of two equal places and never pause under a lamp while they are Alert. Only a gunner may spray towards a sound. (N023)
+50. **Nobody walks through anybody.** `followPath` goes round another living person within about 0.7 m or waits for him. (N023 for everybody, N025 keeps squad mates 4 to 8 m apart)
+51. **One small table says where a phase stands.** Every machine keeps `evidence/Claude/status/N0xx.csv` with 30 rows, `pocket,state,commit,waits_for`, and changes it in the same commit as the evidence. The states are proved, built, waits and open; `fleet/status.py` says what they mean, checks the table and compiles all of them. A pocket is only proved when somebody who did not write it broke its check and accepted it.
+52. **The dark counts for his gun as well.** The light and weather factor of `design2/senses.json` applies to the sight on his gun: iron sight 80 m by day, 40 m at an unlit man at night, full range at a man beside a lamp or under a flare. He still sees them, only the gun waits and says why. Before, 160 nights passed without one enemy round, because a rifleman sees 22.5 m in the dark and he shot to 80 m. (N008)
+53. **The groups of the first night are squads** with a `SquadPlan`, so they cover each other and can give up. (N039)
 
 ## From stand-ins to one real enemy
 

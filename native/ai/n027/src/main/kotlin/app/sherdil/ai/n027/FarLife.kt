@@ -16,7 +16,11 @@ internal fun walkFar(world: World, stroll: Stroll) {
     val lived = Director.of(world).lived
     val senses = Senses.of(world)
     for (foe in world.foes) {
-        if (!senses[foe].far) continue
+        if (!senses[foe].far) {
+            // Another rule may have made him near after the sorting. He has lived this tick himself, and a debt would only grow.
+            lived -= foe.id
+            continue
+        }
         if (threatOf(world, foe) != Threat.CALM) {
             catchUp(world, foe, stroll)
             continue

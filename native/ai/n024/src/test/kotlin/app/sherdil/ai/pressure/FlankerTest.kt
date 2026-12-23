@@ -1,6 +1,8 @@
 package app.sherdil.ai.pressure
 
+import app.sherdil.ai.fight.Avoid
 import app.sherdil.ai.fight.fighterOf
+import app.sherdil.ai.minds.mindOf
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Event
@@ -8,8 +10,13 @@ import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Scenario
+import app.sherdil.rules.ScenarioCover
+import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.Shape
+import app.sherdil.rules.Size
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Status
 import app.sherdil.rules.Surface
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
@@ -17,9 +24,13 @@ import app.sherdil.rules.Zone
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
+import app.sherdil.rules.turn
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** A man who runs round the soldier. */
@@ -246,4 +257,139 @@ class FlankerTest {
             assertTrue(Pressure.of(world).flanks.isEmpty())
         }
     }
+
+    @Test
+    fun `Flank · with rocks all about, his first shot comes from the side`() {
+        for (seed in 1L..12L) {
+            val random = Random(seed)
+            val world = field(seed = seed).also {
+                it.soldier.hand = Slot.KHUKRI
+                it.soldier.hp = 1e9
+            }
+            repeat(14) {
+                val at = Vec2(random.nextDouble(30.0, 70.0), random.nextDouble(28.0, 70.0))
+                if (distance(at, place) > 4) world.piece(CoverKind.ROCK, at.x - 0.75, at.y - 0.5, at.x + 0.75, at.y + 0.5)
+            }
+            val man = world.man(50.0, 25.0, FoeKind.DHAAVA).also { it.heading = PI }
+            var from: Vec2? = null
+            // The soldier stands still, so the plan of the man holds.
+            world.run(900) { if (from == null && events.any { it is Event.Shot && it.who == man.id }) from = man.pos }
+            val angle = abs(turn(0.0, headingOf(checkNotNull(from) { "Seed $seed: no shot" } - place))) * 180 / PI
+            assertTrue(angle > 60, "Seed $seed: his first shot comes from $angle degrees off the front")
+        }
+    }
+
+    @Test
+    fun `Flank · a plan is good for a step and a glance and no more`() {
+        val front = Avoid(place, 0.0)
+        fun turned(degrees: Int) = Avoid(place, degrees * PI / 180)
+        val running = Flank(front, Vec2(60.0, 50.0))
+        assertEquals(listOf(false, true, true, false), listOf(-16, -14, 14, 16).map { running.suits(turned(it)) })
+        assertEquals(listOf(true, false), listOf(51.9, 52.1).map { running.suits(Avoid(Vec2(it, 50.0), 0.0)) })
+        assertTrue(running.copy(runs = false).suits(turned(90)), "He is there already")
+        assertFalse(Flank(front, null).suits(turned(16)), "Who found no way looks again")
+    }
+
+    @Test
+    fun `Flank · he does not know that the soldier turned behind a wall`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        world.run(60)
+        val front = world.plan().front
+        world.piece(CoverKind.BRICK_WALL, 10.0, 44.0, 90.0, 44.5)
+        world.run(3)
+        world.soldier.heading = PI
+        world.run(3)
+        assertEquals(front, world.plan().front)
+    }
+
+    @Test
+    fun `Flank · told to hold on the way he keeps his plan, even when the soldier moves`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        world.run(60)
+        val goal = checkNotNull(world.plan().goal)
+        Pressure.of(world).hold = true
+        world.soldier.pos = Vec2(56.0, 50.0)
+        world.run(200) { assertEquals(goal, plan().goal, "Tick $tick") }
+    }
+
+    @Test
+    fun `Flank · he keeps out of the front after he has arrived, and forgets it when he runs away`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        val man = world.foes[0]
+        world.runUntil { Pressure.of(this).flanks[man.id]?.runs == false }
+        world.run(5)
+        assertEquals(world.plan().front, fighterOf(world, man).avoid)
+        mindOf(world, man).out = true
+        world.run(2)
+        assertEquals(null, fighterOf(world, man).avoid)
+    }
+
+    @Test
+    fun `Flank · a rusher who has gone round shoots at the place where the soldier was`() {
+        for (seed in 1L..5L) {
+            var hits = 0
+            wall(CoverKind.STONE_WALL_HIGH, seed, Vec2(50.0, 64.0)).ducks { hits += events.count { it is Event.Hit && it.target == 0L } }
+            assertTrue(hits > 0, "Seed $seed")
+        }
+    }
+
+    @Test
+    fun `Flank · two rushers do not stand in the same place`() {
+        wall(CoverKind.SANDBAG_WALL, seed = 1, Vec2(57.0, 63.0), Vec2(50.0, 67.0)).ducks {
+            val (one, other) = foes
+            assertTrue(distance(one.pos, other.pos) >= 0.6, "Tick $tick: both at ${one.pos}")
+        }
+    }
+
+    @Test
+    fun `Flank · a rusher whose place cannot be reached does something else`() {
+        val start = Vec2(55.0, 25.0)
+        val world = hunt(start)
+        // Walls on all four sides of the nearest place at the soldier's flank.
+        for (side in listOf(-1.6, 1.0)) {
+            world.piece(CoverKind.SANDBAG_WALL, 58.06, 47.41 + side, 61.26, 48.01 + side)
+            world.piece(CoverKind.SANDBAG_WALL, 59.66 + side, 45.81, 60.26 + side, 49.01)
+        }
+        val shots = world.run(900).flatten().count { it is Event.Shot }
+        assertTrue(shots > 0 || distance(start, world.foes[0].pos) > 5, "He has stood there for 30 seconds without a shot")
+    }
+
+    @Test
+    fun `Flank · who sees the soldier from the side near him is there already`() {
+        fun runs(from: Vec2, wall: Boolean): Boolean {
+            val world = hunt(from)
+            world.foes[0].heading = headingOf(place - from)
+            // On hold he makes no plan yet.
+            Pressure.of(world).hold = true
+            world.run(20)
+            if (wall) world.piece(CoverKind.BRICK_WALL, 53.0, 40.0, 53.5, 60.0)
+            world.run(3)
+            Pressure.of(world).hold = false
+            world.run(1)
+            return world.plan().runs
+        }
+        assertFalse(runs(Vec2(58.0, 52.0), wall = false))
+        assertTrue(runs(Vec2(58.0, 52.0), wall = true), "He lost sight of him behind the wall")
+        assertTrue(runs(Vec2(65.0, 52.0), wall = false), "Too far away")
+        assertTrue(runs(Vec2(50.0, 42.0), wall = false), "In front")
+    }
+
+    /** The plan of the only man. */
+    private fun World.plan() = Pressure.of(this).flanks.getValue(foes[0].id)
+
+    /** The soldier stands north of a wall, and rushers are south of it. */
+    private fun wall(kind: CoverKind, seed: Long, vararg men: Vec2) = Scenario(
+        "wall", Size(100.0, 100.0), Vec2(43.5, 40.0),
+        cover = listOf(ScenarioCover(kind, Shape.Box(45.0, 40.7, 10.0, 0.6))),
+        foes = men.mapIndexed { i, at -> ScenarioFoe(10L + i, FoeKind.DHAAVA, at) },
+    ).world(seed)
+
+    /** He walks behind the wall and stays ducked there. */
+    private fun World.ducks(each: World.() -> Unit) {
+        while (tick < 960 && status == Status.PLAYING) {
+            rules.step(this, Input(mx = if (tick in 40..59) 1.0 else 0.0, aad = tick >= 60, holdFire = true))
+            each()
+        }
+    }
 }
+

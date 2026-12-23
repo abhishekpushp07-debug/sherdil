@@ -56,6 +56,7 @@ class OrdersTest {
             attempt.wait(ticks(60))
             for (id in 103L..106L) assertTrue(attempt.night.isAtHut(attempt.man(id).pos), "$name: man $id is at ${attempt.man(id).pos}")
             assertTrue(attempt.night.hutHealth < 100.0, name)
+            for (id in 103L..106L) assertTrue(distance(attempt.man(id).pos, attempt.night.orders.getValue(id)) < 0.05, "$name: man $id stops short of his place")
         }
     }
 
@@ -168,6 +169,29 @@ class OrdersTest {
             attempt.night.hutLoss = 0
         }
         assertTrue(attempt.night.isAtHut(attempt.man(104).pos), "He is at ${attempt.man(104).pos}")
+    }
+
+    @Test
+    fun `Orders · nobody fires at a soldier he never saw, and those who meet him near the hut do`() {
+        fun shooters(at: Vec2): Set<Long> {
+            val attempt = attack(at = at)
+            val who = mutableSetOf<Long>()
+            attempt.wait(ticks(60)) { attempt.world.events.filterIsInstance<Event.Shot>().mapTo(who) { it.who } }
+            return who
+        }
+        assertEquals(emptySet(), shooters(Vec2(20.0, 20.0)))
+        assertTrue(shooters(Vec2(84.0, 106.0)).size >= 2)
+    }
+
+    @Test
+    fun `Orders · every man's post is the very place he was sent to`() {
+        val attempt = attack()
+        // N022 moves a man aside when a neighbour is too near. He would then get the same order in every tick and never settle.
+        // In the saddle, in hiding, and on the way to the hut.
+        for (seconds in listOf(19, 79, 142)) {
+            attempt.wait(ticks(seconds) - attempt.world.tick.toInt()) { attempt.night.hutLoss = 0 }
+            for (foe in attempt.world.foes) assertEquals(listOf(attempt.night.orders.getValue(foe.id)), mindOf(attempt.world, foe).route)
+        }
     }
 
     @Test

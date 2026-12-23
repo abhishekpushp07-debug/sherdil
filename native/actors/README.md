@@ -38,13 +38,15 @@ man[Bone.HEAD]; man[Socket.PALM_R]                         // Frames in the worl
 
 Reaches change the arm or leg and the clavicle, never the pelvis or back. The same trunk and target always give the same arm. A point in the world becomes model space through `placement.frame.inverse()`. Raw turns: about +X a hanging limb swings forward, so elbow, hip and shoulder flexion are positive, knee flexion and bowing are negative.
 
-A limb never stretches. The last millimetre before it is straight turns the knee by almost 3 degrees, so keep moving targets inside 99% of `LEG_REACH` and `ARM_REACH`. The solver does not soften this, because a softened foot would leave the ground.
+A limb never stretches. The last millimetre before it is straight turns the knee by almost 3 degrees, so keep hand targets under 98% of `ARM_REACH` from the shoulder and feet under 99% of `LEG_REACH`. The solver does not soften this, because a softened foot would leave the ground.
 
 Waist, spine and chest together turn 45 degrees each way over the pelvis, so he can face his man while his legs follow his path.
 
+Start and blend from `AT_EASE`, never from a bare `Pose()`. That one is the skeleton at zero, with the arms straight down and the hands sunk into the thighs.
+
 ### Hold a gun
 
-Do it in this order. **Any change to the trunk after a reach breaks the hold.**
+Do it in this order. **Any change to the trunk after a reach breaks the hold.** Turn the trunk before the left hand goes to the fore-end.
 
 1. Blend the walk and the upper body.
 2. Turn the trunk. For a long gun about 40 degrees to his right brings the left shoulder forward: `bend(bone, twist = 13.0)` for `WAIST`, `SPINE` and `CHEST`, and turn the head back. Square to the target, his left hand falls short of the fore-end.
@@ -56,6 +58,10 @@ A shouldered long gun uses about 40 of the trunk's 45 degrees to one side. When 
 A palm frame lies in the thing held. Its origin is the middle of the handle, **+Y is the axis the fingers wrap around** with the first finger at the top, and −Z points where a pistol barrel would. A weapon drawn with its grip upright at the origin sits in the right hand with `rifle.at(man[Socket.PALM_R])`. Under a barrel the wrapped axis is the barrel itself, so use `foreEnd`, which also slants the hand as a wrist needs. Where a wrist cannot bend that far, `Miss.degrees` tells how far the hand is turned and `Miss.metres` how far the palm is off.
 
 For a pistol stretch the arm until the grip is 0.54 m or more from the shoulder, or pass `pole = Vec3(1.0, -0.4, 0.0)` for the right hand. With the arm bent to 0.42 m the hand is 26 degrees off.
+
+Always read `Miss.degrees` as well as `Miss.metres`: a palm can sit on the handle and still be turned wrong. Leave the elbow pole out unless a hold needs one, because the arm finds its own elbow and keeps it steady. To grip a helmet, first take the palm's angle from the arm's natural pose, `reachWrist(side, rim)` then `solve(pose)[Socket.PALM_R].turn`, and ask for a handle turned like that.
+
+A knee needs no pole either. It follows the pelvis, standing, prone or supine, and rises as the boot comes forward.
 
 ### Sockets
 

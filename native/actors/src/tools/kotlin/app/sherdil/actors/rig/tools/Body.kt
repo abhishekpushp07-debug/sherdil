@@ -24,8 +24,27 @@ val BODY: Mesh by lazy { merged(PARTS.filterKeys { it !in WORN_OVER }.values) }
 val GAITER: Mesh by lazy { PARTS.getValue("gaiter") }
 val HELMET: Mesh by lazy { PARTS.getValue("helmet") }
 
-/** What every soldier wears before he picks anything up. */
-val SOLDIER: List<Mesh> by lazy { listOf(BODY, GAITER, HELMET) }
+/**
+ * What every soldier wears before he picks anything up, without the skin and hair under his helmet and gaiter.
+ * A phone gets 18,000 triangles for him with all his kit: about 14,000 for these clothes and 4,000 for carrier, belt, pouches and pack.
+ */
+val SOLDIER: List<Mesh> by lazy {
+    val head = PARTS.getValue("head").without { p -> minOf(GAITER_FIELD.at(p), HELMET_PIECE.field.at(p), JACKET.at(p)) < -0.0015 }
+    listOf(merged(PARTS.filterKeys { it != "head" && it !in WORN_OVER }.values + head), GAITER, HELMET)
+}
+
+/** Leaves out the triangles whose three corners are all [hidden]. */
+fun Mesh.without(hidden: (Vec3) -> Boolean): Mesh {
+    val gone = BooleanArray(vertices) { hidden(Vec3(places[it * 3].toDouble(), places[it * 3 + 1].toDouble(), places[it * 3 + 2].toDouble())) }
+    val left = parts.mapValues { (_, all) -> (all.indices step 3).filter { t -> (0..2).any { !gone[all[t + it]] } }.flatMap { t -> (0..2).map { all[t + it] } } }
+    val old = left.values.flatten().distinct()
+    val new = old.withIndex().associate { (i, v) -> v to i }
+    fun floats(of: FloatArray, n: Int) = FloatArray(old.size * n) { of[old[it / n] * n + it % n] }
+    return Mesh(
+        floats(places, 3), floats(normals, 3), floats(uvs, 2), floats(colours, 3), IntArray(old.size * 4) { joints[old[it / 4] * 4 + it % 4] }, floats(weights, 4),
+        left.filterValues { it.isNotEmpty() }.mapValues { (_, all) -> IntArray(all.size) { new.getValue(all[it]) } },
+    )
+}
 
 private val BODY_PIECES = listOf(JACKET_PIECE, TROUSERS_PIECE) + BOOT_PIECES + GLOVE_PIECES + HEAD_PIECES
 

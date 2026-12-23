@@ -89,7 +89,7 @@ sealed interface Action {
     /** Getting up after a roll. He can walk, and nothing else. */
     data class Recover(override val ticksLeft: Int) : Action
 
-    /** Without a way he stays where he is until someone ends the climb. */
+    /** Without a way, as in a save that did not know it, he waits where he is until the time is up. */
     data class Climb(override val ticksLeft: Int, val way: Way? = null) : Action
 }
 
@@ -123,7 +123,10 @@ class Aim {
     var tapped: Long? = null
     var tappedHiddenTicks = 0
 
-    /** Where the soldier last saw him. */
+    /** The foe he keeps facing while a new magazine goes in, when he has no target. */
+    var watched: Long? = null
+
+    /** Where the soldier last saw the one he chose or watches. */
     var tappedAt: Vec2? = null
 
     /** The next target or gun must settle from the beginning. */
@@ -140,6 +143,7 @@ class Aim {
         it.settledGun = settledGun
         it.tapped = tapped
         it.tappedHiddenTicks = tappedHiddenTicks
+        it.watched = watched
         it.tappedAt = tappedAt
     }
 
@@ -150,6 +154,7 @@ class Aim {
         addOptional(settledGun) { add(it) }
         addOptional(tapped) { add(it) }
         add(tappedHiddenTicks)
+        addOptional(watched) { add(it) }
         addOptional(tappedAt) { add(it) }
     }
 }
@@ -436,7 +441,8 @@ interface Event {
     /** Raised is the height of the floor it comes from, above the ground there, as for a body. */
     data class Step(val who: Long, val at: Vec2, val surface: Surface, val radius: Double, val raised: Double = 0.0) : Event
     data class Noise(val who: Long, val at: Vec2, val radius: Double, val raised: Double = 0.0) : Event
-    data class Shot(val who: Long, val weapon: Weapon, val from: Vec2, val to: Vec2, val target: Long) : Event
+    /** A suppressor takes the flash away. */
+    data class Shot(val who: Long, val weapon: Weapon, val from: Vec2, val to: Vec2, val target: Long, val flash: Boolean = true) : Event
 
     /** Someone was hurt. The damage is the health he really lost, and nobody is named for a fall. */
     data class Hit(

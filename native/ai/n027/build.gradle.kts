@@ -9,6 +9,7 @@ dependencies {
     api(project(":n026"))
     // The player's language.
     api("app.sherdil:save:0.1.0")
+    testImplementation(testFixtures("app.sherdil:save:0.1.0"))
 }
 
 tasks.test {
