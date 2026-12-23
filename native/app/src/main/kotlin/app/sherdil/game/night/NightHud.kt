@@ -87,12 +87,12 @@ internal class NightHud(
         var dragged = false
     }
 
-    private val cream = 0xfff8f4e5.toInt()
+    private val cream = FieldLabel.text
     private val gold = 0xffffca68.toInt()
     private val danger = 0xffff806c.toInt()
     private val green = 0xff9cd8ac.toInt()
     private val dark = 0xff101d23.toInt()
-    private val panel = 0xc9142228.toInt()
+    private val panel = FieldLabel.backing
     private val rim = 0x7dd6e7dd
     // Opaque text keeps 6.35:1 contrast even with white snow behind the panel.
     private val ammoDetail = 0xffd6e7dd.toInt()
@@ -182,6 +182,14 @@ internal class NightHud(
         lettering.textSize = size
         lettering.color = color
         drawText(text, x, y, lettering)
+    }
+
+    private fun Canvas.fieldLabel(text: String, x: Float, baseline: Float, size: Float) {
+        lettering.textSize = size
+        val half = FieldLabel.halfWidth(lettering.measureText(text))
+        drawRoundRect(x - half, baseline - FieldLabel.above, x + half, baseline + FieldLabel.below,
+            8f, 8f, ink(panel))
+        label(text, x, baseline, size)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -322,7 +330,8 @@ internal class NightHud(
         drawPath(path, ink(panel))
         drawPath(path, ink(gold, 3.5f))
         restore()
-        label("${distance(man.pos, target).roundToInt()} m", markerX, markerY + 44f, 24f)
+        fieldLabel("${distance(man.pos, target).roundToInt()} m", markerX,
+            FieldLabel.distanceBaseline(markerX, markerY, w), FieldLabel.distanceSize)
     }
 
     private fun bearing(pos: Vec2) =
@@ -384,7 +393,7 @@ internal class NightHud(
             rotate(90f, x, y)
         }
         drawCircle(x + thumbX, y + thumbY, 31f, ink(if (held != null) gold else 0x80f5f1dd.toInt()))
-        if (!moved) label("MOVE", x, y + STICK + 34f, 21f)
+        if (!moved && held == null) fieldLabel("MOVE", x, y + STICK + 34f, FieldLabel.moveSize)
         control(sprint, "Sprint", session.sprinting) {
             for (i in -1..0) {
                 drawLine(-17f, 6f + 14f * i, 0f, -6f + 14f * i, ink(it, 5f))
