@@ -1,0 +1,71 @@
+package app.sherdil.firstnight
+import app.sherdil.rules.*
+import app.sherdil.save.*
+import java.io.File
+import java.util.concurrent.*
+import kotlin.random.Random
+import kotlin.test.*
+
+class ProbeTest {
+    private val m = chowki7(); private val RULES = NIGHT_RULES.withHealHint()
+    private val records = Records(1, { m.place() }, FirstNight.codecs.filter { it.name != NightCodec(m).name } + NightCodec(m), SittingCodec)
+    class R {
+        val refused = sortedMapOf<String, Int>(); var pressable = 0; val runs = mutableListOf<Int>(); val gaps = mutableListOf<Int>()
+        val ends = sortedMapOf<String, Int>(); var saves = 0; var compared = 0; var differ = 0; var lost = 0; var night = 0; var seen = 0; var both5 = 0; var never = 0
+        var never2 = 0
+    }
+    private fun night(seed: Long, plan: Plan, noise: Double, heals: Boolean): R {
+        val r = R(); r.night = 1
+        val a = Attempt(m, RULES, seed); val me = Player(a); val it0 = iterator { plan(me) }; val rnd = Random(seed * 31 + (noise * 1000).toInt())
+        val rules = RULES.withMission()
+        var twin: Attempt? = null; var twinLeft = 0
+        var on = false; var len = 0; var off = 0; var burst: Input? = null; var left = 0; var low = false; var showns = 0; var total = 0
+        while (me.playing && a.world.tick < 30 * 60 * 12) {
+            val base = if (left > 0) burst!! else if (it0.hasNext()) it0.next() else Input()
+            if (left > 0) left--
+            if (left == 0 && rnd.nextDouble() < noise) { left = rnd.nextInt(1, 40); val ang = rnd.nextDouble() * 6.283
+                val p = if (rnd.nextBoolean()) 1.0 else 0.0
+                burst = Input(mx = kotlin.math.cos(ang) * p, my = kotlin.math.sin(ang) * p, sprint = rnd.nextInt(4) == 0, aad = rnd.nextInt(3) > 0, roll = rnd.nextInt(6) == 0, climb = rnd.nextInt(6) == 0,
+                    reload = rnd.nextInt(8) == 0, swap = if (rnd.nextInt(8) == 0) Slot.entries.random(rnd) else null, heal = heals && rnd.nextInt(40) == 0, blind = rnd.nextInt(8) == 0) }
+            a.step(base)
+            val w = a.world; val s = w.soldier; val now = w.healHint != null
+            twin?.let { t -> t.step(base); r.compared++
+                if (t.world.healHint != w.healHint || t.world.fingerprint() != w.fingerprint()) r.differ++
+                if (--twinLeft == 0) twin = null }
+            if (now && !on) { if (showns++ > 0) r.gaps += off; len = 0; r.seen = 1 }
+            if (now) { len++; total++ }
+            if (!now && on) { r.runs += len
+                val why = when { w.status != Status.PLAYING -> "over"; w.events.any { it is Event.HealStarted } -> "healed"; w.events.any { it is Event.Hit && it.target == s.id } -> "hit"
+                    s.shelter == null -> "left"; s.hp >= 60 -> "hp"; else -> "bandage" }
+                r.ends.merge(why, 1, Int::plus) }
+            if (!now) off = if (on) 1 else off + 1
+            on = now
+            if (now) {
+                val t = w.copy(); rules.step(t, base.copy(heal = true, reload = false, swap = null, roll = false, climb = false, mx = 0.0, my = 0.0, take = null, drop = false))
+                if (t.events.any { it is Event.HealStarted }) r.pressable++
+                else { val e = t.events.filterIsInstance<Event.HealRefused>().firstOrNull(); r.refused.merge("${e?.reason} ${s.action?.let { it::class.simpleName }} floor=${Night.of(w).floor}", 1, Int::plus)
+                }
+            }
+            if (twin == null && (now && len == 5 || rnd.nextInt(4000) == 0)) {
+                val c = records.capture(w, 1, 1, a.sitting)
+                if (c is Capture) { val o = records.read(records.write(c)); if (o is Reading.Opened) { r.saves++; twin = Attempt(m, RULES, o.world, o.sitting as Sitting); twinLeft = 300 } else { r.lost++; r.refused.merge("READ $o", 1, Int::plus) } }
+                else { r.lost++; r.refused.merge("CAPTURE $c", 1, Int::plus) }
+            }
+            if (s.hp < 60) low = true
+        }
+        if (on) { r.runs += len }
+        if (showns == 2 && total < 150) r.both5 = 1
+        if (low && showns == 0) r.never = 1
+        return r
+    }
+    @Test fun probe() {
+        val pool = Executors.newFixedThreadPool(4); val out = StringBuilder()
+        for ((name, plan) in listOf("marks" to beginnerByTheMarks, "hut" to beginnerByTheHut, "tank" to tank, "shelf" to shelf, "map" to knowsTheMap, "room" to signalRoom)) for (noise in listOf(0.0, 0.002, 0.01)) {
+            val all = (1L..30L).map { s -> pool.submit(Callable { runCatching { night(s, plan, noise, noise > 0.005) }.getOrElse { it.printStackTrace(); null } }) }.map { it.get() }.filterNotNull()
+            val runs = all.flatMap { it.runs }.sorted(); val gaps = all.flatMap { it.gaps }.sorted()
+            fun mp(f: (R) -> Map<String, Int>) = all.flatMap { f(it).entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() }
+            out.appendLine("$name $noise nights=${all.size} seen=${all.sumOf { it.seen }} neverThoughLow=${all.sumOf { it.never }} pressable=${all.sumOf { it.pressable }} refused=${mp { it.refused }} ends=${mp { it.ends }}\n   runs n=${runs.size} under15=${runs.count { it < 15 }} under60=${runs.count { it < 60 }} median=${runs.getOrNull(runs.size / 2)} short=${runs.take(12)} gaps=${gaps.take(12)} bothUnder5s=${all.sumOf { it.both5 }} saves=${all.sumOf { it.saves }} bad=${all.sumOf { it.lost }} compared=${all.sumOf { it.compared }} differ=${all.sumOf { it.differ }}")
+        }
+        pool.shutdown(); File("build/probe.txt").writeText(out.toString())
+    }
+}
