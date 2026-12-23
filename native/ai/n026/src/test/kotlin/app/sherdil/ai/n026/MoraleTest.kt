@@ -1111,7 +1111,7 @@ class MoraleTest {
 
     @Test
     fun `Morale · tying yields intel once`() {
-        val foes = List(9) { ScenarioFoe(it + 1L, FoeKind.BANDOOKCHI, Vec2(40.0 + it, 30.0)) }
+        val foes = List(9) { ScenarioFoe(it + 1L, FoeKind.BANDOOKCHI, Vec2(40.0 + it, 30.0), always = it == 0) }
         val squads = SquadPlan(listOf(PlannedSquad(1, (1L..6L).toList()), PlannedSquad(2, (7L..9L).toList())))
         val (knows, silent, running, dead, tiedBefore) = foes.map { it.id }
         world = Scenario("intel", Size(100.0, 100.0), soldier = Vec2(50.0, 50.0), foes = foes, setups = listOf(squads, Knowledge(mapOf(knows to "bridge")))).world(7)
