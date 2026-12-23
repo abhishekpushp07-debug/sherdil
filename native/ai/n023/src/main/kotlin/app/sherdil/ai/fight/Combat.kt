@@ -92,11 +92,7 @@ internal fun seconds(seconds: Double) = (seconds * TICKS_PER_SECOND).roundToInt(
 /** One tick of a man who is near and may fight. Everything he does follows from the last place he knew. */
 internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     val mind = mindOf(world, foe)
-    val threat = when (val state = mind.state) {
-        is State.Combat -> state.lastKnown
-        is State.Lost -> state.lastKnown
-        else -> null
-    }
+    val threat = threatTo(world, foe)
     if (threat == null) {
         fighting.standDown(foe)
         return
@@ -120,7 +116,10 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
         else -> old.spot == null && old.step != Step.FIRE && (old.step != Step.TELL || fighter.tried == null) && fighting.mayChoose(world, foe, threat)
     }
     val gun = fighting.gunOf(world, foe)
+    val ducks = mind.state is State.Alert
     val plan = (if (again) begin(world, fighting, foe, threat) else checkNotNull(old)).look(world, foe, fighter, gun)
+        // Nobody rises to fire at a man he has not even seen. His reaction time begins when he does.
+        .let { if (ducks) it.copy(step = if (it.step in UP) Step.DOWN else it.step, unseen = 0, ready = world.tick + maxOf(reaction(world, foe), seconds(TELL_SECONDS) + 1)) else it }
     if (plan.step != Step.FIRE) trigger(gun, held = false)
     if (plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
     fighter.plan = when (plan.step) {
@@ -134,8 +133,10 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
     val hidden = now?.step == Step.DOWN && now.spot != null && distance(foe.pos, now.spot.at) <= THERE_METRES
     // In the open he kneels only to change his magazine.
     val low = hidden || now?.step == Step.DOWN && now.spot == null && gun.rounds == 0
-    mind.pose = if (low) Pose.KNEEL else Pose.AIM
-    foe.stance = if (low) Stance.CROUCH else Stance.STAND
+    // Far shots drive him right down where he found no cover.
+    val flat = ducks && now?.step == Step.DOWN && now.spot == null
+    mind.pose = if (flat) Pose.LIE else if (low) Pose.KNEEL else Pose.AIM
+    foe.stance = if (flat) Stance.PRONE else if (low) Stance.CROUCH else Stance.STAND
     // He can be hit beside his cover until he is behind it again.
     foe.posture = if (now?.spot != null && now.step != Step.RUN && !hidden) Posture.PEEK else Posture.OPEN
 }
