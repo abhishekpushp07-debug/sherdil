@@ -26,6 +26,9 @@ sealed class View(val name: String, val every: Int) {
     /** Men nearer to the lens than this are left out, or they would hide the one it shows. */
     open val nearest = 0.0
 
+    /** The one man it shows, or null when it shows everybody. */
+    open val man: Long? = null
+
     /** Called once after every tick, so that a camera can swing after somebody. Null when there is nobody left to show. */
     abstract fun follow(world: World, men: Map<Long, Man>): Camera?
     open fun mark(world: World, notes: List<Note>, camera: Camera, on: Graphics2D) = Unit
@@ -100,6 +103,7 @@ class Player(private val behind: Double = PLAYER_BEHIND) : View(if (behind == PL
  * clockwise from the way he faces, and [lens] is its angle of view: a narrow one stands far off, as the player does.
  */
 class Follow(private val id: Long, name: String = "follow", private val round: Double = 45.0, private val lens: Double = 30.0) : View("$name$id", 1) {
+    override val man = id
     override val nearest = 3.0
     private val swing = Swing(0.05)
     private val footfalls = mutableListOf<Long>()
@@ -126,6 +130,7 @@ class Follow(private val id: Long, name: String = "follow", private val round: D
  * that has to read it. The eyes stay up even while the soldier ducks.
  */
 class Eyes(private val id: Long) : View("eyes$id", 1) {
+    override val man = id
     override val nearest = 2.0
 
     override fun follow(world: World, men: Map<Long, Man>): Camera? {
@@ -144,7 +149,7 @@ class Eyes(private val id: Long) : View("eyes$id", 1) {
 }
 
 /** From high on one side, standing still, to show how the men move together. */
-class High(private val camera: Camera) : View("high", 3) {
+class High(private val camera: Camera, ids: Set<Long>) : View("high" + ids.joinToString("-"), 3) {
     private val shots = mutableListOf<Event.Shot>()
 
     override fun follow(world: World, men: Map<Long, Man>): Camera {
@@ -225,5 +230,17 @@ fun high(take: Take, ids: Set<Long>, from: Double, until: Double): High {
     val middle = level.right * ((left + right) / 2) + level.up * ((low + top) / 2) + level.ahead * ((near + far) / 2)
     // Room for the men themselves and their labels.
     val height = maxOf((top - low) * 1.15 + 5, ((right - left) * 1.1 + 5) * HEIGHT / WIDTH)
-    return High(looking(middle, height))
+    return High(looking(middle, height), ids)
+}
+
+/** A camera that stands still at one side of the place where a man falls. It plays the take once to find it. */
+class Still(override val man: Long, private val camera: Camera) : View("fall$man", 1) {
+    override fun follow(world: World, men: Map<Long, Man>) = camera
+}
+
+fun fall(take: Take, id: Long, until: Double): Still {
+    fun foe() = take.world.foe(id)
+    while (take.world.tick < until * TICKS_PER_SECOND && foe().let { it == null || it.hp > 0 }) take.step()
+    val foe = requireNotNull(foe()) { "Man $id does not come before $until s" }
+    return Still(id, Camera.around(take.world.place(foe.pos) + Vec3.UP * 0.7, Math.toDegrees(foe.heading) + 90, height = 3.2, above = 12.0, lens = 30.0))
 }
