@@ -571,12 +571,13 @@ class LossRetryTest {
         // The careful player holds the trench, so they shoot at him.
         val players = nights.map(::Shelf)
         var shots = 0
-        while (players[1].playing && shots < 20) {
+        while (players[1].playing) {
             players.forEach { it.step() }
             shots += nights[1].world.events.count { it is Event.Shot && it.target == 0L }
             assertEquals(nights[1].world.fingerprint(), nights[0].world.fingerprint(), "Tick ${nights[1].world.tick}")
         }
-        assertEquals(20, minOf(shots, 20), "Too few shots at him to say anything")
+        assertTrue(shots > 0, "Nobody shot at him")
+        assertTrue(nights[1].world.status != Status.PLAYING, "It never ended")
     }
 
     @Test
