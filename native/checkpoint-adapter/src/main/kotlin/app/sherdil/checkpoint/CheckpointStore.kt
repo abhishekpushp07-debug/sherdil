@@ -111,13 +111,15 @@ private val FULL = listOf("ENOSPC", "No space left on device", "EDQUOT", "Disk q
 
 /**
  * The latest checkpoint, the one before it in the same run, and the last one of an earlier run, in one folder.
- * A run is one attempt on one map. Only one thread may use the store at a time.
+ * A run is one attempt on one map. Use one store for a folder. A call waits until the one before it is done, because in the
+ * middle of a save the newest one has no place.
  */
 class CheckpointStore(private val files: Files, private val records: Records) {
     /** What a player who starts on this level can go on with. Sherdil has no checkpoints, so it is not offered one of another level. */
     fun offer(difficulty: Difficulty): Found = if (difficulty == Difficulty.SHERDIL) Found.Nothing else open()
 
     /** The newest save that is whole. */
+    @Synchronized
     fun open(): Found {
         val silent = LinkedHashMap<String, IOException>()
         var first: Reading? = null
@@ -142,6 +144,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
     }
 
     /** At every moment the old save or the new one is whole on the disk, under a name that open() looks at. */
+    @Synchronized
     fun save(capture: Capture): Saved = try {
         val (there, silent) = lookAtAll()
         if (there.values.any { it is Reading.TooNew }) Saved.BlockedByNewer
@@ -210,6 +213,7 @@ class CheckpointStore(private val files: Files, private val records: Records) {
      * Give it the silent files that the player was asked about, from CouldNotRead or Failed. They are kept aside too when they
      * do not answer in two looks. When any other file does not answer, it may be the good one, so nothing at all is moved.
      */
+    @Synchronized
     fun clearTheWay(silent: Set<String> = emptySet()): Saved = try {
         val once = lookAtAll()
         val (there, still) = if (once.second.isEmpty()) once else lookAtAll()
@@ -340,7 +344,7 @@ class ProfileStore(private val files: Files) {
 
 /**
  * Writes on one thread of its own. A newer capture replaces one that still waits, and an older one never lands after it.
- * While it runs, nobody else may use the store, so close it before a save is opened.
+ * Close it before a save is opened, because one that still waits would land afterwards.
  */
 class SaveWorker(private val store: CheckpointStore, private val onSaved: (Capture, Saved) -> Unit) {
     private val lock = ReentrantLock()

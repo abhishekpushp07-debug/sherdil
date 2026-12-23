@@ -1,0 +1,13 @@
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+index 8fc5fbb61..5c496e920 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+@@ -126,7 +126,7 @@ internal fun fight(world: World, fighting: Fighting, foe: Foe) {
+     if (plan.step != Step.FIRE) trigger(gun, held = false)
+     if (plan.step != Step.RUN && threat != foe.pos) face(world, foe, headingOf(threat - foe.pos))
+     fighter.plan = when (plan.step) {
+-        Step.RUN -> run(world, foe, fighter, plan, threat)
++        Step.RUN -> if (ducks && old == null) plan else run(world, foe, fighter, plan, threat)
+         Step.DOWN -> hide(world, fighting, foe, plan, gun, threat)
+         Step.LOOK -> look(world, foe, fighter, plan, gun, threat)
+         Step.TELL -> if (world.events.any { it == Acted(foe.id, Act.SHOT) }) fire(world, foe, fighter, plan.copy(step = Step.FIRE), gun, threat) else plan

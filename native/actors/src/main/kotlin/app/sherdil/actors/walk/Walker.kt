@@ -43,7 +43,7 @@ private const val APART = 0.3
 
 /** Moves one body's limbs by what the finished ticks of the world show. It only reads the world. */
 class Walker internal constructor(val id: Long, seed: Long, private val newFloor: () -> Floor) {
-    constructor(id: Long, seed: Long = 0) : this(id, seed, ::Behind)
+    constructor(id: Long, seed: Long = 0) : this(id, seed, ::Grounded)
 
     private val habits = Habits(id, seed)
 

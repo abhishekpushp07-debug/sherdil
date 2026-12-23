@@ -118,7 +118,12 @@ class BreakTest {
         assertEquals(listOf(SpotState.EMPTY, SpotState.ARMED), Night.of(world).spots)
     }
 
-    /** Two men in the first group, who come through one place each. */
+    /** He stands on both places of the second row where the pair could come in. */
+    private fun World.fillSecondRow() {
+        foes += Foe(92, FoeKind.BANDOOKCHI, Vec2(50.95, 97.0), hp = 100.0, Routine.Stand)
+    }
+
+    /** Two men in the first group. */
     private val pair = (Yard.STEPS[2] as Step.Defend).let { defend ->
         val men = listOf(10L to 50.0, 13L to 52.0).map { (id, x) -> ScenarioFoe(id, FoeKind.BANDOOKCHI, Vec2(x, 99.0)) }
         val probes = listOf(defend.probes[0].copy(men = men)) + defend.probes.drop(1)
@@ -126,15 +131,19 @@ class BreakTest {
     }
 
     @Test
-    fun `Break · men come one behind the other, face their goal and step over the fallen`() {
-        val world = attacked(pair) { foes += Foe(90, FoeKind.BANDOOKCHI, Vec2(50.4, 99.0), hp = 100.0, Routine.Stand) }
+    fun `Break · men come together once the way is free, face their goal and step over the fallen`() {
+        val world = attacked(pair) {
+            foes += Foe(90, FoeKind.BANDOOKCHI, Vec2(50.4, 99.0), hp = 100.0, Routine.Stand)
+            fillSecondRow()
+        }
         world.play(1, quiet)
         assertEquals(null, world.foe(10), "Somebody stands in his place")
-        val second = world.foe(13)!!
-        assertEquals(headingOf(Vec2(50.0, 55.0) - second.pos), second.heading)
+        assertEquals(null, world.foe(13), "He waits for the other one")
         world.foe(90)!!.hp = 0.0
         world.play(1, quiet)
         assertEquals(Vec2(50.0, 99.0), world.foe(10)?.pos)
+        val second = world.foe(13)!!
+        assertEquals(headingOf(Vec2(50.0, 55.0) - second.pos), second.heading)
     }
 
     @Test
@@ -214,6 +223,7 @@ class BreakTest {
         val probes = listOf(defend.probes[0], defend.probes[1].copy(men = second), defend.probes[2])
         val world = attacked(Mission(Yard.SCENARIO, pair.steps.map { if (it is Step.Defend) it.copy(probes = probes) else it })) {
             for ((id, x) in listOf(90L to 50.0, 91L to 52.0)) foes += Foe(id, FoeKind.BANDOOKCHI, Vec2(x, 99.0), hp = 100.0, Routine.Stand)
+            fillSecondRow()
         }
         world.play(300, quiet)
         assertEquals(null, world.foe(10) ?: world.foe(13))
