@@ -13,6 +13,8 @@ import java.io.IOException
 /** What a fresh start finds on the disk. Finding never changes a file. */
 sealed interface Found {
     data object Nothing : Found
+
+    /** The world still has the fingers that were on the screen. The README of this module says what to do before the first tick. */
     data class Game(val header: Header, val world: World, val from: Generation) : Found
 
     /** A save belongs to a newer game. */
@@ -102,26 +104,39 @@ class CheckpointStore(private val files: Files, private val records: Records) {
 }
 
 /**
- * The player's profile, in two files with the same content, so that losing one loses nothing.
+ * The player's profile, in two files with the same content. One sound file is enough to go on.
  * Every function throws IOException when the disk does not answer or did not keep what was written.
+ * Use one store for a folder. The README of this module says what the host must do, above all to pay whatever a call returns.
  */
 class ProfileStore(private val files: Files) {
     /** A new profile when there is none that this game can read. */
-    fun open(): Profile = together(NAMES.map(::read))
+    fun open(): Profile {
+        var problem: IOException? = null
+        val found = NAMES.map { name ->
+            try {
+                read(name)
+            } catch (broken: IOException) {
+                problem = broken
+                null
+            }
+        }
+        // Without a sound file, a file that does not answer may still hold everything.
+        return if (found.all { it == null }) problem?.let { throw it } ?: Profile() else together(found)
+    }
 
-    /** Saves the player's preferences. Attempts and results are counted only by the two functions below. */
+    /** Saves the player's preferences. Attempts and results are counted only by the two functions below. Answers with the results to pay now. */
+    @Synchronized
     fun save(profile: Profile): Set<Claim> = update { it.copy(language = profile.language) }
 
-    /** The host calls this before the first tick of a new attempt. Without it the attempt is never paid. */
+    /** Call it once, before the first tick of a new attempt, and never on a resume. Answers with the results to pay now. */
+    @Synchronized
     fun begin(attempt: Long): Set<Claim> = update { it.copy(attempts = it.attempts + attempt) }
 
     /**
-     * Records a result and answers with what the host must pay now. An attempt that this profile does not know gets
-     * nothing, because nobody can tell what it was paid.
-     *
-     * A result is never paid twice, and in two rare cases it is never paid. One file is lost while only the other one had
-     * the new result. Or the game ends after this answer and before the host has paid, so pay at once and save it.
+     * Records a result and answers with the results to pay now. An attempt that this profile does not know gets nothing,
+     * because nobody can tell what it was paid. The README names the two rare cases in which a result is never paid.
      */
+    @Synchronized
     fun claim(claim: Claim): Set<Claim> {
         // With two sound files, a failure between them shows later that the result was not paid.
         if (NAMES.any { read(it) == null }) update { it }
