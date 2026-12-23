@@ -671,4 +671,70 @@ class LootTest {
         assertEquals(listOf("frag" to 4), world.stacks())
         assertTrue(world.items.single().count > 50)
     }
+
+    @Test
+    fun `Loot · a drop button that slides to another thing drops only the first`() {
+        val world = world()
+        world.soldier.bag += listOf(Stack("bandage", 2), Stack("frag", 2))
+        rules.step(world, drop("bandage", 1))
+        rules.step(world, drop("frag", 1))
+        rules.step(world, drop("frag", 2))
+        assertEquals(listOf("bandage" to 1, "frag" to 2), world.stacks())
+    }
+
+    @Test
+    fun `Loot · putting something down makes room for what he takes in the same tick`() {
+        val world = world(lying(3, "medkit", 0.5))
+        world.soldier.bag += Stack("frag", 4)
+        rules.step(world, Input(take = 3, dropPack = DropPack("frag", 4)))
+        assertEquals(listOf("medkit" to 1), world.stacks())
+        assertEquals(listOf(Event.Dropped("frag", 4), Event.Picked("medkit", 1)), world.trades())
+    }
+
+    @Test
+    fun `Loot · held is per pile, and a turn back too early keeps it`() {
+        val world = world()
+        rules.step(world, drop("ammo_5.56_ball", 30))
+        val here = world.soldier.pos
+        world.addItem("ammo_5.56_ball", here, 7)
+        rules.step(world, Input())
+        assertEquals(67, world.soldier.ammo[Calibre.MM556])
+        for (x in listOf(1.2, 0.0, 1.4, 0.0)) { world.soldier.pos = Vec2(here.x + x, here.y); rules.step(world, Input()) }
+        assertEquals(67, world.soldier.ammo[Calibre.MM556])
+        val copy = world.copy()
+        for (w in listOf(world, copy)) for (x in listOf(1.6, 0.0)) { w.soldier.pos = Vec2(here.x + x, here.y); rules.step(w, Input()) }
+        assertEquals(97, world.soldier.ammo[Calibre.MM556])
+        assertEquals(world.fingerprint(), copy.fingerprint())
+    }
+
+    @Test
+    fun `Loot · dropping during a reload never makes a round`() {
+        for (count in 1..90 step 7) {
+            val world = world()
+            world.soldier.gun!!.rounds = 3
+            rules.step(world, Input(reload = true))
+            repeat(20) { rules.step(world, Input()) }
+            rules.step(world, drop("ammo_5.56_ball", count))
+            repeat(120) { rules.step(world, Input()) }
+            assertEquals(93, world.soldier.ammo[Calibre.MM556] + world.soldier.gun!!.rounds + world.items.sumOf { it.count })
+        }
+    }
+
+    @Test
+    fun `Loot · rounds that fell with a pack swap wait for him like any other drop`() {
+        val world = world(lying(3, "pack1", 0.5))
+        val soldier = world.soldier
+        soldier[Slot.LONG1] = world.newGun(Weapon.AK)
+        soldier.pack = 3
+        soldier.ammo.add(Calibre.MM556, 150)
+        soldier.ammo.add(Calibre.MM762, 150)
+        rules.step(world, Input(take = 3))
+        val pile = world.items.single { it.itemId == "ammo_7.62_ball" }
+        val fallen = pile.count
+        soldier.ammo.take(Calibre.MM556, 100)
+        world.items.removeAll { it.itemId == "pack3" }
+        repeat(10) { rules.step(world, Input()) }
+        assertEquals(fallen, pile.count)
+        assertEquals(pile.id, offeredItem(world)?.id)
+    }
 }
