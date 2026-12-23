@@ -7,11 +7,14 @@ import app.sherdil.actors.rig.Vec3
 import app.sherdil.actors.rig.palm
 import app.sherdil.actors.rig.Side
 import app.sherdil.actors.rig.solve
+import app.sherdil.rules.Cover
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.Foe
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
 import app.sherdil.rules.Routine
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Shape
 import app.sherdil.rules.Size
 import app.sherdil.rules.Soldier
 import app.sherdil.rules.Stance
@@ -26,15 +29,18 @@ import kotlin.test.assertTrue
 private val GUNS = Weapon.entries - Weapon.KHUKRI - Weapon.ROCKET - Weapon.UBGL
 
 class CarryTest {
-    private fun play(id: Long, weapon: Weapon, ticks: Int, stance: Stance = Stance.STAND, aimsFrom: Int = Int.MAX_VALUE, target: Vec3? = null): List<FoeMoment> {
+    private fun play(id: Long, weapon: Weapon, ticks: Int, stance: Stance = Stance.STAND, aimsFrom: Int = Int.MAX_VALUE, target: Vec3? = null, wall: Double? = null, ducks: Int = Int.MAX_VALUE): List<FoeMoment> {
         val world = World(
             seed = 5, size = Size(60.0, 60.0), soldier = Soldier(0, Vec2(30.0, 50.0), 100.0), nextId = 1000,
+            cover = listOfNotNull(wall?.let { Cover(500, CoverKind.SANDBAG_WALL, Shape.Box(26.0, 30.0 + it, 8.0, 0.6), 1.0) }),
             foes = listOf(Foe(id, FoeKind.BANDOOKCHI, Vec2(30.0, 30.0), 100.0, Routine.Stand).also { it.heading = PI; it.stance = stance }),
         )
         val body = FoeBody(id)
         return List(ticks) { tick ->
+            if (tick >= ducks) world.foes[0].stance = Stance.CROUCH
             Rules.EMPTY.step(world, Input())
-            val doing = if (tick < aimsFrom) Doing(Deed.WATCH, 0, target = target, weapon = weapon) else Doing(Deed.AIM, aimsFrom + 1L, 15, Vec3(30.0, 1.6, 50.0), weapon)
+            // The warning lingers for some ticks after the last shot, as the cues have it.
+            val doing = if (tick < aimsFrom || tick > ducks.toLong() + 3) Doing(Deed.WATCH, 0, target = target, weapon = weapon) else Doing(Deed.AIM, aimsFrom + 1L, 15, Vec3(30.0, 1.6, 50.0), weapon)
             body.observe(world, doing)
             body.sample(1.0)!!
         }
@@ -99,6 +105,21 @@ class CarryTest {
             val take = play(id, weapon, 30, aimsFrom = 20).map { solve(it.pose, it.placement) }
             val moved = (take[22][Bone.FOREARM_R].at - take[19][Bone.FOREARM_R].at).length
             assertTrue(moved > 0.035, "$weapon, man $id: his elbow has moved $moved m")
+        }
+    }
+
+    @Test
+    fun `Carry · behind cover the gun and both hands stay out of it, low, on the way up, over the top and down again`() {
+        for (weapon in GUNS) for (id in 1L..12L) for (far in listOf(0.4, 0.5, 0.7)) for (stance in listOf(Stance.STAND, Stance.CROUCH)) {
+            val take = play(id, weapon, 70, stance, aimsFrom = if (stance == Stance.STAND) 20 else Int.MAX_VALUE, wall = far, ducks = 40)
+            for ((tick, man) in take.withIndex()) {
+                val bones = solve(man.pose, man.placement)
+                val sockets = SOCKETS.getValue(weapon)
+                val points = List(5) { man.gun!!.frame * (sockets.muzzle * (it / 4.0)) } + listOf(Socket.PALM_L, Socket.PALM_R).map { bones[it].at }
+                val deep = points.maxOf { p -> minOf(1.0 - p.y, p.z - 30.0 - far) }
+                assertTrue(deep < 0.02, "$weapon, man $id, $stance, $far m from the wall, tick $tick: $deep m inside")
+                assertTrue((bones[Socket.PALM_L].at - man.gun!!.frame * sockets.support!!.at).length < 0.001, "$weapon, man $id, $stance, tick $tick: his left hand")
+            }
         }
     }
 }

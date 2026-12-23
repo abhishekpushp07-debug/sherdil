@@ -96,8 +96,10 @@ internal class Carry(id: Long, seed: Long) {
             pose.turnHead(away)
         }
         val pistol = weapon == Weapon.PISTOL
-        val at = pose.frame(Bone.CHEST).at + facing * (if (pistol) BELLY else hand) + Vec3.UP * (0.006 * now.breath)
-        val turn = facing * turnY(if (pistol) left / 8 else left) * turnX(-(if (pistol) 40 + down / 4 else down)) * turnZ(if (pistol) 0.0 else roll)
+        // Behind cover he holds it upright before his chest, with no room for the barrel ahead of him.
+        val at = pose.frame(Bone.CHEST).at + facing * mix(if (pistol) BELLY else hand, if (pistol) BREAST else CLOSE, now.tuck) + Vec3.UP * (0.006 * now.breath)
+        val way = if (pistol) turnY(left / 8) * turnX(-40 - down / 4) else turnY(left) * turnX(-down) * turnZ(roll)
+        val turn = facing * if (now.tuck > 0.0) slerp(way, if (pistol) UP_CLOSE else UPRIGHT, now.tuck) else way
         val sockets = SOCKETS.getValue(weapon)
         val support = sockets.support!!
         // A long gun comes so near that his left arm stays a little bent.
@@ -135,6 +137,14 @@ internal class Carry(id: Long, seed: Long) {
         /** The right hand with a pistol, before his belly. */
         val BELLY = Vec3(0.04, -0.24, -0.30)
 
+        /** The same behind cover, nearer and with the muzzle up. */
+        val BREAST = Vec3(0.05, -0.16, -0.26)
+        val UP_CLOSE = turnY(8.0) * turnX(60.0)
+
+        /** A long gun behind cover. */
+        val CLOSE = Vec3(0.08, -0.27, -0.22)
+        val UPRIGHT = turnY(20.0) * turnX(72.0) * turnZ(-50.0)
+
         /** Where the right elbow points when he aims a long gun: out to the side, which the player sees from the front.*/
         val WING = Vec3(1.0, -0.1, 0.2)
 
@@ -144,7 +154,7 @@ internal class Carry(id: Long, seed: Long) {
 }
 
 /** What changes from moment to moment. [up] brings the gun from 0 to 1, and [lead] his trunk, head and elbow a little sooner, so that a warning shows at once. */
-internal class Carrying(val up: Double, val lead: Double, val breath: Double, val alert: Double, val dip: Double, val twist: Double, val free: Double, val off: Double)
+internal class Carrying(val up: Double, val lead: Double, val breath: Double, val alert: Double, val dip: Double, val twist: Double, val free: Double, val off: Double, val tuck: Double)
 
 /** Turns the shoulders about his own spine, over still hips, by so many degrees to his left, and gives the motion that whatever goes with his chest makes. */
 internal fun Pose.twist(degrees: Double): Frame {

@@ -32,6 +32,7 @@ import app.sherdil.actors.rig.tools.sheet
 import app.sherdil.actors.rig.turnY
 import app.sherdil.rules.Cause
 import app.sherdil.rules.Cover
+import app.sherdil.rules.CoverKind
 import app.sherdil.rules.DT
 import app.sherdil.rules.Event
 import app.sherdil.rules.Foe
@@ -227,15 +228,17 @@ private fun raise(weapon: Weapon, id: Long) =
  * It answers for the seconds from [from] on, 60 pictures a second.
  */
 fun staged(
-    weapon: Weapon, seconds: Double, from: Double = 0.5, doing: (Long) -> Doing = { Doing(Deed.AIM, 0, 1, Vec3(30.0, 1.6, 50.0), weapon) }, id: Long = 1, events: (Int) -> List<Event>,
+    weapon: Weapon, seconds: Double, from: Double = 0.5, doing: (Long) -> Doing = { Doing(Deed.AIM, 0, 1, Vec3(30.0, 1.6, 50.0), weapon) }, id: Long = 1,
+    cover: List<Cover> = emptyList(), stance: (Long) -> Stance = { Stance.STAND }, events: (Int) -> List<Event>,
 ): (Double) -> FoeMoment {
     val world = World(
-        seed = 5, size = Size(60.0, 60.0), soldier = Soldier(0, Vec2(30.0, 50.0), 100.0), nextId = 100,
+        seed = 5, size = Size(60.0, 60.0), soldier = Soldier(0, Vec2(30.0, 50.0), 100.0), nextId = 100, cover = cover,
         foes = listOf(Foe(id, FoeKind.BANDOOKCHI, Vec2(30.0, 30.0), 100.0, Routine.Stand).also { it.heading = Math.PI }),
     )
     val body = FoeBody(id)
     val start = (from / DT).toInt()
     val take = (-start..ceil(seconds / DT).toInt()).flatMap { tick ->
+        world.foes[0].stance = stance(world.tick + 1)
         Rules.EMPTY.with(Stage.FIRE) { it.events += events(tick) }.step(world, Input())
         body.observe(world, doing(world.tick))
         listOf(body.sample(0.5)!!, body.sample(1.0)!!)
@@ -250,6 +253,15 @@ private fun burst(weapon: Weapon, vararg ticks: Int) = staged(weapon, 0.5) { tic
 private fun struck(from: Vec2, deed: Deed, vararg ticks: Int) = staged(Weapon.AK, 0.8, doing = { Doing(deed, 0, 1, null, Weapon.AK) }) { tick ->
     if (tick in ticks) listOf(Event.Hit(0, 1, Vec2(30.0, 30.0), 34.0, Cause.BULLET, from, Weapon.INSAS, null, false)) else emptyList()
 }
+
+/** Sandbags half a metre before his face. */
+private val BAGS = listOf(Cover(500, CoverKind.SANDBAG_WALL, Shape.Box(28.5, 30.5, 3.0, 0.6), 1.0))
+
+/** He crouches behind the bags, rises for a warning, and goes down again. */
+private fun rising(weapon: Weapon, id: Long) = staged(
+    weapon, 2.0, 1.0, { tick -> if (tick !in 35..62) Doing(Deed.WATCH, 0, target = Vec3(30.0, 1.6, 50.0), weapon = weapon) else Doing(Deed.AIM, 35, 15, Vec3(30.0, 1.6, 50.0), weapon) },
+    id, BAGS, { if (it in 35..62) Stance.STAND else Stance.CROUCH },
+) { emptyList() }
 
 private val LOOKS: Map<String, () -> Unit> = mapOf(
     "today" to { shot().let { take -> film("foe-today", 1.6) { take[(it * 60).toInt().coerceAtMost(take.lastIndex)] } } },
@@ -278,6 +290,11 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
     "hit-small" to {
         val rows = listOf(struck(Vec2(30.0, 50.0), Deed.WATCH, 1), struck(Vec2(30.0, 50.0), Deed.AIM, 1), struck(Vec2(50.0, 30.0), Deed.WATCH, 1))
         small("foe-hit-small", 10, rows.flatMap { motion -> List(10) { "%.2f s".format(it / 15.0) to motion(it / 15.0) } })
+    },
+    "cover" to {
+        film("foe-cover-ak", 1.6, 18, Ground(cover = BAGS), motion = rising(Weapon.AK, 1))
+        film("foe-cover-pistol", 1.6, 12, Ground(cover = BAGS), motion = rising(Weapon.PISTOL, 2))
+        film("foe-cover-lmg", 1.6, 12, Ground(cover = BAGS), motion = rising(Weapon.LMG, 3))
     },
     "ends" to { ends("foe-ends", FoeKind.entries.map { it.name.lowercase() to shot(it).last() }) },
 )
