@@ -2,6 +2,7 @@ package app.sherdil.firstnight
 
 import app.sherdil.rules.Action
 import app.sherdil.rules.Cause
+import app.sherdil.rules.Feed
 import app.sherdil.rules.Hit
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
@@ -99,6 +100,19 @@ class HealHintTest {
         assertFalse(swap.step(STEADY - 2).shown)
         assertTrue(swap.step().shown)
 
+        // He gets up behind the cover after a roll.
+        val rolled = Hurt().apply { man.action = Action.Recover(ticksLeft = 30) }
+        while (rolled.man.action != null) assertFalse(rolled.step().shown)
+        assertTrue(rolled.step(STEADY).shown)
+
+        // A belt past its middle cannot be given up.
+        val belt = Hurt().apply {
+            man[man.hand] = world.newGun(Weapon.entries.first { it.feed == Feed.BELT }).also { it.rounds = 3 }
+            man.ammo.add(checkNotNull(man.gun?.weapon?.calibre), 100)
+        }.step(STEADY)
+        assertFalse(belt.step(input = COVER.copy(reload = true)).shown)
+        assertIs<Action.Reload>(belt.man.action)
+
         // A reload he would give up for it.
         val reload = Hurt().apply { checkNotNull(man.gun).rounds = 3 }.step(STEADY)
         assertTrue(reload.step(input = COVER.copy(reload = true)).shown)
@@ -126,6 +140,11 @@ class HealHintTest {
         assertFalse(hit.hit().shown, "It stays although he is hit")
         assertEquals(60, hit.untilItChanges())
         assertEquals(360 - 100, hit.untilItChanges())
+
+        val halfASecond = Hurt().step(STEADY - 1 + 345).hit()
+        assertEquals(listOf(60, 15), List(2) { halfASecond.untilItChanges() })
+        val less = Hurt().step(STEADY - 1 + 346).hit()
+        assertEquals(listOf(901, 360, 0), List(3) { less.untilItChanges() }, "It came back only to blink")
 
         val left = Hurt().step(STEADY - 1 + 100).leaveAndReturn()
         assertTrue(left.shown)

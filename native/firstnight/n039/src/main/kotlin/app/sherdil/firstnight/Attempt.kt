@@ -11,9 +11,9 @@ import app.sherdil.save.forgetFingers
 /** One sitting with a mission: the world he plays, and the place a loss sends him back to. */
 class Attempt(
     private val mission: Mission, private val given: Rules, world: World, val sitting: Sitting,
-    private val hut: String = Word.HUT.hinglish, val slot: SaveSlot = SaveSlot.CAMPAIGN,
+    private val hut: String = Word.HUT.hinglish, val slot: SaveSlot,
 ) {
-    /** The night from its beginning. The other way goes on with a world and a sitting that came from a save. */
+    /** The night from its beginning. The other way goes on with a world and a sitting that came from a save, which does not know its slot. */
     constructor(
         mission: Mission, rules: Rules, seed: Long, options: Options = Options(), hut: String = Word.HUT.hinglish, slot: SaveSlot = SaveSlot.CAMPAIGN,
     ) : this(mission, rules, mission.start(seed, options), Sitting(), hut, slot)

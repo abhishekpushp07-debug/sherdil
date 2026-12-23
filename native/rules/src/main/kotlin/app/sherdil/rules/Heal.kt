@@ -28,7 +28,8 @@ internal fun startHeal(world: World) {
     if (!world.controls.heal || world.lastControls.heal || soldier.hp <= 0.0) return
     val remedy = remedyFor(soldier)
     val refused = when {
-        soldier.healing -> NoHealing.BUSY
+        // Whatever ended it in this tick, the same press must not use a second thing.
+        soldier.healing || world.events.any { it is Event.HealEnded } -> NoHealing.BUSY
         soldier.hp >= Player.HP - HAIR -> NoHealing.HEALTHY
         remedy == null -> NoHealing.NOTHING_THAT_HELPS
         !freeHands(world) -> NoHealing.BUSY
@@ -59,9 +60,10 @@ internal fun advanceHeal(world: World) {
 }
 
 /**
- * Breaks it off: he keeps the health he has gained, and the thing is gone. False when he was not healing. These are all the
- * reasons: a hit on him, a sprint, a roll, a climb, another gun, a reload he asks for, taking or dropping something, a man he
- * is told to shoot, and blind fire. Whoever begins one of them calls this once it is certain that it begins.
+ * Breaks it off: he keeps the health he has gained, and the thing is gone. False when he was not healing.
+ * Whatever needs his hands ends it by calling freeHands. Only these call this directly: a hit on him, a new sprint, a new press of
+ * reload, taking something, a tap on a man he can see, and blind fire. Each does so once it is certain that it begins.
+ * Putting something down from the pack does not end it.
  */
 internal fun stopHealing(world: World): Boolean {
     val heal = world.soldier.action as? Action.Heal ?: return false

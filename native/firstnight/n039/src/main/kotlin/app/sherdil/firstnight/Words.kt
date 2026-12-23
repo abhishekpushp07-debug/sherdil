@@ -8,7 +8,7 @@ import app.sherdil.rules.Cause
 enum class Word(val key: String, val hinglish: String, val hindi: String, val english: String) {
     REACH("chowki7_reach", "Armoury jao. Jacket, patti aur goliyan lo.", "शस्त्रागार जाओ। जैकेट, पट्टी और गोलियाँ लो।", "Go to the armoury. Take a jacket, bandages and rounds."),
     PLANT("chowki7_plant", "60 second hain. Do claymore nishaan par lagao.", "60 सेकंड हैं। दो क्लेमोर निशान पर लगाओ।", "You have 60 seconds. Place two claymores on their marks."),
-    DEFEND("chowki7_defend", "Signal jhopdi bachao.", "सिग्नल झोपड़ी बचाओ।", "Hold the signal hut."),
+    DEFEND("chowki7_defend", "Khandak se jhopdi bachao.", "खंदक से झोपड़ी बचाओ।", "Hold the hut from the trench."),
     COLLECT("chowki7_collect", "Scout ka radio uthao.", "स्काउट का रेडियो उठाओ।", "Take the scout's radio."),
     MARK("chowki7_mark", "Chhat par signal ki aag jalao.", "छत पर सिग्नल की आग जलाओ।", "Light the signal fire on the roof."),
     USE("night.use", "Uthao", "उठाओ", "Use"),

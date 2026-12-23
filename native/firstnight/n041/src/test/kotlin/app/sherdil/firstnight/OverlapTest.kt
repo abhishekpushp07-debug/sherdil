@@ -13,24 +13,24 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class OverlapTest {
-    /** How many ticks of the defence showed these lines. */
-    private val shown = mutableMapOf<List<Word>, Int>()
+    /** How many ticks of the defence showed each line. */
+    private val shown = mutableMapOf<Word?, Int>()
     private var log: List<Pair<Long, Event>> = emptyList()
 
     /** Once he has been in the trench, or a man has seen him on the way there, it is not named again. */
     private var settled = false
 
-    /** What the lines must be, worked out from the world and not from the view. */
-    private fun expected(world: World): List<Word> {
+    /** What the line must be, worked out from the world and not from the view. */
+    private fun expected(world: World): Word {
         val night = Night.of(world)
         val began = checkNotNull(night.pressure)
         val held = world.soldier.bag.filter { it.itemId == DEVICE }.sumOf { it.count }
         val filled = night.spots.all { it != SpotState.EMPTY }
-        if (!settled && (filled || held == 0)) return listOf(Word.TRENCH)
-        if (filled) return listOf(Word.DEFEND)
+        if (!settled && (filled || held == 0)) return Word.TRENCH
+        if (filled) return Word.DEFEND
         // The world counts the tick that comes next.
         val over = world.tick - 1 >= began + 6300
-        return listOf(Word.DEFEND, if (held == 0) Word.NO_DEVICE else if (over) Word.CLOCK_WAITS else Word.OPEN_SPOT)
+        return if (held == 0) Word.NO_DEVICE else if (over) Word.CLOCK_WAITS else Word.OPEN_SPOT
     }
 
     /** A night with the real enemy that checks every tick. Whoever comes near falls and every wound heals, because he must live past the end of the clock. */
@@ -39,11 +39,11 @@ class OverlapTest {
         if (night.pressure != null && !night.postHeld) {
             if (night.spots.all { it != SpotState.EMPTY } || world.soldier.devices == 0) {
                 val seen = log.any { (tick, event) -> tick == world.tick - 1 && event is Noticed && event.level == Notice.SEEN }
-                if (seen || distance(world.soldier.pos, TRENCH) <= 1.0) settled = true
+                if (seen || world.soldier.pos.x in 70.0..98.0 && world.soldier.pos.y in 113.0..115.0) settled = true
             }
-            val lines = world.nightView().lines()
-            assertEquals(expected(world), lines, "Tick ${world.tick}")
-            shown.merge(lines, 1, Int::plus)
+            val word = world.nightView().word
+            assertEquals(expected(world), word, "Tick ${world.tick}")
+            shown.merge(word, 1, Int::plus)
             world.soldier.hp = 100.0
             for (foe in world.foes) if (foe.hostile && minOf(distance(foe.pos, world.soldier.pos), distance(foe.pos, HUT)) < 25.0) foe.hp = 0.0
         }
@@ -59,16 +59,16 @@ class OverlapTest {
     @Test
     fun `Overlap · both spots open until the clock is at zero, then filled one by one`() {
         val played = watched().prepared()
-        assertEquals(listOf(Word.PLANT), played.attempt.view().lines())
+        assertEquals(Word.PLANT, played.attempt.view().word)
         played.waitUntil(checkNotNull(played.night.arrived) + 1801)
         played.waitUntil(checkNotNull(played.night.pressure) + 6400)
-        assertEquals(listOf(Word.DEFEND, Word.CLOCK_WAITS), played.attempt.view().lines())
+        assertEquals(Word.CLOCK_WAITS, played.attempt.view().word)
         played.fill(0)
-        assertEquals(listOf(Word.DEFEND, Word.CLOCK_WAITS), played.attempt.view().lines())
+        assertEquals(Word.CLOCK_WAITS, played.attempt.view().word)
         played.toEastSpot()
         played.fill(1)
-        assertEquals(listOf(Word.COLLECT), played.attempt.view().lines())
-        assertEquals(setOf(listOf(Word.DEFEND, Word.OPEN_SPOT), listOf(Word.DEFEND, Word.CLOCK_WAITS)), shown.keys)
+        assertEquals(Word.COLLECT, played.attempt.view().word)
+        assertEquals(setOf<Word?>(Word.OPEN_SPOT, Word.CLOCK_WAITS), shown.keys)
     }
 
     @Test
@@ -83,19 +83,19 @@ class OverlapTest {
         played.walk(*back)
         played.fill(0)
         played.waitUntil(checkNotNull(played.night.arrived) + 1810)
-        assertEquals(listOf(Word.TRENCH), played.attempt.view().lines())
+        assertEquals(Word.TRENCH, played.attempt.view().word)
         val toTrench = arrayOf(Vec2(47.0, 107.0), Vec2(77.5, 107.0), Vec2(78.7, 113.8), TRENCH)
         played.walk(*toTrench)
-        assertEquals(listOf(Word.DEFEND, Word.NO_DEVICE), played.attempt.view().lines())
+        assertEquals(Word.NO_DEVICE, played.attempt.view().word)
         played.walk(*toTrench.reversedArray().drop(1).toTypedArray(), *back.reversedArray().drop(1).toTypedArray(), Vec2(54.3, 96.0), Vec2(55.5, 97.5))
         played.take(304)
-        assertEquals(listOf(Word.DEFEND, Word.OPEN_SPOT), played.attempt.view().lines())
+        assertEquals(Word.OPEN_SPOT, played.attempt.view().word)
         played.walk(Vec2(54.3, 96.0), *back)
         played.toEastSpot()
         played.fill(1)
-        assertEquals(listOf(Word.DEFEND), played.attempt.view().lines())
+        assertEquals(Word.DEFEND, played.attempt.view().word)
         played.waitForTheEnd()
-        assertEquals(setOf(listOf(Word.DEFEND, Word.NO_DEVICE), listOf(Word.DEFEND, Word.OPEN_SPOT), listOf(Word.DEFEND), listOf(Word.TRENCH)), shown.keys)
+        assertEquals(setOf<Word?>(Word.NO_DEVICE, Word.OPEN_SPOT, Word.DEFEND, Word.TRENCH), shown.keys)
     }
 
     @Test
@@ -130,9 +130,9 @@ class OverlapTest {
         played.waitUntil(checkNotNull(played.night.arrived) + 1801)
         played.waitUntil(checkNotNull(played.night.pressure) + 6400)
         val world = played.world.copy().also { it.soldier.bag.removeAll { stack -> stack.itemId == DEVICE } }
-        assertEquals(listOf(Word.TRENCH), world.nightView().lines())
+        assertEquals(Word.TRENCH, world.nightView().word)
         world.reachTrench()
-        assertEquals(listOf(Word.DEFEND, Word.NO_DEVICE), world.nightView().lines())
+        assertEquals(Word.NO_DEVICE, world.nightView().word)
     }
 
     private fun World.reachTrench() {
@@ -176,7 +176,7 @@ class OverlapTest {
         world.soldier.bag.removeAll { it.itemId == DEVICE }
         world.draw("trench")
         world.reachTrench()
-        assertEquals(Word.NO_DEVICE, world.nightView().lines()[1])
+        assertEquals(Word.NO_DEVICE, world.nightView().word)
         world.draw("no-device")
     }
 

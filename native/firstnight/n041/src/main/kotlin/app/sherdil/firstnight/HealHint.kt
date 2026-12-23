@@ -54,7 +54,9 @@ class HealHint : Part {
         steadySince = if (could) steadySince ?: world.tick else null
         val steady = steadySince?.let { world.tick - it >= STEADY_TICKS } ?: false
         shown = !learned && rounds < ROUNDS && rested && quiet && steady
-        if (!shown || ++ticks < ROUND_TICKS) return
+        if (shown) ticks++
+        // Broken off with less than half a second left, it would come back only to blink.
+        if (ticks < ROUND_TICKS && (shown || ticks <= ROUND_TICKS - STEADY_TICKS)) return
         rounds++
         ticks = 0
         ended = world.tick
