@@ -125,7 +125,8 @@ class WalkTest {
                 val goal = goals.getValue(foe.id)
                 if (march.last[foe.id] == Walk.ARRIVED) {
                     arrived++
-                    assertTrue(distance(foe.pos, goal) < 0.002)
+                    val taken = world.foes.any { it !== foe && distance(it.pos, goal) < 0.7 }
+                    assertTrue(distance(foe.pos, goal) < 0.002 || taken && distance(foe.pos, goal) < 4, "seed $seed foe ${foe.id} at ${foe.pos}, not $goal")
                 } else {
                     shut++
                     assertEquals(Walk.STUCK, march.last[foe.id], "seed $seed foe ${foe.id} from ${foe.pos} to $goal")

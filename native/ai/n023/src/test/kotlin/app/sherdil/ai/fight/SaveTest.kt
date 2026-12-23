@@ -45,8 +45,10 @@ class SaveTest {
         it.route.next = 1
         it.route.stuck = true
         it.route.left = Vec2(seed, 7.0)
-        it.plan = Plan(Step.TELL, spot, ticks = 4, fired = 2, blind = true, sprayed = 1, unseen = 9, ready = 77)
+        it.route.crowded = 5
+        it.plan = Plan(Step.TELL, spot, ticks = 4, fired = 2, blind = true, sprayed = 1, unseen = 9, seen = 5, kept = true, ready = 77)
         it.tried = Tried(33, Vec2(seed, 5.0))
+        it.shotAt = 21
     }
 
     private fun gun(serial: Long) = Gun(serial, Weapon.AK, rounds = 7).also {
@@ -92,7 +94,7 @@ class SaveTest {
         assertEquals(Digest().also(part::digest).value, Digest().also(read::digest).value)
     }
 
-    /** The senses and the minds have no codec yet, so another world carries this part through the bytes of a save. */
+    /** Another world carries this part alone through the bytes of a save. */
     private fun throughBytes(part: Fighting): Fighting = Records(1, { Place(SAMPLE) }, listOf(FightingCodec))
         .saveAndOpen(sampleWorld().also { it.parts[PART] = part }).parts.getValue(PART) as Fighting
 
@@ -109,7 +111,8 @@ class SaveTest {
         fun World.play(ticks: Int) = repeat(ticks) { rules.step(this, Input()) }
         for (late in 0..3) {
             val world = largeMap(foes = 30)
-            world.addCover(CoverKind.ROCK, Shape.Circle(80.0, 110.0, 1.5))
+            // Round pieces beside the men, so a wrong radius shows in their ways.
+            for (foe in world.foes.toList()) world.addCover(CoverKind.ROCK, Shape.Circle(foe.pos.x + 2.5, foe.pos.y + 2.5, 1.2))
             world.play(3)
             val seen = world.foes.first()
             world.addCover(CoverKind.BRICK_WALL, Shape.Box(seen.pos.x - 6, seen.pos.y + 1.5, 12.0, 0.6))

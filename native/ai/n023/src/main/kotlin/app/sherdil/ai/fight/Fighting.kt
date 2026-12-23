@@ -19,6 +19,7 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.hostile
+import app.sherdil.rules.reloadTicks
 
 /** What one foe does in the fight. */
 class Fighter {
@@ -51,6 +52,9 @@ class Fighter {
     /** His last search for cover, if he found none. */
     internal var tried: Tried? = null
 
+    /** When he last heard a shot. His ears remember only the newest sound, and a call from a mate would replace it. */
+    internal var shotAt: Long? = null
+
     internal fun copy() = Fighter().also {
         it.spot = spot
         it.holds = holds
@@ -60,6 +64,7 @@ class Fighter {
         it.route = route.copy()
         it.plan = plan
         it.tried = tried
+        it.shotAt = shotAt
         it.blind = blind
     }
 
@@ -73,6 +78,7 @@ class Fighter {
         addOptional(plan) { it.digest(this) }
         add(blind)
         addOptional(tried) { it.digest(this) }
+        addOptional(shotAt) { add(it) }
     }
 }
 
@@ -100,6 +106,9 @@ internal class Route {
     /** Where the last step left him. */
     var left: Vec2? = null
 
+    /** For how many ticks somebody has stood in his way. */
+    var crowded = 0
+
     fun copy() = Route().also {
         it.goal = goal
         it.avoid = avoid
@@ -107,6 +116,7 @@ internal class Route {
         it.next = next
         it.stuck = stuck
         it.left = left
+        it.crowded = crowded
     }
 
     fun digest(into: Digest) = with(into) {
@@ -116,6 +126,7 @@ internal class Route {
         add(next)
         add(stuck)
         addOptional(left) { add(it) }
+        add(crowded)
     }
 }
 
@@ -243,7 +254,7 @@ class Fighting internal constructor() : Part {
 
     /** One tick of changing his magazine. True once the gun is full. */
     internal fun reload(world: World, foe: Foe, gun: Gun): Boolean {
-        val left = reloads[foe.id] ?: seconds(gun.weapon.run { if (feed == Feed.PER_ROUND) reload * magazine else reload }).also {
+        val left = reloads[foe.id] ?: (reloadTicks(gun.weapon) * if (gun.weapon.feed == Feed.PER_ROUND) gun.weapon.magazine else 1).also {
             world.events += Event.Noise(foe.id, foe.pos, RELOAD_NOISE, foe.raised)
         }
         if (left > 1) {
@@ -274,6 +285,12 @@ class Fighting internal constructor() : Part {
     internal fun spotOf(foe: Foe) = fighters[foe.id]?.spot
 
     internal fun gridFor(world: World) = grid?.takeIf { it.matches(world) } ?: Grid(world.size, world.cover)
+
+    /** Remembers when he last heard a shot, as long as it matters. */
+    internal fun listen(world: World, foe: Foe) {
+        val shot = shotHeard(world, foe)
+        if (shot != null || foe.id in fighters) this[foe].shotAt = shot
+    }
 
     /** Follows the cover. Men whose path new cover may block, and men who had no path at all, ask again. */
     internal fun refresh(world: World) {
@@ -503,6 +520,25 @@ fun takeGun(world: World, foe: Foe): Gun? = Fighting.attach(world).disarm(world,
  */
 fun giveGun(world: World, foe: Foe, gun: Gun): Boolean = Fighting.attach(world).arm(foe, gun)
 
+/** Ticks left of a reload that he has begun, or null. It stands still while something keeps him from it. Looking changes nothing. */
+fun reloadLeft(world: World, foe: Foe): Int? = Fighting.of(world).reloads[foe.id]
+
+/** What a foe has in his hands. A man who has not fought yet still has the gun of his kind, and nobody has counted it. */
+sealed interface InHand {
+    data object Nothing : InHand
+    data object Untouched : InHand
+
+    /** Only for reading. */
+    data class Held(val gun: Gun) : InHand
+}
+
+/** For a picture of him. Looking changes nothing, not even the serial of the next gun. */
+fun inHand(world: World, foe: Foe): InHand {
+    val fighting = Fighting.of(world)
+    val gun = fighting.guns[foe.id]
+    return if (!fighting.isArmed(foe)) InHand.Nothing else if (gun == null) InHand.Untouched else InHand.Held(gun)
+}
+
 /** Adds the fight, with the senses and the minds under it. */
 fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world ->
     val fighting = Fighting.attach(world)
@@ -512,6 +548,7 @@ fun Rules.withFighting(): Rules = withMinds(::followPath).with(Stage.AI) { world
     val active = world.foes.filter { it.hostile && !senses[it].far && !minds[it].out && fighting.isArmed(it) }.sortedBy { it.id }
     val (far, near) = world.foes.filter { it.hostile }.partition { senses[it].far && !minds[it].out && fighting.isArmed(it) }
     fighting.keepOnly(world, active.mapTo(hashSetOf()) { it.id }, walk = (far + near).mapTo(hashSetOf()) { it.id }, far.mapTo(hashSetOf()) { it.id })
+    for (foe in active) fighting.listen(world, foe)
     for (foe in active.sortedBy { fighting.turn(world, it) }) fight(world, fighting, foe)
     fighting.search(world)
 }
