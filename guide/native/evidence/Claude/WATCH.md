@@ -19,15 +19,21 @@
 | B7 | breaking, 0 to 5 s | Men are shot without a round back. 89 of 130 dead never fired | They walk upright under lamps towards a man they cannot see | M13 | Decision 49 |
 | B8 | breaking, 7.47 s, men 2 and 4 | One walks through the other, 0.00 m. In 12 of 24 seeds | Nobody's route looks at other men | M13, M15 | Decision 50 |
 | B9 | Chowki 7, Jawan, seed 8, 182.5 s, man 115 | He stands in the open 4.5 m from free cover | A man who finds no cover once never looks again | M13 | Built, not yet pushed |
+| B10 | Chowki 7 with the 40 m sight of decision 52, 4,028 dead attackers | 8 of 100 dead fired. 82 of 100 were never near enough to see him | He fires to 40 m, a rifleman sees 22.5 m. The flash of his shots gives nobody away, by decision 41 | M19, M03 | Squads first, then cover and light near the trench |
+| B11 | breaking at `518f138e`, all 24 seeds | Seven men lie down in the open for 13.7 s (median) and wait to be shot | `Combat.kt` 140: under fire without cover he lies flat, and nothing gets him up again | M13 | Reported |
+
+The nights can be played again: probe, patch and starts are in [WATCH-nights](WATCH-nights).
 
 ## Motion
+
+Reported ready, not judged on film yet: the crouch (M9) in `399d942f`, the foes' raise (M3) in `ab622492`, the foes' recoil and hits (M6, M7) in `36cc5808`. M09 is repairing M1, M10 the soldier's part of M5 to M8 and M10.
 
 | # | Film and second | What is seen | Cause | Owner |
 |---|---|---|---|---|
 | M1 | follow0, 7.40 to 9.03 s and every crouch | The crouched soldier floats and treads on the spot, no boot on the ground. **Spoils the fight** | In `Legs.fit()` the loop that raises the heel is off for `Gait.STILL`, so the whole boot is lifted | M09, M01 |
 | M2 | all | The dead stay on their feet. **Spoils the fight** | No fall exists | M02 |
 | M3 | follow7, 6.17 s | A foe's gun jumps between belly and shoulder in one frame, 35 degrees, 41 times. **Spoils the fight** | Foes have no raise | M02 |
-| M4 | player, 7.17 s | A warning at 20 m can hardly be noticed: the man is 36 to 50 of 720 pixels high | The raise takes one frame and there is no other sign | M02, N029 |
+| M4 | player, 7.17 s | A warning at 20 m can hardly be noticed: the man is 36 to 50 of 720 pixels high | The raise takes one frame and there is no other sign | M02 for the raise; Codex for a sign on the screen (N032) and a sound (N031) |
 | M5 | follow0, 6.30 to 6.73 s and 7.43 to 9.07 s | The rifle goes through the sandbags, 215 of 361 ticks | `hold` knows nothing of cover, and he stands 0.8 m from it | M10, M01 |
 | M6 | follow0, 5.13 and 9.30 s | No recoil at all, for foes neither | No kick exists | M10 |
 | M7 | follow0, 7.27 s | Hit for 17 health, he does not react. Foes 4 (9.30 s) and 6 (11.27 s) lose 59 and do not either | No reaction exists | M10, M02 |

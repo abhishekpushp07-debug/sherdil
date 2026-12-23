@@ -1739,6 +1739,8 @@ class MoraleTest {
             "his ways" to { fleeing[1] = Flight(listOf(b, a)) },
             "his way" to { fleeing[1] = Flight(listOf(a, b), way = 1) },
             "his next try" to { fleeing[1] = Flight(listOf(a, b), nextTry = 9) },
+            "his place" to { fleeing[1] = Flight(listOf(a, b), place = a) },
+            "another place" to { fleeing[1] = Flight(listOf(a, b), place = b) },
             "a prisoner" to { prisoners[1] = Prisoner(5, 2) },
             "which prisoner" to { prisoners[2] = Prisoner(5, 2) },
             "since when" to { prisoners[1] = Prisoner(6, 2) },

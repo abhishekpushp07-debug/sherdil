@@ -20,7 +20,7 @@ class FingerprintTest {
             get(1)!!.shock(tick = 2)
             get(1)!!.crossfire(tick = 3, from = Vec2(40.0, 10.0), centre = Vec2(40.0, 30.0))
             get(1)!!.crossfire(tick = 4, from = Vec2(60.0, 30.0), centre = Vec2(40.0, 30.0))
-            fleeing[man] = Flight(listOf(Vec2(1.0, 1.0), Vec2(2.0, 2.0), Vec2(3.0, 3.0)))
+            fleeing[man] = Flight(listOf(Vec2(1.0, 1.0), Vec2(2.0, 2.0), Vec2(3.0, 3.0)), place = Vec2(4.0, 4.0))
             prisoners[man] = Prisoner(since = 5, dropped = 6, alone = 7)
             tying = Tying(man, ticks = 8)
             tied[man] = TiedMan(Vec2(4.0, 4.0), heading = 1.0)
@@ -95,7 +95,7 @@ class FingerprintTest {
     fun `Fingerprint · morale surrender and izzat deeds count`() {
         check { Morale.of(it) }
         val expected = """
-            Deed.kind Deed.who Errand.corners Errand.nextTry Errand.shelter Errand.wait Flight.nextTry Flight.way Flight.ways
+            Deed.kind Deed.who Errand.corners Errand.nextTry Errand.shelter Errand.wait Flight.nextTry Flight.place Flight.way Flight.ways
             Morale.done Morale.fleeing Morale.freed Morale.intel Morale.prisoners Morale.sardars Morale.squadOf Morale.squads Morale.tied Morale.tying
             Prisoner.alone Prisoner.dropped Prisoner.since
             SquadNerve.lastCrossfire SquadNerve.lastShock SquadNerve.morale SquadNerve.remembered SquadNerve.size SquadNerve.stands
