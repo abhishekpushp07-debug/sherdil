@@ -131,8 +131,9 @@ fun Rules.withPressure(): Rules = withFighting()
     // The first tick makes the part, so a screen that only reads it never changes the run.
     .with(Stage.INPUT) { Pressure.of(it) }
     .with(Stage.AI, ::countDucked)
-    .with(Stage.AI, ::fallBack)
+    // Whoever has warned of a grenade throws it before he may fall back.
     .with(Stage.AI, ::letGo)
+    .with(Stage.AI, ::fallBack)
     .with(Stage.AI, ::waitToThrow)
     .with(Stage.AI, ::flushOut)
     .with(Stage.AI, ::standStill)

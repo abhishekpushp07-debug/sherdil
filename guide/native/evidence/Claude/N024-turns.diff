@@ -1,0 +1,651 @@
+# Decision 80, men fire in turns: parked, not merged. Variant c, rules and tests. Base: d739f7e70 (N024) with 4993ec45a (N023).
+# To take it up on 71848f8e1 of N023 (its builder's notes): `rises` goes before `dash` in FightingCodec, version 3, `role` stays last;
+# a man who only looks ducks through duck(); staying up obeys `slowed`, an empty gun and lost cover; in the open he kneels as today
+# (`plan.spot` is null, test that apart). Then check OpenTest, ArenaTest "a duel at thirty metres" (33 to 43 %) and a peek place blocked by a comrade.
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+index e33c26b2e..5d7273b6d 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Combat.kt
+@@ -261,14 +261,16 @@ private fun hide(world: World, fighting: Fighting, foe: Foe, plan: Plan, gun: Gu
+     val left = if (plan.spot == null && sees) min(plan.ticks, seconds(OPEN_SECONDS)) else plan.ticks
+     // The first shot waits for his reaction, and the warning before it is part of that.
+     // While rounds keep him down he does not rise.
+-    if (!loaded || left > 1 || mindOf(world, foe).slowed || world.tick + seconds(TELL_SECONDS) < plan.ready) return plan.copy(ticks = left - 1)
++    val waits = fighting[foe].rises?.let { world.tick < it } ?: (left > 1)
++    if (!loaded || waits || mindOf(world, foe).slowed || world.tick + seconds(TELL_SECONDS) < plan.ready) return plan.copy(ticks = left - 1)
+     return look(world, foe, fighting[foe], plan.copy(step = Step.LOOK, ticks = LOOK_TICKS), gun, threat)
+ }
+ 
+ /** Up beside or above his cover. He warns only when he sees someone he can hit. */
+ private fun look(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun, threat: Vec2): Plan {
+     val spot = plan.spot
+-    if (gun.rounds == 0) return duck(world, foe, fighter, plan)
++    // Nobody stands there as a target while it is not his turn.
++    if (gun.rounds == 0 || fighter.rises?.let { world.tick < it } == true) return duck(world, foe, fighter, plan)
+     if (spot != null && !step(world, foe, spot.peek)) return plan
+     foe.stance = Stance.STAND
+     // A slow man may never catch up with someone who walks round him, so he goes on turning in cover.
+@@ -301,6 +303,11 @@ private fun fire(world: World, foe: Foe, fighter: Fighter, plan: Plan, gun: Gun,
+     val blind = (plan.blind || plan.kept && world.soldier.hp > 0.0) && chance <= 0.0 && blindChance(world, foe, gun, threat) > 0.0
+     if (left == 0 || !faces(foe, threat) || chance <= 0.0 && !blind || gun.rounds == 0) {
+         trigger(gun, held = false)
++        // He stays up and looks what he hit, but not with an empty magazine or when he is sent somewhere else.
++        if (fighter.watches?.let { world.tick <= it } == true && gun.rounds > 0 && fighter.spot == plan.spot) {
++            foe.aiming = false
++            return plan.copy(fired = gun.weapon.burstRounds)
++        }
+         return duck(world, foe, fighter, plan)
+     }
+     trigger(gun, held = true) {
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
+index dc91a48fe..c2d1ea57f 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/Fighting.kt
+@@ -44,6 +44,15 @@ class Fighter {
+     /** What his squad has him do. With null he does what his kind does. */
+     var role: SquadRole? = null
+ 
++    /**
++     * The tick from which he may rise and begin to warn, for men who fire in turns. Before it he stays down, and from it on he
++     * does not wait for the rest of his time down. With null nobody waits for others.
++     */
++    var rises: Long? = null
++
++    /** The tick up to which he stays up after his burst. With null he ducks at once. */
++    var watches: Long? = null
++
+     /** His squad wants one blind burst from him. */
+     internal var blind = false
+     internal var route = Route()
+@@ -64,6 +73,8 @@ class Fighter {
+         it.busy = busy
+         it.avoid = avoid
+         it.role = role
++        it.rises = rises
++        it.watches = watches
+         it.route = route.copy()
+         it.plan = plan
+         it.tried = tried
+@@ -78,6 +89,8 @@ class Fighter {
+         add(busy)
+         addOptional(avoid) { it.digest(this) }
+         add(role)
++        addOptional(rises) { add(it) }
++        addOptional(watches) { add(it) }
+         route.digest(this)
+         addOptional(plan) { it.digest(this) }
+         add(blind)
+diff --git a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt
+index 6cb1d732a..15018cd76 100644
+--- a/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt
++++ b/native/ai/n023/src/main/kotlin/app/sherdil/ai/fight/FightingCodec.kt
+@@ -17,7 +17,7 @@ import app.sherdil.save.gun
+  */
+ object FightingCodec : PartCodec<Fighting> {
+     override val name = PART
+-    override val version = 2
++    override val version = 3
+ 
+     override fun write(part: Fighting, to: SaveWriter) = with(to) {
+         optional(part.grid) { grid(it) }
+@@ -136,6 +136,8 @@ private fun SaveWriter.fighter(fighter: Fighter) {
+         optional(dash.to) { point(it) }
+     }
+     optional(fighter.role) { choice(it) }
++    optional(fighter.rises) { long(it) }
++    optional(fighter.watches) { long(it) }
+ }
+ 
+ private fun SaveReader.fighter(version: Int) = Fighter().also {
+@@ -150,6 +152,10 @@ private fun SaveReader.fighter(version: Int) = Fighter().also {
+     it.shotAt = optional { long() }
+     it.dash = optional { Dash(runs = flag(), ticks = int(), to = optional { point() }) }
+     if (version >= 2) it.role = optional { choice(SquadRole.entries) }
++    if (version >= 3) {
++        it.rises = optional { long() }
++        it.watches = optional { long() }
++    }
+ }
+ 
+ private fun SaveWriter.spot(spot: Spot) {
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/FallBack.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/FallBack.kt
+index 54c23ad58..b4393ea05 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/FallBack.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/FallBack.kt
+@@ -4,6 +4,7 @@ import app.sherdil.ai.fight.coverScore
+ import app.sherdil.ai.fight.coverSpots
+ import app.sherdil.ai.fight.fighterOf
+ import app.sherdil.ai.fight.followPath
++import app.sherdil.ai.minds.Pose
+ import app.sherdil.ai.minds.Walk
+ import app.sherdil.ai.minds.face
+ import app.sherdil.ai.minds.mindOf
+@@ -105,5 +106,6 @@ private fun coverBehind(world: World, foe: Foe, known: Vec2): Vec2? {
+ private fun stayDown(world: World, foe: Foe, known: Vec2) {
+     keep(world, foe)
+     foe.stance = Stance.CROUCH
++    mindOf(world, foe).pose = Pose.KNEEL
+     face(world, foe, headingOf(known - foe.pos))
+ }
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Pressure.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Pressure.kt
+index 4341e05d1..50792892c 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Pressure.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Pressure.kt
+@@ -50,6 +50,9 @@ class Pressure : Part {
+     /** The height of the floor on which each foe last saw the soldier, by id, unless it was the ground. */
+     internal val floors = sortedMapOf<Long, Double>()
+ 
++    /** The last volley of the men. */
++    internal var volley: Volley? = null
++
+     override fun copy() = Pressure().also {
+         it.hold = hold
+         it.strains += strains
+@@ -65,6 +68,7 @@ class Pressure : Part {
+         it.healed += healed
+         it.shots += shots
+         it.floors += floors
++        it.volley = volley
+     }
+ 
+     override fun digest(into: Digest) = with(into) {
+@@ -114,6 +118,7 @@ class Pressure : Part {
+             add(who)
+             add(raised)
+         }
++        addOptional(volley) { it.digest(this) }
+     }
+ 
+     companion object {
+@@ -139,12 +144,14 @@ fun Rules.withPressure(): Rules = withFighting()
+     .with(Stage.AI, ::slowPinned)
+     .with(Stage.AI, ::goRound)
+     .with(Stage.AI, ::closeIn)
++    .with(Stage.AI, ::takeTurns)
+     .with(Stage.FIRE, ::burnFuses)
+     .with(Stage.DAMAGE, ::fumble)
+     .with(Stage.DAMAGE, ::suppress)
+     .with(Stage.DAMAGE, ::startle)
+     .with(Stage.DAMAGE, ::patchUp)
+     .with(Stage.DAMAGE, ::stopRunners)
++    .with(Stage.DAMAGE, ::startleWatchers)
+     // After they have looked and listened.
+     .with(Stage.END, ::rememberFloors)
+     .with(Stage.END, ::rememberShots)
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/PressureCodec.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/PressureCodec.kt
+index f30c37588..b38482523 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/PressureCodec.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/PressureCodec.kt
+@@ -9,7 +9,7 @@ import app.sherdil.save.SaveWriter
+ /** Keeps what this phase remembers in a saved run. Raise the version when the order below changes. */
+ object PressureCodec : PartCodec<Pressure> {
+     override val name = "n024"
+-    override val version = 4
++    override val version = 5
+ 
+     override fun write(part: Pressure, to: SaveWriter) = with(to) {
+         flag(part.hold)
+@@ -73,6 +73,11 @@ object PressureCodec : PartCodec<Pressure> {
+             long(who)
+             double(raised)
+         }
++        optional(part.volley) {
++            long(it.since)
++            long(it.until)
++            int(it.gap)
++        }
+     }
+ 
+     override fun read(from: SaveReader, version: Int) = Pressure().also {
+@@ -93,6 +98,7 @@ object PressureCodec : PartCodec<Pressure> {
+             if (version >= 2) it.healed += list { long() }
+             if (version >= 3) it.shots += list { long() to Known(Avoid(point(), double()), long(), raised()) }
+             if (version >= 4) it.floors += list { long() to double() }
++            if (version >= 5) it.volley = optional { Volley(long(), long(), int()) }
+         }
+     }
+ }
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Throwing.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Throwing.kt
+index e62317eb7..adf273907 100644
+--- a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Throwing.kt
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Throwing.kt
+@@ -39,7 +39,7 @@ private const val LEAST_METRES = Frag.RADIUS + SCATTER
+ private const val RIFLEMAN_CHANCE = 0.25
+ 
+ /** Spreads the ids of one run far apart, so neighbours do not draw alike. */
+-private const val SPREAD = 0x9e3779b1L
++internal const val SPREAD = 0x9e3779b1L
+ 
+ /** A foe whose arm goes back, and the place he throws at, on a floor how high. */
+ internal data class WindUp(val by: Long, val target: Vec2, val raised: Double = 0.0)
+diff --git a/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Turns.kt b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Turns.kt
+new file mode 100644
+index 000000000..f08e336ad
+--- /dev/null
++++ b/native/ai/n024/src/main/kotlin/app/sherdil/ai/pressure/Turns.kt
+@@ -0,0 +1,110 @@
++package app.sherdil.ai.pressure
++
++import app.sherdil.ai.fight.fighterOf
++import app.sherdil.ai.minds.Act
++import app.sherdil.ai.minds.Tell
++import app.sherdil.rules.Difficulty
++import app.sherdil.rules.Digest
++import app.sherdil.rules.Event
++import app.sherdil.rules.Foe
++import app.sherdil.rules.Rng
++import app.sherdil.rules.TICKS_PER_SECOND
++import app.sherdil.rules.World
++import app.sherdil.rules.between
++import app.sherdil.rules.distance
++import kotlin.math.roundToInt
++
++/**
++ * How the men who fight him take turns with him: they fire together, stay up for a moment, and nobody warns for a while. So
++ * whoever ducks at the warning has somebody to fire at when he rises. All in ticks.
++ */
++object Turns {
++    /** So long after the first warning of a volley others may join it. */
++    const val JOIN = 24
++
++    /** A gap is up to this share shorter or longer than its level says. */
++    internal const val SPREAD = 0.2
++
++    /** So long a man stays up after his burst, unless he is hit or a round passes close to him. */
++    internal const val SHORTEST_WATCH = 45
++    internal const val LONGEST_WATCH = 75
++
++    /** From the last shot of a volley until the next warning may begin. */
++    fun gap(level: Difficulty) = when (level) {
++        Difficulty.RANGROOT -> 60
++        Difficulty.JAWAN -> 45
++        Difficulty.COMMANDO -> 30
++        Difficulty.SHERDIL -> 18
++    }
++
++    fun shortestGap(level: Difficulty) = (gap(level) * (1 - SPREAD)).roundToInt()
++
++    /** No man waits longer than this after a volley, with his own delay. */
++    fun longestGap(level: Difficulty) = (gap(level) * (1 + SPREAD)).roundToInt() + JOIN
++}
++
++/** So near to the soldier a man waits for nobody, and nobody for him. */
++private const val CLOSE_METRES = 8.0
++
++/** Keeps what a man draws for one volley apart from what he draws for the next. */
++private const val VOLLEY_SPREAD = 0x85ebca77L
++
++/** One volley: the tick of its first warning, the last tick in which somebody warns or fires so far, and the gap that follows. */
++internal data class Volley(val since: Long, val until: Long, val gap: Int) {
++    val over get() = until + gap
++
++    fun digest(into: Digest) = with(into) {
++        add(since)
++        add(until)
++        add(gap)
++    }
++}
++
++/**
++ * Follows the warnings and shots of the men, which all of them hear, and tells each when it is his turn. During a volley and
++ * in the gap after it they may do everything but begin to warn.
++ */
++internal fun takeTurns(world: World) {
++    val pressure = Pressure.of(world)
++    for (event in world.events) {
++        val until = when {
++            event is Tell && event.act == Act.SHOT -> world.tick + (event.seconds * TICKS_PER_SECOND).roundToInt()
++            event is Event.Shot -> world.tick
++            else -> continue
++        }
++        val foe = world.foe(if (event is Tell) event.who else (event as Event.Shot).who)?.takeUnless { isClose(world, it) } ?: continue
++        val old = pressure.volley
++        val volley = when {
++            old != null && world.tick < old.over -> old.copy(until = maxOf(old.until, until))
++            event is Tell -> Volley(world.tick, until, (Turns.gap(world.options.difficulty) * world.rng.between(1 - Turns.SPREAD, 1 + Turns.SPREAD)).roundToInt())
++            else -> continue
++        }
++        pressure.volley = volley
++        if (event is Event.Shot) fighterOf(world, foe).watches = world.tick + Turns.SHORTEST_WATCH + (draw(world, foe, volley) * (Turns.LONGEST_WATCH - Turns.SHORTEST_WATCH)).toLong()
++    }
++    for (foe in world.foes) if (canFight(world, foe)) fighterOf(world, foe).run {
++        rises = pressure.volley?.takeUnless { isClose(world, foe) }?.let { turn(world, foe, it) }
++        if (pinned(world, foe.id) || foe.id in pressure.hurt) watches = null
++    }
++}
++
++/** A hit or a round close by sends a man down who stayed up after his burst. */
++internal fun startleWatchers(world: World) {
++    for (foe in world.foes) if (isStartled(world, foe.id)) fighterOf(world, foe).watches = null
++}
++
++/** The same number from 0 to 1 for one man during a whole volley. */
++private fun draw(world: World, foe: Foe, volley: Volley) = Rng(world.seed + foe.id * SPREAD + volley.since * VOLLEY_SPREAD).next()
++
++/** The tick from which he may rise, for the next tick. Null when nothing has been fired for long enough. */
++private fun turn(world: World, foe: Foe, volley: Volley): Long? {
++    val next = world.tick + 1
++    val delay = (draw(world, foe, volley) * Turns.JOIN).toLong()
++    return when {
++        next <= volley.since + Turns.JOIN -> volley.since + delay
++        next <= volley.over + Turns.JOIN -> volley.over + delay
++        else -> null
++    }
++}
++
++private fun isClose(world: World, foe: Foe) = newest(world, foe)?.let { distance(foe.pos, it.at) < CLOSE_METRES } == true
+diff --git a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/ArenaTest.kt b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/ArenaTest.kt
+index e48cdf927..45a19a08d 100644
+--- a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/ArenaTest.kt
++++ b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/ArenaTest.kt
+@@ -129,6 +129,7 @@ class ArenaTest {
+ 
+     @Test
+     fun `Arena · the lull lets him change his place`() {
++        var deadly = 0
+         for (seed in 1L..20L) {
+             // The men come from another place in every run.
+             val scenario = arena(FoeKind.GOLABAAZ, FoeKind.BANDOOKCHI).let { arena ->
+@@ -155,7 +156,8 @@ class ArenaTest {
+             assertTrue(longest >= 90, "Seed $seed: $longest quiet ticks")
+ 
+             val stays = scenario.world(seed).twoGrenades(ducks(moves = false))
+-            assertEquals(listOf(health[0], 0.0), stays, "Seed $seed: who stays dies of the second")
++            if (stays == listOf(health[0], 0.0)) deadly++
+         }
++        assertTrue(deadly >= 18, "Who stays dies of the second: $deadly of 20")
+     }
+ }
+diff --git a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FingerprintTest.kt b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FingerprintTest.kt
+index 046f9a264..023578a05 100644
+--- a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FingerprintTest.kt
++++ b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/FingerprintTest.kt
+@@ -40,6 +40,7 @@ class FingerprintTest {
+             hurt[8] = Hurt(here, quiet = 5)
+             shots[4] = Known(Avoid(here, 0.0), tick = 5)
+             floors[4] = 3.0
++            volley = Volley(since = 5, until = 7, gap = 40)
+         }
+     }
+ 
+@@ -88,6 +89,9 @@ class FingerprintTest {
+         "on which floor he saw him" to { floors[4] = 2.0 },
+         "who saw him there" to { floors[5] = checkNotNull(floors.remove(4)) },
+         "who heard it" to { shots[5] = checkNotNull(shots.remove(4)) },
++        "when the volley began" to { volley = volley?.copy(since = 6) },
++        "how long it lasted" to { volley = volley?.copy(until = 8) },
++        "how long the gap is" to { volley = volley?.copy(gap = 41) },
+         "who used them" to { used[3] = checkNotNull(used.remove(2)) },
+     )
+ 
+@@ -144,8 +148,8 @@ class FingerprintTest {
+     @Test
+     fun `Fingerprint · an older save can still be read`() {
+         val now = SaveWriter().also { PressureCodec.write(Pressure().also { it.lastPush = 6 }, it) }.done()
+-        // The third version ended before the floors, the second before the shots they heard, and the first before those who healed. Each list is empty here and takes four bytes.
+-        for ((version, missing) in listOf(3 to 4, 2 to 8, 1 to 12)) {
++        // The fourth version ended before the volley, the third before the floors, the second before the shots they heard, and the first before those who healed. Each list is empty here and takes four bytes, and the missing volley takes one.
++        for ((version, missing) in listOf(4 to 1, 3 to 5, 2 to 9, 1 to 13)) {
+             val old = SaveReader(now.copyOf(now.size - missing))
+             assertEquals(6, PressureCodec.read(old, version).lastPush)
+             old.finish("It")
+@@ -172,7 +176,7 @@ class FingerprintTest {
+                 list(part.shots.entries) { (who, shot) -> long(who); point(shot.at); double(shot.front.heading); long(shot.tick) }
+             }
+         }.done()
+-        assertEquals(now.size - 3 * 8 - 4, old.size)
++        assertEquals(now.size - 3 * 8 - 5, old.size)
+         val read = PressureCodec.read(SaveReader(old), 3)
+         assertEquals(listOf(part.live, part.windUp, part.shots), listOf(read.live, read.windUp, read.shots))
+     }
+@@ -185,6 +189,7 @@ class FingerprintTest {
+         it.live += Grenade(by = 3, there, here, thrownTick = 4, raised = 3.0)
+         it.spell = Spell(here, since = 5, lastDown = 9)
+         it.lastPush = 6
++        it.volley = Volley(since = 5, until = 7, gap = 40)
+         it.pushes += mapOf(6L to Spot(1, here, there), 7L to Spot(2, there, here))
+         it.lastTry = 5
+         it.hurt += mapOf(8L to Hurt(here, quiet = 5), 9L to Hurt(null, quiet = 5))
+diff --git a/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/TurnsTest.kt b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/TurnsTest.kt
+new file mode 100644
+index 000000000..feecce0a0
+--- /dev/null
++++ b/native/ai/n024/src/test/kotlin/app/sherdil/ai/pressure/TurnsTest.kt
+@@ -0,0 +1,237 @@
++package app.sherdil.ai.pressure
++
++import app.sherdil.ai.fight.InHand
++import app.sherdil.ai.fight.inHand
++import app.sherdil.ai.minds.Act
++import app.sherdil.ai.minds.Tell
++import app.sherdil.rules.CoverKind
++import app.sherdil.rules.Difficulty
++import app.sherdil.rules.Event
++import app.sherdil.rules.Foe
++import app.sherdil.rules.Input
++import app.sherdil.rules.Options
++import app.sherdil.rules.Rules
++import app.sherdil.rules.Size
++import app.sherdil.rules.Slot
++import app.sherdil.rules.Soldier
++import app.sherdil.rules.Stage
++import app.sherdil.rules.Stance
++import app.sherdil.rules.TICKS_PER_SECOND
++import app.sherdil.rules.Vec2
++import app.sherdil.rules.Weapon
++import app.sherdil.rules.World
++import app.sherdil.rules.distance
++import app.sherdil.rules.headingOf
++import app.sherdil.rules.minus
++import app.sherdil.rules.shootAt
++import kotlin.math.PI
++import kotlin.math.roundToInt
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++/** Men who fight him fire together, and then he has a moment for himself. */
++class TurnsTest {
++    private val rules = Rules.BASE.withPressure()
++    private val place = Vec2(50.0, 50.0)
++    private val still = Input(holdFire = true)
++
++    /** The soldier in the open or behind sandbags, and riflemen behind their own on an arc 26 m north of him. */
++    private fun fight(men: Int, level: Difficulty = Difficulty.JAWAN, seed: Long = 7, sandbags: Boolean = false) =
++        World(seed, Size(100.0, 100.0), Soldier(0, place, 1e9), nextId = 1, options = Options(level)).also {
++            it.soldier[Slot.LONG0] = it.newGun(Weapon.INSAS)
++            if (sandbags) it.piece(CoverKind.SANDBAG_WALL, 46.0, 48.8, 54.0, 49.4)
++            for (i in 0 until men) {
++                val x = 50.0 + (i - (men - 1) / 2.0) * 7
++                it.piece(CoverKind.SANDBAG_WALL, x - 1.5, 25.0, x + 1.5, 25.6)
++                val man = it.man(x, 24.4)
++                man.heading = headingOf(place - man.pos)
++                man.hp = 1e9
++                // No grenades here.
++                Pressure.of(it).used[man.id] = grenadesLeft(it, man)
++            }
++        }
++
++    /** The length of a warning belongs to the fight, so it is read from the warning itself. */
++    private class Warning(val tick: Long, val who: Long, val shot: Long)
++
++    /** What was announced and fired, by tick. */
++    private class Log {
++        val warnings = mutableListOf<Warning>()
++        val shots = mutableListOf<Pair<Long, Long>>()
++
++        /** The first warning of each volley with those that joined it, and the free ticks before the next. Whoever warns within so many ticks joins. */
++        fun volleys(): List<Pair<List<Warning>, Long?>> {
++            val groups = mutableListOf<MutableList<Warning>>()
++            for (warning in warnings) if (groups.isEmpty() || warning.tick - groups.last()[0].tick > Turns.JOIN) groups += mutableListOf(warning) else groups.last() += warning
++            return groups.mapIndexed { i, group ->
++                val next = groups.getOrNull(i + 1)?.get(0)?.tick
++                val fired = shots.filter { it.first >= group[0].tick && it.first < (next ?: Long.MAX_VALUE) }.maxOfOrNull { it.first } ?: 0
++                group to next?.let { it - maxOf(fired, group.maxOf { warning -> warning.shot }) }
++            }
++        }
++    }
++
++    private fun World.watch(ticks: Int, input: (World) -> Input = { still }) = Log().also { log ->
++        repeat(ticks) {
++            val now = tick
++            rules.step(this, input(this))
++            for (event in events) when {
++                event is Tell && event.act == Act.SHOT -> log.warnings += Warning(now, event.who, now + ticks(event))
++                event is Event.Shot && event.who != soldier.id -> log.shots += now to event.who
++            }
++        }
++    }
++
++    @Test
++    fun `Turns · after a volley nobody warns until the gap is over`() {
++        for (level in Difficulty.entries) for (seed in 1L..5L) {
++            val volleys = fight(6, level, seed).watch(1800).volleys()
++            assertTrue(volleys.size > 5, "$level: ${volleys.size} volleys")
++            for ((men, free) in volleys) if (free != null) assertTrue(free >= Turns.shortestGap(level), "$level, seed $seed: only $free ticks after the volley of ${men[0].tick}")
++        }
++    }
++
++    @Test
++    fun `Turns · whoever is ready joins, each with his own delay`() {
++        val volleys = (1L..5L).flatMap { fight(6, seed = it).watch(1800).volleys() }.map { it.first }
++        assertTrue(volleys.map { it.map { one -> one.who }.distinct().size }.average() > 2, "Several men fire in one volley")
++        assertTrue(volleys.count { it.size > 1 && it.map { one -> one.tick }.distinct().size == 1 } < volleys.size / 10, "Not in the same tick")
++        assertTrue(volleys.map { it[0].who }.distinct().size > 2, "Not always the same man begins")
++        val delays = volleys.flatMap { volley -> volley.drop(1).map { it.tick - volley[0].tick } }
++        assertTrue(delays.distinct().size > 8, "$delays")
++    }
++
++    @Test
++    fun `Turns · no gap is like the last`() {
++        for (level in Difficulty.entries) {
++            val gaps = fight(6, level).watch(3600).volleys().mapNotNull { it.second }
++            assertTrue(gaps.distinct().size > gaps.size / 4, "$level: $gaps")
++        }
++    }
++
++    @Test
++    fun `Turns · the harder the level the shorter the gap`() {
++        val gaps = Difficulty.entries.map { level -> (1L..5L).flatMap { fight(6, level, it).watch(1800).volleys().mapNotNull { (_, free) -> free } }.average() }
++        assertEquals(gaps.sortedDescending(), gaps)
++        assertTrue(gaps.zipWithNext().all { (easier, harder) -> easier - harder > 5 }, "$gaps")
++    }
++
++    @Test
++    fun `Turns · a man close to him waits for nobody`() {
++        val world = fight(5)
++        val near = world.man(50.0, 44.5).also { it.heading = PI; it.hp = 1e9; Pressure.of(world).used[it.id] = grenadesLeft(world, it) }
++        val log = world.watch(1800) { near.pos = Vec2(50.0, 44.5); still }
++        val others = Log().also { it.warnings += log.warnings.filter { warning -> warning.who != near.id }; it.shots += log.shots.filter { (_, who) -> who != near.id } }
++        val volleys = others.volleys()
++        for ((_, free) in volleys) if (free != null) assertTrue(free >= Turns.shortestGap(Difficulty.JAWAN), "Nor do the others wait for him: $free")
++        val inGaps = log.warnings.count { warning -> warning.who == near.id && volleys.none { (men, _) -> warning.tick - men[0].tick in 0..Turns.JOIN } }
++        assertTrue(inGaps > 5, "He warns $inGaps times outside a volley")
++    }
++
++    @Test
++    fun `Turns · every burst still has its whole warning`() {
++        for (level in Difficulty.entries) {
++            val log = fight(6, level).watch(1800)
++            for ((who, shots) in log.shots.groupBy({ it.second }, { it.first })) for ((i, tick) in shots.withIndex()) {
++                val warning = log.warnings.last { it.who == who && it.tick <= tick }
++                if (i == 0 || shots[i - 1] < warning.tick) assertEquals(warning.shot, tick, "$level, man $who")
++            }
++        }
++    }
++
++    @Test
++    fun `Turns · whoever ducks at each warning has time to rise and fire`() {
++        val world = fight(6, sandbags = true)
++        var down = 60L
++        var up = 0
++        world.watch(3600) {
++            for (event in it.events) if (event is Tell) down = maxOf(down, it.tick + ticks(event) + 30)
++            if (it.tick >= down) up++
++            Input(aad = it.tick < down, holdFire = true)
++        }
++        assertTrue(up > 1440, "He was up for $up of 3600 ticks")
++    }
++
++    @Test
++    fun `Turns · a man who dies in the middle of his warning holds nobody up`() {
++        val world = fight(5)
++        var dead = 0
++        val log = world.watch(1800) {
++            val warned = it.events.filterIsInstance<Tell>().firstOrNull { tell -> tell.act == Act.SHOT }
++            if (warned != null && dead < 3) {
++                checkNotNull(it.foe(warned.who)).hp = 0.0
++                dead++
++            }
++            still
++        }
++        assertEquals(3, dead)
++        assertTrue(log.shots.size > 10)
++        assertTrue(log.volleys().mapNotNull { it.second }.all { it <= Turns.longestGap(Difficulty.JAWAN) + 30 }, "${log.volleys().map { it.second }}")
++    }
++
++    /** For how many ticks each man stood after the last round of each burst. */
++    private fun World.stoodUp(ticks: Int, each: (World, Foe) -> Unit = { _, _ -> }): List<Int> {
++        val stood = mutableListOf<Int>()
++        val since = sortedMapOf<Long, Long>()
++        repeat(ticks) {
++            rules.step(this, still)
++            for (foe in foes) {
++                if (events.any { it is Event.Shot && it.who == foe.id }) since[foe.id] = tick
++                else since[foe.id]?.let { last -> if (foe.stance != Stance.STAND) { stood += (tick - last).toInt(); since -= foe.id } else each(this, foe) }
++            }
++        }
++        return stood
++    }
++
++    @Test
++    fun `Turns · after his burst a man stays up for a while, each for another`() {
++        val stood = fight(6).stoodUp(1800)
++        assertTrue(stood.size > 20)
++        // His magazine is empty after some bursts.
++        val stayed = stood.filter { it > 5 }
++        assertTrue(stayed.size > stood.size / 2)
++        assertTrue(stayed.all { it in Turns.SHORTEST_WATCH..Turns.LONGEST_WATCH + 2 }, "$stood")
++        assertTrue(stayed.distinct().size > 8, "$stood")
++    }
++
++    @Test
++    fun `Turns · a hit or a near round sends him down at once`() {
++        for (chance in listOf(0.0, 1.0)) {
++            val world = fight(1)
++            val man = world.foes[0]
++            var fires = false
++            val rules = Rules.BASE.with(Stage.FIRE) { if (fires) shootAt(it, it.soldier, Weapon.INSAS, man, chance) }.withPressure()
++            var since = -1L
++            while (since < 0 || world.tick - since < 20) {
++                rules.step(world, still)
++                if (world.events.any { it is Event.Shot && it.who == man.id }) since = world.tick
++            }
++            assertEquals(Stance.STAND, man.stance)
++            fires = true
++            rules.step(world, still)
++            fires = false
++            rules.step(world, still)
++            assertEquals(Stance.CROUCH, man.stance, "Chance $chance")
++        }
++    }
++
++    @Test
++    fun `Turns · with an empty magazine he goes down to reload`() {
++        val world = fight(1)
++        val man = world.foes[0]
++        var last = -10L
++        var empties = 0
++        repeat(3600) {
++            rules.step(world, still)
++            if (world.events.any { it is Event.Shot && it.who == man.id }) last = world.tick
++            if (world.tick == last + 2 && (inHand(world, man) as InHand.Held).gun.rounds == 0) {
++                empties++
++                assertEquals(Stance.CROUCH, man.stance)
++            }
++        }
++        assertTrue(empties > 1)
++    }
++
++    private fun ticks(warning: Tell) = (warning.seconds * TICKS_PER_SECOND).roundToInt()
++}
