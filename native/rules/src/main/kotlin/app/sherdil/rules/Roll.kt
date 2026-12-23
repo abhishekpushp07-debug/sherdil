@@ -1,4 +1,58 @@
 package app.sherdil.rules
 
+import kotlin.math.ceil
+
+val ROLL_TICKS = ceil(Player.ROLL_SECONDS * TICKS_PER_SECOND).toInt()
+
+/** After a roll he can neither fire nor roll again for this long. */
+val RECOVER_TICKS = ceil(0.3 * TICKS_PER_SECOND).toInt()
+
 /** Starts a roll that way, or refuses, spends nothing and answers false. */
-fun startRoll(world: World, heading: Double): Boolean = TODO("N012.14 for $world and $heading")
+fun startRoll(world: World, heading: Double): Boolean {
+    val soldier = world.soldier
+    val action = soldier.action
+    if (soldier.hp <= 0.0 || action is Action.Roll || action is Action.Recover || action is Action.Climb) return false
+    if (!payForRoll(world)) {
+        world.events += Event.Tired
+        return false
+    }
+    soldier.shelter?.let { leaveCover(world, it) }
+    soldier.action = Action.Roll(heading, ROLL_TICKS)
+    return true
+}
+
+/** One press gives one roll, along the stick or the way he faces. Until it ends he stays low and the stick does nothing. */
+internal fun rollWhenAsked(world: World) {
+    val soldier = world.soldier
+    val controls = world.controls
+    if (controls.roll && !world.lastControls.roll) {
+        val stick = Vec2(controls.mx, controls.my)
+        startRoll(world, if (stick.length < Stick.WALK) soldier.heading else headingOf(stick))
+    }
+    if (soldier.action !is Action.Roll) return
+    soldier.change = null
+    soldier.stance = Stance.CROUCH
+    world.controls = controls.copy(mx = 0.0, my = 0.0)
+}
+
+internal fun moveRoll(world: World) {
+    val soldier = world.soldier
+    val roll = soldier.action as? Action.Roll ?: return
+    val end = slide(world, soldier.pos, forward(roll.heading) * (Player.ROLL_METRES / ROLL_TICKS)).end
+    soldier.velocity = (end - soldier.pos) * TICKS_PER_SECOND.toDouble()
+    soldier.pos = end
+    soldier.heading = roll.heading
+}
+
+/** Counts at the end of the tick, so each tick of the roll and of the rest after it counts in full. */
+internal fun advanceRoll(world: World) {
+    val soldier = world.soldier
+    val action = soldier.action
+    if (action is Action.Recover) soldier.action = if (action.ticksLeft > 1) Action.Recover(action.ticksLeft - 1) else null
+    if (action !is Action.Roll) return
+    if (action.ticksLeft > 1) soldier.action = action.copy(ticksLeft = action.ticksLeft - 1)
+    else {
+        soldier.action = Action.Recover(RECOVER_TICKS)
+        soldier.change = StanceChange(Stance.STAND, CROUCH_TICKS)
+    }
+}

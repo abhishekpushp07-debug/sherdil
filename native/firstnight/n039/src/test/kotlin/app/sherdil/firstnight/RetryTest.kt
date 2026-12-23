@@ -7,6 +7,7 @@ import app.sherdil.rules.Rules
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.addToBag
 import app.sherdil.rules.fingerprint
 import java.lang.reflect.Modifier
 import kotlin.test.Test
@@ -19,7 +20,7 @@ class RetryTest {
     private fun defending(difficulty: Difficulty) = Attempt(Yard.mission, Rules.BASE, 7, Options(difficulty)).apply {
         world.soldier.pos = Yard.MARKER
         step(Input())
-        Kit.of(world).add(DEVICE, 2)
+        addToBag(world.soldier, DEVICE, 2)
         for (spot in Yard.SPOTS) {
             world.soldier.pos = spot.at
             repeat(60) { step(Input(take = spot.id)) }
@@ -125,7 +126,6 @@ class RetryTest {
             assertEquals(world.fingerprint(), world.copy().fingerprint(), "$name is missing from the copy")
             assertEquals(before, twin.fingerprint(), "$name is shared with the copy")
         }
-        check("Kit") { Kit.of(it).add(DEVICE) }
         val fields = Night::class.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) }.onEach { it.isAccessible = true }
         val (facts, fixed) = fields.partition { !Modifier.isFinal(it.modifiers) }
         for (field in facts) check(field.name) { world -> Night.of(world).let { field.set(it, changed(field.get(it), field.type)) } }
