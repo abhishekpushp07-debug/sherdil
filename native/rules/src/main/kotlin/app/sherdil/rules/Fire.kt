@@ -138,7 +138,10 @@ private fun lostInTheDark(world: World, gun: Gun, fireAt: Double, limit: Double)
         val reason = protectedInLine(world, shooter.pos, foe.pos) ?: Holding.TOO_DARK
         why = why?.let { minOf(it, reason) } ?: reason
     }
-    return why
+    // His own target may stand in the light, and then only somebody in the line keeps him from firing at that man.
+    val blocked = target?.takeIf { aimChance(world, soldier, it, gun.weapon, gait = Gait.STILL, range = gun.range) >= gun.weapon.fireAt }
+        ?.let { protectedInLine(world, soldier.pos, it.pos) }
+    return why?.let { minOf(it, blocked ?: it) }
 }
 
 /**

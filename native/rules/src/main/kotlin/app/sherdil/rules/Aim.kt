@@ -176,7 +176,7 @@ private fun settlesOnAnother(world: World, best: Long): Boolean {
     val gun = world.soldier.gun
     if (aim.settle == 0 || gun == null || aim.target == best) return false
     val current = aim.target?.let(world::foe) ?: return false
-    if (!current.hostile || distance(world.soldier.pos, world.foe(best)!!.pos) < BAND) return false
+    if (!current.hostile || current.id !in world.visible || distance(world.soldier.pos, world.foe(best)!!.pos) < BAND) return false
     return distance(world.soldier.pos, current.pos) <= sightLimit(world, gun.weapon, current.pos) && wouldShoot(world, current, gun, current.id)
 }
 

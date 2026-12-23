@@ -161,6 +161,42 @@ class DarkTest {
     }
 
     @Test
+    fun `Dark · while his gun settles somebody in the line to his target still comes before a dark man`() {
+        for ((weapon, far) in listOf(Weapon.INSAS to 51.0, Weapon.SNIPER to 160.0)) {
+            fun first(change: (World) -> Unit): Pair<Int, Holding?> {
+                val world = world(20.0, weapon = weapon)
+                world.foes += Foe(6, FoeKind.BANDOOKCHI, soldier + Vec2(far, 0.0), 1e9, Routine.Stand)
+                return world.also(change).play(ticks = 1)
+            }
+            assertEquals(0 to null, first {}, "${weapon.id}, nobody in the line")
+            assertEquals(0 to Holding.CIVILIAN, first { it.civilians += Civilian(90, north(10.0)) }, weapon.id)
+            assertEquals(0 to Holding.PRISONER, first { it.tied += north(10.0) }, weapon.id)
+            assertEquals(0 to Holding.CIVILIAN, first {
+                it.tied += north(10.0)
+                it.civilians += Civilian(90, soldier + Vec2(10.0, 0.0))
+            }, "${weapon.id}, the civilian is before the dark man")
+            // At a man who lies down he would not fire the .338 anyway.
+            if (weapon == Weapon.SNIPER) assertEquals(0 to Holding.TOO_DARK, first {
+                it.civilians += Civilian(90, north(10.0))
+                it.foes[0].stance = Stance.PRONE
+            })
+        }
+    }
+
+    @Test
+    fun `Dark · he leaves a man who drops out of sight although his gun has not settled`() {
+        val world = world(100.0, weapon = Weapon.SNIPER)
+        world.foes += Foe(6, FoeKind.BANDOOKCHI, north(40.0) + Vec2(20.0, 0.0), 1e9, Routine.Stand)
+        world.soldier.stance = Stance.CROUCH
+        world.foes[0].aiming = true
+        world.play(ticks = 1)
+        assertEquals(5, world.soldier.aim.target)
+        world.foes[0].stance = Stance.PRONE
+        world.play(ticks = 1)
+        assertEquals(listOf(6L) to 6L, world.visible.toList() to world.soldier.aim.target)
+    }
+
+    @Test
     fun `Dark · while he loads the dark is not what keeps him silent`() {
         val wall = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(28.0, 299.0, 4.0, 0.4)))
         val world = world(41.0, cover = wall)
