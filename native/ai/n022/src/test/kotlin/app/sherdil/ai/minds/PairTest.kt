@@ -559,4 +559,39 @@ class PairTest {
         assertEquals(world.minds[1].state, world.minds[0].state)
         assertTrue(!world.minds[0].there && world.minds[0].way == null)
     }
+
+    @Test
+    fun `Pair · two men who hear the same new sound both go there, and together`() {
+        for (metres in listOf(4.0, 9.0)) for (every in listOf(0, 10)) {
+            val world = alarmed(Vec2(50.0, 40.0), Vec2(50.0, 40.0 - metres), at = here)
+            world.play()
+            assertEquals(listOf<Long?>(2, 1), world.partners)
+            var sound = there
+            repeat(60) { tick ->
+                // One sound, or steps that go on and move away from both.
+                if (tick == 0 || every > 0 && tick % every == 0) {
+                    sound = there + Vec2(0.0, 0.2 * tick)
+                    for (foe in world.foes) world.sense(foe).hear(world, sound)
+                }
+                world.play()
+                val case = "$metres m, every $every ticks, tick $tick"
+                assertEquals(listOf(sound, sound), world.foes.map { world.known(it) }, case)
+                assertEquals(listOf<Long?>(2, 1), world.partners, case)
+            }
+        }
+    }
+
+    @Test
+    fun `Pair · in the tick of his own news nobody is sent off by the news of his partner`() {
+        val world = alarmed(Vec2(50.0, 56.0), last)
+        world.play(30)
+        val looked = world.minds[1].looked
+        assertTrue(world.minds[1].there && !world.minds[1].covers && looked > 5)
+        // He hears it again where he stands, and the other one hears something else.
+        world.sense(world.foes[0]).hear(world, last + Vec2(6.0, 0.0))
+        world.sense(world.foes[1]).hear(world, last)
+        world.play()
+        assertEquals(looked + 1, world.minds[1].looked, "He begins his look again")
+        assertEquals(last, world.known(world.foes[1]))
+    }
 }

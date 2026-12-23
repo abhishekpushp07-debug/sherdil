@@ -91,13 +91,14 @@ private fun share(one: Mind, other: Mind) {
  * The man he searches with. A pair stays as it is until one of them is gone, fights, is under fire, is far away, is moved by
  * another phase or knows of another place and cannot tell it. Then the other goes on alone: in the time that is left when his partner is only far away or has just given up, and otherwise all over again.
  */
-internal fun partner(world: World, foe: Foe, mind: Mind): Mind? {
+internal fun partner(world: World, foe: Foe, mind: Mind, news: Boolean): Mind? {
     val minds = Minds.of(world)
     val old = mind.partner ?: return if (world.searches(foe)) pair(world, foe, mind) else null
     val other = world.foe(old)
     val his = other?.let { minds[it] }
-    if (other != null && his?.partner == foe.id && world.searches(other) && world.searches(foe) && world.agree(foe, other)) {
-        share(mind, his)
+    if (other != null && his?.partner == foe.id && world.searches(other) && world.searches(foe) && (news || world.agree(foe, other))) {
+        // On a tick with news of his own he waits, for the other may hear the same in his turn.
+        if (!news) share(mind, his)
         return his
     }
     val state = mind.state as State.Alert

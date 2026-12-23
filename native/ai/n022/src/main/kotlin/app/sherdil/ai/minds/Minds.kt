@@ -342,11 +342,12 @@ private fun live(world: World, foe: Foe, mind: Mind, sense: Sense, walker: Walke
     mind.thoughtTick = world.tick
     mind.noiseTick = noise?.tick ?: mind.noiseTick
     if (noise?.alarms == true) mind.alarmTick = noise.tick
-    if (sight || noise != null) mind.newsTick = max(noise?.tick ?: -1, sense.lastSeenTick ?: -1)
 
     countDown(world, foe, mind)
     if (free) foe.velocity = AT_REST
     val change = reconsider(world, foe, mind, sense, news = sight || noise != null, missed = noise.takeIf { gap })
+    // Only now does he believe the new place. Earlier his old one would count as new.
+    if (sight || noise != null) mind.newsTick = max(noise?.tick ?: -1, sense.lastSeenTick ?: -1)
     if (change != null) {
         mind.enter(change.to)
         world.events += change

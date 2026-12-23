@@ -169,8 +169,8 @@ private fun fight(foe: Foe, mind: Mind, state: State.Combat, sense: Sense): Chan
 
 /** His time runs from the last contact. When it is over he goes back to his job, but he stays on his guard. */
 private fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, sense: Sense, news: Boolean): Changed? {
-    val partner = partner(world, foe, mind)
     val spot = if (news) sense.clue?.let { ground(world, foe, it) } else null
+    val partner = partner(world, foe, mind, spot != null)
     if (spot != null) {
         // He is at this place already. More sound gives him more time, but does not make him start again.
         if (mind.there && mind.point == 0 && distance(spot, state.lastKnown) < LOOK_METRES) mind.ticksLeft = null
