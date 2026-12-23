@@ -210,6 +210,7 @@ private val LOOKS: Map<String, () -> Unit> = mapOf(
     "smg load" to { load("hold-load-smg", Weapon.SMG, from = 320.0) },
     "pistol load" to { load("hold-load-pistol", Weapon.PISTOL, from = 320.0) },
     "shotgun load" to { load("hold-load-shotgun", Weapon.SHOTGUN, from = 320.0, rounds = 3) },
+    "shell shot" to { load("hold-shell-shot", Weapon.SHOTGUN, from = 320.0, rounds = 0, shown = listOf(9, 12, 14, 16, 17, 18, 19, 20, 21, 24, 28, 34)) },
     "sniper load" to { load("hold-load-sniper", Weapon.SNIPER, from = 40.0, rounds = 3) },
     "sniper left" to { load("hold-load-sniper-left", Weapon.SNIPER, from = 320.0, rounds = 3) },
     "belt load" to { load("hold-load-belt", Weapon.LMG, from = 320.0) },

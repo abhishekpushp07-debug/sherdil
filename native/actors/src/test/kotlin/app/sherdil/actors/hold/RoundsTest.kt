@@ -1,9 +1,13 @@
 package app.sherdil.actors.hold
 
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.rules.Action
+import app.sherdil.rules.Event
 import app.sherdil.rules.Input
+import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
 import app.sherdil.rules.Slot
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.Weapon.LMG
 import app.sherdil.rules.Weapon.SHOTGUN
@@ -107,6 +111,36 @@ class RoundsTest {
                 val (fastest, on) = film.fastest()
                 assertTrue(fastest < PALM_LIMIT, "$weapon stopped on $cut: a palm goes $fastest m on tick $on")
             }
+        }
+    }
+
+    /** One man in front of him, no reload of its own, and one press for it. */
+    private fun interrupted(weapon: Weapon): List<Pair<Event.Shot?, Handling>> {
+        val world = duel(Options(autoReload = false)).also { it.arm(weapon, 0) }
+        world.foes[0].pos = Vec2(world.soldier.pos.x, world.soldier.pos.y - 8)
+        val recent = Recent(world.soldier.id)
+        return (1..120).map { tick ->
+            Rules.BASE.step(world, Input(reload = tick == 1))
+            recent.observe(world)
+            world.events.filterIsInstance<Event.Shot>().firstOrNull { it.who == world.soldier.id } to assertNotNull(recent.hands(pouchFrom(weapon)))
+        }.also { assertTrue(world.soldier.action !is Action.Reload && world.soldier.gun!!.rounds == 0) }
+    }
+
+    @Test
+    fun `Interrupted · the first shell is fired at once, the hand is back in a tenth of a second and no other shell comes`() {
+        for (weapon in listOf(SHOTGUN, SNIPER)) {
+            val film = interrupted(weapon)
+            val shot = film.indexOfFirst { it.first != null }
+            assertTrue(shot >= reloadTicks(weapon) - 1, "$weapon fires before the round is in")
+            assertEquals(1, film.count { it.first != null }, "$weapon")
+            assertEquals(Vec3.ZERO, film[shot].second.right, "$weapon fires with his hand off the grip")
+            assertEquals(0.0, film[shot].second.bolt, "$weapon fires with an open bolt")
+            assertTrue((shot + 3 until film.size).all { gap(film[it].second.left.at, support(weapon)) < 1e-9 }, "$weapon is not held again after three ticks")
+            // The sniper may have the next cartridge in his hand by then. It goes home with the hand, and none comes after it.
+            val shown = if (weapon == SHOTGUN) 1 else 3
+            assertTrue((shot + shown until film.size).all { film[it].second.box == null }, "$weapon shows another round")
+            val fastest = film.zipWithNext().maxOf { (a, b) -> maxOf(gap(a.second.left.at, b.second.left.at), gap(a.second.right, b.second.right)) }
+            assertTrue(fastest < PALM_LIMIT, "$weapon: a palm goes $fastest m in a tick")
         }
     }
 }
