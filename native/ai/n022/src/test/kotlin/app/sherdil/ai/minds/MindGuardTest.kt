@@ -19,6 +19,9 @@ class MindGuardTest {
     /** Example values for fields that can be null or hold a richer type. */
     private val samples = mapOf<Class<*>, Any>(
         State::class.java to State.Combat(here),
+        java.lang.Integer::class.java to 9,
+        Duty::class.java to Duty.Sleep("bed"),
+        List::class.java to listOf(here),
         Pending::class.java to Pending(Act.BURST, 3),
         Progress::class.java to walk,
     )
@@ -56,7 +59,7 @@ class MindGuardTest {
     fun `Mind · every part of a state counts in the fingerprint`() {
         val states = listOf(
             State.Routine,
-            State.Suspicious(here), State.Suspicious(there),
+            State.Suspicious(here), State.Suspicious(there), State.Suspicious(here, blur = 1.0),
             State.Alert(here), State.Alert(there), State.Alert(here, listOf(here)), State.Alert(here, listOf(there)),
             State.Combat(here), State.Combat(there),
             State.Lost(here), State.Lost(there),
