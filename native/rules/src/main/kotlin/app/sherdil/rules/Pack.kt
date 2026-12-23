@@ -113,3 +113,35 @@ internal fun dropOverflow(world: World) {
         putDown(world, heaviest.id, out)
     }
 }
+
+/** Units he must keep because a mission needs them: papers, keys and the radio, and one pair of claymores. */
+private fun needed(row: ItemRow) = when {
+    row.kind == ItemKind.INTEL || row.kind == ItemKind.KEY -> Int.MAX_VALUE
+    row.id == "claymore" -> 2
+    else -> 0
+}
+
+/**
+ * Lists what to put down so that this many of a wanted item fit, an empty list when they fit already, or null when nothing helps.
+ * One kind of thing is enough when it can be, with the least weight given up. No mission item is ever in the list.
+ */
+fun roomFor(soldier: Soldier, itemId: String, count: Int = 1): List<DropPack>? {
+    val wanted = itemRow(itemId)?.takeIf { it.kind != ItemKind.WEAPON && it.wear == null } ?: return null
+    if (wanted.calibre != null && soldier.ammo[wanted.calibre] + count > wanted.calibre.carry) return null
+    // Weightless things fit even when he carries too much.
+    var missing = if (wanted.tenths == 0) 0 else soldier.carriedTenths + count * wanted.tenths - packCapacity(soldier.pack) * 10
+    val spare = soldier.bag.groupBy { it.row }.mapValuesTo(mutableMapOf()) { (row, stacks) -> stacks.sumOf { it.count } - needed(row) }
+    for (calibre in Calibre.entries) spare[plainRounds(calibre)] = soldier.ammo[calibre]
+    spare.keys.removeAll { it.tenths == 0 || spare.getValue(it) <= 0 || it.id == itemId || it.calibre != null && it.calibre == wanted.calibre }
+    val drops = mutableListOf<DropPack>()
+    while (missing > 0) {
+        fun units(row: ItemRow) = (missing + row.tenths - 1) / row.tenths
+        val row = spare.keys.filter { spare.getValue(it) >= units(it) }.minByOrNull { units(it) * it.tenths }
+            ?: spare.keys.maxByOrNull { spare.getValue(it) * it.tenths } ?: return null
+        val out = minOf(units(row), spare.getValue(row))
+        drops += DropPack(row.id, out)
+        missing -= out * row.tenths
+        spare -= row
+    }
+    return drops
+}
