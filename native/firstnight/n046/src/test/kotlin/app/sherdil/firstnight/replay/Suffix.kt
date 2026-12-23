@@ -52,8 +52,8 @@ internal fun lost(options: Options = Options(), plan: Plan): Pair<Attempt, RunLo
     return attempt to attempt.record(touches = inputs)
 }
 
-/** He stands where he is and never fires. */
-internal val stands: Plan = { }
+/** He stands in front of the hut, where they come to burn it, and never fires. */
+internal val stands: Plan = { me -> go(me, Vec2(84.0, 107.0), holdFire = true) }
 
 /** He runs far away, and nobody defends the hut. */
 internal val leaves: Plan = { me -> go(me, Vec2(150.0, 200.0), holdFire = true) }
