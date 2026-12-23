@@ -334,9 +334,11 @@ class FlankTest {
         val close = grenadiers(Vec2(50.0, 42.5), far).also { it.pen(it.foes[0].pos) }
         assertEquals(close.foes[1].id, throwsAt(close, 200).single().first, "His own blast could reach the nearest")
         assertEquals(1, throwsAt(grenadiers(Vec2(50.0, 42.4)), 200).size, "From a little farther he is safe")
-        val glimpsed = grenadiers(near)
-        assertTrue(siege(glimpsed, 400, seen = 6).none { it.second is Tell }, "He saw the soldier for a moment and is not in a fight")
-        assertNotEquals(null, Senses.of(glimpsed)[glimpsed.foes[0]].lastSeen)
+        for (seen in listOf(6, 14)) {
+            val glimpsed = grenadiers(near)
+            assertTrue(siege(glimpsed, 400, seen = seen).none { it.second is Tell }, "He saw the soldier for a moment and is not in a fight")
+            assertNotEquals(null, Senses.of(glimpsed)[glimpsed.foes[0]].lastSeen)
+        }
 
         fun behind(kind: CoverKind) = throwsAt(grenadiers(far, near).also { it.pen(near) }, 200) { if (it == 0L) piece(kind, 52.0, 35.0, 58.0, 35.3) }.map { it.first }
         assertEquals(listOf(first), behind(CoverKind.HUT_WALL), "The nearest is in a hut, so the next one throws")
@@ -396,7 +398,10 @@ class FlankTest {
         }
         assertEquals(1, grenadesOf { if (it == 180L) graze() }.size, "A hit before he starts changes nothing")
         assertEquals(emptyList(), grenadesOf { if (it == 200L) foes[0].surrendered = true }, "A man who gives up does not throw")
-        assertEquals(emptyList(), grenadesOf { if (it == 200L) mindOf(this, foes[0]).out = true }, "Neither does one who runs away")
+        assertEquals(emptyList(), grenadesOf {
+            if (it == 200L) mindOf(this, foes[0]).out = true
+            if (it == 205L) graze()
+        }, "Neither does one who runs away, and he drops nothing either")
         assertEquals(emptyList(), grenadesOf { if (it == 200L) Senses.of(this)[foes[0]].far = true })
         assertEquals(1, grenadesOf { if (it == 200L) Pressure.of(this).hold = true }.size, "A throw that has begun is finished")
 
