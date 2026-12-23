@@ -68,7 +68,7 @@ class Player(private val attempt: Attempt) {
     /** Near the end that is nearest to him, and behind the middle. */
     private fun behind(shape: Shape, from: Vec2) = when (shape) {
         is Shape.Circle -> listOf(Vec2(shape.x, shape.y))
-        is Shape.Box -> listOf(shape.nearest(at), Vec2(shape.x + shape.w / 2, shape.y + shape.h / 2))
+        is Shape.Box -> listOf(shape.nearestTo(at), Vec2(shape.x + shape.w / 2, shape.y + shape.h / 2))
     }.mapNotNull { inside -> (0..100).map { inside + towards(from, inside) * (it * 0.1) }.find { shape.gap(it) >= 0.5 } }
 
     /** The corners on the way there. */
@@ -76,7 +76,7 @@ class Player(private val attempt: Attempt) {
 }
 
 private fun Shape.nearestTo(at: Vec2) = when (this) {
-    is Shape.Box -> nearest(at)
+    is Shape.Box -> Vec2(at.x.coerceIn(x, x + w), at.y.coerceIn(y, y + h))
     is Shape.Circle -> Vec2(x, y).let { if (distance(it, at) <= r) at else it + towards(it, at) * r }
 }
 
