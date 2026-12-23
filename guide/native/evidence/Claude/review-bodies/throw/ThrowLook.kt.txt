@@ -1,0 +1,46 @@
+package app.sherdil.actors.foe.tools
+
+import app.sherdil.actors.foe.*
+import app.sherdil.actors.hold.tools.blockGun
+import app.sherdil.actors.rig.*
+import app.sherdil.actors.rig.tools.*
+import app.sherdil.actors.rig.tools.Item
+import app.sherdil.actors.rig.Placement
+import app.sherdil.rules.*
+import java.awt.image.BufferedImage
+
+private const val FROM = 20
+private fun play(kind: FoeKind, back: Int?, crouch: Boolean): (Double) -> FoeMoment {
+    val foe = Foe(1, kind, Vec2(30.0, 30.0), kind.hp, Routine.Stand).also { it.heading = Math.PI; if (crouch) it.stance = Stance.CROUCH }
+    val world = World(seed = 5, size = Size(80.0, 80.0), soldier = Soldier(0, Vec2(30.0, 50.0), 100.0), nextId = 10, foes = listOf(foe))
+    val body = FoeBody(1)
+    val all = ArrayList<FoeMoment>()
+    for (tick in 1..100) {
+        Rules.EMPTY.with(Stage.FIRE) {
+            if (tick == FROM + 1) foe.stance = Stance.STAND
+            if (back != null && tick == FROM + back) it.events += Event.Hit(0, 1, foe.pos, 34.0, Cause.BULLET, Vec2(30.0, 50.0), Weapon.INSAS, null, false)
+        }.step(world, Input())
+        val on = tick in FROM until FROM + (back ?: 36)
+        body.observe(world, Doing(if (on) Deed.THROW else Deed.WATCH, FROM.toLong(), if (on) 36 else null, Vec3(30.0, 1.6, 50.0), kind.weapon))
+        all += body.sample(1.0)!!
+    }
+    return { since -> all[FROM - 1 + since.toInt()] }
+}
+
+private fun items(kind: FoeKind, m: FoeMoment): List<Item> = foeItems(kind, m.pose, m.placement, m.gun?.frame) + m.gun?.let { blockGun(it.weapon, it.frame) }.orEmpty()
+private fun big(of: BufferedImage, by: Int) = BufferedImage(of.width * by, of.height * by, of.type).also { it.createGraphics().drawImage(of, 0, 0, of.width * by, of.height * by, null) }
+
+fun main(args: Array<String>) {
+    val kind = FoeKind.entries.first { it.id == args[0] }
+    val back = args.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 }
+    val motion = play(kind, back, args.getOrNull(2) == "crouch")
+    val times = args.getOrNull(3)?.split(",")?.map { it.toInt() } ?: listOf(0, 5, 9, 13, 21, 29, 32, 34, 35, 36, 37, 39, 42, 46, 52, 60)
+    val man = Vec3(30.0, 1.0, 30.0)
+    val cells = listOf("front" to 0.0, "side" to 90.0, "back" to 200.0).flatMap { (label, from) ->
+        times.map { t -> Cell("$label $t", draw(items(kind, motion(t.toDouble())), Camera.around(man, from + 180, 2.5, 5.0), 230, 300)) }
+    } + times.map { t ->
+        // His own pixels on a screen 1080 high, three times as large.
+        Cell("player $t", big(draw(items(kind, motion(t.toDouble())), Camera(Vec3(30.0, 4.65, 60.1), man, 100 / 41.7), 76, 100), 3).getSubimage(0, 0, 228, 300).let { i -> BufferedImage(230, 300, i.type).also { it.createGraphics().drawImage(i, 0, 0, null) } })
+    }
+    app.sherdil.actors.rig.tools.sheet(args.getOrNull(4) ?: "throw-${kind.id}", times.size, cells)
+}

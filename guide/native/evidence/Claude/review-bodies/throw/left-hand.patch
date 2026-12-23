@@ -1,0 +1,119 @@
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/foe/Fall.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Fall.kt
+@@ -104,6 +104,9 @@
+     val prone get() = abs(roll) > 120
+ }
+ 
++/** The hand that holds a gun by its grip, or the left one of a man who has taken the right one away to throw. */
++internal fun Pose.holds(gun: Frame) = if ((frame(Bone.HAND_R) * Socket.PALM_R.local.at - gun.at).length < 0.2) Side.RIGHT else Side.LEFT
++
+ /**
+  * How one man falls. All of it is settled when he dies, so any moment can be asked for in any order.
+  * His boots stay in their prints, his hips drop between them and the place where he will lie, and the trunk topples after them.
+@@ -588,9 +591,10 @@
+ 
+     private fun softMax(a: Double, b: Double, soft: Double = 0.02) = (a + b + sqrt((a - b) * (a - b) + soft * soft)) / 2
+ 
+-    /** The gun: in his right hand at first, then falling freely, and from the first touch it tips over that point until it lies flat. */
++    /** The gun: in the hand that holds it at first, then falling freely, and from the first touch it tips over that point until it lies flat. */
+     private inner class Dropped(val carried: Carried) {
+-        private val local = from.frame(Bone.HAND_R).inverse() * (home.inverse() * carried.frame)
++        private val holder = hand(from.holds(home.inverse() * carried.frame))
++        private val local = from.frame(holder).inverse() * (home.inverse() * carried.frame)
+         private val thick = when (carried.weapon) { Weapon.ROCKET -> 0.07; Weapon.LMG -> 0.055; else -> 0.036 }
+ 
+         /** The points that can touch the ground: muzzle, stock, grip, sights and magazine. */
+@@ -691,7 +695,7 @@
+         }
+ 
+         private fun held(t: Double) = held(t, pose(t))
+-        private fun held(t: Double, pose: Pose) = (pose.frame(Bone.HAND_R) * local).let { Frame(it.at, it.turn * turnX(-tips * smooth(0.0, 2 * loosens, t))) }
++        private fun held(t: Double, pose: Pose) = (pose.frame(holder) * local).let { Frame(it.at, it.turn * turnX(-tips * smooth(0.0, 2 * loosens, t))) }
+ 
+         private fun lowest(gun: Frame) = points.minBy { gap(gun * it, thick) }
+         private fun under(gun: Frame) = gap(gun * lowest(gun), thick)
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/foe/Yield.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Yield.kt
+@@ -216,18 +216,20 @@
+ 
+         /** The hand that held the gun goes down with it first. */
+         private val low = AT_EASE.copy()
+-        private val local: Frame? = start?.gun?.let { from.frame(Bone.HAND_R).inverse() * (home.inverse() * it.frame) }
++        private val holder = start?.gun?.let { from.holds(home.inverse() * it.frame) } ?: Side.RIGHT
++        private val local: Frame? = start?.gun?.let { from.frame(hand(holder)).inverse() * (home.inverse() * it.frame) }
+ 
+         init {
+-            if (local != null) lower(low, local) else low.bend(Bone.UPPER_ARM_R, flex = 5.0, aside = 14.0)
++            if (local != null) lower(low, local) else low.bend(upperArm(holder), flex = 5.0, aside = 14.0)
+         }
+ 
+         private val place = foe.pos
+         private val gun = lies(world, foe)?.let { Let(it, world) } ?: start?.gun?.let { Let(null, world) }
+ 
+         private fun lower(pose: Pose, local: Frame) {
+-            val inGun = local.inverse() * palm(Side.RIGHT).local
+-            pose.reachHand(Side.RIGHT, Frame(if (near[Side.RIGHT.ordinal]) Vec3(0.21, 0.86, -0.20) else Vec3(0.33, 0.84, -0.02), turnY(-6.0) * turnX(-38.0)) * inGun, Vec3(0.5, -0.1, 1.0))
++            val inGun = local.inverse() * palm(holder).local
++            val out = holder.sign
++            pose.reachHand(holder, Frame(if (near[holder.ordinal]) Vec3(out * 0.21, 0.86, -0.20) else Vec3(out * 0.33, 0.84, -0.02), turnY(-6.0 * out) * turnX(-38.0)) * inGun, Vec3(out * 0.5, -0.1, 1.0))
+         }
+ 
+         private fun raised() = AT_EASE.copy().also { pose ->
+@@ -256,9 +258,9 @@
+             val calm = smooth(0.0, 0.8, t)
+             pose[Bone.HEAD] = pose[Bone.HEAD] * turnX(-5 * calm)
+             for (side in Side.entries) {
+-                val right = side == Side.RIGHT
+-                val lowers = if (right) smooth(0.0, LOWERED, t) else 0.0
+-                val rises = if (right) smooth(RIGHT_LEAVES, RIGHT_UP, t) else smooth(0.04, LEFT_UP, t)
++                val holds = side == holder
++                val lowers = if (holds) smooth(0.0, LOWERED, t) else 0.0
++                val rises = if (holds) smooth(RIGHT_LEAVES, RIGHT_UP, t) else smooth(0.04, LEFT_UP, t)
+                 pose.arm(side, from, low, lowers)
+                 pose.arm(side, pose, up, rises)
+                 // Arms that are held up are never quite still.
+@@ -314,7 +316,7 @@
+                 lands = left + (speed.y + sqrt(speed.y * speed.y + 2 * GRAVITY * max(0.05, loose.at.y - flat.at.y))) / GRAVITY
+             }
+ 
+-            private fun hand(pose: Pose, home: Frame) = home * (pose.frame(Bone.HAND_R) * local!!)
++            private fun hand(pose: Pose, home: Frame) = home * (pose.frame(hand(holder)) * local!!)
+ 
+             /** How far its lowest point is above the ground. */
+             private fun above(gun: Frame) = corners.minOf { end -> (gun * end).let { it.y - weapon.lies - height(Vec2(it.x, it.z)) } }
+@@ -330,7 +332,7 @@
+                     return Frame(Vec3(grip.x, height(Vec2(grip.x, grip.z)) + weapon.lies, grip.z), attitude)
+                 }
+                 val spots = listOf(lying(BESIDE, 0.05, -8.0), lying(BESIDE, -0.15, -8.0), lying(BESIDE, 0.38, -8.0), lying(-LEFT_BESIDE, 0.0, 8.0), lying(-LEFT_BESIDE, 0.38, 8.0), lying(0.0, 0.42, 80.0), lying(0.0, -0.45, 80.0))
+-                return spots.firstOrNull { spot -> (0..4).none { i -> cover.any { it.shape.has((spot * mix(ends[0], ends[1], i / 4.0)).let { p -> Vec2(p.x, p.z) }) } } } ?: spots[0]
++                return spots.sortedByDescending { holder == Side.LEFT && ((it.at - home.at) dot (home.turn * Vec3.RIGHT)) < 0 }.firstOrNull { spot -> (0..4).none { i -> cover.any { it.shape.has((spot * mix(ends[0], ends[1], i / 4.0)).let { p -> Vec2(p.x, p.z) }) } } } ?: spots[0]
+             }
+ 
+             private fun normal(at: Vec3) = 0.3.let { r ->
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/foe/ThrowTest.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/foe/ThrowTest.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.actors.foe
+ 
++import app.sherdil.actors.hold.SOCKETS
+ import app.sherdil.actors.rig.Bone
+ import app.sherdil.actors.rig.Side
+ import app.sherdil.actors.rig.Socket
+@@ -180,6 +181,17 @@
+         }
+     }
+ 
++    @Test
++    fun `Throw · whoever dies or gives up with his arm back drops the gun from his left hand`() {
++        for (end in listOf(End.DEATH, End.SURRENDER)) for (after in 12..WARNS) {
++            val man = Man(end = end, after = after).play(WHOLE)
++            val then = (START.toInt() + after) * 2
++            val gaps = (then - 1..then + 5).map { f -> man.take[f].let { (it.palm(Side.LEFT).at - it.gun!!.frame * SOCKETS.getValue(it.gun!!.weapon).support!!.at).length } }
++            assertTrue(gaps.max() < 0.04, "$end after $after: his left hand loses it, $gaps")
++            assertTrue(Measure(man.take.drop(then - 3)).speed().value < 10, "$end after $after: ${Measure(man.take.drop(then - 3)).speed()}")
++        }
++    }
++
+     @Test
+     fun `Throw · who does not throw, or has thrown, is drawn as before`() {
+         for (kind in FoeKind.entries) for (aims in listOf(false, true)) {

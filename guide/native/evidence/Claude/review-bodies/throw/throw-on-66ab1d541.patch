@@ -1,0 +1,491 @@
+diff --git a/native/actors/cues/src/test/kotlin/app/sherdil/actors/cues/RealThrowTest.kt b/native/actors/cues/src/test/kotlin/app/sherdil/actors/cues/RealThrowTest.kt
+new file mode 100644
+index 000000000..4ce43eda2
+--- /dev/null
++++ b/native/actors/cues/src/test/kotlin/app/sherdil/actors/cues/RealThrowTest.kt
+@@ -0,0 +1,68 @@
++package app.sherdil.actors.cues
++
++import app.sherdil.actors.foe.Deed
++import app.sherdil.actors.foe.FoeBody
++import app.sherdil.actors.foe.THROWN_FROM
++import app.sherdil.actors.rig.Socket
++import app.sherdil.actors.rig.Vec3
++import app.sherdil.actors.rig.solve
++import app.sherdil.actors.rig.turnY
++import app.sherdil.ai.n026.withMorale
++import app.sherdil.ai.pressure.Danger
++import app.sherdil.ai.pressure.careful
++import app.sherdil.rules.CoverKind
++import app.sherdil.rules.Event
++import app.sherdil.rules.FoeKind
++import app.sherdil.rules.Input
++import app.sherdil.rules.Rules
++import app.sherdil.rules.Scenario
++import app.sherdil.rules.ScenarioCover
++import app.sherdil.rules.ScenarioFoe
++import app.sherdil.rules.Shape
++import app.sherdil.rules.Size
++import app.sherdil.rules.Stance
++import app.sherdil.rules.Status
++import app.sherdil.rules.Vec2
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++class RealThrowTest {
++    /** The soldier ducks behind sandbags for most of the time, until somebody throws at him. */
++    @Test
++    fun `Cues · by the real rules the hand is at the start of the grenade in the tick it is thrown`() {
++        var thrown = 0
++        for (seed in 1L..4L) {
++            val places = listOf(Vec2(50.0, 64.0), Vec2(43.0, 62.0), Vec2(57.0, 63.0), Vec2(50.0, 67.0))
++            val world = Scenario(
++                "throw", Size(100.0, 100.0), soldier = Vec2(48.0, 40.0),
++                cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(45.0, 40.7, 15.0, 0.6)), ScenarioCover(CoverKind.ROCK, Shape.Box(44.0, 58.0, 3.0, 1.0))),
++                foes = places.mapIndexed { i, place -> ScenarioFoe(10L + i, FoeKind.GOLABAAZ, place) },
++            ).world(seed)
++            val rules = Rules.BASE.withMorale()
++            val pilot = careful { Input(aad = it.tick % 450 >= 60) }
++            val cues = Cues()
++            val bodies = world.foes.associate { it.id to FoeBody(it.id) }
++            while (world.tick < 1800 && world.status == Status.PLAYING) {
++                rules.step(world, pilot(world))
++                cues.observe(world)
++                for (foe in world.foes) {
++                    val body = bodies.getValue(foe.id)
++                    val doing = cues[foe.id]
++                    body.observe(world, doing)
++                    if (doing?.deed == Deed.THROW && world.tick > doing.from) assertEquals(Stance.STAND, foe.stance, "He stands up to throw")
++                }
++                for (danger in world.events.filterIsInstance<Danger>()) {
++                    if (world.events.any { it is Event.Hit && it.target == danger.by }) continue
++                    val foe = world.foe(danger.by)!!
++                    val drawn = bodies.getValue(foe.id).sample(1.0)!!
++                    val start = Vec3(foe.pos.x, world.terrain.height(foe.pos), foe.pos.y) + turnY(-Math.toDegrees(foe.heading)) * THROWN_FROM
++                    val gap = (solve(drawn.pose, drawn.placement)[Socket.PALM_R].at - start).length
++                    assertTrue(gap < 0.02, "Seed $seed, tick ${world.tick}: ${gap * 100} cm")
++                    thrown++
++                }
++            }
++        }
++        assertTrue(thrown >= 3, "$thrown throws")
++    }
++}
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/foe/FoeBody.kt b/native/actors/src/main/kotlin/app/sherdil/actors/foe/FoeBody.kt
+index 46b4a3be5..0bf102c19 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/foe/FoeBody.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/foe/FoeBody.kt
+@@ -27,6 +27,7 @@ private const val WAYS = 8L
+ class FoeBody(val id: Long, private val seed: Long = 0) {
+     private val walker = Walker(id, seed)
+     private val living = Living(id, seed)
++    private val throws = Throw()
+     private var known = false
+     private var tick = 0L
+     private var place = Vec2(0.0, 0.0)
+@@ -69,6 +70,7 @@ class FoeBody(val id: Long, private val seed: Long = 0) {
+         known = true
+         walker.observe(world)
+         living.observe(world, foe, doing)
++        throws.observe(world, doing)
+         yields.observe(world, foe, last, ::base)
+         // Over a few ticks, so that one short step does not count for his whole speed.
+         if (!again) velocity = if (follows) velocity * 0.5 + (foe.pos - place) * (0.5 / DT) else Vec2(0.0, 0.0)
+@@ -82,6 +84,7 @@ class FoeBody(val id: Long, private val seed: Long = 0) {
+         if (!follows) {
+             walker.observe(world)
+             living.observe(world, foe, doing)
++            throws.observe(world, doing)
+             velocity = Vec2(0.0, 0.0)
+             stance = foe.stance
+             known = true
+@@ -99,7 +102,7 @@ class FoeBody(val id: Long, private val seed: Long = 0) {
+         return ways.firstOrNull { it.second > 0 }?.first ?: ways.maxBy { it.second }.first
+     }
+ 
+-    private fun base(fraction: Double) = living.sample(fraction, walker.sample(fraction))
++    private fun base(fraction: Double) = throws.sample(fraction, living.sample(fraction, walker.sample(fraction)))
+     private fun drawn(fraction: Double) = if (yields.shows) yields.sample(fraction) { base(fraction) } else base(fraction)
+ 
+     /** A share of the way from the tick before to the last one. Null for a foe who was never in the world. */
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/foe/Throw.kt b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Throw.kt
+new file mode 100644
+index 000000000..efbb2805b
+--- /dev/null
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/foe/Throw.kt
+@@ -0,0 +1,158 @@
++package app.sherdil.actors.foe
++
++import app.sherdil.actors.rig.*
++import app.sherdil.rules.World
++import kotlin.math.cos
++import kotlin.math.exp
++import kotlin.math.min
++import kotlin.math.sin
++
++/**
++ * Where his right palm is when the grenade leaves it: right, up and back from between his feet, in metres. The rules start the grenade at
++ * the place he stands on and know no height, so this is the start for whoever draws it.
++ */
++val THROWN_FROM = Vec3(0.27, 1.78, -0.36)
++
++/** His palm is this far from his shoulder at the throw, and only this much farther at the most, or a hit would snap the elbow straight. In metres. */
++private const val EASY = 0.54
++private const val STRETCH = 0.04
++
++/** Ticks in which the hand leaves the gun and goes up, and the ticks before the throw in which it comes forward. */
++private const val UP = 15.0
++private const val FORWARD = 7.0
++
++/** Ticks after the throw until the hand is down in front of him, until it sets out for the gun, and until it holds the gun again. */
++private const val THROUGH = 8.0
++private const val HOME = 6.0
++private const val DONE = 27.0
++
++/** A throw that is taken back runs out in so many ticks. By then and by then the hand is down beside him and holds the gun again. */
++private const val RUNS_OUT = 5.0
++private const val DOWN = 13.0
++private const val BACK = 20.0
++
++/** How far the fingers close round the grenade, in degrees. */
++private const val GRASP = 48.0
++
++private val THROWING_ARM = Bone.entries.filter { bone -> generateSequence(bone) { it.parent }.any { it == Bone.CLAVICLE_R } }
++private val TRUNK = listOf(Bone.WAIST, Bone.SPINE, Bone.CHEST)
++
++/**
++ * Where hand and trunk are at one time: the palm, the way his elbow points, how far the fingers lean back from straight up, and how far he
++ * turns to his right and leans ahead, in degrees.
++ */
++private class Key(val palm: Vec3, val elbow: Vec3, val tips: Double, val turn: Double, val lean: Double) {
++    operator fun plus(o: Key) = Key(palm + o.palm, elbow + o.elbow, tips + o.tips, turn + o.turn, lean + o.lean)
++    operator fun times(s: Double) = Key(palm * s, elbow * s, tips * s, turn * s, lean * s)
++}
++
++/** Beside him on the way up and on the way back, behind his head, at the throw, and in front of him after it. */
++private val ASIDE = Key(Vec3(0.52, 1.15, -0.28), Vec3(0.5, -1.0, 0.3), -90.0, 0.0, 0.0)
++private val COCKED = Key(Vec3(0.36, 1.84, 0.20), Vec3(1.0, -0.2, 0.0), 28.0, 28.0, -8.0)
++private val DRAWN = Key(Vec3(0.35, 1.86, 0.28), Vec3(1.0, -0.2, 0.0), 42.0, 36.0, -11.0)
++private val THROWN = Key(THROWN_FROM, Vec3(1.0, -0.4, 0.0), -20.0, 4.0, 7.0)
++private val AFTER = Key(Vec3(0.28, 1.06, -0.44), Vec3(0.8, -1.0, 0.0), -95.0, -12.0, 9.0)
++private val STILL = THROWN * 0.0
++
++/** How everything moves at the moment of the throw, for each tick. */
++private val FLING = (THROWN + DRAWN * -1.0) * (1.6 / FORWARD)
++
++/** The cubic from one key to another that begins and ends with these speeds. */
++private fun between(a: Key, b: Key, from: Double, to: Double, t: Double, starts: Key = STILL, ends: Key = STILL): Key {
++    val long = to - from
++    val s = ((t - from) / long).coerceIn(0.0, 1.0)
++    val on = s * s * (3 - 2 * s)
++    return a * (1 - on) + b * on + starts * (long * s * (1 - s) * (1 - s)) + ends * (-long * s * s * (1 - s))
++}
++
++/**
++ * The arm of a man who throws a grenade. He holds his gun in his left hand, draws the right one up and behind his head for as long as he
++ * warns, and lets go on the last tick of the warning. It changes the finished moment from the waist up and only while it lasts.
++ */
++internal class Throw {
++    private var tick = -1L
++    private var from: Long? = null
++    private var ticks = 0
++
++    /** The first tick in which he no longer throws. Null while he does. */
++    private var ended: Long? = null
++
++    fun observe(world: World, doing: Doing?) {
++        if (world.tick == tick) return
++        val follows = world.tick == tick + 1
++        tick = world.tick
++        if (doing?.deed == Deed.THROW) {
++            from = doing.from
++            ticks = doing.ticks ?: Int.MAX_VALUE
++            ended = null
++        } else if (!follows) from = null else if (ended == null) ended = tick
++    }
++
++    fun sample(fraction: Double, base: FoeMoment): FoeMoment {
++        val from = from ?: return base
++        val now = tick - 1 + fraction - from
++        val goes = ticks.toDouble()
++        val back = ended?.takeIf { it < from + ticks } ?: return base.with(key(now, goes), over(now, goes), now - goes)
++        // His arm runs out of speed first, so that it turns back without a jerk.
++        val since = tick - back + fraction
++        val out = min(since, RUNS_OUT)
++        val last = now - since + out - out * out / (2 * RUNS_OUT)
++        val down = smooth(0.0, DOWN, since)
++        return base.with(key(last, goes) * (1 - down) + ASIDE * down, over(last, goes) * (1 - smooth(RUNS_OUT, BACK, since)), last - goes)
++    }
++}
++
++/** How much of the throw there is, [t] ticks after the warning began. He lets go at [goes]. */
++private fun over(t: Double, goes: Double) = smooth(0.0, UP - 2, t) * (1 - smooth(goes + HOME, goes + DONE, t))
++
++private fun key(t: Double, goes: Double) = when {
++    t < UP -> between(ASIDE, COCKED, 0.0, UP, t)
++    t < goes - FORWARD -> between(COCKED, DRAWN, UP, goes - FORWARD, t)
++    t < goes -> between(DRAWN, THROWN, goes - FORWARD, goes, t, ends = FLING)
++    else -> between(THROWN, AFTER, goes, goes + THROUGH, t, starts = FLING)
++}
++
++/** The same moment with so much of a [key] laid over it, [gone] ticks after he let go. */
++private fun FoeMoment.with(key: Key, share: Double, gone: Double): FoeMoment {
++    // On his belly he has no room for it, and rises first.
++    val chest = pose.frame(Bone.CHEST)
++    val much = share * smooth(0.5, 0.85, (chest.turn * Vec3.UP).y)
++    if (much <= 0.0) return this
++    val out = pose.copy()
++    for (bone in TRUNK) {
++        out[bone] = pose[bone] * turnY(-key.turn * much / 3) * turnX(-key.lean * much / 3)
++        out.clamp(bone)
++    }
++    // The rules turn him to the place he throws at, and he looks there and nowhere else.
++    val gaze = slerp(pose.frame(Bone.HEAD).turn, Quat.IDENTITY, much)
++    val trunk = out.frame(Bone.CHEST)
++    out[Bone.NECK] = slerp(pose[Bone.NECK], trunk.turn.inverse() * gaze, much / 2)
++    out.clamp(Bone.NECK)
++    out[Bone.HEAD] = out.frame(Bone.NECK).turn.inverse() * gaze
++    out.clamp(Bone.HEAD)
++
++    // The hand goes the way, and the arm follows it. It turns early, because from a gun held low to behind his head is half a turn.
++    val held = out.frame(Bone.HAND_R)
++    val grip = held * Socket.PALM_R.local
++    val elbow = (out.frame(Bone.FOREARM_R).at - mix(out.frame(Bone.UPPER_ARM_R).at, held.at, 0.5)).unit()
++    val up = Math.toRadians(key.tips)
++    val open = Quat.aligning(Vec3.FORWARD, -Vec3.RIGHT, Vec3(0.0, cos(up), sin(up)), Vec3(0.0, sin(up), -cos(up)))
++    val arm = out.copy()
++    arm.reachHand(Side.RIGHT, Frame(out.within(mix(grip.at, key.palm, much)), slerp(grip.turn, open, smooth(0.0, 0.72, much))), mix(elbow, key.elbow.unit(), much).unit())
++    val grasp = GRASP * (1 - 0.6 * smooth(-1.0, 3.0, gone))
++    for (digit in Digit.entries) arm.curl(Side.RIGHT, digit, if (digit == Digit.THUMB) grasp / 2 else grasp)
++    out.blend(arm, 1.0, Mask { if (it !in THROWING_ARM) 0.0 else if (it.digit == null) smooth(0.0, 0.2, much) else much }, out)
++    for (bone in THROWING_ARM) out.clamp(bone)
++
++    // The gun and the arm that holds it go along with his chest.
++    val man = placement.frame
++    return FoeMoment(out, placement, gun?.let { Carried(it.weapon, man * trunk * chest.inverse() * man.inverse() * it.frame) })
++}
++
++/** The same place, or the nearest one that his right arm reaches without a jerk. A man who still kneels lets go lower down. */
++private fun Pose.within(place: Vec3): Vec3 {
++    val shoulder = frame(Bone.UPPER_ARM_R).at
++    val arm = place - shoulder
++    val far = arm.length - EASY
++    return if (far <= 0) place else shoulder + arm.unit() * (EASY + STRETCH * (1 - exp(-far / STRETCH)))
++}
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/foe/ThrowTest.kt b/native/actors/src/test/kotlin/app/sherdil/actors/foe/ThrowTest.kt
+new file mode 100644
+index 000000000..e55bc02ee
+--- /dev/null
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/foe/ThrowTest.kt
+@@ -0,0 +1,210 @@
++package app.sherdil.actors.foe
++
++import app.sherdil.actors.rig.Bone
++import app.sherdil.actors.rig.Side
++import app.sherdil.actors.rig.Socket
++import app.sherdil.actors.rig.Vec3
++import app.sherdil.actors.rig.foot
++import app.sherdil.actors.rig.shin
++import app.sherdil.actors.rig.solve
++import app.sherdil.actors.rig.thigh
++import app.sherdil.actors.rig.toe
++import app.sherdil.actors.walk.Walker
++import app.sherdil.rules.Cause
++import app.sherdil.rules.Event
++import app.sherdil.rules.Foe
++import app.sherdil.rules.FoeKind
++import app.sherdil.rules.Input
++import app.sherdil.rules.Routine
++import app.sherdil.rules.Rules
++import app.sherdil.rules.Size
++import app.sherdil.rules.Soldier
++import app.sherdil.rules.Stage
++import app.sherdil.rules.Stance
++import app.sherdil.rules.Vec2
++import app.sherdil.rules.Weapon
++import app.sherdil.rules.World
++import app.sherdil.rules.fingerprint
++import kotlin.math.PI
++import kotlin.math.max
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertNotEquals
++import kotlin.test.assertTrue
++
++/** Ticks from the warning to the throw, as in the rules. */
++private const val WARNS = 36
++
++class ThrowTest {
++    /** What ends the throw before its time. */
++    private enum class End { NONE, HIT, DEATH, SURRENDER, FLEE }
++
++    /** One man who warns on tick 20 and throws, two pictures a tick. The rules do not play, so the test does what they would do. */
++    private class Man(
++        val kind: FoeKind = FoeKind.GOLABAAZ, val aims: Boolean = false, stance: Stance = Stance.STAND, val end: End = End.NONE, val after: Int = WARNS, val throws: Boolean = true,
++    ) {
++        val world = World(
++            seed = 5, size = Size(60.0, 60.0), soldier = Soldier(0, Vec2(30.0, 50.0), 100.0), nextId = 10,
++            foes = listOf(Foe(1, kind, Vec2(30.0, 30.0), 100.0, Routine.Stand).also { it.heading = PI; it.stance = stance }),
++        )
++        val foe = world.foes[0]
++        val body = FoeBody(1)
++
++        /** The walk and the arms without any throw. */
++        private val walker = Walker(1)
++        private val living = Living(1, 0)
++        val take = ArrayList<FoeMoment>()
++        val bare = ArrayList<FoeMoment>()
++
++        fun doing(): Doing {
++            val since = world.tick - START
++            return when {
++                foe.surrendered -> Doing(Deed.SURRENDER, 0, weapon = null)
++                throws && since in 0 until after -> Doing(Deed.THROW, START, WARNS, SOLDIER, kind.weapon)
++                since >= after && end == End.FLEE -> Doing(Deed.FLEE, START + after, weapon = kind.weapon)
++                aims && since < 0 -> Doing(Deed.AIM, 0, 1, SOLDIER, kind.weapon)
++                else -> Doing(Deed.WATCH, 0, weapon = kind.weapon)
++            }
++        }
++
++        fun play(ticks: Int) = apply {
++            repeat(ticks) {
++                Rules.EMPTY.with(Stage.FIRE) {
++                    val since = it.tick + 1 - START
++                    // As in the rules, he rises as soon as the warning has begun.
++                    if (throws && since == 1L) foe.stance = Stance.STAND
++                    if (since == after.toLong()) when (end) {
++                        End.HIT -> it.events += Event.Hit(0, 1, foe.pos, 34.0, Cause.BULLET, Vec2(30.0, 50.0), Weapon.INSAS, null, false)
++                        End.DEATH -> foe.hp = 0.0
++                        End.SURRENDER -> foe.surrendered = true
++                        else -> {}
++                    }
++                }.step(world, Input())
++                body.observe(world, doing())
++                walker.observe(world)
++                living.observe(world, foe, doing())
++                take += listOf(body.sample(0.5)!!, body.sample(1.0)!!)
++                bare += listOf(0.5, 1.0).map { living.sample(it, walker.sample(it)) }
++            }
++        }
++
++        /** The picture at the end of so many ticks of the warning. */
++        fun at(since: Int, of: List<FoeMoment> = take) = of[(START.toInt() + since) * 2 - 1]
++    }
++
++    private companion object {
++        const val START = 20L
++        val SOLDIER = Vec3(30.0, 1.6, 50.0)
++
++        /** Long enough to be over. */
++        const val WHOLE = 100
++        val LEGS = listOf(Bone.PELVIS) + Side.entries.flatMap { listOf(thigh(it), shin(it), foot(it), toe(it)) }
++    }
++
++    private fun FoeMoment.palm(side: Side) = solve(pose, placement)[if (side == Side.RIGHT) Socket.PALM_R else Socket.PALM_L]
++
++    /** A place in the world as he sees it: right, up and back from between his feet. */
++    private fun FoeMoment.seen(place: Vec3) = placement.frame.inverse() * place
++    private fun same(a: FoeMoment, b: FoeMoment) = a.pose.pelvis == b.pose.pelvis && a.placement == b.placement && a.gun?.frame == b.gun?.frame && Bone.entries.all { a.pose[it] == b.pose[it] }
++
++    /** Both at once may kick by [hit] more than a hit alone does. */
++    private fun smoothly(name: String, man: Man, hit: Double = 1.0) {
++        val from = START.toInt() * 2 - 4
++        val seen = Measure(man.take.drop(from))
++        val bare = Measure(man.bare.drop(from))
++        assertTrue(seen.pastLimits().value <= max(1.0, bare.pastLimits().value + 0.01), "$name: limits ${seen.pastLimits()}")
++        assertTrue(seen.speed().value <= 13.0, "$name: speed ${seen.speed()}")
++        assertTrue(seen.kick().value <= max(2.5, bare.kick().value + hit), "$name: kick ${seen.kick()}, ${bare.kick()} without")
++        assertTrue(seen.turn().value <= 25.0, "$name: turn ${seen.turn()}")
++        assertTrue(seen.twitch().value <= max(12.0, bare.twitch().value + 0.5), "$name: twitch ${seen.twitch()}, ${bare.twitch()} without")
++    }
++
++    @Test
++    fun `Throw · when the rules let go his right palm is where the grenade starts`() {
++        for (kind in FoeKind.entries) for (aims in listOf(false, true)) for (stance in listOf(Stance.STAND, Stance.CROUCH)) {
++            val then = Man(kind, aims, stance).play(WHOLE).at(WARNS)
++            val gap = (then.seen(then.palm(Side.RIGHT).at) - THROWN_FROM).length
++            assertTrue(gap < 0.02, "$kind $aims $stance: ${gap * 100} cm")
++        }
++    }
++
++    @Test
++    fun `Throw · for most of the warning the hand is above and behind his head`() {
++        for (kind in FoeKind.entries) {
++            val man = Man(kind).play(WHOLE)
++            val back = (1..WARNS).count { since ->
++                val now = man.at(since)
++                val hand = now.seen(now.palm(Side.RIGHT).at)
++                val head = now.seen(solve(now.pose, now.placement)[Socket.HEAD].at)
++                hand.y > head.y + 0.10 && hand.z > head.z + 0.05
++            }
++            assertTrue(back > WARNS * 0.5, "$kind: $back of $WARNS ticks")
++        }
++    }
++
++    @Test
++    fun `Throw · the left hand keeps the gun, nothing jumps, no joint goes too far and his legs do not care`() {
++        for (kind in FoeKind.entries) for (aims in listOf(false, true)) {
++            val man = Man(kind, aims).play(WHOLE)
++            smoothly("$kind $aims", man)
++            for ((f, now) in man.take.withIndex()) {
++                val bare = man.bare[f]
++                val (held, was) = listOf(now, bare).map { it.gun!!.frame.inverse() * it.palm(Side.LEFT) }
++                assertTrue((held.at - was.at).length < 0.001 && held.turn.degreesTo(was.turn) < 0.1, "$kind $aims: his left hand leaves the gun at frame $f")
++                assertTrue(now.pose.pelvis == bare.pose.pelvis && LEGS.all { now.pose[it] == bare.pose[it] }, "$kind $aims: his legs change at frame $f")
++            }
++            val right = man.at(WARNS - 10).let { (it.palm(Side.RIGHT).at - it.gun!!.frame.at).length }
++            assertTrue(right > 0.5, "$kind: his right hand is still at the gun")
++        }
++    }
++
++    @Test
++    fun `Throw · taken back at any tick the arm comes home without a jump`() {
++        for (end in listOf(End.HIT, End.NONE)) for (after in 1..WARNS) {
++            val man = Man(end = end, after = after).play(WHOLE)
++            smoothly("$end after $after", man, if (after == WARNS) 1.5 else 1.0)
++            assertTrue(same(man.take.last(), man.bare.last()), "$end after $after: he is still at it")
++        }
++        for (kind in FoeKind.entries) for (after in listOf(6, 20, 33, 35)) smoothly("$kind after $after", Man(kind, end = End.HIT, after = after).play(WHOLE))
++    }
++
++    @Test
++    fun `Throw · whoever dies, gives up or runs with his arm back goes on from there`() {
++        for (end in listOf(End.DEATH, End.SURRENDER, End.FLEE)) for (after in listOf(1, 6, 11, 21, 30, 34, 35, 36)) {
++            val man = Man(end = end, after = after).play(WHOLE)
++            // What a fall and a surrender make of it is their own.
++            if (end == End.FLEE) smoothly("$end after $after", man)
++            val (last, next) = man.at(after - 1) to man.take[(START.toInt() + after - 1) * 2]
++            assertTrue((last.palm(Side.RIGHT).at - next.palm(Side.RIGHT).at).length < 0.2, "$end after $after")
++            assertTrue(last.gun!!.frame.at.let { (it - next.gun!!.frame.at).length } < 0.1, "$end after $after: his gun jumps")
++        }
++    }
++
++    @Test
++    fun `Throw · who does not throw, or has thrown, is drawn as before`() {
++        for (kind in FoeKind.entries) for (aims in listOf(false, true)) {
++            val man = Man(kind, aims, throws = false).play(WHOLE)
++            for (f in man.take.indices) assertTrue(same(man.take[f], man.bare[f]), "$kind $aims frame $f")
++            val thrown = Man(kind, aims).play(WHOLE)
++            for (f in thrown.take.indices) if (f < START * 2 - 1 || f >= (START + WARNS + 30) * 2) assertTrue(same(thrown.take[f], thrown.bare[f]), "$kind $aims frame $f after a throw")
++        }
++    }
++
++    @Test
++    fun `Throw · the picture comes from the tick alone`() {
++        for (since in 0..WARNS + 10) {
++            val man = Man().play(START.toInt() + since)
++            val before = man.world.fingerprint()
++            val now = man.body.sample(0.5)!!
++            repeat(2) { man.body.observe(man.world, man.doing()) }
++            assertTrue(same(now, man.body.sample(0.5)!!), "The same tick again, $since")
++            assertEquals(before, man.world.fingerprint())
++            assertTrue(same(Man().play(START.toInt() + since).take.last(), man.take.last()), "Another body, $since")
++            if (since >= WARNS) continue
++            val late = FoeBody(1).also { it.observe(man.world, man.doing()) }.sample(1.0)!!
++            for (bone in Bone.entries) assertTrue((solve(late.pose, late.placement)[bone].at - solve(man.take.last().pose, late.placement)[bone].at).length < 0.02, "First seen after $since: $bone")
++        }
++        // He really moves in between.
++        assertNotEquals(Man().play(30).take.last().palm(Side.RIGHT), Man().play(45).take.last().palm(Side.RIGHT))
++    }
++}
