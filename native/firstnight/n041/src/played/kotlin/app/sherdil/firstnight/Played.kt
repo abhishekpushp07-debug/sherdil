@@ -57,7 +57,7 @@ internal class Played(seed: Long = 7, rules: Rules = Rules.BASE, options: Option
     fun toTrenchPack() = walk(Vec2(78.7, 119.0), Vec2(78.7, 113.8), Vec2(75.5, 113.8))
     fun toArmouryDoor() = walk(Vec2(77.5, 105.0), Vec2(77.5, 102.0), Vec2(59.5, 101.5), Vec2(59.5, 91.0), Vec2(54.3, 91.0))
 
-    /** He takes the pack and both devices, and stands at the south spot. */
+    /** He takes the pack and both devices, and stands at the west spot. */
     fun prepared() = apply {
         toTrenchPack()
         take(300)
@@ -66,7 +66,7 @@ internal class Played(seed: Long = 7, rules: Rules = Rules.BASE, options: Option
         take(303)
         walk(Vec2(55.5, 97.5))
         take(304)
-        walk(Vec2(54.3, 96.0), Vec2(54.3, 91.0), Vec2(59.5, 91.0), Vec2(59.5, 101.5), Vec2(78.7, 102.0), Vec2(78.7, 117.5))
+        walk(Vec2(54.3, 96.0), Vec2(54.3, 91.0), Vec2(47.0, 91.0), Vec2(47.0, 106.0), Vec2(38.0, 108.0))
         check(man.devices == 2)
     }
 
@@ -78,5 +78,5 @@ internal class Played(seed: Long = 7, rules: Rules = Rules.BASE, options: Option
         check(night.step?.id == "chowki7_collect")
     }
 
-    fun toEastSpot() = walk(Vec2(89.2, 117.5), Vec2(89.2, 113.0), Vec2(97.0, 107.0))
+    fun toEastSpot() = walk(Vec2(47.0, 107.0), Vec2(105.0, 107.0), Vec2(114.0, 114.0), Vec2(119.0, 119.0), Vec2(119.0, 126.0))
 }

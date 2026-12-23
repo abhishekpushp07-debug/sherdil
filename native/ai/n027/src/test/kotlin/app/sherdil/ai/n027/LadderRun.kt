@@ -11,10 +11,10 @@ import app.sherdil.rules.TICKS_PER_SECOND
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** With forty fights chance alone can turn round the two hardest levels. */
-private const val SEEDS = 120L
-
-/** The same fight on every level: six riflemen in the camp against the test player. */
+/**
+ * The same fight on every level against the test player: five riflemen in the camp, scaled by the level, and three more who
+ * come in after half a minute. The levels lie apart as they should by how many men are there at once and when the others come.
+ */
 class LadderRun {
     /** The hunter, but he does not stand in the open while he reloads. */
     private val player = careful { world ->
@@ -41,14 +41,21 @@ class LadderRun {
     }
 
     private fun play(seed: Long, level: Difficulty): Fight {
-        val world = camp(men = 6).atLevel(seed, level).world(seed, Options(level))
+        val world = camp(men = 5).atLevel(seed, level).world(seed, Options(level))
         val rules = Rules.BASE.withDirector()
         val men = world.foes.size
+        fun over() = world.foes.size == men + LATER && world.foes.all { threatOf(world, it) == Threat.OUT }
         for (tick in 0 until 180 * TICKS_PER_SECOND) {
+            if (tick == 30 * TICKS_PER_SECOND) world.expect(world.soldier.pos, CAMP_ENTRIES, men = LATER)
             rules.step(world, player(world))
-            if (world.status != Status.PLAYING || world.foes.all { threatOf(world, it) == Threat.OUT }) break
+            if (world.status != Status.PLAYING || over()) break
         }
         val died = world.status != Status.PLAYING
-        return Fight(men, won = !died && world.foes.all { threatOf(world, it) == Threat.OUT }, lost = Player.HP - world.soldier.hp, died)
+        return Fight(men, won = !died && over(), lost = Player.HP - world.soldier.hp, died)
+    }
+
+    private companion object {
+        const val SEEDS = 120L
+        const val LATER = 3
     }
 }

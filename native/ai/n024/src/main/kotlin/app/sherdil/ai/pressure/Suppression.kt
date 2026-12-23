@@ -9,10 +9,7 @@ import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
-import app.sherdil.rules.between
-import app.sherdil.rules.bulletPath
 import app.sherdil.rules.distanceToLine
-import app.sherdil.rules.eyes
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
 import app.sherdil.rules.turn
@@ -99,7 +96,7 @@ fun nearRounds(world: World): List<NearRound> {
         world.foes.forEach(::check)
     }
     // A round at a man who died a moment before brings no hit. It ends where he was.
-    fun endWithoutHit() = shot?.let { end(strayEnd(world, it, it.to)) }
+    fun endWithoutHit() = shot?.let { end(it.to) }
     for (event in world.events) when (event) {
         is Event.Shot -> {
             endWithoutHit()
@@ -107,21 +104,11 @@ fun nearRounds(world: World): List<NearRound> {
         }
         // A blast hits as well, but it is no round.
         is Event.Hit -> if (event.cause == Cause.BULLET && event.who == shot?.who) end(event.at)
-        is Event.Impact -> shot?.let { end(if (event.material == null) strayEnd(world, it, event.at) else event.at) }
+        is Event.Impact -> end(event.at)
         else -> {}
     }
     endWithoutHit()
     return near
-}
-
-private fun World.body(id: Long): Body? = if (id == soldier.id) soldier else foe(id)
-
-/** A stray round lands beside its target without a look at the cover on its way, so the first piece that stops it is found here. */
-private fun strayEnd(world: World, shot: Event.Shot, landing: Vec2): Vec2 {
-    val shooter = world.body(shot.who) ?: return landing
-    val target = world.body(shot.target) ?: return landing
-    val stop = bulletPath(world, shot.from, shooter.eyes, landing, target.eyes, shot.weapon.penetration).stoppedAt ?: return landing
-    return between(shot.from, landing, stop)
 }
 
 /** How dark each edge of the screen is, from 0 to 1. */

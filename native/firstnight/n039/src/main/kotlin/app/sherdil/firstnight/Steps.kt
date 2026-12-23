@@ -63,9 +63,13 @@ sealed interface Step {
         override val kind get() = StepKind.PLANT
     }
 
-    /** The flare lights a part of the map when the attack begins. The fence falls when it burns out. */
+    /**
+     * The flare lights a part of the map when the attack begins. The fence falls when it burns out.
+     * The marker leads to the middle of the trench first, and anywhere in it will do. This is advice, and nothing waits for him there. Null gives none.
+     */
     data class Defend(
         override val id: String, val hut: Hut, val probes: List<Probe>, val seconds: Int, val flare: Shape.Circle, val fence: Long,
+        val trench: Shape.Box? = null,
     ) : Step {
         override val kind get() = StepKind.DEFEND
     }
@@ -87,6 +91,8 @@ sealed interface Step {
     }
 }
 
+private fun Shape.Box.corners() = listOf(Vec2(x, y), Vec2(x + w, y + h))
+
 private fun Step.digest(into: Digest) = with(into) {
     add(id)
     add(kind)
@@ -106,6 +112,7 @@ private fun Step.digest(into: Digest) = with(into) {
             addAll(step.probes) { it.digest(this) }
             add(step.seconds)
             add(step.fence)
+            addOptional(step.trench) { it.digest(this) }
         }
         is Step.Collect -> {
             add(step.radio)
@@ -183,6 +190,7 @@ data class Mission(val scenario: Scenario, val steps: List<Step>, val cache: Lon
             is Step.Plant -> if (step.spots.isEmpty()) add("Step ${step.id} has no spots")
             is Step.Defend -> {
                 if (step.probes.any { it.men.isEmpty() }) add("Step ${step.id} has a group with no men")
+                if (step.trench != null && step.trench.corners().any { it !in scenario.size }) add("The trench of step ${step.id} is outside the map")
                 if (scenario.cover.none { it.id == step.fence }) add("Step ${step.id} has no fence ${step.fence}")
             }
             is Step.Collect -> if (roster.none { it.id == step.scout }) add("Nobody has the scout's id ${step.scout}")

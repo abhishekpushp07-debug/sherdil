@@ -41,6 +41,14 @@ class FinishedRunTest {
     }
 
     @Test
+    fun `Finished · once he goes on with the older run it is his latest, also when he quits before its next step`() {
+        val disk = afterTheWin()
+        val before = disk.content.toMap()
+        assertEquals<Any>(10 to Generation.LATEST, store(disk) { wonIt.copy(attempts = setOf(2, 3, 1)) }.offer(Difficulty.JAWAN).what())
+        assertEquals(before, disk.content.toMap(), "Nothing has moved")
+    }
+
+    @Test
     fun `Finished · a won run gives up its place, and the unfinished one keeps its own`() {
         val disk = afterTheWin()
         assertEquals(Saved.Done, store(disk).save(next))

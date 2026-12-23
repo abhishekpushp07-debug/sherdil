@@ -33,6 +33,7 @@ import app.sherdil.rules.times
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -97,17 +98,19 @@ class RoundsTest {
         var first = 0
         for (seed in 1L..20L) {
             val world = fight(seed)
-            val told = mutableMapOf<Long, Long>()
+            val told = mutableMapOf<Long, Pair<Long, Int>>()
             val last = mutableMapOf<Long, Long>()
             world.play {
                 for (event in world.events) when (event) {
-                    is Tell -> if (event.act == Act.SHOT) told[event.who] = world.tick
+                    is Tell -> if (event.act == Act.SHOT) told[event.who] = world.tick to (event.seconds * 30).roundToInt()
                     is Event.Shot -> {
                         // Two rounds of one burst are less than a second apart.
                         if (last[event.who].let { it == null || world.tick - it > 30 }) {
                             first++
-                            val since = world.tick - (told.remove(event.who) ?: -1000)
-                            assertTrue(since in 14..17, "$seed: ${event.who} fires in tick ${world.tick}, $since ticks after his warning")
+                            val (start, length) = checkNotNull(told.remove(event.who)) { "$seed: ${event.who} fires in tick ${world.tick} without a warning" }
+                            val since = (world.tick - start).toInt()
+                            assertTrue(length >= 15)
+                            assertTrue(since in length..length + 2, "$seed: ${event.who} fires in tick ${world.tick}, $since ticks after his warning")
                         }
                         last[event.who] = world.tick
                     }

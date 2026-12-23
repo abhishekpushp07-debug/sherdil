@@ -34,14 +34,15 @@ class BreakKillTest {
         for ((n, set) in sets) { val a = w.dig(); set(w); assertNotEquals(a, w.dig(), n); assertEquals(w.dig(), w.copy().dig(), "$n in the copy") }
         assertTrue(w.copy().gun() !== g)
     }
+    private fun warning(level: Difficulty) = when (level) { Difficulty.RANGROOT -> 33; Difficulty.JAWAN -> 24; Difficulty.COMMANDO -> 20; Difficulty.SHERDIL -> 18 }
     @Test fun `the first shot waits for his reaction`() {
         for (level in Difficulty.entries) for (kind in listOf(FoeKind.BANDOOKCHI, FoeKind.DHAAVA, FoeKind.NISHANCHI)) { val w = man(kind = kind, level = level); val t = w.tick; w.goUntil { w.events.any { it is Event.Shot } }
-            val want = kind.react * level.reaction * 30; val fight = w.me.plan!!.ready; assertTrue(w.tick - t == max(seconds(want / 30), 16) + 1L, "$kind $level ${w.tick - t} $want") }
+            val want = kind.react * level.reaction * 30; val fight = w.me.plan!!.ready; assertTrue(w.tick - t == max(seconds(want / 30), warning(level) + 1) + 1L, "$kind $level ${w.tick - t} $want") }
     }
     @Test fun `a new place in the fight does not make him wait again, and counts only once he is down`() {
         val w = man(low, ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(24.0, 32.0, 3.0, .8))); w.goUntil { w.step == Step.TELL }; val ready = w.me.plan!!.ready; val old = w.me.plan!!.spot
         val new = coverSpots(w, w.foes[0], open).first { it.cover != old?.cover }; w.me.spot = new; w.go(); assertEquals(Step.TELL, w.step); assertEquals(old, w.me.plan!!.spot)
-        w.goUntil(20) { w.events.any { it is Event.Shot } }; assertEquals(old, w.me.plan!!.spot); w.goUntil { w.me.plan!!.spot == new }; assertEquals(ready, w.me.plan!!.ready)
+        w.goUntil(30) { w.events.any { it is Event.Shot } }; assertEquals(old, w.me.plan!!.spot); w.goUntil { w.me.plan!!.spot == new }; assertEquals(ready, w.me.plan!!.ready)
         assertEquals(Posture.OPEN, w.foes[0].posture); w.goUntil { w.step == Step.DOWN }; assertEquals(new, w.me.spot)
     }
     @Test fun `walled out on his way he lets go of the place`() {
