@@ -605,4 +605,23 @@ class StatesTest {
     }
 
     private fun World.mindsPrint() = Digest().also { Minds.of(this).digest(it) }.value
+
+    @Test
+    fun `States · a warning ends with one tick far away, also for a man who has not had a thought yet`() {
+        for (new in listOf(false, true)) for (away in listOf(1, 100)) for (begun in listOf(0, 14)) {
+            if (new && begun > 0) continue
+            val world = field(Vec2(20.0, 20.0))
+            world.play(5)
+            if (new) {
+                world.foes.clear()
+                world.addFoe(FoeKind.DHAAVA, Vec2(20.0, 20.0))
+            }
+            assertTrue(startTell(world, world.foes[0], Act.THROW, 0.5))
+            world.play(begun)
+            world.sense().far = true
+            world.play(away)
+            world.sense().far = false
+            assertEquals(emptyList(), world.play(60).filterIsInstance<Acted>(), "New $new, away $away, after $begun")
+        }
+    }
 }
