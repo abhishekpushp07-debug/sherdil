@@ -2,6 +2,7 @@ package app.sherdil.save
 
 import app.sherdil.rules.Part
 import app.sherdil.rules.World
+import app.sherdil.rules.fingerprint
 import java.lang.reflect.InvocationTargetException
 import kotlin.reflect.KClass
 import kotlin.reflect.KType
@@ -20,16 +21,20 @@ private val FIXED = setOf(
 
 /**
  * The one call for a module that keeps a part in the world. It puts the part into the sample world, changes everything
- * the part reaches, one thing at a time, and fails by name when a change is missing from the copy or from the save.
+ * the part reaches, one thing at a time, and fails by name when a change is missing from the copy, from the save or from the fingerprint.
  *
  * Give every value in the part something other than its starting value, and every list two different entries.
- * Name in rebuilt, as "Class.field", what the part works out again after loading. Add to samples an example of any type
+ * Name in rebuilt, as "Class.field", what the part works out again after loading, and in notInDigest what its digest leaves
+ * out on purpose, with the reason. Add to samples an example of any type
  * that the guard says it cannot build.
  */
-fun assertPartIsSaved(codec: PartCodec<*>, part: Part, rebuilt: Set<String> = emptySet(), samples: List<Any> = emptyList()) {
+fun assertPartIsSaved(
+    codec: PartCodec<*>, part: Part,
+    rebuilt: Set<String> = emptySet(), samples: List<Any> = emptyList(), notInDigest: Map<String, String> = emptyMap(),
+) {
     val world = sampleWorld().also { it.parts[codec.name] = part }
     val records = Records(rules = 1, { Place(SAMPLE) }, listOf(codec))
-    Guard(world, rebuilt, Examples(samples), records::saveAndOpen).run(part)
+    Guard(world, rebuilt, Examples(samples), records::saveAndOpen, notInDigest.keys).run(part)
 }
 
 /** The same for the whole world. It is the test of State.kt, and other modules do not need it. */
@@ -49,8 +54,13 @@ fun Records.saveAndOpen(world: World): World = when (val captured = capture(worl
 /** The changed world could never be saved, so the change proves nothing. */
 class NotPlayable(reason: String) : Exception(reason)
 
-private class Guard(private val world: World, private val rebuilt: Set<String>, private val examples: Examples, private val saveAndOpen: (World) -> World) {
+private class Guard(
+    private val world: World, private val rebuilt: Set<String>, private val examples: Examples, private val saveAndOpen: (World) -> World,
+    /** Null means that nobody asks about the fingerprint. */
+    private val notInDigest: Set<String>? = null,
+) {
     private val start = describe(world, rebuilt)
+    private val fingerprint = world.fingerprint()
     private val proved = HashSet<String>()
 
     /** Why nothing has been proved about a name yet. */
@@ -64,7 +74,7 @@ private class Guard(private val world: World, private val rebuilt: Set<String>, 
         visitObject(root)
         difference(start, describe(world, rebuilt))?.let { fail("The guard did not put everything back: $it") }
         val unproved = (doubts - proved - lost.keys).map { (name, why) ->
-            "Nothing proves that $name is saved: $why. Put two different values of it into the ${root.javaClass.simpleName} you passed"
+            "Nothing proves that ${short(name)} is saved: $why. Put two different values of it into the ${root.javaClass.simpleName} you passed"
         }
         if (lost.isNotEmpty() || unproved.isNotEmpty()) fail((lost.values + unproved).joinToString("\n"))
     }
@@ -77,13 +87,18 @@ private class Guard(private val world: World, private val rebuilt: Set<String>, 
         return "$name is not saved, so write and read it in $place. $difference"
     }
 
+    private fun missingInDigest(name: String): String? {
+        if (notInDigest == null || name.removePrefix(ORDER) in notInDigest || world.fingerprint() != fingerprint) return null
+        return "$name does not change the fingerprint, so add it to digest(), or name it in notInDigest with the reason"
+    }
+
     /** Set puts another value in the place where this one was found. */
     private fun visit(value: Any?, type: KType?, name: String, set: (Any?) -> Unit) {
         val entries = value?.let(::entriesOf)
         when {
             entries != null -> visitContainer(value, entries, type!!, name, set)
             isMutable(value, type) -> visitObject(value!!)
-            else -> change(name, examples.insteadOf(value, type!!), set, undo = { set(value) })
+            else -> change(name, examples.insteadOf(value, type!!), set, undo = { set(value) }, kind = value?.javaClass)
         }
         if (value != null && type?.isMarkedNullable == true) change(name, listOf(null), set, undo = { set(value) })
     }
@@ -91,7 +106,7 @@ private class Guard(private val world: World, private val rebuilt: Set<String>, 
     private fun visitObject(owner: Any) {
         for (property in propertiesOf(owner.javaClass)) {
             if (property.name in LEFT_OUT + rebuilt + FIXED) continue
-            visit(property[owner], property.type, property.name) {
+            visit(property[owner], property.type, property.fullName) {
                 property.field.set(owner, it)
                 if (property.name == "World.lastControls") world.controls = world.lastControls
             }
@@ -106,7 +121,7 @@ private class Guard(private val world: World, private val rebuilt: Set<String>, 
         if (!container.javaClass.isArray) {
             change(name, listOfNotNull(entries.drop(1), entries.dropLast(1), examples.entry(container, entries, types)?.let { entries + it }), put, undo)
         }
-        if (container is List<*>) change("the order of $name", listOf(entries.reversed()), put, undo)
+        if (container is List<*>) change(ORDER + name, listOf(entries.reversed()), put, undo)
         entries.forEachIndexed { index, entry ->
             fun replace(by: Any?) = put(entries.toMutableList().also { it[index] = by })
             if (container is Map<*, *>) {
@@ -117,25 +132,33 @@ private class Guard(private val world: World, private val rebuilt: Set<String>, 
         }
     }
 
-    private fun change(name: String, changes: List<Any?>, set: (Any?) -> Unit, undo: () -> Unit) {
-        doubts.putIfAbsent(name, "the world holds no two different values of it")
+    private fun change(field: String, changes: List<Any?>, set: (Any?) -> Unit, undo: () -> Unit, kind: Class<*>? = null) {
+        doubts.putIfAbsent(field, "the world holds no two different values of it")
         for (change in changes) {
+            // Another kind needs a proof of its own.
+            val isOther = change != null && !isPlain(change) && entriesOf(change) == null && change.javaClass != kind
+            val name = if (isOther) "$field as ${change!!.javaClass.simpleName}" else field
             set(change)
             try {
                 val changed = describe(world, rebuilt)
                 if (changed == start) continue
-                missing(changed, name)?.let { lost.putIfAbsent(name, it) }
-                proved += name
+                (missing(changed, short(name)) ?: missingInDigest(short(field)))?.let { lost.putIfAbsent(name, it) }
+                proved += listOf(field, name)
             } catch (refused: NotPlayable) {
                 doubts[name] = "every other value was refused, the last one because: ${refused.message}"
             } catch (broken: RuntimeException) {
-                lost.putIfAbsent(name, "$name cannot be saved as ${if (isPlain(change)) change else change!!.javaClass.simpleName}: $broken")
+                lost.putIfAbsent(name, "${short(name)} cannot be saved as ${if (isPlain(change)) change else change!!.javaClass.simpleName}: $broken")
             } finally {
                 undo()
             }
         }
     }
 }
+
+private const val ORDER = "the order of "
+
+/** Names are kept with their package, but nobody wants to read that. */
+private fun short(name: String) = name.replace(Regex("""\S+[.$](?=\w+\.\w+)"""), "")
 
 /** Some values are forbidden by the rules themselves, such as a khukri with rounds in it. */
 private fun copyOf(world: World) = try {
@@ -169,12 +192,12 @@ private fun likewise(container: Any, entries: List<*>): Any = when (container) {
 /** Makes other values of any immutable type. */
 private class Examples(private val samples: List<Any>) {
     fun insteadOf(value: Any?, type: KType): List<Any?> = when (value) {
-        null -> listOfNotNull(if (canBuild(type)) example(type) else null)
+        null -> if (canBuild(type)) examples(type) else emptyList()
         is Boolean -> listOf(!value)
-        is Int -> listOf(value + 1, value - 1)
-        // Neighbours are often taken by another id.
-        is Long -> listOf(value + 1, value - 1, value - 3)
-        is Double -> listOf(value + 0.125, value - 0.125)
+        is Int -> listOf(value + 1, value - 1, value + 100_000)
+        // Neighbours are often taken by another id. A far value and the very next one show a codec that keeps too few bits.
+        is Long -> listOf(value + 1, value - 1, value - 3, value + (1L shl 40))
+        is Double -> listOf(value + 0.125, value - 0.125, Math.nextUp(value))
         is Float -> listOf(value + 0.125f, value - 0.125f)
         is String -> samples.filterIsInstance<String>() + (value + "x")
         is Enum<*> -> value.declaringJavaClass.enumConstants.filter { it != value }
@@ -203,29 +226,39 @@ private class Examples(private val samples: List<Any>) {
         return (changed + more + listOf(entries.drop(1), entries.reversed())).map { likewise(value, it) }
     }
 
-    /** One of every other kind of a sealed type, so a new kind that nobody saves is found on the day it is added. */
-    private fun otherKinds(value: Any, type: KType) =
-        leaves(type.classifier as KClass<*>).filter { it != value::class }.map { example(it) }
+    private fun otherKinds(value: Any, type: KType) = examples(type).filter { it::class != value::class }
+
+    /** One of every kind of a sealed type, so a new kind that nobody saves is found on the day it is added. Only the samples know the kinds of an open one. */
+    private fun examples(type: KType): List<Any> {
+        val kind = type.classifier as KClass<*>
+        return when {
+            kind.isSealed -> leaves(kind).map { example(it) }
+            kind.isAbstract || kind.java.isInterface && !isContainer(kind) -> samples.filter(kind::isInstance)
+            else -> listOf(example(type))
+        }
+    }
+
+    private fun isContainer(kind: KClass<*>) = kind in setOf(List::class, Set::class, Map::class)
 
     private fun leaves(type: KClass<*>): List<KClass<*>> = if (type.isSealed) type.sealedSubclasses.flatMap(::leaves) else listOf(type)
 
-    /** The same thing with one of its parts changed. */
+    /** The same thing with one of its parts changed, or the other samples of it when nobody can tell how it is built. */
     private fun otherParts(value: Any): List<Any> {
         if (value::class.objectInstance != null) return emptyList()
-        val build = value::class.primaryConstructor ?: cannotBuild(value::class)
-        val parts = build.parameters.associateWith { parameter ->
-            val property = value::class.memberProperties.find { it.name == parameter.name } ?: cannotBuild(value::class)
-            property.isAccessible = true
-            property.getter.call(value)
+        val build = value::class.primaryConstructor
+        val parts = build?.parameters?.associateWith { parameter -> value::class.memberProperties.find { it.name == parameter.name } }.orEmpty()
+        if (build == null || null in parts.values) {
+            return samples.filter { it::class == value::class && it != value }.ifEmpty { cannotBuild(value::class) }
         }
-        return parts.flatMap { (parameter, part) -> insteadOf(part, parameter.type).map { build.callBy(parts + (parameter to it)) } }
+        val now = parts.mapValues { (_, property) -> property!!.also { it.isAccessible = true }.getter.call(value) }
+        return now.flatMap { (parameter, part) -> insteadOf(part, parameter.type).map { build.callBy(now + (parameter to it)) } }
     }
 
     /** An open type or one with changing state has no example, and the world must hold one instead. */
     private fun canBuild(type: KType): Boolean {
         val kind = type.classifier as? KClass<*> ?: return false
         return samples.any(kind::isInstance) || !kind.java.isInterface && !kind.isAbstract && propertiesOrNone(kind).none { it.isVar } ||
-            kind.isSealed || kind in setOf(List::class, Set::class, Map::class)
+            kind.isSealed || isContainer(kind)
     }
 
     private fun propertiesOrNone(kind: KClass<*>) = if (kind.java.name.startsWith("java.") || kind.java.isPrimitive || kind.java.isEnum) emptyList() else propertiesOf(kind.java)
@@ -255,5 +288,5 @@ private class Examples(private val samples: List<Any>) {
         }
     }
 
-    private fun cannotBuild(kind: KClass<*>): Nothing = fail("Add an example of ${kind.simpleName} to samples")
+    private fun cannotBuild(kind: KClass<*>): Nothing = fail("Add another ${kind.simpleName} to samples")
 }
