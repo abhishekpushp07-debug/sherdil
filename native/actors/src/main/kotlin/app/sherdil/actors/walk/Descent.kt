@@ -114,20 +114,22 @@ internal fun descent(top: Low, first: Side): List<Pair<Double, Low>> {
     }
     // A standing man still has further to fall, and he is more upright on his first knee.
     val tall = tallness(top)
+    // Behind his cover he stays lower on it and bows further.
+    val tuck = ((0.56 - top.hips.at.y) / 0.195).coerceIn(0.0, 1.0)
     val between = HANGING.copy(wrist = Vec3(0.22, 0.44, -0.06), elbow = Vec3(0.33, 0.57, 0.10))
     // His hands go down with his hips.
     fun hanging(hips: Double) = Vec3(0.0, hips - 0.5, 0.0).let { HANGING.copy(wrist = HANGING.wrist + it, elbow = HANGING.elbow + it) }
-    val sinking = low(0.14, 0.555 + 0.275 * tall, 30.0 - 10 * tall, 34.0 - 12 * tall, FIRST_SWING, standing, hanging(0.555 + 0.275 * tall))
+    val sinking = low(0.14, 0.555 + 0.275 * tall - 0.11 * tuck, 30.0 - 10 * tall + 2 * tuck, 34.0 - 12 * tall + 20 * tuck, FIRST_SWING, standing, hanging(0.555 + 0.275 * tall - 0.11 * tuck))
         // The arms of a sprinting man need longer.
         .let { Low(it.root, it.axis, it.hips, it.back, it.neck, it.legs, low(top) { of -> mix(of(top), of(it), 0.6) }.arms) }
     return listOf(
         0.0 to top,
         1.2 to sinking,
-        KNEELS to low(0.19, 0.52 + 0.06 * tall, 26.0 - 6 * tall, 44.0 - 20 * tall, STEPPED, standing, hanging(0.52 + 0.06 * tall)),
-        3.15 to low(0.26, 0.466, 24.0 - 6 * tall, 50.0 - 22 * tall, KNEELING, standing, HANGING, over = 0.03),
-        STANDS to low(0.30, 0.476, 24.0, 54.0 - 16 * tall, KNEELING, standing, HANGING, over = 0.05),
-        4.4 to low(0.35, 0.480, 26.0, 52.0, KNEELING, LIFTED, between, over = 0.09),
-        5.5 to low(0.38, 0.479, 40.0, 38.0, KNEELING, SECOND_SWING, REACHING.copy(wrist = Vec3(0.21, 0.36, -0.14)), over = 0.09),
+        KNEELS to low(0.19, 0.52 + 0.06 * tall - 0.08 * tuck, 26.0 - 6 * tall + 7 * tuck, 44.0 - 20 * tall + 10 * tuck, STEPPED.copy(heelUp = 58.0 + 9 * tuck), standing, hanging(0.52 + 0.06 * tall - 0.08 * tuck)),
+        3.15 to low(0.26, 0.466 - 0.025 * tuck, 24.0 - 6 * tall + 20 * tuck, 50.0 - 22 * tall, KNEELING, standing, HANGING, over = 0.03),
+        STANDS to low(0.30, 0.476 - 0.03 * tuck, 24.0 + 16 * tuck, 54.0 - 16 * tall, KNEELING, standing, HANGING, over = 0.05),
+        4.4 to low(0.35, 0.480 - 0.01 * tuck, 26.0 + 20 * tuck, 52.0, KNEELING, LIFTED, between, over = 0.09),
+        5.5 to low(0.38, 0.479, 40.0 + 10 * tuck, 38.0, KNEELING, SECOND_SWING, REACHING.copy(wrist = Vec3(0.21, 0.36, -0.14)), over = 0.09),
         6.6 to low(0.38, 0.479, 54.0, 22.0, KNEELING, KNEELING, REACHING, over = 0.03),
         7.8 to low(0.33, 0.480, 87.0, -7.0, KNEELING, KNEELING, NEAR_PALM, REACHING.copy(wrist = Vec3(0.20, 0.14, -0.34))),
         8.5 to low(0.30, 0.477, 90.0, -12.0, KNEELING, KNEELING, NEAR_PALM),
@@ -135,7 +137,7 @@ internal fun descent(top: Low, first: Side): List<Pair<Double, Low>> {
         10.0 to low(0.155, 0.432, 96.0, -18.0, KNEELING, KNEELING, STEPPING, NEAR_PALM),
         11.03 to low(0.04, 0.340, 99.0, -18.0, KNEELING, KNEELING, FAR_PALM, NEAR_PALM),
         12.1 to low(-0.01, 0.262, 100.0, -18.0, KNEELING, KNEELING, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.08, 0.02)), STEPPING),
-        13.3 to low(-0.045, 0.192, 99.5, -19.5, KNEELING, KNEELING, ON_ELBOW, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.06, 0.0))),
+        13.3 to low(-0.045, 0.187, 99.5, -19.5, KNEELING, KNEELING, ON_ELBOW, FAR_PALM.copy(elbow = ON_ELBOW.elbow + Vec3(0.02, 0.06, 0.0))),
         14.0 to low(-0.048, 0.172, 99.0, -20.0, KNEELING, KNEELING, ON_ELBOW),
         14.85 to low(-0.048, 0.168, 99.0, -20.0, FALLING[1], KNEELING, ON_ELBOW),
         15.6 to low(-0.049, 0.163, 99.0, -20.0, FALLING[2], FALLING[1], ON_ELBOW),
