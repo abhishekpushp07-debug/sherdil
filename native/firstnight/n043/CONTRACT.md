@@ -17,7 +17,7 @@ var saves = StepSaves(records, mode, found.header)
 var message = RadioMessage(attempt)          // before the first tick and the first save
 var ending = Ending(message)
 var won: Won? = null
-var fingers = attempt.world.forgetFingers()
+var fingers = attempt.world.forgetFingers()  // for a run log, and for the slot of an opened save, see n039/CONTRACT.md
 
 // 30 times a second
 if (attempt.world.status == Status.PLAYING) {
@@ -42,7 +42,7 @@ if (ending.result != null && won == null && attempt.slot != SaveSlot.PRACTICE) {
     won = profiles.win(number, scenario.id, best) { izzatAfter(it, attempt.deeds) }    // when it throws, ask again in a second
     pay(won.pay)
 }
-won?.let { attempt.izzatLine(it.counted) }   // the line under the counts
+won?.let { attempt.izzatLine(it.counted, it.later) }   // the line under the counts
 ```
 
 ## Rules
@@ -69,10 +69,10 @@ Read `native/checkpoint-adapter/README.md` first. It holds the rules for the fil
 - **A won night cannot be saved.** `Records` refuses it. A game closed in the ending is back at the pickup too: he lights the fire again and hears whatever that save does not know as heard. That is the whole story, unless he had lost and tried again.
 - **`forgetFingers()`** after opening and after a retry, before the first tick. An old finger then neither takes the radio nor goes on lighting the fire: that hold begins at one. It changes nothing in what he hears.
 - **Call `ProfileStore.win` when `ending.result` is first there**, whether the ending ran out or he skipped it. From then on that night is not offered again, so a call on the winning tick would take the rest of the story from a game closed in the ending. `CheckpointStore` needs `profiles::open` for this. The host deletes no save itself: once `win` has answered the old save is not offered any more, and while `win` throws it must stay.
-- **Pay whatever `win`, `begin` and `resume` return.** When `win` throws, ask again about once a second until it answers, and never on the play loop, because each try waits for the disk. Go on with the old number and its deeds even if he begins a new night meanwhile. Until it answers there is no izzat line. A result that is opened again may ask again: it gets the same `counted` and is never paid twice.
+- **Pay whatever `win`, `begin` and `resume` return.** When `win` throws, ask again about once a second until it answers, and never on the play loop, because each try waits for the disk. Go on with the old number and its deeds even if he begins a new night meanwhile. The answer for the old night goes to `pay` only, and never into the `won` of the new night. Until it answers there is no izzat line. A result that is opened again may ask again: it gets the same `counted` and `later` and is never paid twice.
 - **`best`** is the time and the level of the whole sitting: `result.ticks`, which counts the lost tries too, and the level of the night.
 - **No call for practice, a loss or a night he leaves.** `ending.result` is null after a loss and while he plays, but a won night of practice has one, so look at `attempt.slot`. `win` writes the reward of the mission itself, so never `claim` that one too: then `win` finds it paid and leaves the izzat out.
-- **`attempt.izzatLine(won.counted)`** is one short line for under the counts after a later win of the mission, or null. A night whose `begin` failed also gets `counted = false`, so show no line for it: its izzat was not counted for another reason.
+- **`attempt.izzatLine(won.counted, won.later)`** is one short line for under the counts when another night of this mission counted and this one did not, or null. A night that the profile does not know, because `begin` failed or the profile was lost, gets no line.
 
 ## Which cue starts when
 

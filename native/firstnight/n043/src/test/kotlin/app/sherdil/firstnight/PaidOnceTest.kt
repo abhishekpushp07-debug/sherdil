@@ -183,6 +183,16 @@ class PaidOnceTest {
     }
 
     @Test
+    fun `Paid once · when the profile was lost since he saved, his win is not paid, and nobody says that he had won before`() {
+        saveAtThePickup()
+        for (name in listOf("profile.save", "profile.copy")) assertTrue(File(folder, name).delete())
+        val game = wonFromTheSave().also { it.toTheResult() }
+        assertEquals(1, phone.told)
+        assertEquals(emptyList(), phone.paid)
+        assertNull(game.izzatLine)
+    }
+
+    @Test
     fun `Paid once · nobody tells the profile while he plays or after a loss, and the win after the retry is paid once`() {
         val before = phone.profiles.open()
         val game = game()
