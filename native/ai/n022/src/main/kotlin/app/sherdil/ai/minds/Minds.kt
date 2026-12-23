@@ -103,8 +103,8 @@ class Mind {
     }
 
     /**
-     * The same state with a newer place. Someone who runs is heard every third of a second, so this must not stop him
-     * again: he goes on walking, and his start of surprise is not repeated.
+     * The same state with a newer place. Someone who runs is heard every third of a second, so this does not stop
+     * him again on his way. A man who looks round already is startled anew.
      */
     internal fun follow(next: State) {
         state = next

@@ -37,6 +37,9 @@ private const val BESIDE_METRES = 1.5
 /** He stands still for a moment before he goes to look, so the player has time to hide. */
 private const val STARTLED_TICKS = 6 * TICKS_PER_SECOND / 10
 
+/** So long after the last sound he believes that nobody makes one here any more. */
+private const val QUIET_TICKS = 3 * TICKS_PER_SECOND / 2
+
 /** How long he looks at each place, and at the only one. */
 private const val GLANCE_TICKS = 3 * TICKS_PER_SECOND / 2
 private const val SCAN_TICKS = 4 * TICKS_PER_SECOND
@@ -97,9 +100,15 @@ internal fun search(world: World, foe: Foe, mind: Mind, state: State.Alert, walk
         mind.lookRound(if (walk == Walk.STUCK) towards(foe, point) else backOfCover(world, foe))
         return
     }
-    val ticks = if (points.size == 1) SCAN_TICKS else GLANCE_TICKS
+    // As long as it is loud here he stays and looks all round. When it is quiet he looks behind the cover.
+    val loud = mind.point == 0 && world.tick - mind.noiseTick < QUIET_TICKS
+    val ticks = if (loud || points.size == 1) SCAN_TICKS else GLANCE_TICKS
     look(world, foe, mind, ticks)
     if (mind.looked < ticks) return
+    if (loud) {
+        mind.lookRound(turn(0.0, mind.look + PI / 2))
+        return
+    }
     if (mind.point < points.lastIndex) {
         mind.point++
         mind.there = false
