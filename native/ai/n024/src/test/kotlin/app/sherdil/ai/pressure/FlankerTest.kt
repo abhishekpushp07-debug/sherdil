@@ -26,6 +26,8 @@ import app.sherdil.rules.Zone
 import app.sherdil.rules.distance
 import app.sherdil.rules.headingOf
 import app.sherdil.rules.minus
+import app.sherdil.rules.plus
+import app.sherdil.rules.times
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
@@ -443,5 +445,25 @@ class FlankerTest {
         assertEquals(emptyMap(), Pressure.of(world).flanks)
         fighterOf(world, world.foes[0]).role = SquadRole.FLANK
         world.runUntil { isBeside(foes[0]) }
+    }
+
+    @Test
+    fun `Flank · while his warning runs he keeps his plan, though the soldier moves off, and does not yell twice`() {
+        val world = hunt(Vec2(50.0, 25.0))
+        val man = world.foes[0]
+        var yells = 0
+        fun go(ticks: Int) = world.run(ticks) { yells += events.count { it is Yell } }
+        repeat(600) { if (yells == 0) go(1) }
+        assertEquals(1, yells)
+        repeat(600) { if (!mindOf(world, man).telling) go(1) }
+        assertTrue(mindOf(world, man).telling)
+        // Straight away from him, so the soldier shows him his side and is more than 10 m away.
+        val away = (place - man.pos) * (1 / distance(place, man.pos))
+        world.soldier.pos = place + away * 6.0
+        go(3)
+        assertTrue(mindOf(world, man).telling, "The warning still runs")
+        assertTrue(man.id in Pressure.of(world).flanks, "He keeps his plan")
+        go(400)
+        assertEquals(1, yells)
     }
 }

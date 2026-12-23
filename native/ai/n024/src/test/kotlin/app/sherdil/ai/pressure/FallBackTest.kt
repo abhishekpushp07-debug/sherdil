@@ -414,4 +414,25 @@ class FallBackTest {
         world.run(200)
         assertTrue(distance(man.pos, goal) < 0.1)
     }
+
+    @Test
+    fun `Flank · a retreat that was broken off before he healed does not count as his one time`() {
+        val world = fight()
+        val man = world.foes[0]
+        world.run(90)
+        man.hp = 30.0
+        world.run(5)
+        assertEquals(setOf(man.id), Pressure.of(world).hurt.keys.toSet())
+        // The soldier is far away for a moment, so the man takes no part.
+        val here = world.soldier.pos
+        Senses.of(world)[man].far = true
+        world.soldier.pos = Vec2(50.0, 99.0)
+        world.run(1)
+        assertEquals(0, Pressure.of(world).hurt.size)
+        Senses.of(world)[man].far = false
+        world.soldier.pos = here
+        var again = false
+        world.run(300) { again = again || man.id in Pressure.of(this).hurt }
+        assertTrue(again, "He has not healed yet, so he falls back again")
+    }
 }
