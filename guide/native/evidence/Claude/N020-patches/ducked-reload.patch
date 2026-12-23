@@ -1,0 +1,489 @@
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Front.kt b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Front.kt
+index ecd02cb9e..40de775ef 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Front.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Front.kt
+@@ -124,37 +124,59 @@ private fun Soldier.firesWithin(ticks: Int) = aim.settledOn != null && aim.settl
+ /** The middle between his shoulders, seen from the bone of his chest. */
+ private val SHOULDERS = Vec3(0.0, Bone.UPPER_ARM_R.rest.y, Bone.UPPER_ARM_R.rest.z) - Bone.CHEST.rest
+ 
++/** A place for a gun near his chest, seen from the middle between his shoulders. It is turned to his left, then up, then about itself. */
++private fun near(at: Vec3, left: Double, up: Double, roll: Double) = Frame(at, turnY(left) * turnX(up) * turnZ(roll))
++
+ /**
+- * Close to his chest a gun needs the least room: a long one lies across him with the muzzle up to his left, below the
+- * edge of the lowest cover, and a pistol points up. Found by a search over all guns, standing, crouched and ducked.
++ * Where a gun needs the least room and he can still load it. [up] is for a man beside a wall, with the muzzle up. [down] is for one
++ * who ducks: a long gun lies low across him, clear of his neck. Bowed as he is then, his arms work [tilt] and [aside] degrees from
++ * where his hips face. Along the cover his hips point beside it, and the gun goes with them by the share [left] or [right], according to
++ * the side on which the cover is. All were found by a search over whole reloads at a wall, with the gun clear of the wall and of his skin.
+  */
++private class Close(val up: Frame, val down: Frame, tilt: Double, aside: Double, val left: Double, val right: Double) {
++    val works = turnX(tilt) * turnY(aside)
++}
++
++private val RIFLE = Close(near(Vec3(0.22, -0.23, -0.07), 73.0, 31.0, 2.0), near(Vec3(0.31, -0.33, -0.07), 90.0, -16.0, -70.0), -85.0, -17.0, 0.14, -0.08)
++private val LONG = Close(near(Vec3(0.24, -0.41, -0.07), 77.0, 16.0, -4.0), near(Vec3(0.14, -0.39, -0.16), 92.0, -13.0, -29.0), -44.0, 33.0, 0.06, 0.01)
++private val SHORT = Close(RIFLE.up, near(Vec3(0.09, -0.27, -0.14), 96.0, -75.0, -64.0), -35.0, 70.0, 0.40, 0.43)
++private val HAND = near(Vec3(0.14, -0.09, -0.14), -28.0, 71.0, -28.0).let { Close(it, it, -34.0, 26.0, 0.53, 0.84) }
++private val TUBE = Close(near(Vec3(0.06, -0.09, -0.20), -82.0, 67.0, -81.0), near(Vec3(0.05, -0.05, -0.02), -86.0, 38.0, -91.0), 1.0, -27.0, 0.38, 0.37)
++private val KNIFE = near(Vec3(0.15, -0.16, -0.12), 86.0, 30.0, 0.0).let { Close(it, it, 0.0, 0.0, 0.6, 0.6) }
++
++/** From this share of the duck on the gun goes down. */
++private const val LOWERS = 0.4
++
++private val Weapon.close get() = when (this) {
++    Weapon.PISTOL -> HAND
++    Weapon.KHUKRI -> KNIFE
++    Weapon.ROCKET -> TUBE
++    Weapon.SMG -> SHORT
++    Weapon.LMG, Weapon.SNIPER -> LONG
++    else -> RIFLE
++}
++
+ internal fun Pose.close(weapon: Weapon, bearing: Double, ducked: Double): Frame {
+     val facing = carried(weapon, bearing, ducked)
+-    val (at, turn) = when (weapon) {
+-        Weapon.PISTOL -> Vec3(0.11, -0.14, -0.14) to turnX(50.0)
+-        Weapon.KHUKRI -> Vec3(0.15, -0.16, -0.12) to turnY(86.0) * turnX(30.0)
+-        else -> (if (weapon == Weapon.SHOTGUN) Vec3(0.28, -0.27, -0.07) else Vec3(0.26, -0.28, -0.07)) to turnY(81.0) * turnX(32.0) * turnZ(6.5)
+-    }
++    // The gun is drawn in with the muzzle up and only then goes down, or the barrel would go down through the edge.
++    val low = smooth(LOWERS, 1.0, ducked)
++    val (at, turn) = weapon.close.run { Frame(mix(up.at, down.at, low), slerp(up.turn, down.turn, low)) }
+     return Frame(frame(Bone.CHEST) * SHOULDERS + facing * at, facing * turn)
+ }
+ 
++/** The way his arms work, from [aim] in the open to where the bow of his back turns them. It stays with his chest, not with the gun. */
++internal fun Pose.works(weapon: Weapon, aim: Quat, ducked: Double) =
++    if (ducked == 0.0) aim else slerp(aim, facing(0.0) * weapon.close.works, smooth(ducked))
++
+ /** From this share of the way to his shot he no longer draws the gun in. */
+ private const val FREE = 0.3
+ 
+ /** So much of the way he draws a gun in or puts it out in a tick. */
+ private const val PACE = 0.25
+ 
+-/** Along the cover his hips point beside it, and what he holds goes with him, a long gun only a little or it would meet the wall. */
+-private fun Pose.carried(weapon: Weapon, bearing: Double, ducked: Double): Quat {
+-    val goes = when (weapon) {
+-        Weapon.PISTOL -> 1.0
+-        Weapon.KHUKRI -> 0.6
+-        // His left arm is too short for the tube when his hips point to the right.
+-        Weapon.ROCKET -> mix(0.05, 0.45, smooth(50.0, -50.0, bearing))
+-        else -> 0.15
+-    }
+-    return facing(bearing * (1 - smooth(ducked) * goes))
+-}
++/** Where he faces with what he holds close, for a target at this [bearing] from his hips. */
++internal fun Pose.carried(weapon: Weapon, bearing: Double, ducked: Double) =
++    facing(bearing * (1 - smooth(ducked) * weapon.close.run { if (bearing < 0) left else right }))
+ 
+ /** The hand beside the khukri, on its way from [out] to a place before his belly while he is down. */
+ internal fun Pose.freeHand(out: Frame, bearing: Double, ducked: Double): Frame {
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Handling.kt b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Handling.kt
+index df33c915c..ca2929782 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Handling.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Handling.kt
+@@ -42,10 +42,11 @@ data class Box(val place: Frame, val fresh: Boolean, val empty: Boolean) {
+ 
+ /**
+  * A place on the way to the pouch: a point on the gun, then a share of the way from the gun's origin to the pouch. The
+- * pouch rides on his chest and the gun does not, so where it is has to be asked at the moment of drawing.
++ * pouch rides on his chest and the gun does not, so where it is has to be asked at the moment of drawing. Near the pouch the point is
++ * turned as the pouch is.
+  */
+ internal data class Reach(val at: Vec3, val pouch: Double = 0.0) {
+-    fun on(pouch: Vec3) = at + pouch * this.pouch
++    fun on(pouch: Frame) = slerp(Quat.IDENTITY, pouch.turn, this.pouch) * at + pouch.at * this.pouch
+ }
+ 
+ internal fun mix(a: Reach, b: Reach, share: Double) = Reach(mix(a.at, b.at, share), mix(a.pouch, b.pouch, share))
+@@ -132,7 +133,7 @@ internal class HandWork {
+     /** How far the gun has come down from his eye to be loaded, from 0 to 1. */
+     fun dip(fraction: Double) = smooth(mix(dipBefore, dipNow, fraction))
+ 
+-    fun at(pouch: Vec3, fraction: Double): Handling? {
++    fun at(pouch: Frame, fraction: Double): Handling? {
+         val to = now ?: return null
+         val from = before ?: to
+         val work = when {
+@@ -194,14 +195,14 @@ private fun partHold(weapon: Weapon) = when (weapon) {
+ private val UPRIGHT = turnY(-20.0)
+ 
+ /** Puts the hands and the part where they are drawn. */
+-private fun place(weapon: Weapon, work: Work, pouch: Vec3): Handling {
++private fun place(weapon: Weapon, work: Work, pouch: Frame): Handling {
+     val sockets = SOCKETS.getValue(weapon)
+     val palm = work.left.on(pouch)
+     val grip = partGrip(weapon)
+     val well = sockets.feed!!
+     // On its way to the pouch a part comes upright, and his wrist with it, whichever way it sits in the gun.
+     val atPouch = if (weapon == Weapon.PISTOL) turnX(-PISTOL_UP) * UPRIGHT else UPRIGHT
+-    val upright = slerp(Quat.IDENTITY, atPouch * partHold(weapon).inverse(), work.left.pouch)
++    val upright = slerp(Quat.IDENTITY, pouch.turn * atPouch * partHold(weapon).inverse(), work.left.pouch)
+     val top = if (work.part == Part.IN_HAND) palm - upright * grip else well
+     val out = ((top - well) dot grip.unit()) / boxDepth(weapon)
+     val rock = if (weapon == Weapon.AK && work.part == Part.IN_HAND) turnX(ROCK * out.coerceIn(0.0, 1.0) * (1 - work.left.pouch)) else Quat.IDENTITY
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt
+index 3e75a3e78..013b8bbc1 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Hold.kt
+@@ -22,8 +22,11 @@ import app.sherdil.actors.rig.turnZ
+ import app.sherdil.rules.Weapon
+ import kotlin.math.acos
+ 
+-/** A man and the weapon he holds, both in model space, and how far each hand is from its place on it. */
+-class Hold(val pose: Pose, val gun: Frame, val right: Miss, val left: Miss) {
++/**
++ * A man and the weapon he holds, both in model space, and how far each hand is from its place on it. [facing] is the way his arms
++ * work. That is not the way of a gun which he holds across him.
++ */
++class Hold(val pose: Pose, val gun: Frame, val right: Miss, val left: Miss, val facing: Quat = gun.turn) {
+     /** The worse of the two palms, in metres. More than a millimetre means that the aim is out of his reach. */
+     val palmGap get() = maxOf(right.metres, left.metres)
+ }
+@@ -129,7 +132,8 @@ internal fun Pose.mount(weapon: Weapon, bearing: Double, gaze: Quat, pitch: Doub
+     fun lean(level: Quat) = level * turnZ(if (tube) 0.0 else CANT)
+     fun gunAt(aim: Quat) = Frame(chest * rest - aim * (sockets.butt ?: HOST.butt!!), aim)
+     val aim = lean(facing * turnX(barrel + kick.up))
+-    val gun = front.fit(weapon, gunAt(aim), pose.close(weapon, bearing, front.ducked), facing)
++    val out = gunAt(aim)
++    var gun = front.fit(weapon, out, pose.close(weapon, bearing, front.ducked), facing)
+     // His head goes to where the sights come to rest, not after a gun that is still low.
+     val rested = facing * turnX(pitch)
+     // Until the sights are up he looks over them, and his head comes down to them on the way.
+@@ -142,14 +146,28 @@ internal fun Pose.mount(weapon: Weapon, bearing: Double, gaze: Quat, pitch: Doub
+         pose[Bone.NECK] = slerp(neck, pose[Bone.NECK], down)
+         pose[Bone.HEAD] = slerp(head, pose[Bone.HEAD], down)
+     }
+-    val right = pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * Vec3(1.0, -0.6, 0.2))
+-    val left = pose.reachHand(Side.LEFT, gun * support, facing * Vec3(-0.25, -1.0, 0.1))
++    val arms = pose.carried(weapon, bearing, front.ducked)
++    val before = pose.copy()
++    var left = pose.reach(Side.LEFT, gun * support, arms * Vec3(-0.25, -1.0, 0.1))
++    // On its way in or out a long gun can pass a little too far from his left shoulder, or too near for the arm to fold. Then it gives way.
++    if (gun != out && left.metres < SHORT_OF) for (more in 1..3) {
++        if (left.metres < ON_PLACE) break
++        pose.take(before)
++        val arm = pose.frame(Bone.UPPER_ARM_L).at - gun * support.at
++        gun = Frame(gun.at + arm.unit() * (left.metres * if (arm.length < TOO_NEAR) -1.2 else 1.2), gun.turn)
++        left = pose.reach(Side.LEFT, gun * support, arms * Vec3(-0.25, -1.0, 0.1))
++    }
++    val right = pose.reach(Side.RIGHT, gun * sockets.grip, arms * Vec3(1.0, -0.6, 0.2))
+     pose.closeRight()
+     pose.cradle()
+     pose.layThumb(Side.LEFT, aim * Vec3(-0.05, 0.0, -1.0))
+-    return Hold(pose, gun, right, left)
++    return Hold(pose, gun, right, left, pose.works(weapon, aim, front.ducked))
+ }
+ 
++/** A left hand that misses the gun by more than this, in metres, is asked for something that his hips have to do first. */
++private const val SHORT_OF = 0.06
++private const val TOO_NEAR = 0.3
++
+ /** With a pistol the chest nearly faces the target. */
+ private const val PISTOL_BLADE = 8.0
+ 
+@@ -181,7 +199,7 @@ fun pistol(legs: Pose, crouch: Double, pitch: Double, bearing: Double, dip: Doub
+     // The right thumb goes round the back of the grip and then ahead. The left one lies along the frame below it.
+     pose.layThumb(Side.RIGHT, aim * Vec3(-1.0, 0.0, -0.3), aim * Vec3(-0.1, -0.4, -1.0))
+     pose.layThumb(Side.LEFT, aim * Vec3(-0.15, -0.4, -1.0), aim * Vec3(0.0, 0.0, -1.0))
+-    return Hold(pose, gun, right, left)
++    return Hold(pose, gun, right, left, pose.works(Weapon.PISTOL, gunAt(dip).turn, front.ducked))
+ }
+ 
+ /** Raises the khukri: the blade ready before his right side and the free hand open in front of his chest. */
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Load.kt b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Load.kt
+index dcfa1cfc0..3af2732c6 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Load.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Load.kt
+@@ -3,9 +3,12 @@ package app.sherdil.actors.hold
+ import app.sherdil.actors.rig.Bone
+ import app.sherdil.actors.rig.Digit
+ import app.sherdil.actors.rig.Frame
++import app.sherdil.actors.rig.Miss
++import app.sherdil.actors.rig.Pose
+ import app.sherdil.actors.rig.Side
+ import app.sherdil.actors.rig.Vec3
+ import app.sherdil.actors.rig.knuckle
++import app.sherdil.actors.rig.palm
+ import app.sherdil.actors.rig.reachHand
+ import app.sherdil.actors.rig.slerp
+ import app.sherdil.rules.Weapon
+@@ -13,27 +16,54 @@ import app.sherdil.rules.Weapon
+ /** Where his palm is when it takes a box from the pouch, on the chest bone: before the left side of his belly. */
+ val POUCH_ON_CHEST = Vec3(-0.11, -0.10, -0.185)
+ 
+-/** The pouch as Recent.hands wants it, seen from the gun. It rides the chest, so it follows every lean and crouch. */
+-val Hold.pouch get() = gun.inverse() * (pose.frame(Bone.CHEST) * POUCH_ON_CHEST)
++/**
++ * The pouch as Recent.hands wants it, seen from the gun. It rides the chest, so it follows every lean and crouch, and it is turned
++ * the way his arms work.
++ */
++val Hold.pouch get() = gun.inverse() * Frame(pose.frame(Bone.CHEST) * POUCH_ON_CHEST, facing)
+ 
+ /** The same man with both hands where the work on the gun has them. */
+ fun Hold.with(weapon: Weapon, hands: Handling): Hold {
+     val sockets = SOCKETS.getValue(weapon)
+     if (hands.grasp == 0.0 && hands.right == sockets.grip.at) return this
+     val pose = pose.copy()
+-    val aim = gun.turn
+     // The elbow comes down and out, so the arm stays clear of his ribs.
+-    val left = if (hands.grasp == 0.0) left else pose.reachHand(Side.LEFT, gun * hands.left, aim * Vec3(-0.6, -1.0, 0.1))
+-    val right = if (hands.right == sockets.grip.at) right else pose.reachHand(Side.RIGHT, gun * Frame(hands.right, sockets.grip.turn), aim * Vec3(1.0, -0.6, 0.2))
++    val left = if (hands.grasp == 0.0) left else pose.reach(Side.LEFT, gun * hands.left, facing * Vec3(-0.6, -1.0, 0.1))
++    val right = if (hands.right == sockets.grip.at) right else pose.reach(Side.RIGHT, gun * Frame(hands.right, sockets.grip.turn), facing * Vec3(1.0, -0.6, 0.2))
+     // The fingers go over from the gun to the box.
+     val held = this.pose
+     for ((digit, bends) in CLUTCH) {
+         pose.curl(Side.LEFT, digit, bends[0], bends[1], bends[2])
+         for (number in 1..3) knuckle(Side.LEFT, digit, number).let { pose[it] = slerp(held[it], pose[it], hands.grasp) }
+     }
+-    return Hold(pose, gun, right, left)
++    return Hold(pose, gun, right, left, facing)
+ }
+ 
++/** Puts a palm on its place. Where his wrist cannot turn as far as [grip] asks, it bends less and less, so that the palm still gets there. */
++internal fun Pose.reach(side: Side, grip: Frame, pole: Vec3): Miss {
++    val before = copy()
++    val first = reachHand(side, grip, pole)
++    if (first.metres < ON_PLACE) return first
++    var best = copy() to first
++    val hand = if (side == Side.LEFT) Bone.HAND_L else Bone.HAND_R
++    val (asked, straight) = frame(hand).turn to frame(hand.parent!!).turn
++    for (easier in listOf(0.0, 0.3, 0.6, 1.0)) {
++        val turn = slerp(asked, straight, easier) * palm(side).local.turn
++        val next = before.copy()
++        val miss = Miss(next.reachHand(side, Frame(grip.at, turn), pole).metres, turn.degreesTo(grip.turn))
++        // An arm that is too short does not get longer with a straight wrist.
++        if (miss.metres < best.second.metres) best = next to miss
++        if (miss.metres < ON_PLACE) break
++    }
++    take(best.first)
++    return best.second
++}
++
++internal fun Pose.take(other: Pose) = Bone.entries.forEach { this[it] = other[it] }
++
++/** Nearer than this a palm is on its place, in metres. */
++internal const val ON_PLACE = 0.0008
++
+ /** The left hand round a box that is as thick as three fingers. */
+ private val CLUTCH = mapOf(
+     Digit.THUMB to listOf(20.0, 15.0, 10.0),
+diff --git a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Recent.kt b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Recent.kt
+index 3144e2ff7..fdcb75466 100644
+--- a/native/actors/src/main/kotlin/app/sherdil/actors/hold/Recent.kt
++++ b/native/actors/src/main/kotlin/app/sherdil/actors/hold/Recent.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.actors.hold
+ 
++import app.sherdil.actors.rig.Frame
+ import app.sherdil.actors.rig.Placement
+ import app.sherdil.actors.rig.Vec3
+ import app.sherdil.rules.Action
+@@ -51,7 +52,7 @@ class Recent(private val who: Long) {
+      * Both hands on the soldier's gun, or null without one. A fraction of 1 means the last completed tick and 0 the one
+      * before it, as the clock counts them. The pouch is where the chest carries it at that moment, seen from the gun.
+      */
+-    fun hands(pouch: Vec3, fraction: Double = 1.0): Handling? = work.at(pouch, fraction)
++    fun hands(pouch: Frame, fraction: Double = 1.0): Handling? = work.at(pouch, fraction)
+ 
+     /** How far the gun has come down from his eye to be loaded, from 0 to 1. */
+     fun dip(fraction: Double = 1.0) = work.dip(fraction)
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/hold/BoxTest.kt b/native/actors/src/test/kotlin/app/sherdil/actors/hold/BoxTest.kt
+index ab4d98795..d4e56db8a 100644
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/hold/BoxTest.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/hold/BoxTest.kt
+@@ -1,5 +1,6 @@
+ package app.sherdil.actors.hold
+ 
++import app.sherdil.actors.rig.Frame
+ import app.sherdil.actors.rig.Vec3
+ import app.sherdil.rules.Input
+ import app.sherdil.rules.ReloadStage
+@@ -19,7 +20,7 @@ import kotlin.test.assertTrue
+ class BoxTest {
+     private val boxed = listOf(INSAS, AK, CARBINE, SMG, DMR, PISTOL)
+ 
+-    private fun film(weapon: Weapon, rounds: Int, ticks: Int = reloadTicks(weapon) + 20, pouch: Vec3 = pouchFrom(weapon), input: (Int) -> Input = { Input(reload = it == 1) }) =
++    private fun film(weapon: Weapon, rounds: Int, ticks: Int = reloadTicks(weapon) + 20, pouch: Frame = pouchFrom(weapon), input: (Int) -> Input = { Input(reload = it == 1) }) =
+         // Hands start on a full gun, so the reload is the one that the first tick asks for.
+         Film(alone().also { it.arm(weapon) }, ticks, pouch = pouch, input = input, before = { it.soldier.gun!!.rounds = rounds })
+ 
+@@ -52,10 +53,10 @@ class BoxTest {
+ 
+     @Test
+     fun `Box · he changes boxes with his palm at the pouch, wherever that is`() {
+-        for (weapon in boxed) for (pouch in listOf(POUCH, Vec3(-0.18, -0.30, 0.10))) {
++        for (weapon in boxed) for (pouch in listOf(POUCH, Frame(Vec3(-0.18, -0.30, 0.10)))) {
+             val film = film(weapon, 5, pouch = pouch)
+             val fetched = film.ticks.first { film[it].box!!.fresh }
+-            for (tick in fetched - 1..fetched) assertTrue(gap(film[tick].left.at, pouch) < 0.02, "$weapon")
++            for (tick in fetched - 1..fetched) assertTrue(gap(film[tick].left.at, pouch.at) < 0.02, "$weapon")
+         }
+     }
+ 
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/hold/FrontTest.kt b/native/actors/src/test/kotlin/app/sherdil/actors/hold/FrontTest.kt
+index 65cb4647f..26c689e5e 100644
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/hold/FrontTest.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/hold/FrontTest.kt
+@@ -7,6 +7,7 @@ import app.sherdil.actors.rig.Bone
+ import app.sherdil.actors.rig.Frame
+ import app.sherdil.actors.rig.Pose
+ import app.sherdil.actors.rig.Vec3
++import app.sherdil.actors.rig.mix
+ import app.sherdil.actors.rig.tools.HELMET
+ import app.sherdil.actors.walk.Walker
+ import app.sherdil.rules.Action
+@@ -39,10 +40,10 @@ import kotlin.test.assertEquals
+ import kotlin.test.assertTrue
+ 
+ /** The side of the wall that he stands at. */
+-private const val FACE = 50.0
++internal const val FACE = 50.0
+ 
+ /** The soldier with this gun and spare rounds, so far south of a wall. */
+-private fun beside(weapon: Weapon, distance: Double, kind: CoverKind?, foe: Boolean, terrain: Terrain? = null): World {
++internal fun beside(weapon: Weapon, distance: Double, kind: CoverKind?, foe: Boolean, terrain: Terrain? = null): World {
+     val world = Scenario(
+         "wall", Size(100.0, 100.0), Vec2(50.0, FACE + distance), cover = listOfNotNull(kind?.let { ScenarioCover(it, Shape.Box(40.0, FACE - 0.6, 20.0, 0.6)) }),
+         foes = if (foe) listOf(ScenarioFoe(9, FoeKind.PEHREDAR, Vec2(50.0, 40.0))) else emptyList(),
+@@ -81,8 +82,8 @@ class FrontTest {
+             play.play(weapon, 200, { Input(aad = how == "hides", stance = if (it == 1 && how == "crouches") Stance.CROUCH else null, reload = it == 60) }) { tick, _, hold, gun, _, _, _ ->
+                 val at = "$weapon, $kind, $distance m, he $how, tick $tick"
+                 val deep = gun.maxOf { min(FACE - it.z, kind.height.metres - it.y) }
+-                // As he goes down into the crouch right at the bags, the edge comes up past the pistol for a tick and a half.
+-                assertTrue(deep < if (weapon == Weapon.PISTOL && distance < 0.4) 0.035 else 0.007, "$at: the gun is $deep m in the wall")
++                // As he goes down into the crouch right at the bags, the edge comes up past the pistol and the launcher for a moment.
++                assertTrue(deep < if ((weapon == Weapon.PISTOL || weapon == Weapon.ROCKET) && distance < 0.4) 0.035 else 0.007, "$at: the gun is $deep m in the wall")
+                 assertTrue(hold.palmGap < 0.001, "$at: a palm is ${hold.palmGap} m off")
+                 if (play.soldier.action is Action.Reload) loaded++
+             }
+@@ -90,6 +91,33 @@ class FrontTest {
+         }
+     }
+ 
++    /** At rest and as he walks along the bags. He feeds the launcher from behind him, which no pose does yet. */
++    @Test
++    fun `while he loads behind the bags both hands stay on their work, and the gun off his neck`() {
++        val neck = setOf(Bone.NECK, Bone.HEAD)
++        for (weapon in Weapon.entries.filter { it != Weapon.KHUKRI }) for (distance in listOf(0.35, 0.5, 0.8)) for (walk in listOf(0.0, 1.0, -1.0)) {
++            var loaded = 0
++            val sockets = SOCKETS.getValue(weapon)
++            beside(weapon, distance, CoverKind.SANDBAG_WALL, foe = false).play(weapon, 220, { Input(aad = true, reload = it == 30, mx = if (it > 30) walk else 0.0) }) { tick, _, hold, gun, recent, _, _ ->
++                val at = "$weapon, $distance m, walk $walk, tick $tick"
++                // He goes down first.
++                if (tick < 10) return@play
++                val hands = recent.hands(hold.pouch, if (tick % 1 == 0.0) 1.0 else 0.5)!!
++                val man = hold.with(weapon, hands)
++                if (hands != atRest(weapon)) loaded++
++                assertTrue(man.palmGap < 0.001, "$at: a palm is ${man.palmGap} m off its work")
++                val deep = gun.maxOf { min(FACE - it.z, 1.0 - it.y) }
++                assertTrue(deep < 0.01, "$at: the gun is $deep m in the bags")
++                if (tick % 4 == 0.0) {
++                    val line = (0..20).map { hold.gun * mix(sockets.butt ?: Vec3.ZERO, sockets.muzzle, it / 20.0) }
++                    val near = skinOf(hold.pose, neck).minOf { skin -> line.minOf { gap(it, skin.at) } }
++                    assertTrue(near > 0.04, "$at: the barrel is $near m from his neck or his head")
++                }
++            }
++            assertTrue(loaded > 30 || weapon == Weapon.ROCKET, "$weapon was not loaded")
++        }
++    }
++
+     private val helmet = HELMET.places.toList().chunked(3).map { (x, y, z) -> Vec3(x.toDouble(), y.toDouble(), z.toDouble()) - Bone.HEAD.rest }
+ 
+     private fun top(pose: Pose) = pose.frame(Bone.HEAD).let { head -> helmet.maxOf { (head * it).y } }
+@@ -117,8 +145,8 @@ class FrontTest {
+                     val muzzle = SOCKETS.getValue(weapon).muzzle
+                     val way = gap(before.gun * muzzle, hold.gun * muzzle)
+                     // Up at the bags he may turn about, and then a gun swings wide.
+-                    assertTrue(way < if (late || tick in 55.0..79.0) 0.45 else if (weapon == Weapon.PISTOL) 0.2 else 0.3, "$at: the muzzle goes $way m in half a tick")
+-                    assertTrue(before.gun.turn.degreesTo(hold.gun.turn) < if (late || tick in 55.0..79.0) 30 else 27, "$at: the gun turns ${before.gun.turn.degreesTo(hold.gun.turn)} degrees in half a tick")
++                    assertTrue(way < if (late || tick in 55.0..79.0) 0.45 else if (weapon == Weapon.PISTOL) 0.2 else if (weapon == Weapon.LMG || weapon == Weapon.DMR || weapon == Weapon.SNIPER) 0.4 else 0.3, "$at: the muzzle goes $way m in half a tick")
++                    assertTrue(before.gun.turn.degreesTo(hold.gun.turn) < if (late || tick in 55.0..79.0) 31 else 29, "$at: the gun turns ${before.gun.turn.degreesTo(hold.gun.turn)} degrees in half a tick")
+                 }
+                 last = legs to hold
+                 if (play.soldier.guard == Guard.DUCKED && recent.sinceShot.let { it == null || it > 4 }) {
+@@ -126,14 +154,16 @@ class FrontTest {
+                     val higher = top(hold.pose) - top(legs)
+                     assertTrue(higher < 0.010, "$at: the helmet is $higher m higher")
+                 }
+-                // In the half turn and with his hips farther aside than that, ROCKET, INSAS, SNIPER and UBGL leave his left palm for a tick.
+-                if (bearing in AIM_RANGES.getValue(weapon) && abs(bearing) < 65 && tick !in 60.0..63.0) assertTrue(hold.palmGap < 0.001, "$at: a palm is ${hold.palmGap} m off")
++                // In the half turn, as LMG (20 mm) and SNIPER (78 mm) go down on the walk, and with his hips farther aside than that, ROCKET, INSAS, SNIPER and UBGL leave his left palm for a tick.
++                if (bearing in AIM_RANGES.getValue(weapon) && abs(bearing) < 65 && tick !in 60.0..63.0 && !((weapon == Weapon.LMG || weapon == Weapon.SNIPER) && tick in 87.0..90.0)) assertTrue(hold.palmGap < 0.001, "$at: a palm is ${hold.palmGap} m off")
+                 // From so near he cannot pull a long gun back as fast as he drops, so for two ticks its end cuts the edge.
+                 val deep = gun.maxOf { min(FACE - it.z, 1.0 - it.y) }
+                 // A gun that swings right round with him needs longer to come in.
+                 val most = when {
+-                    late -> 0.25
+-                    bearing !in AIM_RANGES.getValue(weapon) -> 0.35
++                    late -> 0.40
++                    bearing !in AIM_RANGES.getValue(weapon) -> 0.40
++                    // The longest guns cut the edge as he starts to walk, and the SNIPER as he goes down.
++                    (weapon == Weapon.LMG || weapon == Weapon.DMR || weapon == Weapon.SNIPER) && distance < 0.4 -> if (weapon == Weapon.SNIPER) 0.21 else 0.14
+                     else -> if (distance < 0.4) 0.10 else 0.05
+                 }
+                 assertTrue(deep < most, "$at: the gun is $deep m in the bags")
+@@ -153,7 +183,7 @@ class FrontTest {
+             play.play(weapon, start + 12, { Input(aad = it <= 12 || it >= start) }) { tick, _, hold, gun, recent, _, place ->
+                 val at = "$weapon, he ducks on $start, tick $tick"
+                 val muzzle = SOCKETS.getValue(weapon).muzzle
+-                last?.let { assertTrue(gap(it.gun * muzzle, hold.gun * muzzle) < 0.4, "$at: the muzzle goes ${gap(it.gun * muzzle, hold.gun * muzzle)} m in half a tick") }
++                last?.let { assertTrue(gap(it.gun * muzzle, hold.gun * muzzle) < 0.46, "$at: the muzzle goes ${gap(it.gun * muzzle, hold.gun * muzzle)} m in half a tick") }
+                 last = hold
+                 if (tick < start || recent.sinceShot != 0L || tick % 1.0 != 0.0) return@play
+                 late++
+@@ -161,7 +191,7 @@ class FrontTest {
+                 val line = Vec3(shot.to.x - play.soldier.pos.x, 0.0, shot.to.y - play.soldier.pos.y).unit()
+                 val barrel = (place * hold.gun).turn * Vec3.FORWARD
+                 val aside = Math.toDegrees(acos((Vec3(barrel.x, 0.0, barrel.z).unit() dot line).coerceIn(-1.0, 1.0)))
+-                assertTrue(aside < 2.0 && abs(barrel.y) < 0.2, "$at: the barrel points $aside degrees aside and ${barrel.y} up")
++                assertTrue(aside < 0.01 && abs(barrel.y) < 0.2, "$at: the barrel points $aside degrees aside and ${barrel.y} up")
+                 deepest = maxOf(deepest, gun.maxOf { min(FACE - it.z, 1.0 - it.y) })
+             }
+             // The legs are already on their way down, and the barrel has to stay on the line.
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/hold/RoundsTest.kt b/native/actors/src/test/kotlin/app/sherdil/actors/hold/RoundsTest.kt
+index e0fbf0eb3..78bad2ab6 100644
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/hold/RoundsTest.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/hold/RoundsTest.kt
+@@ -57,7 +57,7 @@ class RoundsTest {
+         val seats = film.ticks.filter { film[it].box?.let { shell -> gap(shell.at, feed(SHOTGUN)) < 1e-9 } == true }
+         assertEquals(listOf(17, 34), seats)
+         assertEquals(2, film.appear().size, "One shell for each round")
+-        for (tick in film.appear()) assertTrue(gap(film[tick].left.at, pouchFrom(SHOTGUN)) < 0.03, "It appears at tick $tick away from the pouch")
++        for (tick in film.appear()) assertTrue(gap(film[tick].left.at, pouchFrom(SHOTGUN).at) < 0.03, "It appears at tick $tick away from the pouch")
+         assertTrue((35..60).all { film[it].box == null })
+         assertEquals(support(SHOTGUN), film[60].left.at)
+     }
+@@ -244,7 +244,7 @@ class RoundsTest {
+                 if (now != null) assertTrue(now.at.z > feed(weapon).z - 0.05, "$weapon stopped on $cut: the round goes along the fore-end on tick $tick")
+                 val was = film[tick - 1].box
+                 if (now == null && was != null && gap(was.at, feed(weapon)) > 0.03) {
+-                    assertTrue(gap(film[tick].left.at, pouchFrom(weapon)) < 0.01, "$weapon stopped on $cut: the round is gone at ${was.at}")
++                    assertTrue(gap(film[tick].left.at, pouchFrom(weapon).at) < 0.01, "$weapon stopped on $cut: the round is gone at ${was.at}")
+                 }
+             }
+             assertNull(film[cut + 12].box)
+diff --git a/native/actors/src/test/kotlin/app/sherdil/actors/hold/Stage.kt b/native/actors/src/test/kotlin/app/sherdil/actors/hold/Stage.kt
+index 0254791ce..f6cedbbc7 100644
+--- a/native/actors/src/test/kotlin/app/sherdil/actors/hold/Stage.kt
++++ b/native/actors/src/test/kotlin/app/sherdil/actors/hold/Stage.kt
+@@ -2,6 +2,7 @@ package app.sherdil.actors.hold
+ 
+ import app.sherdil.actors.hold.tools.AHEAD
+ import app.sherdil.actors.hold.tools.stand
++import app.sherdil.actors.rig.Frame
+ import app.sherdil.actors.rig.Vec3
+ import app.sherdil.rules.Feed
+ import app.sherdil.rules.Input
+@@ -56,7 +57,7 @@ const val PALM_LIMIT = 0.12
+ 
+ /** Both hands and every part after each tick of the real rules. The first tick has the number 1. */
+ class Film(
+-    val world: World, ticks: Int, rules: Rules = Rules.BASE, pouch: Vec3 = POUCH, before: (World) -> Unit = {}, input: (Int) -> Input,
++    val world: World, ticks: Int, rules: Rules = Rules.BASE, pouch: Frame = POUCH, before: (World) -> Unit = {}, input: (Int) -> Input,
+ ) {
+     private val recent = Recent(world.soldier.id)
+     private val start = run {

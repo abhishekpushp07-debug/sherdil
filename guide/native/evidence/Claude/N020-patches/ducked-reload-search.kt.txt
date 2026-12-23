@@ -1,0 +1,114 @@
+package app.sherdil.actors.hold
+
+import app.sherdil.actors.hold.tools.*
+import app.sherdil.actors.rig.*
+import app.sherdil.actors.rig.tools.*
+import app.sherdil.actors.walk.Walker
+import app.sherdil.rules.*
+import app.sherdil.rules.Weapon
+import kotlin.random.Random
+import kotlin.test.Test
+
+class SearchTest {
+    private class Pt(val at: Vec3, val out: Vec3, val head: Boolean)
+    private class Shot(val held: Hold, val work: HandWork?, val pts: List<Pt>, val wall: Frame, val facing: Quat, val close: Pose, val down: Double, val legs: Pose, val bearing: Double)
+
+    private fun copyOf(w: HandWork) = HandWork().also { c -> for (f in HandWork::class.java.declaredFields) { f.isAccessible = true; if (!java.lang.reflect.Modifier.isStatic(f.modifiers)) f.set(c, f.get(w)) } }
+
+    private fun shots(weapon: Weapon, how: String): List<Shot> {
+        val play = beside(weapon, 0.35, CoverKind.SANDBAG_WALL, false)
+        val rules = Rules.BASE.with(Stage.AI) { }
+        val walker = Walker(play.soldier.id).also { it.observe(play) }
+        val recent = Recent(play.soldier.id)
+        val wf = Recent::class.java.getDeclaredField("work").also { it.isAccessible = true }
+        val out = ArrayList<Shot>()
+        var pts: List<Pt>? = null
+        val helmet = app.sherdil.actors.rig.tools.HELMET.places.toList().chunked(3).map { (x, y, z) -> Vec3(x.toDouble(), y.toDouble(), z.toDouble()) - Bone.HEAD.rest }
+        for (tick in 1..260) {
+            rules.step(play, Input(aad = how.startsWith("hides"), stance = if (tick == 1 && how == "crouches") Stance.CROUCH else null, mx = if (how == "hidesR" && tick > 20) 1.0 else if (how == "hidesL" && tick > 20) -1.0 else 0.0, reload = tick == 30)); walker.observe(play); recent.observe(play)
+            if (tick < 32 || play.soldier.action !is Action.Reload && tick > 36) continue
+            if (tick % (if (how == "hides") 4 else 5) != 0) continue
+            val (pose, placement) = walker.sample(1.0).let { it.pose to it.placement }
+            val aim = recent.aim(1.0)!!
+            val bearing = Math.IEEEremainder(aim.heading - Math.toDegrees(placement.heading) - pose.hips, 360.0)
+            val held = hold(weapon, pose, 0.0, aim.pitch, bearing, 0.0, recent.dip(), recent.kick(), recent.front(play, placement))
+            val pp = pts ?: run {
+                val body = Bone.entries.filter { b -> generateSequence(b) { it.parent }.none { it == Bone.UPPER_ARM_L || it == Bone.UPPER_ARM_R || it.name.startsWith("SHIN") || it.name.startsWith("FOOT") } }.toSet()
+                val hd = held.pose.frame(Bone.HEAD)
+                skinOf(held.pose, body).filterIndexed { i, _ -> i % 4 == 0 }.map { Pt(it.at, it.out, false) } + skinOf(held.pose, setOf(Bone.HEAD, Bone.NECK)).map { Pt(it.at, it.out, true) } +
+                    helmet.filterIndexed { i, _ -> i % 5 == 0 }.map { Pt(hd * it, hd.turn * (it - Vec3(0.0, 0.05, 0.0)).unit(), true) }
+            }.also { pts = it }
+            val wall = placement.frame
+            out += Shot(held, copyOf(wf.get(recent) as HandWork), pp, wall, held.pose.carried(weapon, bearing, if (how.startsWith("hides")) 1.0 else 0.0), held.pose, if (how.startsWith("hides")) 1.0 else 0.0, held.pose, bearing)
+        }
+        return out
+    }
+
+    private class Score(val total: Double, val gap: Double, val deg: Double, val skin: Double, val head: Double, val wall: Double, val top: Double)
+
+    private val solid = HashMap<Weapon, List<Vec3>>()
+    private fun corners(weapon: Weapon) = solid.getOrPut(weapon) {
+        val all = heldGun(weapon, Frame(Vec3.ZERO)).flatMap { it.corners() }
+        val rnd = Random(3)
+        (1..150).map { val d = Vec3(rnd.nextDouble() - .5, rnd.nextDouble() - .5, (rnd.nextDouble() - .5)).unit(); all.maxBy { it dot d } }.distinct()
+    }
+    private fun goes(weapon: Weapon, s: Shot, v: DoubleArray) = s.legs.facing(s.bearing * (1 - s.down * (if (s.bearing < 0) v[8] else v[9])))
+
+    private fun score(weapon: Weapon, shots: List<Shot>, v: DoubleArray, limit: Double = 1e9): Score {
+        val s0 = shots[0]
+        val sock = SOCKETS.getValue(weapon)
+        fun gunOf(s: Shot) = Frame(s.close.frame(Bone.CHEST) * SHOULDERS + goes(weapon, s, v) * Vec3(v[0], v[1], v[2]), goes(weapon, s, v) * (turnY(v[3]) * turnX(v[4]) * turnZ(v[5])))
+        val g0 = gunOf(s0)
+        val line = OUTLINES.getValue(weapon).map { g0 * it }
+        val wall = shots.maxOf { s -> val g = gunOf(s); corners(weapon).maxOf { FACE - (s.wall * (g * it)).z } } + 0.012
+        val top = line.maxOf { it.y }; val low = line.minOf { it.y }
+        var total = 12 * maxOf(0.0, wall) + s0.down * 5 * maxOf(0.0, top - 0.93) + 5 * maxOf(0.0, 0.08 - low)
+        if (total > limit) return Score(total, 0.0, 0.0, 0.0, 0.0, wall, top)
+        var skin = 1.0; var head = 1.0
+        for (q in line) for (h in listOf(false, true)) {
+            var best = 1e9; var sd = 0.0
+            for (p in s0.pts) if (p.head == h) { val d = q - p.at; val l = d dot d; if (l < best) { best = l; sd = (if ((d dot p.out) < 0 && l < 0.005) -1 else 1) * Math.sqrt(l) } }
+            if (h) head = minOf(head, sd) else skin = minOf(skin, sd)
+        }
+        total += 5 * maxOf(0.0, 0.075 - head) + 1.0 * maxOf(0.0, 0.02 - skin)
+        if (total > limit) return Score(total, 0.0, 0.0, skin, head, wall, top)
+        var gap = 0.0; var deg = 0.0
+        for (s in shots) {
+            val gun = gunOf(s); val pose = s.held.pose.copy()
+            val r = pose.reachHand(Side.RIGHT, gun * sock.grip, goes(weapon, s, v) * Vec3(1.0, -0.6, 0.2))
+            val l = pose.reachHand(Side.LEFT, gun * sock.support!!, goes(weapon, s, v) * Vec3(-0.25, -1.0, 0.1))
+            val h = Hold(pose, gun, r, l, slerp(s.held.facing, s.legs.facing(0.0) * turnX(v[6]) * turnY(v[7]), s.down))
+            val hands = s.work!!.at(h.pouch, 1.0)!!
+            val w = h.with(weapon, hands)
+            gap = maxOf(gap, w.palmGap, h.palmGap); deg = maxOf(deg, w.left.degrees, r.degrees)
+            total = maxOf(total, 0.0)
+        }
+        total += 10 * maxOf(0.0, gap - 0.0008) + 0.003 * maxOf(0.0, deg - 45)
+        return Score(total, gap, deg, skin, head, wall, top)
+    }
+
+    @Test fun search() {
+        val long = doubleArrayOf(0.25, -0.27, -0.07, 75.0, 22.0, 2.0, 0.0, 0.0)
+        val low = doubleArrayOf(0.2, -0.36, -0.14, 88.0, -13.0, -38.0, 0.0, 0.0)
+        val rifles = listOf(Weapon.INSAS, Weapon.AK, Weapon.CARBINE, Weapon.DMR, Weapon.UBGL, Weapon.SHOTGUN)
+        val down = listOf("hides", "hidesR", "hidesL"); val up = listOf("stands", "crouches")
+        val groups = listOf(Triple(listOf(Weapon.ROCKET), doubleArrayOf(0.0, -0.08, -0.09, -77.0, 49.0, -90.0, 5.0, -30.0, 0.45, 0.05), down))
+        for ((weapons, start, ways) in groups) {
+            val sets = weapons.flatMap { w -> ways.map { Triple(w, it, shots(w, it)) } }
+            fun scores(v: DoubleArray, limit: Double): Double { var t = 0.0; for ((w, _, s) in sets) { t += score(w, s, v, limit - t).total; if (t > limit) return t }; return t }
+            val rnd = Random(2)
+            var all: Pair<DoubleArray, Double>? = null
+            for (restart in 0..3) {
+                var v = if (restart == 0) start.copyOf() else start.copyOf().also { for (k in 0..5) it[k] += (rnd.nextDouble() - 0.5) * if (k < 3) 0.2 else 90.0 }
+                var c = scores(v, 1e9); var step = 1.0
+                for (i in 1..320) {
+                    val n = v.copyOf(); for (k in n.indices) if (rnd.nextInt(3) == 0) n[k] += (rnd.nextDouble() - 0.5) * step * if (k < 3) 0.12 else if (k > 7) 0.6 else 40.0
+                    val d = scores(n, c); if (d < c) { v = n; c = d } else step = maxOf(0.1, step * 0.985)
+                }
+                if (all == null || c < all!!.second) all = v to c
+            }
+            println("P == $ways $weapons [%s] %.3f".format(all!!.first.joinToString { "%.2f".format(it) }, all!!.second))
+            for ((w, how, s) in sets) score(w, s, all!!.first).let { c -> println("P $w $how total %.3f gap %.1f deg %.0f skin %.0f head %.0f wall %.0f top %.2f".format(c.total, c.gap * 1000, c.deg, c.skin * 1000, c.head * 1000, c.wall * 1000, c.top)) }
+        }
+    }
+}
