@@ -72,16 +72,19 @@ class EntryTest {
         val boulder = field(CoverKind.BOULDER to Shape.Circle(200.0, 100.0, 5.0), CoverKind.BOULDER to Shape.Circle(200.0, 20.0, 5.0))
         check(boulder, mapOf(north(95.0) to false, north(100.0) to false, north(180.0) to false, north(106.0) to true))
         // He stands at the edge of a bank. Low cover below it hides a man from someone a little higher, yet he looks out over it.
-        val bank = Scenario(
+        fun bank(top: Shape) = Scenario(
             "bank", Size(400.0, 400.0), soldier = Vec2(200.0, 200.0),
             cover = listOf(ScenarioCover(CoverKind.SANDBAG_WALL, Shape.Box(150.0, 175.4, 100.0, 1.0))),
             zones = listOf(
-                Zone(Shape.Box(100.0, 199.0, 200.0, 31.0), Surface.GROUND, ground = 2.9),
+                Zone(top, Surface.GROUND, ground = 2.9),
                 Zone(Shape.Box(150.0, 175.0, 100.0, 2.0), Surface.GROUND, ground = 0.7),
             ),
         ).world(seed = 7)
-        assertFalse(lineOfSight(bank, bank.soldier.pos, 1.6, north(26.0), 1.6))
-        check(bank, mapOf(north(26.0) to false))
+        val edge = bank(Shape.Box(100.0, 199.0, 200.0, 31.0))
+        assertFalse(lineOfSight(edge, edge.soldier.pos, 1.6, north(26.0), 1.6))
+        check(edge, mapOf(north(26.0) to false))
+        // When he stands 20 m back from the edge, the hill itself hides the man below.
+        check(bank(Shape.Box(100.0, 180.0, 200.0, 50.0)), mapOf(north(26.0) to true))
     }
 
     @Test
@@ -162,5 +165,28 @@ class EntryTest {
             assertTrue(fairPoint(wide, man.pos))
             assertTrue(wide.foes.none { it !== man && distance(it.pos, man.pos) < 2 * BODY_RADIUS }, "Nobody arrives on top of another")
         }
+    }
+
+    @Test
+    fun `Squad · everything about a squad on its way is part of the state`() {
+        val here = Vec2(10.0, 10.0)
+        val there = Vec2(20.0, 20.0)
+        fun print(kind: FoeKind = FoeKind.DHAAVA, caller: Vec2 = here, entry: Vec2 = here, optional: Boolean = true, late: Boolean = false): String {
+            val world = field()
+            val due = expectSquad(world, listOf(kind), caller, listOf(entry), optional)
+            assertEquals(optional, due.optional)
+            if (late) Squads.of(world).waiting.replaceAll { Waiting(it.due.copy(since = 5), it.kinds) }
+            return world.fingerprint()
+        }
+        val prints = listOf(print(), print(FoeKind.SARDAR), print(caller = there), print(entry = there), print(optional = false), print(late = true))
+        assertEquals(prints.size, prints.toSet().size)
+    }
+
+    @Test
+    fun `Squad · a roof shows him places that a wall hides from the ground`() {
+        val world = field(CoverKind.HUT_WALL to Shape.Box(170.0, 197.0, 60.0, 0.3))
+        assertTrue(fairPoint(world, north(40.0)))
+        world.soldier.raised = 3.0
+        assertFalse(fairPoint(world, north(40.0)))
     }
 }

@@ -55,7 +55,7 @@ class ClockTest {
         assertEquals(0, refused.steps)
         assertEquals("Time ran backwards by 1 ns", refused.problem)
         assertEquals(before, now())
-        assertEquals(0, clock.advance(Long.MIN_VALUE, east).steps)
+        assertEquals(Advance(0, "Time ran backwards by 9223372036854775808 ns"), clock.advance(Long.MIN_VALUE, east))
         assertNull(clock.advance(1, east).problem)
 
         for (paused in listOf(false, true)) {
@@ -113,6 +113,14 @@ class ClockTest {
         repeat(10) { doomed.advance(second / 8, east) { events += it.events } }
         assertEquals(3L to listOf<Event>(Event.Lost()), doomed.world.tick to events)
         assertEquals(Advance(0), doomed.advance(second / 8, east))
+    }
+
+    @Test
+    fun `Clock · one input for a whole frame reaches every tick of it`() {
+        val clock = clock()
+        val heard = mutableListOf<Input>()
+        assertEquals(3, clock.advance(second / 10, east) { heard += it.controls }.steps)
+        assertEquals(List(3) { east }, heard)
     }
 
     @Test

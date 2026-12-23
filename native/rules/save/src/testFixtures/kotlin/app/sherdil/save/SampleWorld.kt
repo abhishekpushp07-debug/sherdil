@@ -19,6 +19,7 @@ import app.sherdil.rules.Gun
 import app.sherdil.rules.Input
 import app.sherdil.rules.Item
 import app.sherdil.rules.Moment
+import app.sherdil.rules.Light
 import app.sherdil.rules.Options
 import app.sherdil.rules.Posture
 import app.sherdil.rules.ReloadStage
@@ -56,6 +57,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
     val soldier = Soldier(1, Vec2(30.5, 100.25), hp = 61.5).also {
         it.heading = 0.75
         it.stance = Stance.CROUCH
+        it.raised = 2.75
         it.velocity = Vec2(0.5, -0.25)
         it.gait = Gait.WALK
         it.change = StanceChange(Stance.PRONE, 5)
@@ -89,6 +91,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
     val watcher = Foe(6, FoeKind.NISHANCHI, Vec2(12.0, 31.0), hp = 70.5, Routine.Patrol(listOf(Vec2(12.0, 31.0), Vec2(14.0, 32.0)))).also {
         it.heading = 2.5
         it.stance = Stance.PRONE
+        it.raised = 1.75
         it.velocity = Vec2(-1.5, 1.25)
         it.posture = Posture.PEEK
         it.aiming = true
@@ -122,6 +125,7 @@ fun sampleWorld(options: Options = SAMPLE_OPTIONS): World {
     )
     world.resumeAt(Moment(tick = 120, random = -123_456_789, input))
     world.controls = world.lastControls
+    world.lights += listOf(Light(Vec2(15.0, 16.0), radius = 12.5, until = 500), Light(Vec2(17.0, 18.0), radius = 13.5, until = 400))
     world.visible += listOf(6, 5)
     return world
 }

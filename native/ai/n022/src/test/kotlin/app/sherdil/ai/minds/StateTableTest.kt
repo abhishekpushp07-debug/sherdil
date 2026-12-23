@@ -49,23 +49,24 @@ class StateTableTest {
         return null
     }
 
-    /** Every change that the rules make in long and eventful lives. */
-    private val lived: Set<Pair<String, String>> by lazy {
+    /** Every change that the rules make in long and eventful lives, with all its reasons. */
+    private val lived: Map<Pair<String, String>, Set<String>> by lazy {
         (1L..30L).flatMap { seed ->
             val world = field(Vec2(21.0, 20.0), seed = seed)
             List(40) {
-                when (world.rng.below(5)) {
+                when (world.rng.below(6)) {
                     0 -> world.notice(35.0)
                     1 -> world.notice(70.0)
                     2 -> world.notice(100.0, now = true)
                     3 -> world.notice(50.0, now = true)
+                    4 -> world.notice(70.0, now = true)
                     else -> world.sense().aware = 0.0
                 }
                 val first = world.play()
                 world.sense().see(world, spot, tick = 0, now = false)
                 first + world.play(world.rng.below(1400))
-            }.flatten().filterIsInstance<Changed>().map { it.pair }
-        }.toSet()
+            }.flatten().filterIsInstance<Changed>()
+        }.groupBy({ it.pair }, { it.why.name }).mapValues { it.value.toSet() }
     }
 
     @Test
@@ -77,7 +78,8 @@ class StateTableTest {
             assertEquals(row.from to row.to, change?.pair, "$row")
             assertTrue("${change?.why}" in row.reasons.split(" or "), "$row, but the code says ${change?.why}")
         }
-        assertEquals(rows.map { it.from to it.to }.toSet(), lived, "The changes in the table and those that really happen")
-        assertEquals(Why.entries.map { it.name }.toSet(), rows.flatMap { it.reasons.split(" or ") }.toSet(), "The reasons")
+        val promised = rows.associate { (it.from to it.to) to it.reasons.split(" or ").toSet() }
+        assertEquals(promised, lived, "The changes in the table, and those that really happen")
+        assertEquals(Why.entries.map { it.name }.toSet(), promised.values.flatten().toSet(), "The reasons")
     }
 }

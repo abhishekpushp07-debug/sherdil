@@ -150,7 +150,7 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
     val to = target.pos
     world.events += Event.Shot(shooter.id, weapon, from, to, target.id)
     world.events += Event.Noise(shooter.id, from, weapon.noise)
-    val damage = damageAt(weapon, distance(from, to), heightFactor(world, from, to))
+    val damage = damageAt(weapon, distance(from, to), heightFactor(world, shooter, target))
     // A round that has lost all its force falls short, however well it was aimed.
     val wide = world.rng.next() >= chance || damage <= 0.0
     var end = to
@@ -160,7 +160,7 @@ fun shootAt(world: World, shooter: Body, weapon: Weapon, target: Body, chance: D
         // Civilians and prisoners stand farther from the line to his man than this, so a round that lands so near him misses them.
         if (shooter is Soldier && protectedInLine(world, from, end) != null) end = to + aside * MISS_NEAR
     }
-    val path = bulletPath(world, from, shooter.eyes, end, target.eyes, weapon.penetration)
+    val path = bulletPath(world, shooter, target, weapon.penetration, end)
     // Cover takes the whole round, however far it flew. The path is already known, so even the round that breaks it is slowed.
     if (!wide) for (piece in path.crossed) damageCover(world, piece.id, weapon.damage)
     if (wide || path.blocked) {
