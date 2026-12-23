@@ -206,6 +206,21 @@ class SavingTest {
     }
 
     @Test
+    fun `Saving · a button held through a retry or an opened save starts its hold again, though the host does nothing`() {
+        val (attempt, press) = holdingWhenTheMinuteEnds()
+        val opened = quitAndOpen(attempt, Rules.BASE)
+        attempt.lose()
+        attempt.retry()
+        for ((name, one) in listOf("retry" to attempt, "save" to opened)) {
+            repeat(59) { one.step(press) }
+            assertEquals(SpotState.EMPTY, Night.of(one.world).spots[0], "The old hold counted after the $name")
+            one.step(press)
+            assertEquals(SpotState.ARMED, Night.of(one.world).spots[0], "After the $name")
+        }
+        assertEquals(attempt.world.fingerprint(), opened.world.fingerprint())
+    }
+
+    @Test
     fun `Saving · a retry with the button still held plays the same from its run log`() {
         val (attempt, press) = holdingWhenTheMinuteEnds()
         attempt.lose()
