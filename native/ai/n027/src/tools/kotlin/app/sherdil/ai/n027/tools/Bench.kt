@@ -23,6 +23,7 @@ import app.sherdil.rules.Stage
 import app.sherdil.rules.Status
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
+import app.sherdil.rules.distance
 import app.sherdil.rules.forward
 import app.sherdil.rules.scenarios.SCENARIOS
 import kotlin.concurrent.thread
@@ -46,16 +47,16 @@ private val RULES = Rules.BASE.withDirector().with(Stage.END) { world ->
     for (foe in world.foes) if (foe.hp > 0.0) foe.hp = foe.kind.hp
 }
 
-/** So many men on one map with cover, half of them on patrol. */
-private fun yard(men: Int, size: Size, covers: Int, walls: List<ScenarioCover> = emptyList()): Scenario {
-    val rng = Rng(3)
+/** So many men on one map with cover, half of them on patrol, and the first of them [close] to the soldier. */
+private fun yard(men: Int, size: Size, covers: Int, walls: List<ScenarioCover> = emptyList(), close: Int = 0, seed: Long = 3): Scenario {
+    val rng = Rng(seed)
     fun spot() = Vec2(rng.between(2.0, size.w - 4.0), rng.between(2.0, size.h - 4.0))
     val kinds = listOf(CoverKind.SANDBAG_WALL, CoverKind.BRICK_WALL, CoverKind.CRATE, CoverKind.STONE_WALL_HIGH)
     val cover = List(covers) { ScenarioCover(kinds[it % kinds.size], spot().let { at -> Shape.Box(at.x, at.y, 3.0, 0.6) }) } + walls
     fun free(at: Vec2) = cover.none { val box = it.shape as Shape.Box; at.x in box.x - 1..box.x + box.w + 1 && at.y in box.y - 1..box.y + box.h + 1 }
     fun open() = generateSequence(::spot).first(::free)
     val foes = List(men) { index ->
-        val at = open()
+        val at = if (index < close) generateSequence(::open).first { distance(it, Vec2(size.w / 2, size.h / 2)) in 20.0..45.0 } else open()
         ScenarioFoe(1_000L + index, FoeKind.entries[index % FoeKind.entries.size], at, if (index % 2 == 0) Routine.Stand else Routine.Patrol(listOf(at, open())))
     }
     return Scenario("yard$men", size, soldier = generateSequence { Vec2(size.w / 2 + rng.between(-5.0, 5.0), size.h / 2 + rng.between(-5.0, 5.0)) }.first(::free), cover = cover, foes = foes)
@@ -90,10 +91,10 @@ private class Sampler(private val runner: Thread) {
 
 private val EDGES = List(8) { Vec2(20.0 + it % 4 * 40, if (it < 4) 1.5 else 218.5) }
 
-/** A long wall hides each place at the edges. A squad of four has room there and one of seventeen never. */
+/** Layout 2 is the busiest of ten. A long wall hides each place at the edges. A squad of four has room there and one of seventeen never. */
 private fun walled() = yard(
-    70, Size(160.0, 220.0), 150,
-    EDGES.map { ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(it.x - 15, if (it.y < 9) 4.5 else 214.5, 30.0, 1.0)) },
+    60, Size(160.0, 220.0), 150, close = 24, seed = 2,
+    walls = EDGES.map { ScenarioCover(CoverKind.BRICK_WALL, Shape.Box(it.x - 15, if (it.y < 9) 4.5 else 214.5, 30.0, 1.0)) },
 )
 
 private fun waiting(squads: Int, men: Int) = List(squads) { DueSquad(1_000L + it, EDGES[it % EDGES.size], EDGES, men, since = 0) }
@@ -151,7 +152,7 @@ fun main(args: Array<String>) {
     val slowest = maxOf(
         time("Fight of 16", yard(16, Size(90.0, 90.0), 40)),
         time("Sixty", yard(60, Size(160.0, 220.0), 150)),
-        time("Seventy and hidden edges", walled()),
+        time("Sixty and hidden edges", walled()),
         time("Two squads of four look for room there", walled(), waiting(2, men = 4)),
         time("Eight squads of seventeen find none", walled(), waiting(8, men = DueSquad.MOST_MEN)),
         time("Crowd", SCENARIOS.getValue("crowd")()),
