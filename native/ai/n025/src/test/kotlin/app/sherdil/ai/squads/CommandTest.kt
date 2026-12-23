@@ -81,12 +81,13 @@ class CommandTest {
     fun `Squad · a commander with the soldier on top of him does not run back`() {
         /** In how many of twenty fights he is behind the gate two seconds after it began. */
         fun ranBack(metres: Double) = eachSeed(1L..20L) { seed ->
-            val scene = gate(seed, 2.5, *men(2))
+            // They have room enough, so nobody moves only to get away from a mate.
+            val scene = gate(seed, 5.0, *men(2))
             val world = scene.copy(soldier = Vec2(68.0, 42.5 + metres), cover = scene.cover.filter { (it.shape as Shape.Box).y < 42.5 + metres - 2.0 }).facing(seed)
             fight(world, 2)
             (member(world, 2).sent?.at?.y ?: 99.0) < 38.0
         }.count { it }
-        assertEquals(0, ranBack(11.0))
-        assertTrue(ranBack(18.0) >= 3)
+        assertEquals(0, ranBack(13.0))
+        assertTrue(ranBack(18.0) >= 10)
     }
 }

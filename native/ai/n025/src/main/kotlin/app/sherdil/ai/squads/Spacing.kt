@@ -65,7 +65,10 @@ internal fun Squads.spread(world: World) {
                 .average().takeUnless { it.isNaN() }?.plus(SquadTable.COMMAND_BACK_METRES) ?: 0.0
             fun fault(at: Vec2) = wrong(at, mates, member.job) + maxOf(back - distance(at, threat), 0.0)
             if (mates.isEmpty() || fault(placeOf(world, foe)) == 0.0) continue
-            move(world, foe, member, threat, ::fault) { at -> others.none { passes(foe.pos, at, it.pos) } }
+            move(world, foe, member, threat, ::fault) { at ->
+                // Nobody stands there, and nobody is on his way there.
+                others.none { passes(foe.pos, at, it.pos) || passes(foe.pos, at, placeOf(world, it)) }
+            }
             return
         }
     }

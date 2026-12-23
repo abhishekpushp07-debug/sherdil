@@ -141,7 +141,9 @@ class KnowledgeTest {
             assertEquals(1, Squads.of(start).messages.size)
             for ((way, stop) in ways) {
                 val world = start.copy().also(stop)
-                val log = play(world, 200)
+                val first = play(world, 1)
+                assertEquals(calm, receiver(world), "$way at $tick, one tick later")
+                val log = first + play(world, 199)
                 assertEquals(emptyList(), log.only<Told>(), "$way at $tick")
                 assertEquals(emptyList(), log.only<Radio>(), "$way at $tick")
                 assertEquals(calm, receiver(world), "$way at $tick")
@@ -244,5 +246,58 @@ class KnowledgeTest {
         assertNotEquals(shout.contact, world.member(2).contact, "The ridge stops this shout too")
         play(world, 1)
         assertEquals(beyond, assertIs<State.Alert>(world.state(3)).lastKnown)
+    }
+
+    private fun radios(vararg men: Long) = walled("alone", man(1, 50.0, 60.0, FoeKind.RADIOWALA), man(2, 150.0, 60.0, FoeKind.RADIOWALA))
+        .with(SquadPlan(men.map { PlannedSquad(it, listOf(it)) })).world(1)
+
+    @Test
+    fun `Squad · a report that breaks off does not even make him wary`() {
+        val world = radios(1, 2)
+        until<Radio>(world)
+        world.foe(1)!!.hp = 0.0
+        repeat(5) {
+            play(world, 1)
+            assertEquals(0.0, Senses.of(world)[2L].aware)
+        }
+    }
+
+    @Test
+    fun `Squad · a report he does not need leaves his ears alone`() {
+        val world = radios(1, 2)
+        world.foe(2)!!.heading = PI
+        play(world, 40)
+        val here = Vec2(150.0, 75.0)
+        world.soldier.pos = here
+        until<Shout>(world) { it.who == 2L }
+        val heard = Senses.of(world)[2L].heard
+        assertEquals(1, play(world, (79 - world.tick).toInt()).only<Radio>().count { it.second.sender == 1L && it.second.stage == RadioStage.DONE })
+        assertEquals(heard, Senses.of(world)[2L].heard)
+        assertEquals(here, Senses.of(world)[2L].clue)
+        // The soldier slips away. The man looks for him where he saw him last, not where the old report put him.
+        world.soldier.pos = Vec2(190.0, 20.0)
+        play(world, 2)
+        assertEquals(here, Senses.of(world)[2L].clue)
+    }
+
+    @Test
+    fun `Squad · the older report loses, whichever has the higher number`() {
+        val world = radios(1, 2)
+        val foe = world.foe(2)!!
+        world.soldier.pos = away
+        play(world, 30)
+        val squad = Squads.of(world)[foe]!!
+        val news = Contact(Vec2(150.0, 90.0), seen = 25, message = 1)
+        val older = Contact(called, seen = 18, message = 99)
+        assertTrue(brief(world, foe, world.member(2), squad, news))
+        val heard = Senses.of(world)[2L].heard
+        play(world, 1)
+        val before = listOf(world.state(2), world.member(2).contact, world.member(2).words, squad.lastKnown, heard)
+        assertEquals(news.place, assertIs<State.Alert>(world.state(2)).lastKnown)
+        // He was only told the newer place, and the older report still changes nothing for him.
+        assertEquals(false, brief(world, foe, world.member(2), squad, older))
+        assertEquals(before, listOf(world.state(2), world.member(2).contact, world.member(2).words, squad.lastKnown, Senses.of(world)[2L].heard))
+        play(world, 1)
+        assertEquals(news.place, assertIs<State.Alert>(world.state(2)).lastKnown)
     }
 }
