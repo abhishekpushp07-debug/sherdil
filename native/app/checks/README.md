@@ -901,3 +901,28 @@ The host outputs decoded over 345 and 360 frames. The return draws
 the sound cue from the simulation sidecar. The longer gate pass checks
 the visibility of the posts, crossbars and gaps using the scene depth.
 The host does not draw Android Canvas effects or certify phone speed.
+
+### Western wall, return and HUD
+
+For the perimeter pass, run WesternFenceTest before night_fence.py.
+The 40 debug package and its 360-frame recording yielded a maximum local
+decoded error of 7.64 on a 0–255 scale. Using the prior movie against
+these references failed at 22.64. The 13 matched rendered views changed
+only within the four wall projections. The stair check in night_descent.py
+uses signal-descent.bin from SignalDescentPoseTest and the pre-change trace
+as --reference. It covers the last step and the landing. All four runs
+cleared the tread there, with 133.5 mm maximum landing displacement.
+This check says nothing about the upper flight.
+
+ObjectiveTrackTest follows a live route from Reach to the signal. It
+checks step keys, distances and redirected targets before retiring the
+marker. LowCountTest covers a persistent exclamation mark, both lighting
+phases, a dry single-shot launcher and the unmarked blade.
+
+PatrolShadowTest compares successively larger loads in eight directions.
+On the 41 return trace, shadow coverage increased on 285 of 345 frames
+and never decreased. Every byte outside those shadow masks matches 40.
+The fence, ascent and sound recordings and all 34 packaged assets match
+40 exactly. The 18 focused app cases passed. The physical trial stays open.
+Debug SHA-256 for 41 is
+`c0837214ac8c9e5a84a40fa119ea1c0abfd526a87a703c46db20b8316186796a`.
