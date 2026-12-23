@@ -1,5 +1,6 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.senses.Heard
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.SquadRole
 import app.sherdil.save.PartCodec
@@ -62,6 +63,12 @@ private fun SaveWriter.squad(squad: Squad) {
         optional(member.order) { choice(it) }
         optional(member.contact) { contact(it) }
         choice(member.voice)
+        optional(member.words) {
+            point(it.at)
+            long(it.tick)
+            double(it.radius)
+            double(it.blur)
+        }
     }
     choice(squad.state)
     optional(squad.lastKnown) { contact(it) }
@@ -88,6 +95,7 @@ private fun SaveReader.member() = Member(id = long(), job = optional { choice(Sq
     it.order = optional { choice(Order.entries) }
     it.contact = optional { contact() }
     it.voice = choice(Voice.entries)
+    it.words = optional { Heard(at = point(), tick = long(), radius = double(), blur = double()) }
 }
 
 private fun SaveWriter.contact(contact: Contact) {

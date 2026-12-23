@@ -1,5 +1,6 @@
 package app.sherdil.ai.squads
 
+import app.sherdil.ai.senses.Heard
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.SquadRole
 import app.sherdil.rules.Vec2
@@ -43,6 +44,7 @@ class SaveTest {
                 member.order = Order.MOVE
                 member.contact = contact(member.id)
                 member.voice = Voice.TOLD
+                member.words = Heard(Vec2(2.0, 3.0), tick = 41, radius = 25.0, blur = 1.0)
             }
             squads.messages += Message(sender = 11 + index.toLong(), contact(7), sent = 80, due = 140)
             squads.waiting += Waiting(

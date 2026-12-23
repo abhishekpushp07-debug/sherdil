@@ -133,6 +133,8 @@ class CallTest {
             assertEquals(call.at to Stance.CROUCH, world.foe(2)!!.run { pos to stance }, "Tick ${world.tick}")
         }
         assertEquals(CallStage.SENT, until<HelpCall>(world).stage)
+        // His next fight begins without a pause.
+        assertEquals(false, fighterOf(world, world.foe(2)!!).busy)
     }
 
     @Test
@@ -153,5 +155,19 @@ class CallTest {
         val (tick, call) = play(world, 60).only<HelpCall>().first()
         assertEquals(CallStage.START, call.stage)
         assertTrue(tick in start + 1..start + 15, "He called at $tick")
+    }
+
+    @Test
+    fun `Squad · a caller neither moves nor fires from the first tick of his call`() {
+        for (seed in 1L..6L) for (gone in listOf(null, 150L)) {
+            val world = walled("call", man(1, 50.0, 60.0, FoeKind.RADIOWALA), man(2, 74.0, 60.0)).with(SquadPlan(listOf(PlannedSquad(1, listOf(1, 2))))).world(seed)
+            val rules = real.with(Stage.INPUT) { if (it.tick == gone) it.soldier.pos = Vec2(190.0, 20.0) }
+            val call = (1..330).firstNotNullOf { play(world, 1, rules).only<HelpCall>().firstOrNull()?.second }
+            repeat(90) {
+                val log = play(world, 1, rules)
+                assertEquals(call.at, world.foe(1)!!.pos, "Seed $seed, tick ${world.tick}")
+                assertEquals(0, log.count { (_, event) -> event is Event.Shot && event.who == 1L }, "Seed $seed, tick ${world.tick}")
+            }
+        }
     }
 }

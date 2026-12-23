@@ -2,6 +2,7 @@ package app.sherdil.ai.squads
 
 import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.pressure.withPressure
+import app.sherdil.ai.senses.Heard
 import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.Digest
 import app.sherdil.rules.Foe
@@ -55,11 +56,15 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
         internal set
     internal var voice = Voice.QUIET
 
+    /** What tell() last put into his senses. Anything else there he heard himself. */
+    internal var words: Heard? = null
+
     internal fun copy() = Member(id, job).also {
         it.half = half
         it.order = order
         it.contact = contact
         it.voice = voice
+        it.words = words
     }
 
     internal fun digest(into: Digest) = with(into) {
@@ -69,6 +74,12 @@ class Member internal constructor(val id: Long, job: SquadRole?) {
         add(order)
         addOptional(contact) { it.digest(this) }
         add(voice)
+        addOptional(words) {
+            add(it.at)
+            add(it.tick)
+            add(it.radius)
+            add(it.blur)
+        }
     }
 }
 
