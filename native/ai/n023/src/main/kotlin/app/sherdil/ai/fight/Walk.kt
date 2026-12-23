@@ -4,6 +4,8 @@ import app.sherdil.ai.minds.Minds
 import app.sherdil.ai.minds.State
 import app.sherdil.ai.minds.Walk
 import app.sherdil.ai.minds.walkTo
+import app.sherdil.ai.senses.Hearing
+import app.sherdil.ai.senses.Senses
 import app.sherdil.rules.DT
 import app.sherdil.rules.Foe
 import app.sherdil.rules.TICKS_PER_SECOND
@@ -13,21 +15,33 @@ import app.sherdil.rules.distance
 import app.sherdil.rules.minus
 import app.sherdil.rules.slide
 import app.sherdil.rules.times
+import app.sherdil.rules.visionRange
 import kotlin.math.min
 
 /** This close he is there. Walking onto a place never leaves a larger rest. */
 internal const val THERE_METRES = 0.001
+
+/** After the last far shot he stays down for so long. Then he goes to look, as his mind wants. */
+private const val STAY_LOW_TICKS = 6 * TICKS_PER_SECOND
 
 /** walkTo is content this close to a place, and that is not close enough for a corner. */
 private const val NEAR_METRES = 0.3
 
 private val AT_REST = Vec2(0.0, 0.0)
 
-/** Where a man in a fight believes the danger is. He keeps out of its sight on his way. */
-private fun threatTo(world: World, foe: Foe) = when (val state = Minds.of(world)[foe].state) {
+/** Where a man believes the danger is. He keeps out of its sight on his way. A man who only searches has none. */
+internal fun threatTo(world: World, foe: Foe) = when (val state = Minds.of(world)[foe].state) {
     is State.Combat -> state.lastKnown
     is State.Lost -> state.lastKnown
+    is State.Alert -> state.lastKnown.takeIf { isShotAtFromAfar(world, foe) }
     else -> null
+}
+
+/** He heard a shot a moment ago, from farther away than he can see. He cannot fire back, so he takes cover from it. */
+internal fun isShotAtFromAfar(world: World, foe: Foe): Boolean {
+    val state = Minds.of(world)[foe].state as? State.Alert ?: return false
+    val shot = Senses.of(world)[foe].heard?.takeIf { it.radius >= Hearing.ALARM_METRES && world.tick - it.tick < STAY_LOW_TICKS } ?: return false
+    return distance(foe.pos, state.lastKnown) > visionRange(world, foe, shot.at)
 }
 
 /**
