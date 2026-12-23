@@ -39,6 +39,7 @@ class SeedTest {
             log.record(attempt.world, input)
             attempt.step(input)
             progress[attempt.world.tick] = walker.progress
+            assertEquals(Status.PLAYING, attempt.world.status, "The golden walk loses this night at tick ${attempt.world.tick}")
         }
         return attempt to log
     }

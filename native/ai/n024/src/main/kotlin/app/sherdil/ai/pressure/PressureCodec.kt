@@ -9,7 +9,7 @@ import app.sherdil.save.SaveWriter
 /** Keeps what this phase remembers in a saved run. Raise the version when the order below changes. */
 object PressureCodec : PartCodec<Pressure> {
     override val name = "n024"
-    override val version = 1
+    override val version = 2
 
     override fun write(part: Pressure, to: SaveWriter) = with(to) {
         flag(part.hold)
@@ -59,6 +59,7 @@ object PressureCodec : PartCodec<Pressure> {
             optional(hurt.goal) { point(it) }
             int(hurt.quiet)
         }
+        list(part.healed) { long(it) }
     }
 
     override fun read(from: SaveReader, version: Int) = Pressure().also {
@@ -74,6 +75,7 @@ object PressureCodec : PartCodec<Pressure> {
             it.flanks += list { long() to Flank(Avoid(point(), double()), optional { point() }, flag(), int(), flag()) }
             it.pushes += list { long() to Spot(long(), point(), point()) }
             it.hurt += list { long() to Hurt(optional { point() }, int()) }
+            if (version >= 2) it.healed += list { long() }
         }
     }
 }
