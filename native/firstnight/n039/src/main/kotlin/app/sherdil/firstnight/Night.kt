@@ -181,7 +181,7 @@ fun Rules.withMission(): Rules = with(Stage.MOVE, ::keepToFloor)
     .with(Stage.END, ::playMission)
 
 /** The rules of a whole night. The cause of a loss is written down after everything that can end the run. */
-internal fun Rules.withNight(hut: String = Word.HUT.hinglish) = withMission().withLossRecord { hutAsPost(it, hut) }
+fun Rules.withNight(hut: String = Word.HUT.hinglish) = withMission().withLossRecord { hutAsPost(it, hut) }
 
 /** The name is for the loss screen, in the language of the player. The signal fire stands on the hut and gives it its id. */
 private fun hutAsPost(world: World, name: String) = with(Night.of(world)) { Post(mark.fire, name, hutHealth, HUT_HEALTH.toDouble()) }

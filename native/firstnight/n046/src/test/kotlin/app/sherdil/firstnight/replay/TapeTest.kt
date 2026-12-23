@@ -3,86 +3,113 @@ package app.sherdil.firstnight.replay
 import app.sherdil.firstnight.Attempt
 import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Mission
+import app.sherdil.firstnight.Step
 import app.sherdil.rules.Action
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Event
 import app.sherdil.rules.FoeKind
 import app.sherdil.rules.Input
-import app.sherdil.rules.InputLog
 import app.sherdil.rules.Options
 import app.sherdil.rules.Rules
 import app.sherdil.rules.ScenarioFoe
 import app.sherdil.rules.ScenarioItem
 import app.sherdil.rules.Slot
-import app.sherdil.rules.Stage
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.plus
+import app.sherdil.save.Difference
+import app.sherdil.save.LogReading
+import app.sherdil.save.Played
+import app.sherdil.save.Records
+import app.sherdil.save.RunIdentity
+import app.sherdil.save.RunLog
+import app.sherdil.save.RunLogs
 import kotlin.math.PI
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val BUILD = "0.1.0 (12)"
 private val quiet = Input(holdFire = true)
 
+/** The rules of logs in general are tested with RunLogs. Here a whole night goes through them. */
 class TapeTest {
-    private val wanted = Wanted(FirstNight.REVISION, seed = 7, attempt = 3, BUILD)
-
-    /** Calls this at the end of every tick that is really played. */
-    private fun watched(rules: Rules = Rules.BASE, seen: (World) -> Unit) = rules.with(Stage.END, seen)
+    private val map = FirstNight.mission
 
     /** Plays a night and records it, as the host does. */
     private fun record(
-        ticks: Int, mission: Mission = FirstNight.mission, rules: Rules = Rules.BASE, seen: (World) -> Unit = {}, input: (World) -> Input,
-    ): Pair<World, Tape> {
-        val attempt = Attempt(mission, watched(rules, seen), seed = 7)
-        val log = InputLog(mission.scenario.id, seed = 7)
+        ticks: Int, mission: Mission = map, rules: Rules = Rules.BASE, seen: (World) -> Unit = {}, touch: (World) -> Input,
+    ): Pair<World, RunLog> {
+        val attempt = Attempt(mission, rules, seed = 7)
+        val recorder = mission.runLogs(BUILD).begin(attempt.world, attempt = 3)
+        val fingers = recorder.forgetFingers(attempt.world)
         repeat(ticks) {
-            val now = input(attempt.world)
-            log.record(attempt.world, now)
-            attempt.step(now)
+            val now = touch(attempt.world)
+            fingers.holdFire = now.holdFire
+            val input = fingers.input(now)
+            recorder.record(attempt.world, input)
+            attempt.step(input)
+            seen(attempt.world)
         }
-        return attempt.world to Tape(log, FirstNight.REVISION, attempt = 3, BUILD)
+        recorder.mark(attempt.world)
+        return attempt.world to recorder.log()
     }
+
+    /** The log goes through its bytes, like one from a file. */
+    private fun again(log: RunLog, mission: Mission = map, rules: Rules = Rules.BASE, seen: (World) -> Unit = {}): World {
+        val logs = mission.runLogs(BUILD)
+        val read = assertIs<LogReading.Opened>(logs.read(logs.write(log))).log
+        val played = mission.play(logs, read, rules = rules, afterTick = seen)
+        assertNull(assertIs<Played.Done>(played, "$played").wrong)
+        return played.world
+    }
+
+    /** With too few steps this mission cannot make a world, so a refusal that names something else shows that nobody tried. */
+    private fun Mission.unplayable() = copy(steps = steps.take(1))
 
     @Test
     fun `Replay · a tape from another night is refused before its first tick, and the difference is named`() {
-        val (world, tape) = record(60, rules = FirstNight.rules) { quiet.copy(my = -1.0) }
-        val same = assertIs<Playback.Played>(FirstNight.mission.play(tape, wanted, FirstNight.rules))
-        assertEquals(world.fingerprint(), same.world.fingerprint())
-        assertNull(same.otherBuild)
+        val (world, log) = record(60, rules = FirstNight.rules) { quiet.copy(my = -1.0) }
+        assertEquals(world.fingerprint(), again(log, rules = FirstNight.rules).fingerprint())
 
-        val map = FirstNight.mission
-        val moved = map.scenario.items.first().let { it.copy(pos = it.pos + Vec2(0.5, 0.0)) }
+        fun refusal(mission: Mission = map, logs: RunLogs = mission.runLogs(BUILD), wanted: RunIdentity = log.identity) =
+            assertIs<Played.Refused>(mission.play(logs, log, wanted) { error("No tick may be played") })
+        fun part(refused: Played.Refused) = refused.differences.single()
+
         val other = map.copy(scenario = map.scenario.copy(id = "other"))
-        val changed = map.copy(scenario = map.scenario.copy(items = listOf(moved) + map.scenario.items.drop(1)))
+        assertContains(refusal(other).reason, "chowki7")
+        assertEquals(Difference("scenario", "other", "chowki7"), part(refusal(wanted = log.identity.copy(scenario = "other"))))
+        assertEquals(Difference("rules", "5", "${FirstNight.REVISION}"), part(refusal(logs = map.runLogs(BUILD, rules = 5))))
+        assertEquals(Difference("seed", "8", "7"), part(refusal(wanted = log.identity.copy(seed = 8))))
         val hard = Options(Difficulty.COMMANDO)
-        var ticks = 0
-        fun refusal(mission: Mission = map, wanted: Wanted = this.wanted) =
-            assertIs<Playback.Refused>(mission.play(tape, wanted, watched { ticks++ })).mismatch
+        assertEquals(Difference("options", "$hard", "${Options()}"), part(refusal(wanted = log.identity.copy(options = hard))))
+        assertEquals(Difference("attempt", "4", "3"), part(refusal(wanted = log.identity.copy(attempt = 4))))
 
-        assertEquals(Mismatch(Trait.SCENARIO, "chowki7", "other"), refusal(other))
-        assertEquals(Mismatch(Trait.RULES, FirstNight.REVISION, 5), refusal(wanted = Wanted(5, 7, 3, BUILD)))
-        assertEquals(Mismatch(Trait.SEED, 7L, 8L), refusal(wanted = Wanted(FirstNight.REVISION, 8, 3, BUILD)))
-        assertEquals(Mismatch(Trait.OPTIONS, Options(), hard), refusal(wanted = Wanted(FirstNight.REVISION, 7, 3, BUILD, hard)))
-        assertEquals(Mismatch(Trait.ATTEMPT, 3L, 4L), refusal(wanted = Wanted(FirstNight.REVISION, 7, 4, BUILD)))
-        val start = refusal(changed)
-        assertEquals(Trait.START to tape.log.start, start.trait to start.recorded)
-        assertNotEquals(start.recorded, start.here)
-        assertEquals(0, ticks, "Nothing was played")
+        // A thing that lies elsewhere makes another start, which is known once the world is made.
+        val moved = map.scenario.items.first().let { it.copy(pos = it.pos + Vec2(0.5, 0.0)) }
+        val changed = map.copy(scenario = map.scenario.copy(items = listOf(moved) + map.scenario.items.drop(1)))
+        assertContains(refusal(changed).reason, "another start")
+        // Everything else that the mission adds to its map is known before.
+        val goal = map.copy(steps = map.steps.map { if (it is Step.Reach) it.copy(at = map.scenario.soldier) else it })
+        for (mission in listOf(goal, map.unplayable())) {
+            val difference = part(refusal(mission))
+            assertEquals("map" to "${log.identity.map}", difference.part to difference.other)
+        }
     }
 
     @Test
     fun `Replay · another build plays the tape and is reported`() {
-        val (world, tape) = record(60) { quiet.copy(my = -1.0) }
-        val played = assertIs<Playback.Played>(FirstNight.mission.play(tape, Wanted(FirstNight.REVISION, 7, 3, "0.2.0 (30)"), Rules.BASE))
-        assertEquals(Mismatch(Trait.BUILD, BUILD, "0.2.0 (30)"), played.otherBuild)
+        val (world, log) = record(60) { quiet.copy(my = -1.0) }
+        val tomorrow = map.runLogs("0.2.0 (30)")
+        val today = checkNotNull(tomorrow.today(log))
+        assertEquals(listOf(Difference("build", "0.2.0 (30)", BUILD)), today.differences(log.identity))
+        val played = assertIs<Played.Done>(map.play(tomorrow, log, wanted = today, rules = Rules.BASE))
         assertEquals(world.fingerprint(), played.world.fingerprint())
     }
 
@@ -104,7 +131,7 @@ class TapeTest {
     @Test
     fun `Replay · a walk under a turning camera takes the same way when the camera stands still`() {
         // The finger never moves. The camera turns by itself, so he walks in a curve.
-        fun walk(turn: Double): Pair<List<Vec2>, Tape> {
+        fun walk(turn: Double): Pair<List<Vec2>, RunLog> {
             val way = mutableListOf<Vec2>()
             var camera = 0.0
             val (_, tape) = record(150, seen = { way += it.soldier.pos }) {
@@ -115,7 +142,7 @@ class TapeTest {
         }
         val (live, tape) = walk(turn = 0.01)
         val again = mutableListOf<Vec2>()
-        FirstNight.mission.play(tape, wanted, watched { again += it.soldier.pos })
+        again(tape) { again += it.soldier.pos }
         assertEquals(live, again)
         assertTrue(distance(live.last(), walk(turn = 0.0).first.last()) > 3.0, "The turn of the camera did not matter")
     }
@@ -123,15 +150,16 @@ class TapeTest {
     @Test
     fun `Replay · a button held for twenty seconds goes down and up on the same ticks`() {
         val (_, tape) = record(700) { quiet.copy(aad = it.tick in 37L..<637L) }
-        assertEquals(listOf(0L, 37L, 637L), tape.log.entries.map { it.first }, "The ticks between take no room")
+        assertEquals(listOf(0L, 37L, 637L), tape.inputs.map { it.first }, "The ticks between take no room")
         val edges = mutableListOf<Pair<Long, Boolean>>()
         var down = false
-        FirstNight.mission.play(tape, wanted, watched {
+        again(tape) {
             if (it.controls.aad != down) {
                 down = !down
-                edges += it.tick to down
+                // The tick has been played already.
+                edges += it.tick - 1 to down
             }
-        })
+        }
         assertEquals(listOf(37L to true, 637L to false), edges)
     }
 
@@ -157,9 +185,9 @@ class TapeTest {
             // He aims first, so the trigger has something to do on the tick of the conflict.
             val (world, tape) = record(120, mission, seen = watching(live)) { if (it.tick < 45) quiet else if (it.tick == 45L) conflict else Input() }
             val again = mutableListOf<Seen>()
-            val played = assertIs<Playback.Played>(mission.play(tape, wanted, watched(seen = watching(again))))
+            val played = again(tape, mission, seen = watching(again))
             assertEquals(live, again)
-            assertEquals(world.fingerprint(), played.world.fingerprint())
+            assertEquals(world.fingerprint(), played.fingerprint())
             return live
         }
         // Each of the three does its work alone.
@@ -175,41 +203,38 @@ class TapeTest {
     }
 
     @Test
-    fun `Replay · a log that no recorder writes is refused before a world is made`() {
-        val (_, tape) = record(60) { quiet }
-        val start = tape.log.start
-        fun answer(entries: List<Pair<Long, Input>>, end: Long = 60, start: String? = tape.log.start): Playback {
-            // Making a world from this mission would fail, so a refusal shows that nobody tried.
-            val unplayable = FirstNight.mission.let { it.copy(steps = it.steps.take(1)) }
-            return unplayable.play(Tape(InputLog("chowki7", 7, entries, end, start = start), FirstNight.REVISION, 3, BUILD), wanted, Rules.BASE)
+    fun `Replay · a log that nobody can have played is refused before a world is made`() {
+        fun refused(touch: Input): String {
+            val (_, log) = record(5) { if (it.tick == 3L) touch else quiet }
+            val broken = map.unplayable()
+            val logs = broken.runLogs(BUILD)
+            assertFailsWith<IllegalArgumentException> { logs.write(log) }
+            return assertIs<Played.Refused>(broken.play(logs, log)).reason
         }
-        fun reason(entries: List<Pair<Long, Input>>, end: Long = 60, start: String? = tape.log.start) =
-            assertIs<Playback.Malformed>(answer(entries, end, start), "$entries to $end").reason
+        for (id in listOf(-1L, Long.MIN_VALUE)) for (touch in listOf(Input(take = id), Input(tap = id))) assertContains(refused(touch), "tick 3")
+        for (touch in listOf(Input(mx = Double.NaN), Input(my = Double.POSITIVE_INFINITY))) assertContains(refused(touch), "stick")
+    }
 
-        for (malformed in listOf(
-            listOf(-5L to Input(take = 7)),
-            listOf(10L to quiet, 9L to Input()),
-            listOf(10L to quiet, 10L to Input()),
-            listOf(60L to quiet),
-        )) assertTrue("tick" in reason(malformed), "$malformed")
-        for (id in listOf(-1L, Long.MIN_VALUE)) for (input in listOf(Input(take = id), Input(tap = id))) assertTrue("$id" in reason(listOf(3L to input)))
-        for (push in listOf(Input(mx = Double.NaN), Input(my = Double.POSITIVE_INFINITY))) assertTrue("stick" in reason(listOf(3L to push)))
-        assertTrue("-1" in reason(emptyList(), end = -1))
-        assertTrue("0" in reason(emptyList(), end = 0), "Nothing was played")
-        assertTrue("long" in reason(emptyList(), end = LONGEST_TICKS + 1))
-        assertTrue("start" in reason(emptyList(), start = null))
-        assertTrue("start" in reason(emptyList(), end = 0, start = null), "An empty log")
+    @Test
+    fun `Replay · the bytes of a night that are cut, spoilt or far too many never become a log`() {
+        val logs = map.runLogs(BUILD)
+        val bytes = logs.write(record(60) { if (it.tick % 7 == 0L) Input(take = it.tick) else quiet }.second)
+        assertIs<LogReading.Opened>(logs.read(bytes))
+        for (size in bytes.indices) assertIs<LogReading.Refused>(logs.read(bytes.copyOf(size)), "$size of ${bytes.size} bytes")
+        assertIs<LogReading.Refused>(logs.read(bytes.copyOf(Records.MAX_BYTES + 1)))
+    }
 
-        // The longest night, the last tick and the highest id are all legal.
-        val edge = Tape(InputLog("chowki7", 7, listOf(0L to quiet, 59L to quiet.copy(take = Long.MAX_VALUE, tap = 0)), 60, start = start), FirstNight.REVISION, 3, BUILD)
-        assertEquals(60, assertIs<Playback.Played>(FirstNight.mission.play(edge, wanted, Rules.BASE)).world.tick)
-        assertEquals(null, InputLog("chowki7", 7, end = LONGEST_TICKS, start = start).problem())
+    @Test
+    fun `Replay · the last tick and the highest id are legal`() {
+        val (_, log) = record(60) { if (it.tick == 59L) quiet.copy(take = Long.MAX_VALUE, tap = 0) else quiet }
+        assertEquals(59L, log.inputs.last().first)
+        assertEquals(60, again(log).tick)
     }
 
     @Test
     fun `Replay · a press on something that is not there does nothing`() {
         fun things(take: Long?) = record(60) { quiet.copy(take = take.takeIf { _ -> it.tick == 30L }) }.let { (world, tape) ->
-            val again = assertIs<Playback.Played>(FirstNight.mission.play(tape, wanted, Rules.BASE)).world
+            val again = again(tape)
             assertEquals(world.fingerprint(), again.fingerprint())
             again.items.map { it.id to it.count } to again.soldier.bag.map { it.itemId to it.count }
         }
