@@ -147,7 +147,12 @@ internal fun chooseTarget(world: World) {
     }
     val chosen = aim.tapped?.let(world::foe)
     if (chosen != null && chosen.hostile) {
-        aim.tappedHiddenTicks = if (chosen.id in world.visible) 0 else aim.tappedHiddenTicks + 1
+        if (chosen.id in world.visible) {
+            aim.tappedHiddenTicks = 0
+            aim.tappedAt = chosen.pos
+        } else {
+            aim.tappedHiddenTicks++
+        }
         if (aim.tappedHiddenTicks < TAPPED_HIDDEN_TICKS) {
             aim.target = chosen.id
             return
@@ -155,15 +160,20 @@ internal fun chooseTarget(world: World) {
     }
     aim.tapped = null
     aim.tappedHiddenTicks = 0
+    aim.tappedAt = null
     aim.target = bestTarget(world)
 }
 
-/** He faces the man he aims at, so he can walk sideways or backwards. A roll, a climb, a sprint and a duck each have their own front. */
+/**
+ * He faces the man he aims at, so he can walk sideways or backwards. Of a tapped man out of sight he knows only the last place.
+ * A roll, a climb, a sprint and a duck each have their own front.
+ */
 internal fun faceTarget(world: World) {
     val soldier = world.soldier
     val target = soldier.aim.target?.let(world::foe) ?: return
     if (soldier.gait == Gait.SPRINT || soldier.guard == Guard.DUCKED || soldier.action is Action.Roll || soldier.action is Action.Climb) return
-    if (target.pos != soldier.pos) soldier.heading = headingOf(target.pos - soldier.pos)
+    val at = soldier.aim.tappedAt ?: target.pos
+    if (at != soldier.pos) soldier.heading = headingOf(at - soldier.pos)
 }
 
 private val Soldier.canSettle get() = gun != null && !handsBusy && actionAllowsAim
