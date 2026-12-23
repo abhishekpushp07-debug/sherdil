@@ -12,6 +12,8 @@ import app.sherdil.rules.Shape
 import app.sherdil.rules.Vec2
 import app.sherdil.rules.Weapon
 import app.sherdil.rules.World
+import app.sherdil.rules.minus
+import app.sherdil.rules.times
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.max
@@ -30,6 +32,11 @@ private const val LEFT_UP = 0.75
 
 /** What his trunk and his hips did before is over after so many seconds. */
 private const val SETTLES = 0.55
+
+/** So many seconds after he stops, his body is over his boots again. A sprinting man is not carried farther than from this speed. */
+private const val BRAKES = 0.20
+private const val SLOWS = 0.12
+private const val FASTEST = 5.0
 
 /** Seconds in which his hands go behind him and he kneels, and in which he takes up arms again. */
 private const val HANDS_BEHIND = 1.10
@@ -80,6 +87,10 @@ internal class Yield(private val seed: Long) {
     private var bound: Long? = null
     private var rose = 0L
 
+    /** Where the rules had him after the last tick, and how far he came in it. */
+    private var place = Vec2(0.0, 0.0)
+    private var step = Vec2(0.0, 0.0)
+
     /** Whether he is drawn from here, and not only by his walk and his arms. */
     val shows get() = surrender != null || tied != null || again != null
 
@@ -88,6 +99,12 @@ internal class Yield(private val seed: Long) {
 
     /** [last] is what was drawn at the end of the tick before, or null when nobody saw that. [base] answers with walk and arms at a fraction. */
     fun observe(world: World, foe: Foe, last: FoeMoment?, base: (Double) -> FoeMoment) {
+        val stepped = if (world.tick == tick + 1) foe.pos - place else Vec2(0.0, 0.0)
+        val speed = step * (1 / DT)
+        if (world.tick != tick) {
+            place = foe.pos
+            step = stepped
+        }
         tick = world.tick
         if (tied != null) clear()
         val gives = surrender
@@ -95,9 +112,9 @@ internal class Yield(private val seed: Long) {
             again = null
             if (gives == null) {
                 gaveUp = if (last != null) tick else null
-                surrender = Surrender(last, base(if (last != null) 0.0 else 1.0), world, foe)
+                surrender = Surrender(last, speed, base(if (last != null) 0.0 else 1.0), world, foe)
             } else gives.look(world)
-            surrender!!.hold(since(gaveUp, 1.0), base(1.0))
+            surrender!!.hold(since(gaveUp, 1.0), base(1.0), base(0.5))
         } else if (gives != null) {
             again = if (last != null) Again(last, base(0.0)) else null
             rose = tick
@@ -138,7 +155,7 @@ internal class Yield(private val seed: Long) {
     }
 
     /** From any pose to standing with both hands up. */
-    private inner class Surrender(private val start: FoeMoment?, base: FoeMoment, world: World, foe: Foe) {
+    private inner class Surrender(private val start: FoeMoment?, speed: Vec2, base: FoeMoment, world: World, foe: Foe) {
         private val rng = Rng((seed xor foe.id) * -0x61c8864680b583ebL)
         private val from = (start ?: base).pose
         private val settle = Settle(from, base.pose)
@@ -146,6 +163,21 @@ internal class Yield(private val seed: Long) {
         private val up = raised()
         private val slow = 5.0 + 2 * rng.next()
         private val phase = 2 * PI * rng.next()
+
+        /** The rules stop him dead. His hips go on with the speed he had, slow down, and come back over his boots. */
+        private val runs = Vec3(speed.x, 0.0, speed.y).let { it * min(1.0, FASTEST / max(it.length, 1e-9)) }
+        private val brakes = mix(SETTLES, BRAKES, min(1.0, runs.length / 3))
+        private val hips = home * (Bone.PELVIS.rest + from.pelvis)
+
+        /** From where the base has his hips to where they are. The height is left to [settle]. */
+        private fun carried(t: Double, base: Pose, at: Frame): Vec3 {
+            val rest = 1 - smooth(0.0, brakes, t)
+            if (start == null || rest <= 0) return Vec3.ZERO
+            val on = min(t, SLOWS)
+            val free = hips + runs * (on - on * on / (2 * SLOWS))
+            val far = (at.turn.inverse() * (free - at * (Bone.PELVIS.rest + base.pelvis))).copy(y = 0.0) * rest
+            return far - Vec3(0.0, far.length * far.length * 2.0, 0.0)
+        }
 
         /** The hand that held the gun goes down with it first. */
         private val low = AT_EASE.copy()
@@ -179,13 +211,13 @@ internal class Yield(private val seed: Long) {
         }
 
         fun look(world: World) { gun?.look(world) }
-        fun hold(t: Double, base: FoeMoment) { gun?.hold(t, base) }
+        fun hold(t: Double, base: FoeMoment, half: FoeMoment) { gun?.hold(t, base, half) }
         val holds get() = gun?.holds
-        fun lying(t: Double) = gun?.at(t, null)
-        fun at(t: Double, base: FoeMoment) = body(t, base.pose).let { FoeMoment(it, base.placement, gun?.at(t, it)) }
+        fun lying(t: Double) = gun?.at(t, null, home)
+        fun at(t: Double, base: FoeMoment) = body(t, base.pose, base.placement.frame).let { FoeMoment(it, base.placement, gun?.at(t, it, base.placement.frame)) }
 
-        fun body(t: Double, base: Pose): Pose {
-            val pose = settle.at(smooth(0.0, SETTLES, t), base)
+        fun body(t: Double, base: Pose, at: Frame): Pose {
+            val pose = settle.at(smooth(0.0, SETTLES, t), base, carried(t, base, at))
             val calm = smooth(0.0, 0.8, t)
             pose[Bone.HEAD] = pose[Bone.HEAD] * turnX(-5 * calm)
             for (side in Side.entries) {
@@ -231,12 +263,12 @@ internal class Yield(private val seed: Long) {
             }
 
             /** One more tick in his hand, up to [t]. He lets go in time, and earlier when an end of the gun would meet the ground. */
-            fun hold(t: Double, base: FoeMoment) {
+            fun hold(t: Double, base: FoeMoment, half: FoeMoment) {
                 if (!holds) return
-                val next = hand(body(t, base.pose))
+                val next = hand(body(t, base.pose, base.placement.frame), base.placement.frame)
                 val loose = last!!
                 if (t < LETS_GO && above(next) > 0.0) {
-                    before = hand(body(t - DT / 2, base.pose))
+                    before = hand(body(t - DT / 2, half.pose, half.placement.frame), half.placement.frame)
                     last = next
                     return
                 }
@@ -247,7 +279,7 @@ internal class Yield(private val seed: Long) {
                 lands = left + (speed.y + sqrt(speed.y * speed.y + 2 * GRAVITY * max(0.05, loose.at.y - flat.at.y))) / GRAVITY
             }
 
-            private fun hand(pose: Pose) = home * (pose.frame(Bone.HAND_R) * local!!)
+            private fun hand(pose: Pose, home: Frame) = home * (pose.frame(Bone.HAND_R) * local!!)
 
             /** How far its lowest point is above the ground. */
             private fun above(gun: Frame) = corners.minOf { end -> (gun * end).let { it.y - weapon.lies - height(Vec2(it.x, it.z)) } }
@@ -270,9 +302,9 @@ internal class Yield(private val seed: Long) {
                 Vec3(height(Vec2(at.x - r, at.z)) - height(Vec2(at.x + r, at.z)), 2 * r, height(Vec2(at.x, at.z - r)) - height(Vec2(at.x, at.z + r))).unit()
             }
 
-            fun at(t: Double, pose: Pose?): Carried? {
+            fun at(t: Double, pose: Pose?, home: Frame): Carried? {
                 if (!there) return null
-                if (holds) return Carried(start!!.gun!!.weapon, hand(pose!!))
+                if (holds) return Carried(start!!.gun!!.weapon, hand(pose!!, home))
                 val loose = last
                 if (loose == null || t >= lands) return Carried(weapon, flat)
                 val on = t - left
@@ -409,17 +441,18 @@ internal class Yield(private val seed: Long) {
     }
 }
 
-/** Whatever trunk and hips were turned beside what the base shows fades away, and the boots stay in the prints of the base. */
-private class Settle(from: Pose, base: Pose) {
-    private val turns = (TRUNK + Bone.PELVIS).associateWith { from[it] * base[it].inverse() }
+/** Trunk and hips go over from where they were to what the base shows, and the boots stay in the prints of the base. */
+private class Settle(private val from: Pose, base: Pose) {
+    private val turns = (TRUNK + Bone.PELVIS).filter { from[it].degreesTo(base[it]) > 1e-6 }
     private val hips = from.pelvis - base.pelvis
-    private val none = hips.length < 1e-9 && turns.values.all { it.vector.length < 1e-9 }
+    private val none = hips.length < 1e-9 && turns.isEmpty()
 
-    fun at(share: Double, base: Pose): Pose {
+    /** [carried] moves his hips instead of what they were beside at first. */
+    fun at(share: Double, base: Pose, carried: Vec3? = null): Pose {
         val pose = base.copy()
-        if (none || share >= 1.0) return pose
-        for ((bone, turn) in turns) pose[bone] = slerp(turn, Quat.IDENTITY, share) * base[bone]
-        pose.pelvis = base.pelvis + hips * (1 - share)
+        if ((none || share >= 1.0) && (carried == null || carried == Vec3.ZERO)) return pose
+        for (bone in TRUNK + Bone.PELVIS) pose[bone] = slerp(from[bone], base[bone], share)
+        pose.pelvis = base.pelvis + (hips * (1 - share)).let { if (carried == null) it else carried + Vec3(0.0, it.y, 0.0) }
         for (side in Side.entries) {
             val boot = base.frame(foot(side))
             val hip = base.frame(thigh(side)).at
