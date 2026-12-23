@@ -218,6 +218,27 @@ class FireTest {
     }
 
     @Test
+    fun `Fire · letting go of hold fire sends nothing through a wall`() {
+        fun wall(world: World) = world.addCover(CoverKind.STONE_WALL_HIGH, Shape.Box(15.0, 295.0, 10.0, 1.0))
+        val world = lane()
+        world.shots(20) { Input(tap = 5, holdFire = true) }
+        val stone = wall(world)
+        assertEquals(emptyList(), world.shots(1) { Input(holdFire = true) })
+        assertTrue(world.soldier.ready && world.soldier.aim.target == 5L, "Steady on the man he was told to shoot")
+        assertEquals(emptyList(), world.shots(30), "Let go behind the wall")
+        world.removeCover(stone)
+        assertEquals(listOf(1), world.shots(1), "Only the wall was in the way")
+
+        // The man steps behind it after the soldier looked around, so he still counts as in view.
+        val late = lane()
+        late.shots(20) { Input(tap = 5, holdFire = true) }
+        val steps = Rules.BASE.with(Stage.AI) { wall(it) }
+        steps.step(late, Input())
+        assertTrue(5L in late.visible)
+        assertEquals(0, late.events.count { it is Event.Shot })
+    }
+
+    @Test
     fun `Fire · a trial asks for another chance and distance and nothing else changes`() {
         fun trial(metres: Double, fireAt: Double, limit: Double, input: Input = Input(), change: (World) -> Unit = {}): Int {
             val world = lane(metres)
