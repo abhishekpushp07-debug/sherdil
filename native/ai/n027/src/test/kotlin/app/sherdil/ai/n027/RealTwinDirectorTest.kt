@@ -114,4 +114,27 @@ class RealTwinDirectorTest {
             assertEquals(601, kept, "The other rule really kept him near")
         }
     }
+
+    /** A rule that keeps him near only now and then, in single ticks, must not cost him the ticks he still owes. */
+    @Test
+    fun `Director · a man kept near now and then loses no step`() {
+        val (points, cover) = beats.getValue("over an open square")
+        // In SENSES he would think before he has paid, so a mission says it in NOISE.
+        for (stage in listOf(Stage.NOISE, Stage.AI)) for (every in listOf(7L, 20L)) {
+            val world = world(601, points, cover + wall)
+            val twin = world.copy()
+            val man = world.foes[0]
+            val rules = Rules.BASE.withDirector().with(stage) { if (it.tick % every == 0L) Senses.of(it)[man].far = false }
+            var far = 0
+            repeat(1_800) { tick ->
+                val before = man.pos
+                rules.step(world, Input(holdFire = true))
+                Rules.BASE.withMorale().step(twin, Input(holdFire = true))
+                if (world.isFar(man)) far++
+                assertTrue(distance(before, man.pos) <= 0.3, "$stage, every $every, tick $tick: he moved ${distance(before, man.pos)} m")
+                assertTrue(distance(man.pos, twin.foes[0].pos) <= 0.6, "$stage, every $every, tick $tick: ${distance(man.pos, twin.foes[0].pos)} m from his twin")
+            }
+            assertTrue(far > 1_000, "He was far in only $far ticks")
+        }
+    }
 }
