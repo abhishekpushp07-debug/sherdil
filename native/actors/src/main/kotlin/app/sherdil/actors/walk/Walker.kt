@@ -51,6 +51,9 @@ internal const val APART = 0.3
 private const val CROUCH_UPHILL = 1.0
 private const val CROUCH_BACK = 2.0
 
+/** Downhill too they come up instead of going down, or the hind boot would be pressed into the stair that he leaves. */
+private const val CROUCH_DOWNHILL = 1.5
+
 /** Moves one body's limbs by what the finished ticks of the world show. It only reads the world. */
 class Walker internal constructor(val id: Long, seed: Long, private val newFloor: () -> Floor) {
     constructor(id: Long, seed: Long = 0) : this(id, seed, { Over(Grounded()) })
@@ -200,7 +203,7 @@ class Walker internal constructor(val id: Long, seed: Long, private val newFloor
             val tilt = tilt(world.ground(body), soon, course.hips.at, if (still) forward(course.hips.at) else course.travel)
             val folded = min(1.0, course.low.at)
             ground.follow(under(soon))
-            dip.follow((if (fall > 0) DIP else (DIP_UPHILL + CROUCH_UPHILL) * folded - DIP_UPHILL) * fall + 0.5 * (1 - folded) * tilt)
+            dip.follow((if (fall > 0) DIP * (1 - CROUCH_DOWNHILL * folded) else (DIP_UPHILL + CROUCH_UPHILL) * folded - DIP_UPHILL) * fall + 0.5 * (1 - folded) * tilt)
             val beat = 2 * PI * (legs.left.cycle + 0.05)
             bob += (stride.bob * StrictMath.cos(beat) + stride.bobLate * StrictMath.sin(beat) - bob) * 0.7
             // Over the foot that has just landed, and there before the other one lifts.
