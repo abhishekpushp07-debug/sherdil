@@ -71,7 +71,7 @@ class StatesTest {
             world.sense().see(world, Vec2(6.0, 6.0), tick = 0, now = aware >= 100.0)
             val changes = world.play().filterIsInstance<Changed>()
             val state = world.mind().state
-            assertEquals(if (state == from) emptyList() else listOf(from to state), changes.map { it.from to it.to })
+            assertEquals(if (state::class == from::class) emptyList() else listOf(from to state), changes.map { it.from to it.to })
             return state
         }
 
@@ -86,7 +86,7 @@ class StatesTest {
         assertEquals(State.Alert(spot), after(70.0, from = State.Suspicious(seen)))
         assertEquals(State.Combat(seen), after(100.0, from = State.Suspicious(spot)))
         assertEquals(State.Combat(seen), after(100.0, from = State.Alert(spot)))
-        assertEquals(State.Alert(spot), after(50.0, from = State.Alert(spot)), "He does not calm down by himself")
+        assertEquals(State.Alert(spot, points = listOf(spot)), after(50.0, from = State.Alert(spot)), "He does not calm down by himself")
         assertEquals(State.Combat(seen), after(100.0, from = State.Combat(seen)), "He is in the fight already")
         assertEquals(State.Combat(seen), after(70.0, from = State.Combat(seen)))
     }

@@ -108,7 +108,7 @@ private fun nextLeg(mind: Mind) {
 }
 
 /** One look to the right, one to the left and back to the middle. */
-private fun sweep(tick: Int, ticks: Int) = LOOK_ANGLE * sin(2 * PI * tick / ticks)
+internal fun sweep(tick: Int, ticks: Int) = LOOK_ANGLE * sin(2 * PI * tick / ticks)
 
 /**
  * Lets a calm man who is far away go on with his job for so many ticks at once, on the same path and with the same
