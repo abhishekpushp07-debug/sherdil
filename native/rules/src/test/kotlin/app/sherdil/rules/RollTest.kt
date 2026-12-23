@@ -384,6 +384,62 @@ class RollTest {
         assertTrue(pushed > 1000, "$pushed")
     }
 
+    @Test
+    fun `Roll · a panel that closes on him while he gets up never holds him inside`() {
+        val rng = Rng(28)
+        // A wall stands on each side, two metres from where he gets up. No panel may push him past one.
+        val walls = listOf(Shape.Box(28.0, 24.4, 4.0, 0.1), Shape.Box(28.0, 28.5, 4.0, 0.1), Shape.Box(27.9, 24.4, 0.1, 4.2), Shape.Box(32.0, 24.4, 0.1, 4.2))
+        for (rested in 0 until RECOVER_TICKS) for (walks in listOf(Input(), Input(mx = 0.7, my = 0.7))) {
+            val start = startedAt(0.0).play(Input(), ticks = 15)
+            for (wall in walls) start.addCover(CoverKind.HUT_WALL, wall)
+            start.play(walks, ticks = rested)
+            assertEquals(Action.Recover(RECOVER_TICKS - rested), start.soldier.action)
+            val at = start.soldier.pos
+            for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) for (slides in listOf(false, true)) repeat(5) {
+                val world = start.copy()
+                // It drops on him, or slides shut by a quarter of a metre each tick.
+                var face = if (slides) 0.6 else rng.between(-0.3, 0.3)
+                var panel: Long? = null
+                for (tick in rested + 1..RECOVER_TICKS + 1) {
+                    if (panel == null || slides && face > -0.2) {
+                        panel?.let(world::removeCover)
+                        val middle = Vec2(at.x + x * (face + 0.2), at.y + y * (face + 0.2))
+                        panel = world.addCover(CoverKind.CRATE, if (x != 0.0) Shape.Box(middle.x - 0.2, middle.y - 0.8, 0.4, 1.6) else Shape.Box(middle.x - 0.8, middle.y - 0.2, 1.6, 0.4))
+                        face -= 0.25
+                    }
+                    world.play(walks)
+                    val what = "From $x, $y after $rested ticks, slides: $slides, tick $tick"
+                    if (tick <= RECOVER_TICKS) assertTrue(clear(world), "$what: he is at ${world.soldier.pos}")
+                    assertTrue(world.soldier.pos.x in 28.35 - 1e-9..31.65 + 1e-9 && world.soldier.pos.y in 24.85 - 1e-9..28.15 + 1e-9, "$what: he is past a wall at ${world.soldier.pos}")
+                    assertEquals(if (tick < RECOVER_TICKS) Action.Recover(RECOVER_TICKS - tick) else null, world.soldier.action, what)
+                }
+            }
+        }
+
+        // Close behind him is a thin wall. Past it would be the shortest way out, but he goes round the panel instead.
+        for (rested in 0 until RECOVER_TICKS) for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
+            val world = startedAt(0.0).play(Input(), ticks = 15 + rested)
+            val at = world.soldier.pos
+            fun across(from: Double, thick: Double, wide: Double): Shape {
+                val middle = Vec2(at.x + x * (from + thick / 2), at.y + y * (from + thick / 2))
+                return if (x != 0.0) Shape.Box(middle.x - thick / 2, middle.y - wide / 2, thick, wide) else Shape.Box(middle.x - wide / 2, middle.y - thick / 2, wide, thick)
+            }
+            world.addCover(CoverKind.HUT_WALL, across(from = -0.5, thick = 0.1, wide = 8.0))
+            world.addCover(CoverKind.CRATE, across(from = -0.1, thick = 1.0, wide = 1.6))
+            world.play(Input())
+            assertTrue(clear(world), "${world.soldier.pos}")
+            val ahead = world.soldier.pos - at
+            assertTrue(ahead.x * x + ahead.y * y > -0.4, "He went through the wall from $at to ${world.soldier.pos}")
+        }
+
+        // The map ends beside him.
+        val edge = world(at = Vec2(30.0, 3.0)).also { startRoll(it, 0.0) }.play(Input(), ticks = 16)
+        assertNear(Vec2(30.0, 0.35), edge.soldier.pos)
+        edge.addCover(CoverKind.CRATE, Shape.Box(29.0, 0.5, 2.0, 1.0))
+        assertTrue(clear(edge.play(Input())), "${edge.soldier.pos}")
+        assertTrue(edge.soldier.pos.y >= 0.35 - 1e-9)
+    }
+
     private fun startedAt(heading: Double) = world().also { startRoll(it, heading) }
 
     @Test
