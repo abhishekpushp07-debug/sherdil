@@ -1,5 +1,6 @@
 package app.sherdil.firstnight
 
+import app.sherdil.firstnight.Yard.play
 import app.sherdil.rules.Difficulty
 import app.sherdil.rules.Input
 import app.sherdil.rules.Options
@@ -9,6 +10,8 @@ import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.addToBag
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.moment
+import app.sherdil.rules.resumeAt
 import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,7 +36,7 @@ class RetryTest {
         repeat(40) { step(Input(mx = 1.0, holdFire = true)) }
         world.rng.next()
         world.foes[0].pos = Vec2(50.0, 57.0)
-        while (world.status == Status.PLAYING) step(Input(holdFire = true))
+        repeat(1500) { step(Input(holdFire = true)) }
         assertEquals(Status.LOST, world.status)
     }
 
@@ -104,6 +107,28 @@ class RetryTest {
         assertEquals("mark", Night.of(attempt.world).step?.id)
     }
 
+    @Test
+    fun `Retry · loading a night saved with the finger on the radio does not take it`() {
+        val world = Yard.world {
+            it.arrived = 0
+            it.pressure = 0
+            it.postHeld = true
+            it.radioAt = soldier.pos
+        }
+        world.play(1, Input(take = Yard.RADIO))
+        val loaded = world.copy()
+        // Nobody touches the screen when a save opens.
+        loaded.resumeAt(loaded.moment.copy(lastControls = Input()))
+        loaded.controls = Input()
+        loaded.play(1)
+        assertEquals("collect", Night.of(loaded).step?.id)
+        loaded.play(1, Input(take = Yard.RADIO))
+        loaded.play(1)
+        assertEquals("mark", Night.of(loaded).step?.id)
+        world.play(1)
+        assertEquals("mark", Night.of(world).step?.id, "Without the load the release counts")
+    }
+
     /** Example values for fields that can be null. */
     private fun changed(now: Any?, type: Class<*>): Any = when {
         now is Boolean -> !now
@@ -133,7 +158,7 @@ class RetryTest {
 
         val collections = mapOf<String, (Night) -> Unit>("spotStates" to { it.spotStates[1] = SpotState.SPENT }, "givenOrders" to { it.givenOrders[11] = Vec2(1.0, 1.0) })
         for ((name, change) in collections) check(name) { change(Night.of(it)) }
-        val authored = setOf("mission", "reach", "plant", "defend", "collect", "mark")
+        val authored = setOf("mission", "cache", "reach", "plant", "defend", "collect", "mark")
         assertEquals(authored + collections.keys, fixed.map { it.name }.toSet(), "Check the new collection here too")
     }
 }

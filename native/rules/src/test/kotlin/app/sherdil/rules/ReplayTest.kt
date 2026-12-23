@@ -180,8 +180,10 @@ class ReplayTest {
     @Test
     fun `Replay · every control is recorded and heard by itself`() {
         val options = Options(Difficulty.SHERDIL, autoSidearm = true)
-        val turn = { tick: Long -> oneControlEach[(tick / 10).toInt()] }
-        val ticks = oneControlEach.size * 10
+        // He lets go between two controls, or the change of one would hide that the other is missing. A tap also moves straight to another man.
+        val turns = oneControlEach.flatMap { listOf(Input(), it) } + Input(tap = 5) + Input(tap = 6)
+        val turn = { tick: Long -> turns[(tick / 5).toInt()] }
+        val ticks = turns.size * 5
         val world = range.world(seed = 7, options)
         val log = InputLog(range.id, seed = 7, options = options)
         repeat(ticks) {
@@ -221,6 +223,39 @@ class ReplayTest {
         val log = InputLog(range.id, seed = 7, end = 30, options = Options(Difficulty.SHERDIL))
         assertEquals(30, log.play(range.copy(level = Difficulty.SHERDIL), rules).tick)
         assertFailsWith<IllegalArgumentException> { log.play(range.copy(level = Difficulty.RANGROOT), rules) }
+    }
+
+    @Test
+    fun `Replay · a log refuses any other start than its own`() {
+        val world = range.world(seed = 7)
+        // A phase may make its own empty state before the first tick. That is not another start.
+        world.parts["other"] = object : Part {
+            override fun copy() = this
+            override fun digest(into: Digest) = into.add(1)
+        }
+        val log = InputLog(range.id, seed = 7)
+        repeat(30) {
+            log.record(world, Input())
+            rules.step(world, Input())
+        }
+        val saved = InputLog(log.scenario, log.seed, log.entries, log.end, log.options, log.start)
+        assertEquals(30, saved.play(range, rules).tick)
+
+        val foe = range.foes[0]
+        for ((change, other) in mapOf(
+            "one man fewer" to range.copy(foes = range.foes.drop(1)),
+            "one man moved" to range.copy(foes = range.foes.drop(1) + foe.copy(pos = foe.pos + Vec2(0.5, 0.0))),
+            "another wall" to range.copy(cover = range.cover.drop(1)),
+        )) {
+            val problem = assertFailsWith<IllegalArgumentException>(change) { saved.play(other, rules) }
+            assertTrue("another start" in problem.message.orEmpty(), "$change: ${problem.message}")
+        }
+
+        // A mission prepares its world itself, and gets the same refusals.
+        assertEquals(log.play(range, rules).fingerprint(), saved.play(range.world(seed = 7), rules).fingerprint())
+        for (wrong in listOf(range.world(seed = 8), range.world(seed = 7, Options(Difficulty.SHERDIL)), range.world(seed = 7).also { rules.step(it, Input()) }, range.world(seed = 7).also { it.soldier.hp = 50.0 })) {
+            assertFailsWith<IllegalArgumentException> { saved.play(wrong, rules) }
+        }
     }
 
     @Test
@@ -319,7 +354,7 @@ class ReplayTest {
         val actions = listOf(
             Action.Swap(Slot.SIDE, 5), Action.Swap(Slot.KHUKRI, 5), Action.Swap(Slot.SIDE, 6),
             Action.Reload(8, ReloadStage.START, 5), Action.Reload(9, ReloadStage.START, 5), Action.Reload(8, ReloadStage.END, 5), Action.Reload(8, ReloadStage.START, 6),
-            Action.Roll(1.0, 5), Action.Roll(2.0, 5), Action.Roll(1.0, 6), Action.Climb(5), Action.Climb(6),
+            Action.Roll(1.0, 5), Action.Roll(2.0, 5), Action.Roll(1.0, 6), Action.Roll(1.0, 5, Stance.CROUCH), Action.Climb(5), Action.Climb(6),
             Action.Recover(5), Action.Recover(6),
         )
         // One plain example of each kind, and one more for each of its fields.

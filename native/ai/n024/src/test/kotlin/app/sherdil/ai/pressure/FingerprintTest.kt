@@ -77,19 +77,28 @@ class FingerprintTest {
             rules.step(this, Input(aad = tick >= 60, holdFire = true))
             events.toList()
         }
-        val world = field()
-        world.soldier.hp = 1e9
-        world.piece(CoverKind.SANDBAG_WALL, 10.0, 48.8, 90.0, 49.4)
-        for (at in listOf(Vec2(45.0, 28.0), Vec2(55.0, 75.0))) world.man(at.x, at.y, FoeKind.GOLABAAZ).also { it.heading = PI; it.hp = 1e9 }
+        fun siege() = field().also {
+            it.soldier.hp = 1e9
+            it.piece(CoverKind.SANDBAG_WALL, 10.0, 48.8, 90.0, 49.4)
+            for (at in listOf(Vec2(45.0, 28.0), Vec2(55.0, 75.0))) it.man(at.x, at.y, FoeKind.GOLABAAZ).also { man -> man.heading = PI; man.hp = 1e9 }
+        }
 
-        // In the wind-up, in flight, and in the pause before the next throw.
-        for (ticks in listOf(250, 35, 100)) {
+        val moments = mapOf<Int, (Pressure) -> Boolean>(
+            250 to { it.windUp != null },
+            285 to { it.grenades.size == 1 },
+            // A second throw is due in the stretch that follows.
+            385 to { it.windUp == null && it.grenades.isEmpty() && it.used.values.sum() == 1 },
+            // The thrower has a single grenade left.
+            600 to { 2 in it.used.values },
+        )
+        for ((ticks, isNow) in moments) {
+            val world = siege()
             world.play(ticks)
+            assertTrue(isNow(Pressure.of(world)), "The moment after $ticks ticks is the right one")
             val twin = world.copy()
-            val original = world.copy()
-            val events = original.play(300)
+            val events = world.play(300)
             assertEquals(events, twin.play(300))
-            assertEquals(original.fingerprint(), twin.fingerprint())
+            assertEquals(world.fingerprint(), twin.fingerprint())
             assertTrue(events.any { it is Exploded } && events.any { it is Suppressed }, "Something happened")
         }
     }

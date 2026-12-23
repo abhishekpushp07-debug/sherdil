@@ -33,11 +33,12 @@ fun duel(
     lamps: List<Vec2> = emptyList(),
     /** What the soldier stands or lies on. */
     surface: Surface = Surface.GROUND,
+    size: Size = Size(100.0, 300.0),
 ): World {
     val foe = Foe(3, kind, SOLDIER_AT.copy(y = SOLDIER_AT.y - metres), kind.hp, Routine.Stand)
     foe.heading = PI
     return World(
-        seed = 1, size = Size(100.0, 300.0), soldier = Soldier(0, SOLDIER_AT, 100.0), nextId = 100,
+        seed = 1, size = size, soldier = Soldier(0, SOLDIER_AT, 100.0), nextId = 100,
         foes = listOf(foe), cover = cover, weather = weather, lamps = lamps,
         zones = listOf(Zone(Shape.Circle(SOLDIER_AT.x, SOLDIER_AT.y, 3.0), surface, ground = 0.0)),
     )

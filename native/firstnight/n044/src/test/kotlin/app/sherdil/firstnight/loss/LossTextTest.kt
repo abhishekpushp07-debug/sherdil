@@ -54,7 +54,7 @@ class LossTextTest {
     fun `Loss text · a fall gives the facts and one line with the cause and what to do`() {
         val advice = mapOf(
             Reason.BLAST to "Blast too close: keep away.",
-            Reason.EXPOSED_SIDE to "Side exposed: shift cover.",
+            Reason.EXPOSED_SIDE to "Shot past your cover: move.",
             Reason.RELOADING_IN_THE_OPEN to "Reload in the open: use cover.",
             Reason.OPEN_GROUND to "In the open: get to cover.",
         )

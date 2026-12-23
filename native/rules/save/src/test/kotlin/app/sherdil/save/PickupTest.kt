@@ -18,8 +18,8 @@ class PickupTest {
         val world = range().world(seed = 7)
         val worn = world.addItem("vest1", world.soldier.pos, left = 44.5)
         Rules.BASE.step(world, Input(take = 3)) // the bandage that the range puts at his side
-        Rules.BASE.step(world, Input())
         val first = records().opened(records().save(world)).world
+        Rules.BASE.step(first, Input())
         Rules.BASE.step(first, Input(take = worn))
         val second = records().opened(records().save(first)).world
 
