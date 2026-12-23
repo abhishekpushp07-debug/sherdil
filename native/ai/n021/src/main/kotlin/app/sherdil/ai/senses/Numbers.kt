@@ -37,7 +37,7 @@ object Hearing {
     /** A noise that carries at least this far is a shot or a blast, and it alarms a foe at once. */
     const val ALARM_METRES = 40.0
 
-    /** A shot or a blast hides every other sound that is at least this many times quieter at the same ear. */
+    /** A shot or a blast hides every weaker kind of sound that is at least this many times quieter at the same ear. */
     const val HIDES = 3.0
 
     /** Metres above the ground: feet, and the ears of a man on his feet. */

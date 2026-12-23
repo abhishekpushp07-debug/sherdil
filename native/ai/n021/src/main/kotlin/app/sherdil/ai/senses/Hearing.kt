@@ -45,13 +45,14 @@ private fun listen(world: World, foe: Foe, sense: Sense, cues: List<Cue>) {
     var hidden = 0.0
     for (index in cues.indices) if (cues[index].loud) hidden = max(hidden, loudness(foe, sense, cues[index]) / Hearing.HIDES)
     var best: Cue? = null
-    var loudest = hidden
+    var loudest = 0.0
     var alarmed = false
     for (index in cues.indices) {
         val cue = cues[index]
         if (cue.friendly) continue
         val loudness = loudness(foe, sense, cue)
-        if (loudness > hidden && cue.loud) alarmed = true
+        if (loudness <= (if (cue.loud) 0.0 else hidden)) continue
+        if (cue.loud) alarmed = true
         if (loudness > loudest) {
             best = cue
             loudest = loudness

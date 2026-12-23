@@ -376,8 +376,11 @@ class NoiseTest {
             listen(kind, light, shot(140.0, 150.0), step(2.0, 2.5)).knows(Vec2(50.0, 222.0), 35.0)
             // The soldier's own shot hides feet too, and then the shot is the clue.
             listen(kind, light, step(2.0, 2.5), shot(20.0, 80.0, who = 0)).knows(Vec2(50.0, 200.0), 70.0)
-            // A shot that nobody could make out alarms nobody.
-            listen(kind, light, shot(1.0, 80.0), shot(40.0, 80.0, who = 0)).knows(null, 0.0)
+            // A shot is never hidden, however loud his friend is. The feet of the man who fired it still are.
+            listen(kind, light, shot(1.0, 80.0), shot(40.0, 80.0, who = 0)).knows(Vec2(50.0, 180.0), 70.0)
+            listen(kind, light, step(2.0, 14.0), shot(1.0, 80.0), shot(40.0, 80.0, who = 0)).knows(Vec2(50.0, 180.0), 70.0)
+            listen(kind, light, shot(1.0, 80.0), shot(39.0, 40.0, who = 0)).knows(Vec2(50.0, 181.0), 70.0)
+            listen(kind, light, shot(1.0, 80.0), shot(39.0, 39.9, who = 0)).knows(null, 0.0)
             // Only a shot or a blast is loud enough for this. The feet of a friend and a door are not.
             listen(kind, light, step(1.0, 39.0, who = 100), step(2.0, 2.5)).knows(Vec2(50.0, 222.0), 35.0)
             listen(kind, light, shot(1.0, 39.0), step(2.0, 2.5)).knows(Vec2(50.0, 222.0), 35.0)
