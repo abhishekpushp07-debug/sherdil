@@ -24,7 +24,7 @@ private val SIDES = intArrayOf(1, -1)
 private const val BLIND = 0.3
 
 /** Cover protects this far to either side of its front, in radians. */
-private const val HALF_ARC = PI / 3
+internal const val HALF_ARC = PI / 3
 
 /** How a soldier uses cover: not at all, hidden behind it, or up to look and shoot. */
 enum class Guard { OPEN, DUCKED, PEEKING }
@@ -72,7 +72,7 @@ class Reach(val piece: Cover, val front: Vec2)
 /** The nearest piece whose edge is within reach. The lowest id wins a tie. */
 fun coverInReach(world: World, at: Vec2): Reach? = nearestInReach(world, at) { true }?.let { Reach(it, it.frontFrom(at)) }
 
-private inline fun nearestInReach(world: World, at: Vec2, fits: (Cover) -> Boolean): Cover? {
+internal inline fun nearestInReach(world: World, at: Vec2, fits: (Cover) -> Boolean): Cover? {
     var best: Cover? = null
     var least = 0.0
     val reach = COVER_REACH + ROUNDING
@@ -92,7 +92,7 @@ private inline fun nearestInReach(world: World, at: Vec2, fits: (Cover) -> Boole
 }
 
 /** One metre from there towards the nearest point of the piece, or towards its middle from inside. */
-private fun Cover.frontFrom(at: Vec2): Vec2 {
+internal fun Cover.frontFrom(at: Vec2): Vec2 {
     val towards = (if (at in shape) shape.middle else shape.nearest(at)) - at
     val length = towards.length
     // Exactly in the middle every direction is as good. Dividing keeps a front along an axis exact.
@@ -116,7 +116,7 @@ internal fun takeCover(world: World) {
     val held = world.controls.aad
     val old = soldier.shelter
     if (old != null) use(world, old.after(held).copy(mark = soldier.aim.target ?: old.mark))
-    else if (held && soldier.action !is Action.Roll) duckBehind(world, waits = false)
+    else if (held && !soldier.carried) duckBehind(world, waits = false)
 }
 
 /** He rolled there to hide, so nobody has to press anything. But no cover holds a man whose stick is about to take him past it. */

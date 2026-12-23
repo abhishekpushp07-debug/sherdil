@@ -1,0 +1,85 @@
+package app.sherdil.rules
+
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.min
+
+val CLIMB_TICKS = ceil(0.8 * TICKS_PER_SECOND).toInt()
+
+/** The widest piece he can get over, in metres. */
+private const val WIDEST = 2.0
+
+/** Past a round or slanted edge the search for room behind the piece goes on in steps of this many metres. */
+private const val FARTHER = 0.05
+
+/** One press climbs over the low cover before him, when there is room for him behind it. A refusal costs nothing. */
+internal fun climbWhenAsked(world: World) {
+    if (!world.controls.climb || world.lastControls.climb) return
+    val soldier = world.soldier
+    val action = soldier.action
+    if (soldier.hp <= 0.0 || action is Action.Roll || action is Action.Recover || action is Action.Climb) return
+    val way = wayOver(world) ?: return
+    if (soldier.lockTicks > 0) {
+        world.events += Event.Tired
+        return
+    }
+    if (action !is Action.Swap && !freeHands(world)) return
+    soldier.shelter?.let { leaveCover(world, it) }
+    soldier.action = Action.Climb(CLIMB_TICKS, way)
+}
+
+private fun wayOver(world: World): Way? {
+    val soldier = world.soldier
+    val from = soldier.pos
+    val wish = pushedHeading(world)
+    val piece = nearestInReach(world, from) {
+        it.kind.height == CoverHeight.LOW && abs(turn(wish, headingOf(it.frontFrom(from)))) <= HALF_ARC + HAIR
+    } ?: return null
+    val front = piece.frontFrom(from)
+    val far = piece.shape.leave(from, front.x, front.y)
+    if (far - piece.shape.enter(from, front.x, front.y) > WIDEST + HAIR) return null
+    var metres = far + BODY_RADIUS
+    while (piece.shape.gap(from + front * metres) < BODY_RADIUS - HAIR) metres += FARTHER
+    return Way(piece.id, from, from + front * metres, soldier.stanceAfter).takeIf { it.open(world) }
+}
+
+/** Whether nothing but the piece itself is in the way, and he has room where it ends. */
+private fun Way.open(world: World): Boolean {
+    val others = world.cover.filter { it.id != piece }
+    for (step in 1..CLIMB_TICKS) {
+        val spot = between(from, to, step.toDouble() / CLIMB_TICKS)
+        if (others.any { it.shape.gap(spot) < min(BODY_RADIUS, it.shape.gap(from)) - HAIR }) return false
+    }
+    fun taken(at: Vec2) = distance(to, at) < 2 * BODY_RADIUS - HAIR
+    return world.holds(to) && world.foes.none { it.hp > 0.0 && taken(it.pos) } && world.civilians.none { taken(it.pos) }
+}
+
+/** Takes him one step along his way. When the far side is no longer free he turns back to where he came from. */
+internal fun moveClimb(world: World) {
+    val soldier = world.soldier
+    var climb = soldier.action as? Action.Climb ?: return
+    var way = climb.way ?: return
+    val done = CLIMB_TICKS - climb.ticksLeft
+    if (!way.back && !way.open(world)) {
+        way = way.copy(from = way.to, to = way.from, back = true)
+        climb = Action.Climb(done, way)
+        soldier.action = climb
+    }
+    val step = CLIMB_TICKS - climb.ticksLeft + 1
+    val spot = between(way.from, way.to, min(1.0, step.toDouble() / CLIMB_TICKS))
+    soldier.velocity = (spot - soldier.pos) * TICKS_PER_SECOND.toDouble()
+    soldier.heading = headingOf(way.to - way.from)
+    soldier.pos = spot
+    if (climb.ticksLeft <= 1) comeClear(world)
+}
+
+internal fun advanceClimb(world: World) {
+    val soldier = world.soldier
+    val climb = soldier.action as? Action.Climb ?: return
+    val way = climb.way ?: return
+    if (climb.ticksLeft > 1) soldier.action = climb.copy(ticksLeft = climb.ticksLeft - 1)
+    else {
+        soldier.action = null
+        if (way.then != soldier.stance) soldier.change = StanceChange(way.then, CROUCH_TICKS)
+    }
+}
