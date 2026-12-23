@@ -88,27 +88,30 @@ private val BACK = listOf(Bone.WAIST to 12 / BACK_TURNS, Bone.SPINE to 15 / BACK
  *
  * Raised goes from 0, with the stock in the shoulder and the barrel down, to 1 with his eye on the sights.
  *
+ * Dip goes from 0 to 1, where the gun has sunk a little to be loaded and his head has left the stock.
+ *
  * The aim turns the back, the shoulder carries the gun, the eye goes to the sights and both hands go to the gun.
  */
-fun shoulder(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double = 1.0): Hold {
+fun shoulder(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double = 1.0, dip: Double = 0.0): Hold {
     val sockets = SOCKETS.getValue(weapon)
     val tube = weapon == Weapon.ROCKET
     val facing = legs.facing(bearing)
     val pose = legs.turned(crouch, pitch, bearing, if (tube) TUBE_BLADE else BLADE, LEAN)
     // He starts gently and comes to rest on the sights.
-    val up = smooth(raised)
+    val up = smooth(raised * (1 - SINKS * dip))
     val barrel = (pitch - LOWERED * (1 - up)).coerceAtLeast(minOf(pitch, LOWEST))
     val level = facing * turnX(barrel)
     val aim = level * turnZ(if (tube) 0.0 else CANT)
     val chest = pose.frame(Bone.CHEST)
     val gun = Frame(chest * (if (tube) TUBE_REST else BUTT_REST) - aim * (sockets.butt ?: HOST.butt!!), aim)
     pose.lookAlong(chest, Frame(gun * sockets.sight!!.rear, level))
-    if (up < 1.0) {
-        // Until the sights are up he looks over them, and his head comes down to them on the way.
+    // Until the sights are up he looks over them, and his head comes down to them on the way.
+    val down = smooth(raised * (1 - dip))
+    if (down < 1.0) {
         val (neck, head) = pose[Bone.NECK] to pose[Bone.HEAD]
         pose.face(facing * turnX(pitch))
-        pose[Bone.NECK] = slerp(pose[Bone.NECK], neck, up)
-        pose[Bone.HEAD] = slerp(pose[Bone.HEAD], head, up)
+        pose[Bone.NECK] = slerp(pose[Bone.NECK], neck, down)
+        pose[Bone.HEAD] = slerp(pose[Bone.HEAD], head, down)
     }
     val right = pose.reachHand(Side.RIGHT, gun * sockets.grip, facing * Vec3(1.0, -0.6, 0.2))
     val left = pose.reachHand(Side.LEFT, gun * sockets.support!!, facing * Vec3(-0.25, -1.0, 0.1))
@@ -166,7 +169,7 @@ fun blade(legs: Pose, crouch: Double, pitch: Double, bearing: Double): Hold {
     return Hold(pose, khukri, right, left)
 }
 
-/** How far a gun with a stock sinks to be loaded, as a share of the way down. He looks over it at the enemy meanwhile. */
+/** How far a gun with a stock sinks to be loaded, as a share of the way down. His head comes up off it and he watches the enemy meanwhile. */
 private const val SINKS = 0.4
 
 /**
@@ -176,7 +179,7 @@ private const val SINKS = 0.4
 fun hold(weapon: Weapon, legs: Pose, crouch: Double, pitch: Double, bearing: Double, raised: Double = 1.0, dip: Double = 0.0) = when (weapon) {
     Weapon.PISTOL -> pistol(legs, crouch, pitch, bearing, dip)
     Weapon.KHUKRI -> blade(legs, crouch, pitch, bearing)
-    else -> shoulder(weapon, legs, crouch, pitch, bearing, raised * (1 - SINKS * dip))
+    else -> shoulder(weapon, legs, crouch, pitch, bearing, raised, dip)
 }
 
 /** How far these legs have the hips turned, in degrees clockwise from the way the model faces. */
