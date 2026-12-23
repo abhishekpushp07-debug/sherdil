@@ -210,8 +210,7 @@ class DutiesTest {
         // Two men talk. A third has nobody to answer him, so he stands near them where he began.
         assertEquals(listOf<Duty?>(Duty.Stand, Duty.Stand), listOf(duties[15L], duties[16L]))
         assertEquals(emptyList(), world.play(900).filterIsInstance<Changed>(), "Nobody disturbs them")
-        val still = world.foes.filter { world.mind(it).duty !is Duty.Patrol }
-        for (a in still) for (b in still) assertTrue(a === b || distance(a.pos, b.pos) > 0.7, "${a.id} and ${b.id} stand in each other")
+        for (a in world.foes) for (b in world.foes) assertTrue(a === b || distance(a.pos, b.pos) > 0.7, "${a.id} and ${b.id} stand in each other")
         assertEquals(gate.pos, world.foes.first { it.id == 4L }.pos, "The author's own man keeps the place itself")
     }
 
@@ -250,5 +249,45 @@ class DutiesTest {
                 assertEquals(if (alone) Duty.Stand else jobs.duties[foe.id], world.mind(foe).duty)
             }
         }
+    }
+
+    @Test
+    fun `Duties · a beat without room for a second lane is explained`() {
+        val walls = listOf(Shape.Box(3.0, 9.0, 1.6, 2.0), Shape.Box(5.4, 9.0, 1.6, 2.0), Shape.Box(4.6, 9.0, 0.8, 0.6), Shape.Box(4.6, 10.4, 0.8, 0.6))
+        val narrow = hearth.copy(cover = walls.map { ScenarioCover(CoverKind.BRICK_WALL, it) })
+        val beat = Duty.Patrol(listOf("gate", "well"))
+        val alone = Roster(listOf(gate, well), mapOf(1L to beat))
+        assertEquals(emptyList(), alone.problems(narrow))
+        assertEquals(listOf("Foe 2 has no lane of his own beside \"gate\" and \"well\""), alone.withMen(emptySet(), mapOf(2L to 1L)).problems(narrow))
+    }
+
+    @Test
+    fun `Duties · orders in the middle of a walk give the same lanes and never fail`() {
+        val copies = mapOf(12L to 7L, 13L to 7L, 14L to 4L)
+        val more = hearth.copy(foes = hearth.foes + copies.keys.map { ScenarioFoe(it, FoeKind.PEHREDAR, Vec2(it.toDouble(), 9.0)) })
+        val roster = jobs.withMen(emptySet(), copies)
+        val world = more.copy(setups = listOf(roster)).world(1)
+        fun lanes() = world.foes.filter { world.mind(it).duty is Duty.Patrol }.map { world.mind(it).route }
+        val before = lanes()
+        for (ticks in listOf(50, 333)) {
+            world.play(ticks)
+            world.assign(roster)
+            assertEquals(before, lanes())
+        }
+        // One man after the other is sent to the same spot, as a mission does it.
+        for (id in listOf(7L, 12L, 13L)) {
+            world.play(40)
+            world.assign(Roster(listOf(well), mapOf(id to Duty.Post("well", 0.0))))
+        }
+        world.play(1500)
+        val posts = world.foes.filter { it.id in listOf(7L, 12L, 13L) }.map { it.pos }
+        for (a in posts) for (b in posts) assertTrue(a == b || distance(a, b) > 0.7)
+        assertEquals(3, posts.toSet().size)
+
+        // Even where only one of them has room, both get their orders.
+        val closet = listOf(Shape.Box(3.0, 9.0, 1.6, 2.0), Shape.Box(5.4, 9.0, 1.6, 2.0), Shape.Box(4.6, 9.0, 0.8, 0.6), Shape.Box(4.6, 10.4, 0.8, 0.6))
+        for (wall in closet) world.addCover(CoverKind.BRICK_WALL, wall)
+        for (id in listOf(1L, 2L)) world.assign(Roster(listOf(gate), mapOf(id to Duty.Post("gate", 0.0))))
+        assertEquals(gate.pos, world.mind(world.foe(2)!!).route.single())
     }
 }

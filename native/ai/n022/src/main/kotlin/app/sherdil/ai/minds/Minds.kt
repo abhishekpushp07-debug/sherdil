@@ -124,6 +124,12 @@ class Mind {
         there = false
     }
 
+    /** His old duty is over. */
+    internal fun relieve() {
+        duty = null
+        route = emptyList()
+    }
+
     /** He is not at his place any more, so he has to walk there and begins that walk anew. */
     internal fun leave() {
         there = false

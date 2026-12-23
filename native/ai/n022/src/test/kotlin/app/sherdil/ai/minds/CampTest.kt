@@ -1,12 +1,15 @@
 package app.sherdil.ai.minds
 
 import app.sherdil.ai.minds.scenarios.camp
+import app.sherdil.rules.BODY_RADIUS
 import app.sherdil.rules.Foe
 import app.sherdil.rules.Input
 import app.sherdil.rules.Rules
+import app.sherdil.rules.Vec2
 import app.sherdil.rules.World
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
+import app.sherdil.rules.plus
 import app.sherdil.rules.turn
 import kotlin.math.PI
 import kotlin.math.abs
@@ -66,6 +69,33 @@ class CampTest {
             assertTrue(visits.count { it == 0 } >= 2 && visits.count { it == 1 } >= 2, "He came to $visits")
             assertTrue(talked >= 10, "They said only $talked things")
             assertEquals(world.fingerprint(), twin?.fingerprint())
+        }
+    }
+
+    @Test
+    fun `Camp · men on one beat walk side by side and not in each other`() {
+        for (copies in 1..3) {
+            val plan = camp()
+            val first = plan.foes.first()
+            val more = (1..copies).associate { 20L + it to first.id }
+            val crowded = plan.copy(
+                foes = plan.foes + more.keys.map { first.copy(id = it, pos = first.pos + Vec2(0.0, 1.0 * (it - 20))) },
+                setups = plan.setups.map { it.withMen(emptySet(), more) },
+            )
+            assertEquals(emptyList(), crowded.problems())
+            val world = crowded.world(seed = 1)
+            val men = world.on<Duty.Patrol>()
+            assertEquals(copies + 1, men.size)
+            val close = mutableListOf<Int>()
+            val far = mutableMapOf<Long, Double>()
+            repeat(3000) { tick ->
+                world.step()
+                for (a in men) for (b in men) if (a.id < b.id && distance(a.pos, b.pos) < 2 * BODY_RADIUS) close += tick
+                for (man in men) far.merge(man.id, man.pos.x, ::maxOf)
+            }
+            // They start in a row and cross once to reach their lanes. From then on nobody touches another.
+            assertTrue(close.size <= 46 && close.all { it < 60 }, "$copies copies: two men are in each other at $close")
+            assertTrue(far.values.all { it > 25.0 }, "Somebody does not walk the whole beat: $far")
         }
     }
 }
