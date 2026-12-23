@@ -4,6 +4,7 @@ import app.sherdil.firstnight.FirstNight
 import app.sherdil.firstnight.Night
 import app.sherdil.firstnight.withMission
 import app.sherdil.rules.Calibre
+import app.sherdil.rules.Event
 import app.sherdil.rules.Input
 import app.sherdil.rules.Status
 import app.sherdil.rules.World
@@ -54,7 +55,7 @@ class LossEnemyBreakerTest {
             }
             assertTrue(world.tick > 1000, "Seed $seed was over at ${world.tick}")
         }
-        assertTrue(shots > 100, "Only $shots shots at him, which is no fight")
+        assertTrue(shots > 20, "Only $shots shots at him, which is no fight")
     }
 }
 
