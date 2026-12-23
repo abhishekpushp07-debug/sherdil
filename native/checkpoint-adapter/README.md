@@ -3,20 +3,31 @@
 This module keeps two things in one private folder: the checkpoint of a run, and the player's profile. It cannot see the
 game around it, so these rules are the host's.
 
+## The folder
+
+- `DiskFiles` needs a function that syncs a folder, because Java alone has none. On Android open the folder, call `fsync` on it
+  and close it. Throw an `IOException` when that fails. Without it a power cut may undo a save that was reported as done.
+
 ## Paying results
 
+- The safest way is to work totals out from `profile.claimed` whenever they are needed, and to pay nothing one by one. Then a
+  game that ends at a bad moment loses nothing. A host that pays one by one follows the rest of this list.
 - Make one `ProfileStore` for the folder and keep it. Two stores do not wait for each other.
 - `save`, `begin` and `claim` each answer with the results to pay now. **Pay whatever any of them returns**, always in the
   same place, and store the payment at once. `save` may return a result too, when an earlier try had failed half way.
-- When a call throws, nothing is to be paid yet. A later call returns it.
+- When a call throws, nothing is to be paid yet. Keep the result, and ask `claim` again for the same one until it answers.
+  It may have reached no file at all, and then no other call can return it.
 - A result is never paid twice. In two rare cases it is never paid:
-  - One file is lost while only the other one had the new result.
+  - One file is lost while only the other one had the new result, or the disk fails right after both have it.
   - The game ends after the answer and before the host has stored the payment.
+
+- A phone backup must hold both profile files or neither of them. One old file beside a new one looks like a save that
+  stopped half way, and that pays again.
 
 ## Attempts
 
-- Every new attempt gets a number that was never used before. Never take the next number from the profile, because the
-  profile can be lost and would then give an old number again.
+- Every new attempt gets a random 64-bit number. Never count on from the profile, because the profile can be lost and would
+  then give an old number again.
 - Call `begin(attempt)` once, before the first tick. If it throws, try again before the run starts. Without it the attempt
   is never paid.
 - Do not call `begin` when a run is resumed. After a lost profile that would pay its results again.
@@ -29,14 +40,19 @@ game around it, so these rules are the host's.
 - Before a run starts, ask `offer(difficulty)` what the player can go on with. When `Found.Game.from` is `ANOTHER_RUN`, tell
   him that it is a save of another run, and never open it silently.
 - After opening a game for the player, call `world.forgetFingers()` before the first tick. Give every play session its own
-  number, and pass all touch input through `SessionInput.during`.
+  number. Make a `SessionInput` only when a finger touches or leaves the screen, and take the controls of every tick from
+  `world.inputFrom(latest, session)`, with null before the first touch. Until then he stays behind cover if he hid there.
 - Opening never changes a file. `Found` says what there is, and only the player decides about saves that cannot be opened.
 
 - Saves survive a game update that changes a table. What he holds comes down to what today's tables allow: rounds, armour and
   stacks above the new limit, a gun mode that is gone, and a reload into a gun that is full now. Things that the game no longer
   knows leave the bag. A changed map does not open.
 
+- When `Found` is `Unusable` or `TooNew`, show the notice of that name and ask the player. Call `startFresh()` only when he
+  chooses it. It deletes nothing. `CouldNotRead` is no reason to begin again, so offer to try once more.
+
 ## Messages
 
 - When a save fails, show `notice.text(language)` once, with the language of the profile, and let him play on. The saves
   from before are still whole. The reason beside the notice is for developers and is never shown.
+- When `ProfileStore` throws, show `noticeOf(problem)` in the same way.

@@ -83,6 +83,9 @@ class Mind {
     /** He is where his state sends him, or as close as he can get. */
     internal var there = false
     internal var pending: Pending? = null
+
+    /** He has warned of an act that has not come yet. */
+    val telling get() = pending != null
     internal var progress: Progress? = null
 
     /** The last tick in which he was near and able to act, so a gap shows that he was far away. */

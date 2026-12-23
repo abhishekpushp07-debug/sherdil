@@ -35,20 +35,20 @@ class ResumeTest {
         val old = SessionInput(session = 1, Input(my = -1.0, take = ROUNDS, drop = true))
         val gun = assertNotNull(resumed.soldier.gun)
 
-        repeat(30) { resumed.play(old.during(session = 2)) }
-        repeat(30) { resumed.play(SessionInput(session = 1, Input()).during(session = 2)) }
+        repeat(30) { resumed.play(resumed.inputFrom(old, session = 2)) }
+        repeat(30) { resumed.play(resumed.inputFrom(SessionInput(session = 1, Input()), session = 2)) }
         assertEquals(live.soldier.pos, resumed.soldier.pos)
         assertEquals(listOf(ROUNDS), resumed.items.map { it.id })
         assertEquals(gun, resumed.soldier.gun)
         // The same fingers in their own session do all three.
-        live.play(old.during(session = 1))
+        live.play(live.inputFrom(old, session = 1))
         assertNotNull(live.items.single().gun)
     }
 
     @Test
     fun `Resume · a new press works on the first tick, although the same button was down when the game stopped`() {
         val resumed = start().also { it.play(Input(take = NOTHING)) }.resumed()
-        resumed.play(SessionInput(session = 2, Input(take = ROUNDS)).during(session = 2))
+        resumed.play(resumed.inputFrom(SessionInput(session = 2, Input(take = ROUNDS)), session = 2))
         assertEquals(emptyList(), resumed.items)
 
         // He pressed drop with empty hands, and has a gun by the time he goes on.

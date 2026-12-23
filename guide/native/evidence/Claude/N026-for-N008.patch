@@ -1,0 +1,29 @@
+diff --git a/native/rules/src/test/kotlin/app/sherdil/rules/FireTest.kt b/native/rules/src/test/kotlin/app/sherdil/rules/FireTest.kt
+index b2e65bc7..64281470 100644
+--- a/native/rules/src/test/kotlin/app/sherdil/rules/FireTest.kt
++++ b/native/rules/src/test/kotlin/app/sherdil/rules/FireTest.kt
+@@ -537,6 +537,24 @@ class FireTest {
+         assertEquals(5, burst.soldier.aim.target)
+     }
+ 
++    @Test
++    fun `Fire · a prisoner behind him does not hold his fire`() {
++        val world = lane()
++        val behind = world.soldier.pos * 2.0 - between(world.soldier.pos, world.foes[0].pos, 0.8 / distance(world.soldier.pos, world.foes[0].pos))
++        world.foes += Foe(6, FoeKind.BANDOOKCHI, behind, 100.0, Routine.Stand).also { it.surrendered = true }
++        assertTrue(world.shots(40).isNotEmpty())
++    }
++
++    @Test
++    fun `Fire · he turns to a man he can shoot when a prisoner covers the other`() {
++        val world = lane()
++        val (soldier, first) = world.soldier.pos to world.foes[0].pos
++        world.foes += Foe(6, FoeKind.BANDOOKCHI, between(soldier, first, 2.0 / distance(soldier, first)), 100.0, Routine.Stand).also { it.surrendered = true }
++        val clear = Foe(7, FoeKind.BANDOOKCHI, soldier + Vec2(-15.0, 0.0), 100.0, Routine.Stand).also { world.foes += it }
++        assertTrue(world.shots(60).isNotEmpty())
++        assertTrue(clear.hp < 100.0 || world.soldier.aim.target == clear.id)
++    }
++
+     @Test
+     fun `Fire · a launcher round is a blast and every other round a bullet`() {
+         for (weapon in Weapon.entries.filter { it != Weapon.KHUKRI }) {
