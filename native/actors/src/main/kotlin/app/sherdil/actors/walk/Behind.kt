@@ -105,6 +105,10 @@ internal class Behind : Floor() {
     private var moved = Vec2(0.0, 0.0)
     private var leaned = Vec2(0.0, 0.0)
     private var pace = STEP_TICKS
+    private var runs = false
+
+    /** Where a boot lands so many ticks from now. */
+    private var goes: (Boot, Int) -> Foot = { boot, _ -> boot.foot }
 
     /** How much he walks along the wall: 1 to the right, -1 to the left, 0 not at all. */
     private var along = Spring(0.0, 20.0)
@@ -152,6 +156,7 @@ internal class Behind : Floor() {
         driftY.speed -= change.y * lag
         starts = dart == null && change.length > SETS_OFF
         rests = if (moved.length < 0.005) rests + 1 else 0
+        runs = walksOff && moved.length > RUNS
         val aside = moved dot right(body.heading)
         val walks = shelter != null && dart == null && !walksOff && abs(aside) > 0.005 && low.at > 1
         along.follow(if (walks) sign(aside) else 0.0)
@@ -164,7 +169,10 @@ internal class Behind : Floor() {
             hips.at = faced + sign(hips.at - faced) * MOST_TURN
             hips.speed = 0.0
         }
+        for (boot in boots) boot.landed = false
+        waits(faced)
         step(world, body, dart, wish)
+        waits(faced)
         now = pose(world, body, shelter?.lean ?: Vec2(0.0, 0.0))
     }
 
@@ -248,9 +256,12 @@ internal class Behind : Floor() {
             // Forward and back his legs reach further the higher he is.
             val far = (ideal.at - hip) dot ahead
             val on = far.coerceIn(-RIGHT_BEHIND - 0.03 - REACH_UP * (2 - low.at), LEFT_AHEAD + 0.05 + REACH_UP * (2 - low.at)) - far
-            return if (abs(by) + abs(on) < 1e-9) ideal else print(terrain, ideal.at + across * by + ahead * on, ideal.yaw)
+            // Nor does it come down with its toes further round than the leg can hold.
+            val out = turn(hips.at, ideal.yaw) * boot.side.sign
+            val yaw = ideal.yaw + (out.coerceIn(INWARD + SPARE, outward - SPARE) - out) * boot.side.sign
+            return if (abs(by) + abs(on) + abs(yaw - ideal.yaw) < 1e-9) ideal else print(terrain, ideal.at + across * by + ahead * on, yaw)
         }
-        for (boot in boots) boot.landed = false
+        goes = ::goal
         for (boot in boots) if (!boot.foot.planted) swing(world, body, boot, goal(boot, boot.left - 1))
         if (boots.all { it.foot.planted && !it.landed }) {
             val moves = moved.length > 0.005
@@ -307,6 +318,24 @@ internal class Behind : Floor() {
         )
     }
 
+    private val outward get() = OUTWARD + (OUTWARD_LOW - OUTWARD) * (low.at - 1).coerceIn(0.0, 1.0)
+
+    /** His hips turn no further over a boot that carries him than the leg can twist. They wait until it stands anew. */
+    private fun waits(from: Double) {
+        val by = hips.at - from
+        var share = 1.0
+        for (boot in boots) if (boot.foot.planted && !boot.landed) {
+            // How far his toes point outward, before and after this turn.
+            val before = turn(from, boot.foot.yaw) * boot.side.sign
+            val change = -by * boot.side.sign
+            val most = if (change < 0) before - INWARD else outward - before
+            if (abs(change) > 1e-9) share = min(share, max(0.0, most) / abs(change))
+        }
+        if (share >= 1) return
+        hips.at = from + by * share
+        hips.speed *= share
+    }
+
     private fun mixed(a: Double, b: Double, t: Double) = a + (b - a) * t
 
     private fun pose(world: World, body: Body, out: Vec2): Plan {
@@ -358,23 +387,41 @@ internal class Behind : Floor() {
                 plan = settle(plan, boot)
             }
             if (boot.landed && missed > HELD) plan = around(world.ground(body), plan, boot)
-            if (boot.foot.planted && missed > HELD && boots.none { it !== boot && it.foot.planted }) plan = yields(plan, boot)
+            if (boot.foot.planted && missed > HELD && boots.none { it !== boot && it.foot.planted }) {
+                plan = yields(plan, boot)
+                if (missed > HELD) plan = seeks(plan, boot)
+                // The other boot hurries to take over.
+                if (missed > HELD) boots.first { it !== boot }.let { it.left = min(it.left, HURRIES) }
+                // Whoever runs has both boots in the air for a moment.
+                if (missed > LOST && !boot.landed && runs) {
+                    leaves(boot)
+                    swing(world, body, boot, goes(boot, pace - 1))
+                    boot.foot = boot.foot.copy(since = 0.0)
+                    plan = if (boot.side == Side.LEFT) plan.copy(left = boot.foot) else plan.copy(right = boot.foot)
+                    missed = 0.0
+                }
+            }
             missed
         }
         // A boot that he cannot hold any more goes, as long as the other one carries him.
         if (boots.all { it.foot.planted }) {
             val worst = misses.max()
             val boot = boots[misses.indexOf(worst)]
-            if (worst > LOST && !boot.landed && (boots.none { it.landed } || misses.min() <= LOST)) {
-                // It still stands until this tick is over, so his hips give way to it once more.
-                if (abs(along.at) < 0.02) {
-                    missed = worst
-                    plan = yields(plan, boot)
-                    boots.first { it !== boot }.let { plan = settle(plan, it) }
+            val other = boots.first { it !== boot }
+            if (worst > LOST && !boot.landed && (!other.landed || misses.min() <= LOST)) {
+                if (other.landed && !runs) {
+                    // The other boot is down only when this tick is over, so his hips give way to this one once more.
+                    if (abs(along.at) < 0.02) {
+                        missed = worst
+                        plan = settle(yields(plan, boot), other)
+                    }
+                    leaves(boot)
+                } else {
+                    boot.left = pace
+                    boot.whole = pace
+                    boot.foot = boot.foot.copy(planted = false, roll = 0.0, since = 0.0, speed = Vec2(0.0, 0.0), spin = 0.0, climb = 0.0)
+                    swing(world, body, boot, goes(boot, pace - 1))
                 }
-                boot.left = pace
-                boot.whole = pace
-                boot.foot = boot.foot.copy(planted = false, since = 1.0, speed = Vec2(0.0, 0.0), spin = 0.0, roll = 0.0, climb = 0.0)
                 plan = if (boot.side == Side.LEFT) plan.copy(left = boot.foot) else plan.copy(right = boot.foot)
             }
         }
@@ -382,6 +429,58 @@ internal class Behind : Floor() {
     }
 
     private var missed = 0.0
+
+    private fun leaves(boot: Boot) {
+        boot.left = pace
+        boot.whole = pace
+        boot.foot = boot.foot.copy(planted = false, since = 1.0, speed = Vec2(0.0, 0.0), spin = 0.0, roll = 0.0, climb = 0.0)
+    }
+
+    /** When that is not enough, his hips look for a place to every side and further down from which the boot is held. */
+    private fun seeks(plan: Plan, boot: Boot): Plan {
+        val side = right(plan.hips)
+        val ahead = forward(plan.hips)
+        val foot = boot.foot
+        var best = plan
+        var aside = 0.0
+        var on = 0.0
+        var lower = 0.0
+        var tilt = 0.0
+        var step = SEEKS / 2
+        fun tried(a: Double, o: Double, l: Double, t: Double): Plan {
+            val rolled = foot.copy(pitch = (foot.pitch + t).coerceIn(-1.1, 0.0)).let { it.copy(roll = foot.roll + it.pitch - foot.pitch) }
+            val moved = plan.copy(drift = plan.drift + side * a + ahead * o, height = plan.height - l)
+            return if (boot.side == Side.LEFT) moved.copy(left = rolled) else moved.copy(right = rolled)
+        }
+        repeat(LOOKS) {
+            if (missed <= HELD) return@repeat
+            val from = doubleArrayOf(aside, on, lower, tilt)
+            var better = false
+            for (n in 0 until 8) {
+                val to = from.copyOf()
+                to[n / 2] += (if (n % 2 == 0) step else -step) * if (n / 2 == 3) TILTS else 1.0
+                if (to[0] * to[0] + to[1] * to[1] > SEEKS * SEEKS || to[2] !in 0.0..SEEKS) continue
+                val next = tried(to[0], to[1], to[2], to[3])
+                val miss = missOf(next, boot)
+                if (miss < missed) {
+                    missed = miss
+                    best = next
+                    aside = to[0]; on = to[1]; lower = to[2]; tilt = to[3]
+                    better = true
+                }
+            }
+            if (!better) step /= 2
+        }
+        boot.foot = best.foot(boot.side)
+        driftX.at += best.drift.x - plan.drift.x
+        driftY.at += best.drift.y - plan.drift.y
+        height.at += lower
+        return best
+    }
+
+    /** How far this boot is from its place, whatever the other one does. */
+    private fun missOf(plan: Plan, boot: Boot) =
+        solve(if (boot.side == Side.LEFT) plan.copy(right = plan.right.copy(planted = false)) else plan.copy(left = plan.left.copy(planted = false))).miss
 
     /** His hips give way by a little to or from the only boot that carries him, so that it can stay where it is. */
     private fun yields(plan: Plan, boot: Boot): Plan {
@@ -429,7 +528,7 @@ internal class Behind : Floor() {
             val foot = boot.foot.copy(pitch = boot.foot.pitch + by, roll = boot.foot.roll + by)
             return if (boot.side == Side.LEFT) plan.copy(left = foot) else plan.copy(right = foot)
         }
-        fun miss(by: Double) = rolled(by).let { solve(if (boot.side == Side.LEFT) it.copy(right = it.right.copy(planted = false)) else it.copy(left = it.left.copy(planted = false))).miss }
+        fun miss(by: Double) = missOf(rolled(by), boot)
         var best = 0.0
         var least = miss(0.0)
         for (n in 1..ROLLS) {
@@ -479,6 +578,25 @@ internal class Behind : Floor() {
 
         /** A boot in the air goes back on its way by no more than this in a tick, in metres. */
         const val TURNS_BACK = 0.05
+
+        /** His hips go no further than this in one tick to hold a boot, in metres, and he looks round so often. */
+        const val SEEKS = 0.02
+        const val LOOKS = 14
+
+        /** A boot turns by so many radians where his hips would move by a metre. */
+        const val TILTS = 4.0
+
+        /** So far his toes can point inward and outward while a boot carries him, in radians. */
+        const val INWARD = -0.3
+        const val OUTWARD = 0.9
+        const val OUTWARD_LOW = 0.6
+        const val SPARE = 0.05
+
+        /** So many ticks are left to a boot in the air when the other one cannot be held any more. */
+        const val HURRIES = 1
+
+        /** Faster than this he runs, in metres a tick. */
+        const val RUNS = 0.1
         val YIELDS = listOf(0.005, 0.010, 0.015, 0.020)
         const val ROLL = 0.05
         const val ROLLS = 20
