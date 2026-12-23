@@ -20,6 +20,7 @@ import app.sherdil.rules.Zone
 import app.sherdil.rules.distance
 import app.sherdil.rules.fingerprint
 import app.sherdil.rules.hitChance
+import app.sherdil.rules.shootAt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -172,5 +173,44 @@ class BlindTest {
             assertEquals(world.fingerprint(), copy.fingerprint(), "tick ${world.tick}")
         }
         assertTrue(distance(world.foes[0].pos, fighterOf(world, world.foes[0]).spot!!.at) < 0.01)
+    }
+
+    @Test
+    fun `Combat · once he sees the soldier the blind burst is over`() {
+        val world = slipped(3)
+        val foe = world.foes[0]
+        while (world.events.none { it is BlindShot }) world.play(1)
+        world.soldier.pos = Vec2(30.0, 9.0)
+        world.play(4)
+        world.soldier.pos = gone
+        // What he saw last is his new place, and one tick of delay belongs to his eyes.
+        world.play(1)
+        assertEquals(0, fighterOf(world, foe).plan?.sprayed)
+        world.play(12) { events -> assertTrue(events.none { it is BlindShot }, "tick ${world.tick}") }
+        assertEquals(Step.DOWN, fighterOf(world, foe).plan?.step)
+    }
+
+    @Test
+    fun `Combat · a good blind round does what any other round does`() {
+        for (crate in listOf(false, true)) {
+            fun outcomes(fire: (World) -> Unit): Set<String> {
+                val seen = mutableSetOf<String>()
+                val world = if (crate) duel(7, ScenarioCover(CoverKind.CRATE, Shape.Box(29.0, 10.5, 2.0, 0.6), id = 50)) else duel(7)
+                world.soldier.stance = if (crate) Stance.CROUCH else Stance.STAND
+                repeat(3000) {
+                    val copy = world.copy()
+                    fire(copy)
+                    world.rng.next()
+                    if (copy.events.any { it is Event.Hit }) {
+                        seen += copy.events.filter { it !is BlindShot }.joinToString() + copy.cover.find { it.id == 50L }?.hp + " " + copy.soldier.hp
+                    }
+                }
+                return seen
+            }
+            val gun = duel(7).newGun(FoeKind.BANDOOKCHI.weapon)
+            val usual = outcomes { shootAt(it, it.foes[0], gun.weapon, it.soldier, chance = 0.05, gun = gun.serial) }
+            assertEquals(2, usual.size, "One for the body and one for the head")
+            assertEquals(usual, outcomes { blindRound(it, it.foes[0], gun, old) })
+        }
     }
 }
