@@ -12,7 +12,7 @@ import com.google.android.filament.VertexBuffer.VertexAttribute
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** One depth-tested draw for the whole exchange. Nothing is submitted between exchanges. */
+/** One depth-tested draw shared by gunfire and the mission flare. */
 internal class ShotLayer(
     private val engine: Engine,
     scene: Scene,
@@ -60,7 +60,7 @@ internal class ShotLayer(
         indices.setBuffer(engine, order)
         val id = entity()
         RenderableManager.Builder(1)
-            .boundingBox(Box(80f, 4f, 110f, 84f, 12f, 114f)).culling(false)
+            .boundingBox(Box(80f, 8f, 110f, 84f, 16f, 114f)).culling(false)
             .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, vertices, indices, 0, 6)
             .material(0, instance).castShadows(false).receiveShadows(false).build(engine, id)
         draw = engine.renderableManager.getInstance(id)
@@ -77,9 +77,9 @@ internal class ShotLayer(
 
     fun update(session: NightSession, camera: ChaseCamera) {
         val effects = session.bursts.effects
-        if (effects.isEmpty() || session.world.status != Status.PLAYING) return show(false)
+        if (session.world.status != Status.PLAYING || (effects.isEmpty() && session.view.flareTicks == 0)) return show(false)
         val upload = uploads.firstOrNull { !it.busy } ?: return show(false)
-        val quads = mesh.write(effects, camera, upload.bytes)
+        val quads = mesh.write(effects, camera, upload.bytes, session.view)
         if (quads == 0) return show(false)
         upload.busy = true
         vertices.setBufferAt(engine, 0, upload.bytes, 0, upload.bytes.remaining(), handler, upload)

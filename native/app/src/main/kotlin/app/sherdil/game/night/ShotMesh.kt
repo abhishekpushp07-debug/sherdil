@@ -1,8 +1,13 @@
 package app.sherdil.game.night
 
 import app.sherdil.actors.rig.Vec3
+import app.sherdil.firstnight.NightView
+import app.sherdil.firstnight.Step
+import app.sherdil.rules.TICKS_PER_SECOND
 import app.sherdil.rules.CoverMaterial
 import java.nio.ByteBuffer
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Metres, packed tint and UV. All endpoints enter the same depth test as the terrain and patrol. */
@@ -21,7 +26,7 @@ internal class ShotMesh {
     private var upY = 0.0
     private var upZ = 0.0
 
-    fun write(effects: List<NightBurst>, camera: ChaseCamera, buffer: ByteBuffer): Int {
+    fun write(effects: List<NightBurst>, camera: ChaseCamera, buffer: ByteBuffer, view: NightView? = null): Int {
         out = buffer
         out.clear()
         lens = camera
@@ -32,8 +37,13 @@ internal class ShotMesh {
         rightZ = x / upY
         upX = -rightZ * lens.forwardY
         upZ = rightX * lens.forwardY
+        if (view != null && view.flareTicks > 0) {
+            val pool = (view.step as? Step.Defend)?.flare
+            if (pool != null) flare(pool.x, pool.y, view.flareTicks)
+        }
+        val limit = (QUADS - out.position() / (4 * STRIDE)) / 4
         // Prefer the most recent events in a crowd. Retain their original order for blending.
-        for (i in maxOf(0, effects.size - LIMIT) until effects.size) {
+        for (i in maxOf(0, effects.size - limit) until effects.size) {
             val e = effects[i]
             val p = e.displayOrigin ?: continue
             if (e.age !in 0..5) continue
@@ -47,6 +57,75 @@ internal class ShotMesh {
         }
         out.flip()
         return out.remaining() / (4 * STRIDE)
+    }
+
+    // The flight is clocked by the mission. A checkpoint, paused redraw or skipped
+    // frame needs no particle history and never advances the gameplay random stream.
+    private fun flare(east: Double, south: Double, ticks: Int) {
+        val time = 20.0 - ticks.toDouble() / TICKS_PER_SECOND
+        val life = minOf(1.0, 2.0 * ticks / TICKS_PER_SECOND)
+        val climb = (1.0 - time / 1.2).coerceIn(.0, 1.0)
+        val fall = maxOf(.0, time - 1.2)
+        val sway = .19 * sin(2.2 * fall)
+        val x = east + .23 * sin(fall * .82)
+        val y = 15.4 - 10.05 * climb * climb - .24 * fall
+        val z = south + .077 * fall + sway
+        val open = ((time - 1.03) * 3.6).coerceIn(.0, 1.0)
+        val pulse = 1.0 + .057 * sin(26.0 * time) + .025 * sin(44.0 * time)
+        if (open > .0) canopy(x, y, z, open, sway, life)
+
+        // Rising exhaust becomes a windblown plume when the silk carries the load.
+        for (i in 0 until 8) {
+            val age = (time * .77 + i * .125) % 1.0
+            if (time < age * 1.3) continue
+            val reach = age * (2.7 - 8.6 * climb - 3.6 * (1.0 - open))
+            val width = .29 + .68 * age
+            val drift = age * (1.2 + .19 * sin(6.0 * (time - age * 1.3)))
+            disc(x - .21 * age, y + reach, z + drift, width, width * .87,
+                if (age < .35) 0xffca90 else 0xb8ac9a, (52 * (1.0 - age) * life).toInt())
+        }
+        for (i in 0 until 5) {
+            val t = (time * 1.72 + i * .20) % 1.0
+            val side = .47 * sin(i * 8.71 + time * .45)
+            val drop = .14 + t * (.48 + 1.12 * t + climb * 2.6)
+            ribbon(x, y - drop, z + side * t, x, y - drop * .68, z + side * t * .68,
+                .016, .042, 0xffba56, 0, (230 * (1.0 - t) * life).toInt())
+        }
+        val heat = (.73 + .27 * open) * pulse
+        disc(x, y, z, 2.68 * heat, 2.68 * heat, 0xff9037, (53 * life).toInt())
+        disc(x, y, z, 1.24 * heat, 1.24 * heat, 0xffad48, (139 * life).toInt())
+        disc(x, y, z, .54 * heat, .62 * heat, 0xffdf83, (228 * life).toInt())
+        disc(x, y, z, .29 * heat, .33 * heat, 0xffffec, (255 * life).toInt())
+    }
+
+    // Two rings of ten curved silk panels. The centre UV keeps the cloth solid
+    // while the suspension lines use the same soft edges as the sparks.
+    private fun canopy(x: Double, y: Double, z: Double, open: Double, sway: Double, life: Double) {
+        val rim = y + 2.10 * open
+        val width = .83 * open
+        val hub = z - sway * open
+        val alpha = (243 * open * life).toInt()
+        var a = width
+        var b = .0
+        for (i in 1..10) {
+            val angle = i * (Math.PI / 5)
+            val c = width * cos(angle)
+            val d = width * sin(angle)
+            val tint = if (i % 2 == 0) 0xd79761 else 0xb4774b
+            val from = rim + b * sway
+            val to = rim + d * sway
+            vertex(x + a, from, hub + b, tint, alpha, 32767, 32767)
+            vertex(x + c, to, hub + d, tint, alpha, 32767, 32767)
+            repeat(2) {
+                vertex(x + a * .64, from + .55 * width, hub + b * .64, 0xffcf85, alpha, 32767, 32767)
+                vertex(x + c * .64, to + .55 * width, hub + d * .64, 0xffcf85, alpha, 32767, 32767)
+            }
+            vertex(x + a * .09, rim + .72 * width, hub + b * .09, tint, alpha, 32767, 32767)
+            vertex(x + c * .09, rim + .72 * width, hub + d * .09, tint, alpha, 32767, 32767)
+            if (i % 2 == 0) ribbon(x, y, z, x + c, to, hub + d, .032, .026, 0xf4c487, alpha, alpha)
+            a = c
+            b = d
+        }
     }
 
     private fun flash(e: NightBurst, p: Vec3, seed: Double) {

@@ -1,5 +1,6 @@
 """N040.25. Compare the same world samples before, during and after the mission flare."""
 from argparse import ArgumentParser
+from io import BytesIO
 from pathlib import Path
 
 import numpy as np
@@ -94,6 +95,30 @@ def inspect(name, matrix, depth, dusk, burn):
         print(f"Signal room {room.sum()} samples")
         if room.sum() < 1000 or np.any(changed & room):
             raise ValueError("Signal shelter missing or lit")
+
+
+def check_occlusion(target, ground, batches, fire, burn):
+    # Reproject the same lit quads past the armoury. Include every wall,
+    # disable the shoulder cutaway and compare before and after each draw.
+    ground["boots"].value = ground["deckBoots"].value = (-500., -500.)
+    for z in (105., 99., 96., 93., 102.):
+        eye = (59.6, 5.8, z)
+        yaw = np.rad2deg(np.arctan2(35. - eye[0], z - 108.))
+        matrix = camera(eye, yaw, 7., WIDTH / HEIGHT)
+        ground["eye"].value = eye
+        ground["m"].write(np.ascontiguousarray(matrix.T, dtype="f4").tobytes())
+        target.clear(1, 0, 1, 1, depth=1)
+        for _, mesh, _ in batches:
+            mesh.render()
+        before = target.read(components=3, alignment=1)
+        fire.draw(BytesIO(burn), matrix, target, 90)
+        after = target.read(components=3, alignment=1)
+        if z <= 99.:
+            if after != before:
+                raise ValueError(f"Flare visible through the armoury at {z}")
+        elif fire.counts[-1] < 200:
+            raise ValueError(f"Lost the unobstructed source at {z}")
+        print(f"Armoury at z={z:.0f}, flare changed {fire.counts[-1]} pixels by at least 12 levels")
 
 
 def check(apk, output):

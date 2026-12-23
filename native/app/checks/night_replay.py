@@ -173,10 +173,14 @@ def yard_visibility(target, poses, joints, equipment, tick):
 
 def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, ascent=False, armoury=False,
            bank=False, rail=False, sights=False, tank_return=False, low_trail=False, yard_pass=False,
-           distant=False, engagement=False, roll=False):
+           distant=False, engagement=False, roll=False, flare=False):
     ascent = ascent or tank_return
     route = (bunker or ascent or armoury or bank or rail or sights or low_trail or yard_pass or
-             distant or engagement or roll)
+             distant or engagement or roll or flare)
+    if flare:
+        if trace.name != "flare.bin":
+            raise ValueError("Expected FlareFlightTest's ignition from the western trench")
+        limit = 210
     if roll:
         if trace.name != "roll-approach.bin":
             raise ValueError("Expected RollApproachTest's hillside run")
@@ -255,7 +259,7 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         limit = 4
         output.mkdir(parents=True, exist_ok=True)
     guards = None
-    if distant or engagement:
+    if distant or engagement or flare:
         from night_guards import guard_tiles, bind_guard_atlas
         guards = guard_tiles(trace, limit)
     ctx = gl.create_standalone_context(backend="egl")
@@ -264,12 +268,12 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
     ctx.enable(gl.DEPTH_TEST)
     ground = material(ctx)
     actors = cloth(ctx)
-    if engagement:
+    if engagement or flare:
         from night_shots import ShotLayer
         fire = ShotLayer(ctx)
     batches, equipment = [], {}
     with ZipFile(apk) as package:
-        materials = ("valley", "patrol", "shot") if engagement else ("valley", "patrol")
+        materials = ("valley", "patrol", "shot") if engagement or flare else ("valley", "patrol")
         for name in materials:
             path = "assets/materials/" + name + ".filamat"
             if package.read(path) != (Path(__file__).resolve().parents[1] / "src/main" / path).read_bytes():
@@ -315,6 +319,13 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
         if armoury:
             tape.read(4)
         for frame in range(1, limit + 1):
+            if flare:
+                pool = read(tape, ">4f")
+                expected = (35., 108., 1 / 55, 1.) if frame > 30 else (0.,) * 4
+                if not np.allclose(pool, expected, rtol=0., atol=1e-7):
+                    raise ValueError(f"Unexpected flare pool at frame {frame}")
+                for program in (actors, ground):
+                    program["flare"].value = pool
             if distant:
                 fov, = read(tape, ">f")
                 if not 19 <= fov <= previous_fov or (frame <= 65 and fov != 46):
@@ -430,8 +441,11 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
                 level = draw_kit(equipment, weapon, i != 0)
                 if tank_return and not i and level != 1:
                     raise ValueError(f"Missing picked-up field pack at frame {frame}")
-            if engagement:
+            if engagement or flare:
+                offset = tape.tell()
                 fire.draw(tape, matrix, target, tick)
+                if flare and tick == 90:
+                    burn = tape.getvalue()[offset:tape.tell()]
             if trench:
                 subject = ("armoury", "signal")[frame - 1] if limit == 2 else None
                 inspect_trench(target, deferred, width, height, subject)
@@ -537,6 +551,14 @@ def replay(apk, trace, output, limit, vista=None, bunker=False, trench=None, asc
             raise RuntimeError("Movie encoding failed")
         if engagement:
             fire.verify()
+        if flare:
+            lit = np.array(fire.counts[30:])
+            if any(fire.active[:30]) or min(lit) < 8 or max(fire.active) > 48:
+                raise ValueError("Missing or premature flare in the western view")
+            print(f"Flare visible on {len(lit)} frames, {min(lit)} to {max(lit)} pixels, "
+                  f"peak {max(fire.active)} quads")
+            from night_flare import check_occlusion
+            check_occlusion(target, ground, batches, fire, burn)
         if roll:
             low = min(tumble[45:60])
             print(f"Head over snow at entry, lowest point and recovery "
@@ -592,6 +614,8 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--roll-approach", action="store_true",
                       help="Run across the slope, roll and turn uphill in RollApproachTest")
+    mode.add_argument("--flare", action="store_true",
+                      help="Play the defence flare from FlareFlightTest with the west trench in view")
     mode.add_argument("--engagement", action="store_true",
                       help="Replay 210 live frames including the depth-tested shot stream from EngagementTest")
     mode.add_argument("--distant", action="store_true",
@@ -619,4 +643,4 @@ if __name__ == "__main__":
     opts = parser.parse_args()
     replay(opts.apk, opts.trace, opts.output, 420 if opts.bunker else opts.frames, opts.vista, opts.bunker,
            opts.trench, opts.ascent, opts.armoury, opts.bank, opts.rail, opts.sights, opts.tank_return,
-           opts.low_trail, opts.yard_pass, opts.distant, opts.engagement, opts.roll_approach)
+           opts.low_trail, opts.yard_pass, opts.distant, opts.engagement, opts.roll_approach, opts.flare)
